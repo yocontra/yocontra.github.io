@@ -11,7 +11,7 @@ import type {
   RelicId,
   TeaType,
 } from './types'
-import { formatNumber, formatRatio } from './utils'
+import { formatNumber, formatRatio } from './format'
 
 /** Unified Victorian Paranormal palette & typography for Ghostlight Inn. */
 export const THEME = {
@@ -350,8 +350,6 @@ export type ConfigKey = keyof typeof CONFIG
 export function getConfig<K extends ConfigKey>(key: K): (typeof CONFIG)[K]['value'] {
   return CONFIG[key].value
 }
-
-export const PRESETS = {}
 
 // ============================================================================
 // GHOSTLIGHT INN WORLD, MULTI-STEP TASKS & MONTHS-LONG META PROGRESSION

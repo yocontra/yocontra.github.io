@@ -1,19 +1,4 @@
-import {
-  BIOME_PALETTES,
-  GRID_MAX_COL,
-  GRID_MAX_ROW,
-  GRID_MIN_COL,
-  GRID_MIN_ROW,
-  MAP_TIER_ORDER,
-  MAP_TIER_SPECS,
-  STORY_MAPS,
-  TILE_SIZE,
-  buildMapTileLayout,
-  getHouseDoorRotY,
-  getPathElevationAt,
-  tileKey,
-  worldToTile,
-} from './maps'
+import { STORY_MAPS } from './maps'
 import type {
   DailyGoal,
   DailyTwistId,
@@ -25,23 +10,6 @@ import type {
   TowerBranch,
   TowerType,
 } from './types'
-export {
-  BIOME_PALETTES,
-  GRID_MAX_COL,
-  GRID_MAX_ROW,
-  GRID_MIN_COL,
-  GRID_MIN_ROW,
-  MAP_TIER_ORDER,
-  MAP_TIER_SPECS,
-  STORY_MAPS,
-  TILE_SIZE,
-  buildMapTileLayout,
-  getHouseDoorRotY,
-  getPathElevationAt,
-  tileKey,
-  worldToTile,
-}
-
 /** Coherent Paranormal Victorian typography & Gaslamp Brass / Ectoplasm / Mahogany palette. */
 export const THEME = {
   fontFamily: "'Crimson Pro', 'Spectral', Georgia, 'Times New Roman', serif",
@@ -62,7 +30,7 @@ export const THEME = {
 }
 
 /** Game configuration schema. */
-export const CONFIG = {
+const CONFIG = {
   // --- Game ---
   title: {
     value: 'Sanctuary Defense',
@@ -321,20 +289,18 @@ export const CONFIG = {
 }
 
 /** Type helper for reading values in game code. */
-export type ConfigKey = keyof typeof CONFIG
+type ConfigKey = keyof typeof CONFIG
 
 /** Gets a configuration value by key. */
 export function getConfig<K extends ConfigKey>(key: K): (typeof CONFIG)[K]['value'] {
   return CONFIG[key].value
 }
 
-export const PRESETS = {}
-
 export const TOTAL_STORY_LEVELS = STORY_MAPS.length
 export const STORY_CAMPAIGN_ROUNDS = 20
 export const CENTURY_MILESTONE_ROUND = 100
 
-export interface DifficultySpec {
+interface DifficultySpec {
   id: DifficultyId
   label: string
   houseHpScale: number
@@ -388,14 +354,14 @@ export function getScaledCost(baseCost: number, difficulty: DifficultyId): numbe
   return Math.round((baseCost * DIFFICULTY_SPECS[difficulty].costScale) / 5) * 5
 }
 
-export interface BranchTierSpec {
+interface BranchTierSpec {
   level: 3 | 4 | 5
   name: string
   desc: string
   cost: number
 }
 
-export interface TowerBranchSpec {
+interface TowerBranchSpec {
   id: TowerBranch
   name: string
   desc: string
@@ -404,7 +370,7 @@ export interface TowerBranchSpec {
   tiers: [BranchTierSpec, BranchTierSpec, BranchTierSpec]
 }
 
-export interface TowerSpec {
+interface TowerSpec {
   type: TowerType
   name: string
   level2Name: string
@@ -899,7 +865,7 @@ export function getNextUpgradeSpec(
 
 export const TOWER_ORDER: TowerType[] = ['fire', 'ice', 'zap', 'sun', 'sniper', 'alch']
 
-export interface GhostSpec {
+interface GhostSpec {
   type: GhostType
   name: string
   hp: number
@@ -1098,7 +1064,7 @@ export const GHOST_SPECS: Record<GhostType, GhostSpec> = {
   },
 }
 
-export interface BonusPerkSpec {
+interface BonusPerkSpec {
   id: PerkId
   name: string
   desc: string
@@ -1151,7 +1117,7 @@ export const BONUS_PERKS: BonusPerkSpec[] = [
   },
 ]
 
-export interface HomeUpgradeSpec {
+interface HomeUpgradeSpec {
   id: HomeUpgradeId
   name: string
   desc: string
@@ -1200,7 +1166,7 @@ export const HOME_UPGRADES: HomeUpgradeSpec[] = [
   },
 ]
 
-export interface DailyTwistSpec {
+interface DailyTwistSpec {
   id: DailyTwistId
   name: string
   desc: string
@@ -1233,8 +1199,6 @@ export const DAILY_TWISTS: Record<DailyTwistId, DailyTwistSpec> = {
     badgeColor: '#f87171',
   },
 }
-
-// Maps and grid layout helpers are imported & re-exported from ./maps.ts above.
 
 /** Deterministic date-based Daily Challenge info (changes every calendar day). */
 export function getDailyChallengeInfo(): {

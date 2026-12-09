@@ -8,30 +8,6 @@ export interface Vec3 {
 /** 3D Position as a tuple. */
 export type Position3D = [number, number, number]
 
-/** Represents an object in the 3D scene. */
-export interface Entity3D {
-  id: string | number
-  type?: string
-  position: Vec3 | Position3D
-  rotation?: Vec3 | Position3D
-  scale?: Vec3 | Position3D
-  velocity?: Vec3
-  active?: boolean
-  [key: string]: unknown
-}
-
-/** Represents a particle in a particle system. */
-export interface Particle {
-  id: string | number
-  position: Vec3 | Position3D
-  velocity?: Vec3 | Position3D
-  life: number
-  maxLife: number
-  color?: string
-  size?: number
-  [key: string]: unknown
-}
-
 export type TeaType = 'amber' | 'moonmint' | 'starberry'
 
 export type KeepsakeType = 'compass' | 'musicbox' | 'locket' | 'watch'
@@ -301,4 +277,17 @@ export interface HudTelemetry {
   feverActive: boolean
   ectoCount: number
   surgeEventName: string
+}
+
+/** The current phase of the game. */
+export type GamePhase = 'START' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY' | 'LEVEL_COMPLETE'
+
+/** The overall state of the game. */
+export interface GameState {
+  status: GamePhase
+  score: number
+  level: number
+  timer?: number
+  moves?: number
+  lives?: number
 }

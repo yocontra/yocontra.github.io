@@ -10,15 +10,10 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react'
-import React from 'react'
 import {
-  BIOME_PALETTES,
   BONUS_PERKS,
   GHOST_SPECS,
   HOME_UPGRADES,
-  MAP_TIER_ORDER,
-  MAP_TIER_SPECS,
-  STORY_MAPS,
   THEME,
   TOTAL_STORY_LEVELS,
 } from '../constants'
@@ -33,9 +28,11 @@ import type {
   RunStatsSummary,
   StageWinReward,
 } from '../types'
-import { formatNumber, formatSignedNumber } from '../utils'
-import { haptics } from '../utils/haptics'
-import { MenuOverlay, gameAudio } from '../utils/helper'
+import { formatNumber, formatSignedNumber } from '../format'
+import { haptics } from '../haptics'
+import { BIOME_PALETTES, MAP_TIER_ORDER, MAP_TIER_SPECS, STORY_MAPS } from '../maps'
+import { gameAudio } from '../audio'
+import { MenuOverlay } from './MenuOverlay'
 import {
   GAME_DOCK_STYLE,
   GAME_PANEL_STYLE,
@@ -65,7 +62,7 @@ import {
 } from './GameIcons'
 
 /** Reusable 3-column post-match breakdown grid shared by Level Complete, Victory & Game Over. */
-export function PostMatchStatsGrid({
+function PostMatchStatsGrid({
   runStats,
   labelColor = '#b8a786',
 }: {

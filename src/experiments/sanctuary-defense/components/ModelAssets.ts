@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createSeededRandom } from '../utils'
+import { createSeededRandom } from '../random'
 
 type LathePoint = THREE.Vector2
 

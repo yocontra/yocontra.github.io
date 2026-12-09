@@ -22,6 +22,7 @@ const STAGES: string[][][] = [
   [['bun', 'run', 'debt']],
   [['bun', 'scripts/no-js.ts']],
   [['bun', 'tools/check-item-thumbs.ts']],
+  [['bun', 'tools/build-pwa-icons.ts', '--check']],
 ]
 /** Static stages share a few cores; the test workers keep the rest. */
 const STATIC_CONCURRENCY = 3

@@ -55,6 +55,7 @@ import type {
   ContractKind,
   DailyHauntProfile,
   EctoplasmSpill,
+  GameState,
   GhostArchetypeId,
   GhostEntranceStyle,
   GhostOrderKind,
@@ -74,8 +75,9 @@ import type {
   TrayItem,
   WorldPopup,
 } from './types'
-import { formatMultiplier, formatNumber, formatSignedNumber, isBodyAlive, toVec3 } from './utils'
-import { gameAudio, type GameState } from './utils/helper'
+import { formatMultiplier, formatNumber, formatSignedNumber } from './format'
+import { isBodyAlive, toVec3 } from './physics'
+import { gameAudio } from './audio'
 
 // ============================================================================
 // PRE-ALLOCATED SCRATCH OBJECTS (ZERO ALLOCATIONS INSIDE useFrame)
@@ -2672,8 +2674,9 @@ export const Game = React.memo(function Game({
       console.error(err)
       setWebGlAvailable(false)
       // R3F accepts an async gl factory at runtime. A never-settling renderer
-      // keeps the failed canvas inert while the WebGL fallback UI renders.
-      return new Promise<never>(() => {}) as unknown as THREE.WebGLRenderer
+      // keeps the failed canvas inert while the WebGL fallback UI renders; the
+      // sync factory typings need the unreachable value narrowed explicitly.
+      return new Promise<never>(() => {}) as never
     }
   }, [])
 

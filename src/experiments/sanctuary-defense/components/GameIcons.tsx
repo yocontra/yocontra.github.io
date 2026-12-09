@@ -1,4 +1,3 @@
-import React from 'react'
 import { BIOME_PALETTES, TILE_SIZE } from '../maps'
 import type {
   GhostType,

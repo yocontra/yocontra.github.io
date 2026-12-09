@@ -6,6 +6,7 @@ import type {
   DailyGoalKind,
   DailyTwistId,
   DifficultyId,
+  GameState,
   GhostInstance,
   GhostType,
   HomeUpgradesState,
@@ -23,7 +24,6 @@ import type {
   TowerLevel,
   TowerType,
 } from '../types'
-import type { GameState } from '../utils/helper'
 
 export const MAX_PROJECTILES = 96
 export const MAX_PARTICLES = 240
@@ -31,7 +31,7 @@ export const MAX_BEAMS = 36
 export const MAX_RINGS = 18
 export const MAX_POOLS = 12
 
-export interface ProjectileItem {
+interface ProjectileItem {
   active: boolean
   mode: 'linear' | 'arced'
   towerId: string
@@ -69,7 +69,7 @@ export interface ProjectileItem {
   size: number
 }
 
-export interface AcidPoolItem {
+interface AcidPoolItem {
   active: boolean
   towerId: string
   branch: TowerBranch
@@ -84,7 +84,7 @@ export interface AcidPoolItem {
   color: string
 }
 
-export interface ParticleItem {
+interface ParticleItem {
   active: boolean
   x: number
   y: number
@@ -98,7 +98,7 @@ export interface ParticleItem {
   color: string
 }
 
-export interface BeamItem {
+interface BeamItem {
   active: boolean
   ax: number
   ay: number
@@ -111,7 +111,7 @@ export interface BeamItem {
   color: string
 }
 
-export interface ShockRingItem {
+interface ShockRingItem {
   active: boolean
   x: number
   z: number

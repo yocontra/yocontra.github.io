@@ -7,10 +7,16 @@ import Bare from '~/layouts/Bare.astro'
   title="Sanctuary Defense"
   description="Build ghost-hunting towers, unlock arcane perks, and cast powers to defend your Victorian sanctuary from invading spirits."
   viewport="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+  appleIcon="/experiments/sanctuary-defense/apple-touch-icon.png"
 >
   <Fragment slot="head">
     <meta name="theme-color" content="#0d0912" />
     <link rel="manifest" href="/experiments/sanctuary-defense/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sanctuary Defense" />
+    <link rel="icon" href="/experiments/sanctuary-defense/icon.svg" type="image/svg+xml" />
     <style is:inline>
       html,
       body {

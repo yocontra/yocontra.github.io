@@ -9,7 +9,7 @@ import { TOTAL_STORY_LEVELS } from './constants'
  * localStorage so a reload resumes the player's unlocked stage and score.
  */
 
-export interface SavedRun {
+interface SavedRun {
   readonly level: number
   readonly score: number
 }
@@ -38,7 +38,7 @@ function normalizeScore(value: unknown): number {
 }
 
 /** Reads the persisted run, or null when the player has never finished a stage. */
-export function loadSavedRun(): SavedRun | null {
+function loadSavedRun(): SavedRun | null {
   const store = storage()
   if (!store) return null
   try {
@@ -54,7 +54,7 @@ export function loadSavedRun(): SavedRun | null {
 }
 
 /** Persists the run. A level of 1 with no score is the initial state, not a save. */
-export function saveRun(level: number, score: number): void {
+function saveRun(level: number, score: number): void {
   const store = storage()
   if (!store) return
   try {
@@ -67,17 +67,6 @@ export function saveRun(level: number, score: number): void {
     )
   } catch {
     // Storage full or blocked: the run still plays, it just will not resume.
-  }
-}
-
-/** Removes the saved run, e.g. after a campaign victory. */
-export function clearSavedRun(): void {
-  const store = storage()
-  if (!store) return
-  try {
-    store.removeItem(STORAGE_KEY)
-  } catch {
-    // Ignore blocked storage.
   }
 }
 

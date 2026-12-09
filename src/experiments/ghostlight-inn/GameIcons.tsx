@@ -1,4 +1,3 @@
-import React from 'react'
 import type { GhostArchetypeId, InnUpgradeId, KeepsakeType, RelicId, TeaType } from './types'
 
 interface IconProps {
@@ -257,29 +256,6 @@ export function HarmonyHeartIcon({
         fill={filled ? 'currentColor' : 'none'}
         stroke="currentColor"
         strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-/** Illustrated Midnight Clock icon. */
-export function TimerClockIcon({ size = 14, className = '' }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="8.5" fill="#1e1b4b" stroke="#fbbf24" strokeWidth="1.8" />
-      <path
-        d="M12 7.5v4.8l3.2 2"
-        stroke="#fde68a"
-        strokeWidth="1.9"
-        strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>

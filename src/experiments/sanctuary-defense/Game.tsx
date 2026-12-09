@@ -39,25 +39,27 @@ import {
   YardScenery,
 } from './components/WorldProps'
 import {
-  BIOME_PALETTES,
   BONUS_PERKS,
   CENTURY_MILESTONE_ROUND,
   DIFFICULTY_SPECS,
   GHOST_SPECS,
   TOWER_SPECS,
   TOTAL_STORY_LEVELS,
-  buildMapTileLayout,
   getConfig,
-  getHouseDoorRotY,
   getMapForLevel,
   getNextUpgradeSpec,
-  getPathElevationAt,
   getScaledCost,
   getTowerDisplayName,
   getWaveDefForRound,
+} from './constants'
+import {
+  BIOME_PALETTES,
+  buildMapTileLayout,
+  getHouseDoorRotY,
+  getPathElevationAt,
   tileKey,
   worldToTile,
-} from './constants'
+} from './maps'
 import {
   MAX_BEAMS,
   MAX_PARTICLES,
@@ -68,7 +70,6 @@ import {
   getEffectiveTowerStats,
   getRoundCashMultiplier,
   getWaveScaling,
-  type GameControlApi,
   type GameProps,
   type SimulationState,
   type SpawnQueueEntry,
@@ -86,11 +87,9 @@ import type {
   TowerBranch,
   TowerType,
 } from './types'
-import { formatNumber } from './utils'
-import { haptics } from './utils/haptics'
-import { gameAudio } from './utils/helper'
-
-export type { GameControlApi, GameProps }
+import { formatNumber } from './format'
+import { haptics } from './haptics'
+import { gameAudio } from './audio'
 
 // Static Canvas configuration (never inline objects on <Canvas>)
 const IS_COMPACT_MOBILE_GPU =

@@ -9,7 +9,7 @@ import {
   WingEmblemIcon,
 } from './GameIcons'
 import type { TrayItem } from './types'
-import { formatClock, formatMultiplier, formatNumber, formatPercent } from './utils'
+import { formatClock, formatMultiplier, formatNumber, formatPercent } from './format'
 
 // ============================================================================
 // UNIFIED VICTORIAN PARANORMAL UI PRIMITIVES & DESIGN TOKENS

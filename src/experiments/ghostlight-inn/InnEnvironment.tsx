@@ -65,7 +65,7 @@ import {
   createTurnedNewelGeometry,
 } from './SculptedGeometries'
 import type { InnUpgrades, TeaType } from './types'
-import { isBodyAlive, toVec3 } from './utils'
+import { isBodyAlive, toVec3 } from './physics'
 
 function createProceduralTexture(
   generator: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,

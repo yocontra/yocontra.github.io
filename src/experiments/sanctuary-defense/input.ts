@@ -1,10 +1,10 @@
 import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react'
 
 /** Actions that can be triggered by the user. */
-export type InputAction = 'left' | 'right' | 'up' | 'down' | 'confirm' | 'cancel' | 'tap'
+type InputAction = 'left' | 'right' | 'up' | 'down' | 'confirm' | 'cancel' | 'tap'
 
 /** Represents the state of the pointer (mouse/touch). */
-export interface PointerState {
+interface PointerState {
   /** Pointer position in NDC (-1..1) for raycasting. */
   nx: number
   ny: number

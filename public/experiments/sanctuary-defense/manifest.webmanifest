@@ -1,29 +1,34 @@
 {
-  "id": "sanctuary-defense-pwa",
+  "id": "/experiments/sanctuary-defense/",
   "name": "Sanctuary Defense",
   "short_name": "Sanctuary",
-  "description": "Build Victorian ghost-hunting towers, unlock arcane perks, and defend your sanctuary from invading spirits.",
+  "description": "Build ghost-hunting towers, unlock arcane perks, and cast powers to defend your Victorian sanctuary from invading spirits.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "fullscreen",
-    "standalone",
-    "minimal-ui"
-  ],
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "any",
   "background_color": "#0d0912",
   "theme_color": "#0d0912",
-  "categories": [
-    "games",
-    "strategy"
-  ],
+  "categories": ["games", "strategy"],
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

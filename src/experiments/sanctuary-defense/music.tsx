@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 export type MusicIntensity = 'prep' | 'battle' | 'boss'
 
@@ -554,5 +554,3 @@ export function AdaptiveMusic({
 
   return null
 }
-
-export default AdaptiveMusic

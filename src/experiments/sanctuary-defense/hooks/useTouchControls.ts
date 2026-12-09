@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { TouchState } from '../types'
 
 /** Checks primary pointer coarseness (never gates on maxTouchPoints or viewport width). */
-export const isCoarsePointer = (): boolean =>
+const isCoarsePointer = (): boolean =>
   typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false)
 
 /** Creates a clean initial touch-input state snapshot. */

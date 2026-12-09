@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { gameAudio } from './audio'
 import {
   getCareerRankInfo,
   getConfig,
@@ -40,12 +41,12 @@ import { haptics } from './haptics'
 import { HauntedMusic } from './HauntedMusic'
 import { createInitialInputSnapshot, type InputSnapshot } from './input'
 import { getMapLayout, MAP_LAYOUTS } from './MapLayouts'
-import { installHomeScreenMetadata } from './pwaMetadata'
 import { createTouchState, InnTouchControls, useTouchMode, useTouchReset } from './TouchControls'
 import type {
   CareerStats,
   ContractKind,
   DailyContract,
+  GameState,
   GhostArchetypeId,
   GuestbookBonds,
   HudTelemetry,
@@ -55,8 +56,7 @@ import type {
   RelicId,
   ShiftSummary,
 } from './types'
-import { gameAudio, type GameState, useIsMobile } from './utils/helper'
-import { useRunPersistence, useSavedRun } from './platform'
+import { useIsMobile, useRunPersistence, useSavedRun } from './platform'
 
 const DEFAULT_UPGRADES: InnUpgrades = {
   copperKettle: 0,
@@ -133,9 +133,8 @@ export default function App() {
   const touchRef = useRef(createTouchState())
   const showTouchControls = useTouchMode(touchRef)
 
-  // Inject PWA Home Screen metadata & Victorian CSS once
+  // Inject the Victorian CSS classes once
   useEffect(() => {
-    installHomeScreenMetadata()
     installVictorianThemeStyles()
   }, [])
 

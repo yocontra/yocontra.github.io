@@ -9,7 +9,7 @@ import type {
   TileKind,
   WaveDef,
 } from './types'
-import { createSeededRandom } from './utils'
+import { createSeededRandom } from './random'
 
 export const TILE_SIZE = 2.0
 export const GRID_MIN_COL = -8

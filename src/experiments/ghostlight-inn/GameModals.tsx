@@ -1,5 +1,4 @@
 import { Home, Info, Play, RotateCw, Settings, Trophy, Volume2, VolumeX, Zap } from 'lucide-react'
-import React from 'react'
 import {
   ALL_GHOST_ARCHETYPES,
   getConfig,
@@ -58,8 +57,9 @@ import type {
   LedgerTab,
   ShiftSummary,
 } from './types'
-import { formatNumber, formatRatio, formatSignedNumber } from './utils'
-import { gameAudio, MenuOverlay } from './utils/helper'
+import { formatNumber, formatRatio, formatSignedNumber } from './format'
+import { gameAudio } from './audio'
+import { MenuOverlay } from './overlay'
 
 const DISPLAY_FONT_STYLE = { fontFamily: THEME.displayFont }
 

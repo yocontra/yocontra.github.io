@@ -125,7 +125,7 @@ export function HauntedMusic({
       if (!ctxRef.current && typeof window !== 'undefined') {
         const AC =
           window.AudioContext ||
-          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+          (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
         if (!AC) return null
         const ctx = new AC()
         const master = ctx.createGain()

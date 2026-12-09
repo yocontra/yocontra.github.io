@@ -9,7 +9,7 @@ import {
   TowerArtIcon,
 } from './GameIcons'
 import { THEME } from '../constants'
-import { formatNumber } from '../utils'
+import { formatNumber } from '../format'
 
 /**
  * Authentic Paranormal Victorian Fleur-de-Lis Damask Wallpaper SVG Tile (smoked gold on obsidian plum).
@@ -241,7 +241,7 @@ export function ManorHealthGauge({ hp, maxHp }: { hp: number; maxHp: number }) {
 }
 
 /** Custom Illustrated Paranormal Victorian Tarot Backdrop Artwork behind each Tower Card! */
-export function TowerCardBackdropSvg({ type }: { type: TowerType }) {
+function TowerCardBackdropSvg({ type }: { type: TowerType }) {
   if (type === 'fire') {
     return (
       <svg

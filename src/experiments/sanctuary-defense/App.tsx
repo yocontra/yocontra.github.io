@@ -1,5 +1,5 @@
 import { Activity, Home, Info, Pause, Play, Trophy, Zap } from 'lucide-react'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   GAME_DOCK_STYLE,
   GAME_HEADER_STYLE,
@@ -51,16 +51,13 @@ import {
   StageOutcomeOverlays,
 } from './components/GameModals'
 import {
-  BIOME_PALETTES,
   BONUS_PERKS,
   DAILY_TWISTS,
   DIFFICULTY_ORDER,
   DIFFICULTY_SPECS,
   GHOST_SPECS,
   HOME_UPGRADES,
-  MAP_TIER_SPECS,
   STORY_CAMPAIGN_ROUNDS,
-  STORY_MAPS,
   THEME,
   TOWER_ORDER,
   TOWER_SPECS,
@@ -71,15 +68,13 @@ import {
   getScaledCost,
   getTowerDisplayName,
 } from './constants'
-import { Game, type GameControlApi } from './Game'
-import { createTouchState, useTouchMode, useTouchReset } from './hooks/useTouchControls'
-import { createInitialInputSnapshot, type InputSnapshot } from './input'
 import type {
   ActiveSubModal,
   DailyGoal,
   DailyGoalKind,
   DailyTwistId,
   DifficultyId,
+  GameState,
   GhostType,
   HomeUpgradeId,
   HomeUpgradesState,
@@ -95,11 +90,16 @@ import type {
   TowerType,
   TowerUpgradePreview,
 } from './types'
-import { formatDecimal, formatNumber } from './utils'
-import { haptics } from './utils/haptics'
-import { type GameState, gameAudio, useIsMobile } from './utils/helper'
-import { installHomescreenMetadata } from './utils/homescreenMeta'
-import AdaptiveMusic, { type MusicIntensity } from './utils/MusicEngine'
+import { gameAudio } from './audio'
+import { formatDecimal, formatNumber } from './format'
+import { Game } from './Game'
+import type { GameControlApi } from './game/simulation'
+import { haptics } from './haptics'
+import { useIsMobile } from './hooks/useIsMobile'
+import { createTouchState, useTouchMode, useTouchReset } from './hooks/useTouchControls'
+import { createInitialInputSnapshot, type InputSnapshot } from './input'
+import { BIOME_PALETTES, MAP_TIER_SPECS, STORY_MAPS } from './maps'
+import { AdaptiveMusic, type MusicIntensity } from './music'
 import { useRunPersistence, useSavedRun } from './platform'
 
 const INITIAL_HUD: HudSnapshot = {
@@ -152,11 +152,6 @@ export default function App() {
 
   // Daily Challenge deterministic seed for today
   const dailyInfo = useMemo(() => getDailyChallengeInfo(), [])
-
-  // Install Homescreen / PWA metadata, opaque PNG Apple Touch Icons, Android maskable icons, splash screens & manifest
-  useEffect(() => {
-    installHomescreenMetadata()
-  }, [])
 
   // Boot parameters resolved from the locally persisted run (if any).
   const { initialLevel, initialScore, persistenceEnabled } = useSavedRun()
@@ -390,7 +385,7 @@ export default function App() {
 
   useEffect(() => {
     const canHandleBackKey = ['PLAYING', 'PAUSED'].includes(gameState.status) || isGameMenuOpen
-    ;(window as unknown as Record<string, unknown>).canHandleBackKey = canHandleBackKey
+    ;(window as Window & { canHandleBackKey?: boolean }).canHandleBackKey = canHandleBackKey
   }, [gameState.status, isGameMenuOpen])
 
   // --- Game Init / Run Control ---

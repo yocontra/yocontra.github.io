@@ -39,24 +39,27 @@ Touch controls and a mobile-safe HUD are part of the layout.
 
 ## Layout
 
-| Path                                             | What                                                                 |
-| ------------------------------------------------ | -------------------------------------------------------------------- |
-| `App.tsx`                                        | Run control, economy, menus, HUD, progression                        |
-| `Game.tsx`                                       | react-three-fiber scene: estate, path markers, towers, enemies       |
-| `game/simulation.ts`                             | Pure match simulation: projectiles, beams, pools, waves, cash curves |
-| `maps.ts`                                        | Story maps and daily map selection                                   |
-| `components/GameEntities.tsx`                    | Ghost and tower meshes with animation state                          |
-| `components/GameArt.tsx`, `VictorianShaders.tsx` | Gothic HUD art, crests, shaders                                      |
-| `components/ModelAssets.ts`                      | Procedural geometry and material factories                           |
-| `components/GameModals.tsx`                      | Start, guide, compendium, victory, defeat and settings UIs           |
-| `components/TacticalSceneHelpers.tsx`            | Placement ghosts, ranges, selection feedback                         |
-| `constants.ts`                                   | Tower specs, ghost specs, economy, ranks, tuning                     |
-| `utils/MusicEngine.tsx`                          | Adaptive procedural score (prep / battle / boss)                     |
-| `utils/homescreenMeta.ts`                        | Generated home-screen icons and manifest                             |
-| `platform.ts`                                    | Run persistence in `localStorage` (level + score)                    |
-| `fonts.ts`                                       | Self-hosted Fontsource faces (Cinzel, Crimson Pro)                   |
-| `hooks/useTouchControls.ts`                      | Touch input                                                          |
-| `types.ts`                                       | Shared game types                                                    |
+| Path                                                        | What                                                                 |
+| ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| `Root.tsx`                                                  | Astro island entry: styles, bootstrap patches, fonts, `App`          |
+| `App.tsx`                                                   | Run control, economy, menus, HUD, progression                        |
+| `Game.tsx`                                                  | react-three-fiber scene: estate, path markers, towers, enemies       |
+| `game/simulation.ts`                                        | Pure match simulation: projectiles, beams, pools, waves, cash curves |
+| `maps.ts`                                                   | Story maps and daily map selection                                   |
+| `constants.ts`                                              | Tower specs, ghost specs, economy, ranks, tuning                     |
+| `types.ts`                                                  | Shared game types                                                    |
+| `components/GameEntities.tsx`                               | Ghost and tower meshes with animation state                          |
+| `components/GameArt.tsx`, `components/VictorianShaders.tsx` | Gothic HUD art, crests, shaders                                      |
+| `components/ModelAssets.ts`                                 | Procedural geometry and material factories                           |
+| `components/GameModals.tsx`, `components/MenuOverlay.tsx`   | Start, guide, compendium, victory, defeat and settings UIs           |
+| `components/TacticalSceneHelpers.tsx`                       | Placement ghosts, ranges, selection feedback                         |
+| `audio.ts`                                                  | Procedural SFX synth (Web Audio, no asset files)                     |
+| `music.tsx`                                                 | Adaptive procedural score (prep / battle / boss)                     |
+| `haptics.ts`                                                | Touch vibration patterns                                             |
+| `platform.ts`                                               | Run persistence in `localStorage` (level + score)                    |
+| `fonts.ts`                                                  | Self-hosted Fontsource faces (Cinzel, Crimson Pro)                   |
+| `input.ts`, `hooks/useTouchControls.ts`                     | Pointer/keyboard input and on-screen touch controls                  |
+| `hooks/useIsMobile.ts`, `format.ts`, `random.ts`             | Viewport detection, number formatting, seeded RNG                    |
 
 ## Running it
 

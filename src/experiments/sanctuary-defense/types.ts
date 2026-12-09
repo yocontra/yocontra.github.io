@@ -1,34 +1,5 @@
-/** 3D Vector. */
-export interface Vec3 {
-  x: number
-  y: number
-  z: number
-}
-
 /** 3D Position as a tuple. */
 export type Position3D = [number, number, number]
-
-/** Represents an object in the 3D scene. */
-export interface Entity3D {
-  id: string | number
-  type?: string
-  position: Vec3 | Position3D
-  rotation?: Vec3 | Position3D
-  scale?: Vec3 | Position3D
-  velocity?: Vec3
-  active?: boolean
-}
-
-/** Represents a particle in a particle system. */
-export interface Particle {
-  id: string | number
-  position: Vec3 | Position3D
-  velocity?: Vec3 | Position3D
-  life: number
-  maxLife: number
-  color?: string
-  size?: number
-}
 
 export type TowerType = 'fire' | 'ice' | 'zap' | 'sun' | 'sniper' | 'alch'
 
@@ -85,7 +56,7 @@ export type ActiveSubModal = 'none' | 'maps' | 'upgrades' | 'goals' | 'guide'
 
 export type ScreenFlashKind = 'damage' | 'power' | 'combo'
 
-export interface WaterRect {
+interface WaterRect {
   c1: number
   r1: number
   c2: number
@@ -234,7 +205,7 @@ export interface GhostInstance {
 
 export type TileKind = 'open' | 'path' | 'house' | 'gate' | 'prop' | 'water'
 
-export type MapLandmarkKind = 'fountain' | 'crypt' | 'tree' | 'grave' | 'rock' | 'lamp' | 'hedge'
+type MapLandmarkKind = 'fountain' | 'crypt' | 'tree' | 'grave' | 'rock' | 'lamp' | 'hedge'
 
 export interface MapPropPlacement {
   col: number
@@ -285,7 +256,7 @@ export interface MapTileLayout {
   overpasses: OverpassDef[]
 }
 
-export interface WaveSpawnGroup {
+interface WaveSpawnGroup {
   type: GhostType
   count: number
   interval: number
@@ -377,4 +348,14 @@ export interface TouchState {
   held: Record<string, boolean>
   taps: Record<string, number>
   usingTouch: boolean
+}
+
+/** The current phase of the game. */
+type GamePhase = 'START' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY' | 'LEVEL_COMPLETE'
+
+/** The overall run state shared between the simulation and the HUD. */
+export interface GameState {
+  status: GamePhase
+  score: number
+  level: number
 }

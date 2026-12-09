@@ -10,7 +10,7 @@ import {
   type BiomePalette,
 } from '../maps'
 import type { HouseMapDef, MapTileLayout } from '../types'
-import { createSeededRandom } from '../utils'
+import { createSeededRandom } from '../random'
 import { getSharedModelAssets } from './ModelAssets'
 import {
   createMoonbeamShaderMaterial,

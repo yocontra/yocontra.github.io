@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import React, { type MutableRefObject, useEffect, useMemo, useRef } from 'react'
+import { type MutableRefObject, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createVictorianCoatTexture } from './PaintedTextures'
 import {

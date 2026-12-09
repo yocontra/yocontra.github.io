@@ -11,7 +11,7 @@ import {
   type BiomePalette,
 } from '../maps'
 import type { HomeUpgradesState, HouseMapDef, MapTileLayout, OverpassDef } from '../types'
-import { createSeededRandom } from '../utils'
+import { createSeededRandom } from '../random'
 import { EstateStorytellingDetails } from './EstateDetails'
 import { getSharedModelAssets } from './ModelAssets'
 import {
@@ -50,7 +50,7 @@ function createProceduralTexture(
 }
 
 /** Atmospheric Haze Wall cylinder that blends terrain edge seamlessly into the night sky. */
-export const HazeWall = React.memo(function HazeWall({
+const HazeWall = React.memo(function HazeWall({
   radius = 48,
   height = 22,
   color,
@@ -97,7 +97,7 @@ const STAR_COUNT = 110
 const _starDummy = new THREE.Object3D()
 
 /** Luminous Biome-Matched Full Moon with craters, halo glow, and twinkling star dome. */
-export const MoonlitSkyBackdrop = React.memo(function MoonlitSkyBackdrop({
+const MoonlitSkyBackdrop = React.memo(function MoonlitSkyBackdrop({
   palette,
 }: {
   palette: BiomePalette

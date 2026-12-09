@@ -46,13 +46,18 @@ Touch controls appear automatically on phones and tablets.
 | `GameModals.tsx`                                                 | Title, guide, ledger, guestbook, shift-complete, victory and game-over UIs |
 | `GameGraphics.tsx`                                               | Victorian HUD chrome, fonts and injected CSS classes                       |
 | `GameIcons.tsx`                                                  | Hand-drawn SVG icon set                                                    |
-| `HauntedMusic.tsx`                                               | Procedural WebAudio waltz (no audio files)                                 |
-| `constants.ts`                                                   | Tuning, themes, upgrades, relics, trophies, daily contracts                |
-| `platform.ts`                                                    | Run persistence in `localStorage` (level + score)                          |
+| `HauntedMusic.tsx`                                              | Procedural WebAudio waltz (no audio files)                                 |
+| `audio.ts`                                                      | Procedural WebAudio sound effects (`gameAudio`)                            |
+| `overlay.tsx`                                                   | Accessible full-screen menu dialog shell                                   |
+| `constants.ts`                                                  | Tuning, themes, upgrades, relics, trophies, daily contracts                |
+| `platform.ts`                                                   | Run persistence in `localStorage` and mobile detection                     |
 | `fonts.ts`                                                       | Self-hosted Fontsource faces (Cinzel, Lora, Spectral)                      |
-| `pwaMetadata.ts`                                                 | Generated home-screen icons and manifest                                   |
 | `TouchControls.tsx`, `input.ts`, `haptics.ts`                    | Touch pads, keyboard state, device haptics                                 |
+| `format.ts`, `physics.ts`                                        | UI number formatting and Rapier-safe vector helpers                        |
 | `types.ts`                                                       | Shared game types                                                          |
+
+The installable-app manifest and icons are static files served from
+`public/experiments/ghostlight-inn/`; the Astro page links them.
 
 ## Running it
 
