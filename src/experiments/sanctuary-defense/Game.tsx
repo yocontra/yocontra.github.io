@@ -99,6 +99,12 @@ const IS_COMPACT_MOBILE_GPU =
     window.screen?.width ?? window.innerWidth,
     window.screen?.height ?? window.innerHeight,
   ) <= 560
+/** The function form of R3F's `gl` prop (excluding a pre-built renderer). */
+type FunctionMember<T> = T extends (...args: infer Args) => infer Result
+  ? (...args: Args) => Result
+  : never
+type CanvasGlFactory = FunctionMember<NonNullable<React.ComponentProps<typeof Canvas>['gl']>>
+
 const CANVAS_DPR: [number, number] = IS_COMPACT_MOBILE_GPU ? [1, 1.5] : [1, 2]
 const SHADOW_MAP_SIZE: [number, number] = IS_COMPACT_MOBILE_GPU ? [1024, 1024] : [2048, 2048]
 const COMPOSER_MULTISAMPLING = 0
@@ -3660,7 +3666,7 @@ export function Game(props: GameProps) {
     }
   }, [props.gameStateRef])
 
-  const createGlRenderer = useCallback((defaultProps: Record<string, unknown>) => {
+  const createGlRenderer = useCallback<CanvasGlFactory>((defaultProps) => {
     try {
       const context =
         !defaultProps.context && defaultProps.canvas instanceof HTMLCanvasElement

@@ -101,7 +101,7 @@ export function useTouchMode(touch: MutableRefObject<TouchState>): boolean {
 /** Resets touch state cleanly across phase changes, pause toggles, and tab switches. */
 export function useTouchReset(
   touch: MutableRefObject<TouchState>,
-  resetKey?: unknown,
+  resetKey?: string,
   showTouchControls?: boolean,
   isGameMenuOpen?: boolean,
 ): void {

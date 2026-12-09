@@ -21,6 +21,7 @@ const STAGES: string[][][] = [
   [['tsrs', '-p', 'src/experiments/sanctuary-defense']],
   [['bun', 'run', 'debt']],
   [['bun', 'scripts/no-js.ts']],
+  [['bun', 'scripts/no-any.ts']],
   [['bun', 'tools/check-item-thumbs.ts']],
   [['bun', 'tools/build-pwa-icons.ts', '--check']],
 ]

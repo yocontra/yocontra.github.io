@@ -9,14 +9,14 @@ interface Request {
   frames: number
 }
 
-// The DOM lib types the global scope as a Window; inside a worker it is a worker scope.
-const scope = globalThis as unknown as Worker
+// The DOM lib types the global scope as a Window; this file runs in a worker scope.
+const postBlobs = globalThis.postMessage.bind(globalThis) as (message: { blobs: Blob[] }) => void
 
-scope.onmessage = (event: MessageEvent<Request>) => {
+globalThis.onmessage = (event: MessageEvent<Request>) => {
   const { src, frames } = event.data
   render(src, frames).then(
-    (blobs) => scope.postMessage({ blobs }),
-    () => scope.postMessage({ blobs: [] }),
+    (blobs) => postBlobs({ blobs }),
+    () => postBlobs({ blobs: [] }),
   )
 }
 

@@ -27,13 +27,18 @@ function storage(): Storage | null {
   }
 }
 
-function normalizeLevel(value: unknown): number {
+interface StoredRun {
+  readonly level?: string | number | null
+  readonly score?: string | number | null
+}
+
+function normalizeLevel(value: string | number | null | undefined): number {
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.min(MAX_LEVEL, Math.max(1, Math.floor(value)))
     : 1
 }
 
-function normalizeScore(value: unknown): number {
+function normalizeScore(value: string | number | null | undefined): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
 }
 
@@ -44,10 +49,9 @@ function loadSavedRun(): SavedRun | null {
   try {
     const raw = store.getItem(STORAGE_KEY)
     if (!raw) return null
-    const parsed: unknown = JSON.parse(raw)
+    const parsed = JSON.parse(raw) as StoredRun | null
     if (!parsed || typeof parsed !== 'object') return null
-    const { level, score } = parsed as Record<string, unknown>
-    return { level: normalizeLevel(level), score: normalizeScore(score) }
+    return { level: normalizeLevel(parsed.level), score: normalizeScore(parsed.score) }
   } catch {
     return null
   }

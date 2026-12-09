@@ -372,7 +372,7 @@ export function TapButton({
 
 export function useTouchReset(
   touch: React.MutableRefObject<TouchState>,
-  resetKey?: unknown,
+  resetKey?: string,
   showTouchControls?: boolean,
   isGameMenuOpen?: boolean,
 ) {
