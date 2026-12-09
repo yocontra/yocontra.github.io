@@ -9,7 +9,6 @@ const TONE_CLASS: Record<OverlayTone, string> = {
   victory: 'bg-[#0d0a1b]/75 backdrop-blur-[4px]',
 }
 
-
 function isVisible(el: HTMLElement): boolean {
   const rect = el.getBoundingClientRect()
   if (rect.width === 0 || rect.height === 0) return false
@@ -98,7 +97,7 @@ interface MenuOverlayProps {
 /**
  * A highly resilient menu wrapper that statically decouples scrolling from flexbox alignment.
  * It strictly avoids the clipping bug on mobile by preventing flex justify-center from being assigned
- * to the overflow-y-auto boundary. Plugs seamlessly into the AI's generation workflows.
+ * to the overflow-y-auto boundary.
  * The inner children should provide their own box styling (e.g., w-full max-w-md bg-slate-900 rounded).
  *
  * Kept as a `zIndex`-positioned `<div role="dialog" aria-modal="true" data-game-modal="true">`
@@ -171,4 +170,3 @@ export function MenuOverlay({
     </div>
   )
 }
-

@@ -1,10 +1,3 @@
-/** 3D Vector. */
-export interface Vec3 {
-  x: number
-  y: number
-  z: number
-}
-
 /** 3D Position as a tuple. */
 export type Position3D = [number, number, number]
 

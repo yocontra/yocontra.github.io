@@ -24,17 +24,9 @@ function isVisible(el: HTMLElement): boolean {
   return style.visibility !== 'hidden' && style.display !== 'none' && !el.closest('[inert]')
 }
 
-function getActiveTvScope(): HTMLElement | null {
-  const scopes = Array.from(document.querySelectorAll<HTMLElement>('[data-tv-scope]')).filter(
-    isVisible,
-  )
-  return scopes.length ? scopes[scopes.length - 1] : null
-}
-
 /**
  * Auto-focuses the primary action button inside an overlay on mount and enables
- * D-pad arrow key focus navigation across focusable controls while cooperating
- * with `tv.tsx` (`useTvFocusRover`, `useTvModalStack`, and `TvScrollArea`).
+ * arrow-key focus navigation across the overlay's controls.
  */
 function useOverlayFocusNavigation(
   containerRef: RefObject<HTMLElement | null>,
@@ -43,15 +35,12 @@ function useOverlayFocusNavigation(
   useEffect(() => {
     const container = containerRef.current
     if (autoFocus && container) {
-      const activeScope = getActiveTvScope()
-      const isBlockedByExternalScope =
-        activeScope != null && !container.contains(activeScope) && !activeScope.contains(container)
       const active = document.activeElement
       const alreadyFocusedInside =
         active instanceof HTMLElement && active !== document.body && container.contains(active)
-      if (!isBlockedByExternalScope && !alreadyFocusedInside) {
+      if (!alreadyFocusedInside) {
         const focusables = Array.from(
-          container.querySelectorAll<HTMLElement>('button:not([disabled]), [data-tv-focusable]'),
+          container.querySelectorAll<HTMLElement>('button:not([disabled])'),
         )
         const target =
           container.querySelector<HTMLElement>('[data-testid="start-button"]') ??
@@ -71,14 +60,6 @@ function useOverlayFocusNavigation(
       const isLeft = e.key === 'ArrowLeft' || e.code === 'ArrowLeft'
       if (!isDown && !isUp && !isRight && !isLeft) return
 
-      const activeScope = getActiveTvScope()
-      if (
-        activeScope != null &&
-        !currentContainer.contains(activeScope) &&
-        !activeScope.contains(currentContainer)
-      ) {
-        return
-      }
       const active = document.activeElement
       if (
         active &&
@@ -89,18 +70,14 @@ function useOverlayFocusNavigation(
         return
       }
 
-      const scopeRoot =
-        activeScope != null && currentContainer.contains(activeScope)
-          ? activeScope
-          : currentContainer
       const items = Array.from(
-        scopeRoot.querySelectorAll<HTMLElement>('button:not([disabled]), [data-tv-focusable]'),
+        currentContainer.querySelectorAll<HTMLElement>('button:not([disabled])'),
       ).filter(isVisible)
       if (!items.length) return
 
       const isRtl =
         typeof window.getComputedStyle === 'function'
-          ? window.getComputedStyle(scopeRoot).direction === 'rtl'
+          ? window.getComputedStyle(currentContainer).direction === 'rtl'
           : (document.documentElement?.dir || '').toLowerCase() === 'rtl'
       const isNext = isDown || (isRtl ? isLeft : isRight)
       const index = active instanceof HTMLElement ? items.indexOf(active) : -1
@@ -129,7 +106,7 @@ export interface MenuOverlayProps {
 /**
  * A highly resilient menu wrapper that statically decouples scrolling from flexbox alignment.
  * It strictly avoids the clipping bug on mobile by preventing flex justify-center from being assigned
- * to the overflow-y-auto boundary. Plugs seamlessly into the AI's generation workflows.
+ * to the overflow-y-auto boundary.
  * The inner children should provide their own box styling (e.g., w-full max-w-md bg-slate-900 rounded).
  *
  * Kept as a `zIndex`-positioned `<div role="dialog" aria-modal="true" data-game-modal="true">`

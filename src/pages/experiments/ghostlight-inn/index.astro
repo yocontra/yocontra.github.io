@@ -7,6 +7,8 @@ import Bare from '~/layouts/Bare.astro'
   title="Ghostlight Inn"
   description="Run a 3D haunted manor for eerie apparitions: bottle Soulflames, distill Ecto elixirs, and keep the guests calm until dawn."
   viewport="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+  staticFavicon
+  icon="/experiments/ghostlight-inn/icon.svg"
   appleIcon="/experiments/ghostlight-inn/apple-touch-icon.png"
 >
   <Fragment slot="head">
@@ -16,7 +18,6 @@ import Bare from '~/layouts/Bare.astro'
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Ghostlight Inn" />
-    <link rel="icon" href="/experiments/ghostlight-inn/icon.svg" type="image/svg+xml" />
     <style is:inline>
       html,
       body {

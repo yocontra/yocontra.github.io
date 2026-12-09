@@ -1,7 +1,8 @@
 /**
  * Rasterize the canonical `public/experiments/<slug>/icon.svg` artwork into the PNGs the static
- * manifests and Astro pages install from. Sharp renders deterministically, so `--check` can fail
- * CI when the committed PNGs drift from the SVG or the settings below.
+ * manifests and Astro pages install from, and verify the manifest/page wiring in `--check` mode.
+ * Rasterizer output can drift by a level across libvips builds, so PNGs are compared with a tight
+ * per-pixel tolerance while the manifest, icon sizes and page links are checked exactly.
  */
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -11,6 +12,8 @@ interface Game {
   slug: string
   /** Manifest/theme background; also the opaque canvas behind every icon. */
   theme: string
+  name: string
+  shortName: string
 }
 
 interface Target {
@@ -21,8 +24,13 @@ interface Target {
 }
 
 const GAMES: Game[] = [
-  { slug: 'ghostlight-inn', theme: '#0f0c1d' },
-  { slug: 'sanctuary-defense', theme: '#0d0912' },
+  { slug: 'ghostlight-inn', theme: '#0f0c1d', name: 'Ghostlight Inn', shortName: 'Ghostlight' },
+  {
+    slug: 'sanctuary-defense',
+    theme: '#0d0912',
+    name: 'Sanctuary Defense',
+    shortName: 'Sanctuary',
+  },
 ]
 
 const TARGETS: Target[] = [
@@ -53,18 +61,124 @@ async function render(svg: Buffer, theme: string, target: Target): Promise<Buffe
     .toBuffer()
 }
 
+/**
+ * Cross-platform libvips builds can rasterize gradients and antialiasing a level or two apart,
+ * so committed icons are compared with a tight per-pixel tolerance rather than byte equality.
+ * Anything more than a few levels off, or affecting a visible part of the image, is stale.
+ */
+const MAX_MEAN_ABS_DIFF = 3
+const MAX_LOUD_CHANNEL_DIFF = 8
+const MAX_LOUD_FRACTION = 0.02
+
 async function matches(path: URL, expected: Buffer, target: Target): Promise<boolean> {
   if (!existsSync(path)) {
     return false
   }
-  const actual = await sharp(await readFile(path))
-    .raw()
-    .toBuffer({ resolveWithObject: true })
-  if (actual.info.width !== target.size || actual.info.height !== target.size) {
+  const bytes = await readFile(path)
+  const metadata = await sharp(bytes).metadata()
+  if (metadata.width !== target.size || metadata.height !== target.size) {
     return false
   }
+  if (metadata.channels !== 3 || metadata.hasAlpha) {
+    return false
+  }
+  const actual = await sharp(bytes).raw().toBuffer({ resolveWithObject: true })
   const rendered = await sharp(expected).raw().toBuffer({ resolveWithObject: true })
-  return actual.data.equals(rendered.data)
+  if (actual.data.equals(rendered.data)) {
+    return true
+  }
+  let sum = 0
+  let loud = 0
+  for (let i = 0; i < actual.data.length; i++) {
+    const diff = Math.abs((actual.data[i] ?? 0) - (rendered.data[i] ?? 0))
+    sum += diff
+    if (diff > MAX_LOUD_CHANNEL_DIFF) {
+      loud++
+    }
+  }
+  return (
+    sum / actual.data.length <= MAX_MEAN_ABS_DIFF && loud / actual.data.length <= MAX_LOUD_FRACTION
+  )
+}
+
+interface ManifestIcon {
+  src: string
+  sizes: string
+  type: string
+  purpose: string
+}
+
+interface Manifest {
+  id: string
+  name: string
+  short_name: string
+  start_url: string
+  scope: string
+  display: string
+  theme_color: string
+  background_color: string
+  icons: ManifestIcon[]
+}
+
+/** Cross-check the static manifest and Astro page so install metadata cannot drift silently. */
+async function wiringProblems(game: Game): Promise<string[]> {
+  const problems: string[] = []
+  const dir = new URL(`${game.slug}/`, ROOT)
+  const manifestUrl = new URL('manifest.webmanifest', dir)
+  if (!existsSync(manifestUrl)) {
+    return [`${game.slug}: missing manifest.webmanifest`]
+  }
+  const manifest = JSON.parse(await readFile(manifestUrl, 'utf8')) as Manifest
+  const expected: Record<string, string> = {
+    id: `/experiments/${game.slug}/`,
+    name: game.name,
+    short_name: game.shortName,
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    theme_color: game.theme,
+    background_color: game.theme,
+  }
+  for (const [field, value] of Object.entries(expected)) {
+    if (manifest[field as keyof Manifest] !== value) {
+      problems.push(`${game.slug}: manifest.${field} is not ${value}`)
+    }
+  }
+  for (const target of TARGETS.filter((candidate) => !candidate.file.includes('apple-touch'))) {
+    const icon = manifest.icons.find((candidate) => candidate.src === target.file)
+    const purpose = target.file.includes('maskable') ? 'maskable' : 'any'
+    if (!icon) {
+      problems.push(`${game.slug}: manifest has no ${target.file}`)
+      continue
+    }
+    if (icon.sizes !== `${target.size}x${target.size}` || icon.type !== 'image/png') {
+      problems.push(`${game.slug}: manifest declares the wrong size/type for ${target.file}`)
+    }
+    if (!icon.purpose.split(' ').includes(purpose)) {
+      problems.push(`${game.slug}: manifest purpose for ${target.file} is not ${purpose}`)
+    }
+  }
+
+  const page = await readFile(
+    new URL(`../src/pages/experiments/${game.slug}/index.astro`, import.meta.url),
+    'utf8',
+  )
+  for (const needle of [
+    `href="/experiments/${game.slug}/manifest.webmanifest"`,
+    `icon="/experiments/${game.slug}/icon.svg"`,
+    `appleIcon="/experiments/${game.slug}/apple-touch-icon.png"`,
+    'staticFavicon',
+    `content="${game.theme}"`,
+    'apple-mobile-web-app-capable',
+  ]) {
+    if (!page.includes(needle)) {
+      problems.push(`${game.slug}: page is missing ${needle}`)
+    }
+  }
+  if (page.includes('<link rel="icon"')) {
+    problems.push(`${game.slug}: page duplicates the layout favicon link`)
+  }
+  return problems
 }
 
 const check = process.argv.includes('--check')
@@ -86,10 +200,15 @@ for (const game of GAMES) {
 }
 
 if (check) {
-  if (stale.length > 0) {
-    throw new Error(`Stale PWA icons: ${stale.join(', ')}. Run bun tools/build-pwa-icons.ts.`)
+  const wiring: string[] = []
+  for (const game of GAMES) {
+    wiring.push(...(await wiringProblems(game)))
   }
-  console.log(`PWA icons current: ${GAMES.length * TARGETS.length} images`)
+  if (stale.length > 0 || wiring.length > 0) {
+    const details = [...stale.map((file) => `stale ${file}`), ...wiring].join('; ')
+    throw new Error(`PWA assets are out of date: ${details}. Run bun tools/build-pwa-icons.ts.`)
+  }
+  console.log(`PWA icons current: ${GAMES.length * TARGETS.length} images; wiring checked`)
 } else {
   console.log(`Wrote ${GAMES.length * TARGETS.length} PWA icons`)
 }

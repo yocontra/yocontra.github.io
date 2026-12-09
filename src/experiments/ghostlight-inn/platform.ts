@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { TOTAL_SHIFTS } from './constants'
 
 /**
  * Local platform glue for a standalone build.
@@ -15,9 +16,6 @@ export interface SavedRun {
 
 const STORAGE_KEY = 'contra.io/experiments/ghostlight-inn/run:v1'
 
-/** Horizontal shifts in the campaign. Mirrors `TOTAL_SHIFTS`. */
-const MAX_LEVEL = 12
-
 function storage(): Storage | null {
   try {
     return window.localStorage
@@ -28,7 +26,7 @@ function storage(): Storage | null {
 
 function normalizeLevel(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(MAX_LEVEL, Math.max(1, Math.floor(value)))
+    ? Math.min(TOTAL_SHIFTS, Math.max(1, Math.floor(value)))
     : 1
 }
 

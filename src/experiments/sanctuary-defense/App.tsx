@@ -383,11 +383,6 @@ export default function App() {
     finishOnboarding,
   ])
 
-  useEffect(() => {
-    const canHandleBackKey = ['PLAYING', 'PAUSED'].includes(gameState.status) || isGameMenuOpen
-    ;(window as Window & { canHandleBackKey?: boolean }).canHandleBackKey = canHandleBackKey
-  }, [gameState.status, isGameMenuOpen])
-
   // --- Game Init / Run Control ---
   const startRun = useCallback(
     (level: number, score: number, daily = false, endless = false) => {

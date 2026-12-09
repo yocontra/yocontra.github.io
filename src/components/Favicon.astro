@@ -1,16 +1,19 @@
 ---
 interface Props {
+  /** Override the site-wide tab icon (the game pages use their own). */
+  icon?: string
   /** Override the site-wide home-screen icon (the game pages use their own). */
   appleIcon?: string
 }
 
-const { appleIcon = '/apple-touch-icon.png' } = Astro.props
+const { icon = '/favicon.svg', appleIcon = '/apple-touch-icon.png' } = Astro.props
 ---
 
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href={icon} type="image/svg+xml" />
 <link rel="apple-touch-icon" href={appleIcon} />
 <script>
   import { spinFavicon } from '~/lib/spinning-favicon.ts'
 
+  // spinFavicon itself skips pages that set <html data-static-favicon> (Bare's `staticFavicon`).
   spinFavicon()
 </script>

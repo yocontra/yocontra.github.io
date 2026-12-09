@@ -11,8 +11,10 @@ interface Props {
   noindex?: boolean
   /** Legacy pages that had no viewport meta can opt out to match their original rendering. */
   viewport?: string | false
-  /** Benchmarks: skip the spinning favicon so it never shows up in a profile. */
+  /** Benchmarks and games: skip the spinning favicon so it never shows up in a profile. */
   staticFavicon?: boolean
+  /** Override the site-wide tab icon (the game pages use their own). */
+  icon?: string
   /** Override the site-wide home-screen icon (the game pages use their own). */
   appleIcon?: string
 }
@@ -23,6 +25,7 @@ const {
   noindex = false,
   viewport = 'width=device-width, initial-scale=1',
   staticFavicon = false,
+  icon,
   appleIcon,
 } = Astro.props
 ---
@@ -35,7 +38,7 @@ const {
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex, nofollow" />}
-    <Favicon {...appleIcon ? { appleIcon } : {}} />
+    <Favicon {...icon ? { icon } : {}} {...appleIcon ? { appleIcon } : {}} />
     <slot name="head" />
   </head>
   <body>

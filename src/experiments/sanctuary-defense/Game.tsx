@@ -3549,7 +3549,7 @@ function Scene({
   )
 }
 
-/** WebGL probe & ErrorBoundary preserved cleanly from base3d template. */
+/** Canvas error boundary: a WebGL probe decides whether the scene can mount. */
 function canCreateWebGLContext(): boolean {
   if (typeof document === 'undefined') return true
   try {
