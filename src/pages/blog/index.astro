@@ -1,0 +1,381 @@
+---
+import { getCollection } from 'astro:content'
+import BackLink from '~/components/BackLink.astro'
+import Base from '~/layouts/Base.astro'
+import {
+  estimateReadingTime,
+  filterPublishedPosts,
+  formatBlogDate,
+  formatIsoDate,
+  getTagCounts,
+  slugifyTag,
+  sortBlogPosts,
+} from '~/lib/blog.ts'
+
+const posts = sortBlogPosts(filterPublishedPosts(await getCollection('blog'), import.meta.env.PROD))
+const tags = getTagCounts(posts)
+const postLabel = posts.length === 1 ? 'post' : 'posts'
+---
+
+<Base title="Blog" description="Notes on engineering, systems, graphics, and building things.">
+  <BackLink href="/" label="contra.io" />
+  <main class="wrap">
+    <header>
+      <div class="eyebrow-row">
+        <p class="eyebrow">Writing / {posts.length} {postLabel}</p>
+        <a class="rss" href="/blog/rss.xml">RSS</a>
+      </div>
+      <h1>Blog</h1>
+      <p class="lede">Notes on engineering, systems, graphics, and things built along the way.</p>
+    </header>
+
+    {tags.length > 0 && (
+      <fieldset class="filters">
+        <legend class="visually-hidden">Filter by tag</legend>
+        <button type="button" class="filter" data-tag="" aria-pressed="true">
+          All <span class="count">{posts.length}</span>
+        </button>
+        {tags.map((item) => (
+          <button type="button" class="filter" data-tag={item.slug} aria-pressed="false">
+            {item.tag} <span class="count">{item.count}</span>
+          </button>
+        ))}
+      </fieldset>
+    )}
+
+    <p class="status visually-hidden" aria-live="polite" data-filter-status></p>
+
+    <ol class="posts">
+      {posts.map((post) => {
+        const minutes = estimateReadingTime(post.body)
+        const tagSlugs = post.data.tags.map((tag) => slugifyTag(tag)).filter(Boolean)
+        const hue = post.data.hue
+        return (
+          <li
+            class="card spot reveal"
+            data-tags={tagSlugs.join(',')}
+            style={hue === undefined ? undefined : `--hue: ${hue}`}
+          >
+            <a href={`/blog/${post.id}/`}>
+              <div class="meta">
+                <time datetime={formatIsoDate(post.data.date)}>
+                  {formatBlogDate(post.data.date)}
+                </time>
+                <span class="dot" aria-hidden="true">
+                  ·
+                </span>
+                <span>{minutes} min read</span>
+                {post.data.draft && <span class="draft">Draft</span>}
+              </div>
+              <div class="title-row">
+                <h2>{post.data.title}</h2>
+                <span class="arrow" aria-hidden="true">
+                  →
+                </span>
+              </div>
+              <p>{post.data.description}</p>
+              {post.data.tags.length > 0 && (
+                <ul class="tags">
+                  {post.data.tags.map((tag) => (
+                    <li>{tag}</li>
+                  ))}
+                </ul>
+              )}
+            </a>
+          </li>
+        )
+      })}
+    </ol>
+
+    <footer class="foot">
+      <a href="/">Home</a>
+      <a href="/experiments/">Experiments</a>
+      <a href="/blog/rss.xml">RSS feed</a>
+    </footer>
+  </main>
+</Base>
+
+<script>
+  import { spotlight } from '~/lib/spotlight.ts'
+
+  spotlight(document.querySelectorAll<HTMLElement>('.spot'))
+
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.filters .filter')
+  const cards = document.querySelectorAll<HTMLElement>('.posts .card')
+  const statusEl = document.querySelector<HTMLElement>('[data-filter-status]')
+
+  function applyFilter(activeTag: string, updateUrl: boolean): void {
+    let visible = 0
+    for (const card of cards) {
+      const cardTags = (card.dataset.tags ?? '').split(',').filter(Boolean)
+      const match = activeTag === '' || cardTags.includes(activeTag)
+      card.hidden = !match
+      if (match) {
+        visible++
+      }
+    }
+
+    for (const btn of buttons) {
+      const btnTag = btn.dataset.tag ?? ''
+      btn.setAttribute('aria-pressed', String(btnTag === activeTag))
+    }
+
+    if (statusEl) {
+      statusEl.textContent =
+        activeTag === ''
+          ? `Showing all ${visible} posts.`
+          : `Showing ${visible} post${visible === 1 ? '' : 's'} tagged ${activeTag}.`
+    }
+
+    if (updateUrl) {
+      const url = new URL(globalThis.location.href)
+      if (activeTag) {
+        url.searchParams.set('tag', activeTag)
+      } else {
+        url.searchParams.delete('tag')
+      }
+      globalThis.history.replaceState(null, '', url)
+    }
+  }
+
+  if (buttons.length > 0 && cards.length > 0) {
+    const initialTag = new URLSearchParams(globalThis.location.search).get('tag') ?? ''
+    const validTags = new Set(Array.from(buttons, (btn) => btn.dataset.tag ?? ''))
+    if (initialTag && validTags.has(initialTag)) {
+      applyFilter(initialTag, false)
+    }
+
+    for (const btn of buttons) {
+      btn.addEventListener('click', () => {
+        applyFilter(btn.dataset.tag ?? '', true)
+      })
+    }
+  }
+</script>
+
+<style>
+  main {
+    padding-block: clamp(6rem, 14vw, 10rem) 5rem;
+    max-width: 60rem;
+  }
+
+  .eyebrow-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .rss {
+    font: 500 0.78rem / 1 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--fg-muted);
+    padding: 0.45em 0.85em;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    transition:
+      color 0.2s,
+      border-color 0.2s;
+  }
+
+  .rss:hover {
+    color: var(--accent);
+    border-color: oklch(0.86 0.2 var(--accent-h) / 0.6);
+  }
+
+  h1 {
+    font-size: clamp(3rem, 11vw, 8rem);
+    margin-block: 0.75rem 1.25rem;
+  }
+
+  .lede {
+    color: var(--fg-muted);
+    font-size: 1.15rem;
+    max-width: 44ch;
+    text-wrap: balance;
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 2.5rem 0 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+
+  .filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    padding: 0.5em 0.9em;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    color: var(--fg-muted);
+    font: 500 0.8rem / 1 var(--font-mono);
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition:
+      background 0.2s,
+      color 0.2s,
+      border-color 0.2s;
+  }
+
+  .filter:hover {
+    color: var(--fg);
+    border-color: oklch(0.86 0.2 var(--accent-h) / 0.45);
+  }
+
+  .filter[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .count {
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .posts {
+    list-style: none;
+    padding: 0;
+    margin: 2.25rem 0 0;
+    display: grid;
+    gap: 1.1rem;
+  }
+
+  .card {
+    border-radius: var(--radius);
+    background:
+      radial-gradient(
+        28rem circle at var(--mx, 50%) var(--my, -20%),
+        oklch(0.82 0.19 var(--hue, var(--accent-h)) / 0.14),
+        transparent 45%
+      ),
+      var(--bg-raised);
+    border: 1px solid var(--line);
+    transition:
+      border-color 0.3s,
+      translate 0.4s var(--ease-out);
+  }
+
+  .card[hidden] {
+    display: none;
+  }
+
+  .card:hover {
+    border-color: oklch(0.8 0.18 var(--hue, var(--accent-h)) / 0.55);
+    translate: 0 -3px;
+  }
+
+  .card > a {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1.5rem 1.65rem;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font: 0.82rem / 1.2 var(--font-mono);
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dot {
+    color: var(--fg-faint);
+  }
+
+  .draft {
+    margin-inline-start: auto;
+    padding: 0.25em 0.6em;
+    border-radius: 999px;
+    background: oklch(0.72 0.19 50 / 0.2);
+    border: 1px solid oklch(0.78 0.19 50 / 0.5);
+    color: oklch(0.9 0.14 50);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  h2 {
+    font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    transition: color 0.2s;
+  }
+
+  .arrow {
+    font-family: var(--font-mono);
+    color: var(--fg-faint);
+    flex-shrink: 0;
+    transition:
+      translate 0.35s var(--ease-out),
+      color 0.2s;
+  }
+
+  .card:hover h2 {
+    color: oklch(0.86 0.18 var(--hue, var(--accent-h)));
+  }
+
+  .card:hover .arrow {
+    translate: 4px 0;
+    color: oklch(0.86 0.18 var(--hue, var(--accent-h)));
+  }
+
+  .card p {
+    color: var(--fg-muted);
+    max-width: 62ch;
+  }
+
+  .tags {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0;
+    margin: 0.25rem 0 0;
+  }
+
+  .tags li {
+    font: 0.75rem / 1 var(--font-mono);
+    letter-spacing: 0.02em;
+    padding: 0.38em 0.65em;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--fg-muted);
+  }
+
+  .foot {
+    margin-top: 4rem;
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    font: 500 0.82rem / 1 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--fg-muted);
+  }
+
+  .foot a {
+    text-decoration: none;
+  }
+</style>

@@ -1,0 +1,202 @@
+---
+import { getCollection } from 'astro:content'
+import {
+  estimateReadingTime,
+  filterPublishedPosts,
+  formatBlogDate,
+  formatIsoDate,
+  sortBlogPosts,
+} from '~/lib/blog.ts'
+
+const recent = sortBlogPosts(
+  filterPublishedPosts(await getCollection('blog'), import.meta.env.PROD),
+).slice(0, 3)
+---
+
+<section id="blog" class="blog wrap" aria-labelledby="blog-title" hidden={recent.length === 0}>
+  <header>
+    <p class="eyebrow">Writing</p>
+    <h2 id="blog-title">Blog</h2>
+    <a class="all" href="/blog/"> All posts <span aria-hidden="true">→</span> </a>
+  </header>
+
+  <ol class="posts">
+    {recent.map((post) => {
+      const minutes = estimateReadingTime(post.body)
+      const hue = post.data.hue
+      return (
+        <li class="post reveal" style={hue === undefined ? undefined : `--post-hue: ${hue}`}>
+          <a href={`/blog/${post.id}/`}>
+            <div class="meta">
+              <time datetime={formatIsoDate(post.data.date)}>{formatBlogDate(post.data.date)}</time>
+              <span class="reading-time">{minutes} min read</span>
+            </div>
+            <div class="body">
+              <h3>
+                {post.data.title}
+                <span class="arrow" aria-hidden="true">
+                  →
+                </span>
+              </h3>
+              <p class="blurb">{post.data.description}</p>
+              {post.data.tags.length > 0 && (
+                <ul class="tags">
+                  {post.data.tags.map((tag) => (
+                    <li>{tag}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </a>
+        </li>
+      )
+    })}
+  </ol>
+</section>
+
+<style>
+  .blog {
+    padding-block: clamp(4rem, 10vh, 8rem);
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 1rem;
+  }
+
+  .eyebrow {
+    flex-basis: 100%;
+  }
+
+  h2 {
+    font-size: clamp(2.4rem, 6vw, 5rem);
+  }
+
+  .all {
+    font: 500 0.85rem / 1 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    padding-bottom: 0.6rem;
+  }
+
+  .posts {
+    list-style: none;
+    padding: 0;
+    margin: clamp(2.5rem, 6vh, 4rem) 0 0;
+  }
+
+  .post {
+    border-top: 1px solid var(--line);
+    position: relative;
+  }
+
+  .post::before {
+    content: "";
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      oklch(0.84 0.19 var(--post-hue, var(--accent-h))),
+      oklch(0.72 0.19 calc(var(--post-hue, var(--accent-h)) + 140)),
+      transparent
+    );
+    scale: 0 1;
+    transform-origin: left;
+    transition: scale 0.8s var(--ease-out);
+  }
+
+  .post:hover::before {
+    scale: 1 1;
+  }
+
+  .post > a {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1fr) 3fr;
+    gap: 0.75rem 2rem;
+    padding-block: 2rem;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  @media (max-width: 44rem) {
+    .post > a {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font: 0.9rem / 1.6 var(--font-mono);
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 14px oklch(0.1 0.02 var(--accent-h) / 0.9);
+  }
+
+  .reading-time {
+    color: var(--fg-faint);
+    font-size: 0.8rem;
+  }
+
+  h3 {
+    font-size: clamp(1.45rem, 3vw, 2.2rem);
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    transition: color 0.2s;
+  }
+
+  .arrow {
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    color: var(--fg-faint);
+    flex-shrink: 0;
+    transition:
+      translate 0.4s var(--ease-out),
+      color 0.2s;
+  }
+
+  .post > a:hover h3 {
+    color: oklch(0.86 0.18 var(--post-hue, var(--accent-h)));
+  }
+
+  .post > a:hover .arrow {
+    translate: 4px 0;
+    color: oklch(0.86 0.18 var(--post-hue, var(--accent-h)));
+  }
+
+  .blurb {
+    margin-top: 0.75rem;
+    max-width: 60ch;
+    color: var(--fg-muted);
+    font-size: 1.05rem;
+  }
+
+  .tags {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0;
+    margin: 1rem 0 0;
+  }
+
+  .tags li {
+    font: 0.75rem / 1 var(--font-mono);
+    letter-spacing: 0.02em;
+    padding: 0.38em 0.65em;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--fg-muted);
+    background: oklch(0.13 0.01 var(--accent-h) / 0.55);
+  }
+</style>

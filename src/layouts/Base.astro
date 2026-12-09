@@ -7,6 +7,7 @@ interface Props {
   description?: string
   image?: string
   noindex?: boolean
+  type?: 'website' | 'article'
 }
 
 const {
@@ -14,6 +15,7 @@ const {
   description = 'Eric Schoffstall is a software engineer and founder.',
   image = '/og.jpg',
   noindex = false,
+  type = 'website',
 } = Astro.props
 
 const fullTitle = title ? `${title} — contra` : 'Eric Schoffstall — contra'
@@ -33,10 +35,11 @@ const ogImage = new URL(image, Astro.site)
     <link rel="canonical" href={canonical} />
     <Favicon />
     <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="application/rss+xml" title="contra — blog" href="/blog/rss.xml" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
 
     <meta property="og:site_name" content="contra" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={type} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />

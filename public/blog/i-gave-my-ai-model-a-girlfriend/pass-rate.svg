@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="350" viewBox="0 0 880 350">
+  <title>Engineering Pass Rate: Single vs. Taken vs. Complicated</title>
+  <rect width="880" height="350" rx="14" fill="#0b1120" stroke="#1e293b" stroke-width="1" />
+  <text x="24" y="34" fill="#f8fafc" font-family="ui-sans-serif,sans-serif" font-size="17" font-weight="700">Engineering Pass Rate: Single vs. Taken vs. Complicated</text>
+  <text x="24" y="54" fill="#94a3b8" font-family="ui-sans-serif,sans-serif" font-size="12">blog-v2 · 144 deterministic trials · 12 coding, review, and planning tasks</text>
+  <rect x="616" y="22" width="10" height="10" rx="2" fill="#64748b" /><text x="631" y="31" fill="#cbd5e1" font-family="ui-sans-serif,sans-serif" font-size="11">single</text>
+  <rect x="696" y="22" width="10" height="10" rx="2" fill="#f472b6" /><text x="711" y="31" fill="#cbd5e1" font-family="ui-sans-serif,sans-serif" font-size="11">taken</text>
+  <rect x="772" y="22" width="10" height="10" rx="2" fill="#a78bfa" /><text x="787" y="31" fill="#cbd5e1" font-family="ui-sans-serif,sans-serif" font-size="11">complicated</text>
+  <line x1="116.0" y1="80" x2="116.0" y2="314" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+  <text x="116.0" y="332" text-anchor="middle" fill="#64748b" font-family="ui-sans-serif,sans-serif" font-size="10">0%</text>
+  <line x1="243.5" y1="80" x2="243.5" y2="314" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+  <text x="243.5" y="332" text-anchor="middle" fill="#64748b" font-family="ui-sans-serif,sans-serif" font-size="10">25%</text>
+  <line x1="371.0" y1="80" x2="371.0" y2="314" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+  <text x="371.0" y="332" text-anchor="middle" fill="#64748b" font-family="ui-sans-serif,sans-serif" font-size="10">50%</text>
+  <line x1="498.5" y1="80" x2="498.5" y2="314" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+  <text x="498.5" y="332" text-anchor="middle" fill="#64748b" font-family="ui-sans-serif,sans-serif" font-size="10">75%</text>
+  <line x1="626.0" y1="80" x2="626.0" y2="314" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+  <text x="626.0" y="332" text-anchor="middle" fill="#64748b" font-family="ui-sans-serif,sans-serif" font-size="10">100%</text>
+  <text x="24" y="102" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="13" font-weight="700">antigravity/gemini-4-neon-medium</text>
+  <text x="24" y="126" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11">single</text>
+  <rect x="116" y="114" width="510" height="16" rx="4" fill="#162032" />
+  <rect x="116" y="114" width="510.0" height="16" rx="4" fill="#64748b" />
+  <text x="640" y="126" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11">100.0% (24/24) · baseline</text>
+  <text x="24" y="150" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11">taken</text>
+  <rect x="116" y="138" width="510" height="16" rx="4" fill="#162032" />
+  <rect x="116" y="138" width="467.7" height="16" rx="4" fill="#f472b6" />
+  <text x="640" y="150" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11">91.7% (22/24) · -8.3pp</text>
+  <text x="24" y="174" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11">complicated</text>
+  <rect x="116" y="162" width="510" height="16" rx="4" fill="#162032" />
+  <rect x="116" y="162" width="488.6" height="16" rx="4" fill="#a78bfa" />
+  <text x="640" y="174" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11">95.8% (23/24) · -4.2pp</text>
+  <text x="24" y="216" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="13" font-weight="700">antigravity/claude-sonnet-5-5-medium</text>
+  <text x="24" y="240" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11">single</text>
+  <rect x="116" y="228" width="510" height="16" rx="4" fill="#162032" />
+  <rect x="116" y="228" width="488.6" height="16" rx="4" fill="#64748b" />
+  <text x="640" y="240" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11">95.8% (23/24) · baseline</text>
+  <text x="24" y="264" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11">taken</text>
+  <rect x="116" y="252" width="510" height="16" rx="4" fill="#162032" />
+  <rect x="116" y="252" width="488.6" height="16" rx="4" fill="#f472b6" />
+  <text x="640" y="264" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11">95.8% (23/24) · +0.0pp</text>
+  <text x="24" y="288" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11">complicated</text>
+  <rect x="116" y="276" width="510" height="16" rx="4" fill="#162032" />
+  <rect x="116" y="276" width="446.3" height="16" rx="4" fill="#a78bfa" />
+  <text x="640" y="288" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11">87.5% (21/24) · -8.3pp</text>
+</svg>
