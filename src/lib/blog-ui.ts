@@ -31,7 +31,7 @@ function readPreText(container: ParentNode | null): string {
 
 function enhanceCodeBlocks(): void {
   for (const pre of document.querySelectorAll<HTMLPreElement>('.prose pre')) {
-    if (pre.closest('[data-code-frame], [data-code-group]')) {
+    if (pre.closest('[data-code-frame], [data-code-group], [data-compare]')) {
       continue
     }
     const parent = pre.parentNode

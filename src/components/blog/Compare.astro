@@ -20,7 +20,7 @@ const {
 } = Astro.props
 ---
 
-<figure class="blog-breakout compare" data-width={width}>
+<figure class="blog-breakout compare" data-width={width} data-compare="true">
   <div class="compare-grid">
     <div class="compare-pane" data-tone={leftTone}>
       <div class="pane-head">{leftTitle}</div>
@@ -92,8 +92,21 @@ const {
 
   .pane-body {
     padding: 1rem 1.1rem;
-    display: grid;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
     gap: 0.85rem;
+    min-width: 0;
+  }
+
+  .pane-body:has(> pre:only-child),
+  .pane-body:has(> div:only-child > pre:only-child) {
+    padding: 0;
+  }
+
+  .pane-body:has(> div:only-child > pre:only-child) > :global(div) {
+    display: flex;
+    flex: 1;
     min-width: 0;
   }
 
@@ -106,7 +119,12 @@ const {
   }
 
   .pane-body :global(pre) {
-    border-radius: 0.65rem;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    flex: 1;
+    width: 100%;
+    padding: 1.05rem 1.15rem;
   }
 
   figcaption {
