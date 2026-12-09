@@ -5,5 +5,13 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["public/**", ".astro/**", "dist/**", ".claude/**", "**/.wrangler/**"]
+  "ignorePatterns": [
+    "public/**",
+    ".astro/**",
+    "dist/**",
+    ".claude/**",
+    "**/.wrangler/**",
+    "src/experiments/ghostlight-inn/**",
+    "src/experiments/sanctuary-defense/**"
+  ]
 }

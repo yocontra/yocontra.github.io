@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="36%" r="76%">
+      <stop offset="0%" stop-color="#342259" />
+      <stop offset="44%" stop-color="#1d1333" />
+      <stop offset="80%" stop-color="#110b1c" />
+      <stop offset="100%" stop-color="#090610" />
+    </radialGradient>
+    <radialGradient id="moonHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef0b4" stop-opacity="0.52" />
+      <stop offset="48%" stop-color="#d4af37" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#d4af37" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="moon" cx="42%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#fffbeb" />
+      <stop offset="70%" stop-color="#f7df99" />
+      <stop offset="100%" stop-color="#d4af37" />
+    </radialGradient>
+    <linearGradient id="hill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1a2733" />
+      <stop offset="55%" stop-color="#111622" />
+      <stop offset="100%" stop-color="#090610" />
+    </linearGradient>
+    <radialGradient id="mist" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#52bfa4" stop-opacity="0.38" />
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#0d0912" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="brass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5e4b3" />
+      <stop offset="50%" stop-color="#c9a24b" />
+      <stop offset="100%" stop-color="#8a6622" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#sky)" />
+
+  <g opacity="0.82">
+    <circle cx="98" cy="112" r="4" fill="#fef3c7" />
+    <circle cx="138" cy="82" r="5.5" fill="#bae6fd" />
+    <circle cx="378" cy="88" r="5" fill="#fef3c7" />
+    <circle cx="420" cy="128" r="4" fill="#bae6fd" />
+    <circle cx="84" cy="186" r="3.5" fill="#fef3c7" />
+    <circle cx="430" cy="194" r="4.5" fill="#bae6fd" />
+  </g>
+
+  <circle cx="256" cy="186" r="172" fill="url(#moonHalo)" />
+  <circle cx="256" cy="186" r="90" fill="url(#moon)" />
+
+  <path d="M104 240 A176 176 0 0 1 408 240" fill="none" stroke="#52bfa4" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" />
+
+  <circle cx="114" cy="202" r="11" fill="#a5f3fc" opacity="0.65" />
+  <path d="M114 202 Q84 232 106 266" fill="none" stroke="#a5f3fc" stroke-opacity="0.52" stroke-width="5.5" stroke-linecap="round" />
+  <circle cx="398" cy="202" r="11" fill="#a5f3fc" opacity="0.65" />
+  <path d="M398 202 Q428 232 406 266" fill="none" stroke="#a5f3fc" stroke-opacity="0.52" stroke-width="5.5" stroke-linecap="round" />
+
+  <path d="M0 408 Q256 352 512 408 L512 512 L0 512 Z" fill="url(#hill)" />
+  <ellipse cx="256" cy="400" rx="176" ry="52" fill="url(#mist)" />
+
+  <!-- Second-Empire Victorian Sanctuary Silhouette -->
+  <rect x="114" y="216" width="66" height="186" fill="#211932" stroke="#d4af37" stroke-opacity="0.45" stroke-width="4" />
+  <path d="M100 218 Q142 174 147 96 Q152 174 194 218 Z" fill="#100c1b" stroke="#d4af37" stroke-opacity="0.5" stroke-width="4" />
+  <line x1="147" y1="96" x2="147" y2="68" stroke="#d4af37" stroke-width="5" stroke-linecap="round" />
+
+  <rect x="350" y="186" width="28" height="76" fill="#171124" />
+  <rect x="332" y="262" width="64" height="140" fill="#201830" stroke="#d4af37" stroke-opacity="0.42" stroke-width="4" />
+  <polygon points="326,264 366,222 406,264" fill="#100c1b" stroke="#d4af37" stroke-opacity="0.45" stroke-width="4" />
+
+  <rect x="154" y="242" width="204" height="160" fill="#1b1428" stroke="#d4af37" stroke-opacity="0.45" stroke-width="4" />
+  <polygon points="148,244 180,186 336,186 368,244" fill="#100c1b" stroke="#d4af37" stroke-opacity="0.45" stroke-width="4" />
+
+  <polygon points="208,244 208,200 256,142 304,200 304,244" fill="#231b35" />
+  <polyline points="200,206 256,138 312,206" fill="none" stroke="#d4af37" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="256" y1="138" x2="256" y2="104" stroke="#d4af37" stroke-width="5" stroke-linecap="round" />
+  <circle cx="256" cy="104" r="7" fill="#f5e1a4" />
+
+  <rect x="108" y="240" width="296" height="7" fill="#d4af37" />
+  <rect x="138" y="400" width="244" height="8" fill="#d4af37" />
+
+  <!-- Glowing Amber Arched Windows & Sanctuary Hearth Doorway -->
+  <rect x="238" y="184" width="36" height="44" rx="18" fill="#fbbf24" />
+  <rect x="134" y="266" width="26" height="48" rx="13" fill="#fbbf24" />
+  <rect x="192" y="264" width="28" height="48" rx="14" fill="#fbbf24" />
+  <rect x="292" y="264" width="28" height="48" rx="14" fill="#fbbf24" />
+  <rect x="352" y="284" width="24" height="42" rx="12" fill="#fbbf24" />
+
+  <path d="M228 402 L228 354 A28 28 0 0 1 284 354 L284 402 Z" fill="#fde047" stroke="#d4af37" stroke-width="5" />
+
+  <polygon points="228,408 284,408 328,484 184,484" fill="#f5e1a4" opacity="0.22" />
+
+  <rect x="28" y="28" width="456" height="456" rx="82" fill="none" stroke="url(#brass)" stroke-opacity="0.78" stroke-width="9" />
+</svg>

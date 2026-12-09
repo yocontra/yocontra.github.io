@@ -35,8 +35,8 @@ export const EQUIPMENT = {
     hash: 'ced8a7af689bc604ec736a0d2b5267fcf16593967e96311c38f629a86e0f71e3',
     bytes: 404412,
     pair: {
-      url: '/experiments/out-west/3d/native-v2/equipment/gun.hardins-pair.pair.glb?v=b7ab6b6212e8a098',
-      hash: 'b7ab6b6212e8a098ea3c2caa43556fa4c5a38a780655c8e8395befc9132f914d',
+      url: '/experiments/out-west/3d/native-v2/equipment/gun.hardins-pair.pair.glb?v=6fea4ff2a710ea85',
+      hash: '6fea4ff2a710ea857f56ad4ea83a99915481f55ed31049c31de4f8767928028c',
       bytes: 589068,
     },
   },

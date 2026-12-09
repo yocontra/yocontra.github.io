@@ -1,6 +1,8 @@
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import react from '@astrojs/react'
 import sitemap from '@astrojs/sitemap'
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 
 export default defineConfig({
@@ -14,6 +16,7 @@ export default defineConfig({
   // profile names real functions; the deploy never sets PUBLIC_OW_PERF_HARNESS.
   vite: {
     tsconfig: fileURLToPath(new URL('./tsconfig.json', import.meta.url)),
+    plugins: [tailwindcss()],
     build: { sourcemap: process.env.PUBLIC_OW_PERF_HARNESS === '1' ? 'hidden' : false },
   },
   prefetch: {
@@ -21,6 +24,7 @@ export default defineConfig({
     defaultStrategy: 'viewport',
   },
   integrations: [
+    react(),
     sitemap({
       // Dev tools, prank pages and app-only flows stay out of search.
       filter: (page) =>

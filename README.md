@@ -56,6 +56,8 @@ The ratchets in `scripts/` keep the debt visible:
 | `src/experiments/out-west/`          | PlayCanvas games: `duel/` directors, `client/` native rendering/input/HUD, `runtime/` shared Ammo and SDK schemas, `ffa/sim/` domain rules |
 | `src/experiments/out-west/data/`     | Roster, economy, catalogue, tuning — shared by client and server                                                                           |
 | `src/experiments/out-west/contract/` | Wire types and protocol constants                                                                                                          |
+| `src/experiments/ghostlight-inn/`    | React/three.js haunted-manor hospitality game: `Game.tsx` scene, `App.tsx` meta progression, `constants.ts` tuning                         |
+| `src/experiments/sanctuary-defense/` | React/three.js tower defense: `game/simulation.ts` rules, `components/` estate art, `constants.ts` tuning                                  |
 | `api/`                               | Cloudflare Worker: auth, ranked, Daily, Frontier lobbies, D1 + Durable Objects                                                             |
 | `tests/`                             | Client tests (DOM allowed)                                                                                                                 |
 | `tools/`                             | Asset pipeline, audits and perf harnesses; see `tools/README.md`                                                                           |

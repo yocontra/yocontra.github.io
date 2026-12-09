@@ -34,6 +34,26 @@ export const experiments: readonly Experiment[] = [
     hue: 25,
   },
   {
+    slug: 'ghostlight-inn',
+    title: 'Ghostlight Inn',
+    year: 2026,
+    blurb:
+      'Run a haunted manor: bottle soulflames, distill ecto elixirs, and keep the apparitions calm until dawn.',
+    tags: ['game', 'three.js', 'react', 'audio'],
+    thumb: '/experiments/ghostlight-inn/thumb.webp',
+    hue: 285,
+  },
+  {
+    slug: 'sanctuary-defense',
+    title: 'Sanctuary Defense',
+    year: 2026,
+    blurb:
+      'A Victorian tower defense: build ghost-hunting towers, unlock arcane perks, and cast powers against invading spirits.',
+    tags: ['game', 'tower defense', 'three.js', 'webgl'],
+    thumb: '/experiments/sanctuary-defense/thumb.webp',
+    hue: 145,
+  },
+  {
     slug: 'out-west/classic',
     title: 'out west (2019)',
     year: 2019,

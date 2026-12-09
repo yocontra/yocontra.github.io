@@ -10,5 +10,15 @@
     }
   },
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["api", "dist", "node_modules", "public", "scripts", "tests", "tools"]
+  "exclude": [
+    "api",
+    "dist",
+    "node_modules",
+    "public",
+    "scripts",
+    "tests",
+    "tools",
+    "src/experiments/ghostlight-inn",
+    "src/experiments/sanctuary-defense"
+  ]
 }

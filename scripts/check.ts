@@ -17,6 +17,8 @@ const STAGES: string[][][] = [
   [['tsrs', '-p', 'scripts']],
   [['tsrs', '-p', 'tests']],
   [['tsrs', '-p', 'tools']],
+  [['tsrs', '-p', 'src/experiments/ghostlight-inn']],
+  [['tsrs', '-p', 'src/experiments/sanctuary-defense']],
   [['bun', 'run', 'debt']],
   [['bun', 'scripts/no-js.ts']],
   [['bun', 'tools/check-item-thumbs.ts']],
