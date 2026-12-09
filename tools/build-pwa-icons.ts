@@ -24,12 +24,12 @@ interface Target {
 }
 
 const GAMES: Game[] = [
-  { slug: 'ghostlight-inn', theme: '#0f0c1d', name: 'Ghostlight Inn', shortName: 'Ghostlight' },
+  { slug: 'moonbell-manor', theme: '#0f0c1d', name: 'Moonbell Manor', shortName: 'Moonbell' },
   {
-    slug: 'sanctuary-defense',
+    slug: 'spirit-siege',
     theme: '#0d0912',
-    name: 'Sanctuary Defense',
-    shortName: 'Sanctuary',
+    name: 'Spirit Siege',
+    shortName: 'Spirit Siege',
   },
 ]
 

@@ -11,8 +11,6 @@
     "dist/**",
     ".claude/**",
     "**/.wrangler/**",
-    "tools/art/**",
-    "src/experiments/ghostlight-inn/**",
-    "src/experiments/sanctuary-defense/**"
+    "tools/art/**"
   ]
 }

@@ -36,23 +36,23 @@ export const experiments: readonly Experiment[] = [
     hue: 25,
   },
   {
-    slug: 'ghostlight-inn',
-    title: 'Ghostlight Inn',
+    slug: 'moonbell-manor',
+    title: 'Moonbell Manor',
     date: '2026-12-08',
     blurb:
       'Run a haunted manor: bottle soulflames, distill ecto elixirs, and keep the apparitions calm until dawn.',
     tags: ['game', 'three.js', 'react', 'audio'],
-    thumb: '/experiments/ghostlight-inn/thumb.webp',
+    thumb: '/experiments/moonbell-manor/thumb.webp',
     hue: 285,
   },
   {
-    slug: 'sanctuary-defense',
-    title: 'Sanctuary Defense',
+    slug: 'spirit-siege',
+    title: 'Spirit Siege',
     date: '2026-12-08',
     blurb:
       'A Victorian tower defense: build ghost-hunting towers, unlock arcane perks, and cast powers against invading spirits.',
     tags: ['game', 'tower defense', 'three.js', 'webgl'],
-    thumb: '/experiments/sanctuary-defense/thumb.webp',
+    thumb: '/experiments/spirit-siege/thumb.webp',
     hue: 145,
   },
   {

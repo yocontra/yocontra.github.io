@@ -1,0 +1,296 @@
+import { afterEach, describe, expect, it } from 'bun:test'
+import { getDailyHauntProfile } from '../src/experiments/moonbell-manor/config/daily.ts'
+import { getMapLayout, MAP_LAYOUTS } from '../src/experiments/moonbell-manor/config/maps.ts'
+import {
+  MAX_BOND_LEVEL,
+  MAX_UPGRADE_LEVEL,
+  TOTAL_SHIFTS,
+} from '../src/experiments/moonbell-manor/config/rules.ts'
+import { moonbellSaveStore } from '../src/experiments/moonbell-manor/platform/save.ts'
+import {
+  computeFeverState,
+  computeNeededTeaMap,
+  computeServeScore,
+  createGhostOrder,
+  findBlessableTrayIndex,
+  findTrayMatchForOrder,
+} from '../src/experiments/moonbell-manor/simulation/orders.ts'
+import {
+  clampHarmony,
+  computeShiftCompletionBonus,
+  computeShiftStars,
+  createInitialHud,
+  createShiftSummary,
+  getEffectiveStationCapacity,
+  getShiftConfig,
+} from '../src/experiments/moonbell-manor/simulation/shiftState.ts'
+import type { ActiveGhostOrder, TrayItem } from '../src/experiments/moonbell-manor/types.ts'
+import {
+  type GameHostBridge,
+  resetHostBridgeForTests,
+  setHostBridge,
+} from '../src/experiments/shared/host/bridge.ts'
+import { mulberry32 } from '../src/experiments/shared/utils/random.ts'
+
+const noop = (): undefined => undefined
+const noopUnsub = (): (() => undefined) => noop
+
+function createMemoryHostBridge(): { bridge: GameHostBridge; store: Map<string, string> } {
+  const store = new Map<string, string>()
+  const bridge: GameHostBridge = {
+    kind: 'native',
+    storage: {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => {
+        store.set(key, value)
+      },
+      removeItem: (key) => {
+        store.delete(key)
+      },
+    },
+    haptics: { impact: noop, notification: noop, selection: noop, vibrate: noop },
+    lifecycle: { getState: () => 'active', subscribe: noopUnsub },
+    viewport: {
+      getSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+      subscribe: noopUnsub,
+    },
+    postEvent: noop,
+  }
+  return { bridge, store }
+}
+
+function makeOrder(overrides: Partial<ActiveGhostOrder> = {}): ActiveGhostOrder {
+  return {
+    id: 1,
+    tableId: 0,
+    archetype: 'gentleman',
+    displayName: 'Lord Ashworth',
+    bodyColor: '#dbeafe',
+    accentColor: '#f59e0b',
+    orderKind: 'tea',
+    teaType: 'amber',
+    firstDelivered: false,
+    secondDelivered: false,
+    keepsakeType: 'locket',
+    patience: 28,
+    maxPatience: 28,
+    happyTimer: 0,
+    departTimer: 0,
+    spawnAnim: 1,
+    entranceStyle: 'doorway',
+    ...overrides,
+  }
+}
+
+afterEach(() => {
+  resetHostBridgeForTests()
+})
+
+describe('moonbell-manor maps and daily profile', () => {
+  it('defines one unique map layout per midnight shift', () => {
+    expect(MAP_LAYOUTS.length).toBe(TOTAL_SHIFTS)
+    for (let shift = 1; shift <= TOTAL_SHIFTS; shift++) {
+      const layout = getMapLayout(shift)
+      expect(layout.shift).toBe(shift)
+      expect(layout.tables.length).toBeGreaterThanOrEqual(4)
+      expect(layout.counters.length).toBeGreaterThanOrEqual(1)
+    }
+    expect(getMapLayout(99).shift).toBe(TOTAL_SHIFTS)
+  })
+
+  it('produces deterministic daily haunt profiles for the same date', () => {
+    const d1 = new Date('2026-08-21T12:00:00.000Z')
+    const profileA = getDailyHauntProfile(d1)
+    const profileB = getDailyHauntProfile(new Date('2026-08-21T20:00:00.000Z'))
+    expect(profileA).toEqual(profileB)
+    expect(profileA.contracts.length).toBe(3)
+    expect(profileA.shardMultiplier).toBeGreaterThanOrEqual(1)
+  })
+})
+
+describe('moonbell-manor order simulation', () => {
+  it('matches standard, blessed, duo, and keepsake orders against the 2-slot tray', () => {
+    const tray: TrayItem[] = [
+      { kind: 'tea', tea: 'amber', blessed: false },
+      { kind: 'tea', tea: 'moonmint', blessed: true },
+    ]
+    expect(findTrayMatchForOrder(makeOrder({ orderKind: 'tea', teaType: 'amber' }), tray)).toEqual({
+      matchIndex: 0,
+      duoSlotHit: 0,
+    })
+    expect(
+      findTrayMatchForOrder(makeOrder({ orderKind: 'blessed', teaType: 'amber' }), tray),
+    ).toEqual({
+      matchIndex: -1,
+      duoSlotHit: 0,
+    })
+    expect(
+      findTrayMatchForOrder(makeOrder({ orderKind: 'blessed', teaType: 'moonmint' }), tray),
+    ).toEqual({
+      matchIndex: 1,
+      duoSlotHit: 0,
+    })
+
+    const duoOrder = makeOrder({
+      orderKind: 'duo',
+      teaType: 'starberry',
+      secondTeaType: 'moonmint',
+    })
+    expect(findTrayMatchForOrder(duoOrder, tray)).toEqual({ matchIndex: 1, duoSlotHit: 2 })
+
+    const keepsakeTray: TrayItem[] = [{ kind: 'keepsake', keepsake: 'locket' }]
+    expect(
+      findTrayMatchForOrder(
+        makeOrder({ orderKind: 'keepsake', keepsakeType: 'locket' }),
+        keepsakeTray,
+      ),
+    ).toEqual({ matchIndex: 0, duoSlotHit: 0 })
+  })
+
+  it('identifies blessable items and needed offerings accurately', () => {
+    const orders = [
+      makeOrder({ id: 1, orderKind: 'blessed', teaType: 'amber' }),
+      makeOrder({ id: 2, orderKind: 'tea', teaType: 'starberry' }),
+    ]
+    const tray: TrayItem[] = [
+      { kind: 'tea', tea: 'amber', blessed: false },
+      { kind: 'tea', tea: 'starberry', blessed: false },
+    ]
+    expect(findBlessableTrayIndex(tray, orders)).toBe(0)
+    expect(computeNeededTeaMap(tray, orders)).toEqual({
+      amber: false,
+      moonmint: false,
+      starberry: false,
+    })
+    expect(computeNeededTeaMap([], orders)).toEqual({
+      amber: true,
+      moonmint: false,
+      starberry: true,
+    })
+  })
+
+  it('creates seeded guest orders and scores serves cleanly', () => {
+    const daily = getDailyHauntProfile(new Date('2026-08-21T00:00:00.000Z'))
+    const order = createGhostOrder({
+      id: 7,
+      tableId: 2,
+      shift: 3,
+      moonCycle: 1,
+      dailyProfile: daily,
+      forceVip: true,
+      rng: mulberry32(42),
+    })
+    expect(order.archetype).toBe('vip')
+    expect(order.teaType).toBe(daily.vipFavoriteTea)
+
+    expect(computeFeverState(2, false, 'hearthTongs').active).toBe(false)
+    expect(computeFeverState(3, false, 'hearthTongs').active).toBe(true)
+
+    const baseScore = computeServeScore({
+      orderKind: 'tea',
+      archetype: 'gentleman',
+      matchedKeepsake: false,
+      matchedBlessed: false,
+      streak: 1,
+      feverActive: false,
+      copperKettleLevel: 0,
+      moonCycle: 1,
+      activeRelic: 'hearthTongs',
+      dailyForecastName: daily.forecastName,
+      dailyShardMultiplier: 1,
+      witchingHour: false,
+      phantomRushActive: false,
+    })
+    const boostedScore = computeServeScore({
+      orderKind: 'blessed',
+      archetype: 'vip',
+      matchedKeepsake: false,
+      matchedBlessed: true,
+      streak: 4,
+      feverActive: true,
+      copperKettleLevel: 2,
+      moonCycle: 2,
+      activeRelic: 'gildedLedger',
+      dailyForecastName: 'Sacred Hearthlight',
+      dailyShardMultiplier: 1.5,
+      witchingHour: true,
+      phantomRushActive: true,
+    })
+    expect(boostedScore.points).toBeGreaterThan(baseScore.points)
+    expect(boostedScore.shards).toBeGreaterThan(baseScore.shards)
+  })
+})
+
+describe('moonbell-manor shift state and save store', () => {
+  it('computes clamped configs, initial hud, stars, bonuses, and station capacity', () => {
+    expect(getShiftConfig(0).shift).toBe(1)
+    expect(getShiftConfig(99).shift).toBe(TOTAL_SHIFTS)
+    expect(clampHarmony(-10, 100)).toBe(0)
+    expect(clampHarmony(180, 100)).toBe(100)
+
+    const hud = createInitialHud(2)
+    expect(hud.targetServes).toBe(getShiftConfig(2).targetServes)
+    expect(computeShiftStars(8, 8, 80, 100)).toBe(3)
+    expect(computeShiftStars(6, 8, 50, 100)).toBe(2)
+
+    const bonus = computeShiftCompletionBonus(80, 3, 1)
+    expect(bonus.timeBonus).toBe(400)
+    expect(bonus.shardBonus).toBe(45)
+
+    const summary = createShiftSummary({
+      shift: 2,
+      moonCycle: 1,
+      shiftName: 'Night 2',
+      servedCount: 9,
+      blessedCount: 2,
+      duoCount: 1,
+      keepsakesReunited: 1,
+      propsCalmed: 2,
+      shardsEarned: 70,
+      harmony: 80,
+      maxHarmony: 100,
+      bestStreak: 4,
+    })
+    expect(summary.stars).toBe(3)
+    expect(summary.shardsEarned).toBe(70 + bonus.shardBonus)
+
+    const cap = getEffectiveStationCapacity(1)
+    expect(cap.traySlots).toBe(2)
+    expect(cap.maxActiveHaunts).toBe(1)
+    const lateCap = getEffectiveStationCapacity(5, { spiritCat: 2 })
+    expect(lateCap.maxActiveHaunts).toBe(2)
+    expect(lateCap.familiarPounceRange).toBeGreaterThan(4)
+  })
+
+  it('migrates legacy v1 save keys and clamps invalid upgrade and bond values', () => {
+    const { bridge, store } = createMemoryHostBridge()
+    setHostBridge(bridge)
+    store.set(
+      'contra.io/experiments/ghostlight-inn/run:v1',
+      JSON.stringify({ level: 3, score: 420 }),
+    )
+
+    const migrated = moonbellSaveStore.load()
+    expect(migrated.run).toEqual({ level: 3, score: 420 })
+    expect(migrated.version).toBe(2)
+
+    const saved = moonbellSaveStore.update((prev) => ({
+      ...prev,
+      meta: {
+        ...prev.meta,
+        moonShards: -20,
+        upgrades: {
+          ...prev.meta.upgrades,
+          copperKettle: MAX_UPGRADE_LEVEL + 4,
+        },
+        bonds: {
+          ...prev.meta.bonds,
+          gentleman: MAX_BOND_LEVEL + 9,
+        },
+      },
+    }))
+    expect(saved.meta.moonShards).toBe(0)
+    expect(saved.meta.upgrades.copperKettle).toBe(MAX_UPGRADE_LEVEL)
+    expect(saved.meta.bonds.gentleman).toBe(MAX_BOND_LEVEL)
+  })
+})

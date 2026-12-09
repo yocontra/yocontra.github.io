@@ -56,8 +56,9 @@ The ratchets in `scripts/` keep the debt visible:
 | `src/experiments/out-west/`          | PlayCanvas games: `duel/` directors, `client/` native rendering/input/HUD, `runtime/` shared Ammo and SDK schemas, `ffa/sim/` domain rules |
 | `src/experiments/out-west/data/`     | Roster, economy, catalogue, tuning — shared by client and server                                                                           |
 | `src/experiments/out-west/contract/` | Wire types and protocol constants                                                                                                          |
-| `src/experiments/ghostlight-inn/`    | React/three.js haunted-manor hospitality game: `Game.tsx` scene, `App.tsx` meta progression, `constants.ts` tuning                         |
-| `src/experiments/sanctuary-defense/` | React/three.js tower defense: `game/simulation.ts` rules, `components/` estate art, `constants.ts` tuning                                  |
+| `src/experiments/shared/`            | Expo-ready host bridge, storage, lifecycle, haptics, WebAudio, touch and UI overlay kit                                                    |
+| `src/experiments/moonbell-manor/`    | React/three.js haunted-manor hospitality game (`Moonbell Manor`): `simulation/` rules, `scene/` 3D renderer, `ui/` HUD, `platform/` glue   |
+| `src/experiments/spirit-siege/`      | React/three.js tower defense (`Spirit Siege`): `simulation/` rules, `scene/` 3D renderer, `ui/` HUD, `platform/` glue                      |
 | `api/`                               | Cloudflare Worker: auth, ranked, Daily, Frontier lobbies, D1 + Durable Objects                                                             |
 | `tests/`                             | Client tests (DOM allowed)                                                                                                                 |
 | `tools/`                             | Asset pipeline, audits and perf harnesses; see `tools/README.md`                                                                           |

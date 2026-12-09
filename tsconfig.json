@@ -18,7 +18,8 @@
     "scripts",
     "tests",
     "tools",
-    "src/experiments/ghostlight-inn",
-    "src/experiments/sanctuary-defense"
+    "src/experiments/shared",
+    "src/experiments/moonbell-manor",
+    "src/experiments/spirit-siege"
   ]
 }

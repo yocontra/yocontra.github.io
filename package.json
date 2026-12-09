@@ -10,7 +10,7 @@
     "lint": "oxlint --deny-warnings && biome lint .",
     "format": "biome format --write . && bun run format:ts",
     "fix": "oxlint --fix && biome check --write . && bun run format:ts",
-    "typecheck": "bun --bun astro check --tsconfig tsconfig.astro.json && tsrs --noEmit && tsrs -p api && tsrs -p scripts && tsrs -p tests && tsrs -p tools",
+    "typecheck": "bun --bun astro check --tsconfig tsconfig.astro.json && tsrs --noEmit && tsrs -p api && tsrs -p scripts && tsrs -p tests && tsrs -p tools && tsrs -p src/experiments/shared && tsrs -p src/experiments/moonbell-manor && tsrs -p src/experiments/spirit-siege",
     "check": "bun scripts/check.ts",
     "check:static": "bun scripts/check.ts --static",
     "check:test": "bun scripts/check.ts --test",

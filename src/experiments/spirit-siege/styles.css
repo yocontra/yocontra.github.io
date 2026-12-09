@@ -1,0 +1,172 @@
+@import "tailwindcss" source(none);
+
+@source "./**/*.{ts,tsx}";
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+}
+
+/* Paranormal Victorian HUD button & plaque physics, optical centering for serif
+   typography + SVG icons, cast-brass push-down travel, and gaslamp sheen sweep. */
+.ss-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: "Cinzel", "Trajan Pro", Georgia, "Times New Roman", serif;
+  line-height: 1;
+  box-sizing: border-box;
+  vertical-align: middle;
+  box-shadow: var(--ss-shadow, none);
+  transition:
+    transform 115ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 115ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 150ms ease,
+    border-color 150ms ease;
+}
+
+.ss-tower-card {
+  position: relative;
+  box-sizing: border-box;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 125ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 125ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 150ms ease,
+    border-color 150ms ease;
+}
+
+.ss-btn svg,
+.ss-tower-card svg,
+.ss-chip svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Optical vertical centering for Cinzel all-caps serif glyphs next to SVG icons */
+.ss-opt-text {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(0.055em);
+}
+
+.ss-chip > span:not([class*="h-"]):not([class*="flex"]):not([class*="inline-flex"]) {
+  transform: translateY(0.05em);
+}
+
+.ss-btn
+  > .ss-btn-content
+  > span:not([class*="h-"]):not([class*="flex"]):not([class*="inline-flex"]) {
+  transform: translateY(0.05em);
+}
+
+.ss-btn::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1px solid var(--ss-inner, rgba(232, 207, 138, 0.28));
+  z-index: 1;
+}
+
+.ss-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(248, 232, 184, 0.28) 49%,
+    transparent 68%
+  );
+  transform: translateX(-140%);
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .ss-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .ss-btn:hover:not(:disabled)::after {
+    transform: translateX(140%);
+  }
+  .ss-tower-card:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.08);
+  }
+}
+
+.ss-btn:active:not(:disabled) {
+  transform: translateY(2.5px) scale(0.988);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.55),
+    0 1px 0 var(--ss-lip, #0a070d),
+    0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.ss-btn:focus-visible {
+  outline: 2px solid #e8cf8a;
+  outline-offset: 2px;
+}
+
+.ss-btn:disabled {
+  opacity: 0.68;
+  filter: saturate(0.32) brightness(0.92);
+  cursor: not-allowed;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 207, 138, 0.16),
+    0 1px 0 #07050a;
+}
+
+.ss-tower-card:active:not(:disabled) {
+  transform: translateY(2px) scale(0.97);
+}
+
+.ss-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.ss-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes ssFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ssDrawerUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ss-banner-in {
+  animation: ssFadeIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ss-drawer-in {
+  animation: ssDrawerUp 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}

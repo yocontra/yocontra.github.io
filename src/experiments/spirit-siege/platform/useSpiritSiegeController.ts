@@ -1,0 +1,260 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createBaseTouchState, useTouchMode, useTouchReset } from '../../shared/input/touch.ts'
+import { useIsMobile } from '../../shared/platform/device.ts'
+import { useGameSave } from '../../shared/platform/storage.ts'
+import { getTodayDateKey } from '../../shared/utils/random.ts'
+import { getDailyChallengeInfo } from '../config/progression.ts'
+import { getConfig, STORY_CAMPAIGN_ROUNDS, TOTAL_STORY_LEVELS } from '../config/rules.ts'
+import type { GameControlApi } from '../simulation/types.ts'
+import type {
+  ActiveSubModal,
+  DailyTwistId,
+  GameState,
+  HudSnapshot,
+  MapTier,
+  OnboardingStep,
+  PerkId,
+  StageWinReward,
+  TouchState,
+  TowerType,
+} from '../types.ts'
+import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
+import { spiritSiegeSaveStore } from './save.ts'
+import { isModalBlocking, useGameplayShortcuts } from './shortcuts.ts'
+import { deriveSiegeViewState, useSiegeRunActions } from './useSpiritSiegeActions.ts'
+import {
+  type SiegeFlags,
+  useSiegeLifecycleSync,
+  useSiegeTransientFeedback,
+} from './useSpiritSiegeFeedback.ts'
+import { useSpiritSiegeMetaHandlers } from './useSpiritSiegeMeta.ts'
+
+export const INITIAL_HUD: HudSnapshot = {
+  coins: getConfig('startingCoins'),
+  houseHealth: getConfig('startingHouseHealth'),
+  maxHouseHealth: getConfig('startingHouseHealth'),
+  wave: 1,
+  totalWaves: STORY_CAMPAIGN_ROUNDS,
+  isEndless: false,
+  autoNextWave: false,
+  waveActive: false,
+  ghostsRemaining: 0,
+  speedMult: 1,
+  shockCooldown: 0,
+  shockMaxCooldown: getConfig('shockBellCooldown'),
+  boostCooldown: 0,
+  boostMaxCooldown: getConfig('speedBoostCooldown'),
+  boostActiveTimer: 0,
+  selectedPadId: null,
+  selectedTower: null,
+  activePowerMode: 'none',
+  nextWavePreview: [],
+  canCallWaveEarly: true,
+  earlyWaveBonus: 0,
+  activePerks: [],
+  waveCountdown: 0,
+  comboStreak: 0,
+  goldenWispActive: false,
+  difficulty: 'normal',
+  waveTotalGhosts: 1,
+  bossHud: null,
+  selectedTowerStats: null,
+  runStats: { ghostsStopped: 0, combosTriggered: 0, mvpTower: null },
+  towerCount: 0,
+  maxTowerLevel: 0,
+  powersUsedCount: 0,
+  wavesCleared: 0,
+}
+
+const createTouchResetState = (usingTouch: boolean): TouchState => createBaseTouchState(usingTouch)
+
+function useSiegeStateHooks(startLevel: number, startScore: number, onboardingComplete: boolean) {
+  const [gameState, setGameState] = useState<GameState>({
+    status: 'START',
+    score: startScore,
+    level: startLevel,
+  })
+  const gameStateRef = useRef(gameState)
+  gameStateRef.current = gameState
+  const [gameKey, setGameKey] = useState(0)
+  const [isGameMenuOpen, setIsGameMenuOpen] = useState(false)
+  const [isHowToPlayOpen, setIsHowToPlayOpen] = useState(false)
+  const [activeSubModal, setActiveSubModal] = useState<ActiveSubModal>('none')
+  const [mapFilterTier, setMapFilterTier] = useState<'all' | MapTier>('all')
+  const [perkChoices, setPerkChoices] = useState<PerkId[]>([])
+  const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD)
+  const [quickBuildType, setQuickBuildType] = useState<TowerType | null>(null)
+  const [centuryModalOpen, setCenturyModalOpen] = useState(false)
+  const [upgradePulseCount, setUpgradePulseCount] = useState(0)
+  const [onboardingStep, setOnboardingStep] = useState<OnboardingStep>(() =>
+    onboardingComplete ? 'complete' : 'pick_tower',
+  )
+  const [onboardingDoneToast, setOnboardingDoneToast] = useState(false)
+  const [isDailyMode, setIsDailyMode] = useState(false)
+  const [startEndlessMode, setStartEndlessMode] = useState(false)
+  const [dailyTwist, setDailyTwist] = useState<DailyTwistId>('none')
+  const [selectedStartLevel, setSelectedStartLevel] = useState<number>(startLevel)
+  const [lastStageReward, setLastStageReward] = useState<StageWinReward | null>(null)
+
+  return {
+    gameState,
+    setGameState,
+    gameStateRef,
+    gameKey,
+    setGameKey,
+    isGameMenuOpen,
+    setIsGameMenuOpen,
+    isHowToPlayOpen,
+    setIsHowToPlayOpen,
+    activeSubModal,
+    setActiveSubModal,
+    mapFilterTier,
+    setMapFilterTier,
+    perkChoices,
+    setPerkChoices,
+    hud,
+    setHud,
+    quickBuildType,
+    setQuickBuildType,
+    centuryModalOpen,
+    setCenturyModalOpen,
+    upgradePulseCount,
+    setUpgradePulseCount,
+    onboardingStep,
+    setOnboardingStep,
+    onboardingDoneToast,
+    setOnboardingDoneToast,
+    isDailyMode,
+    setIsDailyMode,
+    startEndlessMode,
+    setStartEndlessMode,
+    dailyTwist,
+    setDailyTwist,
+    selectedStartLevel,
+    setSelectedStartLevel,
+    lastStageReward,
+    setLastStageReward,
+  }
+}
+
+export function useSpiritSiegeController() {
+  const isMobile = useIsMobile()
+  const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot())
+  const touchRef = useRef<TouchState>(createBaseTouchState())
+  const showTouchControls = useTouchMode(touchRef)
+  const gameApiRef = useRef<GameControlApi | null>(null)
+  const [save, updateSave] = useGameSave(spiritSiegeSaveStore)
+  const dailyInfo = useMemo(() => getDailyChallengeInfo(), [])
+  const todayKey = useMemo(() => getTodayDateKey(), [])
+  const assistOnRef = useRef(save.settings.assistOn)
+  assistOnRef.current = save.settings.assistOn
+
+  const initialHasRun = save.run.level > 1 || save.run.score > 0
+  const startLevel = Math.min(save.run.level, TOTAL_STORY_LEVELS)
+  const levelStartScoreRef = useRef(save.run.score)
+  const prevLevelRef = useRef(startLevel)
+  const flagsRef = useRef<SiegeFlags>({
+    won: false,
+    autoplayed: false,
+    upgradeHoldTriggered: false,
+  })
+  const toastTimerRef = useRef<number>(0)
+  useEffect(() => () => globalThis.clearTimeout(toastTimerRef.current), [])
+
+  const st = useSiegeStateHooks(startLevel, save.run.score, save.meta.onboardingComplete)
+  const actions = useSiegeRunActions({
+    dailyTwistInfo: dailyInfo.twist,
+    initialHasRun,
+    sharedInputRef,
+    levelStartScoreRef,
+    prevLevelRef,
+    flagsRef,
+    gameApiRef,
+    toastTimerRef,
+    updateSave,
+    ...st,
+  })
+
+  const feedback = useSiegeTransientFeedback({
+    hud: st.hud,
+    onboardingStep: st.onboardingStep,
+    setOnboardingStep: st.setOnboardingStep,
+    gameStatus: st.gameState.status,
+    quickBuildType: st.quickBuildType,
+    gameApiRef,
+    flagsRef,
+    initialCoins: INITIAL_HUD.coins,
+    finishOnboarding: actions.finishOnboarding,
+  })
+
+  useTouchReset(touchRef, createTouchResetState, {
+    resetKey: st.gameState.status,
+    showTouchControls,
+    isGameMenuOpen: st.isGameMenuOpen,
+  })
+  useSiegeLifecycleSync({
+    gameState: st.gameState,
+    gameStateRef: st.gameStateRef,
+    levelStartScoreRef,
+    prevLevelRef,
+    flagsRef,
+    sfxMuted: save.settings.sfxMuted,
+    hapticsOn: save.settings.hapticsOn,
+    isEndless: st.hud.isEndless,
+    wave: st.hud.wave,
+    bestEndlessRound: save.meta.bestEndlessRound,
+    updateSave,
+    onPauseInBackground: () => st.setIsGameMenuOpen(true),
+    onAutoplay: actions.initGame,
+  })
+
+  const isSimPaused = isModalBlocking(st)
+  useGameplayShortcuts({
+    gameStateRef: st.gameStateRef,
+    gameApiRef,
+    isSimPaused,
+    hud: st.hud,
+    onToggleQuickBuild: (type) => st.setQuickBuildType((prev) => (prev === type ? null : type)),
+  })
+
+  const metaHandlers = useSpiritSiegeMetaHandlers({
+    dailyGoals: save.meta.dailyGoals,
+    homeUpgrades: save.meta.homeUpgrades,
+    starGems: save.meta.starGems,
+    todayKey,
+    updateSave,
+    setGameState: st.setGameState,
+    setLastStageReward: st.setLastStageReward,
+    setUpgradePulseCount: st.setUpgradePulseCount,
+  })
+
+  return {
+    isMobile,
+    sharedInputRef,
+    touchRef,
+    showTouchControls,
+    gameApiRef,
+    save,
+    updateSave,
+    dailyInfo,
+    assistOnRef,
+    dailyCompletedToday: save.meta.dailyCompletedDate === todayKey,
+    levelStartScoreRef,
+    flagsRef,
+    isSimPaused,
+    ...st,
+    ...actions,
+    ...feedback,
+    ...metaHandlers,
+    ...deriveSiegeViewState({
+      gameState: st.gameState,
+      hud: st.hud,
+      isGameMenuOpen: st.isGameMenuOpen,
+      dailyGoals: save.meta.dailyGoals,
+      onboardingStep: st.onboardingStep,
+      showTouchControls,
+      selectedStartLevel: st.selectedStartLevel,
+      mapFilterTier: st.mapFilterTier,
+    }),
+  }
+}

@@ -1,0 +1,142 @@
+import { Canvas } from '@react-three/fiber'
+import { Physics } from '@react-three/rapier'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
+import { ACESFilmicToneMapping, PCFShadowMap, WebGLRenderer } from 'three'
+import { isCoarsePointer } from '../shared/platform/device.ts'
+import {
+  CanvasErrorBoundary,
+  canCreateWebGLContext,
+  WebGlUnavailableFallback,
+} from '../shared/ui/WebGlBoundary.tsx'
+import { BIOME_PALETTES } from './config/biomes.ts'
+import { getMapForLevel } from './config/maps.ts'
+import { getConfig } from './config/rules.ts'
+import { useInput } from './platform/input.ts'
+import { SceneController } from './scene/SceneController.tsx'
+import { SceneLighting, ScenePostProcessing } from './scene/SceneLighting.tsx'
+import type { GameProps } from './scene/sceneTypes.ts'
+import { useCanvasGestures } from './scene/useCanvasGestures.ts'
+
+const SCREEN_W = globalThis.screen?.width ?? globalThis.innerWidth ?? 1024
+const SCREEN_H = globalThis.screen?.height ?? globalThis.innerHeight ?? 768
+const IS_COMPACT_MOBILE_GPU = isCoarsePointer() && Math.min(SCREEN_W, SCREEN_H) <= 560
+
+type FunctionMember<T> = T extends (...args: infer Args) => infer Result
+  ? (...args: Args) => Result
+  : never
+type CanvasGlFactory = FunctionMember<NonNullable<React.ComponentProps<typeof Canvas>['gl']>>
+
+const CANVAS_DPR: [number, number] = IS_COMPACT_MOBILE_GPU ? [1, 1.5] : [1, 2]
+const SHADOW_MAP_SIZE: [number, number] = IS_COMPACT_MOBILE_GPU ? [1024, 1024] : [2048, 2048]
+const CANVAS_CAMERA = {
+  fov: getConfig('fov'),
+  near: 0.5,
+  far: 220,
+  position: [getConfig('cameraX'), getConfig('cameraY'), getConfig('cameraZ')] as [
+    number,
+    number,
+    number,
+  ],
+}
+
+export function Game(props: GameProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useInput(containerRef, {
+    enabled: true,
+    externalInputRef: props.externalInputRef,
+  })
+  const [webGlAvailable, setWebGlAvailable] = useState(canCreateWebGLContext)
+
+  const { panOffsetRef, zoomRef, dragMovedRef } = useCanvasGestures({
+    containerRef,
+    isPaused: props.isPaused,
+    gameStateRef: props.gameStateRef,
+  })
+
+  const createGlRenderer = useCallback<CanvasGlFactory>((defaultProps) => {
+    try {
+      const context =
+        !defaultProps.context && defaultProps.canvas instanceof HTMLCanvasElement
+          ? (defaultProps.canvas.getContext('webgl2', {
+              alpha: false,
+              antialias: false,
+              powerPreference: 'high-performance',
+              preserveDrawingBuffer: false,
+            }) ?? undefined)
+          : undefined
+      const renderer = new WebGLRenderer({
+        ...defaultProps,
+        ...(context ? { context } : {}),
+        alpha: false,
+        antialias: false,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: false,
+      })
+      renderer.toneMapping = ACESFilmicToneMapping
+      renderer.toneMappingExposure = 1.0
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = PCFShadowMap
+      return renderer
+    } catch (err) {
+      console.error(err)
+      setWebGlAvailable(false)
+      return new Promise<never>(() => {
+        /* Keep canvas suspended while the WebGL fallback renders. */
+      }) as never
+    }
+  }, [])
+
+  const activeMap = useMemo(
+    () => getMapForLevel(props.gameState.level, props.dailyTwist),
+    [props.gameState.level, props.dailyTwist],
+  )
+  const activeBiome = BIOME_PALETTES[activeMap.biome]
+  const bgColor = activeBiome.fogColor
+  const fogNear = props.dailyTwist === 'foggy_night' ? 28 : 44
+  const fogFar = props.dailyTwist === 'foggy_night' ? 66 : 96
+
+  return (
+    <div
+      ref={containerRef}
+      className="w-full h-full canvas-wrapper touch-none select-none"
+      style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
+    >
+      {webGlAvailable ? (
+        <CanvasErrorBoundary title="Spirit Siege" bgColor={bgColor}>
+          <Canvas
+            shadows
+            dpr={CANVAS_DPR}
+            camera={CANVAS_CAMERA}
+            gl={createGlRenderer}
+            className="w-full h-full block"
+          >
+            <color attach="background" args={[bgColor]} />
+            <fog attach="fog" args={[bgColor, fogNear, fogFar]} />
+            <React.Suspense fallback={null}>
+              <SceneLighting activeBiome={activeBiome} shadowMapSize={SHADOW_MAP_SIZE} />
+              <Physics
+                gravity={[0, getConfig('gravity'), 0]}
+                timeStep={1 / 60}
+                interpolate={false}
+                paused={props.isPaused || props.gameState.status !== 'PLAYING'}
+              >
+                <SceneController
+                  {...props}
+                  inputRef={inputRef}
+                  panOffsetRef={panOffsetRef}
+                  zoomRef={zoomRef}
+                  dragMovedRef={dragMovedRef}
+                  baseFogNear={fogNear}
+                  baseFogFar={fogFar}
+                />
+              </Physics>
+              <ScenePostProcessing />
+            </React.Suspense>
+          </Canvas>
+        </CanvasErrorBoundary>
+      ) : (
+        <WebGlUnavailableFallback title="Spirit Siege" bgColor={bgColor} />
+      )}
+    </div>
+  )
+}

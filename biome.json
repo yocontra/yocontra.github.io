@@ -15,9 +15,7 @@
       "!node_modules",
       "!bun.lock",
       "!tools/art",
-      "!**/*.mdx",
-      "!src/experiments/ghostlight-inn",
-      "!src/experiments/sanctuary-defense"
+      "!**/*.mdx"
     ]
   },
   "formatter": {
@@ -35,6 +33,9 @@
     }
   },
   "css": {
+    "parser": {
+      "tailwindDirectives": true
+    },
     "formatter": {
       "enabled": true
     },
@@ -293,6 +294,29 @@
         "rules": {
           "correctness": {
             "noUnresolvedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/experiments/{shared,moonbell-manor,spirit-siege}/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noSolidDestructuredProps": "off"
+          },
+          "performance": {
+            "noJsxPropsBind": "off"
+          },
+          "style": {
+            "noImplicitBoolean": "off",
+            "noInlineStyles": "off",
+            "noReactNativeLiteralColors": "off",
+            "useComponentExportOnlyModules": "off"
+          },
+          "suspicious": {
+            "noReactSpecificProps": "off",
+            "noUnknownAttribute": "off"
           }
         }
       }
