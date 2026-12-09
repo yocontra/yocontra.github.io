@@ -13,7 +13,7 @@ Posts live in `src/content/blog/` as either `.md` (plain Markdown) or `.mdx` (Ma
 Every post in `src/content/blog/` **must** read like a real engineer talking to peers and makers, never like AI-generated filler.
 
 1. **Always run `humanizer` before finishing any post.** Apply `/Users/contra/.agents/skills/humanizer/SKILL.md` across the entire file (title, description, prose, and captions) before committing.
-2. **Pass the automated hygiene gate (`bun scripts/blog-slop.ts`).** Enforced automatically by `tests/blog.test.ts`, `bun run check:static`, `.githooks/pre-push`, and CI.
+2. **Pass Vale prose linting (`scripts/vale-lint.sh`).** Configured in `.vale.ini` with rules in `styles/Blog/` (`Filler`, `Wordiness`, `AISlop`, `EmDash`) plus `write-good`, and enforced in `bun run check:static`, `.githooks/pre-push`, and CI.
 3. **Hard style rules:**
    - **No AI vocabulary or templates:** no `delve`, `pivotal`, `landscape`, `game-changer`, `seamlessly`, `utilize`, `table stakes`, `unlock`, `simply`, `obviously`, `it's not just X, it's Y`, or `in this post, we will...`.
    - **No em-dashes (`—`) in prose.** Use periods, commas, parentheses, or colons instead.
@@ -298,7 +298,7 @@ Props: `src: string`, `title: string`, `aspect?` (default `'16 / 10'`), `caption
 - **Break up walls of text.** Alternate 2–4 paragraphs of narrative with a `CodeFrame`, `Compare`, `BeforeAfter`, `BarChart`, or `Figure`.
 - **Pick a fitting `hue`.** `150` matches the site's signature green; `25` works for warm/out-west pieces; `210`–`240` for systems/CSS; `345` for punchy experimental posts.
 - **Verify locally before pushing**:
-  - `bun scripts/blog-slop.ts`
+  - `scripts/vale-lint.sh`
   - `bun test tests/blog.test.ts`
   - `bun run check:static`
   - `bun run build` and preview at `http://localhost:4321/blog/<slug>/` via `bun dev` or `bun run preview`.

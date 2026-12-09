@@ -1,0 +1,59 @@
+extends: existence
+message: "Cut AI slop or false ease: '%s'."
+link: https://vale.sh/docs/topics/styles/#existence
+level: error
+ignorecase: true
+tokens:
+  - delve
+  - delves
+  - delved
+  - delving
+  - tapestry
+  - testament
+  - pivotal
+  - paramount
+  - multifaceted
+  - synergy
+  - evolving landscape
+  - ever-evolving
+  - game-changer
+  - game changer
+  - groundbreaking
+  - revolutionary
+  - modernize
+  - cutting-edge
+  - next-level
+  - supercharge
+  - supercharged
+  - turbocharge
+  - seamlessly
+  - seamless
+  - effortlessly
+  - effortless
+  - bustling
+  - realm
+  - embark
+  - embarks
+  - foster
+  - underscores
+  - beacon
+  - navigate the complexities
+  - at the end of the day
+  - it goes without saying
+  - needless to say
+  - serves as a
+  - stands as a
+  - bigger unlock
+  - true unlock
+  - table stakes
+  - simply
+  - obviously
+  - just works
+  - certainly
+  - I hope this helps
+  - feel free to
+  - happy coding
+  - in this blog post
+  - in this post
+  - let's dive in
+  - here's the thing

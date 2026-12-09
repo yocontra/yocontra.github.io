@@ -1,0 +1,7 @@
+extends: existence
+message: "Avoid em-dash '%s' in blog prose; use commas, colons, parentheses, or separate sentences."
+level: error
+nonword: true
+raw:
+  - "—"
+  - "\\s--\\s"

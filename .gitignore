@@ -8,3 +8,9 @@ public/__orig
 .dev.vars
 .wrangler
 .art-src
+
+# Vale: ignore synced style packages (vale sync), keep config + custom Blog styles
+styles/*
+!styles/config/
+styles/config/grammars/
+!styles/Blog/

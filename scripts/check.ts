@@ -23,7 +23,7 @@ const STATIC_STAGES: Stage[] = [
   [['bun', 'run', 'format:check']],
   [['bun', 'run', 'debt']],
   [['bun', 'scripts/no-any.ts']],
-  [['bun', 'scripts/blog-slop.ts']],
+  [['scripts/vale-lint.sh']],
 ]
 
 const TEST_SUITE: Stage = [['bun', 'run', 'test']]

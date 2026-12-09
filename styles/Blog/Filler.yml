@@ -1,0 +1,11 @@
+extends: existence
+message: "Filler word '%s' — cut it or state the specific fact."
+link: https://vale.sh/docs/topics/styles/#existence
+level: error
+ignorecase: true
+tokens:
+  - very
+  - really
+  - quite
+  - extremely
+  - fairly

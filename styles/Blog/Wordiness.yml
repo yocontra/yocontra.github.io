@@ -1,0 +1,25 @@
+extends: substitution
+message: "Wordy: prefer '%s' over '%s'."
+link: https://vale.sh/docs/topics/styles/#substitution
+level: error
+ignorecase: true
+action:
+  name: replace
+swap:
+  in order to: to
+  in order for: for
+  due to the fact that: because
+  in the event that: if
+  for the purpose of: for
+  with respect to: about
+  with regard to: about
+  in regard to: about
+  prior to: before
+  subsequent to: after
+  a number of: several
+  point in time: point
+  commence: start
+  ascertain: determine
+  endeavor: try
+  utilize: use
+  methodology: method
