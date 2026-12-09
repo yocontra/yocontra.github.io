@@ -65,7 +65,7 @@ function nextIgnoreState(state: SimState): SimState {
     expression: mood.expression,
     moodLabel: mood.moodLabel,
     feedSender: state.profile.name,
-    feedTag: nextIgnored >= 4 ? 'dumped' : 'nag',
+    feedTag: nextIgnored >= 4 ? 'dumped' : 'check-in',
     feedText: msg,
     statusText:
       nextIgnored >= 4

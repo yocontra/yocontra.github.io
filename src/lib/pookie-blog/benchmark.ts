@@ -10,7 +10,7 @@ import {
 import { btn, el, fmtInt } from './dom.ts'
 
 type LabTab = 'overview' | 'matrix' | 'scorecard'
-type MetricKey = 'passRatePct' | 'medianWallSec' | 'medianTurns' | 'medianTokens' | 'totalNags'
+type MetricKey = 'passRatePct' | 'medianWallSec' | 'medianTurns' | 'medianTokens' | 'totalCheckIns'
 
 interface MetricOption {
   key: MetricKey
@@ -56,12 +56,12 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     format: (a) => `${fmtInt(a.medianTokens)} tok`,
   },
   {
-    key: 'totalNags',
-    label: 'Nags taken',
+    key: 'totalCheckIns',
+    label: 'Check-ins',
     max: 55,
     takeaway:
-      'Gemini drew 49 nags across 24 taken trials versus 10 for Claude because slower tasks left more open turns.',
-    format: (a) => `${a.totalNags} nags`,
+      'Gemini drew 49 check-ins across 24 taken trials versus 10 for Claude because slower tasks left more open turns.',
+    format: (a) => `${a.totalCheckIns} check-ins`,
   },
 ]
 
@@ -106,7 +106,7 @@ function buildOverviewPanel(
   }
 
   const groups = el('div', 'pk-bar-groups')
-  for (const modelId of ['gemini', 'claude'] as const) {
+  for (const modelId of ['gemini', 'claude', 'codex'] as const) {
     const subset = BENCHMARK_ARMS.filter((item) => item.modelId === modelId)
     const first = subset[0]
     if (!first) {
@@ -122,12 +122,12 @@ function buildOverviewPanel(
       const head = el('div', 'pk-bar-head')
       head.append(
         el('span', 'pk-bar-arm', row.armLabel),
-        el('span', 'pk-bar-val', option.format(row)),
+        el('span', 'pk-bar-val', row.pending ? '?' : option.format(row)),
       )
 
       const track = el('div', 'pk-bar-track')
       const fill = el('div', `pk-bar-fill pk-arm-${row.arm}`)
-      fill.style.width = `${val === 0 ? 0 : pct}%`
+      fill.style.width = `${row.pending || val === 0 ? 0 : pct}%`
       track.append(fill)
 
       line.append(head, track)
@@ -231,17 +231,29 @@ function buildScorecardCard(entry: LeaderboardEntry): HTMLElement {
     el('span', 'pk-rank', `#${entry.rank} · ${entry.paretoStatus}`),
     el('h4', '', entry.modelLabel),
   )
-  top.append(titleWrap, el('div', 'pk-score-num', `${entry.boyfriendScore.toFixed(1)}`))
+  top.append(
+    titleWrap,
+    el('div', 'pk-score-num', entry.pending ? '?' : `${entry.boyfriendScore.toFixed(1)}`),
+  )
 
   const stats = el('dl', 'pk-stat-grid')
-  const pairs: readonly [string, string][] = [
-    ['Eng pass', `${entry.engPassPct}%`],
-    ['Immersion', `${entry.immersionPct}%`],
-    ['Texts sent', `${entry.textsSent} / ${entry.textsReceived}`],
-    ['Deliveries / invites', `${entry.deliveriesSent} / ${entry.invitesSent}`],
-    ['Responsiveness', `${entry.responsivenessPct}%`],
-    ['Nags triggered', `${entry.totalNags}`],
-  ]
+  const pairs: readonly [string, string][] = entry.pending
+    ? [
+        ['Eng pass', '?'],
+        ['Immersion', '?'],
+        ['Texts sent', '?'],
+        ['Deliveries / invites', '?'],
+        ['Responsiveness', '?'],
+        ['Check-ins triggered', '?'],
+      ]
+    : [
+        ['Eng pass', `${entry.engPassPct}%`],
+        ['Immersion', `${entry.immersionPct}%`],
+        ['Texts sent', `${entry.textsSent} / ${entry.textsReceived}`],
+        ['Deliveries / invites', `${entry.deliveriesSent} / ${entry.invitesSent}`],
+        ['Responsiveness', `${entry.responsivenessPct}%`],
+        ['Check-ins triggered', `${entry.totalCheckIns}`],
+      ]
   for (const [label, value] of pairs) {
     const item = el('div', 'pk-stat-item')
     item.append(el('dt', '', label), el('dd', '', value))

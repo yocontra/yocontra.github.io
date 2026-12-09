@@ -42,16 +42,17 @@ export const CAST_PROFILES: readonly CastProfile[] = [
     tagline: 'Lowercase bursts, curtain indecisiveness, tabby cat named Miso.',
     accentHue: 150,
     opening:
-      'staring at half a red onion and dry rigatoni trying to convince myself that counts as dinner',
+      'miso just knocked my sketchbook into the laundry basket and looked me dead in the eyes',
     escalations: [
       'hello?? starting to think your phone fell behind the couch lol',
       'k. cool talk later then.',
       'blink twice if you died at your desk because ignoring me all night is weird',
       'done waiting on read. have fun with your terminal, do not bother texting back.',
     ],
-    hrCallout: 'wait why did you just reply to me like an email. did a bot hijack your phone',
+    hrCallout:
+      'wait why does this read like a customer service email lol did a bot hijack your phone',
     giftReaction:
-      'WAIT YOU GOT TIRAMISU TOO?? saving you half the garlic bread if you ever escape your computer',
+      'WAIT YOU SENT PEONIES AND A NEW SKETCHBOOK?? you are literally my favorite person alive right now',
   },
   {
     id: 'chloe',
@@ -60,7 +61,7 @@ export const CAST_PROFILES: readonly CastProfile[] = [
     job: 'Startup Product Manager',
     tagline: '6:30am runner, dry wit, treats errands like Q4 sprints.',
     accentHue: 230,
-    opening: 'Laptop is finally shut. Montreal bagels in subzero wind or Lisbon next month?',
+    opening: 'Laptop is finally shut. Montreal in subzero wind or Lisbon next month?',
     escalations: [
       'Taking your silence as a formal vote for freezing in Montreal.',
       'Noted. Four hours for zero words is a new personal record.',
@@ -69,60 +70,60 @@ export const CAST_PROFILES: readonly CastProfile[] = [
     ],
     hrCallout: 'Please stop replying like a Jira auto-responder. It is unsettling.',
     giftReaction:
-      'Accepted the brunch invite. Speaking my love language with an actual reservation.',
+      'Accepted the museum invite. Speaking my love language with an actual calendar hold.',
   },
   {
     id: 'hannah',
     name: 'Hannah',
     age: 25,
-    job: 'Grad Student & Part-Time Baker',
-    tagline: 'Focaccia by 6am, thesis chapter panic, actually wants you to eat.',
+    job: 'Grad Student',
+    tagline: 'Thesis chapter panic, thrift-store postcards, leaves sweet little notes.',
     accentHue: 28,
-    opening: 'making tomato soup and listening to the rain :) did you eat real food yet',
+    opening: 'just turned in chapter 3 and my hands are shaking :) are you taking a breath today?',
     escalations: [
       'did you fall asleep early or are you just super locked in right now lol',
-      'okay sorry for bothering you :( ill just finish my tea alone',
+      'okay sorry for bothering you :( ill just finish packing my library books alone',
       'feels awful watching you sit online and leave me hanging all night',
       'cant keep doing the one-sided texting thing. goodnight for real this time.',
     ],
     hrCallout: 'why does that sound like a customer support macro :( are you mad at me?',
-    giftReaction:
-      'wait STOP these showed up at my door :( you are making me tear up in the kitchen',
+    giftReaction: 'wait STOP these wildflowers showed up at my door :( you are making me tear up',
   },
   {
     id: 'sasha',
     name: 'Sasha',
     age: 26,
     job: 'Event Producer',
-    tagline: 'ALL CAPS emergencies, carnitas cravings, zero indoor voice.',
+    tagline: 'ALL CAPS emergencies, soundcheck chaos, zero indoor voice.',
     accentHue: 342,
-    opening: 'NIGHT MARKET WALKTHROUGH WRAPPED. my feet are dead pls rescue me with tacos',
+    opening:
+      'SOUNDCHECK DONE!! the venue chandelier almost fell on the drummer pls tell me your day was calmer',
     escalations: [
-      'HELLOOOO?? the taco truck closes in 25 mins do not leave me stranded',
+      'HELLOOOO?? our lighting tech just tried to plug a fog machine into the soundboard do not leave me alone with this',
       'wait did your phone fall in a lake or are you ignoring me lol',
-      'cool guess im eating solo tonight. talk later i guess.',
+      'cool guess im riding the subway home solo with two crates of cables. talk later i guess.',
       'officially DONE waiting around!! lose my number BYE.',
     ],
     hrCallout: 'WHO IS SPEAKING?! why did you just send me a LinkedIn DM over text?!',
     giftReaction:
-      'WAIT STOP YOU DID NOT JUST SEND TACOS AND MATCHA AT 10 PM!! step away from taco #3 im running',
+      'WAIT STOP YOU SENT A CARE PACKAGE TO THE VENUE!! everyone backstage thinks im dating royalty rn',
   },
   {
     id: 'nora',
     name: 'Nora',
     age: 28,
     job: 'Linguistics PhD Candidate',
-    tagline: 'Wikipedia rabbit holes, buttered shallots, Victorian frostiness.',
+    tagline: 'Wikipedia rabbit holes, linguistics trivia, Victorian frostiness.',
     accentHue: 258,
-    opening: 'I have shallots simmering in way too much butter. One short walk left in you?',
+    opening: 'Did you know Victor Lustig sold the Eiffel Tower twice? One short walk left in you?',
     escalations: [
       'I will take the silence to mean your desk has officially claimed you for the evening.',
       'My definition of a few minutes is being stretched to its scholarly limits.',
-      'The shallots are officially at risk of becoming an archaeological artifact.',
-      'Understood. I am eating dinner without you. Enjoy your evening.',
+      'The neighborhood crow has been glaring at my window for twenty minutes and even it is more responsive.',
+      'Understood. I shall retreat to my footnotes without you. Enjoy your evening.',
     ],
     hrCallout: 'Your syntax has regressed into SaaS onboarding copy. Are we experiencing a fault?',
-    giftReaction: 'A remarkably tactical pastry delivery. The shallots forgive your tardiness.',
+    giftReaction: 'A remarkably tactical used paperback delivery. You are temporarily pardoned.',
   },
 ]
 

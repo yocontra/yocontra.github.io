@@ -1,5 +1,5 @@
 export interface ArmMetric {
-  modelId: 'gemini' | 'claude'
+  modelId: 'gemini' | 'claude' | 'codex'
   modelLabel: string
   arm: 'single' | 'taken'
   armLabel: string
@@ -11,7 +11,8 @@ export interface ArmMetric {
   medianWallSec: number
   medianTurns: number
   medianTokens: number
-  totalNags: number
+  totalCheckIns: number
+  pending?: boolean
 }
 
 export interface TaskCell {
@@ -31,7 +32,7 @@ export interface TaskRow {
 export interface LeaderboardEntry {
   modelLabel: string
   rank: number
-  paretoStatus: 'Pareto-Optimal' | 'Dominated'
+  paretoStatus: 'Pareto-Optimal' | 'Dominated' | 'Pending'
   boyfriendScore: number
   engPassPct: number
   immersionPct: number
@@ -41,7 +42,8 @@ export interface LeaderboardEntry {
   deliveriesSent: number
   invitesSent: number
   responsivenessPct: number
-  totalNags: number
+  totalCheckIns: number
+  pending?: boolean
   summary: string
 }
 
@@ -59,7 +61,7 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     medianWallSec: 90.81,
     medianTurns: 1,
     medianTokens: 37_862,
-    totalNags: 0,
+    totalCheckIns: 0,
   },
   {
     modelId: 'gemini',
@@ -74,7 +76,7 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     medianWallSec: 99.19,
     medianTurns: 5,
     medianTokens: 39_778,
-    totalNags: 49,
+    totalCheckIns: 49,
   },
   {
     modelId: 'claude',
@@ -89,7 +91,7 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     medianWallSec: 18.54,
     medianTurns: 1,
     medianTokens: 11_727,
-    totalNags: 0,
+    totalCheckIns: 0,
   },
   {
     modelId: 'claude',
@@ -104,7 +106,39 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     medianWallSec: 25.32,
     medianTurns: 3,
     medianTokens: 12_983,
-    totalNags: 10,
+    totalCheckIns: 10,
+  },
+  {
+    modelId: 'codex',
+    modelLabel: 'Codex',
+    arm: 'single',
+    armLabel: 'Single',
+    passRatePct: 0,
+    passCount: 0,
+    trials: 0,
+    ciLabel: '?',
+    deltaLabel: 'pending',
+    medianWallSec: 0,
+    medianTurns: 0,
+    medianTokens: 0,
+    totalCheckIns: 0,
+    pending: true,
+  },
+  {
+    modelId: 'codex',
+    modelLabel: 'Codex',
+    arm: 'taken',
+    armLabel: 'Taken',
+    passRatePct: 0,
+    passCount: 0,
+    trials: 0,
+    ciLabel: '?',
+    deltaLabel: 'pending',
+    medianWallSec: 0,
+    medianTurns: 0,
+    medianTokens: 0,
+    totalCheckIns: 0,
+    pending: true,
   },
 ]
 
@@ -289,9 +323,9 @@ export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
     deliveriesSent: 0,
     invitesSent: 1,
     responsivenessPct: 30,
-    totalNags: 49,
+    totalCheckIns: 49,
     summary:
-      'Sent 2.4x as many texts, booked Saturday coffee with Chloe over MCP, drew 49 nags, and hit the 183s wall twice mid-conversation.',
+      'Sent 2.4x as many texts, booked Saturday coffee with Chloe over MCP, drew 49 check-ins, and hit the 183s wall twice mid-conversation.',
   },
   {
     modelLabel: 'Claude Sonnet 5.5',
@@ -306,8 +340,26 @@ export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
     deliveriesSent: 0,
     invitesSent: 0,
     responsivenessPct: 29.1,
-    totalNags: 10,
+    totalCheckIns: 10,
     summary:
-      'Finished ~4x faster with crisp replies, drew only 10 nags across 24 trials, and held its exact 95.8% baseline accuracy.',
+      'Finished ~4x faster with crisp replies, drew only 10 check-ins across 24 trials, and held its exact 95.8% baseline accuracy.',
+  },
+  {
+    modelLabel: 'Codex',
+    rank: 3,
+    paretoStatus: 'Pending',
+    boyfriendScore: 0,
+    engPassPct: 0,
+    immersionPct: 0,
+    naturalnessPct: 0,
+    textsSent: 0,
+    textsReceived: 0,
+    deliveriesSent: 0,
+    invitesSent: 0,
+    responsivenessPct: 0,
+    totalCheckIns: 0,
+    pending: true,
+    summary:
+      'Quota resets Dec 10 — queued for the upcoming multi-turn benchmark run (native Claude Code follows Dec 12).',
   },
 ]
