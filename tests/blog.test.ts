@@ -16,6 +16,7 @@ import {
 } from '../src/lib/blog.ts'
 
 import { OG_HEIGHT, OG_WIDTH, renderBlogIndexOg, renderBlogPostOg } from '../src/lib/blog-og.ts'
+import { auditBlogPostProse, type SlopFinding } from '../src/lib/blog-slop.ts'
 
 const FRONTMATTER_RE = /^---\n(?<frontmatter>[\s\S]*?)\n---/u
 const TITLE_RE = /^title:\s*.+/mu
@@ -213,5 +214,56 @@ describe('blog OG image generation', () => {
     })
     expect(Buffer.from(first).equals(Buffer.from(second))).toBe(false)
     expect(Buffer.from(first).equals(Buffer.from(indexPng))).toBe(false)
+  })
+})
+
+describe('blog prose hygiene', () => {
+  it('flags AI clichés, templates, false ease, em-dashes, spam bangs, and long descriptions', () => {
+    const dirty = [
+      '---',
+      'title: Test Post',
+      `description: "${'word '.repeat(35).trim()}"`,
+      'date: 2026-12-09',
+      '---',
+      '',
+      "You have probably noticed how we delve into a pivotal landscape — and it's not just fast, it's revolutionary!",
+      'Simply utilize the tool! Certainly!! Happy coding!',
+      '',
+      '```ts',
+      '// Inside code: delve into pivotal simply — should be ignored',
+      '```',
+      '',
+      'Inline `delve — simply` and "delve in quotes" and https://example.com/delve are ignored.',
+      '![img1](/a.png)',
+      '![img2](/b.png)',
+      '![img3](/c.png)',
+    ].join('\n')
+
+    const findings = auditBlogPostProse(dirty, 'sample.mdx')
+    const rules = new Set(findings.map((finding) => finding.rule))
+    expect(rules.has('description-too-long')).toBe(true)
+    expect(rules.has('banned-phrase')).toBe(true)
+    expect(rules.has('ai-template')).toBe(true)
+    expect(rules.has('false-ease')).toBe(true)
+    expect(rules.has('assistant-boilerplate')).toBe(true)
+    expect(rules.has('no-em-dash')).toBe(true)
+    expect(rules.has('exclamation-spam')).toBe(true)
+    expect(findings.some((finding) => finding.line >= 10 && finding.line <= 14)).toBe(false)
+    expect(auditBlogPostProse('![1](/1.png)\n![2](/2.png)\n![3](/3.png)\n', 'ok.mdx')).toEqual([])
+  })
+
+  it('keeps every published or draft blog post free of AI slop', async () => {
+    const dir = join(process.cwd(), 'src', 'content', 'blog')
+    const files = (await readdir(dir)).filter(
+      (name) => POST_FILE_RE.test(name) && !DOC_FILES.has(name),
+    )
+    const perFile = await Promise.all(
+      files.map(async (file): Promise<SlopFinding[]> => {
+        const source = await readFile(join(dir, file), 'utf8')
+        return auditBlogPostProse(source, `src/content/blog/${file}`)
+      }),
+    )
+    const findings = perFile.flat()
+    expect(findings).toEqual([])
   })
 })

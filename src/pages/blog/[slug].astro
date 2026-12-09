@@ -43,6 +43,21 @@ const hue = post.data.hue
 const cover = post.data.cover
 const ogImage = post.data.ogImage ?? `/blog/og/${post.id}.png`
 const isGeneratedOg = !post.data.ogImage
+const repo = post.data.repo
+const repoLabel = post.data.repoLabel ?? 'See the code'
+const demo = post.data.demo
+const demoLabel = post.data.demoLabel ?? 'Try live demo'
+let repoSlug: string | undefined
+if (repo) {
+  try {
+    const parsedRepo = new URL(repo)
+    if (parsedRepo.hostname === 'github.com') {
+      repoSlug = parsedRepo.pathname.replace(/^\/+|\/+$/gu, '')
+    }
+  } catch {
+    repoSlug = undefined
+  }
+}
 ---
 
 <Base
@@ -103,6 +118,38 @@ const isGeneratedOg = !post.data.ogImage
                 </li>
               ))}
             </ul>
+          )}
+
+          {(repo || demo) && (
+            <div class="article-actions">
+              {repo && (
+                <a
+                  class="action-btn action-repo"
+                  href={repo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                  </svg>
+                  <span>{repoLabel}</span>
+                  {repoSlug && <span class="action-slug">{repoSlug}</span>}
+                  <span aria-hidden="true">↗</span>
+                </a>
+              )}
+              {demo && (
+                <a class="action-btn action-demo" href={demo}>
+                  <span>{demoLabel}</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              )}
+            </div>
           )}
         </header>
 
@@ -169,6 +216,11 @@ const isGeneratedOg = !post.data.ogImage
         <footer class="article-foot">
           <p class="author">Written by Eric Schoffstall</p>
           <div class="foot-links">
+            {repo && (
+              <a href={repo} target="_blank" rel="noopener noreferrer">
+                {repoLabel} ↗
+              </a>
+            )}
             <a href="/blog/">All posts</a>
             <a href="/">Home</a>
             <a href="/blog/rss.xml">RSS</a>
@@ -211,19 +263,19 @@ const isGeneratedOg = !post.data.ogImage
   }
 
   .stage {
-    width: min(100% - 2 * var(--gutter), 58rem);
+    width: min(100% - 2 * var(--gutter), 60rem);
     margin-inline: auto;
     padding-block: clamp(5.5rem, 12vw, 8.5rem) 5.5rem;
   }
 
-  @media (min-width: 82rem) {
+  @media (min-width: 86rem) {
     .stage.has-toc {
-      width: min(100% - 2 * var(--gutter), 80rem);
+      width: min(100% - 2 * var(--gutter), 82rem);
     }
   }
 
   .article-head {
-    max-width: 58rem;
+    max-width: 60rem;
     padding-bottom: 2.5rem;
     border-bottom: 1px solid var(--line);
   }
@@ -262,7 +314,7 @@ const isGeneratedOg = !post.data.ogImage
 
   .standfirst {
     margin-top: 1.25rem;
-    max-width: 56ch;
+    max-width: 60rem;
     font-size: clamp(1.125rem, 1.55vw, 1.35rem);
     line-height: 1.5;
     color: var(--fg-muted);
@@ -297,6 +349,53 @@ const isGeneratedOg = !post.data.ogImage
     border-color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.55);
   }
 
+  .article-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-top: 1.35rem;
+  }
+
+  .action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.62em 1.05em;
+    border-radius: 999px;
+    border: 1px solid oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.42);
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.12);
+    color: var(--fg);
+    font: 500 0.85rem / 1.2 var(--font-mono);
+    text-decoration: none;
+    transition:
+      border-color 0.2s,
+      background 0.2s,
+      color 0.2s,
+      translate 0.25s var(--ease-out);
+  }
+
+  .action-btn:hover {
+    border-color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.22);
+    color: var(--fg);
+    translate: 0 -1px;
+  }
+
+  .action-demo {
+    border-color: var(--line);
+    background: var(--bg-raised);
+  }
+
+  .action-demo:hover {
+    border-color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.6);
+    background: oklch(0.2 0.015 var(--post-hue, var(--accent-h)));
+  }
+
+  .action-slug {
+    color: var(--fg-muted);
+    font-size: 0.88em;
+  }
+
   .cover-figure {
     margin: 2.25rem 0 0;
     max-width: 72rem;
@@ -318,7 +417,7 @@ const isGeneratedOg = !post.data.ogImage
   }
 
   .toc-mobile {
-    max-width: 58rem;
+    max-width: 60rem;
     margin-top: 1.75rem;
     padding: 0.9rem 1.15rem;
     border-radius: calc(var(--radius) * 0.75);
@@ -371,21 +470,21 @@ const isGeneratedOg = !post.data.ogImage
   .layout {
     margin-top: 2.75rem;
     display: grid;
-    grid-template-columns: minmax(0, 58rem);
+    grid-template-columns: minmax(0, 60rem);
   }
 
   .toc {
     display: none;
   }
 
-  @media (min-width: 82rem) {
+  @media (min-width: 86rem) {
     .toc-mobile {
       display: none;
     }
 
     .layout.with-toc {
-      grid-template-columns: minmax(0, 58rem) 16rem;
-      gap: clamp(2.5rem, 4vw, 4.5rem);
+      grid-template-columns: minmax(0, 60rem) 16rem;
+      gap: clamp(2.25rem, 3.5vw, 3.75rem);
       align-items: start;
     }
 
@@ -406,7 +505,7 @@ const isGeneratedOg = !post.data.ogImage
   }
 
   .post-nav {
-    max-width: 58rem;
+    max-width: 60rem;
     margin-top: 4.5rem;
     padding-top: 2.25rem;
     border-top: 1px solid var(--line);
@@ -458,7 +557,7 @@ const isGeneratedOg = !post.data.ogImage
   }
 
   .article-foot {
-    max-width: 58rem;
+    max-width: 60rem;
     margin-top: 2.5rem;
     padding-top: 1.5rem;
     border-top: 1px solid var(--line);

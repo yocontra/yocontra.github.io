@@ -1,0 +1,221 @@
+---
+title: "Cheat-Proof Multiplayer Physics on Cloudflare Durable Objects"
+description: "Running Colyseus rooms and headless 3D Bullet physics on Cloudflare Workers free tier with zero idle server bills."
+date: 2026-11-20
+tags: [cloudflare, multiplayer, webassembly, games]
+hue: 28
+repo: https://github.com/yocontra/colyseus-cloudflare
+demo: /experiments/out-west/frontier/
+demoLabel: Play Out West
+---
+
+import BarChart from '~/components/blog/BarChart.astro'
+import Callout from '~/components/blog/Callout.astro'
+import CodeFrame from '~/components/blog/CodeFrame.astro'
+import CodeGroup from '~/components/blog/CodeGroup.astro'
+import CodeTab from '~/components/blog/CodeTab.astro'
+import Compare from '~/components/blog/Compare.astro'
+import Details from '~/components/blog/Details.astro'
+import Figure from '~/components/blog/Figure.astro'
+import Stats from '~/components/blog/Stats.astro'
+import Steps from '~/components/blog/Steps.astro'
+
+Building cheat-proof multiplayer games usually leaves you stuck choosing between client trust (where players open DevTools and teleport across the map) or always-on VM bills for an idle physics server.
+
+I wanted to see if full server-authoritative **Colyseus** rooms plus headless **PlayCanvas + Ammo/Bullet Wasm physics** could run entirely inside **Cloudflare Workers + Durable Objects free tier** ([X thread](https://x.com/contrahacks/status/2123623162852360627)). It works: the open-source adapter lives at [`yocontra/colyseus-cloudflare`](https://github.com/yocontra/colyseus-cloudflare) and powers [**Out West Frontier**](/experiments/out-west/frontier/) live on this site.
+
+<Callout kind="tldr" title="Play the live demo">
+**[Try Out West →](/experiments/out-west/)** or **[jump straight into Frontier multiplayer →](/experiments/out-west/frontier/)**. Movement, collisions, and shots run inside a headless Bullet physics world owned by one Cloudflare Durable Object per town.
+</Callout>
+
+<Figure
+  src="/experiments/out-west/thumb3d.webp"
+  alt="Out West Frontier 3D western town at sunset with rigged gunfighters in a dusty street."
+  caption="Out West Frontier: 32-player authoritative PlayCanvas + Bullet Wasm physics running inside Cloudflare Durable Objects."
+  width="wide"
+/>
+
+<Stats
+  items={[
+    { label: 'Server Tick', value: '20 Hz', delta: '3× substeps', tone: 'accent', note: '60 Hz Bullet physics step' },
+    { label: 'Room Capacity', value: '32 players', delta: '4 lobbies max', tone: 'neutral', note: 'Shared town simulation' },
+    { label: 'Idle Compute', value: '0 ms', delta: 'DO auto-sleep', tone: 'good', note: 'Teardown on last leave' },
+    { label: 'WS Billing', value: '20:1', delta: '2× packet batch', tone: 'good', note: 'Fits Workers Free tier' },
+  ]}
+/>
+
+## Architecture: one Durable Object per room
+
+Every Frontier town or 1v1 duel maps to its own SQLite-backed Durable Object. A stateless Worker authenticates requests, checks a daily admission ledger, and hands WebSocket upgrades off to the room's Object.
+
+Both server and client load the exact same `ammo.wasm` binary (`colyseus-cloudflare/ammo.wasm`). Your browser predicts smooth 60 FPS movement locally, while the Durable Object steps the authoritative Bullet world at 20 Hz (`3` physics substeps per tick) and broadcasts state patches back down the socket.
+
+<Figure
+  src="/blog/multiplayer-physics-durable-objects/room-architecture.svg"
+  alt="Architecture diagram showing the Application Worker routing WebSockets to a Room Durable Object running CloudflareClient, a Colyseus room, and headless PlayCanvas plus Bullet physics, matching browser Ammo prediction."
+  caption="Worker routes auth and upgrades; each room Durable Object owns its sockets, Colyseus state, and Bullet world."
+  width="wide"
+/>
+
+## Why stock Colyseus timers freeze in Workers
+
+Early rooms stalled under quiet intervals because Cloudflare Workers freezes `Date.now()` across timer callbacks until new I/O happens. As soon as players stopped sending inputs briefly, Colyseus's stock `Clock` stopped advancing.
+
+Colyseus's built-in `maxMessagesPerSecond` check hits a related snag against that frozen clock: a brief tab stall replays queued packets into one logical "second" and kicks healthy clients. Replacing the room timer with `FixedRoomClock` keeps simulation time monotonic, while `CloudflareClient` handles per-socket burst pacing directly (`20` sustained frames/s, `60`-frame burst budget).
+
+<CodeFrame title="colyseus-cloudflare/src/clock.ts" lang="ts" badge="DO clock fix">
+
+```ts
+import { Clock } from '@colyseus/core'
+
+/** DO timer callbacks advance logical time even when the host wall clock is frozen. */
+export class FixedRoomClock extends Clock {
+  constructor(stepMs = 50) {
+    super()
+    this.now = () => {
+      let next = this.currentTime + stepMs
+      if (next - this.currentTime < stepMs) {
+        // Round fractional steps up so Colyseus can advance on the first tick.
+        next += Math.abs(next) * Number.EPSILON
+      }
+      return Math.max(Date.now(), next)
+    }
+  }
+}
+```
+
+</CodeFrame>
+
+## Zero idle burn: lazy physics startup and teardown
+
+An active timer keeps a Durable Object metered even when WebSockets sit quiet. Worse, reserving a room seat before someone upgrades their WebSocket shouldn't boot a 3D physics world for a player who closes the tab halfway through loading.
+
+`DurableSeats` stores short-lived, single-use seat tokens in SQLite while physics stays idle. Only the first verified WebSocket join initializes `initializeWorkerAmmo()` and creates the PlayCanvas Bullet world. Once the last client leaves, `clearWorld()` halts the timer and destroys the headless world so the Object goes back to zero compute.
+
+<Figure
+  src="/blog/multiplayer-physics-durable-objects/room-lifecycle.svg"
+  alt="Lifecycle diagram: reserving a seat keeps physics idle; first join creates the physics world and starts fixed steps; last player leaving stops timers and destroys the world."
+  caption="Seat reservations stay idle in SQLite; Bullet physics runs only while at least one player is connected."
+  width="wide"
+/>
+
+Here's the working room and Worker glue from the library's runnable example:
+
+<CodeGroup labels={['Physics Room (physics-room.ts)', 'Durable Object (worker.ts)']}>
+  <CodeTab label="Physics Room (physics-room.ts)" active>
+
+```ts
+export class PhysicsRoom extends Room<{ state: InstanceType<typeof RoomState> }> {
+  override async onJoin(client: Client) {
+    const ammo = await initializeWorkerAmmo()
+    if (!this.world) {
+      this.world = createPhysicsWorld({ ammo })
+      this.clock.start()
+      this.setFixedTimestep(() => this.advance(), 20, { subSteps: 3 })
+    }
+    const box = new Entity(client.sessionId, this.world.app)
+    box.setPosition(0, 3, 0)
+    box.addComponent('collision', { type: 'box', halfExtents: new Vec3(0.5, 0.5, 0.5) })
+    box.addComponent('rigidbody', { type: 'dynamic', mass: 1 })
+    this.world.app.root.addChild(box)
+    this.bodies.set(client.sessionId, box)
+  }
+
+  private advance() {
+    for (let step = 0; step < 3; step++) {
+      this.world?.physics.step(1 / 60)
+    }
+    this.state.tick++
+    this.broadcastPatch()
+  }
+}
+```
+
+  </CodeTab>
+  <CodeTab label="Durable Object (worker.ts)">
+
+```ts
+export class ExampleRoom extends DurableObject<ExampleEnv> {
+  private readonly seats = new DurableSeats<DemoSeat>(this.ctx.storage, { /* ... */ })
+  private readonly clients = new Map<WebSocket, CloudflareClient>()
+
+  override async fetch(request: Request) {
+    // Consume single-use SQLite seat, reserve Colyseus seat, then accept upgrade
+    const pair = new WebSocketPair()
+    const client = new CloudflareClient(sessionId, pair[1])
+    this.ctx.acceptWebSocket(pair[1])
+    this.clients.set(pair[1], client)
+    this.ctx.waitUntil(connectClientToRoom(room, client, authContext, {}))
+    return new Response(null, { status: 101, webSocket: pair[0] })
+  }
+
+  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer) {
+    this.clients.get(socket)?.dispatch(message)
+  }
+}
+```
+
+  </CodeTab>
+</CodeGroup>
+
+## Staying inside Workers Free Tier limits
+
+Two safeguards keep hobby traffic comfortably under Cloudflare's free daily allowances:
+
+- **2:1 input packet batching (`colyseus-cloudflare/client`).** Cloudflare meters incoming WebSocket messages at a **20:1** request discount. The client transport packs two reliable SDK input frames per socket message (flushing a lone packet after 100 ms while sending control packets immediately), cutting billable WebSocket requests in half.
+- **Shared SQLite daily budget (`api/src/budget.ts`).** Out West checks `AdmissionLeases` against 80% of the daily 10,400 GB-s allowance: **66,560 lobby-seconds**, **16,640 duel-seconds**, **1.2M inbound WebSocket frames** (60,000 billed requests), and **4 concurrent 32-player Frontier lobbies**.
+
+<BarChart
+  title="Out West daily Durable Object compute budget (seconds at 80% ceiling)"
+  unit="s"
+  items={[
+    { label: 'Frontier lobbies (up to 4 × 32 players)', value: 66560, highlight: true },
+    { label: '1v1 Duels', value: 16640 },
+  ]}
+/>
+
+<Compare leftTitle="Always-on VM server" rightTitle="Colyseus on Durable Objects" caption="Trade-offs for indie and side-project multiplayer">
+  <div slot="left">
+
+```text
++ Standard Node/Bun process APIs
++ Long idle gaps stay in RAM
+- Monthly bill even with 0 players
+- Regional unless you manage a fleet
+```
+
+  </div>
+  <div slot="right">
+
+```text
++ Zero idle cost between sessions
++ Automatic global per-room routing
++ Same Ammo Wasm on server & browser
+- DO restart clears in-memory Bullet
+  world (clients rejoin with a fresh seat)
+```
+
+  </div>
+</Compare>
+
+## Run your own room in four steps
+
+<Steps>
+1. **Install the package** with `npm install colyseus-cloudflare` (requires `nodejs_compat`).
+2. **Bind a SQLite Durable Object** in `wrangler.jsonc` (`new_sqlite_classes`) so seat tokens and admission leases persist cleanly.
+3. **Wrap room WebSockets** with `CloudflareClient` and `FixedRoomClock`, consuming single-use `DurableSeats` during upgrades.
+4. **Load `initializeWorkerAmmo()` once per isolate** and create or destroy the PlayCanvas Bullet world in `onJoin` and `onLeave`.
+</Steps>
+
+Want to stress-test it live? [**Launch Out West Frontier →**](/experiments/out-west/frontier/).
+
+<Details summary="Modules included in colyseus-cloudflare">
+
+- `colyseus-cloudflare/transport`: Adapts DO WebSockets (`WebSocketPair` + `CloudflareClient`) to `@colyseus/core` with token-bucket frame limits.
+- `colyseus-cloudflare/clock`: `FixedRoomClock` that advances monotonic simulation time across quiet DO timer callbacks.
+- `colyseus-cloudflare/seats`: Expiring SQLite-backed single-use seat tokens with alarm scheduling.
+- `colyseus-cloudflare/admission`: Shared SQLite daily duration and frame budget leases.
+- `colyseus-cloudflare/worker-physics` & `physics`: Loads precompiled Ammo Wasm modules in Wrangler and wraps headless PlayCanvas Bullet worlds.
+- `colyseus-cloudflare/client`: 2-packet SDK input batching for browser clients.
+
+</Details>

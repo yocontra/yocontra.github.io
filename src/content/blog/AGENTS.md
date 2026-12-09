@@ -8,6 +8,18 @@ Posts live in `src/content/blog/` as either `.md` (plain Markdown) or `.mdx` (Ma
 - Static assets for a post: `public/blog/<slug>/...` — reference them with root-relative paths like `/blog/<slug>/diagram.png`
 - This file (`AGENTS.md`) and `CLAUDE.md` are excluded from the content collection glob in `src/content.config.ts`.
 
+## Anti-Slop Policy (Mandatory)
+
+Every post in `src/content/blog/` **must** read like a real engineer talking to peers and makers, never like AI-generated filler.
+
+1. **Always run `humanizer` before finishing any post.** Apply `/Users/contra/.agents/skills/humanizer/SKILL.md` across the entire file (title, description, prose, and captions) before committing.
+2. **Pass the automated hygiene gate (`bun scripts/blog-slop.ts`).** Enforced automatically by `tests/blog.test.ts`, `bun run check:static`, `.githooks/pre-push`, and CI.
+3. **Hard style rules:**
+   - **No AI vocabulary or templates:** no `delve`, `pivotal`, `landscape`, `game-changer`, `seamlessly`, `utilize`, `table stakes`, `unlock`, `simply`, `obviously`, `it's not just X, it's Y`, or `in this post, we will...`.
+   - **No em-dashes (`—`) in prose.** Use periods, commas, parentheses, or colons instead.
+   - **Keep `description` within 150 characters** so auto-generated `/blog/og/<slug>.png` cards fit cleanly without truncation.
+   - **Prefer concrete facts over hype:** exact commands, file paths, frame timings, byte sizes, live demo links, and honest trade-offs.
+
 ## Frontmatter Reference
 
 ```yaml
@@ -22,6 +34,10 @@ cover: /blog/my-post/cover.webp # optional hero cover image at top of the post
 coverAlt: Descriptive alt text for the cover image
 coverCaption: Optional caption under the cover image
 ogImage: /blog/my-post/og.png # optional override for the auto-generated /blog/og/<slug>.png card
+repo: https://github.com/yocontra/my-project # optional (recommended); renders the standard "See the code" button
+repoLabel: See the code # optional button label override
+demo: /experiments/out-west/ # optional live demo link rendered beside the repo button
+demoLabel: Try live demo # optional demo button label
 toc: true # optional (default true); sticky TOC auto-hides if fewer than two ## / ### headings
 draft: false # optional (default false); omitted from production build + RSS when true
 ---
@@ -35,13 +51,14 @@ Keep frontmatter formatting clean: when using `.md` files, Biome formats YAML fe
 
 Even in plain `.md` posts without imports, the blog engine ([blog-ui.ts](file:///Users/contra/Projects/contra.github.io/src/lib/blog-ui.ts) and [blog.css](file:///Users/contra/Projects/contra.github.io/src/styles/blog.css)) automatically applies:
 
-1. **Spacious breakout grid**: Body text stays at a comfortable `48rem` (~74ch) measure, while code blocks, images, tables, and visual widgets expand to `58rem` (~928px) — or up to `68rem` / `80rem` when TOC is off or fewer than two headings exist.
-2. **Code frames**: Fenced code blocks get Shiki `github-dark-default` highlighting, a header bar with language badge, and a working `Copy` button.
-3. **Image zoom lightbox**: Any image inside `.prose` (unless wrapped in a link or `BeforeAfter` or marked `zoom={false}`) opens in a blurred full-resolution `<dialog>` modal on click or `Enter`/`Space`.
-4. **Heading anchors**: `##` and `###` headings get clickable `#` permalink anchors on hover/focus.
-5. **Responsive tables**: Markdown tables automatically wrap in a horizontal scroll container on narrow screens.
-6. **Scroll-driven reading progress & TOC scrollspy**: Top progress bar + sticky right-hand table of contents on `>= 82rem` viewports.
-7. **Automatic Open Graph social previews**: Every post automatically gets a `1200×630` PNG card at `/blog/og/<slug>.png` rendered at build time with `takumi-js` using the post's `hue`, title, description, tags, date, and reading time (or set `ogImage` in frontmatter to override it).
+1. **960px (`60rem`) reading stage & breakout grid**: Article body text fills the full `60rem` (`960px`) column cleanly, while code frames, figures, tables, and visual widgets expand to `72rem` / `84rem` when TOC is off or fewer than two headings exist.
+2. **Standard "See the code" repo button**: Set `repo` in frontmatter to render a top GitHub repo button and footer link automatically (plus optional `demo` button for live playable apps).
+3. **Code frames**: Fenced code blocks get Shiki `github-dark-default` highlighting, a header bar with language badge, and a working `Copy` button.
+4. **Image zoom lightbox**: Any image inside `.prose` (unless wrapped in a link or `BeforeAfter` or marked `zoom={false}`) opens in a blurred full-resolution `<dialog>` modal on click or `Enter`/`Space`.
+5. **Heading anchors**: `##` and `###` headings get clickable `#` permalink anchors on hover/focus.
+6. **Responsive tables**: Markdown tables automatically wrap in a horizontal scroll container on narrow screens.
+7. **Scroll-driven reading progress & TOC scrollspy**: Top progress bar + sticky right-hand table of contents on `>= 82rem` viewports.
+8. **Automatic Open Graph social previews**: Every post automatically gets a `1200×630` PNG card at `/blog/og/<slug>.png` rendered at build time with `takumi-js` using the post's `hue`, title, description, tags, date, and reading time (or set `ogImage` in frontmatter to override it).
 
 ---
 
@@ -281,6 +298,7 @@ Props: `src: string`, `title: string`, `aspect?` (default `'16 / 10'`), `caption
 - **Break up walls of text.** Alternate 2–4 paragraphs of narrative with a `CodeFrame`, `Compare`, `BeforeAfter`, `BarChart`, or `Figure`.
 - **Pick a fitting `hue`.** `150` matches the site's signature green; `25` works for warm/out-west pieces; `210`–`240` for systems/CSS; `345` for punchy experimental posts.
 - **Verify locally before pushing**:
+  - `bun scripts/blog-slop.ts`
   - `bun test tests/blog.test.ts`
   - `bun run check:static`
   - `bun run build` and preview at `http://localhost:4321/blog/<slug>/` via `bun dev` or `bun run preview`.

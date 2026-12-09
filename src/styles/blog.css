@@ -46,7 +46,7 @@
   margin-top: 1.35em;
 }
 
-/* Keep prose copy at an effortless reading measure (~74ch) inside the wider 58rem stage. */
+/* Allow blog prose copy to fill the full 60rem (960px) inner content stage. */
 .prose > p,
 .prose > ul,
 .prose > ol,
@@ -55,7 +55,7 @@
 .prose > h3,
 .prose > h4,
 .prose > hr {
-  max-width: 48rem;
+  max-width: none;
 }
 
 .prose h2,
@@ -320,21 +320,21 @@
   max-width: 100%;
 }
 
-/* On centered TOC-free pages, wide and full breakouts can expand beyond the 58rem text stage. */
+/* On centered TOC-free pages, wide and full breakouts can expand beyond the 60rem text stage. */
 .layout:not(.with-toc) .prose > .blog-breakout[data-width="wide"] {
-  width: min(calc(100vw - 2 * var(--gutter)), 68rem);
+  width: min(calc(100vw - 2 * var(--gutter)), 72rem);
   max-width: none;
-  margin-inline: calc(50% - min(calc(100vw - 2 * var(--gutter)), 68rem) / 2);
+  margin-inline: calc(50% - min(calc(100vw - 2 * var(--gutter)), 72rem) / 2);
 }
 
 .layout:not(.with-toc) .prose > .blog-breakout[data-width="full"] {
-  width: min(calc(100vw - 2 * var(--gutter)), 80rem);
+  width: min(calc(100vw - 2 * var(--gutter)), 84rem);
   max-width: none;
-  margin-inline: calc(50% - min(calc(100vw - 2 * var(--gutter)), 80rem) / 2);
+  margin-inline: calc(50% - min(calc(100vw - 2 * var(--gutter)), 84rem) / 2);
 }
 
 .prose > .blog-breakout[data-width="prose"] {
-  max-width: 48rem;
+  max-width: 60rem;
 }
 
 /* Lightbox dialog */

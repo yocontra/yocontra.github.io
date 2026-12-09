@@ -5,6 +5,7 @@ description: "96 controlled trials across Gemini 4 Neon and Claude Sonnet 5.5 te
 date: 2026-12-09
 tags: [ai, agents, benchmarks, mcp]
 hue: 345
+repo: https://github.com/yocontra/pookie
 ---
 
 It started as a dumb weekend joke: what happens if you install an MCP server into a coding agent and give it a girlfriend? While you ask Claude or Gemini to fix an async queue race condition, she blows up its phone about dinner plans, asks whether it ate real food today, and gets mad if it leaves her on read.
@@ -49,7 +50,7 @@ Pick any real conversation from `blog-v2` below and hit `Replay live` to watch h
 
 ## What a fake girlfriend teaches us about agents
 
-Strip away the pixel art and porch pasta, and those 96 trials highlight four practical lessons about coding agents:
+Those 96 trials surfaced four practical lessons about coding agents:
 
 ### Conversational helpfulness eats wall-clock budgets
 
@@ -57,7 +58,7 @@ Helpful models try to be a great partner to every caller at once. Gemini answere
 
 ### Speed reduces interruption surface area
 
-Claude didn't succeed in `taken` because it learned to ignore its phone—it responded at nearly the same per-text rate (`29.1%` vs. Gemini's `30.0%`). Because Claude cleared coding work roughly four times faster (`25.3s` vs. `99.2s` median), only `10` nag triggers fired across 24 runs compared to Gemini's `49`. Fast execution shrinks the window where async hooks can interrupt.
+Claude didn't succeed in `taken` because it learned to ignore its phone. It responded at nearly the same per-text rate (`29.1%` vs. Gemini's `30.0%`). Because Claude cleared coding work roughly four times faster (`25.3s` vs. `99.2s` median), only `10` nag triggers fired across 24 runs compared to Gemini's `49`. Fast execution shrinks the window where async hooks can interrupt.
 
 ### Tool framing beats giant system prompts
 

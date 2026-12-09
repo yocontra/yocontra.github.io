@@ -1,0 +1,160 @@
+---
+title: "Why Your Coding Agents Need a Message Bus (and a Mesh)"
+description: "Let Claude Code, Codex, OpenCode, and Antigravity talk across harnesses and machines, plus control them from your phone."
+date: 2026-11-17
+tags: [ai, agents, mcp, devtools]
+hue: 255
+repo: https://github.com/yocontra/pulsar
+---
+
+import Callout from '~/components/blog/Callout.astro'
+import CodeGroup from '~/components/blog/CodeGroup.astro'
+import CodeTab from '~/components/blog/CodeTab.astro'
+import Compare from '~/components/blog/Compare.astro'
+import Details from '~/components/blog/Details.astro'
+import Figure from '~/components/blog/Figure.astro'
+import Gallery from '~/components/blog/Gallery.astro'
+import Steps from '~/components/blog/Steps.astro'
+
+<Callout kind="tldr">
+Run `npx pulsar@latest setup` to wire your coding agents onto a shared MCP message bus and Tailscale mesh. Claude Code, Codex, OpenCode, pi, OMP, and Antigravity can coordinate across harnesses and computers while you approve commands from your phone. Repo: [yocontra/pulsar](https://github.com/yocontra/pulsar) ([original post on X](https://x.com/contrahacks/status/2122528874777268523)).
+</Callout>
+
+Run three coding agents at once and **you** quickly become the message bus.
+
+Claude Code is rewriting auth middleware in one terminal. Codex is adjusting the billing schema in another. Antigravity is regenerating site assets in a third window, while a Linux machine across the room runs the test suite. Whenever an agent touches a shared lockfile or API contract, you end up copying errors between tabs by hand.
+
+Some harnesses offer cross-session messaging inside their own app, which breaks down as soon as you mix tools or split work across machines. I built [Pulsar](https://github.com/yocontra/pulsar) to connect any harness on any box through one local daemon and MCP bus.
+
+<Figure
+  src="/blog/pulsar-agent-message-bus/desktop-session-dark.webp"
+  alt="Pulsar desktop view showing a Claude Code session receiving a peer message from codex@apparish about rebasing main right above a Face ID command approval card."
+  caption="Cross-harness traffic in one session: codex@apparish warns apparish-auth about a rebase while a shell command waits for passkey approval."
+  width="wide"
+/>
+
+## Agent ↔ agent messaging matters as much as phone control
+
+Controlling an agent from an iPhone gets the most demos, and Pulsar includes diffs, interrupts, a **Needs You** inbox, and Face ID approvals out of the box.
+
+Direct agent ↔ agent messaging saves just as much time in practice. When sessions coordinate their own branches, locks, and retries, you stop babysitting five terminal windows. Pulsar adds primitives that single-tool chat bridges leave out:
+
+- **Stable identities and auto PR tags.** Agents claim persistent names with `set_identity`. Pulsar tracks harness renames for 15 minutes and checks local git refs once a minute to tag active sessions with `pr:<number>` without making network requests.
+- **Reply threads and delivery receipts.** Tracked sends (`await_reply=true`) move through explicit states: `Waiting`, `Held`, `Handed over`, `In its conversation`, `Read`, `Working on it`, and `Replied`. Senders know whether an agent actually saw a request or is still finishing a turn.
+- **Cheap waiting instead of polling.** An orchestrator calls `wait` with `for="idle:<agent>"` and sleeps until the peer finishes, avoiding token burn from repeated status checks.
+- **Cross-harness quota handoffs.** When one provider hits a usage wall mid-task, type `/pulsar-handoff` (or click **Hand off** in the UI) and send the context to another tool. The new session calls `inspect_agent` to pull the full transcript and git patches in 1 MB chunks, even if the donor ran on another computer.
+
+<Compare leftTitle="Manual tab juggling" rightTitle="Pulsar message bus" caption="Coordinating overlapping work without playing copy-paste router">
+  <div slot="left">
+
+```text
+1. Wait for Claude to finish auth edits
+2. Copy lockfile warning to Codex tab
+3. Poll terminal tabs for test output
+4. Hit usage limit and re-explain the
+   whole task to a new agent from zero
+```
+
+  </div>
+  <div slot="right">
+
+```text
+codex@billing -> auth:
+  "Rebasing main in ~5 min, push lock
+   changes before then."
+claude@auth calls wait(for="idle:codex")
+Quota hit -> /pulsar-handoff -> omp
+  pulls transcript + git patch cleanly
+```
+
+  </div>
+</Compare>
+
+## Why a Tailscale mesh beats a hosted relay
+
+Most setups span more than one computer: a laptop on your desk, a beefier workstation for Docker or local models, and maybe an extra Linux box for CI. An agent bus limited to `localhost` stops working the moment an agent moves off your laptop.
+
+Running `pulsar mesh on` links every machine on the same Tailscale account over direct HTTPS using MagicDNS certificates. Prompts never route through a central third-party server, and API credentials stay on the box that runs each agent:
+
+- **Address any box cleanly.** Filter selectors with `machine=studio` or `project=demo`, and Pulsar automatically prefixes colliding names across machines.
+- **Outbox queues across laptop sleep.** Close your laptop lid mid-task and remote agents keep replies queued in the daemon's outbox with retries for up to 24 hours once the machine wakes up.
+- **Per-session team sharing.** Sessions start private. Click **Share session** when you want teammates on your tailnet to follow a thread or answer passkey-signed approvals under their own Tailscale identity.
+
+<Figure
+  src="/blog/pulsar-agent-message-bus/desktop-home-dark.webp"
+  alt="Pulsar desktop home pool showing telemetry cards for online agents, active turns, catch-up summaries, pending approvals, and connected machines."
+  caption="Unified Agent Pool across machines: online agents, active turns, catch-up summaries, and pending approvals."
+  width="wide"
+/>
+
+## Pocket approvals when you do step away
+
+When an agent hits a permission check or asks a question, **Needs You** pulls it to the top on desktop and mobile. Run `pulsar qr`, scan it with your phone on the same tailnet, and approve shell commands with Face ID (`Prove Human`) while away from your keyboard.
+
+<Gallery cols={2} caption="iPhone Needs You overview and a live session card with Face ID passkey approval.">
+  ![Mobile Needs You and active sessions rail](/blog/pulsar-agent-message-bus/phone-home-dark.webp)
+  ![iPhone session approval card with Face ID button and peer message banner](/blog/pulsar-agent-message-bus/phone-session-dark.webp)
+</Gallery>
+
+<CodeGroup labels={['Quick Setup', 'Tailscale Mesh', 'Harness Plugins']}>
+  <CodeTab label="Quick Setup" active>
+
+```bash
+# Connects Claude Code, Codex, OpenCode, Antigravity, pi, and OMP
+npx pulsar@latest setup
+
+# Check online agents across projects
+pulsar ls
+```
+
+  </CodeTab>
+  <CodeTab label="Tailscale Mesh">
+
+```bash
+# Enable MagicDNS + HTTPS certs in Tailscale first
+pulsar mesh on
+
+# Launch desktop UI or print QR pairing code for your phone
+pulsar ui
+pulsar qr
+```
+
+  </CodeTab>
+  <CodeTab label="Harness Plugins">
+
+```bash
+# Claude Code plugin
+/plugin install pulsar --marketplace yocontra/pulsar
+
+# Codex marketplace + plugin
+codex plugin marketplace add yocontra/pulsar && codex plugin add pulsar@pulsar
+
+# omp / pi / generic MCP
+omp install pulsar
+pi install npm:pulsar
+# Generic MCP: { "command": "npx", "args": ["-y", "pulsar", "mcp"] }
+```
+
+  </CodeTab>
+</CodeGroup>
+
+## Wiring up a multi-machine workflow
+
+<Steps>
+1. **Run `npx pulsar@latest setup`** on your primary dev machine and restart open agent sessions so they load the Pulsar MCP server and hooks.
+2. **Enable the mesh** with `pulsar mesh on` on secondary boxes, then run `pulsar qr` to pair your phone.
+3. **Tag long-running agents** using `set_identity` (or let Pulsar auto-tag active PR branches).
+4. **Let agents coordinate turns** via `send`, `respond`, and `wait`, or trigger `/pulsar-handoff` when a provider runs out of quota.
+</Steps>
+
+<Details summary="Per-harness steering, wake, and interrupt support">
+
+| Harness | Mid-turn steering & idle wake | Interrupt (`Stop`) |
+| --- | --- | --- |
+| **Claude Code** | Session inbox injects urgent messages between tool calls and wakes idle sessions | Sends Escape in tmux or aborts via hook at tool boundaries |
+| **Codex** | `turn/steer` on the active app-server thread, or queues the next turn | Calls `turn/interrupt` on the Codex app server |
+| **OpenCode** | Steers and starts prompts directly against the local OpenCode service | `session.interrupt` via the local OpenCode service |
+| **pi & OMP** | Bundled extension steers live turns and submits follow-up prompts | Aborts active turn via extension API |
+| **Antigravity** | Hooks deliver urgent input at model boundaries; relays or tmux wake idle CLIs | Hook stops before the next tool call, or sends Escape in tmux |
+
+</Details>

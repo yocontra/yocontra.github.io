@@ -5,6 +5,7 @@ description: I left Apple, have a backlog of projects to ship, and a lot of new 
 date: 2026-12-08
 tags: [updates]
 hue: 150
+repo: https://github.com/yocontra/yocontra.github.io
 
 ---
 

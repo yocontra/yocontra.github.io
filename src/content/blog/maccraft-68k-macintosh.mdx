@@ -1,0 +1,166 @@
+---
+title: "Building Isometric Minecraft for a 1986 68k Macintosh"
+description: "A 96x96x12 isometric block sandbox for 68000 Macintoshes, built in pure integer C with an 8-second emulator reload loop."
+date: 2026-11-19
+tags: [retro, c, graphics, games]
+hue: 128
+repo: https://github.com/yocontra/maccraft
+---
+
+import BarChart from '~/components/blog/BarChart.astro'
+import Callout from '~/components/blog/Callout.astro'
+import CodeFrame from '~/components/blog/CodeFrame.astro'
+import Compare from '~/components/blog/Compare.astro'
+import Details from '~/components/blog/Details.astro'
+import Figure from '~/components/blog/Figure.astro'
+import Gallery from '~/components/blog/Gallery.astro'
+import Stats from '~/components/blog/Stats.astro'
+
+Almost a year ago, I tried building an isometric Minecraft clone for vintage 68000 Macintoshes ([X thread](https://x.com/contrahacks/status/2123458379960250661)). That version sucked. I wrote half the C by hand with physical 1980s *Inside Macintosh* books open on my desk, burned straight through Claude rate limits fighting QuickDraw bugs, and barely got blocks on screen.
+
+A year later, [MacCraft](https://github.com/yocontra/maccraft) is a playable 11,471-line C sandbox compiled with [Retro68](https://github.com/autc04/Retro68) against Apple's Universal Interfaces. It uses zero floating-point math, zero 3D hardware, and zero 68020-only instructions, so the same binary runs on a Mac Plus or SE as well as a Quadra or SheepShaver under System 7.
+
+<Figure
+  src="/blog/maccraft-68k-macintosh/game.png"
+  alt="MacCraft running in System 7: four timber houses with brick chimneys around a village square, trees, a lake, and the 14-block hotbar along the bottom."
+  caption="MacCraft in System 7: four plank houses with stone sills and brick chimneys, shaded trees, water, and a 14-block hotbar."
+  width="wide"
+/>
+
+<Stats
+  items={[
+    { label: 'World Grid', value: '96×96×12', delta: '108 KB RAM', tone: 'accent', note: '14 block kinds' },
+    { label: 'Min Spec', value: '1.5 MB', delta: 'System 7+', tone: 'neutral', note: 'Pure 68000 integer C' },
+    { label: 'Full Repaint', value: '25.3 ticks', delta: '2.6× faster', tone: 'good', note: 'Down from 66.8 ticks' },
+    { label: 'Reload Loop', value: '~8 sec', delta: 'reload.sh', tone: 'good', note: 'No guest reboots' },
+  ]}
+/>
+
+## Fast harnesses beat better prompts
+
+Newer coding models helped, yet the real multiplier was giving the agent the same tight test-and-inspect loop it expects on a modern web app:
+
+1. **Host unit tests under ASan and UBSan (`bash tests/host/run.sh`).** These verify world bounds, isometric tile picking, texture shearing bijections, flood-fill lighting, coastline geometry, and simulated walkability through every village doorway.
+2. **Direct emulator IPC (`src/selftest.c`).** Because SheepShaver captures keyboard focus poorly, the running Mac app polls a shared `Unix:MacCraft cmd` file for `walk`, `jump`, `select`, and `save` verbs, writes receipts to `Unix:MacCraft ack`, and logs exact 1/60s tick counts from the guest OS.
+
+Instead of guessing why a sprite vanished from reading C code, an agent could run `walk 1 0 30`, take a screenshot, and verify that two idle frames four seconds apart stayed byte-identical.
+
+## Zero-resampling 16×16 texture shearing
+
+Every block face starts as a hand-authored 16×16 texture indexed into a 64-entry palette (16 hues across 4 shade steps). At launch, `src/ui/sprite_sheet.c` bakes all 14 block types × 3 visible faces × 4 shade levels into flat pixel buffers with byte coverage masks.
+
+For the top face, `src/game/bake.c` rotates a 16×16 square by 45 degrees and squashes it 2:1 into a 32×16 diamond using exact integer arithmetic. Every texel hits one screen pixel without bilinear resampling or integer division.
+
+<CodeFrame title="src/game/bake.c" lang="c" badge="16x16 shear">
+
+```c
+static void BakeTop(const unsigned char *tex, short factor, Boolean shade,
+                    unsigned char *out, unsigned char *mask)
+{
+    short c, r;
+
+    for (r = 0; r < kTexSide; r++) {
+        for (c = 0; c < kTexSide; c++) {
+            short x = (short)(kBakeWidth / 2 + c - r);
+            short y = (short)((c + r + 1) >> 1);
+            unsigned char v = tex[r * kTexSide + c];
+
+            if (shade) {
+                v = Art_ShadeIndex(v, factor);
+            }
+            out[y * kBakeWidth + x] = v;
+            mask[y * kBakeWidth + x] = 1;
+        }
+    }
+}
+```
+
+</CodeFrame>
+
+Left and right side faces stay 16 pixels wide and clip against an 8-row-tall parallelogram mask, mirroring the right texture horizontally so block corners wrap cleanly.
+
+## Two QuickDraw traps that broke everything early
+
+<Callout kind="warn" title="Two classic Mac bugs from real hardware and emulator logs">
+1. **The screen is 32-bit direct color (`pixelSize 32`, `rowBytes 4096`), not 8-bit indexed.** Writing single-byte palette indices into a 32-bit `PixMap` lands strictly in the blue channel of every fourth pixel, turning every sprite into a tiny blue-black streak. The blitter now branches on pixel depth and emits full `0x00RRGGBB` words for 32-bit targets.
+2. **Window global origin is `-portBits.bounds`.** A window's `portRect` starts at `(0, 0)`, and `LocalToGlobal` is a no-op on window ports, so framebuffer writes must negate `portBits.bounds.left` and `portBits.bounds.top` or every block shifts off the window.
+</Callout>
+
+Offscreen `CopyBits` / `CopyMask` repeatedly lost color tables in testing, and `PaintRect` refused to land reliably over the playfield. Writing pixels directly through one framebuffer path fixed all of it, including custom perforated water (skipping 1 pixel in 4 to reveal the lakebed without alpha blending or a 50% checkerboard) and 3-step contact darkening where walls touch the ground.
+
+## Cutting full repaints and hitting 1-tick camera pans
+
+Hoisting the depth branch out of the inner pixel loop and walking columns across visible faces cut a full world repaint from **66.8 ticks** down to **25.3 ticks** (about 0.42s on the emulated 68k). Walking still hitched until we caught two invalidation bugs:
+
+- **The idle loop marked the whole display dirty every tick** whenever `onGround` was false, which forced 60 FPS full repaints whenever a spawn point touched geometry.
+- **Panning redrew every visible block from scratch** instead of scrolling existing pixels. Switching to `Sprite_ScrollRect` shifts the framebuffer on pan and repaints only the thin uncovered edge strip (~1 tick).
+
+<BarChart
+  title="Measured 68k render time per frame (1/60s ticks, lower is better)"
+  unit=" ticks"
+  items={[
+    { label: 'First textured build', value: 66.8 },
+    { label: 'Walk columns + visible-face lighting', value: 27.2 },
+    { label: 'Hoist depth branch + row pointer', value: 25.3, highlight: true },
+    { label: 'Walking pan via Sprite_ScrollRect', value: 1, highlight: true },
+  ]}
+/>
+
+<Gallery cols={3} caption="Perforated lake water showing the sand bed, coastal sand cliffs and snow hill, and night torchlight.">
+  ![Player swimming in perforated blue water beside a sand beach](/blog/maccraft-68k-macintosh/lake.png)
+  ![East coast sand cliffs with snow-capped mountain peak](/blog/maccraft-68k-macintosh/forest.png)
+  ![Village at night illuminated by two torches casting orange light pools](/blog/maccraft-68k-macintosh/night.png)
+</Gallery>
+
+## The 8-second emulator hot-reload loop
+
+Waiting 60 seconds for System 7 to cold-boot after every C edit makes agent iteration painful, and launching a binary straight off SheepShaver's `Unix:` extfs host mount crashed the emulator consistently.
+
+<Compare leftTitle="Cold guest reboot (~60s)" rightTitle="Two-slot reload.sh (~8s)" caption="Rebuilding and relaunching inside System 7 without corrupting the active executable">
+  <div slot="left">
+
+```sh
+1. Cross-compile with Retro68
+2. Build fresh .dsk image
+3. Kill and cold-boot SheepShaver
+4. Wait ~60s for System 7 boot
+5. Launch MacCraft manually
+```
+
+  </div>
+  <div slot="right">
+
+```sh
+1. Cross-compile with Retro68
+2. Stage binary into alternating slot A/B
+3. Write `launch A` command file
+4. Running app copies data + resource
+   forks to local disk, spawns new build, exits
+```
+
+  </div>
+</Compare>
+
+Alternating slots `A` and `B` avoids overwriting the running binary mid-copy while staging both forks onto local emulated storage. Adding a `MacCraft play` skip flag puts the new build straight into the village roughly eight seconds after compilation finishes.
+
+<Details summary="Downloads and Retro68 Docker build commands">
+
+Disk images (`.dsk`), raw binaries (`.bin`), and resource-fork archives (`.sit`) for real hardware are published on [GitHub Releases](https://github.com/yocontra/maccraft/releases).
+
+To compile from source using Retro68 Docker:
+
+```bash
+docker run --rm -v "$PWD:/root/work" \
+  -v "$HOME/Documents/SendToMacOS9/MPW/MPW-GM+PR+Final Updates/Interfaces&Libraries:/ial:ro" \
+  -w /root/work \
+  -e APP_VERSION_STR="$(git describe --tags --always --dirty)" \
+  ghcr.io/autc04/retro68 bash -lc 'make build APP_NAME=MacCraft IAL_DIR=/ial'
+```
+
+Run the host unit and walkability tests locally without an emulator:
+
+```bash
+bash tests/host/run.sh
+```
+
+</Details>
