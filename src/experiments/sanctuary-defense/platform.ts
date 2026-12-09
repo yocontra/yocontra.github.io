@@ -70,7 +70,7 @@ function saveRun(level: number, score: number): void {
   }
 }
 
-export interface ResumeState {
+interface ResumeState {
   readonly initialLevel: number
   readonly initialScore: number
   /** True when a saved run exists, so retries resume from that stage's entry score. */
@@ -87,7 +87,7 @@ export function useSavedRun(): ResumeState {
   }
 }
 
-export interface GameProgress {
+interface GameProgress {
   readonly status: string
   readonly score: number
   readonly level?: number | string

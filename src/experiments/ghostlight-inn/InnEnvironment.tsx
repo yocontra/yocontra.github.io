@@ -1209,7 +1209,7 @@ function HearthChandelier() {
 }
 
 /** Bespoke Sculpted Mochi the Spirit-Cat Familiar with springy pounce animation when calming props. */
-export function SpiritCatCompanion({
+function SpiritCatCompanion({
   catPosRef,
   catRotRef,
   catPounceRef,
@@ -2642,7 +2642,7 @@ function buildFloorTextures(style: FloorStyle) {
   return { albedo, bump }
 }
 
-export interface InnEnvironmentProps {
+interface InnEnvironmentProps {
   layout: MapLayoutDef
   upgrades: InnUpgrades
   catPosRef: React.MutableRefObject<THREE.Vector3>

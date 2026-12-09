@@ -1,18 +1,10 @@
 import type { MutableRefObject } from 'react'
 import { useEffect, useState } from 'react'
 import type { TouchState } from '../types'
-
-/** Checks primary pointer coarseness (never gates on maxTouchPoints or viewport width). */
-const isCoarsePointer = (): boolean =>
-  typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false)
+import { isCoarsePointer } from './useIsMobile'
 
 /** Creates a clean initial touch-input state snapshot. */
 export const createTouchState = (usingTouch = isCoarsePointer()): TouchState => ({
-  stickX: 0,
-  stickY: 0,
-  stickActive: false,
-  held: {},
-  taps: {},
   usingTouch,
 })
 
@@ -36,19 +28,9 @@ export function useTouchMode(touch: MutableRefObject<TouchState>): boolean {
         flushTimer = 0
       }
     }
-    const clearActiveTouches = () => {
-      Object.assign(touch.current, {
-        stickX: 0,
-        stickY: 0,
-        stickActive: false,
-        held: {},
-        taps: {},
-      })
-    }
     const onPointerDown = (e: PointerEvent) => {
       const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen'
       touch.current.usingTouch = isTouch
-      if (!isTouch) clearActiveTouches()
       const inModal = (e.target as Element | null)?.closest?.(
         '[data-game-modal="true"], [data-overlay-container], dialog, [role="dialog"]',
       )
@@ -67,7 +49,6 @@ export function useTouchMode(touch: MutableRefObject<TouchState>): boolean {
       if (deferredTouch === null) return
       const next = deferredTouch
       clearDeferred()
-      if (!next) clearActiveTouches()
       setShowTouchControls(next)
     }
     const scheduleFallbackFlush = () => {
@@ -94,7 +75,6 @@ export function useTouchMode(touch: MutableRefObject<TouchState>): boolean {
       }
       clearDeferred()
       touch.current.usingTouch = false
-      clearActiveTouches()
       setShowTouchControls(false)
     }
 

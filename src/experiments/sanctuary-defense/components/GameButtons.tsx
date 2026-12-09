@@ -1,7 +1,7 @@
 import React from 'react'
 import { THEME } from '../constants'
 
-export type GameButtonVariant =
+type GameButtonVariant =
   | 'gold'
   | 'emerald'
   | 'sky'
@@ -11,7 +11,7 @@ export type GameButtonVariant =
   | 'iron'
   | 'ironBrass'
 
-export type GameButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'tile'
+type GameButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'tile'
 
 /**
  * Mounts once at the root of <App /> to provide the Paranormal Victorian button
@@ -262,7 +262,7 @@ const SIZE_CLASSES: Record<GameButtonSize, string> = {
   tile: 'h-[62px] px-1.5 py-1 rounded-[9px] text-[11px] font-bold tracking-[0.04em]',
 }
 
-export interface GameButtonProps extends Omit<
+interface GameButtonProps extends Omit<
   React.ButtonHTMLAttributes<HTMLButtonElement>,
   'style' | 'children'
 > {

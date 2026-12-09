@@ -342,16 +342,11 @@ export interface HudSnapshot {
 }
 
 export interface TouchState {
-  stickX: number
-  stickY: number
-  stickActive: boolean
-  held: Record<string, boolean>
-  taps: Record<string, number>
   usingTouch: boolean
 }
 
 /** The current phase of the game. */
-type GamePhase = 'START' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY' | 'LEVEL_COMPLETE'
+type GamePhase = 'START' | 'PLAYING' | 'GAME_OVER' | 'VICTORY' | 'LEVEL_COMPLETE'
 
 /** The overall run state shared between the simulation and the HUD. */
 export interface GameState {

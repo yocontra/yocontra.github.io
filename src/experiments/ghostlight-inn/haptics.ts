@@ -1,6 +1,6 @@
 // Priority-aware, combo-scaling tactile haptic feedback engine with choreographed patterns.
 
-export type HapticPattern =
+type HapticPattern =
   | 'tap'
   | 'detent'
   | 'stickGrab'

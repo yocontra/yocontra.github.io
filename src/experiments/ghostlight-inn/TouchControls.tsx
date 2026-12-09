@@ -9,6 +9,7 @@ import {
   SpectralBellIcon,
 } from './GameIcons'
 import { haptics } from './haptics'
+import { isCoarsePointer } from './platform'
 
 export interface TouchState {
   stickX: number // raw -1..1 (shape in loop)
@@ -18,9 +19,6 @@ export interface TouchState {
   taps: Record<string, number>
   usingTouch: boolean
 }
-
-const isCoarsePointer = () =>
-  typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false)
 
 export const createTouchState = (usingTouch = isCoarsePointer()): TouchState => ({
   stickX: 0,

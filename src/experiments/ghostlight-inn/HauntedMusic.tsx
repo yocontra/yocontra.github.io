@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-export interface HauntedMusicProps {
+interface HauntedMusicProps {
   isPlaying: boolean
   isMuted: boolean
   volume?: number

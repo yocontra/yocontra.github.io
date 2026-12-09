@@ -39,7 +39,7 @@ function makeCanvasTex(
  * Shared Studio-Grade Procedural PBR Texture & Sculpted Geometry Library.
  * Created lazily once and reused across every tower, ghost, bridge, and landmark!
  */
-export interface SharedModelAssets {
+interface SharedModelAssets {
   woodTex: THREE.CanvasTexture
   woodBump: THREE.CanvasTexture
   stoneTex: THREE.CanvasTexture

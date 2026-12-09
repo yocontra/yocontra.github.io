@@ -24,7 +24,6 @@ import {
   GameHudStreakBadge,
   GameHudTrayPlatter,
   GameplayAtmosphereFrame,
-  installVictorianThemeStyles,
   VICTORIAN_KBD_CAP,
 } from './GameGraphics'
 import { MenuBarsIcon, SurgeEventIcon } from './GameIcons'
@@ -132,11 +131,6 @@ export default function App() {
   const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot())
   const touchRef = useRef(createTouchState())
   const showTouchControls = useTouchMode(touchRef)
-
-  // Inject the Victorian CSS classes once
-  useEffect(() => {
-    installVictorianThemeStyles()
-  }, [])
 
   // Calendar-seeded daily profile (Moon Phase + Haunt Forecast + Featured Relic + Daily VIP + 3 Daily Contracts)
   const dailyProfile = useMemo(() => getDailyHauntProfile(), [])

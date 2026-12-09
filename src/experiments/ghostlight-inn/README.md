@@ -47,17 +47,17 @@ Touch controls appear automatically on phones and tablets.
 | `ManorDetails.tsx`, `ManorRichDetails.tsx`, `InnEnvironment.tsx` | Manor dressing and rooms                                                   |
 | `MapLayouts.ts`                                                  | Night-by-night room layouts and prop placement                             |
 | `GameModals.tsx`                                                 | Title, guide, ledger, guestbook, shift-complete, victory and game-over UIs |
-| `GameGraphics.tsx`                                               | Victorian HUD chrome, fonts and injected CSS classes                       |
+| `GameGraphics.tsx`                                               | Victorian HUD chrome, buttons and typography                               |
 | `GameIcons.tsx`                                                  | Hand-drawn SVG icon set                                                    |
 | `HauntedMusic.tsx`                                              | Procedural WebAudio waltz (no audio files)                                 |
 | `audio.ts`                                                      | Procedural WebAudio sound effects (`gameAudio`)                            |
 | `overlay.tsx`                                                   | Accessible full-screen menu dialog shell                                   |
 | `constants.ts`                                                  | Tuning, themes, upgrades, relics, trophies, daily contracts                |
-| `platform.ts`                                                   | Run persistence in `localStorage` and mobile detection                     |
+| `platform.ts`                                                    | Run persistence in `localStorage`, coarse-pointer and mobile detection     |
 | `fonts.ts`                                                       | Self-hosted Fontsource faces (Cinzel, Lora, Spectral)                      |
 | `TouchControls.tsx`, `input.ts`, `haptics.ts`                    | Touch pads, keyboard state, device haptics                                 |
 | `format.ts`, `physics.ts`                                        | UI number formatting and Rapier-safe vector helpers                        |
-| `styles.css`                                                     | Tailwind entry and base viewport rules                                     |
+| `styles.css`                                                     | Tailwind entry, base viewport rules and Victorian component classes        |
 | `types.ts`                                                       | Shared game types                                                          |
 
 The installable-app manifest and icons are static files served from

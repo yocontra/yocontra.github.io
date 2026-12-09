@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react'
 
 /** Actions that can be triggered by the user. */
-type InputAction = 'left' | 'right' | 'up' | 'down' | 'confirm' | 'cancel' | 'tap'
+type InputAction = 'left' | 'right' | 'up' | 'down' | 'confirm' | 'cancel'
 
 /** Represents the state of the pointer (mouse/touch). */
 interface PointerState {
@@ -53,7 +53,6 @@ function createEmptyActions(): Record<InputAction, boolean> {
     down: false,
     confirm: false,
     cancel: false,
-    tap: false,
   }
 }
 
@@ -137,7 +136,6 @@ export function useInput(
       const pos = getPointerNDC(event, container)
       activePointers.set(event.pointerId, pos)
       inputRef.current.pointer = { ...pos, down: true }
-      inputRef.current.actions.tap = true
     }
 
     const handlePointerMove = (event: PointerEvent) => {
@@ -152,7 +150,6 @@ export function useInput(
     const handlePointerUp = (event: PointerEvent) => {
       if (!container) return
       activePointers.delete(event.pointerId)
-      inputRef.current.actions.tap = false
       if (activePointers.size > 0) {
         const latestPos = Array.from(activePointers.values()).pop()
         if (latestPos) {

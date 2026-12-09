@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 export type MusicIntensity = 'prep' | 'battle' | 'boss'
 
-export interface AdaptiveMusicProps {
+interface AdaptiveMusicProps {
   readonly isPlaying: boolean
   readonly isMuted?: boolean
   readonly volume?: number

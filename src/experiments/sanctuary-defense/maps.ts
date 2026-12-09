@@ -12,10 +12,10 @@ import type {
 import { createSeededRandom } from './random'
 
 export const TILE_SIZE = 2.0
-export const GRID_MIN_COL = -8
-export const GRID_MAX_COL = 8
-export const GRID_MIN_ROW = -5
-export const GRID_MAX_ROW = 5
+const GRID_MIN_COL = -8
+const GRID_MAX_COL = 8
+const GRID_MIN_ROW = -5
+const GRID_MAX_ROW = 5
 
 /**
  * Shared exclusion footprints for all outer-estate storybook landmarks so outer trees,

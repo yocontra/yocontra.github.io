@@ -9,7 +9,7 @@ import { TOTAL_SHIFTS } from './constants'
  * localStorage so a reload resumes the player's unlocked shift and score.
  */
 
-export interface SavedRun {
+interface SavedRun {
   readonly level: number
   readonly score: number
 }
@@ -35,7 +35,7 @@ function normalizeScore(value: unknown): number {
 }
 
 /** Reads the persisted run, or null when the player has never finished a shift. */
-export function loadSavedRun(): SavedRun | null {
+function loadSavedRun(): SavedRun | null {
   const store = storage()
   if (!store) return null
   try {
@@ -51,7 +51,7 @@ export function loadSavedRun(): SavedRun | null {
 }
 
 /** Persists the run. A level of 1 with no score is the initial state, not a save. */
-export function saveRun(level: number, score: number): void {
+function saveRun(level: number, score: number): void {
   const store = storage()
   if (!store) return
   try {
@@ -64,7 +64,7 @@ export function saveRun(level: number, score: number): void {
   }
 }
 
-export interface ResumeState {
+interface ResumeState {
   readonly initialLevel: number
   readonly initialScore: number
   /** True when a saved run exists, so retries resume from that shift's entry score. */
@@ -81,7 +81,7 @@ export function useSavedRun(): ResumeState {
   }
 }
 
-export interface GameProgress {
+interface GameProgress {
   readonly status: string
   readonly score: number
   readonly level?: number | string
@@ -117,6 +117,17 @@ export function useRunPersistence(gameState: GameProgress): void {
   }, [gameState.status, gameState.score, gameState.level])
 }
 
+const COARSE_POINTER_QUERY = '(pointer: coarse)'
+
+/** True when the primary pointer cannot hover precisely (touch or pen). */
+export function isCoarsePointer(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia(COARSE_POINTER_QUERY).matches
+  )
+}
+
 const MOBILE_MAX_WIDTH_PX = 768
 const MOBILE_LANDSCAPE_MAX_WIDTH_PX = 960
 const MOBILE_LANDSCAPE_MAX_HEIGHT_PX = 540
@@ -127,8 +138,7 @@ function computeIsMobile(): boolean {
     navigator.userAgent,
   )
   const isIpadOs = /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1
-  const coarsePointer =
-    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  const coarsePointer = isCoarsePointer()
   const hasTouch = (navigator.maxTouchPoints ?? 0) > 0 || 'ontouchstart' in window
   const touchPhoneLandscape =
     hasTouch &&
@@ -154,7 +164,7 @@ export function useIsMobile(): boolean {
     window.addEventListener('resize', update)
     window.addEventListener('orientationchange', update)
     const mql =
-      typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null
+      typeof window.matchMedia === 'function' ? window.matchMedia(COARSE_POINTER_QUERY) : null
     mql?.addEventListener?.('change', update)
     return () => {
       window.removeEventListener('resize', update)

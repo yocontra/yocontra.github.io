@@ -5,6 +5,8 @@
  *   inside direct user gestures so iPhone players also feel crisp physical clicks!
  * - Safely gated by user toggle and cleanly throttled so rapid combat never turns mushy.
  */
+import { isCoarsePointer } from './hooks/useIsMobile'
+
 class HapticsController {
   private enabled = true
   private lastAt = 0
@@ -22,7 +24,7 @@ class HapticsController {
   private triggerIosTaptic() {
     if (typeof document === 'undefined' || !document.body || typeof window === 'undefined') return
     // Only trigger on touch/coarse-pointer devices (never on macOS Safari laptops!)
-    if (!(window.matchMedia?.('(pointer: coarse)').matches ?? false)) return
+    if (!isCoarsePointer()) return
     try {
       if (!this.iosLabel || !this.iosInput || !this.iosLabel.isConnected) {
         const label = document.createElement('label')

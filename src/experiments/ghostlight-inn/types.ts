@@ -33,7 +33,7 @@ export type TrayItem =
   | { kind: 'tea'; tea: TeaType; blessed?: boolean }
   | { kind: 'keepsake'; keepsake: KeepsakeType }
 
-export type HeldItem = { kind: 'none' } | TrayItem
+type HeldItem = { kind: 'none' } | TrayItem
 
 export type ToastTone = 'gold' | 'teal' | 'rose' | 'violet'
 
@@ -273,14 +273,11 @@ export interface HudTelemetry {
 }
 
 /** The current phase of the game. */
-export type GamePhase = 'START' | 'PLAYING' | 'PAUSED' | 'GAME_OVER' | 'VICTORY' | 'LEVEL_COMPLETE'
+type GamePhase = 'START' | 'PLAYING' | 'GAME_OVER' | 'VICTORY' | 'LEVEL_COMPLETE'
 
 /** The overall state of the game. */
 export interface GameState {
   status: GamePhase
   score: number
   level: number
-  timer?: number
-  moves?: number
-  lives?: number
 }

@@ -45,6 +45,7 @@ import { InnEnvironment } from './InnEnvironment'
 import { InnkeeperCharacter } from './InnkeeperCharacter'
 import { type InputSnapshot, useInput } from './input'
 import { getMapLayout } from './MapLayouts'
+import { isCoarsePointer } from './platform'
 import { approach, shapeStick, type TouchState } from './TouchControls'
 import type {
   ActiveGhostOrder,
@@ -2584,7 +2585,7 @@ function Scene({
   )
 }
 
-export interface GameProps {
+interface GameProps {
   gameStatus: GameState['status']
   shiftLevel: number
   setGameState: React.Dispatch<React.SetStateAction<GameState>>
@@ -2627,11 +2628,7 @@ export const Game = React.memo(function Game({
   const inputRef = useInput(containerRef, { enabled: true, externalInputRef })
   const [webGlAvailable, setWebGlAvailable] = useState(canCreateWebGLContext)
   const [postEnabled, setPostEnabled] = useState(false)
-  const isMobileDevice = useMemo(
-    () =>
-      typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false),
-    [],
-  )
+  const isMobileDevice = useMemo(() => isCoarsePointer(), [])
   const dprRange = useMemo<[number, number]>(
     () => (isMobileDevice ? [1, 1.75] : [1, 2]),
     [isMobileDevice],

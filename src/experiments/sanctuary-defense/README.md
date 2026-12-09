@@ -62,7 +62,7 @@ Touch controls and a mobile-safe HUD are part of the layout.
 | `platform.ts`                                               | Run persistence in `localStorage` (level + score)                    |
 | `fonts.ts`                                                  | Self-hosted Fontsource faces (Cinzel, Crimson Pro)                   |
 | `input.ts`, `hooks/useTouchControls.ts`                     | Pointer/keyboard input and on-screen touch controls                  |
-| `hooks/useIsMobile.ts`, `format.ts`, `random.ts`             | Viewport detection, number formatting, seeded RNG                    |
+| `hooks/useIsMobile.ts`, `format.ts`, `random.ts`             | Viewport + coarse-pointer detection, number formatting, seeded RNG   |
 
 ## Running it
 

@@ -90,11 +90,11 @@ import type {
 import { formatNumber } from './format'
 import { haptics } from './haptics'
 import { gameAudio } from './audio'
+import { isCoarsePointer } from './hooks/useIsMobile'
 
 // Static Canvas configuration (never inline objects on <Canvas>)
 const IS_COMPACT_MOBILE_GPU =
-  typeof window !== 'undefined' &&
-  (window.matchMedia?.('(pointer: coarse)').matches ?? false) &&
+  isCoarsePointer() &&
   Math.min(
     window.screen?.width ?? window.innerWidth,
     window.screen?.height ?? window.innerHeight,

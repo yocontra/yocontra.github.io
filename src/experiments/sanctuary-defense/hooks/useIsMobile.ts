@@ -3,6 +3,18 @@ import { useEffect, useState } from 'react'
 const MOBILE_MAX_WIDTH_PX = 768
 const MOBILE_LANDSCAPE_MAX_WIDTH_PX = 960
 const MOBILE_LANDSCAPE_MAX_HEIGHT_PX = 540
+const COARSE_POINTER_QUERY = '(pointer: coarse)'
+
+function coarsePointerMediaQuery(): MediaQueryList | null {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(COARSE_POINTER_QUERY)
+    : null
+}
+
+/** Checks primary pointer coarseness (never gates on maxTouchPoints or viewport width). */
+export function isCoarsePointer(): boolean {
+  return coarsePointerMediaQuery()?.matches ?? false
+}
 
 function computeIsMobile(): boolean {
   if (typeof window === 'undefined') return false
@@ -10,8 +22,7 @@ function computeIsMobile(): boolean {
     navigator.userAgent,
   )
   const isIpadOs = /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1
-  const coarsePointer =
-    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  const coarsePointer = isCoarsePointer()
   const hasTouch = (navigator.maxTouchPoints ?? 0) > 0 || 'ontouchstart' in window
   const touchPhoneLandscape =
     hasTouch &&
@@ -36,8 +47,7 @@ export function useIsMobile(): boolean {
     }
     window.addEventListener('resize', update)
     window.addEventListener('orientationchange', update)
-    const mql =
-      typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null
+    const mql = coarsePointerMediaQuery()
     mql?.addEventListener?.('change', update)
     return () => {
       window.removeEventListener('resize', update)

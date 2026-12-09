@@ -32,7 +32,7 @@ export const THEME = {
 }
 
 /** Game configuration schema. */
-export const CONFIG = {
+const CONFIG = {
   // --- Game ---
   title: {
     value: 'Ghostlight Inn',
@@ -345,7 +345,7 @@ export const CONFIG = {
 }
 
 /** Type helper for reading values in game code. */
-export type ConfigKey = keyof typeof CONFIG
+type ConfigKey = keyof typeof CONFIG
 
 export function getConfig<K extends ConfigKey>(key: K): (typeof CONFIG)[K]['value'] {
   return CONFIG[key].value
@@ -359,7 +359,7 @@ export const TOTAL_SHIFTS = 5
 export const MAX_UPGRADE_LEVEL = 5
 export const MAX_BOND_LEVEL = 10
 
-export interface ShiftConfig {
+interface ShiftConfig {
   shift: number
   name: string
   subtitle: string
@@ -453,7 +453,7 @@ export const SHIFT_CONFIGS: readonly ShiftConfig[] = [
   },
 ]
 
-export interface TeaOfferingMeta {
+interface TeaOfferingMeta {
   label: string
   shortLabel: string
   verb: string
@@ -527,7 +527,7 @@ export const KEEPSAKE_META: Record<
   watch: { label: 'Pocket Watch', color: '#fcd34d' },
 }
 
-export interface GhostMeta {
+interface GhostMeta {
   id: GhostArchetypeId
   name: string
   title: string
@@ -651,7 +651,7 @@ export const GHOST_CATALOG: Record<GhostArchetypeId, GhostMeta> = {
   },
 }
 
-export interface UpgradeDef {
+interface UpgradeDef {
   id: InnUpgradeId
   name: string
   tierCosts: readonly number[]
@@ -774,7 +774,7 @@ export function getRelicById(id: RelicId): RelicDef {
 // CAREER INNKEEPER RANKS (10 LONG-TERM TIERS) & MANOR TROPHIES
 // ============================================================================
 
-export const CAREER_RANKS: readonly CareerRankTier[] = [
+const CAREER_RANKS: readonly CareerRankTier[] = [
   { rank: 1, title: 'Lantern Apprentice', minXp: 0 },
   { rank: 2, title: 'Candlebearer', minXp: 250 },
   { rank: 3, title: 'Parlor Host', minXp: 650 },
@@ -805,7 +805,7 @@ export function getCareerRankInfo(xp: number): CareerRankInfo {
   return { current, next, pct }
 }
 
-export interface TrophyDef {
+interface TrophyDef {
   id: string
   name: string
   goal: string

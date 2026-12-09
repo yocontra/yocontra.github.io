@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from 'react'
 
-export type OverlayTone = 'neutral' | 'danger' | 'victory'
+type OverlayTone = 'neutral' | 'danger' | 'victory'
 
 const TONE_CLASS: Record<OverlayTone, string> = {
   neutral: 'bg-[#07050b]/80 backdrop-blur-[2px]',
@@ -95,7 +95,7 @@ function useOverlayFocusNavigation(
   }, [containerRef, autoFocus])
 }
 
-export interface MenuOverlayProps {
+interface MenuOverlayProps {
   children: ReactNode
   tone?: OverlayTone
   zIndex?: number
