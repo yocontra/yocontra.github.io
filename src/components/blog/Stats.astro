@@ -44,9 +44,15 @@ const { items, width = 'wide' } = Astro.props
     gap: 0.9rem;
   }
 
-  @media (max-width: 52rem) {
+  @media (max-width: 58rem) {
     .stats-grid {
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .stats-grid {
+      grid-template-columns: 1fr;
     }
   }
 
@@ -54,7 +60,9 @@ const { items, width = 'wide' } = Astro.props
     display: grid;
     gap: 0.45rem;
     align-content: start;
-    padding: 1.15rem 1.25rem;
+    min-width: 0;
+    container-type: inline-size;
+    padding: 1.05rem 1.15rem;
     border-radius: calc(var(--radius) * 0.8);
     border: 1px solid var(--line);
     background:
@@ -78,13 +86,16 @@ const { items, width = 'wide' } = Astro.props
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
+    min-width: 0;
     gap: 0.5rem 0.65rem;
   }
 
   .stat-value {
+    max-width: 100%;
+    overflow-wrap: break-word;
     font-family: var(--font-display);
     font-weight: 600;
-    font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+    font-size: clamp(1.05rem, 9.5cqi, 1.85rem);
     line-height: 1.05;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
@@ -92,6 +103,8 @@ const { items, width = 'wide' } = Astro.props
   }
 
   .stat-delta {
+    max-width: 100%;
+    white-space: nowrap;
     font: 600 0.76rem / 1 var(--font-mono);
     font-variant-numeric: tabular-nums;
     padding: 0.32em 0.6em;
