@@ -10,6 +10,15 @@ export interface Role {
 
 export const career: readonly Role[] = [
   {
+    company: 'Onto',
+    href: 'https://onto.space',
+    title: 'Co-founder / CTO',
+    years: '2026 — now',
+    location: 'Phoenix',
+    blurb:
+      'Changing how software is built so the stories are the code. Stories are written in OntoLang, run on the Onto runtime, and built in Onto Studio.',
+  },
+  {
     company: 'Plaza',
     href: 'https://plaza.fyi',
     title: 'Co-founder',
