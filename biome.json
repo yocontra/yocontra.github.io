@@ -14,8 +14,8 @@
       "!public",
       "!node_modules",
       "!bun.lock",
-      "!tools/art/environments/freight-crates/profiles.json",
-      "!tools/art/characters/saloon-cast/*-sculpt.json",
+      "!tools/art",
+      "!**/*.mdx",
       "!src/experiments/ghostlight-inn",
       "!src/experiments/sanctuary-defense"
     ]
@@ -193,7 +193,11 @@
         "rules": {
           "correctness": {
             "noUnusedVariables": "off",
-            "noUnusedImports": "off"
+            "noUnusedImports": "off",
+            "useImageSize": "off"
+          },
+          "performance": {
+            "noImgElement": "off"
           },
           "suspicious": {
             "noUnknownAttribute": "off",
@@ -294,7 +298,7 @@
       }
     },
     {
-      "includes": ["src/content.config.ts", "src/pages/blog/rss.xml.ts"],
+      "includes": ["src/content.config.ts", "src/pages/blog/rss.xml.ts", "src/pages/blog/og/**"],
       "linter": {
         "rules": {
           "correctness": {

@@ -1,0 +1,99 @@
+---
+interface Props {
+  src: string
+  alt: string
+  caption?: string | undefined
+  credit?: string | undefined
+  width?: 'prose' | 'wide' | 'full' | undefined
+  video?: boolean | undefined
+  autoplay?: boolean | undefined
+  zoom?: boolean | undefined
+  border?: boolean | undefined
+}
+
+const {
+  src,
+  alt,
+  caption,
+  credit,
+  width = 'wide',
+  video = false,
+  autoplay = true,
+  zoom = true,
+  border = true,
+} = Astro.props
+---
+
+<figure class:list={['blog-breakout', 'blog-figure', { bordered: border }]} data-width={width}>
+  <div class="media-shell">
+    {video ? (
+      <video
+        src={src}
+        aria-label={alt}
+        controls={true}
+        playsinline={true}
+        loop={autoplay}
+        muted={autoplay}
+        autoplay={autoplay}
+        preload="metadata"
+      />
+    ) : (
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        data-zoomable={zoom ? 'true' : undefined}
+        data-no-zoom={zoom ? undefined : 'true'}
+        data-caption={caption}
+      />
+    )}
+  </div>
+  {(caption || credit) && (
+    <figcaption>
+      {caption && <span class="caption">{caption}</span>}
+      {credit && <span class="credit">{credit}</span>}
+    </figcaption>
+  )}
+</figure>
+
+<style>
+  .blog-figure {
+    margin-block: 2.25rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .media-shell {
+    overflow: hidden;
+    border-radius: calc(var(--radius) * 0.85);
+    background: var(--bg-raised);
+  }
+
+  .blog-figure.bordered .media-shell {
+    border: 1px solid var(--line);
+  }
+
+  .media-shell img,
+  .media-shell video {
+    width: 100%;
+    height: auto;
+    display: block;
+    border: 0;
+    border-radius: 0;
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 1.25rem;
+    font: 0.82rem / 1.5 var(--font-mono);
+    color: var(--fg-muted);
+  }
+
+  .credit {
+    color: var(--fg-faint);
+    margin-inline-start: auto;
+  }
+</style>

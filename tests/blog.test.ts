@@ -15,6 +15,8 @@ import {
   sortBlogPosts,
 } from '../src/lib/blog.ts'
 
+import { OG_HEIGHT, OG_WIDTH, renderBlogIndexOg, renderBlogPostOg } from '../src/lib/blog-og.ts'
+
 const FRONTMATTER_RE = /^---\n(?<frontmatter>[\s\S]*?)\n---/u
 const TITLE_RE = /^title:\s*.+/mu
 const DESCRIPTION_RE = /^description:\s*.+/mu
@@ -111,10 +113,15 @@ describe('blog helpers', () => {
   })
 })
 
+const POST_FILE_RE = /\.(?:md|mdx)$/u
+const DOC_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'README.md'])
+
 describe('blog content', () => {
   it('contains at least one published post with required frontmatter', async () => {
     const dir = join(process.cwd(), 'src', 'content', 'blog')
-    const files = (await readdir(dir)).filter((name) => name.endsWith('.md'))
+    const files = (await readdir(dir)).filter(
+      (name) => POST_FILE_RE.test(name) && !DOC_FILES.has(name),
+    )
     expect(files.length).toBeGreaterThan(0)
 
     const sources = await Promise.all(files.map((file) => readFile(join(dir, file), 'utf8')))
@@ -131,5 +138,80 @@ describe('blog content', () => {
       }
     }
     expect(publishedCount).toBeGreaterThan(0)
+  })
+
+  it('includes authoring docs and rich blog components', async () => {
+    const dir = join(process.cwd(), 'src', 'content', 'blog')
+    const docs = await readdir(dir)
+    expect(docs).toContain('AGENTS.md')
+    expect(docs).toContain('CLAUDE.md')
+
+    const components = await readdir(join(process.cwd(), 'src', 'components', 'blog'))
+    expect(components).toContain('Figure.astro')
+    expect(components).toContain('BeforeAfter.astro')
+    expect(components).toContain('Compare.astro')
+    expect(components).toContain('Callout.astro')
+    expect(components).toContain('CodeFrame.astro')
+    expect(components).toContain('CodeGroup.astro')
+    expect(components).toContain('Stats.astro')
+    expect(components).toContain('BarChart.astro')
+  })
+})
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+function readPngHeader(bytes: Uint8Array): {
+  signature: number[]
+  width: number
+  height: number
+} {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return {
+    signature: [...bytes.slice(0, 8)],
+    width: view.getUint32(16, false),
+    height: view.getUint32(20, false),
+  }
+}
+
+describe('blog OG image generation', () => {
+  it('renders 1200x630 PNG cards for posts and index with distinct content', async () => {
+    const first = await renderBlogPostOg({
+      title: 'Back online',
+      description: 'Left Apple, backlog of projects to ship, and new work coming.',
+      date: new Date('2026-12-08T00:00:00Z'),
+      readingMinutes: 1,
+      tags: ['updates'],
+      hue: 150,
+    })
+    const second = await renderBlogPostOg({
+      title: "I Gave My AI Model a Girlfriend, Here's What Happened",
+      description: '96 controlled trials across Gemini 4 Neon and Claude Sonnet 5.5.',
+      date: new Date('2026-12-09T00:00:00Z'),
+      readingMinutes: 8,
+      tags: ['ai', 'agents', 'benchmarks', 'mcp'],
+      hue: 345,
+    })
+    const indexPng = await renderBlogIndexOg({
+      postCount: 2,
+      tags: ['ai', 'updates'],
+    })
+
+    expect(readPngHeader(first)).toEqual({
+      signature: PNG_SIGNATURE,
+      width: OG_WIDTH,
+      height: OG_HEIGHT,
+    })
+    expect(readPngHeader(second)).toEqual({
+      signature: PNG_SIGNATURE,
+      width: OG_WIDTH,
+      height: OG_HEIGHT,
+    })
+    expect(readPngHeader(indexPng)).toEqual({
+      signature: PNG_SIGNATURE,
+      width: OG_WIDTH,
+      height: OG_HEIGHT,
+    })
+    expect(Buffer.from(first).equals(Buffer.from(second))).toBe(false)
+    expect(Buffer.from(first).equals(Buffer.from(indexPng))).toBe(false)
   })
 })

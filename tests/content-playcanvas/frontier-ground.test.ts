@@ -16,6 +16,7 @@ import { packFrontierVertices } from '../../tools/content/frontier-vertex-packin
 import { repairFrontierWinding } from '../../tools/content/frontier-winding.ts'
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+const frontierCollision = compileFrontierCollision(TOWN)
 let ammo: unknown
 beforeAll(async () => {
   ammo = await initializeAmmo(
@@ -134,7 +135,7 @@ it('inside-out flora is corrected once while intentional double-sided faces stay
   expect(repairFrontierWinding(published)).toEqual([])
 })
 it('every visible boundary rail and post has the exact matching native collider', () => {
-  const collision = compileFrontierCollision(TOWN)
+  const collision = frontierCollision
   for (const span of perimeterSpans(TOWN.size)) {
     const box = collision.boxes.find((candidate) => candidate.id === span.id)
     expect(box?.center).toEqual([span.x + span.w / 2, (span.y0 + span.y1) / 2, span.z + span.d / 2])
@@ -171,7 +172,7 @@ const perimeterSides = [
 it.each(perimeterSides)(
   'real native bodies cannot walk, sprint, jump, crouch-vault or interact out of the $side perimeter',
   (side) => {
-    const simulation = createSimulation({ ammo, collision: compileFrontierCollision(TOWN) })
+    const simulation = createSimulation({ ammo, collision: frontierCollision })
     const body = simulation.addPlayer('edge')
     const scenarios = [3.25, 19.75, 51.75, 79.75, 100.75].flatMap((along) =>
       ['walk', 'sprint', 'jump', 'crouch-jump', 'interact'].map((mode) => ({
@@ -286,7 +287,7 @@ it('the stockyard escape routes cover all seven tall cargo stacks and every boxc
 it.each(stockyardRoutes)(
   'reachable $route and repeated jump/interact chains cannot escape the stockyard',
   ({ cases }) => {
-    const simulation = createSimulation({ ammo, collision: compileFrontierCollision(TOWN) })
+    const simulation = createSimulation({ ammo, collision: frontierCollision })
     const body = simulation.addPlayer('chain')
     try {
       for (const start of cases) {

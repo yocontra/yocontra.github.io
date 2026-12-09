@@ -1,9 +1,12 @@
 {
   "version": 1,
   "files": {
-    "tests/runtime/workerd-production.test.ts": 122138,
+    "tests/runtime/workerd-production-lease.test.ts": 76000,
+    "tests/runtime/workerd-production-session.test.ts": 60000,
+    "tests/runtime/workerd-production-lifecycle.test.ts": 46000,
     "tests/content-playcanvas/frontier-ground.test.ts": 43449,
     "tests/runtime/workerd-voice.test.ts": 35319,
+    "tests/runtime/workerd-production-settlement.test.ts": 25000,
     "api/src/economy/social.test.ts": 14669,
     "tests/runtime/workerd-colyseus.test.ts": 14126,
     "api/src/economy/ledger.test.ts": 13730,

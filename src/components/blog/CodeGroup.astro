@@ -1,0 +1,88 @@
+---
+interface Props {
+  labels: readonly string[]
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const { labels, width = 'wide' } = Astro.props
+---
+
+<div class="blog-breakout code-group" data-width={width} data-code-group>
+  <div class="code-group-head">
+    <div class="code-group-tabs" role="tablist" aria-label="Code options">
+      {labels.map((label, index) => (
+        <button
+          type="button"
+          class="code-tab-btn"
+          role="tab"
+          aria-selected={index === 0 ? 'true' : 'false'}
+          tabindex={index === 0 ? 0 : -1}
+          data-code-tab-trigger={index}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+    <button type="button" class="copy-btn" data-copy-group aria-label="Copy active code tab">
+      Copy
+    </button>
+  </div>
+  <div class="code-group-panels">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .code-group {
+    margin-block: 2rem;
+    border-radius: calc(var(--radius) * 0.8);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    overflow: hidden;
+  }
+
+  .code-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.45rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    background: oklch(0.14 0.01 var(--accent-h));
+  }
+
+  .code-group-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .code-tab-btn {
+    padding: 0.4em 0.8em;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--fg-muted);
+    font: 500 0.78rem / 1.1 var(--font-mono);
+    cursor: pointer;
+    transition:
+      color 0.15s,
+      background 0.15s,
+      border-color 0.15s;
+  }
+
+  .code-tab-btn:hover {
+    color: var(--fg);
+  }
+
+  .code-tab-btn[aria-selected="true"] {
+    color: var(--accent-ink);
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+  }
+
+  .code-group-panels :global(pre) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+</style>

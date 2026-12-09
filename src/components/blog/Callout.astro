@@ -1,0 +1,108 @@
+---
+type Kind = 'note' | 'tip' | 'warn' | 'danger' | 'tldr' | 'quote'
+
+interface Props {
+  kind?: Kind | undefined
+  title?: string | undefined
+}
+
+const LABELS: Record<Kind, string> = {
+  note: 'Note',
+  tip: 'Tip',
+  warn: 'Warning',
+  danger: 'Caution',
+  tldr: 'TL;DR',
+  quote: 'Quote',
+}
+
+const ICONS: Record<Kind, string> = {
+  note: '◆',
+  tip: '✦',
+  warn: '▲',
+  danger: '✕',
+  tldr: '→',
+  quote: '“',
+}
+
+const { kind = 'note', title } = Astro.props
+const heading = title ?? LABELS[kind]
+---
+
+<aside class="callout" data-kind={kind}>
+  <p class="callout-head">
+    <span class="callout-icon" aria-hidden="true">{ICONS[kind]}</span>
+    <span>{heading}</span>
+  </p>
+  <div class="callout-body">
+    <slot />
+  </div>
+</aside>
+
+<style>
+  .callout {
+    --callout-color: oklch(0.84 0.18 var(--post-hue, var(--accent-h)));
+    max-width: 48rem;
+    margin-block: 1.75rem;
+    padding: 1.1rem 1.35rem;
+    border-radius: calc(var(--radius) * 0.75);
+    border: 1px solid color-mix(in oklch, var(--callout-color) 28%, transparent);
+    border-inline-start: 3px solid var(--callout-color);
+    background:
+      linear-gradient(
+        120deg,
+        color-mix(in oklch, var(--callout-color) 9%, transparent),
+        transparent 60%
+      ),
+      var(--bg-raised);
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .callout[data-kind="note"] {
+    --callout-color: oklch(0.78 0.16 230);
+  }
+
+  .callout[data-kind="tip"],
+  .callout[data-kind="tldr"] {
+    --callout-color: oklch(0.84 0.18 150);
+  }
+
+  .callout[data-kind="warn"] {
+    --callout-color: oklch(0.84 0.17 80);
+  }
+
+  .callout[data-kind="danger"] {
+    --callout-color: oklch(0.75 0.21 25);
+  }
+
+  .callout[data-kind="quote"] {
+    --callout-color: oklch(0.86 0.19 var(--post-hue, var(--accent-h)));
+  }
+
+  .callout-head {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font: 600 0.76rem / 1.2 var(--font-mono);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--callout-color);
+  }
+
+  .callout-body {
+    color: var(--fg-muted);
+    font-size: 0.98rem;
+    line-height: 1.68;
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .callout-body > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  .callout-body > :global(:last-child) {
+    margin-bottom: 0;
+  }
+</style>

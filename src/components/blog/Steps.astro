@@ -1,0 +1,58 @@
+---
+---
+
+<div class="blog-steps">
+  <slot />
+</div>
+
+<style>
+  .blog-steps {
+    max-width: 48rem;
+    margin-block: 2rem;
+    padding-inline-start: 1.75rem;
+    border-inline-start: 1px solid var(--line);
+    counter-reset: blog-step;
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .blog-steps > :global(h3),
+  .blog-steps > :global(ol > li) {
+    counter-increment: blog-step;
+    position: relative;
+  }
+
+  .blog-steps > :global(h3) {
+    margin-top: 1.1rem;
+  }
+
+  .blog-steps > :global(h3:first-child) {
+    margin-top: 0;
+  }
+
+  .blog-steps > :global(h3::before),
+  .blog-steps > :global(ol > li::before) {
+    content: counter(blog-step);
+    position: absolute;
+    inset-inline-start: -2.55rem;
+    inset-block-start: 0.05em;
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    border: 1px solid oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.55);
+    color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    font: 600 0.75rem / 1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .blog-steps > :global(ol) {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 1.15rem;
+  }
+</style>

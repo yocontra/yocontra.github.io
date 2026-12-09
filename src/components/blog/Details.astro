@@ -1,0 +1,77 @@
+---
+interface Props {
+  summary: string
+  open?: boolean | undefined
+}
+
+const { summary, open = false } = Astro.props
+---
+
+<details class="blog-details" open={open}>
+  <summary>
+    <span class="chevron" aria-hidden="true">›</span>
+    <span>{summary}</span>
+  </summary>
+  <div class="details-body">
+    <slot />
+  </div>
+</details>
+
+<style>
+  .blog-details {
+    max-width: 48rem;
+    margin-block: 1.75rem;
+    border-radius: calc(var(--radius) * 0.75);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    overflow: hidden;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.95rem 1.2rem;
+    font: 500 0.9rem / 1.3 var(--font-mono);
+    color: var(--fg);
+    cursor: pointer;
+    list-style: none;
+    transition: background 0.15s;
+  }
+
+  summary:hover {
+    background: oklch(1 0 0 / 0.03);
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .chevron {
+    color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    font-size: 1.15rem;
+    line-height: 1;
+    transition: transform 0.2s var(--ease-out);
+  }
+
+  .blog-details[open] .chevron {
+    transform: rotate(90deg);
+  }
+
+  .details-body {
+    padding: 0 1.2rem 1.15rem;
+    border-top: 1px solid var(--line);
+    color: var(--fg-muted);
+    font-size: 0.96rem;
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .details-body > :global(:first-child) {
+    margin-top: 1rem;
+  }
+
+  .details-body > :global(:last-child) {
+    margin-bottom: 0;
+  }
+</style>

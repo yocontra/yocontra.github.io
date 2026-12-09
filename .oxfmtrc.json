@@ -8,5 +8,12 @@
   "arrowParens": "always",
   "sortPackageJson": false,
   "embeddedLanguageFormatting": "off",
-  "ignorePatterns": ["public/**", ".astro/**", "dist/**", ".claude/**", "**/.wrangler/**"]
+  "ignorePatterns": [
+    "public/**",
+    ".astro/**",
+    "dist/**",
+    ".claude/**",
+    "**/.wrangler/**",
+    "tools/art/**"
+  ]
 }

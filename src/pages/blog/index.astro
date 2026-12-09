@@ -17,7 +17,14 @@ const tags = getTagCounts(posts)
 const postLabel = posts.length === 1 ? 'post' : 'posts'
 ---
 
-<Base title="Blog" description="Notes on engineering, systems, graphics, and building things.">
+<Base
+  title="Blog"
+  description="Notes on engineering, systems, graphics, and building things."
+  image="/blog/og/index.png"
+  imageAlt="Blog — contra"
+  imageWidth={1200}
+  imageHeight={630}
+>
   <BackLink href="/" label="contra.io" />
   <main class="wrap">
     <header>
@@ -45,42 +52,53 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
 
     <p class="status visually-hidden" aria-live="polite" data-filter-status></p>
 
-    <ol class="posts">
-      {posts.map((post) => {
+    <ol class="posts" data-filtered="false">
+      {posts.map((post, index) => {
         const minutes = estimateReadingTime(post.body)
         const tagSlugs = post.data.tags.map((tag) => slugifyTag(tag)).filter(Boolean)
         const hue = post.data.hue
+        const featured = index === 0
         return (
           <li
-            class="card spot reveal"
+            class:list={['card', 'spot', 'reveal', { featured }]}
             data-tags={tagSlugs.join(',')}
             style={hue === undefined ? undefined : `--hue: ${hue}`}
           >
             <a href={`/blog/${post.id}/`}>
-              <div class="meta">
-                <time datetime={formatIsoDate(post.data.date)}>
-                  {formatBlogDate(post.data.date)}
-                </time>
-                <span class="dot" aria-hidden="true">
-                  ·
-                </span>
-                <span>{minutes} min read</span>
-                {post.data.draft && <span class="draft">Draft</span>}
-              </div>
-              <div class="title-row">
-                <h2>{post.data.title}</h2>
-                <span class="arrow" aria-hidden="true">
-                  →
-                </span>
-              </div>
-              <p>{post.data.description}</p>
-              {post.data.tags.length > 0 && (
-                <ul class="tags">
-                  {post.data.tags.map((tag) => (
-                    <li>{tag}</li>
-                  ))}
-                </ul>
+              {post.data.cover && (
+                <div
+                  class="cover"
+                  style={`background-image: url(${post.data.cover})`}
+                  aria-hidden="true"
+                />
               )}
+              <div class="content">
+                <div class="meta">
+                  {featured && <span class="latest">Latest</span>}
+                  <time datetime={formatIsoDate(post.data.date)}>
+                    {formatBlogDate(post.data.date)}
+                  </time>
+                  <span class="dot" aria-hidden="true">
+                    ·
+                  </span>
+                  <span>{minutes} min read</span>
+                  {post.data.draft && <span class="draft">Draft</span>}
+                </div>
+                <div class="title-row">
+                  <h2>{post.data.title}</h2>
+                  <span class="arrow" aria-hidden="true">
+                    →
+                  </span>
+                </div>
+                <p>{post.data.description}</p>
+                {post.data.tags.length > 0 && (
+                  <ul class="tags">
+                    {post.data.tags.map((tag) => (
+                      <li>{tag}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </a>
           </li>
         )
@@ -101,6 +119,7 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
   spotlight(document.querySelectorAll<HTMLElement>('.spot'))
 
   const buttons = document.querySelectorAll<HTMLButtonElement>('.filters .filter')
+  const listEl = document.querySelector<HTMLElement>('.posts')
   const cards = document.querySelectorAll<HTMLElement>('.posts .card')
   const statusEl = document.querySelector<HTMLElement>('[data-filter-status]')
 
@@ -113,6 +132,10 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
       if (match) {
         visible++
       }
+    }
+
+    if (listEl) {
+      listEl.dataset.filtered = String(activeTag !== '')
     }
 
     for (const btn of buttons) {
@@ -155,8 +178,7 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
 
 <style>
   main {
-    padding-block: clamp(6rem, 14vw, 10rem) 5rem;
-    max-width: 60rem;
+    padding-block: clamp(6rem, 14vw, 9.5rem) 5rem;
   }
 
   .eyebrow-row {
@@ -192,8 +214,8 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
 
   .lede {
     color: var(--fg-muted);
-    font-size: 1.15rem;
-    max-width: 44ch;
+    font-size: 1.2rem;
+    max-width: 48ch;
     text-wrap: balance;
   }
 
@@ -244,24 +266,30 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
   .posts {
     list-style: none;
     padding: 0;
-    margin: 2.25rem 0 0;
+    margin: 2.5rem 0 0;
     display: grid;
-    gap: 1.1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: 1.25rem;
   }
 
   .card {
     border-radius: var(--radius);
     background:
       radial-gradient(
-        28rem circle at var(--mx, 50%) var(--my, -20%),
-        oklch(0.82 0.19 var(--hue, var(--accent-h)) / 0.14),
+        32rem circle at var(--mx, 50%) var(--my, -20%),
+        oklch(0.82 0.19 var(--hue, var(--accent-h)) / 0.16),
         transparent 45%
       ),
       var(--bg-raised);
     border: 1px solid var(--line);
+    overflow: hidden;
     transition:
       border-color 0.3s,
       translate 0.4s var(--ease-out);
+  }
+
+  .posts[data-filtered="false"] .card.featured {
+    grid-column: 1 / -1;
   }
 
   .card[hidden] {
@@ -275,10 +303,27 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
 
   .card > a {
     display: grid;
-    gap: 0.75rem;
-    padding: 1.5rem 1.65rem;
+    height: 100%;
     text-decoration: none;
     color: inherit;
+  }
+
+  .cover {
+    aspect-ratio: 16 / 9;
+    background-size: cover;
+    background-position: center;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .content {
+    display: grid;
+    gap: 0.85rem;
+    align-content: start;
+    padding: 1.65rem 1.8rem;
+  }
+
+  .posts[data-filtered="false"] .card.featured .content {
+    padding: clamp(1.75rem, 3.5vw, 2.5rem);
   }
 
   .meta {
@@ -289,6 +334,17 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
     font: 0.82rem / 1.2 var(--font-mono);
     color: var(--fg-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  .latest {
+    padding: 0.28em 0.65em;
+    border-radius: 999px;
+    background: oklch(0.86 0.2 var(--hue, var(--accent-h)) / 0.16);
+    border: 1px solid oklch(0.86 0.2 var(--hue, var(--accent-h)) / 0.45);
+    color: oklch(0.88 0.18 var(--hue, var(--accent-h)));
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
   }
 
   .dot {
@@ -315,7 +371,7 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
   }
 
   h2 {
-    font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+    font-size: clamp(1.4rem, 2.5vw, 1.85rem);
     letter-spacing: -0.025em;
     line-height: 1.15;
     transition: color 0.2s;
@@ -334,6 +390,10 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
     color: oklch(0.86 0.18 var(--hue, var(--accent-h)));
   }
 
+  .posts[data-filtered="false"] .card.featured h2 {
+    font-size: clamp(1.75rem, 3.6vw, 2.65rem);
+  }
+
   .card:hover .arrow {
     translate: 4px 0;
     color: oklch(0.86 0.18 var(--hue, var(--accent-h)));
@@ -341,7 +401,7 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
 
   .card p {
     color: var(--fg-muted);
-    max-width: 62ch;
+    max-width: 64ch;
   }
 
   .tags {

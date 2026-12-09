@@ -1,0 +1,85 @@
+---
+interface Props {
+  src: string
+  title: string
+  aspect?: string | undefined
+  caption?: string | undefined
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const { src, title, aspect = '16 / 10', caption, width = 'wide' } = Astro.props
+---
+
+<figure class="blog-breakout embed-figure" data-width={width}>
+  <div class="embed-shell">
+    <div class="embed-head">
+      <span class="embed-title">{title}</span>
+      <a class="embed-link" href={src} target="_blank" rel="noopener noreferrer">
+        Open <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+    <iframe
+      src={src}
+      title={title}
+      loading="lazy"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+      style={`aspect-ratio: ${aspect}`}
+      allow="fullscreen; clipboard-write"
+    />
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .embed-figure {
+    margin-block: 2.25rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .embed-shell {
+    border-radius: calc(var(--radius) * 0.85);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    overflow: hidden;
+  }
+
+  .embed-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 0.95rem;
+    border-bottom: 1px solid var(--line);
+    background: oklch(0.14 0.01 var(--accent-h));
+    font: 500 0.78rem / 1.2 var(--font-mono);
+  }
+
+  .embed-title {
+    color: var(--fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .embed-link {
+    flex-shrink: 0;
+    color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.74rem;
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    border: 0;
+    background: var(--bg);
+  }
+
+  figcaption {
+    font: 0.82rem / 1.5 var(--font-mono);
+    color: var(--fg-muted);
+  }
+</style>

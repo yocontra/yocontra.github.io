@@ -1,0 +1,131 @@
+---
+interface ChartItem {
+  label: string
+  value: number
+  display?: string | undefined
+  highlight?: boolean | undefined
+}
+
+interface Props {
+  title?: string | undefined
+  items: readonly ChartItem[]
+  max?: number | undefined
+  unit?: string | undefined
+  caption?: string | undefined
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const { title, items, max, unit = '', caption, width = 'wide' } = Astro.props
+const peak = max ?? Math.max(...items.map((item) => item.value), 1)
+---
+
+<figure class="blog-breakout barchart-figure" data-width={width}>
+  <div class="barchart-card">
+    {title && <p class="barchart-title">{title}</p>}
+    <ul class="barchart-list">
+      {items.map((item) => {
+        const pct = Math.max(0, Math.min(100, (item.value / peak) * 100))
+        const text = item.display ?? `${item.value}${unit}`
+        return (
+          <li class:list={['barchart-row', { highlight: item.highlight }]}>
+            <div class="barchart-head">
+              <span class="barchart-label">{item.label}</span>
+              <span class="barchart-val">{text}</span>
+            </div>
+            <div class="barchart-track" aria-hidden="true">
+              <div class="barchart-fill" style={`width: ${pct.toFixed(2)}%`} />
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .barchart-figure {
+    margin-block: 2.25rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .barchart-card {
+    padding: 1.25rem 1.35rem;
+    border-radius: calc(var(--radius) * 0.85);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    display: grid;
+    gap: 1rem;
+  }
+
+  .barchart-title {
+    margin: 0;
+    font: 600 0.8rem / 1.3 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  .barchart-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .barchart-row {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .barchart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    font: 0.88rem / 1.3 var(--font-mono);
+  }
+
+  .barchart-label {
+    color: var(--fg-muted);
+  }
+
+  .barchart-val {
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .barchart-row.highlight .barchart-label,
+  .barchart-row.highlight .barchart-val {
+    color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    font-weight: 600;
+  }
+
+  .barchart-track {
+    height: 0.6rem;
+    border-radius: 999px;
+    background: oklch(0.22 0.01 var(--accent-h));
+    overflow: hidden;
+  }
+
+  .barchart-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: oklch(0.68 0.08 var(--post-hue, var(--accent-h)));
+  }
+
+  .barchart-row.highlight .barchart-fill {
+    background: linear-gradient(
+      90deg,
+      oklch(0.86 0.2 var(--post-hue, var(--accent-h))),
+      oklch(0.72 0.19 calc(var(--post-hue, var(--accent-h)) + 140))
+    );
+  }
+
+  figcaption {
+    font: 0.82rem / 1.5 var(--font-mono);
+    color: var(--fg-muted);
+  }
+</style>

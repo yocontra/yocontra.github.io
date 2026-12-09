@@ -1,5 +1,5 @@
 {
-  "fingerprint": "0614aab65ae3e18689d2bcb86a7cda3ecebfe586483acb4169b20e3e7eb795da",
+  "fingerprint": "26dedca0b3b81e1c9e87d0c91f88d0741cb044e587d65387bc8f396ec09930b9",
   "images": {
     "gun.rusty-six": "67b7a014eacaf78841d6573e6920c82ea1e98cfa05e6016914f98c9a0db3a1b4",
     "gun.blued-six": "4535b59b18a625920d736b51f52d699c99786e56549a2b606ac42bf6c3b5b19b",
@@ -9,7 +9,7 @@
     "gun.gilded-sovereign": "a3fcc169bfe6ffd50a0668ff08fc13460760de5bc9a1ebb34ec272a37854ba87",
     "gun.hardins-pair": "ebf8e11a122246ede31b89355e08081342f83e683ee7216a6d7938dbd6a549c7",
     "gun.gold-medal": "49634575e95a9ee6abbc053f8691dcfde577d7b6aad3b6dd0985aaec880deab8",
-    "hat.battered-brim": "28bde51308a4d7368a539458bc37179fad94cf592e824f65999c68633825409e",
+    "hat.battered-brim": "86b9c9e6485b07be19c3f73ab0a0577c467b848fb1ebbcd3734da89c892ee004",
     "hat.plainsman": "2be702c0ef4a9c35eb3ff2c0449f21347f4d54983279d2bd924a29ebc5c0e71b",
     "hat.sombrero": "77e9acefa2677c291e3f8692af9959a1c53f3446e4d4effbb526c3d272672e9a",
     "hat.stovepipe": "f9a93d1d8d6ea1a644a4f32365f0b34c48cccf417a7cff166c715f797a86a695",
@@ -18,7 +18,7 @@
     "hat.yellow": "745dacdba7f1a691503717a04782774ba505a863b70fb9ff1cb003dcd11c05e3",
     "hat.bronze-band": "faa7de682321bb0c5df71713c91635308c28923cff49fe62fdf9132f547f3a13",
     "hat.holed-stetson": "15e52604275994defa4255c7a097d69ef888757990acdc30a57b9067d7b9751f",
-    "outfit.trail-duds": "b348049fb39b6164d3be92e25db554117af372ec2727c3b74f4a78a2e1d20aec",
+    "outfit.trail-duds": "2a543d2b2780d3235165bc9ada5731d7a765e2520ee17f40fd6727dca652272e",
     "outfit.shirt-vest": "5434421e237a23bfe5b9181f3a463135d6df47f21603f2fc692af306248b1701",
     "outfit.wool-duster": "10c04475cc853cbdc36d9cd65c5a3c0ee3a8d0db5b8d631b875bf08d336d9d8e",
     "outfit.striped-poncho": "9d89cc30e79e097770ae657dd412db06d5c14400cf0df47f4b9819b10012bb8e",
@@ -30,7 +30,7 @@
     "spurs.silver-jinglebobs": "7ae8e8a1480a5fc589ade58b7ed4279c3d3c782d36c784863cdc1c3138fb97a7",
     "spurs.star-rowels": "761128d8cf56f74d5b153324af2dc77889d2323ff10850119644c78c6fb6a4eb",
     "spurs.legend-rowels": "ff2ae351a5ce9a115c302e1b5c2645dfd1f90408f0ffafaadb400206bd93fbab",
-    "holster.plain-leather": "9924aae99e6b05e627072dd2a68ad0853acf26fee82a465605bc18db92c30d3b",
+    "holster.plain-leather": "1525aec87f615e88910931dd1da9cf0d4233fe3ff6863d0861a4d766d2f08c64",
     "holster.tooled-floral": "a7b3ce7a0013d3357f32f2a535350d2e9ac7abcc8ac560f2f4b2242fb1ffea4b",
     "holster.buscadero": "4c063a9f9614857b5df70290ea5032f3599a0d08682f716b90bcf763f88c7076",
     "holster.silver-conchos": "73f8d4c5287fd80c25f552c1b3c602eb33d4e8f08d3a00a81f64beff2edea46b",

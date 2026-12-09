@@ -37,39 +37,17 @@ it(
     const root = process.cwd()
     const directory = await mkdtemp(join(tmpdir(), 'out-west-voice-workerd-'))
     try {
-      const config = join(directory, 'wrangler.jsonc')
       const compiled = join(directory, 'compiled')
       await buildWorker('api/test/voice-worker.ts', compiled)
-      const output = join(directory, 'bundle')
-      await write(
-        config,
-        JSON.stringify({
-          name: 'voice-runtime-test',
-          main: join(compiled, 'voice-worker.js'),
-          no_bundle: true,
-          compatibility_date: '2026-10-01',
-          compatibility_flags: ['nodejs_compat'],
-        }),
-      )
-      await execute([
-        'node',
-        join(root, 'node_modules/wrangler/bin/wrangler.js'),
-        'deploy',
-        '--dry-run',
-        '--config',
-        config,
-        '--outdir',
-        output,
-      ])
-      const entry = await readFile(join(output, 'voice-worker.js'), 'utf8')
-      const wasm = (await readdir(output)).filter((name) => name.endsWith('.wasm'))
+      const entry = await readFile(join(compiled, 'voice-worker.js'), 'utf8')
+      const wasm = (await readdir(compiled)).filter((name) => name.endsWith('.wasm'))
       const script = `
 import {Miniflare,convertV4MiniflareOptions} from ${JSON.stringify(join(root, 'node_modules/miniflare/dist/src/index.js'))};
 import fs from 'node:fs';
 const runtime={version:process.version,execPath:process.execPath};
 delete globalThis.WebSocket;
 const {Client}=await import(${JSON.stringify(join(root, 'node_modules/@colyseus/sdk/build/index.mjs'))});
-const modules=${JSON.stringify(wasm)}.map(name=>({type:'CompiledWasm',path:${JSON.stringify(root)}+'/'+name,contents:fs.readFileSync(${JSON.stringify(output)}+'/'+name)}));
+const modules=${JSON.stringify(wasm)}.map(name=>({type:'CompiledWasm',path:${JSON.stringify(root)}+'/'+name,contents:fs.readFileSync(${JSON.stringify(compiled)}+'/'+name)}));
 modules.unshift({type:'ESModule',path:${JSON.stringify(join(root, 'voice-worker.js'))},contents:${JSON.stringify(entry)}});
 let failKick=false,serial=0;const calls=[],tokens=new Set();const providerDelay=${VOICE_INTENT_TTL_MS + VOICE_IDLE_MS + 500};let meetingRequests=0;
 const objects=Object.fromEntries(Object.entries({DUELS:'DuelSession',MATCHMAKER:'Matchmaker',DUEL_ROOMS:'DuelRoom',LOBBY_DIR:'LobbyDirectory',LOBBIES:'Lobby',DAILY_SESSIONS:'DailySession',SETTLEMENT:'SettlementProbe'}).map(([key,className])=>[key,{className,useSQLite:true}]));

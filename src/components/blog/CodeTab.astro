@@ -1,0 +1,18 @@
+---
+interface Props {
+  label: string
+  active?: boolean | undefined
+}
+
+const { label, active = false } = Astro.props
+---
+
+<div class="code-tab-panel" role="tabpanel" data-code-tab-panel={label} hidden={!active}>
+  <slot />
+</div>
+
+<style>
+  .code-tab-panel[hidden] {
+    display: none;
+  }
+</style>

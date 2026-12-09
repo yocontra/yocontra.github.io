@@ -1,0 +1,65 @@
+---
+interface Props {
+  title?: string | undefined
+  lang?: string | undefined
+  badge?: string | undefined
+  caption?: string | undefined
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const { title, lang, badge, caption, width = 'wide' } = Astro.props
+---
+
+<figure class="blog-breakout code-frame-figure" data-width={width}>
+  <div class="code-frame" data-code-frame>
+    <div class="code-frame-head">
+      <div class="code-frame-meta">
+        {title && <span class="code-title">{title}</span>}
+        {lang && <span class="code-lang">{lang}</span>}
+        {badge && <span class="code-badge">{badge}</span>}
+      </div>
+      <button type="button" class="copy-btn" data-copy-frame aria-label="Copy code snippet">
+        Copy
+      </button>
+    </div>
+    <div class="code-frame-body">
+      <slot />
+    </div>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .code-frame-figure {
+    margin-block: 2rem;
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .code-frame-body :global(pre) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .code-title {
+    font: 500 0.8rem / 1.2 var(--font-mono);
+    color: var(--fg);
+  }
+
+  .code-badge {
+    font: 600 0.68rem / 1 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.3em 0.6em;
+    border-radius: 999px;
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.16);
+    border: 1px solid oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.4);
+    color: oklch(0.88 0.18 var(--post-hue, var(--accent-h)));
+  }
+
+  figcaption {
+    font: 0.82rem / 1.5 var(--font-mono);
+    color: var(--fg-muted);
+  }
+</style>

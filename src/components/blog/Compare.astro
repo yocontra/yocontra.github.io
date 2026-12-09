@@ -1,0 +1,116 @@
+---
+type Tone = 'neutral' | 'bad' | 'good' | 'accent'
+
+interface Props {
+  leftTitle?: string | undefined
+  rightTitle?: string | undefined
+  leftTone?: Tone | undefined
+  rightTone?: Tone | undefined
+  caption?: string | undefined
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const {
+  leftTitle = 'Before',
+  rightTitle = 'After',
+  leftTone = 'bad',
+  rightTone = 'good',
+  caption,
+  width = 'wide',
+} = Astro.props
+---
+
+<figure class="blog-breakout compare" data-width={width}>
+  <div class="compare-grid">
+    <div class="compare-pane" data-tone={leftTone}>
+      <div class="pane-head">{leftTitle}</div>
+      <div class="pane-body">
+        <slot name="left" />
+      </div>
+    </div>
+    <div class="compare-pane" data-tone={rightTone}>
+      <div class="pane-head">{rightTitle}</div>
+      <div class="pane-body">
+        <slot name="right" />
+      </div>
+    </div>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .compare {
+    margin-block: 2.25rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  @media (max-width: 52rem) {
+    .compare-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .compare-pane {
+    --pane-color: var(--fg-muted);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: calc(var(--radius) * 0.85);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    overflow: hidden;
+  }
+
+  .compare-pane[data-tone="bad"] {
+    --pane-color: oklch(0.78 0.19 25);
+  }
+
+  .compare-pane[data-tone="good"] {
+    --pane-color: oklch(0.84 0.18 150);
+  }
+
+  .compare-pane[data-tone="accent"] {
+    --pane-color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+  }
+
+  .pane-head {
+    padding: 0.7rem 1.05rem;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in oklch, var(--pane-color) 10%, transparent);
+    font: 600 0.76rem / 1.2 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pane-color);
+  }
+
+  .pane-body {
+    padding: 1rem 1.1rem;
+    display: grid;
+    gap: 0.85rem;
+    min-width: 0;
+  }
+
+  .pane-body > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  .pane-body > :global(:last-child) {
+    margin-bottom: 0;
+  }
+
+  .pane-body :global(pre) {
+    border-radius: 0.65rem;
+  }
+
+  figcaption {
+    font: 0.82rem / 1.5 var(--font-mono);
+    color: var(--fg-muted);
+  }
+</style>

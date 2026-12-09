@@ -1,0 +1,165 @@
+---
+interface Props {
+  before: string
+  after: string
+  beforeAlt: string
+  afterAlt: string
+  beforeLabel?: string | undefined
+  afterLabel?: string | undefined
+  caption?: string | undefined
+  initial?: number | undefined
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const {
+  before,
+  after,
+  beforeAlt,
+  afterAlt,
+  beforeLabel = 'Before',
+  afterLabel = 'After',
+  caption,
+  initial = 50,
+  width = 'wide',
+} = Astro.props
+
+const clamped = Math.max(0, Math.min(100, initial))
+---
+
+<figure class="blog-breakout ba-figure" data-width={width}>
+  <div class="ba-stage" data-before-after style={`--pos: ${clamped}%`}>
+    <img
+      class="ba-base"
+      src={after}
+      alt={afterAlt}
+      loading="lazy"
+      decoding="async"
+      data-no-zoom="true"
+    />
+    <div class="ba-overlay" aria-hidden="true">
+      <img src={before} alt={beforeAlt} loading="lazy" decoding="async" data-no-zoom="true" />
+    </div>
+    <span class="ba-label ba-before">{beforeLabel}</span>
+    <span class="ba-label ba-after">{afterLabel}</span>
+    <div class="ba-divider" aria-hidden="true">
+      <span class="ba-knob">↔</span>
+    </div>
+    <input
+      class="ba-range"
+      type="range"
+      min="0"
+      max="100"
+      value={clamped}
+      aria-label={`Compare ${beforeLabel} and ${afterLabel}`}
+      data-before-after-range
+    />
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .ba-figure {
+    margin-block: 2.25rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .ba-stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: calc(var(--radius) * 0.85);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    user-select: none;
+  }
+
+  .ba-base,
+  .ba-overlay img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    pointer-events: none;
+  }
+
+  .ba-overlay {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(0 calc(100% - var(--pos, 50%)) 0 0);
+  }
+
+  .ba-overlay img {
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .ba-label {
+    position: absolute;
+    inset-block-start: 0.85rem;
+    z-index: 2;
+    padding: 0.35em 0.7em;
+    border-radius: 999px;
+    background: oklch(0.12 0.01 var(--accent-h) / 0.78);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--line);
+    font: 500 0.74rem / 1 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg);
+    pointer-events: none;
+  }
+
+  .ba-before {
+    inset-inline-start: 0.85rem;
+  }
+
+  .ba-after {
+    inset-inline-end: 0.85rem;
+  }
+
+  .ba-divider {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: var(--pos, 50%);
+    width: 2px;
+    transform: translateX(-50%);
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    box-shadow: 0 0 18px oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.65);
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .ba-knob {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    transform: translate(-50%, -50%);
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    background: oklch(0.16 0.015 var(--post-hue, var(--accent-h)));
+    border: 2px solid oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    color: var(--fg);
+    font: 600 0.85rem / 1 var(--font-mono);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+  }
+
+  .ba-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    z-index: 4;
+  }
+
+  figcaption {
+    font: 0.82rem / 1.5 var(--font-mono);
+    color: var(--fg-muted);
+  }
+</style>

@@ -2,17 +2,50 @@ name: Check
 
 on:
   push:
+    branches-ignore: [master]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
 
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/public/
+            !/tools/art/
+            /tools/art/characters/texture-encoding.json
+            /tools/art/environments/frontier.plan.json
+            /tools/art/environments/frontier-ground.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.14.1"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+      - run: bun install --frozen-lockfile
+      - run: bun run check:static
+
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -23,5 +56,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
-      - run: bun run check
+      - run: bun run check:test
