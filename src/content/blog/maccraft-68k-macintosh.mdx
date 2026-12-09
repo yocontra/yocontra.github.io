@@ -5,6 +5,8 @@ date: 2026-11-19
 tags: [retro, c, graphics, games]
 hue: 128
 repo: https://github.com/yocontra/maccraft
+demo: '#play-maccraft-in-your-browser'
+demoLabel: Play in browser
 ---
 
 import BarChart from '~/components/blog/BarChart.astro'
@@ -12,6 +14,7 @@ import Callout from '~/components/blog/Callout.astro'
 import CodeFrame from '~/components/blog/CodeFrame.astro'
 import Compare from '~/components/blog/Compare.astro'
 import Details from '~/components/blog/Details.astro'
+import Embed from '~/components/blog/Embed.astro'
 import Figure from '~/components/blog/Figure.astro'
 import Gallery from '~/components/blog/Gallery.astro'
 import Stats from '~/components/blog/Stats.astro'
@@ -143,9 +146,35 @@ Waiting 60 seconds for System 7 to cold-boot after every C edit makes agent iter
 
 Alternating slots `A` and `B` avoids overwriting the running binary mid-copy while staging both forks onto local emulated storage. Adding a `MacCraft play` skip flag puts the new build straight into the village roughly eight seconds after compilation finishes.
 
-<Details summary="Downloads and Retro68 Docker build commands">
+## Play MacCraft in your browser
 
-Disk images (`.dsk`), raw binaries (`.bin`), and resource-fork archives (`.sit`) for real hardware are published on [GitHub Releases](https://github.com/yocontra/maccraft/releases).
+Boot it right here in an emulated 68k Quadra 650 running System 7.5.3 on [Infinite Mac](https://infinitemac.org/), with the `MacCraft.dsk` floppy mounted on the desktop. Once System 7 finishes booting, open the `MacCraft` floppy icon and double-click `MacCraft`.
+
+Controls: `WASD` or arrow keys to walk, `Space` to jump, click to place a block, `Shift` + click to mine, `1`-`9` or `T` to switch blocks, and `N` to toggle day, dusk, and night.
+
+<Embed
+  src="https://infinitemac.org/embed?disk=System%207.5.3&machine=Quadra%20650&disk_url=https%3A%2F%2Fcontra.io%2Fblog%2Fmaccraft-68k-macintosh%2FMacCraft.dsk&infinite_hd=false&saved_hd=false&auto_pause=true"
+  openHref="https://infinitemac.org/run?disk=System%207.5.3&machine=Quadra%20650&disk_url=https%3A%2F%2Fcontra.io%2Fblog%2Fmaccraft-68k-macintosh%2FMacCraft.dsk&infinite_hd=false&saved_hd=false"
+  title="MacCraft on System 7.5.3 (Quadra 650 via Infinite Mac)"
+  aspect="4 / 3"
+  width="wide"
+  clickToLoad
+  poster="/blog/maccraft-68k-macintosh/game.png"
+  posterAlt="MacCraft village running in System 7"
+  launchLabel="Boot 68k Mac + MacCraft"
+  launchNote="Emulates a 68k Quadra 650 running System 7.5.3 in WebAssembly via Infinite Mac"
+  caption="Wait for System 7.5.3 to reach the desktop, then open the MacCraft floppy and double-click MacCraft."
+/>
+
+### Download for real hardware or local emulators
+
+Grab the built `v1.7.2` artifacts from the [GitHub Release](https://github.com/yocontra/maccraft/releases/tag/v1.7.2):
+
+- [`MacCraft.dsk`](https://github.com/yocontra/maccraft/releases/download/v1.7.2/MacCraft.dsk): 800 KB floppy disk image to write to a disk or drag into Basilisk II, SheepShaver, Mini vMac, or Infinite Mac.
+- [`MacCraft-v1.7.2-68k.sit`](https://github.com/yocontra/maccraft/releases/download/v1.7.2/MacCraft-v1.7.2-68k.sit): StuffIt archive with the resource fork intact for real 68k Macs.
+- [`MacCraft.bin`](https://github.com/yocontra/maccraft/releases/download/v1.7.2/MacCraft.bin): MacBinary application binary.
+
+<Details summary="Retro68 Docker build commands">
 
 To compile from source using Retro68 Docker:
 

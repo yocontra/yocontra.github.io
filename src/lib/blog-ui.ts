@@ -298,12 +298,40 @@ function initTocScrollspy(): void {
   }
 }
 
+function initLazyEmbeds(): void {
+  for (const stage of document.querySelectorAll<HTMLElement>('[data-embed-lazy]')) {
+    const button = stage.querySelector<HTMLButtonElement>('[data-embed-launch]')
+    const src = stage.dataset.src
+    if (!(button && src)) {
+      continue
+    }
+    const title = stage.dataset.title ?? 'Embedded app'
+    const aspect = stage.dataset.aspect
+    button.addEventListener('click', () => {
+      const iframe = document.createElement('iframe')
+      iframe.src = src
+      iframe.title = title
+      iframe.setAttribute(
+        'sandbox',
+        'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock',
+      )
+      iframe.allow = 'fullscreen; clipboard-write; cross-origin-isolated'
+      if (aspect) {
+        iframe.style.aspectRatio = aspect
+      }
+      stage.replaceChildren(iframe)
+      stage.removeAttribute('data-embed-lazy')
+    })
+  }
+}
+
 /** Wires interactive blog UI enhancements (code frames, tabs, sliders, lightbox, TOC scrollspy). */
 export function initBlogUi(): void {
   enhanceCodeBlocks()
   initCodeGroups()
   initBeforeAfter()
   initLightbox()
+  initLazyEmbeds()
   enhanceHeadingAnchors()
   wrapTables()
   initTocScrollspy()

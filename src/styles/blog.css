@@ -397,3 +397,19 @@
   text-align: center;
   max-width: 65ch;
 }
+
+/* Keep adjacent Markdown images on one horizontal row instead of stacking vertically. */
+.prose > p:has(> img + img) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  align-items: flex-start;
+}
+
+.prose > p:has(> img + img) > img {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-height: 32rem;
+  width: auto;
+  object-fit: contain;
+}

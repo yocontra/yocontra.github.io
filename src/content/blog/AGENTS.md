@@ -208,9 +208,9 @@ pnpm add @astrojs/mdx
 </CodeGroup>
 ```
 
-### 7. `<Gallery>` — 2- or 3-column zoomable grid
+### 7. `<Gallery>` — Single-row zoomable image strip
 
-Props: `cols?: 2 | 3` (default `2`), `caption?`, `width?`.
+Props: `cols?: 2 | 3` (default `2`), `compact?: boolean` (centers snug portrait screenshots), `maxHeight?: string` (default `34rem`, or `30rem` when `compact`), `caption?`, `width?`.
 
 ```mdx
 <Gallery cols={3} caption="LOD levels from left to right: LOD0, LOD1, LOD2.">
@@ -278,7 +278,7 @@ Props: `summary: string`, `open?: boolean`.
 
 ### 12. `<Embed>` — Framed interactive demo or experiment iframe
 
-Props: `src: string`, `title: string`, `aspect?` (default `'16 / 10'`), `caption?`, `width?`.
+Props: `src: string`, `title: string`, `openHref?: string` (defaults to `src` for the header `Open ↗` link), `aspect?` (default `'16 / 10'`), `caption?`, `width?`, `clickToLoad?: boolean` (defers loading until clicked), `poster?: string`, `posterAlt?: string`, `launchLabel?: string` (default `'Launch'`), `launchNote?: string`.
 
 ```mdx
 <Embed
