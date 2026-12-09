@@ -1,9 +1,9 @@
 ---
 import BackLink from '~/components/BackLink.astro'
-import { experiments } from '~/data/experiments.ts'
+import { experiments, formatExperimentDate } from '~/data/experiments.ts'
 import Base from '~/layouts/Base.astro'
 
-const sorted = [...experiments].sort((a, b) => b.year - a.year)
+const sorted = [...experiments].sort((a, b) => b.date.localeCompare(a.date))
 ---
 
 <Base title="Experiments" description="Toys, games, shaders and other things Eric made for fun.">
@@ -23,16 +23,18 @@ const sorted = [...experiments].sort((a, b) => b.year - a.year)
               class="thumb"
               style={exp.thumb ? `background-image: url(${exp.thumb})` : undefined}
             />
-            <div class="meta">
-              <h2>{exp.title}</h2>
-              <span class="year">{exp.year}</span>
-            </div>
+            <h2>{exp.title}</h2>
             <p>{exp.blurb}</p>
-            <ul class="tags">
-              {exp.tags.map((tag) => (
-                <li>{tag}</li>
-              ))}
-            </ul>
+            <div class="foot">
+              <ul class="tags">
+                {exp.tags.map((tag) => (
+                  <li>{tag}</li>
+                ))}
+              </ul>
+              <time class="date" datetime={exp.date}>
+                {formatExperimentDate(exp.date)}
+              </time>
+            </div>
           </a>
         </li>
       ))}
@@ -45,7 +47,7 @@ const sorted = [...experiments].sort((a, b) => b.year - a.year)
     padding-block: clamp(6rem, 14vw, 10rem) 6rem;
   }
   h1 {
-    font-size: clamp(3rem, 11vw, 8rem);
+    font-size: clamp(2rem, 10vw, 8rem);
     margin-block: 0.75rem 1.25rem;
   }
   .lede {
@@ -64,9 +66,11 @@ const sorted = [...experiments].sort((a, b) => b.year - a.year)
   }
   .card a {
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    gap: 0.875rem;
     height: 100%;
-    padding: 0.75rem 0.75rem 1.25rem;
+    padding: 1rem 1rem 1.25rem;
     border-radius: var(--radius);
     background: var(--bg-raised);
     border: 1px solid var(--line);
@@ -74,6 +78,13 @@ const sorted = [...experiments].sort((a, b) => b.year - a.year)
     transition:
       border-color 0.3s,
       translate 0.4s var(--ease-out);
+  }
+  /* Grid and flex children default to min-width:auto; long dates must not force overflow. */
+  .foot > * {
+    min-width: 0;
+  }
+  .card a > * {
+    min-width: 0;
   }
   .card a:hover {
     color: inherit;
@@ -90,16 +101,19 @@ const sorted = [...experiments].sort((a, b) => b.year - a.year)
     background-size: cover;
     background-position: center;
   }
-  .meta {
+  .foot {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding-inline: 0.5rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding-top: 0.25rem;
   }
   h2 {
     font-size: 1.35rem;
   }
-  .year {
+  .date {
+    align-self: flex-end;
+    white-space: nowrap;
     font-family: var(--font-mono);
     color: var(--fg-muted);
     font-size: 0.85rem;
@@ -107,14 +121,13 @@ const sorted = [...experiments].sort((a, b) => b.year - a.year)
   }
   .card p {
     color: var(--fg-muted);
-    padding-inline: 0.5rem;
   }
   .tags {
     list-style: none;
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-    padding: 0 0.5rem;
+    padding: 0;
     margin: 0;
   }
   .tags li {

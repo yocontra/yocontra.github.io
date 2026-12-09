@@ -48,7 +48,15 @@ export function readMountGlb(source: Uint8Array): { json: MountGlb; bin: Buffer 
     }
     offset += 8 + length
   }
-  if (!(json && bin && json.buffers?.length === 1 && !json.buffers[0].uri)) {
+  if (
+    !(
+      json &&
+      bin &&
+      Array.isArray(json.buffers) &&
+      json.buffers.length === 1 &&
+      !json.buffers[0]?.uri
+    )
+  ) {
     throw new Error('Mount append requires one embedded GLB buffer')
   }
   for (const key of [
