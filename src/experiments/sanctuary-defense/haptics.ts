@@ -12,14 +12,6 @@ class HapticsController {
   private iosLabel: HTMLLabelElement | null = null
   private iosInput: HTMLInputElement | null = null
 
-  isEnabled(): boolean {
-    return this.enabled
-  }
-
-  setEnabled(next: boolean) {
-    this.enabled = next
-  }
-
   toggle(): boolean {
     this.enabled = !this.enabled
     if (this.enabled) this.tap()

@@ -38,9 +38,12 @@ Touch controls appear automatically on phones and tablets.
 
 | Path                                                             | What                                                                       |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `Root.tsx`, `bootstrap.ts`                                       | Astro island entry and the pointer-lock guard                              |
 | `App.tsx`                                                        | Game orchestration, meta progression, menus, HUD state                     |
 | `Game.tsx`                                                       | The react-three-fiber scene: room, physics, guests, stations, shift loop   |
 | `GhostCharacters.tsx`, `InnkeeperCharacter.tsx`                  | Animated characters and overhead order medallions                          |
+| `GameWorldProps.tsx`, `HauntedEffects.tsx`, `HauntedShaders.ts`  | Scene props, particles and custom shaders                                  |
+| `PaintedTextures.ts`, `SculptedGeometries.ts`                    | Procedural texture and geometry factories                                  |
 | `ManorDetails.tsx`, `ManorRichDetails.tsx`, `InnEnvironment.tsx` | Manor dressing and rooms                                                   |
 | `MapLayouts.ts`                                                  | Night-by-night room layouts and prop placement                             |
 | `GameModals.tsx`                                                 | Title, guide, ledger, guestbook, shift-complete, victory and game-over UIs |
@@ -54,6 +57,7 @@ Touch controls appear automatically on phones and tablets.
 | `fonts.ts`                                                       | Self-hosted Fontsource faces (Cinzel, Lora, Spectral)                      |
 | `TouchControls.tsx`, `input.ts`, `haptics.ts`                    | Touch pads, keyboard state, device haptics                                 |
 | `format.ts`, `physics.ts`                                        | UI number formatting and Rapier-safe vector helpers                        |
+| `styles.css`                                                     | Tailwind entry and base viewport rules                                     |
 | `types.ts`                                                       | Shared game types                                                          |
 
 The installable-app manifest and icons are static files served from

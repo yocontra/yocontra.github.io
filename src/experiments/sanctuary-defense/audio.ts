@@ -284,7 +284,6 @@ class GameAudio {
     return true
   }
 
-  // INSERT_SFX_HERE
   playSwordClash() {
     const b = this.begin()
     if (!b) return
@@ -294,51 +293,6 @@ class GameAudio {
     this.blip(b, b.now, { type: 'sine', freq: 4150 * v, dur: 0.15, gain: 0.03 })
     this.blip(b, b.now, { type: 'sine', freq: 4980 * v, dur: 0.1, gain: 0.02 })
     this.noiseBurst(b, b.now, { dur: 0.08, gain: 0.08, from: 3000, to: 800 })
-  }
-
-  playGunshotBlast() {
-    const b = this.begin()
-    if (!b) return
-    const v = this.vary()
-    this.blip(b, b.now, { type: 'sine', freq: 120 * v, freqTo: 40 * v, dur: 0.15, gain: 0.2 })
-    this.noiseBurst(b, b.now, { dur: 0.08, gain: 0.15, from: 4000 * v, to: 1000 * v })
-  }
-
-  playMeleePunch() {
-    const b = this.begin()
-    if (!b) return
-    const v = this.vary()
-    this.blip(b, b.now, { type: 'triangle', freq: 140 * v, freqTo: 30 * v, dur: 0.15, gain: 0.18 })
-    this.noiseBurst(b, b.now, { dur: 0.08, gain: 0.1, from: 600, to: 80 })
-  }
-
-  playJumpLandingThud() {
-    const b = this.begin()
-    if (!b) return
-    const v = this.vary()
-    this.blip(b, b.now, { type: 'sine', freq: 140 * v, freqTo: 35 * v, dur: 0.16, gain: 0.15 })
-    this.noiseBurst(b, b.now, { dur: 0.12, gain: 0.08, from: 300, to: 60 })
-  }
-
-  playPotionGulp() {
-    const b = this.begin()
-    if (!b) return
-    const v = this.vary()
-    this.blip(b, b.now, { type: 'sine', freq: 320 * v, freqTo: 140 * v, dur: 0.15, gain: 0.1 })
-    this.blip(b, b.now + 0.12, {
-      type: 'sine',
-      freq: 280 * v,
-      freqTo: 120 * v,
-      dur: 0.18,
-      gain: 0.08,
-    })
-  }
-
-  playHoverMicroTone() {
-    const b = this.begin()
-    if (!b) return
-    const v = this.vary(0.02)
-    this.blip(b, b.now, { type: 'sine', freq: 880 * v, dur: 0.03, gain: 0.05 })
   }
 
   /** Punchy cannon blast with bass thump, crisp snap, and ember crackle (scales with tower level!). */
@@ -844,43 +798,6 @@ class GameAudio {
     this.blip(b, b.now, { type: 'sawtooth', freq: 159 * v, dur: 0.2, gain: 0.08 })
   }
 
-  playArcadeLaser() {
-    const b = this.begin()
-    if (!b) return
-    const v = this.vary()
-    const dur = 0.2
-
-    const osc = b.ctx.createOscillator()
-    osc.type = 'sawtooth'
-    osc.frequency.setValueAtTime(1800 * v, b.now)
-    osc.frequency.exponentialRampToValueAtTime(80 * v, b.now + dur)
-
-    const filter = b.ctx.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.Q.value = 5
-    filter.frequency.setValueAtTime(2000 * v, b.now)
-    filter.frequency.exponentialRampToValueAtTime(100 * v, b.now + dur)
-
-    const gain = b.ctx.createGain()
-    gain.gain.setValueAtTime(0.12, b.now)
-    gain.gain.exponentialRampToValueAtTime(0.0001, b.now + dur)
-
-    osc.connect(filter)
-    filter.connect(gain)
-    gain.connect(b.out)
-
-    osc.start(b.now)
-    osc.stop(b.now + dur)
-  }
-
-  playChiptuneExplosion() {
-    const b = this.begin()
-    if (!b) return
-    const v = this.vary()
-    this.noiseBurst(b, b.now, { dur: 0.4, gain: 0.2, from: 1000, to: 100 })
-    this.blip(b, b.now, { type: 'triangle', freq: 160 * v, freqTo: 30 * v, dur: 0.35, gain: 0.25 })
-  }
-
   playCoinPickup() {
     const b = this.begin()
     if (!b) return
@@ -896,26 +813,6 @@ class GameAudio {
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51]
     notes.forEach((freq, i) => {
       this.blip(b, b.now + i * 0.06, { type: 'sine', freq: freq * v, dur: 0.15, gain: 0.06 })
-    })
-  }
-
-  playShieldBlock() {
-    const b = this.begin()
-    if (!b) return
-    const v = this.vary()
-    this.blip(b, b.now, { type: 'sine', freq: 100 * v, freqTo: 30 * v, dur: 0.2, gain: 0.2 })
-    this.noiseBurst(b, b.now, { dur: 0.15, gain: 0.12, from: 500, to: 100 })
-  }
-
-  playGeneralDamage() {
-    const b = this.begin()
-    if (!b) return
-    this.blip(b, b.now, { type: 'sawtooth', freq: 180, dur: 0.1, gain: 0.22 })
-    this.blip(b, b.now + 0.1, {
-      type: 'sawtooth',
-      freq: 90,
-      dur: 0.15,
-      gain: 0.22,
     })
   }
 

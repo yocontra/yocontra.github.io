@@ -60,21 +60,10 @@ const PATTERN_SPECS: Record<HapticPattern, PatternSpec> = {
   victory: { vibe: [18, 24, 22, 24, 28, 24, 52], priority: 3, holdMs: 280 },
 }
 
-type HapticListener = (pattern: HapticPattern, priority: number) => void
-
 class HapticsEngine {
   private enabled = true
   private lockUntil = 0
   private lockPriority = 0
-  private listeners = new Set<HapticListener>()
-
-  setEnabled(value: boolean) {
-    this.enabled = value
-  }
-
-  isEnabled(): boolean {
-    return this.enabled
-  }
 
   toggle(): boolean {
     this.enabled = !this.enabled
@@ -82,13 +71,6 @@ class HapticsEngine {
       this.trigger('brew')
     }
     return this.enabled
-  }
-
-  subscribe(listener: HapticListener): () => void {
-    this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
   }
 
   private fireVibe(vibe: number | number[]) {
@@ -119,7 +101,6 @@ class HapticsEngine {
     this.lockPriority = spec.priority
 
     this.fireVibe(spec.vibe)
-    this.listeners.forEach((fn) => fn(pattern, spec.priority))
   }
 
   /** Combo-escalating serving haptic — gets noticeably richer & punchier as streak climbs! */
@@ -148,7 +129,6 @@ class HapticsEngine {
     this.lockUntil = now + holdMs
     this.lockPriority = 3
     this.fireVibe(vibe)
-    this.listeners.forEach((fn) => fn('serve', 3))
   }
 }
 

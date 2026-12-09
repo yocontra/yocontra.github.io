@@ -19,7 +19,7 @@ interface Game {
 interface Target {
   file: string
   size: number
-  /** Fraction of the canvas the artwork occupies, centered. Maskable icons stay inside the safe zone. */
+  /** Fraction of the canvas the artwork occupies, centered. Maskable corners stay inside the 80% circle. */
   scale: number
 }
 
@@ -36,7 +36,7 @@ const GAMES: Game[] = [
 const TARGETS: Target[] = [
   { file: 'icon-192.png', size: 192, scale: 1 },
   { file: 'icon-512.png', size: 512, scale: 1 },
-  { file: 'icon-maskable-512.png', size: 512, scale: 0.7 },
+  { file: 'icon-maskable-512.png', size: 512, scale: 0.56 },
   { file: 'apple-touch-icon.png', size: 180, scale: 1 },
 ]
 

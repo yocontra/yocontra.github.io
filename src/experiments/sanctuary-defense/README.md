@@ -53,6 +53,9 @@ Touch controls and a mobile-safe HUD are part of the layout.
 | `components/ModelAssets.ts`                                 | Procedural geometry and material factories                           |
 | `components/GameModals.tsx`, `components/MenuOverlay.tsx`   | Start, guide, compendium, victory, defeat and settings UIs           |
 | `components/TacticalSceneHelpers.tsx`                       | Placement ghosts, ranges, selection feedback                         |
+| `components/WorldProps.tsx`, `components/EstateDetails.tsx` | Estate set dressing, trees and interactable details                  |
+| `components/GameButtons.tsx`, `components/GameIcons.tsx`    | HUD buttons and the SVG icon set                                     |
+| `bootstrap.ts`, `styles.css`                                | Pointer-lock guard and the Tailwind entry                            |
 | `audio.ts`                                                  | Procedural SFX synth (Web Audio, no asset files)                     |
 | `music.tsx`                                                 | Adaptive procedural score (prep / battle / boss)                     |
 | `haptics.ts`                                                | Touch vibration patterns                                             |

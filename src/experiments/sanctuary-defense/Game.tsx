@@ -3688,7 +3688,7 @@ export function Game(props: GameProps) {
       console.error(err)
       setWebGlAvailable(false)
       // Keep the canvas suspended while the WebGL fallback screen renders.
-      return new Promise<never>(() => {}) as unknown as THREE.WebGLRenderer
+      return new Promise<never>(() => {}) as never
     }
   }, [])
 
