@@ -251,3 +251,14 @@ microVM
 microVMs
 rootfs
 virtualizing
+launchd
+launchctl
+NSWorkspace
+simctl
+osascript
+setsid
+ptrace
+vsock
+libkrun
+omp
+tsc

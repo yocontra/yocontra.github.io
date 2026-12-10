@@ -26,7 +26,7 @@ An agent that cannot exfiltrate is not worth compromising. Filesystem sandboxing
 
 ## Why filesystem-first sandboxing is Sisyphus
 
-Trying to seal every sensitive byte on disk with a filesystem sandbox is pushing a boulder up the hill forever. There will always be leaks: temp directories, shell histories, package caches, environment variables passed into child compilers, symlinks, local sockets, and credential helpers. A coding agent needs build tools, language servers, and git binaries to do useful work, and those tools touch half of `$HOME`.
+Trying to seal every sensitive byte on disk with a filesystem sandbox is pushing a boulder up the hill forever. There will always be leaks: temp directories, shell histories, package caches, environment variables passed into child compilers, symlinks, local sockets, and credential helpers. A coding agent needs build tools, language servers, and git binaries to do useful work, and those tools touch half your home directory.
 
 On macOS, the mismatch is even sharper. Most agent sandboxes start from a Linux-shaped model (Landlock, mount namespaces, and seccomp filters) and bolt the same directory allowlist onto macOS as an afterthought. That ignores how macOS actually works under the hood.
 
@@ -55,10 +55,10 @@ Once unknown hosts and raw IPs are dropped before the socket connects, `curl htt
 
 ### Layer 2: Move to L7 inspection
 
-Hostname allowlists break down on multi-tenant hosts. Allowing `github.com` or `s3.amazonaws.com` does not protect you if a hijacked agent can `POST` your secrets to a public Gist or an attacker's bucket on that exact same hostname. That is where L7 policy takes over:
+Hostname allowlists break down on multi-tenant hosts. Allowing github.com or s3.amazonaws.com does not protect you if a hijacked agent can POST your secrets to a public Gist or an attacker's bucket on that exact same hostname. That is where L7 policy takes over:
 
-- **HTTP verb rules:** Separate read traffic (`GET`, `HEAD`) from state-changing traffic (`POST`, `PUT`, `DELETE`). Reading docs or CI logs does not need write verbs.
-- **Specific path scoping:** Allow `POST` to your repository's pull-request API while denying writes to `/gists`, third-party repos, or arbitrary webhook paths on the same domain.
+- **HTTP verb rules:** Separate read traffic (GET, HEAD) from state-changing traffic (POST, PUT, DELETE). Reading docs or CI logs does not need write verbs.
+- **Specific path scoping:** Allow POST to your repository's pull-request API while denying writes to `/gists`, third-party repos, or arbitrary webhook paths on the same domain.
 - **Outbound payload scanning:** Inspect headers, query strings, and request bodies for private key blocks, known token prefixes, and secret values before bytes leave the host.
 - **Inbound payload scanning:** Inspect fetched web pages, issue threads, and API responses on the way in to catch prompt injections before they reach the model.
 
@@ -72,14 +72,14 @@ On egress, the outbound proxy swaps a dummy value back to the real credential on
 
 ## Behavioral profiles: auto mode for network traffic
 
-Once traffic passes through L4, L7, and credential-swapping rules, maintaining static allowlists for every repo and CLI subcommand breaks down fast. When strict rules block every third build, engineers broaden the allowlist to `*` or turn the sandbox off.
+Once traffic passes through L4, L7, and credential-swapping rules, maintaining static allowlists for every repo and CLI subcommand breaks down fast. When strict rules block every third build, engineers broaden the allowlist to wildcard or turn the sandbox off.
 
 Instead of static rules alone, build profiles of each agent's normal network behavior over time: which hosts it contacts for a workspace, which HTTP methods and URL paths it uses, and what typical payload sizes look like.
 
 Expected traffic inside that baseline passes without interruption. Anything outside the norm pauses and prompts the human operator for approval. Think auto mode, except built specifically for an agent's network traffic:
 
 - First connection to a domain outside the workspace baseline.
-- A `POST` or `PUT` against a host the agent previously only accessed with `GET`.
+- A POST or PUT against a host the agent previously only accessed with GET.
 - A sudden spike in outbound payload size after reading untrusted external content.
 - High-entropy strings or token patterns showing up in request headers or query strings.
 
@@ -93,28 +93,28 @@ If you explicitly installed and approved an MCP or a skill, talking to its decla
 
 Everyone is doing networking last because it is honestly the hardest part, even though it has the most impact. Filesystem sandboxes are easy to ship. Enforcing network policy properly is not.
 
-On macOS, serious containment splits into two separate privileges. Steering or inspecting network flows cleanly requires a **Network Extension transparent proxy** (`NETransparentProxyProvider`, the same family as Tailscale's packet tunnel), which cannot ship in a plain unprivileged CLI: it requires an Organization Developer account, a signed and notarized System Extension bundle, and explicit user approval in System Settings. Meanwhile, blocking process execution or kernel events reliably alongside it requires the [**Endpoint Security** library](<https://developer.apple.com/documentation/endpointsecurity/es_new_client(_:_:)>) (`es_new_client`), which does not intercept packet payloads and demands a manually vetted Apple entitlement granted only to a narrow slice of security vendors plus Full Disk Access.
+On macOS, serious containment splits into two separate privileges. Steering or inspecting network flows cleanly requires a **Network Extension transparent proxy** (`NETransparentProxyProvider`, the same family as Tailscale's packet tunnel), which cannot ship in a plain unprivileged CLI: it requires an Organization Developer account, a signed and notarized System Extension bundle, and explicit user approval in System Settings. Meanwhile, blocking process execution or kernel events reliably alongside it requires the [**Endpoint Security** library](<https://developer.apple.com/documentation/endpointsecurity/es_new_client(_:_:)>) (via its client init API), which does not intercept packet payloads and demands a manually vetted Apple entitlement granted only to a narrow slice of security vendors plus Full Disk Access.
 
-On Linux, **Landlock** and `seccomp-bpf` are the main unprivileged syscall policy tools, and Landlock's network surface stops at port numbers: TCP `bind` and `connect` rules arrived first, UDP port rules landed only in recent kernels (ABI v10), and neither supports hostnames, CIDR matching, or packet inspection. Unprivileged user plus network namespaces (`slirp4netns` or `pasta`) can bridge local traffic without root where user namespaces are permitted, though hardened cluster pods often disable them, while kernel-level eBPF routing and inspection demand elevated capabilities (`CAP_BPF`, `CAP_NET_ADMIN`) you do not want inside agent pods.
+On Linux, **Landlock** and seccomp-bpf are the main unprivileged syscall policy tools, and Landlock's network surface stops at port numbers: TCP bind and connect rules arrived first, UDP port rules landed only in recent kernels (ABI v10), and neither supports hostnames, CIDR matching, or packet inspection. Unprivileged user plus network namespaces (such as slirp4netns or pasta) can bridge local traffic without root where user namespaces are permitted, though hardened cluster pods often disable them, while kernel-level eBPF routing and inspection demand elevated capabilities (`CAP_BPF`, `CAP_NET_ADMIN`) you do not want inside agent pods.
 
-On Windows, **AppContainers** look promising on paper: they attach LowBox capability tokens with ACL-based isolation across files and the registry, and **Job Objects** beat POSIX PID groups for tearing down child processes. Even so, AppContainer network controls are just coarse capability switches (`internetClient`, `privateNetworkClientServer`). User-mode WFP rules (requiring Administrator) can filter IPs and ports per AppContainer, while transparent socket redirection and deep stream inspection require a signed, kernel-mode **Windows Filtering Platform (WFP)** callout driver or pushing the workload inside a Hyper-V / WSL2 boundary. On top of that, classic Win32 developer toolchains fight strict AppContainers over shared tool paths, named pipes, and COM/RPC brokers.
+On Windows, **AppContainers** look promising on paper: they attach LowBox capability tokens with ACL-based isolation across files and the registry, and **Job Objects** beat POSIX PID groups for tearing down child processes. Even so, AppContainer network controls are just coarse capability switches for general internet or private-network access. User-mode WFP rules (requiring Administrator) can filter IPs and ports per AppContainer, while transparent socket redirection and deep stream inspection require a signed, kernel-mode **Windows Filtering Platform (WFP)** callout driver or pushing the workload inside a Hyper-V or WSL2 boundary. On top of that, classic Win32 developer toolchains fight strict AppContainers over shared tool paths, named pipes, and COM/RPC brokers.
 
 ### "I will just refuse to use macOS"
 
 Whenever macOS sandboxing limits come up, someone always proposes skipping macOS completely. Cool in theory, useless in practice:
 
-- Anyone building iOS, iPadOS, watchOS, or Mac software eventually needs their agent to run `xcodebuild`, talk to Simulator, or touch Apple SDKs, bringing every macOS sandboxing headache straight back.
+- Anyone building iOS, iPadOS, watchOS, or Mac software eventually needs their agent to run Xcode builds, talk to Simulator, or touch Apple SDKs, bringing every macOS sandboxing headache straight back.
 - More broadly, most software developers write code on Macs. I enjoy Linux too, yet pretending developer workstations do not run macOS does not fix real developer workflows. We need containment that works across macOS, Linux, and Windows.
 
 ## The hardest problem: steering traffic
 
-Setting `HTTP_PROXY` and `HTTPS_PROXY` environment variables, which most wrappers rely on, is only a hint. Any compiled binary, static runtime, custom DNS client, or hijacked shell command that ignores those variables bypasses the proxy. You need the agent and its entire process tree forced into the outbound proxy with zero opt-out.
+Setting HTTP_PROXY and HTTPS_PROXY environment variables, which most wrappers rely on, is only a hint. Any compiled binary, static runtime, custom DNS client, or hijacked shell command that ignores those variables bypasses the proxy. You need the agent and its entire process tree forced into the outbound proxy with zero opt-out.
 
 For hosted agents running inside Linux pods, steering is manageable. A custom Kubernetes operator or Cilium-style eBPF CNI can force every outbound packet from an agent pod into the off-host egress proxy outside anything the container can disable.
 
-On a macOS developer laptop, steering is brutal. Without eBPF, transparent redirection pushes you into a `NETransparentProxyProvider` System Extension with its notarized app bundle and System Settings consent requirements, plus Apple's bespoke Endpoint Security entitlement if you also want kernel process attribution. You can half-steer from a CLI with `sandbox-exec` (Seatbelt) by killing all outbound sockets except `localhost:<egress-proxy-port>`, yet software still has to route itself to that port. With signed binaries and Hardened Runtime on modern macOS, you cannot interpose `connect()` or `getaddrinfo()` with `DYLD_INSERT_LIBRARIES`, leaving most host tools hard to steer.
+On a macOS developer laptop, steering is brutal. Without eBPF, transparent redirection pushes you into a `NETransparentProxyProvider` System Extension with its notarized app bundle and System Settings consent requirements, plus Apple's bespoke Endpoint Security entitlement if you also want kernel process attribution. You can half-steer from a CLI with Apple's Seatbelt sandbox (`sandbox-exec`) by killing all outbound sockets except `localhost:<egress-proxy-port>`, yet software still has to route itself to that port. With signed binaries and Hardened Runtime on modern macOS, you cannot interpose socket calls with `DYLD_INSERT_LIBRARIES`, leaving most host tools hard to steer.
 
-Windows lands in a similar spot locally. You can strip direct internet capability from an AppContainer and permit loopback to your local proxy port, yet transparent connection redirection (`FWPS_LAYER_ALE_CONNECT_REDIRECT`) still takes a kernel-mode WFP callout driver, and standard Win32 compilers, package managers, and CLIs ignore `HTTP_PROXY` variables just as often as macOS binaries do.
+Windows lands in a similar spot locally. You can strip direct internet capability from an AppContainer and permit loopback to your local proxy port, yet transparent connect redirection still takes a kernel-mode WFP callout driver, and standard Win32 compilers, package managers, and CLIs ignore proxy environment variables just as often as macOS binaries do.
 
 ## Why process-tree tracing is hard
 
@@ -124,32 +124,32 @@ Enforcing steering across an agent and every tool it launches assumes you can tr
 
 On macOS, a running process has dozens of native ways to spawn children or trigger work outside its own PID hierarchy:
 
-- **`launchd` (`launchctl`, LaunchAgents, `SMAppService`):** Registering or kicking a job launches it under `launchd` (PID 1), detached from the agent's tree.
-- **LaunchServices (`open`, `NSWorkspace`):** Opening an application or URL hands launch execution to LaunchServices under `launchd`, outside the caller's process tree.
-- **XPC and Mach bootstrap services:** Sending an IPC message wakes helper daemons inside separate `launchd`-managed trees.
-- **iOS Simulator (`CoreSimulator`, `xcrun simctl`, `launchd_sim`):** Simulator runtimes and spawned test processes execute under `CoreSimulator` and `launchd_sim`, never as children of the agent.
-- **AppleEvents, `osascript`, Shortcuts, and Automator:** Driving already-running GUI apps like Terminal, Safari, or Finder executes actions inside long-lived processes owned by `launchd`.
-- **Daemonization (`setsid` and double-fork), `cron`/`at`, and local IPC servers:** Writing to a domain socket for Docker Desktop, an editor daemon, or a local build server moves execution out of the traced tree immediately.
+- **launchd (launchctl, LaunchAgents, SMAppService):** Registering or kicking a job launches it under PID 1, detached from the agent's tree.
+- **LaunchServices (open and NSWorkspace):** Opening an application or URL hands launch execution to LaunchServices under launchd, outside the caller's process tree.
+- **XPC and Mach bootstrap services:** Sending an IPC message wakes helper daemons inside separate launchd-managed trees.
+- **iOS Simulator (CoreSimulator and simctl):** Simulator runtimes and spawned test processes execute under the Simulator service tree, never as children of the agent.
+- **AppleEvents, osascript, Shortcuts, and Automator:** Driving already-running GUI apps like Terminal, Safari, or Finder executes actions inside long-lived processes owned by launchd.
+- **Daemonization (setsid and double-fork), cron/at, and local IPC servers:** Writing to a domain socket for Docker Desktop, an editor daemon, or a local build server moves execution out of the traced tree immediately.
 
 ### Linux
 
-POSIX `fork` and `exec` tree tracking is brittle on Linux too:
+POSIX fork and exec tree tracking is brittle on Linux too:
 
-- **Double-forking and subreapers:** Calling `setsid` and double-forking reparents children to PID 1 or the nearest subreaper, severing naive parent-PID chains, while fast short-lived helpers expose PID-reuse races.
-- **`systemd --user` and D-Bus activation:** Sending a D-Bus message or starting a transient unit spawns worker services directly under `systemd`, outside the caller's tree.
-- **`cron`/`at` and local Unix sockets:** Scheduling delayed jobs or handing work over a socket to Docker, Podman, or an editor daemon crosses into another process hierarchy.
+- **Double-forking and subreapers:** Detaching sessions and double-forking reparents children to PID 1 or the nearest subreaper, severing naive parent-PID chains, while fast short-lived helpers expose PID-reuse races.
+- **systemd user units and D-Bus activation:** Sending a D-Bus message or starting a transient unit spawns worker services directly under systemd, outside the caller's tree.
+- **cron, at, and local Unix sockets:** Scheduling delayed jobs or handing work over a socket to Docker, Podman, or an editor daemon crosses into another process hierarchy.
 
-Putting every sandboxed child inside a **cgroups v2** slice (`cgroup.procs`) solves double-fork reparenting reliably on Linux because child processes stay pinned to the cgroup even when reparented to PID 1. Even with cgroups, crossing a D-Bus call or Unix socket into an already-running daemon still executes in that daemon's own cgroup.
+Putting every sandboxed child inside a **cgroups v2** slice solves double-fork reparenting reliably on Linux because child processes stay pinned to the cgroup even when reparented to PID 1. Even with cgroups, crossing a D-Bus call or Unix socket into an already-running daemon still executes in that daemon's own cgroup.
 
 ### Windows
 
-Windows **Job Objects** handle direct `CreateProcess` descendants much better than POSIX PID tracking when you forbid `BREAKAWAY_OK` flags, keeping double-fork equivalents trapped inside the same job. Even there, **COM and DCOM activation**, **WinRT app brokers**, **Windows Services**, and **Task Scheduler** let a process ask out-of-tree system hosts to run code and make network requests under the broker's own token and firewall rules.
+Windows **Job Objects** handle direct child processes much better than POSIX PID tracking when you forbid breakaway flags, keeping double-fork equivalents trapped inside the same job. Even there, **COM and DCOM activation**, **WinRT app brokers**, **Windows Services**, and **Task Scheduler** let a process ask out-of-tree system hosts to run code and make network requests under the broker's own token and firewall rules.
 
 ## Case study: nono.sh
 
 Against those OS constraints, [nono.sh](https://nono.sh/) is the best open-source agent sandbox I have seen so far, and its [network filtering architecture](https://nono.sh/network-filtering) checks almost all of the boxes. Built as a single unprivileged Rust binary, it applies **Seatbelt** on macOS and **Landlock** on Linux with fail-closed defaults so sensitive directories like SSH and cloud credentials stay blocked from the start.
 
-Inside `nono-proxy`, it binds a local proxy port with a per-session token, locks the child sandbox to that localhost port, enforces domain allowlists and built-in profiles, hard-blocks cloud metadata IPs and DNS rebinding, and does **L7 endpoint filtering** (per-service HTTP method and wildcard path rules, like allowing `GET` on repository issues or scoped `POST` comments) alongside **credential injection** that keeps real API keys out of the child environment.
+Inside its local proxy (`nono-proxy`), it binds a localhost port with a per-session token, locks the child sandbox to that port, enforces domain allowlists and built-in profiles, hard-blocks cloud metadata IPs and DNS rebinding, and does **L7 endpoint filtering** (per-service HTTP method and wildcard path rules, like allowing GET on repository issues or scoped POST comments) alongside **credential injection** that keeps real API keys out of the child environment.
 
 Two big gaps keep it from full encapsulation:
 
@@ -160,27 +160,27 @@ Even with those gaps, it is close and trending in the right direction.
 
 ## Case study: gVisor
 
-In hosted Linux environments, [gVisor](https://gvisor.dev/) actually solves both the steering and process-tree headaches by swapping out how syscalls reach the kernel. Instead of letting the container talk directly to host Linux, gVisor runs a memory-safe Go application kernel (**Sentry**) alongside a userspace TCP/IP stack (**Netstack**), using **Systrap** (`SECCOMP_RET_TRAP`) and **DirectFS** to mediate file and socket calls.
+In hosted Linux environments, [gVisor](https://gvisor.dev/) actually solves both the steering and process-tree headaches by swapping out how syscalls reach the kernel. Instead of letting the container talk directly to host Linux, gVisor runs a memory-safe Go application kernel (**Sentry**) alongside a userspace TCP/IP stack (**Netstack**), using **Systrap** and **DirectFS** to mediate file and socket calls.
 
-Every child spawned inside a gVisor container shares that isolated syscall and network boundary. Double-forks cannot reach host `systemd`, D-Bus, or host sockets, and no binary can opt out of `HTTP_PROXY` because every packet flows through `Netstack` and the container's virtual interface.
+Every child spawned inside a gVisor container shares that isolated syscall and network boundary. Double-forks cannot reach host systemd, D-Bus, or host sockets, and no binary can opt out of HTTP_PROXY because every packet flows through Netstack and the container's virtual interface.
 
 You pay for that boundary in three places:
 
-- **Syscall and build performance overhead.** Pure CPU loops run near native speed, yet coding agents hammer `stat`, `open`, `read`, `fork`, and `exec` during git operations, package installs, and compiler runs. Modern Systrap and DirectFS cut latency sharply compared to older `ptrace` and Gofer IPC setups, though syscall-heavy builds and dense small-packet traffic still carry a noticeable performance tax.
+- **Syscall and build performance overhead.** Pure CPU loops run near native speed, yet coding agents hammer stat, open, read, fork, and exec during git operations, package installs, and compiler runs. Modern Systrap and DirectFS cut latency sharply compared to older ptrace and Gofer IPC setups, though syscall-heavy builds and dense small-packet traffic still carry a noticeable performance tax.
 - **Linux only.** It fits hosted Linux pods and CI runners, not macOS or Windows workstations unless you put the agent inside a Linux VM first.
-- **L3/L4 isolation only.** `Netstack` gives you mandatory packet steering and isolation, not L7 verb or path approval prompts, credential swapping, or payload DLP and prompt-injection scanning. You still need an L7 egress proxy outside the container.
+- **L3/L4 isolation only.** Netstack gives you mandatory packet steering and isolation, not L7 verb or path approval prompts, credential swapping, or payload DLP and prompt-injection scanning. You still need an L7 egress proxy outside the container.
 
 ## What about microVMs?
 
-If gVisor trades syscall speed for stronger Linux containment, microVMs solve the **disk and process-tree** half with hardware virtualization: dedicated memory, a disposable rootfs, and zero shared host IPC. Every guest socket goes out through a virtual NIC or `vsock`, which makes external steering straightforward.
+If gVisor trades syscall speed for stronger Linux containment, microVMs solve the **disk and process-tree** half with hardware virtualization: dedicated memory, a disposable rootfs, and zero shared host IPC. Every guest socket goes out through a virtual NIC or vsock, which makes external steering straightforward.
 
 Even inside a microVM, you still need the exact same network stack. Whatever repository code, `.env` secrets, or API tokens you pass into the guest can still leak out unless L4/L7 inspection, credential swapping, and behavioral checks enforce the boundary outside the VM.
 
 How well microVMs work depends heavily on the host OS:
 
-- **Linux (`KVM` + Firecracker or `libkrun`):** This is the gold standard today. Firecracker boots minimal Linux guests over KVM in roughly 125 ms with under 5 MiB of VMM memory overhead and sub-second snapshot restores.
-- **macOS (`Hypervisor.framework`, `Virtualization.framework`, `libkrun`):** Apple Silicon runs Linux microVMs well through `Virtualization.framework` and `Hypervisor.framework`, and `libkrun` abstracts Linux KVM and macOS `Hypervisor.framework` behind one library API. Still, macOS has no native KVM interface (so Firecracker does not run there), and virtualizing macOS itself for Xcode or iOS workflows falls back to heavyweight full macOS guests (large disk images, slower boot/snapshots, and Apple's two-VM macOS guest cap).
-- **Windows (`Hyper-V` and `WSL2`):** Microsoft's Hyper-V hypervisor and the WSL2 utility VM give hardware-backed Linux isolation with dynamic memory balancing, yet driving ephemeral per-agent microVMs on Hyper-V is heavier and more rigid than KVM on Linux, and Windows-native builds still need a full Windows guest.
+- **Linux (KVM + Firecracker or libkrun):** This is the gold standard today. Firecracker boots minimal Linux guests over KVM in roughly 125 ms with under 5 MiB of VMM memory overhead and sub-second snapshot restores.
+- **macOS (Hypervisor.framework, Virtualization.framework, libkrun):** Apple Silicon runs Linux microVMs well through Apple's virtualization frameworks, and libkrun abstracts Linux KVM and macOS Hypervisor behind one library API. Still, macOS has no native KVM interface (so Firecracker does not run there), and virtualizing macOS itself for Xcode or iOS workflows falls back to heavyweight full macOS guests (large disk images, slower boot and snapshots, and Apple's two-VM macOS guest cap).
+- **Windows (Hyper-V and WSL2):** Microsoft's Hyper-V hypervisor and the WSL2 utility VM give hardware-backed Linux isolation with dynamic memory balancing, yet driving ephemeral per-agent microVMs on Hyper-V is heavier and more rigid than KVM on Linux, and Windows-native builds still need a full Windows guest.
 
 MicroVMs will keep getting lighter, and first-class KVM-grade microVM support on macOS would be huge for local developer tooling. Even then, hardware isolation solves disk and kernel containment; you still need the egress proxy wrapping the virtual NIC.
 
@@ -188,7 +188,7 @@ MicroVMs will keep getting lighter, and first-class KVM-grade microVM support on
 
 Whether you isolate an agent inside a microVM, gVisor, or a Linux pod enforced by **Cilium**, the practical architecture today puts enforcement and MITM **off-host**, outside the runtime boundary. Think **Cilium** enforcing policy outside a pod in a Kubernetes cluster.
 
-Even Cilium hits a wall on agent workflows. Cilium's eBPF datapath is L4-only, so it cannot express rules like "let this agent, or anything in its process tree, read freely from `github.com`, while pausing for human approval if it sends a `PUT`, `PATCH`, or `DELETE`." Cilium's L7 path delegates HTTP parsing to **Envoy**.
+Even Cilium hits a wall on agent workflows. Cilium's eBPF datapath is L4-only, so it cannot express rules like "let this agent, or anything in its process tree, read freely from github.com, while pausing for human approval if it sends a PUT, PATCH, or DELETE." Cilium's L7 path delegates HTTP parsing to **Envoy**.
 
 That exposes a major gap in the proxy market: there is not a single dominant, memory-safe multi-protocol egress proxy built for this layer. Envoy, Nginx, and HAProxy (the workhorses people actually deploy for deep L7 proxying) are memory-unsafe C and C++ codebases sitting right on an untrusted parsing boundary. Agents are going to spend the next few years poking holes in memory-unsafe parsers until memory-safe multi-protocol proxies replace them.
 
@@ -237,4 +237,4 @@ On Windows, all the building blocks already sit inside the same kernel: AppConta
 5. **Keep filesystem sandboxing underneath** as defense in depth for disk integrity, without betting secret protection on blocking every read.
 </Steps>
 
-No network to `evil.com` changes the economics of attacking an agent completely. Keep locking down the filesystem so an agent cannot trash your machine, and put the real enforcement wall where the stolen data tries to leave.
+No network to evil.com changes the economics of attacking an agent completely. Keep locking down the filesystem so an agent cannot trash your machine, and put the real enforcement wall where the stolen data tries to leave.

@@ -50,13 +50,13 @@ There is a real classic Mac renaissance happening around Retro68 right now: libr
 Newer coding models helped, yet the real multiplier was giving the agent the same tight test-and-inspect loop it expects on a modern web app:
 
 1. **Host unit tests under ASan and UBSan.** These verify world bounds, isometric tile picking, texture shearing bijections, flood-fill lighting, coastline geometry, and simulated walkability through every village doorway.
-2. **Direct emulator IPC.** Because SheepShaver captures keyboard focus poorly, the running Mac app polls a shared host command file for `walk`, `jump`, `select`, and `save` verbs, writes receipts back, and logs exact 1/60s tick counts from the guest OS.
+2. **Direct emulator IPC.** Because SheepShaver captures keyboard focus poorly, the running Mac app polls a shared host command file for walk, jump, select, and save commands, writes receipts back, and logs exact 1/60s tick counts from the guest OS.
 
-Instead of guessing why a sprite vanished from reading C code, an agent could run `walk 1 0 30`, take a screenshot, and verify that two idle frames four seconds apart stayed byte-identical.
+Instead of guessing why a sprite vanished from reading C code, an agent could send `walk 1 0 30`, take a screenshot, and verify that two idle frames four seconds apart stayed byte-identical.
 
 ## The 8-second emulator hot-reload loop
 
-Tight verification alone is not enough when each iteration pays a full emulator boot. Waiting 60 seconds for System 7 to cold-boot after every C edit makes agent iteration painful, and launching a binary straight off SheepShaver's `Unix:` extfs host mount crashed the emulator consistently.
+Tight verification alone is not enough when each iteration pays a full emulator boot. Waiting 60 seconds for System 7 to cold-boot after every C edit makes agent iteration painful, and launching a binary straight off SheepShaver's Unix extfs host mount crashed the emulator consistently.
 
 <Compare leftTitle="Cold guest reboot (~60s)" rightTitle="Two-slot hot reload (~8s)" caption="Rebuilding and relaunching inside System 7 without corrupting the active executable">
   <div slot="left">
@@ -83,7 +83,7 @@ Tight verification alone is not enough when each iteration pays a full emulator 
   </div>
 </Compare>
 
-Alternating slots `A` and `B` avoids overwriting the running binary mid-copy while staging both forks onto local emulated storage. Adding a `MacCraft play` skip flag puts the new build straight into the village roughly eight seconds after compilation finishes.
+Alternating slots A and B avoids overwriting the running binary mid-copy while staging both forks onto local emulated storage. Adding a quick-launch play flag puts the new build straight into the village roughly eight seconds after compilation finishes.
 
 ## Zero-resampling 16×16 texture shearing
 
@@ -122,18 +122,18 @@ Left and right side faces stay 16 pixels wide and clip against an 8-row-tall par
 ## Two QuickDraw traps that broke everything early
 
 <Callout kind="warn" title="Two classic Mac bugs from real hardware and emulator logs">
-1. **The screen is 32-bit direct color (`pixelSize 32`, `rowBytes 4096`), not 8-bit indexed.** Writing single-byte palette indices into a 32-bit `PixMap` lands strictly in the blue channel of every fourth pixel, turning every sprite into a tiny blue-black streak. The blitter now branches on pixel depth and emits full `0x00RRGGBB` words for 32-bit targets.
-2. **Window global origin is `-portBits.bounds`.** A window's `portRect` starts at `(0, 0)`, and `LocalToGlobal` is a no-op on window ports, so framebuffer writes must negate `portBits.bounds.left` and `portBits.bounds.top` or every block shifts off the window.
+1. **The screen is 32-bit direct color (4,096-byte row stride), not 8-bit indexed.** Writing single-byte palette indices into a 32-bit PixMap lands strictly in the blue channel of every fourth pixel, turning every sprite into a tiny blue-black streak. The blitter now branches on pixel depth and emits full `0x00RRGGBB` words for 32-bit targets.
+2. **Window global origin is `-portBits.bounds`.** A window's local coordinates start at (0, 0), and LocalToGlobal is a no-op on window ports, so framebuffer writes must negate the bounds top-left coordinates or every block shifts off the window.
 </Callout>
 
-Offscreen `CopyBits` / `CopyMask` repeatedly lost color tables in testing, and `PaintRect` refused to land reliably over the playfield. Writing pixels directly through one framebuffer path fixed all of it, including custom perforated water (skipping 1 pixel in 4 to reveal the lakebed without alpha blending or a 50% checkerboard) and 3-step contact darkening where walls touch the ground.
+Offscreen CopyBits and CopyMask calls repeatedly lost color tables in testing, and PaintRect refused to land reliably over the playfield. Writing pixels directly through one framebuffer path fixed all of it, including custom perforated water (skipping 1 pixel in 4 to reveal the lakebed without alpha blending or a 50% checkerboard) and 3-step contact darkening where walls touch the ground.
 
 ## Cutting full repaints and hitting 1-tick camera pans
 
 Hoisting the depth branch out of the inner pixel loop and walking columns across visible faces cut a full world repaint from **66.8 ticks** down to **25.3 ticks** (about 0.42s on the emulated 68k). Walking still hitched until we caught two invalidation bugs:
 
-- **The idle loop marked the whole display dirty every tick** whenever `onGround` was false, which forced 60 FPS full repaints whenever a spawn point touched geometry.
-- **Panning redrew every visible block from scratch** instead of scrolling existing pixels. Switching to `Sprite_ScrollRect` shifts the framebuffer on pan and repaints only the thin uncovered edge strip (~1 tick).
+- **The idle loop marked the whole display dirty every tick** whenever the player was airborne, which forced 60 FPS full repaints whenever a spawn point touched geometry.
+- **Panning redrew every visible block from scratch** instead of scrolling existing pixels. Switching to QuickDraw's ScrollRect helper shifts the framebuffer on pan and repaints only the thin uncovered edge strip (~1 tick).
 
 <BarChart
   title="Measured 68k render time per frame (1/60s ticks, lower is better)"
@@ -154,9 +154,9 @@ Hoisting the depth branch out of the inner pixel loop and walking columns across
 
 ## Play MacCraft in your browser
 
-Boot it right here in an emulated 68k Quadra 650 running System 7.5.3 on [Infinite Mac](https://infinitemac.org/), with the `MacCraft` floppy mounted on the desktop. Once System 7 finishes booting, open the `MacCraft` floppy and double-click `MacCraft`.
+Boot it right here in an emulated 68k Quadra 650 running System 7.5.3 on [Infinite Mac](https://infinitemac.org/), with the MacCraft floppy mounted on the desktop. Once System 7 finishes booting, open the MacCraft floppy and double-click MacCraft.
 
-Controls: `WASD` or arrow keys to walk, `Space` to jump, click to place a block, `Shift` + click to mine, `1`-`9` or `T` to switch blocks, and `N` to toggle day, dusk, and night.
+Controls: WASD or arrow keys to walk, Space to jump, click to place a block, Shift + click to mine, 1–9 or T to switch blocks, and N to toggle day, dusk, and night.
 
 <Embed
   src="https://infinitemac.org/embed?disk=System%207.5.3&machine=Quadra%20650&disk_url=https%3A%2F%2Fraw.githubusercontent.com%2Fyocontra%2Fyocontra.github.io%2Fmaster%2Fpublic%2Fblog%2Fmaccraft-68k-macintosh%2FMacCraft.dsk&infinite_hd=false&saved_hd=false&auto_pause=true&settings=%7B%22speed%22%3A-1%7D"
@@ -174,11 +174,11 @@ Controls: `WASD` or arrow keys to walk, `Space` to jump, click to place a block,
 
 ### Download for real hardware or local emulators
 
-Grab the built `v1.7.3` artifacts from the [GitHub Release](https://github.com/yocontra/maccraft/releases/tag/v1.7.3):
+Grab the built v1.7.3 artifacts from the [GitHub Release](https://github.com/yocontra/maccraft/releases/tag/v1.7.3):
 
-- [`MacCraft.dsk`](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft.dsk): 800 KB floppy disk image to write to a disk or drag into Basilisk II, SheepShaver, Mini vMac, or Infinite Mac.
-- [`MacCraft-v1.7.3-68k.sit`](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft-v1.7.3-68k.sit): StuffIt archive with the resource fork intact for real 68k Macs.
-- [`MacCraft.bin`](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft.bin): MacBinary application binary.
+- [MacCraft.dsk](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft.dsk): 800 KB floppy disk image to write to a disk or drag into Basilisk II, SheepShaver, Mini vMac, or Infinite Mac.
+- [MacCraft-v1.7.3-68k.sit](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft-v1.7.3-68k.sit): StuffIt archive with the resource fork intact for real 68k Macs.
+- [MacCraft.bin](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft.bin): MacBinary application binary.
 
 <Details summary="Retro68 Docker build commands">
 

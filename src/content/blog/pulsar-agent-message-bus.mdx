@@ -17,7 +17,7 @@ import Gallery from '~/components/blog/Gallery.astro'
 import Steps from '~/components/blog/Steps.astro'
 
 <Callout kind="tldr">
-Run `npx pulsar@latest setup` to put your coding agents on one crash-safe SQLite message bus and Tailscale mesh. Claude Code, Codex, OpenCode, pi, `omp`, and Antigravity can coordinate work without collisions while you approve commands from your phone. Repo: [yocontra/pulsar](https://github.com/yocontra/pulsar).
+Run `npx pulsar@latest setup` to put your coding agents on one crash-safe SQLite message bus and Tailscale mesh. Claude Code, Codex, OpenCode, pi, omp, and Antigravity can coordinate work without collisions while you approve commands from your phone. Repo: [yocontra/pulsar](https://github.com/yocontra/pulsar).
 </Callout>
 
 Run three coding agents at once and **you** become the message bus.
@@ -40,10 +40,10 @@ If you only ever open Claude Code, it already ships built-in agent-to-agent tool
 Because in practice, built-in harness messaging falls apart as soon as real work gets messy:
 
 - **Messages survive crashes and reboots.** Built-in Claude Code messaging keeps transient state inside active processes or JSON mailboxes and drops in-flight messages if a Claude session crashes, closes, or the machine reboots. Pulsar stores every message, delivery receipt, pinned spec, and outbox retry in disk-backed SQLite behind a persistent OS service, so messages finish delivering once the session or computer comes back up.
-- **Inspect real work instead of lossy summaries.** Native `SendMessage` passes short plain-text strings between isolated context windows. With Pulsar, any agent can inspect a peer's full transcript and git diff cleanly, which makes mid-task handoffs and integration checks clean without re-explaining context.
+- **Inspect real work instead of lossy summaries.** Native SendMessage passes short plain-text strings between isolated context windows. With Pulsar, any agent can inspect a peer's full transcript and git diff cleanly, which makes mid-task handoffs and integration checks clean without re-explaining context.
 - **Stable identities and atomic work queues.** Folder-derived team names and experimental teardown leave orphaned windows and duplicate claims. Pulsar lets agents set explicit names, pin shared API contracts in Swarm Rooms, and claim tasks atomically from a SQLite DAG so two sessions never grab the same file slice.
-- **Cross-machine without `claude.ai` lock-in.** Native remote messaging relies on `claude.ai` Remote Control sessions and breaks on API-key, Bedrock, or Vertex setups. Pulsar links laptops and Linux workstations directly over Tailscale regardless of how you authenticate models.
-- **Zero-token waiting and one phone inbox.** Calling `wait` puts a waiting Claude session to sleep at zero tokens until a peer finishes or replies, and every permission prompt lands in one **Needs You** queue you can sign with Face ID.
+- **Cross-machine without claude.ai lock-in.** Native remote messaging relies on claude.ai Remote Control sessions and breaks on API-key, Bedrock, or Vertex setups. Pulsar links laptops and Linux workstations directly over Tailscale regardless of how you authenticate models.
+- **Zero-token waiting and one phone inbox.** Waiting on a peer puts a Claude session to sleep at zero tokens until that peer finishes or replies, and every permission prompt lands in one **Needs You** queue you can sign with Face ID.
 - **Zero lock-in when you add another tool.** The day you want Codex to review a Claude diff or DeepSeek workers to chew through bulk edits, they join the exact same bus with zero migration.
 
 <Compare leftTitle="Claude built-in agent comms" rightTitle="Pulsar (even Claude-only)" caption="Reliability and workflow gains even inside a single-harness Claude Code setup">
@@ -86,7 +86,7 @@ Keeping the inbox in local SQLite gives agents properties that bolted-on chat br
 
 - **One atomic claim boundary:** When five workers race to pick up work from a task lane, SQLite's write lock guarantees two agents never claim the same task.
 - **Full crash, sleep, and reboot durability:** Closing your laptop lid or rebooting mid-build never loses pending messages or task state. Everything stays committed on disk, and queued remote messages retry once peers wake back up.
-- **Event-driven turns at zero token cost:** Instead of burning tool calls sleeping in a bash loop to check if a peer finished, an agent calls `wait` and blocks inside its MCP call until SQLite records a reply or completion event.
+- **Event-driven turns at zero token cost:** Instead of burning tool calls sleeping in a bash loop to check if a peer finished, an agent sleeps inside a wait call until SQLite records a reply or completion event.
 
 <Figure
   src="/blog/pulsar-agent-message-bus/agent-messaging-flow.svg"
@@ -119,21 +119,21 @@ Running `pulsar mesh on` links machines over **direct Tailscale HTTPS** with Mag
 
 ## Benchmark: 5 DeepSeek agents with Pulsar vs without Pulsar
 
-Those primitives look clean on paper, so I tested what actually changes when five cheap models build multi-module code together: **five `deepseek-v4.1-flash` agents** (`omp` harness) head-to-head across three TypeScript benchmarks: a double-entry accounting ledger (`mini-ledger`), an async DAG workflow scheduler (`task-dag`), and a vector-clock CRDT store (`kv-sync`).
+Those primitives look clean on paper, so I tested what actually changes when five cheap models build multi-module code together: **five deepseek-v4.1-flash agents** (in the omp harness) head-to-head across three TypeScript benchmarks: a double-entry accounting ledger (mini-ledger), an async DAG workflow scheduler (task-dag), and a vector-clock CRDT store (kv-sync).
 
-- **`no-pulsar-5` (uncoordinated baseline):** Four DeepSeek agents raced in parallel worktrees directly from the spec (one on shared types, three on separate modules) with no message bus, followed by a fifth `integrator` agent reconciling merged branches blindly from disk.
-- **`pulsar-5` (Pulsar swarm):** A DeepSeek `coordinator` registered on Pulsar, locked the shared types module first, pinned the exported API contract in a Swarm Room, and created a SQLite task lane. Three workers claimed tasks atomically against that pinned contract, branches merged onto `main`, and a fifth `integrator` wired the public barrel exports.
+- **Without Pulsar (uncoordinated baseline):** Four DeepSeek agents raced in parallel worktrees directly from the spec (one on shared types, three on separate modules) with no message bus, followed by a fifth integrator agent reconciling merged branches blindly from disk.
+- **With Pulsar (Pulsar swarm):** A DeepSeek coordinator registered on Pulsar, locked the shared types module first, pinned the exported API contract in a Swarm Room, and created a SQLite task lane. Three workers claimed tasks atomically against that pinned contract, branches merged onto main, and a fifth integrator wired the public barrel exports.
 
-| Task | Mode | Wall Time | Tests Passed | Git Merge Conflicts | Output Tokens | API Cost |
-| --- | --- | --- | --- | --- | --- | --- |
-| `mini-ledger` | `no-pulsar-5` | 364.3s | 11 / 11 (`tsc` OK) | 2 | 61,082 | $0.0602 |
-| `mini-ledger` | `pulsar-5` | 396.0s | 11 / 11 (`tsc` OK) | **0** | **28,649** | **$0.0450** |
-| `task-dag` | `no-pulsar-5` | 336.4s | 8 / 8 (`tsc` OK) | 3 | 64,558 | $0.0642 |
-| `task-dag` | `pulsar-5` | 442.4s | 8 / 8 (`tsc` OK) | **0** | **54,054** | **$0.0580** |
-| `kv-sync` | `no-pulsar-5` | 450.1s | 6 / 6 (`tsc` OK) | 3 | 62,652 | $0.0580 |
-| `kv-sync` | `pulsar-5` | 577.0s | 6 / 6 (`tsc` OK) | **0** | **32,300** | **$0.0495** |
+| Task | Mode | Wall Time | Tests Passed | Git Merge Conflicts | Output Tokens |
+| --- | --- | --- | --- | --- | --- |
+| mini-ledger | Without Pulsar | 364.3s | 11 / 11 (tsc OK) | 2 | 61,082 |
+| mini-ledger | With Pulsar | 396.0s | 11 / 11 (tsc OK) | **0** | **28,649** |
+| task-dag | Without Pulsar | 336.4s | 8 / 8 (tsc OK) | 3 | 64,558 |
+| task-dag | With Pulsar | 442.4s | 8 / 8 (tsc OK) | **0** | **54,054** |
+| kv-sync | Without Pulsar | 450.1s | 6 / 6 (tsc OK) | 3 | 62,652 |
+| kv-sync | With Pulsar | 577.0s | 6 / 6 (tsc OK) | **0** | **32,300** |
 
-Across all three tasks, total **output tokens dropped 38.9%** (`188,292` down to `115,003`), **total API cost dropped 16.4%** (`$0.1824` down to `$0.1525`), and **git merge conflicts dropped from 8 to 0**.
+Across all three tasks, total **output tokens dropped 38.9%** (188,292 down to 115,003), and **git merge conflicts dropped from 8 to 0**.
 
 <BarChart
   title="Output tokens burned across 5 DeepSeek agents per task (lower is less thrash)"
@@ -152,11 +152,11 @@ Across all three tasks, total **output tokens dropped 38.9%** (`188,292` down to
 
 Looking inside the tool traces explains where those savings came from:
 
-- **Blind guessing caused conflicts and 240s timeouts without Pulsar.** On `no-pulsar-5`, workers had to invent or stub shared types in isolation so their own branches would compile. Two workers hit the 240-second timeout cap on both `mini-ledger` and `kv-sync` while burning 17K–20K output tokens apiece, and every task hit 2 or 3 merge conflicts across shared type and module files. On `kv-sync`, the uncoordinated fifth `integrator` agent spent **208.3 seconds and 15,761 output tokens** reading four conflicting branches and rewriting broken glue code.
-- **Locking contracts eliminated every merge conflict.** Under `pulsar-5`, pinning the contract upfront meant all three workers on `task-dag` claimed separate tasks (`graph`, `metrics`, `scheduler`) atomically, read the pinned signatures from the room, and merged cleanly with zero conflicts. On `kv-sync`, the Pulsar `integrator` finished in **96.3 seconds and 3,339 output tokens**, less than a quarter of the output tokens its blind counterpart burned.
-- **SQLite task claims prevented duplicate work even when the coordinator over-reached.** On `mini-ledger`, DeepSeek's `coordinator` eagerly spun up internal sub-tasks and finished the three implementation modules itself before closing out the lane. When the three external workers woke up and called `claim`, the SQLite lane reported zero pending tasks, so they posted a short FYI in the room and exited cleanly in `17s–68s` instead of trampling already-written files.
-- **Agents inspected and waited on peers autonomously.** On `kv-sync`, when one worker found the remaining implementation slots already taken, it listed live agents, inspected sibling progress without interrupting anyone, sent a direct peer message to `worker-1`, slept on `wait` until `worker-1` went idle, and got a `"done"` reply receipt cleanly.
-- **The honest trade-off is startup serialization.** Serializing the Wave 0 contract lock before parallel workers branch added roughly 88 seconds on average wall time (`471.8s` vs `383.6s`). In exchange, zero branches conflicted at merge time and total spend dropped across every benchmark.
+- **Blind guessing caused conflicts and 240s timeouts without Pulsar.** On the Without Pulsar runs, workers had to invent or stub shared types in isolation so their own branches would compile. Two workers hit the 240-second timeout cap on both mini-ledger and kv-sync while burning 17K–20K output tokens apiece, and every task hit 2 or 3 merge conflicts across shared type and module files. On kv-sync, the uncoordinated fifth integrator spent **208.3 seconds and 15,761 output tokens** reading four conflicting branches and rewriting broken glue code.
+- **Locking contracts eliminated every merge conflict.** Under With Pulsar, pinning the contract upfront meant all three workers on task-dag claimed separate tasks (graph, metrics, scheduler) atomically, read the pinned signatures from the room, and merged cleanly with zero conflicts. On kv-sync, the Pulsar integrator finished in **96.3 seconds and 3,339 output tokens**, less than a quarter of the output tokens its blind counterpart burned.
+- **SQLite task claims prevented duplicate work even when the coordinator over-reached.** On mini-ledger, DeepSeek's coordinator eagerly spun up internal sub-tasks and finished the three implementation modules itself before closing out the lane. When the three external workers woke up and tried to claim work, the SQLite lane reported zero pending tasks, so they posted a short FYI in the room and exited cleanly in 17s–68s instead of trampling already-written files.
+- **Agents inspected and waited on peers autonomously.** On kv-sync, when one worker found the remaining implementation slots already taken, it listed live agents, inspected sibling progress without interrupting anyone, sent a direct peer message to worker-1, slept until worker-1 went idle, and got a "done" reply receipt cleanly.
+- **The honest trade-off in these traces is startup serialization.** Serializing the Wave 0 contract lock before parallel workers branch added roughly 88 seconds on average wall time (471.8s vs. 383.6s), while eliminating every merge conflict and cutting output tokens across every benchmark.
 
 ## Pocket approvals and quick setup
 
@@ -213,5 +213,5 @@ pi install npm:pulsar
 1. **Run `npx pulsar@latest setup`** on your primary dev machine and restart open sessions so they load the SQLite bus and hooks.
 2. **Enable the mesh** with `pulsar mesh on` on secondary machines, then scan `pulsar qr` from your phone.
 3. **Name active agents and pin contracts** in Swarm Rooms before parallel workers branch so merges stay conflict-free.
-4. **Let agents coordinate turns** via `send`, `respond`, `wait`, and `inspect_agent` across harnesses, reboots, and machines.
+4. **Let agents coordinate turns** over the message bus instead of polling across harnesses, reboots, and machines.
 </Steps>

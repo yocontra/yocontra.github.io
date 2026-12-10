@@ -18,6 +18,7 @@ Every post in `src/content/blog/` **must** read like a real engineer talking to 
    - **No AI vocabulary or templates:** no `delve`, `pivotal`, `landscape`, `game-changer`, `seamlessly`, `utilize`, `table stakes`, `unlock`, `simply`, `obviously`, `it's not just X, it's Y`, or `in this post, we will...`.
    - **No em-dashes (`—`) in prose.** Use periods, commas, parentheses, or colons instead.
    - **No project source file paths or line numbers in blog prose:** never cite internal repo files or line numbers (such as `src/foo.c`, `api/src/bar.ts`, or `line 42`) when writing about projects. Describe subsystems, behaviors, and ideas instead, and let the `repo` button link readers to the source.
+   - **Keep inline code sparse:** reserve inline backticks for runnable shell commands, flags, and exact syntax where raw characters matter (such as `` `0x00RRGGBB` `` or `` `POST /gists` ``). Write numbers, HTTP verbs, domain names, tool/symbol names, and UI labels in plain English so prose reads cleanly instead of looking like inline code dumps.
    - **Keep `description` within 150 characters** so auto-generated `/blog/og/<slug>.png` cards fit cleanly without truncation.
    - **Prefer concrete facts over hype:** exact commands, frame timings, byte sizes, live demo links, and honest trade-offs.
 
