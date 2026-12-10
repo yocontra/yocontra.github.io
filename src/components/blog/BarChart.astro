@@ -17,6 +17,9 @@ interface Props {
 
 const { title, items, max, unit = '', caption, width = 'wide' } = Astro.props
 const peak = max ?? Math.max(...items.map((item) => item.value), 1)
+const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const suffix =
+  unit && !/^\s/u.test(unit) && unit.length > 1 && /^[a-zA-Z]/u.test(unit) ? ` ${unit}` : unit
 ---
 
 <figure class="blog-breakout barchart-figure" data-width={width}>
@@ -25,7 +28,7 @@ const peak = max ?? Math.max(...items.map((item) => item.value), 1)
     <ul class="barchart-list">
       {items.map((item) => {
         const pct = Math.max(0, Math.min(100, (item.value / peak) * 100))
-        const text = item.display ?? `${item.value}${unit}`
+        const text = item.display ?? `${fmt.format(item.value)}${suffix}`
         return (
           <li class:list={['barchart-row', { highlight: item.highlight }]}>
             <div class="barchart-head">
