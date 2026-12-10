@@ -116,18 +116,34 @@ On a macOS developer laptop, steering is brutal. Without eBPF, transparent redir
 
 Windows lands in a similar spot locally. You can strip direct internet capability from an AppContainer and permit loopback to your local proxy port, yet transparent connection redirection (`FWPS_LAYER_ALE_CONNECT_REDIRECT`) still takes a kernel-mode WFP callout driver, and standard Win32 compilers, package managers, and CLIs ignore `HTTP_PROXY` variables just as often as macOS binaries do.
 
-## Why process-tree tracing breaks on macOS
+## Why process-tree tracing is hard
 
-Enforcing steering across an agent and every tool it spawns also assumes you can track parent-child PID trees over `fork` and `exec`. That is brittle on Linux and broken on macOS, where a process has dozens of native ways to spawn children or trigger work outside its own PID tree:
+Enforcing steering across an agent and every tool it launches assumes you can trace parent-child PID trees reliably. That assumption breaks down across every desktop OS:
+
+### macOS
+
+On macOS, a running process has dozens of native ways to spawn children or trigger work outside its own PID hierarchy:
 
 - **`launchd` (`launchctl`, LaunchAgents, `SMAppService`):** Registering or kicking a job launches it under `launchd` (PID 1), detached from the agent's tree.
-- **LaunchServices (`open`, `NSWorkspace`):** Opening an application or URL hands launch execution to LaunchServices under `launchd`, outside the caller's process hierarchy.
-- **XPC and Mach bootstrap services:** Sending an IPC message wakes helper daemons in separate `launchd`-managed trees.
+- **LaunchServices (`open`, `NSWorkspace`):** Opening an application or URL hands launch execution to LaunchServices under `launchd`, outside the caller's process tree.
+- **XPC and Mach bootstrap services:** Sending an IPC message wakes helper daemons inside separate `launchd`-managed trees.
 - **iOS Simulator (`CoreSimulator`, `xcrun simctl`, `launchd_sim`):** Simulator runtimes and spawned test processes execute under `CoreSimulator` and `launchd_sim`, never as children of the agent.
 - **AppleEvents, `osascript`, Shortcuts, and Automator:** Driving already-running GUI apps like Terminal, Safari, or Finder executes actions inside long-lived processes owned by `launchd`.
-- **Daemonization (`setsid` and double-fork), `cron`/`at`, and local IPC servers:** Writing to a domain socket for Docker Desktop, an editor daemon, or a local build server moves execution out of the traced PID tree immediately.
+- **Daemonization (`setsid` and double-fork), `cron`/`at`, and local IPC servers:** Writing to a domain socket for Docker Desktop, an editor daemon, or a local build server moves execution out of the traced tree immediately.
 
-Windows **Job Objects** handle direct `CreateProcess` descendants much better than POSIX PID tracking when you forbid `BREAKAWAY_OK` flags. Even there, COM and DCOM activation, WinRT app brokers, Windows Services, and Task Scheduler still let a process trigger out-of-tree execution with the broker's own network access.
+### Linux
+
+POSIX `fork` and `exec` tree tracking is brittle on Linux too:
+
+- **Double-forking and subreapers:** Calling `setsid` and double-forking reparents children to PID 1 or the nearest subreaper, severing naive parent-PID chains, while fast short-lived helpers expose PID-reuse races.
+- **`systemd --user` and D-Bus activation:** Sending a D-Bus message or starting a transient unit spawns worker services directly under `systemd`, outside the caller's tree.
+- **`cron`/`at` and local Unix sockets:** Scheduling delayed jobs or handing work over a socket to Docker, Podman, or an editor daemon crosses into another process hierarchy.
+
+Putting every sandboxed child inside a **cgroups v2** slice (`cgroup.procs`) solves double-fork reparenting reliably on Linux because child processes stay pinned to the cgroup even when reparented to PID 1. Even with cgroups, crossing a D-Bus call or Unix socket into an already-running daemon still executes in that daemon's own cgroup.
+
+### Windows
+
+Windows **Job Objects** handle direct `CreateProcess` descendants much better than POSIX PID tracking when you forbid `BREAKAWAY_OK` flags, keeping double-fork equivalents trapped inside the same job. Even there, **COM and DCOM activation**, **WinRT app brokers**, **Windows Services**, and **Task Scheduler** let a process ask out-of-tree system hosts to run code and make network requests under the broker's own token and firewall rules.
 
 ## Case study: nono.sh
 
@@ -142,9 +158,35 @@ Two big gaps keep it from full encapsulation:
 
 Even with those gaps, it is close and trending in the right direction.
 
+## Case study: gVisor
+
+In hosted Linux environments, [gVisor](https://gvisor.dev/) actually solves both the steering and process-tree headaches by swapping out how syscalls reach the kernel. Instead of letting the container talk directly to host Linux, gVisor runs a memory-safe Go application kernel (**Sentry**) alongside a userspace TCP/IP stack (**Netstack**), using **Systrap** (`SECCOMP_RET_TRAP`) and **DirectFS** to mediate file and socket calls.
+
+Every child spawned inside a gVisor container shares that isolated syscall and network boundary. Double-forks cannot reach host `systemd`, D-Bus, or host sockets, and no binary can opt out of `HTTP_PROXY` because every packet flows through `Netstack` and the container's virtual interface.
+
+You pay for that boundary in three places:
+
+- **Syscall and build performance overhead.** Pure CPU loops run near native speed, yet coding agents hammer `stat`, `open`, `read`, `fork`, and `exec` during git operations, package installs, and compiler runs. Modern Systrap and DirectFS cut latency sharply compared to older `ptrace` and Gofer IPC setups, though syscall-heavy builds and dense small-packet traffic still carry a noticeable performance tax.
+- **Linux only.** It fits hosted Linux pods and CI runners, not macOS or Windows workstations unless you put the agent inside a Linux VM first.
+- **L3/L4 isolation only.** `Netstack` gives you mandatory packet steering and isolation, not L7 verb or path approval prompts, credential swapping, or payload DLP and prompt-injection scanning. You still need an L7 egress proxy outside the container.
+
+## What about microVMs?
+
+If gVisor trades syscall speed for stronger Linux containment, microVMs solve the **disk and process-tree** half with hardware virtualization: dedicated memory, a disposable rootfs, and zero shared host IPC. Every guest socket goes out through a virtual NIC or `vsock`, which makes external steering straightforward.
+
+Even inside a microVM, you still need the exact same network stack. Whatever repository code, `.env` secrets, or API tokens you pass into the guest can still leak out unless L4/L7 inspection, credential swapping, and behavioral checks enforce the boundary outside the VM.
+
+How well microVMs work depends heavily on the host OS:
+
+- **Linux (`KVM` + Firecracker or `libkrun`):** This is the gold standard today. Firecracker boots minimal Linux guests over KVM in roughly 125 ms with under 5 MiB of VMM memory overhead and sub-second snapshot restores.
+- **macOS (`Hypervisor.framework`, `Virtualization.framework`, `libkrun`):** Apple Silicon runs Linux microVMs well through `Virtualization.framework` and `Hypervisor.framework`, and `libkrun` abstracts Linux KVM and macOS `Hypervisor.framework` behind one library API. Still, macOS has no native KVM interface (so Firecracker does not run there), and virtualizing macOS itself for Xcode or iOS workflows falls back to heavyweight full macOS guests (large disk images, slower boot/snapshots, and Apple's two-VM macOS guest cap).
+- **Windows (`Hyper-V` and `WSL2`):** Microsoft's Hyper-V hypervisor and the WSL2 utility VM give hardware-backed Linux isolation with dynamic memory balancing, yet driving ephemeral per-agent microVMs on Hyper-V is heavier and more rigid than KVM on Linux, and Windows-native builds still need a full Windows guest.
+
+MicroVMs will keep getting lighter, and first-class KVM-grade microVM support on macOS would be huge for local developer tooling. Even then, hardware isolation solves disk and kernel containment; you still need the egress proxy wrapping the virtual NIC.
+
 ## Off-host MITM, Cilium, and the memory-safe proxy gap
 
-When local OS primitives block clean host-side steering and deep inspection, the practical fallback is **off-host enforcement and MITM**, outside the container or machine boundary. Think **Cilium** enforcing policy outside a pod in a Kubernetes cluster.
+Whether you isolate an agent inside a microVM, gVisor, or a Linux pod enforced by **Cilium**, the practical architecture today puts enforcement and MITM **off-host**, outside the runtime boundary. Think **Cilium** enforcing policy outside a pod in a Kubernetes cluster.
 
 Even Cilium hits a wall on agent workflows. Cilium's eBPF datapath is L4-only, so it cannot express rules like "let this agent, or anything in its process tree, read freely from `github.com`, while pausing for human approval if it sends a `PUT`, `PATCH`, or `DELETE`." Cilium's L7 path delegates HTTP parsing to **Envoy**.
 

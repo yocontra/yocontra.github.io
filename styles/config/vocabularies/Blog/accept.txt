@@ -239,3 +239,15 @@ Automator
 Daemonization
 upcalls
 Pingora
+subreaper
+subreapers
+reparents
+reparenting
+reparented
+gVisor
+Netstack
+Systrap
+microVM
+microVMs
+rootfs
+virtualizing
