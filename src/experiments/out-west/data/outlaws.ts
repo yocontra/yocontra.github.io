@@ -4,7 +4,7 @@
  * grades. Times are in ms unless noted. `day` is the time-of-day scalar used by the lighting
  * presets: 0 = high noon, 0.5 = sunset, 1 = midnight.
  */
-import { LEATHER, type Look, type Outlaw } from './outlaw-types.ts'
+import type { Outlaw } from './outlaw-types.ts'
 import { ROSTER_EARLY } from './roster-early.ts'
 import { ROSTER_LATE } from './roster-late.ts'
 
@@ -60,16 +60,6 @@ export const OUTLAWS: readonly Outlaw[] = ORDER.map((name) => {
   }
   return o
 })
-
-export const LEATHER_COLOR = LEATHER
-
-/** The rifleman on the saloon's porch roof (underboss). */
-export const RIFLEMAN_LOOK: Look = {
-  base: 'casual',
-  tint: { Shirt: 0x3a_32_26, Sleeves: 0x2a_20_18, Pants: 0x2a_20_18, Hair: 0x1a_10_08 },
-  scale: 1.0,
-  mask: true,
-}
 
 /** Underboss: the rifleman on the roof. */
 export const RIFLEMAN = { draw: 300, jitter: 20, glintAt: 150, accuracy: 1 } as const

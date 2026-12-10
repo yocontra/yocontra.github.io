@@ -39,14 +39,6 @@ export interface ActorStats {
   visible: number
   viewmodel: ReturnType<FirstPersonModel['stats']>
 }
-export const IDLE_ACTORS: ActorStats = {
-  loaded: 0,
-  loading: 0,
-  failed: 0,
-  fallbacks: 0,
-  visible: 0,
-  viewmodel: { arms: 0, pending: 0, masked: 0 },
-}
 export interface PreparedCharacters {
   readonly root: Entity
   dispose: () => void

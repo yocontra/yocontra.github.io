@@ -1,5 +1,5 @@
 /**
- * The signed-in player's wallet, XP, level, loadout and ledger. Owned by stream C.
+ * The signed-in player's wallet, XP, level, loadout and ledger.
  *   GET  /me                 → MeResponse
  *   GET  /me/ledger?limit=   → LedgerResponse (newest first)
  *   PUT  /me/loadout         { loadout } → { loadout }   (only owned items, right slots)
@@ -42,7 +42,7 @@ const NAME_PRICE_COPY = `A new name costs $${NAME_CHANGE_PRICE.toLocaleString('e
 const DEFAULT_LEDGER_LIMIT = 50
 const MAX_LEDGER_LIMIT = 200
 
-/** The profile for a signed-in player, created on first sight (stream A normally does it). */
+/** The profile for a signed-in player, created on first sight (normally created at sign-up). */
 async function profileFor(env: Env, player: Player) {
   const detail = await getProfileDetail(env, player.accountId)
   if (detail) {

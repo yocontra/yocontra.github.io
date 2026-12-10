@@ -1,5 +1,5 @@
 /**
- * The ledger: the only way money or XP moves. Owned by stream C.
+ * The ledger: the only way money or XP moves.
  *
  * `ledgerStatements()` returns D1 statements; the caller puts them in its own `env.DB.batch([...])`
  * next to its match or deposit rows, so the whole outcome commits or fails together.

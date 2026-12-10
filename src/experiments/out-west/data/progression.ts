@@ -1,6 +1,6 @@
 /**
  * Levels, XP, bounties and every money formula, shared by all modes, the client and the Worker.
- * Pure: no imports outside `data/`. Owned by stream C. All money is whole dollars.
+ * Pure: no imports outside `data/`. All money is whole dollars.
  *
  * The server computes every number that moves money or XP with these functions; the client uses
  * them only to preview. Bump PROGRESSION_VERSION whenever a rule changes.

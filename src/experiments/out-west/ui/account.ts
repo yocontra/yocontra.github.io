@@ -1,7 +1,7 @@
 /**
  * The account panel: sign in with a passkey, sign up with a gunslinger name, the signed-in plate,
  * add a passkey, sign out, and "Hang up your hat" (account deletion) with a typed confirmation
- * built into the panel. Stream D's hub mounts it with `mountAccount(host)`. Owned by stream A.
+ * built into the panel. The hub mounts it with `mountAccount(host)`.
  */
 import './account.css'
 import type { PasskeyInfo, Player } from '../contract/auth.ts'

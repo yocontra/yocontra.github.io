@@ -1,13 +1,13 @@
 /**
  * Bounty Hunt HTTP and WebSocket message types (queue, match, duel room).
  * Shared by the browser and the Worker, so it must stay pure TypeScript: no DOM, no Workers types,
- * no imports outside `contract/` and `data/`. Owned by stream B.
+ * no imports outside `contract/` and `data/`.
  *
  * # Flow
  *
  * 1. `POST /queue/ticket` with `Authorization: Bearer <access token>` and a {@link QueueTicketRequest}
  *    returns a {@link QueueTicketResponse}: a single-use ticket and the queue socket URL.
- *    (A generic `POST /tickets { purpose: 'duel' }` ticket from stream A works too.)
+ *    (A generic `POST /tickets { purpose: 'duel' }` auth ticket works too.)
  *    Other routes: `GET /duel/:matchId` ({@link MatchSummary}), `GET|PUT /duel/settings`
  *    ({@link DuelSettings}) and `GET /duel/stats` ({@link DuelStatsResponse}), all with Bearer auth.
  * 2. Open `GET /queue/ws?ticket=…`. The queue speaks {@link QueueServerMessage} and
@@ -53,7 +53,6 @@ export const STALL_HECKLE_MS = 6000
 export const STALL_AUTO_WALK_MS = 10_000
 export const TURN_MS = 600
 export const JUDGE_TIMEOUT_MS = 1500
-export const RESULT_MS = 4500
 /**
  * How long both players have to vote for a rematch, counted from when the settled `result` is sent
  * (the `rematch` message carries the deadline). The client plays a 2–4 s kill cam before its results
@@ -108,7 +107,7 @@ export interface Poster {
   /** Public cowardice tally. */
   cowardice: number
   /**
-   * Server-validated cosmetic loadout (stream C's `Loadout`, run through `normalizeLoadout`). An
+   * Server-validated cosmetic loadout (`Loadout`, run through `normalizeLoadout`). An
    * unknown id falls back to the starter item on the client.
    */
   loadout: Loadout
@@ -134,12 +133,6 @@ export interface QueueTicketResponse {
   ticket: string
   /** `wss://…/queue/ws?ticket=…` */
   wsUrl: string
-}
-
-/** Error body for every non-2xx response: `{ ok: false, error }`. */
-export interface DuelHttpError {
-  ok: false
-  error: string
 }
 
 /** `GET /duel/:matchId` (Bearer auth, either player): the committed outcome, once settled. */

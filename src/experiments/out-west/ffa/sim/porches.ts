@@ -20,18 +20,12 @@ export const PORCHED: ReadonlySet<BuildingKind> = new Set([
 
 /** Porch depth out from the wall, m (the posts stand in its outer half-metre). */
 export const PORCH_DEPTH = 2
-/** Top of a porch's (or the depot platform's) floor boards, m. */
-export const PORCH_DECK = 0.06
 /** Underside of the porch roofs, m (the posts run up to it). */
 export const PORCH_ROOF = 3.1
 /** Thickness of the porch roof boards, m. */
 export const PORCH_ROOF_T = 0.12
 /** Depth of the depot's platform out to the track, m. */
 export const PLATFORM_DEPTH = 4.5
-/** Top of a hollow building's floorboards, m. */
-export const FLOOR_TOP = 0.03
-/** Top of a real second floor's boards, m. */
-export const UPPER_FLOOR = 3.3
 /** Thickness of a second floor's boards, m. */
 export const UPPER_FLOOR_T = 0.1
 

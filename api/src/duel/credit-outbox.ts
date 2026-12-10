@@ -1,6 +1,6 @@
 /**
  * A durable outbox for the ranked gauntlet's account credits (first clears, repeat XP, ghost
- * seeding). Owned by stream B.
+ * seeding).
  *
  * The DuelSession used to send the duel's `result` and then fire the D1 write from
  * `ctx.waitUntil(...)`, logging and dropping any failure. Anything between the verdict and the
@@ -25,7 +25,7 @@ export interface CreditJob {
   /** A paid gauntlet win (not the boss's first phase). */
   paidWin: boolean
   /**
-   * What a paid win shows for medals and challenges (meta-game stream, `economy/medals.ts`).
+   * What a paid win shows for medals and challenges (`economy/medals.ts`).
    * Absent on jobs queued by an older Worker: those pay no medals.
    */
   solo?: {

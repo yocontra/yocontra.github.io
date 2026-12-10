@@ -1,6 +1,6 @@
 /**
- * Who is calling: reads `Authorization: Bearer <access token>`. This is the entry point other streams
- * use (`authenticate(request, env)`). Owned by stream A.
+ * Who is calling: reads `Authorization: Bearer <access token>`. Entry point for route
+ * authentication (`authenticate(request, env)`).
  */
 import type { Player } from '../../../src/experiments/out-west/contract/auth.ts'
 import type { Env } from '../env.ts'

@@ -1,4 +1,4 @@
-/** Small WebCrypto helpers for auth: base64url, random ids, hashes, HMAC. Owned by stream A. */
+/** Small WebCrypto helpers for auth: base64url, random ids, hashes, HMAC. */
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()

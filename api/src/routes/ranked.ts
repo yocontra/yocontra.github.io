@@ -1,5 +1,5 @@
 /**
- * Ranked single-player gauntlet sessions. Owned by stream B.
+ * Ranked single-player gauntlet sessions.
  *   POST /sessions             { turnstileToken } → RankedSessionResponse (201)
  *                              Optional `Authorization: Bearer`: the run belongs to that account.
  *                              503 { reason: 'over_budget' } once the month's spend cap is reached.

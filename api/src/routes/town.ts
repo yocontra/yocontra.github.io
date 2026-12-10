@@ -1,5 +1,5 @@
 /**
- * Frontier: lobby directory joins and lobby WebSockets. Owned by stream F.
+ * Frontier: lobby directory joins and lobby WebSockets.
  *   POST /town/join          (Bearer) { turnstileToken, lobbyId?, bots? } → TownJoinResponse;
  *                            403 `turnstile`, 403 `unlicensed`, 409 `outdated` (no or old `wire`)
  *                            (with `licence: { cleared, remaining }`), 503 full/over budget

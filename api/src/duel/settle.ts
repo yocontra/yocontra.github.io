@@ -1,6 +1,6 @@
 /**
  * Settlement of one Bounty Hunt duel: who gets what, as one D1 batch (match row + ledger + stats +
- * ghost samples + pair stats + royalty). Money and XP come from stream C's pure progression rules.
+ * ghost samples + pair stats + royalty). Money and XP come from the shared progression rules.
  * Idempotent: the match row's primary key and the ledger's `match:<id>` idempotency keys make a
  * retried batch fail as a whole instead of paying twice.
  */

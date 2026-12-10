@@ -8,7 +8,7 @@
  *
  * `url()` runs before every attempt, so each attempt can fetch a fresh single-use ticket (or a
  * resume ticket) from `POST /tickets`. Pure transport: game semantics (grace periods, snapshots on
- * rejoin) belong to the caller. Owned by stream A.
+ * rejoin) belong to the caller.
  */
 
 export type ReconnectState = 'connecting' | 'open' | 'retrying' | 'closed'

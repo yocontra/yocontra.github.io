@@ -6,8 +6,6 @@
  *    `redirect_uri` (exact allowlist). The server stores the code's hash for 60 s.
  * 2. The app calls `exchangeAppCode` with the code and its `verifier`. The code is burned on the
  *    first attempt (`used_at` set atomically), whether or not the verifier matches.
- *
- * Owned by stream A.
  */
 import {
   APP_CODE_TTL_MS,

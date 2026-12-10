@@ -28,7 +28,7 @@
  * *current* token and rotates first still forks the family, and the real client's next refresh,
  * from its own binding, derives a successor that doesn't exist, so that is caught as reuse as before.
  *
- * Only SHA-256 hashes are stored. Owned by stream A.
+ * Only SHA-256 hashes are stored.
  */
 import {
   type ClientPlatform,

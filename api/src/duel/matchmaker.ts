@@ -1,5 +1,5 @@
 /**
- * Bounty Hunt queue: brackets widen over time, ghost fallback at 18 s. Owned by stream B.
+ * Bounty Hunt queue: brackets widen over time, ghost fallback at 18 s.
  *
  * One object, `mm:global`. At our scale a single queue is the right shard: it ticks once a second
  * and only while someone waits, and splitting it would only shrink the pool. If it ever needs to

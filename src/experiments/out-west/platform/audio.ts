@@ -9,7 +9,7 @@
  * - Sets `navigator.audioSession.type` to `'playback'` (a game is audible with the Ring/Silent
  *   switch on; iOS 17.4+) or `'ambient'` (respects the switch) from the player's setting.
  *
- * The DRAW! caption is always shown, so silence never decides a duel. Owned by stream A.
+ * The DRAW! caption is always shown, so silence never decides a duel.
  */
 import {
   type AudioSessionMode,

@@ -1,6 +1,6 @@
 /**
  * Accounts: passkey registration and login, token refresh, logout, reauth, WebSocket tickets and the
- * app handoff. Owned by stream A. Request and response shapes: `contract/auth.ts`.
+ * app handoff. Request and response shapes: `contract/auth.ts`.
  */
 import {
   TICKET_PURPOSES,

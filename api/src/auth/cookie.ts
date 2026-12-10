@@ -6,10 +6,8 @@
  *   same-site, so Strict cookies ride along on `credentials: 'include'` fetches.
  * - **Local dev** (`RP_ID=localhost` or plain http): `ow_rt_<port>`, `HttpOnly; SameSite=Strict;
  *   Path=/` without `Secure` (Safari refuses Secure cookies on http://localhost, and `__Host-`
- *   requires Secure). Cookies ignore ports, so the API port is in the name to keep each stream's
- *   private API from clobbering another's session on the same browser.
- *
- * Owned by stream A.
+ *   requires Secure). Cookies ignore ports, so the API port is in the name to keep separate local
+ *   API instances from clobbering each other's sessions on the same browser.
  */
 import { REFRESH_TTL_MS } from '../../../src/experiments/out-west/contract/auth.ts'
 import type { Env } from '../env.ts'

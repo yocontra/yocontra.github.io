@@ -4,9 +4,9 @@
  * compensation, and keeps the purse. The client only renders what it is told.
  *
  * The duel itself runs on the shared standoff engine (`duel/standoff.ts`) with an outlaw opponent.
- * A run may belong to a signed-in account (optional): its wins then pay gauntlet XP and dollars
- * through stream C, its duels against outlaw 6 and up seed the player's ghost, and the leaderboard
- * entry uses the account name.
+ * A run may belong to a signed-in account (optional): its wins then pay gauntlet XP and dollars,
+ * its duels against outlaw 6 and up seed the player's ghost, and the leaderboard entry uses the
+ * account name.
  *
  * **Resume** (`contract/ranked.ts`): the run's progress is stored (`ranked/run-state.ts`) before
  * any result goes out, so a client that drops, or finds the object restarted, reconnects with its
@@ -36,9 +36,6 @@ import {
   resolveDuelVerdict,
   startRunStandoff,
 } from './session-duel.ts'
-
-/** Kept for older imports; the session sees the whole Worker environment. */
-export type SessionEnv = Env
 
 const IDLE_TIMEOUT_MS = 15 * 60 * 1000
 /** Close code for a socket replaced by a resume from elsewhere. */

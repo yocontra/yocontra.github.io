@@ -1,7 +1,7 @@
 /**
  * Fixed-window rate limits for auth endpoints, counted in D1 (auth traffic is rare, so one upsert
  * per call is cheap and needs no extra bindings). Buckets hash the client (`clientHash`, never a
- * raw IP) or name an account. Owned by stream A.
+ * raw IP) or name an account.
  */
 import type { Env } from '../env.ts'
 

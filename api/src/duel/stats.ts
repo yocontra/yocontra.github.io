@@ -1,6 +1,6 @@
 /**
- * Account-facing hooks for other streams.
- * - `accountDeletionStatements`: stream A runs these in the same batch as the account delete.
+ * Account-facing duel hooks.
+ * - `accountDeletionStatements`: run by auth in the same batch as the account delete.
  *   Ghosts, samples, stats and pair stats cascade; matches are anonymised.
  * - `setGhostOptOutStatements`: "Let my ghost ride" off removes the ghost at once.
  * - `duelStats`: Bounty Hunt standing for the hub and posters.

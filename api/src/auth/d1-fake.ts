@@ -1,7 +1,7 @@
 /**
  * Test-only: a tiny D1Database over `bun:sqlite`, loaded with the real migrations, so auth tests run
  * the same SQL the Worker does. Implements just the surface auth uses: prepare/bind/first/all/run
- * and an atomic batch. Never imported by the Worker. Owned by stream A.
+ * and an atomic batch. Never imported by the Worker.
  */
 import { Database, type SQLQueryBindings } from 'bun:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'

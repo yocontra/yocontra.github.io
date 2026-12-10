@@ -1,7 +1,7 @@
 /**
  * Frontier lobby directory (a singleton, `dir:global`): always joinable via `lobby:0`, fills the
  * fullest lobby up to 28, rolls over at the cap, never moves players, forgets empty extra lobbies.
- * Joins are refused while the daily budget is spent. Owned by stream F. Rules: `registry.ts`.
+ * Joins are refused while the daily budget is spent. Rules: `registry.ts`.
  */
 import { DurableObject } from 'cloudflare:workers'
 import type { TownDirectoryView } from '../../../src/experiments/out-west/contract/town.ts'

@@ -13,8 +13,6 @@ export function canCreateWebGLContext(): boolean {
   }
 }
 
-export const WEBGL_CONTEXT_ERROR_RE = /webgl2? context/iu
-
 export interface WebGlFallbackProps {
   title: string
   bgColor?: string

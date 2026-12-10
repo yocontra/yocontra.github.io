@@ -1,6 +1,6 @@
 /** The world record every sim module operates on, plus small shared helpers. */
 import { initialPropHealth } from '../../content/environment-props.ts'
-import { CHANNEL_NONE, NONE, WEAPON_REVOLVER } from '../../contract/town.ts'
+import { NONE, WEAPON_REVOLVER } from '../../contract/town.ts'
 import { TUMBLEWEED_ROUTES, type TumbleweedKick } from '../../contract/tumbleweed-motion.ts'
 import { HISTORY_TICKS, MAX_PLAYERS, REVOLVER_ROUNDS } from './constants.ts'
 import { buildGrid, type Grid, TOWN, type TownLayout } from './layout.ts'
@@ -236,8 +236,6 @@ export const humanCount = (w: World): number => {
   }
   return n
 }
-
-export const channelKind = (p: Player): number => p.channel?.kind ?? CHANNEL_NONE
 
 export const isProtected = (w: World, p: Player): boolean => w.tick < p.protectUntil
 

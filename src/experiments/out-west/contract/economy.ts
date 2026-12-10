@@ -1,7 +1,7 @@
 /**
  * Wallet, ledger, XP, catalog and store request/response types.
  * Shared by the browser and the Worker, so it must stay pure TypeScript: no DOM, no Workers types,
- * no imports outside `contract/` and `data/`. Owned by stream C.
+ * no imports outside `contract/` and `data/`.
  *
  *   GET  /me                  → MeResponse
  *   GET  /me/ledger?limit=50  → LedgerResponse (newest first, limit 1–200)
@@ -88,7 +88,6 @@ export const EARNING_KINDS = [
   'challenge',
   'daily_outlaw',
 ] as const satisfies readonly LedgerKind[]
-export type EarningKind = (typeof EARNING_KINDS)[number]
 
 /** The wallet and progression for one account. */
 export interface Profile {

@@ -1,5 +1,5 @@
 /**
- * Profiles: the wallet, XP, level, prestige and loadout of an account. Owned by stream C.
+ * Profiles: the wallet, XP, level, prestige and loadout of an account.
  * Deleting the account cascades to `profiles`, `ledger` and `inventory`; no extra hook is needed.
  */
 import type { Profile as ContractProfile } from '../../../src/experiments/out-west/contract/economy.ts'
@@ -100,7 +100,7 @@ export function createProfileStatements(env: Env, accountId: string): D1Prepared
 }
 
 /**
- * Creates the profile with the start grant. Idempotent. Called by stream A after first sign-up,
+ * Creates the profile with the start grant. Idempotent. Called by auth after first sign-up,
  * once the `accounts` row exists. `name` is read from `accounts`; it is accepted for the contract.
  */
 export async function createProfile(env: Env, accountId: string, name: string): Promise<Profile> {

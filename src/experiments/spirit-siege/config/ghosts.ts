@@ -198,31 +198,3 @@ export const GHOST_SPECS: Record<GhostType, GhostSpec> = {
     tip: 'Phantom Sovereign! Rallies allies, summons escorts, & unleashes elites in late rounds.',
   },
 }
-
-export interface ComboRecipe {
-  readonly id: string
-  readonly name: string
-  readonly desc: string
-  readonly color: string
-}
-
-export const COMBO_RECIPES: readonly ComboRecipe[] = [
-  {
-    id: 'Ice Break',
-    name: 'Ice Break',
-    desc: 'Spirit Lantern bolts shatter chilled ghosts for +50% burst & stop Split Ghosts!',
-    color: '#79a7c7',
-  },
-  {
-    id: 'Shock Chain',
-    name: 'Shock Chain',
-    desc: 'Aether Coil hits chilled ghost for +2 extra lightning jumps!',
-    color: '#9d75b8',
-  },
-  {
-    id: 'Coin Burn',
-    name: 'Coin Burn',
-    desc: 'Burning ghosts drop extra Coins & cuts Heart Ghost healing in half!',
-    color: '#d4af37',
-  },
-]

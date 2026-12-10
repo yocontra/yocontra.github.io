@@ -1,7 +1,7 @@
 /**
- * What a judged ranked duel owes a signed-in account, and how it is applied: the gauntlet grant
- * (stream C), reward items (the Midnight frame), and ghost seeding from outlaw 6 up, in one D1
- * batch. The DuelSession stores each job in its outbox before the result goes out.
+ * What a judged ranked duel owes a signed-in account, and how it is applied: the gauntlet grant,
+ * reward items (the Midnight frame), and ghost seeding from outlaw 6 up, in one D1 batch. The
+ * DuelSession stores each job in its outbox before the result goes out.
  */
 import type { DuelRecord } from '../../../src/experiments/out-west/data/economy.ts'
 import type { CreditJob } from '../duel/credit-outbox.ts'

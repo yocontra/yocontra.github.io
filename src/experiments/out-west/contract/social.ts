@@ -1,7 +1,7 @@
 /**
  * Public posters, moderation (reports and blocks) and the social money sinks (name change, a round
  * for the house). Shared by the browser and the Worker, so it must stay pure TypeScript: no DOM, no
- * Workers types, no imports outside `contract/` and `data/`. Owned by stream C.
+ * Workers types, no imports outside `contract/` and `data/`.
  *
  *   GET    /players/:name        → PlayerPoster       (public; 404 unknown or banned)
  *   POST   /me/name              NameChangeRequest → NameChangeResponse   (Bearer, $5,000)

@@ -1,5 +1,5 @@
 /**
- * The ranked credit outbox against a real local D1 (workerd) and stream C's real gauntlet grants:
+ * The ranked credit outbox against a real local D1 (workerd) and the real gauntlet grants:
  * a failed write is retried, a reset between the verdict and the write still pays, and a retry of
  * a write that did commit pays nothing twice.
  */

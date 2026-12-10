@@ -1,7 +1,6 @@
 /**
  * Access tokens: compact HS256 JWTs signed with `AUTH_SECRET`, 15 minutes, held in memory by the
  * client. Verification is pure crypto (no D1 read), so every authenticated route stays cheap.
- * Owned by stream A.
  */
 import {
   ACCESS_TTL_MS,

@@ -10,10 +10,6 @@ export const WALL_T = 0.5
 export const WIDE_DOOR = 3.2
 /** Top of a normal doorway, metres. */
 export const DOOR_TOP = 2.45
-/** Door frame members, metres. */
-export const DOOR_JAMB = 0.16
-export const DOOR_HEAD = 0.22
-export const DOOR_FRAME_DEPTH = WALL_T + 0.12
 
 /** Top of a doorway: wide barn/forge openings get a taller lintel. */
 export const doorTop = (width: number): number => DOOR_TOP + (width > WIDE_DOOR ? 0.5 : 0)
@@ -47,28 +43,8 @@ export const windowTop = (sill: number, s: number): number =>
 
 /** Where a pane sits inside a real wall opening. */
 export const WINDOW_PANE_INSET = WALL_T / 2
-/** Inset of the pane from the opening's edges, metres. */
-export const WINDOW_PANE_MARGIN = 0.03
 /** A solid building has no cut wall: its pane sits this far proud of the face (inside the float audit's 2 cm wall tolerance). */
 export const WINDOW_FACE_PROUD = 0.015
-/** Smallest pane dimension, metres. */
-export const WINDOW_PANE_MIN = 0.1
-/** The proud casing/sill depth and width, metres. */
-export const WINDOW_TRIM_PROUD = 0.075
-export const WINDOW_TRIM_WIDTH = 0.11
-export const WINDOW_TRIM_THICKNESS = 0.08
-/** The sill/lintel run past the opening on each side, metres. */
-export const WINDOW_TRIM_OVERHANG = 0.16
-/** A mullion's thickness, metres. */
-export const WINDOW_MULLION = 0.05
-/** Openings at least this tall get a horizontal meeting rail between the sashes. */
-export const WINDOW_MEETING_MIN = 0.9
-
-/** Glass material, one for every pane. */
-export const WINDOW_GLASS_COLOR = 0x8a_a2_ac
-export const WINDOW_GLASS_OPACITY = 0.24
-export const WINDOW_GLASS_ROUGHNESS = 0.12
-export const WINDOW_GLASS_METALNESS = 0.18
 
 /** Buildings whose ground floor gets display windows on the street face. */
 export const SHOPFRONT: ReadonlySet<BuildingKind> = new Set([

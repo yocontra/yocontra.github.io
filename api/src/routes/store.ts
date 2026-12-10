@@ -1,5 +1,5 @@
 /**
- * The Outfitter: catalog and purchases. Owned by stream C.
+ * The Outfitter: catalog and purchases.
  *   GET  /store        → StoreResponse (signed out: owned = [], purse/level = null)
  *   POST /store/buy    { itemId } → BuyResponse
  *   POST /store/dye    { itemId, dye, requestId? } → DyeResponse  (contract/economy.ts)

@@ -2,7 +2,7 @@
  * Test harness: a fresh in-memory local D1 (workerd) with every migration in
  * `api/migrations` applied in order. Test-only; never imported by the Worker.
  *
- * Until stream A's `0003` lands, a minimal local-only `accounts (id, name)` table stands in for it
+ * If `0003_*` is absent, a minimal local-only `accounts (id, name)` table stands in for it
  * so the foreign keys in `0004` resolve. It's created here, never in a migration.
  */
 import { readdirSync, readFileSync } from 'node:fs'
@@ -133,7 +133,7 @@ interface ColumnInfo {
   pk: number
 }
 
-/** Inserts an account row, filling any NOT NULL columns stream A's real table may add. */
+/** Inserts an account row, filling any NOT NULL columns without defaults in `accounts`. */
 export async function insertAccount(db: D1Database, id: string, name: string): Promise<void> {
   const { results } = await db.prepare('PRAGMA table_info(accounts)').all<ColumnInfo>()
   const names: string[] = []

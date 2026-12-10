@@ -1,7 +1,7 @@
 /**
  * The ranked gauntlet protocol (the DuelSession Durable Object): HTTP, socket messages, and resume.
  * Shared by the browser and the Worker, so it must stay pure TypeScript: no DOM, no Workers types,
- * no imports outside `contract/` and `data/`. Owned by stream B.
+ * no imports outside `contract/` and `data/`.
  *
  * # Flow
  *
@@ -40,8 +40,6 @@ import { reopensOn } from '../data/sinks.ts'
 
 /** How long after a drop the run can be resumed (§11.1: resume tickets live 30 s). */
 export const RANKED_RESUME_WINDOW_MS = 30_000
-/** Ping cadence; answer each `ping` with a `pong`. */
-export const RANKED_PING_MS = 400
 
 /** `POST /sessions` 201. */
 export interface RankedSessionResponse {
@@ -105,18 +103,6 @@ export type RankedServerMessage =
     }
   | { type: 'final'; total: number; rank: number }
   | { type: 'error'; message: string; fatal: boolean }
-
-export type RankedClientMessage =
-  /** `touch`: playing on a touch screen. Only an unposted Daily honours it; ranked ignores it. */
-  | { type: 'standoff'; duel: number; level: number; touch?: boolean }
-  /**
-   * `localMs`: ms from presenting the call (its arrival plus `inMs`) to the press, or null if
-   * pressed before it was presented.
-   */
-  | { type: 'shot'; duel: number; target: number; localMs: number | null }
-  | { type: 'pong'; n: number }
-  /** Ends the run. `name` is used for guests; a signed-in run uses the account name. */
-  | { type: 'finish'; name: string }
 
 /** The run's socket URL with the resume token. */
 export function resumeUrl(wsUrl: string, token: string): string {

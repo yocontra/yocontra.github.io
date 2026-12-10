@@ -1,6 +1,6 @@
 /**
  * The shared money sinks and the monthly Most Wanted board (§4, §5). Pure numbers, shared by the
- * client (prices, copy) and the Worker (enforcement). Owned by stream C.
+ * client (prices, copy) and the Worker (enforcement).
  */
 
 /** A name change costs $5,000 (§5). */

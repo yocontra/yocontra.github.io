@@ -1,6 +1,6 @@
 /**
- * Gauntlet grants for signed-in ranked runs (M0). Owned by stream C; called by stream B's ranked
- * DuelSession on every judged win of a signed-in player.
+ * Gauntlet grants for signed-in ranked runs (M0), called by the ranked `DuelSession` on every
+ * judged win of a signed-in player.
  */
 import { BOUNTIES } from '../../../src/experiments/out-west/data/economy.ts'
 import {

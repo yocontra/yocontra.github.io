@@ -1,4 +1,4 @@
-/* Account panel (stream A): sign up, sign in, the signed-in plate, passkeys, delete. It always sits
+/* Account panel: sign up, sign in, the signed-in plate, passkeys, delete. It always sits
    inside a host panel (the hub sheet or a page panel), so it brings no frame of its own. */
 .ow-acct {
   display: flex;

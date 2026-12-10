@@ -1,6 +1,6 @@
 /**
  * Account rows: name reservation at sign-up, creation with the first passkey, lookup, and hard
- * deletion. Owned by stream A.
+ * deletion.
  */
 import {
   CHALLENGE_TTL_MS,
@@ -112,7 +112,7 @@ export async function createAccount(
       // Fails the FK (and so the whole batch) when the account insert above matched nothing.
       insertPasskey(env, accountId, key, now),
       env.DB.prepare('DELETE FROM name_reservations WHERE name_key = ?').bind(nameKey),
-      // The wallet (stream C); its FK to accounts also fails the batch if the account wasn't made.
+      // The wallet (economy); its FK to accounts also fails the batch if the account wasn't made.
       ...creationStatements(env, accountId),
     ])
     return created?.meta.changes === 1
@@ -169,8 +169,8 @@ export async function removePasskey(
 }
 
 /**
- * Hard-deletes the account. Passkeys, refresh tokens, tickets, app codes and (via stream C's
- * cascades) the profile, ledger and inventory go with the row; stream B's statements anonymise
+ * Hard-deletes the account. Passkeys, refresh tokens, tickets, app codes and (via economy
+ * cascades) the profile, ledger and inventory go with the row; duel statements anonymise
  * matches in the same batch. The name is tombstoned for 30 days.
  */
 export async function deleteAccount(

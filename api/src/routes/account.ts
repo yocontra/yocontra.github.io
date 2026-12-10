@@ -1,6 +1,6 @@
 /**
  * Account management: account info, passkey list/add/remove, and hard deletion ("Hang Up Your
- * Hat"). Owned by stream A. Shapes: `contract/auth.ts`.
+ * Hat"). Shapes: `contract/auth.ts`.
  *
  *   GET    /account                  → AccountInfo
  *   DELETE /account { proof? }       → { ok: true }    needs a recent ceremony or a reauth proof

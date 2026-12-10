@@ -1,4 +1,4 @@
-/** Request guards and session responses shared by the auth and account routes. Owned by stream A. */
+/** Request guards and session responses shared by the auth and account routes. */
 import {
   type AuthSession,
   CLIENT_HEADER,

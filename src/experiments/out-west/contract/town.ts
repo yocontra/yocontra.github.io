@@ -30,7 +30,6 @@ export const BAG_STYLES = [
   'bag.gold-thread',
   'bag.medal-satchel',
 ] as const
-export type BagStyle = (typeof BAG_STYLES)[number]
 
 /** The wire index of a saddlebag item id (0, the Plain Sack, for anything else). */
 export function bagStyleIndex(itemId: string | null | undefined): number {
@@ -165,11 +164,7 @@ export type ClientControl =
   | { type: 'bye' }
   | VoiceClientControl
 
-// --- Binary message types -----------------------------------------------------------------------
-
-export const MSG_INPUT = 1
-export const MSG_SNAPSHOT = 2
-export const MSG_FULL_RESET = 3
+// --- Quantisation & rewind constants ------------------------------------------------------------
 
 /** Position quantisation: units per metre. 144 m × 450 = 64800 fits a u16. */
 export const POS_SCALE = 450
@@ -177,14 +172,6 @@ export const POS_SCALE = 450
 export const ANGLE_SCALE = 65_536
 /** Largest rewind the server applies to a shot, whatever the client claims. */
 export const MAX_REWIND_MS = 200
-
-export const INPUT_HEADER_BYTES = 7
-export const INPUT_FRAME_BYTES = 10
-export const MAX_FRAMES_PER_INPUT = 4
-export const SNAPSHOT_HEADER_BYTES = 11
-export const SNAPSHOT_SELF_BYTES = 66
-/** `inputLead` when no input message arrived since the previous snapshot. */
-export const INPUT_LEAD_NONE = -128
 
 // --- Buttons (held state in each input frame) ---------------------------------------------------
 
@@ -211,76 +198,17 @@ export const BTN_SPRINT = 512
 /** Crouch (held; the client makes it a toggle): slower, steadier. Pressed mid-sprint: a slide. */
 export const BTN_CROUCH = 1024
 
-/** Self block `moveFlags`: sprinting on the last tick. */
-export const MOVE_SPRINTING = 1
-
 export const WEAPON_REVOLVER = 0
 export const WEAPON_SHOTGUN = 1
 export const WEAPON_RIFLE = 2
 
-// --- Snapshot flags -----------------------------------------------------------------------------
-
-export const SNAP_FULL = 1
-export const SNAP_TOWN = 2
-
-export const SELF_ALIVE = 1
-export const SELF_PROTECTED = 2
-export const SELF_HOLSTERED = 4
-export const SELF_MOST_WANTED = 8
-export const SELF_IN_SHOWDOWN = 16
-export const SELF_FROZEN = 32
-export const SELF_RELOADING = 64
-export const SELF_DEAD_EYE_READY = 128
-
-export const ENT_POS = 1
-export const ENT_POS_FULL = 2
-export const ENT_AIM = 4
-export const ENT_HP = 8
-export const ENT_FLAGS = 16
-export const ENT_ANIM = 32
-export const ENT_CARRY = 64
-/** Aim pitch, `i8` (±127 = ±90°, up positive): wire v6. */
-export const ENT_PITCH = 128
-
-export const EF_ALIVE = 1
-export const EF_PROTECTED = 2
-export const EF_HOLSTERED = 4
-export const EF_MOST_WANTED = 8
-export const EF_SHOWDOWN = 16
-export const EF_CHANNELING = 32
-export const EF_HATLESS = 64
-export const EF_LINGERING = 128
-
-export const ANIM_IDLE = 0
-export const ANIM_RUN = 1
-export const ANIM_ROLL = 2
-export const ANIM_RELOAD = 3
-export const ANIM_DEAD = 4
-export const ANIM_AIM = 5
-export const ANIM_CHANNEL = 6
-export const ANIM_DUEL = 7
-/** Mid-vault (0.5 s arc over low cover). */
-export const ANIM_VAULT = 8
-/** A jump (0.55 s in the air, steered a little). */
-export const ANIM_HOP = 9
-/** A slide (0.65 s along the ground, from a sprint). */
-export const ANIM_SLIDE = 10
-/** The `ANIM_*` part of an entity's `anim` byte. */
-export const ANIM_MASK = 15
-/** Stance bits above the anim nibble: crouched, on the sights, sprinting. */
-export const STANCE_CROUCH = 16
-export const STANCE_ADS = 32
-export const STANCE_SPRINT = 64
+// --- Channels -----------------------------------------------------------------------------------
 
 export const CHANNEL_NONE = 0
 export const CHANNEL_BANK = 1
 export const CHANNEL_STAGE = 2
 export const CHANNEL_STRONGBOX = 3
 export const CHANNEL_LEAVE = 4
-
-export const BOX_NONE = 0
-export const BOX_WAITING = 1
-export const BOX_OPENING = 2
 
 // --- Events -------------------------------------------------------------------------------------
 
@@ -337,35 +265,9 @@ export const EV_EXPLOSION = 21
 /** `u16 window` (index into the shared town window order) */
 export const EV_GLASS_BREAK = 22
 
-export const EVENT_SIZES: Readonly<Record<number, number>> = {
-  [EV_SHOT]: 20,
-  [EV_DAMAGE]: 4,
-  [EV_KILL]: 5,
-  [EV_BAG_DROP]: 10,
-  [EV_BAG_GONE]: 3,
-  [EV_DEPOSIT]: 5,
-  [EV_RESPAWN]: 1,
-  [EV_STRONGBOX_SPAWN]: 3,
-  [EV_STRONGBOX_OPEN]: 4,
-  [EV_CALLOUT]: 2,
-  [EV_SHOWDOWN_START]: 8,
-  [EV_SHOWDOWN_FAKE]: 3,
-  [EV_SHOWDOWN_CALL]: 2,
-  [EV_SHOWDOWN_END]: 6,
-  [EV_CHANNEL_CANCEL]: 2,
-  [EV_HAT_OFF]: 1,
-  [EV_LEFT]: 1,
-  [EV_PICKUP_TAKEN]: 2,
-  [EV_PICKUP_READY]: 1,
-  [EV_DYNAMITE_THROWN]: 6,
-  [EV_EXPLOSION]: 5,
-  [EV_GLASS_BREAK]: 2,
-}
-
 /** Shot coordinate metres = (wire - SHOT_COORD_BIAS) / SHOT_COORD_SCALE. */
 export const SHOT_COORD_SCALE = 100
 export const SHOT_COORD_BIAS = 32_768
-export const MAX_SHOT_PELLETS = 8
 
 /** Shot range units: metres = rangeQ × SHOT_RANGE_UNIT. */
 export const SHOT_RANGE_UNIT = 0.25

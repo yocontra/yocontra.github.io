@@ -1,5 +1,5 @@
 /**
- * The shared board, public posters, moderation and the saloon. Owned by stream C. Types and the
+ * The shared board, public posters, moderation and the saloon. Types and the
  * full endpoint list: `contract/social.ts` and `contract/economy.ts`.
  *   GET    /board/most-wanted?month=&limit=   → MostWantedResponse   (Bearer optional)
  *   GET    /players/:name                     → PlayerPoster         (Bearer optional)

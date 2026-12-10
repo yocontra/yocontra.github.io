@@ -1,7 +1,7 @@
 /**
  * One Frontier lobby: the authoritative 20 Hz tick, **only while a human is present**. When the
  * last online human leaves, the loop stops immediately, everything is flushed and the object
- * goes idle, so an empty lobby costs nothing. Bots never keep it awake. Owned by stream F.
+ * goes idle, so an empty lobby costs nothing. Bots never keep it awake.
  *
  * Money: deposits are settled in D1 every 2 s (each idempotent under its own key, persisted to DO
  * storage first so a failed batch retries under the same key). Carried cash lives in memory only.

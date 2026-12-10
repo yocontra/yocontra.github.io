@@ -1,5 +1,5 @@
 /**
- * Bounty Hunt: queueing, matchmaking and duel room WebSockets. Owned by stream B.
+ * Bounty Hunt: queueing, matchmaking and duel room WebSockets.
  *   POST /queue/ticket        { turnstileToken } (Bearer) → { ticket, wsUrl }
  *   GET  /queue/ws?ticket=    WebSocket into the Matchmaker
  *   GET  /duel/:id/ws?token=  WebSocket into that match's DuelRoom (reusable token)

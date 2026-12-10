@@ -1,10 +1,10 @@
 /**
- * The nightly ledger audit. Owned by stream C. For every account it checks that
+ * The nightly ledger audit. For every account it checks that
  * `SUM(ledger.delta) = profiles.purse` and that the newest row's `balance_after` matches too, and
  * logs any mismatch. It never "fixes" a purse: a mismatch is a bug to investigate.
  *
- * Wired by the lead: `scheduled` in `api/src/index.ts` calls `runLedgerAudit(env)`, with a daily
- * cron trigger in `wrangler.jsonc`.
+ * `scheduled` in `api/src/index.ts` calls `runLedgerAudit(env)` via a daily cron trigger in
+ * `wrangler.jsonc`.
  */
 import type { Env } from '../env.ts'
 

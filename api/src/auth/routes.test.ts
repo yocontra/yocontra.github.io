@@ -102,7 +102,7 @@ describe('passkey account lifecycle', () => {
     const access = String(up.body.accessToken)
     let cookie = cookieOf(up.res)
     expect(cookie.length).toBeGreaterThan(40)
-    // the wallet (stream C) came with the account, in the same batch
+    // the wallet came with the account, in the same batch
     expect(env.sqlite.prepare('SELECT purse FROM profiles').get()).toEqual({ purse: 250 })
     expect(env.sqlite.prepare('SELECT COUNT(*) AS n FROM inventory').get()).toEqual({ n: 8 })
 

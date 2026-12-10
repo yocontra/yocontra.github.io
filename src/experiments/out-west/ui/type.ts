@@ -43,8 +43,6 @@ export const TYPE_SCALE = {
   hero: 96,
 } as const
 
-export type TypeStep = keyof typeof TYPE_SCALE
-
 /** A canvas `font` shorthand for a role at a pixel size (posters and painted signs). */
 export function canvasFont(
   role: keyof typeof FONT,

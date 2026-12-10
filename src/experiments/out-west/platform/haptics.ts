@@ -20,8 +20,6 @@ export function setHapticsEnabled(on: boolean): void {
   enabled = on
 }
 
-export const hapticsEnabled = (): boolean => enabled
-
 /** True when a buzz can actually happen here (for showing the setting at all). */
 export function hapticsSupported(): boolean {
   if (platform.kind !== 'web') {

@@ -1,7 +1,7 @@
 /**
  * Passkey ceremonies with `@simplewebauthn/server` (WebCrypto, runs on Workers). RP id and the
  * accepted origins come from `RP_ID` / `RP_ORIGINS`. Challenges live in D1 for 5 minutes and are
- * consumed by the first verify attempt. Owned by stream A.
+ * consumed by the first verify attempt.
  *
  * Policy (spec §12.3): discoverable credentials (`residentKey: required`), `userVerification:
  * preferred`, `attestation: none`.

@@ -4,7 +4,7 @@
  * Expo app, tokens come from the native bridge instead.
  *
  * Every call resolves to a typed result and never throws. Cancelling a passkey prompt comes back as
- * `{ ok: false, cancelled: true }`, so the UI can stay quiet. Owned by stream A.
+ * `{ ok: false, cancelled: true }`, so the UI can stay quiet.
  */
 import {
   browserSupportsWebAuthn,

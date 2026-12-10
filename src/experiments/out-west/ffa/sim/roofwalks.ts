@@ -5,8 +5,6 @@ import { type Side, TOWN } from './layout.ts'
 export const ROOF_DECK_Y = 3.18
 export const LADDER_REACH = 1.1
 export const CLIMB_TICKS = 16
-export const FALL_TICKS = 11
-export const FALL_DISTANCE = 2.8
 
 export interface RoofWalk {
   index: number

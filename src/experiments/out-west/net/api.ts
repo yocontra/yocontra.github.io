@@ -1,5 +1,5 @@
 /**
- * The hub's HTTP calls: profile, ledger, store, loadout and the queue ticket. Built on stream A's
+ * The hub's HTTP calls: profile, ledger, store, loadout and the queue ticket. Built on
  * `apiFetch` (Bearer auth, one silent refresh on 401, `PUBLIC_API_URL` base). Every call resolves
  * to a typed result and never throws.
  */

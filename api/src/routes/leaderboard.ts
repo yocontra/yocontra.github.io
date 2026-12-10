@@ -1,4 +1,4 @@
-/** GET /leaderboard: best unflagged gauntlet run per player name. Owned by stream B. */
+/** GET /leaderboard: best unflagged gauntlet run per player name. */
 import { json, type RouteHandler } from '../http.ts'
 
 interface BoardRow {

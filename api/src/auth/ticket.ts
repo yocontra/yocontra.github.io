@@ -1,7 +1,7 @@
 /**
  * Single-use WebSocket tickets, valid for 30 s. Browsers can't set headers on a WebSocket, so a
  * client trades its bearer token for a ticket (`POST /tickets`) and puts it in the query string.
- * Only the SHA-256 of a ticket is stored. Owned by stream A.
+ * Only the SHA-256 of a ticket is stored.
  */
 import {
   TICKET_TTL_MS,

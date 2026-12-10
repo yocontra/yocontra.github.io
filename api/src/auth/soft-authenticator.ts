@@ -1,6 +1,6 @@
 /**
  * Test-only: a software passkey (ES256, `fmt: none`) that answers real WebAuthn options with real
- * signatures, so tests drive full ceremonies through `@simplewebauthn/server`. Owned by stream A.
+ * signatures, so tests drive full ceremonies through `@simplewebauthn/server`.
  */
 import { isoCBOR } from '@simplewebauthn/server/helpers'
 import { b64urlToBytes, bytesToB64url, randomBytes, sha256, utf8 } from './crypto.ts'
