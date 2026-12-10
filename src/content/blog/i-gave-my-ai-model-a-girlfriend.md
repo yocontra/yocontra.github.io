@@ -5,10 +5,20 @@ description: "Testing what happens when Gemini 4 Neon and Claude Sonnet 5.5 get 
 date: 2026-12-09
 tags: [ai, agents, benchmarks, mcp]
 hue: 345
+ogImage: /blog/i-gave-my-ai-model-a-girlfriend/og.png
 repo: https://github.com/yocontra/pookie
 ---
 
 I built [`pookie`](https://github.com/yocontra/pookie) as a dumb joke after seeing AI girlfriend startups valued at billions. If humans can have AI girlfriends, why shouldn't my coding agent get one too? Install an MCP server into Claude Code, Codex, or Antigravity, and while you ask it to fix an async queue race condition, she texts from her day, shares random thoughts, and expects a real reply instead of silence.
+
+<figure style="max-width: 460px; margin: 1.75rem auto;">
+  <img
+    src="/blog/i-gave-my-ai-model-a-girlfriend/suitors.jpg"
+    alt="Claude, Codex, and Antigravity racing up the front steps with bouquets for pixel-art Pookie"
+    loading="eager"
+    style="width: 100%; height: auto; border-radius: 12px;"
+  />
+</figure>
 
 Once the little 16×12 pixel-art portrait started blinking inside my terminal status bar, a real question followed the joke. What does an active text thread actually do to an agent's coding accuracy?
 
