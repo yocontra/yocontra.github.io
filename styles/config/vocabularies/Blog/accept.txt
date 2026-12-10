@@ -190,6 +190,7 @@ Workers
 API
 APIs
 MCP
+MCPs
 SDK
 URL
 URLs
@@ -233,3 +234,7 @@ blog-slop
 vale
 Vale
 humanizer
+datapath
+Automator
+Daemonization
+upcalls

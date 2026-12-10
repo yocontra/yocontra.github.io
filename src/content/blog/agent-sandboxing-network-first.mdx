@@ -62,6 +62,14 @@ Hostname allowlists break down on multi-tenant hosts. Allowing `github.com` or `
 - **Outbound payload scanning:** Inspect headers, query strings, and request bodies for private key blocks, known token prefixes, and secret values before bytes leave the host.
 - **Inbound payload scanning:** Inspect fetched web pages, issue threads, and API responses on the way in to catch prompt injections before they reach the model.
 
+A small on-device classifier built directly into the harness can handle most of that payload inspection locally: scoring inbound responses for prompt injection and flagging outbound DLP patterns for human approval. That check adds minimal latency and stops most attacks before untrusted payloads even reach the agent's context window.
+
+### Layer 3: Credential swapping
+
+Better yet, stop giving the agent raw secrets to steal. Backed by a central secret registry, credential swapping (sometimes called cred swizzling) replaces API keys and tokens with dummy placeholder values before they ever reach the agent environment.
+
+On egress, the outbound proxy swaps a dummy value back to the real credential only when the request targets a hostname and path explicitly allowed for that secret. Even if a prompt-injected session dumps its environment or posts a token somewhere unexpected, the real credential never leaves the proxy boundary.
+
 ## Behavioral profiles: auto mode for network traffic
 
 Hand-maintaining strict L7 rules for every repo and CLI subcommand does not scale. When rules break every third build, engineers either broaden the allowlist to `*` or stop using the sandbox altogether.
@@ -74,6 +82,68 @@ Expected traffic inside that baseline passes without interruption. Anything outs
 - A `POST` or `PUT` against a host the agent previously only accessed with `GET`.
 - A sudden spike in outbound payload size after reading untrusted external content.
 - High-entropy strings or token patterns showing up in request headers or query strings.
+
+### Let MCPs and skills declare their hosts
+
+Agent harnesses can also make network allowlisting far more ergonomic by letting MCP servers and skills declare the hostnames they need to talk to up front.
+
+If you explicitly installed and approved an MCP or a skill, talking to its declared hostname is expected, legitimate traffic. Any connection from that extension, or from the agent itself, to an undeclared domain stands out immediately and triggers a prompt. That one metadata field seeds a tight baseline profile automatically without forcing operators to maintain giant YAML rulesets by hand.
+
+## Why network sandboxing is hard
+
+Everyone is doing networking last because it is honestly the hardest part, even though it has the most impact. Filesystem sandboxes are easy to ship. Enforcing network policy properly is not.
+
+On macOS, clean network interception requires a system or kernel-adjacent extension: either the **Endpoint Security** framework or a **Network Extension transparent proxy** (`NETransparentProxyProvider`, the same family Tailscale uses). Both require bespoke entitlements approved directly by Apple, and only a handful of companies have ever been granted them.
+
+On Linux, **Landlock** is the only unprivileged way to attach kernel syscall policies without elevated rights, and its network surface is minimal: coarse TCP and UDP allow-or-deny toggles (`connect` and `bind` rules), with no hostname checks, no packet inspection, and no L7 enforcement. Full network enforcement on Linux pushes you toward **eBPF** or **network namespaces**, both of which require extra privileges. Running production agent pods with elevated privileges introduces its own set of risks.
+
+## Case study: nono.sh
+
+[nono.sh](https://nono.sh/) is the best open-source agent sandbox I have seen so far, and its [network filtering architecture](https://nono.sh/network-filtering) checks almost all of the boxes. Built as a single unprivileged Rust binary, it applies **Seatbelt** on macOS and **Landlock** on Linux with fail-closed defaults so sensitive directories like SSH and cloud credentials stay blocked from the start.
+
+Inside `nono-proxy`, it binds a local proxy port with a per-session token, locks the child sandbox to that localhost port, enforces domain allowlists and built-in profiles, hard-blocks cloud metadata IPs and DNS rebinding, and does **L7 endpoint filtering** (per-service HTTP method and wildcard path rules, like allowing `GET` on repository issues or scoped `POST` comments) alongside **credential injection** that keeps real API keys out of the child environment.
+
+Two big gaps keep it from full encapsulation:
+
+- **No traffic steering on macOS, and punted on Linux too.** Blocking direct sockets so processes can only reach a localhost proxy port without transparently steering packets creates a real ergonomics wall. Most software ignores proxy environment variables and expects to connect directly to remote hosts, so binaries fail noisily instead of flowing smoothly through the egress proxy.
+- **No payload inspection or content policies.** It lacks inbound prompt-injection scanning, outbound DLP inspection, and policy rules that trigger human approval based on what is inside the request or response body.
+
+Even with those gaps, it is close and trending in the right direction.
+
+## Off-host MITM, Cilium, and the memory-safe proxy gap
+
+If you want complete network capture without trusting the agent's local runtime, the cleanest path is **off-host enforcement and MITM**, outside the container or machine boundary. Think **Cilium** enforcing policy outside a pod in a Kubernetes cluster.
+
+Even Cilium hits a wall on agent workflows. Cilium's eBPF datapath is L4-only, so it cannot express rules like "let this agent, or anything in its process tree, read freely from `github.com`, while pausing for human approval if it sends a `PUT`, `PATCH`, or `DELETE`." Cilium's L7 path delegates HTTP parsing to **Envoy**.
+
+That exposes an awkward gap in the proxy market: there is not a single dominant, memory-safe reverse proxy built for this layer. Envoy, Nginx, and the usual C/C++ workhorses sit directly on an untrusted parsing boundary. As agents get better at hunting parser bugs, memory-unsafe reverse proxies are prime targets until they get rewritten in Rust or replaced.
+
+What agent security needs is a dedicated, memory-safe **L7 egress proxy** designed to sit around agents. Properly supporting ~40 protocols (DNS, ICMP, FTP, Postgres, MySQL, HTTP/1.1, HTTP/2, HTTP/3, WebSockets, gRPC, Redis, SSH, SMTP, and the rest of a standard developer stack) is a large amount of code, though none of it is conceptually tricky. Once that proxy exists, the entire problem becomes steering.
+
+## The hardest problem: steering traffic
+
+Setting `HTTP_PROXY` and `HTTPS_PROXY` environment variables, which most wrappers rely on, is only a hint. Any compiled binary, static runtime, custom DNS client, or hijacked shell command that ignores those variables bypasses the proxy. You need the agent and its entire process tree forced into the outbound proxy with zero opt-out.
+
+For hosted agents running inside Linux pods, steering is manageable. A custom Kubernetes operator or Cilium-style eBPF CNI can force every outbound packet from an agent pod into the off-host egress proxy outside anything the container can disable.
+
+On a macOS developer laptop, steering is brutal. Without eBPF, proper interception pushes you straight back into Apple's Endpoint Security or `NETransparentProxy` entitlements. You can half-steer with `sandbox-exec` (Seatbelt) by killing all outbound sockets except `localhost:<egress-proxy-port>`, yet software still has to route itself to that port. With signed binaries and Hardened Runtime on modern macOS, you cannot patch `getsockaddr` or interpose sockets with dynamic library injection, leaving most host tools hard to steer.
+
+## Why process-tree tracing breaks on macOS
+
+Many sandboxes also assume they can trace "the agent and everything it launches" by following parent-child PID trees across `fork` and `exec`. That is brittle on Linux and broken on macOS, where a process has dozens of native ways to spawn children or trigger work outside its own PID tree:
+
+- **`launchd` (`launchctl`, LaunchAgents, `SMAppService`):** Registering or kicking a job launches it under `launchd` (PID 1), detached from the agent's tree.
+- **LaunchServices (`open`, `NSWorkspace`):** Opening an application or URL hands launch execution to LaunchServices under `launchd`, outside the caller's process hierarchy.
+- **XPC and Mach bootstrap services:** Sending an IPC message wakes helper daemons in separate `launchd`-managed trees.
+- **iOS Simulator (`CoreSimulator`, `xcrun simctl`, `launchd_sim`):** Simulator runtimes and spawned test processes execute under `CoreSimulator` and `launchd_sim`, never as children of the agent.
+- **AppleEvents, `osascript`, Shortcuts, and Automator:** Driving already-running GUI apps like Terminal, Safari, or Finder executes actions inside long-lived processes owned by `launchd`.
+- **Daemonization (`setsid` and double-fork), `cron`/`at`, and local IPC servers:** Writing to a domain socket for Docker Desktop, an editor daemon, or a local build server moves execution out of the traced PID tree immediately.
+
+## Better OS primitives on the horizon
+
+The primitives do not have to stay stuck here. On Linux, **Landlock** adding real network inspection hooks beyond coarse on/off port toggles would make unprivileged agent containment practical without privileged eBPF sidecars. Because Landlock avoids upcalls to userspace by design, that means shipping a richer in-kernel policy language, which is tricky engineering though completely achievable.
+
+On macOS, the missing piece is developer access. Exposing a usable network steering primitive without gating it behind bespoke Apple entitlement approvals would let every local macOS sandbox enforce egress cleanly.
 
 <Compare leftTitle="Filesystem-first sandboxing" rightTitle="Network-first containment" caption="Defense in depth keeps local blast radius small while network egress policy removes the attacker's payoff.">
   <div slot="left">
@@ -104,9 +174,10 @@ Expected traffic inside that baseline passes without interruption. Anything outs
 
 <Steps>
 1. **Default-deny outbound L4 traffic** and keep an explicit hostname allowlist tied to DNS controlled by your proxy or filter.
-2. **Add L7 policy enforcement** for HTTP verbs, exact URI paths, inbound prompt scanning, and outbound secret detection.
-3. **Layer behavioral network profiles on top** so normal traffic runs uninterrupted and off-profile requests pause for operator approval.
-4. **Keep filesystem sandboxing underneath** as defense in depth for disk integrity, without betting secret protection on blocking every read.
+2. **Add L7 policy enforcement** for HTTP verbs, exact URI paths, and local on-device classifiers scanning inbound prompt injections and outbound DLP patterns.
+3. **Swap credentials at the proxy** using a central secret registry so the agent only sees dummy tokens inside its runtime.
+4. **Layer behavioral network profiles on top** (seeded by MCP and skill host declarations) so normal traffic runs uninterrupted and off-profile requests pause for operator approval.
+5. **Keep filesystem sandboxing underneath** as defense in depth for disk integrity, without betting secret protection on blocking every read.
 </Steps>
 
 No network to `evil.com` changes the economics of attacking an agent completely. Keep locking down the filesystem so an agent cannot trash your machine, and put the real enforcement wall where the stolen data tries to leave.
