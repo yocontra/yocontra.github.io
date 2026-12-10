@@ -111,7 +111,7 @@ describe('persistent barrel state and native collision', () => {
     expect(world.props).toBe(props)
     expect(world.grid).toBe(grid)
     source.protocol = PROTOCOL_VERSION
-    source.game = game(Array(8).fill(68))
+    source.game = game(new Array(8).fill(68))
     expect(() => applyFrontierState(source, world, new Map(), new Map())).not.toThrow()
   })
 

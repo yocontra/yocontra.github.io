@@ -21,7 +21,7 @@ export function riderView(id: string): unknown {
   const instances = Reflect.get(AppBase, '_applications') as Record<string, AppBase | null>
   const app = Object.values(instances).find(
     (candidate) =>
-      candidate?.root.findByName('camera') && candidate.root.findByTag(`rider:${id}`).length,
+      candidate?.root.findByName('camera') && candidate.root.findByTag(`rider:${id}`).length > 0,
   )
   const actor = app?.root.findByTag(`rider:${id}`)[0]
   const camera = app?.root.findByName('camera')

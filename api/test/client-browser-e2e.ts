@@ -23,6 +23,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { chromium } from 'playwright'
+import { inPage } from './in-page.ts'
 import { check, failed, openLocalD1 } from './local-d1.ts'
 
 const arg = (flag: string, fallback: string): string => {
@@ -68,20 +69,10 @@ await cdp.send('WebAuthn.addVirtualAuthenticator', {
 })
 await page.goto(`${SITE}/experiments/out-west/`)
 
-/** Runs `body` in the page with the client's own module at `path` as `m`. */
-function inPage<T>(path: string, body: string): Promise<T> {
-  return page.evaluate(
-    async ({ url, code }) => {
-      const m: unknown = await import(url)
-      const run = globalThis.eval as (src: string) => (mod: unknown) => Promise<T> // oxlint-disable-line no-eval -- evaluates the harness script in the test page
-      return await run(`(async (m) => { ${code} })`)(m)
-    },
-    { url: `${OW}/${path}`, code: body },
-  )
-}
-
 const name = `Browser ${Date.now().toString(36).slice(-5)}`
 const signUp = await inPage<{ ok: boolean }>(
+  page,
+  OW,
   'net/auth.ts',
   `return await m.signUp(${JSON.stringify(name)})`,
 )
@@ -119,14 +110,16 @@ async function sinks(): Promise<void> {
   book('admin_adjust', 10_000)
   // The first GET /me sets the away mark's baseline; acknowledge whatever the sign-up left.
   const me0 = await inPage<{ ok: boolean; value: { away: { asOf: number } } }>(
+    page,
+    OW,
     'net/api.ts',
     'return await m.fetchMe()',
   )
-  await inPage('net/social.ts', `return await m.ackAway(${me0.value.away.asOf})`)
+  await inPage(page, OW, 'net/social.ts', `return await m.ackAway(${me0.value.away.asOf})`)
   const dye = await inPage<{
     ok: boolean
     value?: { price: number; dyes: Record<string, string> }
-  }>('net/social.ts', `return await m.dyeItem('hat.battered-brim', 'oxblood')`)
+  }>(page, OW, 'net/social.ts', `return await m.dyeItem('hat.battered-brim', 'oxblood')`)
   check(
     'dyeItem',
     dye.ok && dye.value?.price === 500 && dye.value.dyes['hat.battered-brim'] === 'oxblood',
@@ -134,11 +127,15 @@ async function sinks(): Promise<void> {
   )
   const renamed = `${name} II`.slice(0, 16)
   const nc = await inPage<{ ok: boolean; value?: { name: string } }>(
+    page,
+    OW,
     'net/social.ts',
     `return await m.changeName(${JSON.stringify(renamed)})`,
   )
   check('changeName', nc.ok && nc.value?.name === renamed, JSON.stringify(nc))
   const round = await inPage<{ ok: boolean; value?: { rounds: { name: string }[] } }>(
+    page,
+    OW,
     'net/social.ts',
     'return await m.buyRound()',
   )
@@ -148,6 +145,8 @@ async function sinks(): Promise<void> {
     JSON.stringify(round),
   )
   const board = await inPage<{ ok: boolean; value?: { month: string } }>(
+    page,
+    OW,
     'net/social.ts',
     'return await m.fetchMostWanted()',
   )
@@ -157,6 +156,8 @@ async function sinks(): Promise<void> {
     JSON.stringify(board),
   )
   const poster = await inPage<{ ok: boolean; value?: { name: string } }>(
+    page,
+    OW,
     'net/social.ts',
     `return await m.fetchPoster(${JSON.stringify(renamed)})`,
   )
@@ -165,6 +166,8 @@ async function sinks(): Promise<void> {
     .query('SELECT name FROM accounts WHERE id != ? AND (flags & 3) = 0 LIMIT 1')
     .get(id) as { name: string }
   const blocked = await inPage<{ ok: boolean; value?: { blocked: string[] } }>(
+    page,
+    OW,
     'net/social.ts',
     `return await m.block(${JSON.stringify(other.name)})`,
   )
@@ -174,11 +177,15 @@ async function sinks(): Promise<void> {
     JSON.stringify(blocked),
   )
   const unblocked = await inPage<{ ok: boolean; value?: { blocked: string[] } }>(
+    page,
+    OW,
     'net/social.ts',
     `return await m.unblock(${JSON.stringify(other.name)})`,
   )
   check('unblock', unblocked.ok && unblocked.value?.blocked.length === 0, JSON.stringify(unblocked))
   const rep = await inPage<{ ok: boolean }>(
+    page,
+    OW,
     'net/social.ts',
     `return await m.report({ name: ${JSON.stringify(other.name)}, reason: 'name' })`,
   )
@@ -204,6 +211,8 @@ async function away(): Promise<void> {
   await notice.getByRole('button', { name: 'Much obliged' }).click()
   await sleep(1500)
   const me = await inPage<{ ok: boolean; value: { away: { total: number } } }>(
+    page,
+    OW,
     'net/api.ts',
     'return await m.fetchMe()',
   )
@@ -220,6 +229,8 @@ async function ranked(): Promise<void> {
     ;(globalThis as Record<string, unknown>).owRanked = { log: [] as unknown[] }
   })
   const started = await inPage<{ ok: boolean; error?: string }>(
+    page,
+    OW,
     'net/ranked.ts',
     `const r = await m.RankedSession.connect('XXXX.DUMMY.TOKEN.XXXX')
      if (!r.ok) return r

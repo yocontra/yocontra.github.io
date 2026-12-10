@@ -242,9 +242,6 @@
           "performance": {
             "noAwaitInLoops": "off"
           },
-          "security": {
-            "noGlobalEval": "off"
-          },
           "style": {
             "noPlaywrightWaitForSelector": "off"
           },
@@ -252,6 +249,16 @@
             "noConsole": "off",
             "noPlaywrightNetworkidle": "off",
             "noPlaywrightWaitForTimeout": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["api/src/index.ts", "api/test/production-worker.ts", "api/test/voice-worker.ts"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noBarrelFile": "off"
           }
         }
       }
@@ -336,6 +343,9 @@
         "rules": {
           "performance": {
             "noNamespaceImport": "off"
+          },
+          "style": {
+            "noProcessEnv": "off"
           }
         }
       }
@@ -369,6 +379,39 @@
         "rules": {
           "correctness": {
             "noUnresolvedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/experiments/out-west/content/**",
+        "src/experiments/out-west/scene/native-mounts.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNumericSeparators": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/experiments/out-west/client/application.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useConsistentTypeDefinitions": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/content/character-textures.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamedCaptureGroup": "off"
           }
         }
       }

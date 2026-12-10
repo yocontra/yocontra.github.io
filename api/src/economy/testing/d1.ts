@@ -60,6 +60,10 @@ function retryableStartup(error: unknown): boolean {
   return code === 'EBADF' && syscall === 'send' && WORKERD_CONFIG_WRITE.test(error.stack)
 }
 
+function combinedFailure(errors: unknown[], message: string, cause: unknown): AggregateError {
+  return new AggregateError(errors, message, { cause })
+}
+
 export async function openDatabase(
   createRuntime: () => D1Runtime = localD1Runtime,
   retry = true,
@@ -74,7 +78,7 @@ export async function openDatabase(
     } catch (cleanupError) {
       // Miniflare can rethrow the rejected startup promise after it finishes disposal.
       if (cleanupError !== error) {
-        throw new AggregateError([error, cleanupError], 'Local D1 startup and disposal failed')
+        throw combinedFailure([error, cleanupError], 'Local D1 startup and disposal failed', error)
       }
     }
     if (retry && retryableStartup(error)) {
@@ -106,7 +110,7 @@ export async function testDb(): Promise<TestDb> {
     try {
       await runtime.dispose()
     } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], 'Local D1 migration and disposal failed')
+      throw combinedFailure([error, cleanupError], 'Local D1 migration and disposal failed', error)
     }
     throw error
   }

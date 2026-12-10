@@ -3,10 +3,10 @@ export async function formatContent(paths: readonly string[]): Promise<void> {
   const typescript = paths.filter((path) => path.endsWith('.ts'))
   const data = paths.filter((path) => !path.endsWith('.ts'))
   const commands: string[][] = []
-  if (typescript.length) {
+  if (typescript.length > 0) {
     commands.push(['bun', 'node_modules/oxfmt/bin/oxfmt', '--write', ...typescript])
   }
-  if (data.length) {
+  if (data.length > 0) {
     commands.push(['bun', 'node_modules/@biomejs/biome/bin/biome', 'format', '--write', ...data])
   }
   const exits = await Promise.all(

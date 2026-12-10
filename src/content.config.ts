@@ -18,7 +18,7 @@ const blog = defineCollection({
     coverAlt: z.string().optional(),
     coverCaption: z.string().optional(),
     ogImage: z.string().optional(),
-    repo: z.string().url().optional(),
+    repo: z.url().optional(),
     repoLabel: z.string().optional(),
     demo: z.string().optional(),
     demoLabel: z.string().optional(),

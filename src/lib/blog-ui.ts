@@ -255,7 +255,7 @@ function initTocScrollspy(): void {
     if (!id) {
       continue
     }
-    const target = document.getElementById(id)
+    const target = document.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
     if (!target) {
       continue
     }

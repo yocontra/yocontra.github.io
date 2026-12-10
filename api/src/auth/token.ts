@@ -94,7 +94,15 @@ function parseClaims(payload: string): AccessClaims | null {
   ) {
     return null
   }
-  return v as unknown as AccessClaims
+  return {
+    sub: v.sub,
+    name: v.name,
+    sid: v.sid,
+    plat: v.plat,
+    auth_time: v.auth_time,
+    iat: v.iat,
+    exp: v.exp,
+  }
 }
 
 /** Returns the claims of a valid, unexpired token, or null. Never throws on bad input. */

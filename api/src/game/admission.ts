@@ -1,8 +1,6 @@
 import { AdmissionLeases as DurableRoomAdmission } from 'colyseus-cloudflare/admission'
 import { CEILINGS } from '../budget.ts'
 
-export class NativeBudgetRefusal extends Error {}
-
 export class AdmissionLeases extends DurableRoomAdmission {
   constructor(storage: DurableObjectStorage) {
     super(storage, {

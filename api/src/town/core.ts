@@ -5,9 +5,7 @@
  * directly.
  */
 import {
-  CONTRACT_VERSION,
   NONE,
-  type RosterEntry,
   type ServerControl,
   TOWN_CLOSE_REPLACED,
 } from '../../../src/experiments/out-west/contract/town.ts'
@@ -15,7 +13,6 @@ import {
   MAX_FRONTIER_BOTS,
   MAX_INPUT_MSGS_PER_SEC,
   MAX_PLAYERS,
-  SOFT_CAP,
   TICK_HZ,
 } from '../../../src/experiments/out-west/ffa/sim/constants.ts'
 import {
@@ -24,11 +21,7 @@ import {
   pairKey,
   type World,
 } from '../../../src/experiments/out-west/ffa/sim/state.ts'
-import type {
-  Deposit,
-  InputFrame,
-  Player,
-} from '../../../src/experiments/out-west/ffa/sim/types.ts'
+import type { InputFrame } from '../../../src/experiments/out-west/ffa/sim/types.ts'
 import {
   addPlayer,
   disconnectPlayer,
@@ -38,8 +31,35 @@ import {
 } from '../../../src/experiments/out-west/ffa/sim/world.ts'
 import { ShowdownJudge } from '../../../src/experiments/out-west/runtime/showdown.ts'
 import { looksLikeAimbot } from './aimbot.ts'
-import { BotDirector, freshBotName } from './bots.ts'
-import { applyPractice, botLevel, type PracticeOptions, stakeRespawns } from './practice.ts'
+import { BotDirector } from './bots.ts'
+import {
+  balanceTownBots,
+  broadcastControl,
+  type CoreMetrics,
+  collectDeposits,
+  createSession,
+  type Departure,
+  evictTownBot,
+  type JoinProfile,
+  type Peer,
+  reapGonePlayers,
+  type Session,
+  type SettledDeposit,
+  sendWelcome,
+  type TickOutput,
+  updateBlocked,
+} from './core-session.ts'
+import { applyPractice, type PracticeOptions, stakeRespawns } from './practice.ts'
+
+export type {
+  CoreMetrics,
+  Departure,
+  JoinProfile,
+  Peer,
+  Session,
+  SettledDeposit,
+  TickOutput,
+} from './core-session.ts'
 
 /** Lobbies keep at least this many bodies in town (bots fill in) while any human is present. */
 export const DEFAULT_TOWN_POPULATION = 6
@@ -47,81 +67,6 @@ const MAX_FLOOD_STRIKES = 60
 /** Aimbot heuristics (§3.7): flag, never auto-ban. */
 export const FLAG_AIMBOT = 1
 export const FLAG_FLOOD = 2
-
-/** Anything that can carry bytes or text to one client. */
-export interface Peer {
-  send: (data: Uint8Array | string) => void
-  close: (code: number, reason: string) => void
-}
-
-export interface JoinProfile {
-  accountId: string
-  name: string
-  level: number
-  prestige: number
-  loadout: readonly string[]
-  /** Wallet balance as of joining. */
-  banked: number
-  tcpRtt: number | null
-  /** False for dev accounts without a profile: nothing is written to D1 for them. */
-  ledger?: boolean
-  /** The equipped saddlebag's wire index (`bagStyleIndex`): the look of the bags this player drops. */
-  saddlebag?: number
-  /** In the Badlands (§8): deposits bank XP only, the dollars are frozen. */
-  frozen?: boolean
-  /** Accounts this one blocks or is blocked by: never paired in a call-out. */
-  blocked?: readonly string[]
-}
-
-export interface Session {
-  playerId: number
-  accountId: string
-  name: string
-  sessionId: string
-  joinedAt: number
-  peer: Peer | null
-  banked: number
-  roster: RosterEntry
-  rtt: number[]
-  tcpRtt: number | null
-  windowStart: number
-  windowCount: number
-  strikes: number
-  malformed: number
-  flags: number
-  xpFlushed: number
-  xpFlushIndex: number
-  ledger: boolean
-  /** Badlands: payouts frozen. */
-  frozen: boolean
-  blocked: Set<string>
-  msgsIn: number
-}
-
-/** A session that finished (left, lingered out, or kicked): settle its stats. */
-export interface Departure {
-  session: Session
-  player: Player
-}
-
-export interface SettledDeposit extends Deposit {
-  sessionId: string
-  /** The depositor is in the Badlands: book the XP, freeze the dollars. */
-  frozen?: boolean
-}
-
-export interface TickOutput {
-  deposits: SettledDeposit[]
-  departures: Departure[]
-}
-
-export interface CoreMetrics {
-  ticks: number
-  bytesOut: number
-  msgsOut: number
-  msgsIn: number
-  droppedIn: number
-}
 
 export class LobbyCore {
   private readonly maxBots: number
@@ -173,48 +118,11 @@ export class LobbyCore {
   }
 
   private broadcast(msg: ServerControl, except = -1): void {
-    const text = JSON.stringify(msg)
-    for (const s of this.sessions.values()) {
-      if (s.peer && s.playerId !== except) {
-        s.peer.send(text)
-      }
-    }
-  }
-
-  private roster(): RosterEntry[] {
-    const out: RosterEntry[] = []
-    for (const p of activePlayers(this.world)) {
-      out.push(this.sessions.get(p.id)?.roster ?? rosterOf(p, []))
-    }
-    return out
+    broadcastControl(this.sessions.values(), msg, except)
   }
 
   private welcome(s: Session): void {
-    s.peer?.send(
-      JSON.stringify({
-        type: 'welcome',
-        contractVersion: CONTRACT_VERSION,
-        lobbyId: this.lobbyId,
-        you: s.playerId,
-        tick: this.world.tick,
-        tickHz: TICK_HZ,
-        roster: this.roster(),
-        banked: s.banked,
-      } satisfies ServerControl),
-    )
-  }
-
-  /** Make room for a human by sending a bot home. */
-  private evictBot(): boolean {
-    for (const p of activePlayers(this.world)) {
-      if (p.bot && p.showdown < 0) {
-        this.world.burned += p.carried
-        p.carried = 0
-        p.gone = true
-        return true
-      }
-    }
-    return false
+    sendWelcome(this.lobbyId, this.world, this.sessions, s)
   }
 
   /** Apply current symmetric D1 truth to the account pair, resolving their live slots here. */
@@ -284,7 +192,7 @@ export class LobbyCore {
       this.welcome(existing)
       return existing
     }
-    while (this.occupied() >= MAX_PLAYERS && this.evictBot()) {
+    while (this.occupied() >= MAX_PLAYERS && evictTownBot(this.world)) {
       this.reapGone()
     }
     const id = addPlayer(this.world, {
@@ -299,29 +207,7 @@ export class LobbyCore {
     if (id < 0 || !p) {
       return null
     }
-    const s: Session = {
-      playerId: id,
-      accountId: profile.accountId,
-      name: profile.name,
-      sessionId: crypto.randomUUID(),
-      joinedAt: now,
-      peer,
-      banked: profile.banked,
-      roster: rosterOf(p, profile.loadout),
-      rtt: [],
-      tcpRtt: profile.tcpRtt,
-      windowStart: now,
-      windowCount: 0,
-      strikes: 0,
-      malformed: 0,
-      flags: 0,
-      xpFlushed: 0,
-      xpFlushIndex: 0,
-      ledger: profile.ledger !== false,
-      frozen: profile.frozen === true,
-      blocked: new Set(profile.blocked ?? []),
-      msgsIn: 0,
-    }
+    const s = createSession({ id, player: p, profile, peer, now })
     this.sessions.set(id, s)
     this.byAccount.set(profile.accountId, s)
     if (currentBlocks) {
@@ -422,61 +308,13 @@ export class LobbyCore {
     }
   }
 
-  private balanceBots(): void {
-    const humans = this.connectedHumans()
-    // Ambient bots stay under the soft cap (room for humans); an explicit dev/load-test target may
-    // fill all 32 slots (a joining human still sends one home).
-    const cap = Math.max(
-      0,
-      Math.min(this.maxBots, (this.botTarget > 0 ? MAX_PLAYERS : SOFT_CAP) - humans),
-    )
-    const wanted =
-      humans > 0 ? Math.min(cap, Math.max(this.botTarget, this.ambientPopulation - humans, 0)) : 0
-    let bots = 0
-    const names = new Set<string>()
-    for (const p of activePlayers(this.world)) {
-      bots += p.bot ? 1 : 0
-      names.add(p.name)
-    }
-    if (bots > wanted) {
-      this.evictBot()
-    } else if (bots < wanted && this.occupied() < MAX_PLAYERS) {
-      const n = this.world.tick + bots
-      const id = addPlayer(this.world, {
-        accountId: `bot:${this.lobbyId}:${n}`,
-        name: freshBotName(n, names),
-        level: botLevel(this.world, n, this.practice),
-        prestige: 0,
-        bot: true,
-      })
-      const p = this.world.players[id]
-      if (p) {
-        this.broadcast({ type: 'roster_add', entry: rosterOf(p, []) })
-      }
-    }
-  }
-
-  /** Free slots of players who have gone; returns departing humans. */
   private reapGone(): Departure[] {
-    const out: Departure[] = []
-    for (const p of this.world.players.filter((q): q is Player => q?.gone === true)) {
-      const s = this.sessions.get(p.id)
-      if (s) {
-        this.sessions.delete(p.id)
-        this.byAccount.delete(s.accountId)
-        s.peer?.close(1000, 'Left town.')
-        out.push({ session: s, player: p })
-      }
-      this.bots.forget(p.id)
-      for (const key of this.world.noDuel) {
-        if (key % 256 === p.id || Math.floor(key / 256) === p.id) {
-          this.world.noDuel.delete(key)
-        }
-      }
-      removePlayer(this.world, p.id)
-      this.broadcast({ type: 'roster_remove', id: p.id })
-    }
-    return out
+    return reapGonePlayers({
+      world: this.world,
+      sessions: this.sessions,
+      byAccount: this.byAccount,
+      bots: this.bots,
+    })
   }
 
   private flagCheats(): void {
@@ -490,7 +328,16 @@ export class LobbyCore {
 
   /** One 20 Hz tick. */
   tick(now: number, options: { frames?: (InputFrame | null)[] } = {}): TickOutput {
-    this.balanceBots()
+    balanceTownBots({
+      world: this.world,
+      maxBots: this.maxBots,
+      botTarget: this.botTarget,
+      ambientPopulation: this.ambientPopulation,
+      practice: this.practice,
+      lobbyId: this.lobbyId,
+      humans: this.connectedHumans(),
+      sessions: this.sessions,
+    })
     const frames = options.frames ?? []
     this.bots.frames(this.world, frames)
     step(this.world, frames)
@@ -500,18 +347,7 @@ export class LobbyCore {
     if (this.world.tick % TICK_HZ === 0) {
       this.flagCheats()
     }
-    const deposits: SettledDeposit[] = []
-    for (const d of this.world.deposits) {
-      const s = this.sessions.get(d.playerId)
-      if (d.bot || !s) {
-        // Bots' banked money leaves the economy.
-        this.world.burned += d.amount
-        continue
-      }
-      deposits.push({ ...d, sessionId: s.sessionId, ...(s.frozen ? { frozen: true } : {}) })
-    }
-    this.world.deposits = []
-    return { deposits, departures: this.reapGone() }
+    return { deposits: collectDeposits(this.world, this.sessions), departures: this.reapGone() }
   }
 
   sessionOf(playerId: number): Session | undefined {
@@ -541,17 +377,5 @@ export class LobbyCore {
 
   notice(text: string): void {
     this.broadcast({ type: 'notice', text })
-  }
-}
-
-function rosterOf(p: Player, loadout: readonly string[]): RosterEntry {
-  return { id: p.id, name: p.name, level: p.level, prestige: p.prestige, bot: p.bot, loadout }
-}
-
-function updateBlocked(session: Session | undefined, accountId: string, blocked: boolean): void {
-  if (blocked) {
-    session?.blocked.add(accountId)
-  } else {
-    session?.blocked.delete(accountId)
   }
 }

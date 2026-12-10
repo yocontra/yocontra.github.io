@@ -75,8 +75,8 @@ function mesh(doc: Document) {
 for (const id of ['gun.hardins-pair', 'outlaw-5', 'outlaw-16']) {
   it(`${id} paired variant preserves native geometry, PBR, rig and non-weapon clips`, async () => {
     const base = `public/experiments/out-west/3d/native-v2/${id.startsWith('gun.') ? 'equipment' : 'baked'}/${id}`
-    const a = await io.read(base + '.glb'),
-      b = await io.read(base + '.pair.glb')
+    const a = await io.read(`${base}.glb`)
+    const b = await io.read(`${base}.pair.glb`)
     await validateAuthoringInputs(b)
     expect(b.getRoot().getExtras().pairedGripSeats).toBe(true)
     expect(mesh(b)).toEqual(mesh(a))
@@ -93,9 +93,9 @@ for (const id of ['gun.hardins-pair', 'outlaw-5', 'outlaw-16']) {
       const bytes = await readFile(path)
       return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString()).materials
     }
-    expect(await material(base + '.pair.glb')).toEqual(await material(base + '.glb'))
-    const old = clips(a),
-      next = clips(b)
+    expect(await material(`${base}.pair.glb`)).toEqual(await material(`${base}.glb`))
+    const old = clips(a)
+    const next = clips(b)
     expect([...next.keys()].sort((left, right) => left.localeCompare(right))).toEqual(
       [...old.keys()].sort((left, right) => left.localeCompare(right)),
     )
@@ -109,8 +109,8 @@ it('published paired body curves match their authored seats and native reduction
   completeCharacterClips(body)
   uprightPosture(body)
   await body.transform(resampleNative())
-  const expected = clips(body),
-    actual = clips(await io.read('public/experiments/out-west/3d/native-v2/baked/moves.glb'))
+  const expected = clips(body)
+  const actual = clips(await io.read('public/experiments/out-west/3d/native-v2/baked/moves.glb'))
   for (const [name, data] of expected) {
     expect(actual.get(name)).toEqual(data)
   }

@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright'
+import { inPage as runInPage } from './in-page.ts'
 
 export const arg = (flag: string, fallback: string): string => {
   const i = process.argv.indexOf(flag)
@@ -91,14 +92,7 @@ export async function toHub(page: Page, path = '/experiments/out-west/'): Promis
 
 /** Runs `body` in the page with the client's own module at `path` as `m`. */
 export function inPage<T>(p: Page, path: string, body: string): Promise<T> {
-  return p.evaluate(
-    async ({ url, code }) => {
-      const m: unknown = await import(url)
-      const run = globalThis.eval as (src: string) => (mod: unknown) => Promise<T> // oxlint-disable-line no-eval -- evaluates the harness script in the test page
-      return await run(`(async (m) => { ${code} })`)(m)
-    },
-    { url: `${OW}/${path}`, code: body },
-  )
+  return runInPage<T>(p, OW, path, body)
 }
 
 /**

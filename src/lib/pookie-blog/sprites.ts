@@ -300,7 +300,6 @@ function applyParticles(grid: (Rgb | null)[][], expression: SpriteExpression, ph
       setPixel(grid, 2, 3, CRACK_GRAY)
       setPixel(grid, 14, 2, CRACK_GRAY)
     }
-    return
   }
 }
 

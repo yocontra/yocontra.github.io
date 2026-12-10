@@ -145,7 +145,7 @@ it('fits the scanned Trail Duds face to both gameplay rigs', async () => {
 })
 
 function surfaceHeights(parts: Primitive[], rays: Ray[]): number[] {
-  const heights = rays.map(() => -Infinity)
+  const heights = rays.map(() => Number.NEGATIVE_INFINITY)
   const tri = new Tri()
   const hit = new Vec3()
   for (const part of parts) {
@@ -161,7 +161,7 @@ function surfaceHeights(parts: Primitive[], rays: Ray[]): number[] {
       tri.v2.fromArray(positions.getElement(indices.getScalar(i + 2), [])).mulScalar(1000)
       for (const [index, ray] of rays.entries()) {
         if (tri.intersectsRay(ray, hit)) {
-          heights[index] = Math.max(heights[index] ?? -Infinity, hit.y)
+          heights[index] = Math.max(heights[index] ?? Number.NEGATIVE_INFINITY, hit.y)
         }
       }
     }

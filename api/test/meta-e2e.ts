@@ -22,7 +22,8 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { chromium, type Page } from 'playwright'
+import { chromium } from 'playwright'
+import { inPage } from './in-page.ts'
 import { check, failed, openLocalD1 } from './local-d1.ts'
 
 const arg = (flag: string, fallback: string): string => {
@@ -77,18 +78,6 @@ await context.addInitScript({
     globalThis.WebSocket = Watched
   })()`,
 })
-
-/** Runs `body` in the page with the client's own module at `path` as `m`. */
-function inPage<T>(p: Page, path: string, body: string): Promise<T> {
-  return p.evaluate(
-    async ({ url, code }) => {
-      const m: unknown = await import(url)
-      const run = globalThis.eval as (src: string) => (mod: unknown) => Promise<T> // oxlint-disable-line no-eval -- evaluates the harness script in the test page
-      return await run(`(async (m) => { ${code} })`)(m)
-    },
-    { url: `${OW}/${path}`, code: body },
-  )
-}
 
 async function shot(name: string): Promise<void> {
   await sleep(400)
@@ -189,6 +178,7 @@ console.log('\n2. Sign up: the guest purse migrates')
 const rider = `Meta ${Date.now().toString(36).slice(-5)}`
 const signUp = await inPage<{ ok: boolean }>(
   page,
+  OW,
   'net/auth.ts',
   `return await m.signUp(${JSON.stringify(rider)})`,
 )
@@ -219,6 +209,7 @@ await shot('toast-purse-1440')
 // a second migration from the same device is refused, and books nothing
 const again = await inPage<{ ok: boolean; status: number }>(
   page,
+  OW,
   'net/meta.ts',
   'return await m.migrateGuest({ marks: [{ tier: 3, challenge: true }], clears: 131071 })',
 )
@@ -255,6 +246,7 @@ const paid = db
 check('the daily paid once: $50 and 75 XP', paid.length === 1 && paid[0]?.delta === 50, paid)
 const board = await inPage<{ ok: boolean; value?: { rows: { name: string }[] } }>(
   page,
+  OW,
   'net/meta.ts',
   'return await m.fetchDailyBoard()',
 )
@@ -282,6 +274,7 @@ await shot('map-signed-1440')
 await page.keyboard.press('Escape')
 await inPage(
   page,
+  OW,
   'ui/gazette.ts',
   "m.showFrontPage(document.querySelector('.ow-hub').parentElement, 4); return null",
 )
@@ -309,6 +302,7 @@ await shot('achievements-375')
 await page.keyboard.press('Escape')
 await inPage(
   page,
+  OW,
   'ui/gazette.ts',
   "m.showFrontPage(document.querySelector('.ow-hub').parentElement, 9); return null",
 )
@@ -316,11 +310,12 @@ await shot('gazette-front-375')
 await page.keyboard.press('Space')
 await inPage(
   page,
+  OW,
   'ui/gazette.ts',
   "m.showEpilogue(document.querySelector('.ow-hub').parentElement); return null",
 )
 await shot('gazette-epilogue-375')
-await inPage(page, 'meta/progress.ts', 'return null')
+await inPage(page, OW, 'meta/progress.ts', 'return null')
 
 await browser.close()
 console.log(failed() === 0 ? '\nall good' : `\n${failed()} failed`)

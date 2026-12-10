@@ -18,38 +18,24 @@ import {
   RANKED_RESUME_WINDOW_MS,
   type RankedServerMessage,
 } from '../../src/experiments/out-west/contract/ranked.ts'
-import {
-  type DuelRecord,
-  ECONOMY_VERSION,
-  payout,
-  scoreRun,
-} from '../../src/experiments/out-west/data/economy.ts'
-import { isNameOwned } from './auth/accounts.ts'
+import { ECONOMY_VERSION } from '../../src/experiments/out-west/data/economy.ts'
 import { recordUsage } from './budget.ts'
 import { CreditOutbox } from './duel/credit-outbox.ts'
-import { outlawOpponent } from './duel/opponents.ts'
-import {
-  CALL_LEAD_MS,
-  rankedWaitPlan,
-  Standoff,
-  type Verdict,
-  type WaitStats,
-} from './duel/standoff.ts'
+import type { Verdict, WaitStats } from './duel/standoff.ts'
 import type { Env } from './env.ts'
 import { rttStats } from './judge.ts'
-import { type NameResult, validateName } from './names.ts'
 import { PING_INTERVAL_MS, RTT_SAMPLES } from './net/constants.ts'
-import { creditJobFor, RankedCredits } from './ranked/credit.ts'
+import { RankedCredits } from './ranked/credit.ts'
 import { recordRun } from './ranked/finish.ts'
+import { newRun, RUN_KEY, type RunState, resumedInfo, resumeVerdict } from './ranked/run-state.ts'
 import {
-  newRun,
-  type Phase,
-  RUN_KEY,
-  type RunState,
-  resumedInfo,
-  resumeVerdict,
-} from './ranked/run-state.ts'
-import { BOSS_LEVEL, LAST_LEVEL, tuningFor } from './tuning.ts'
+  type ActiveDuel,
+  parseClientMessage,
+  recordExpiredRun,
+  resolveBoardName,
+  resolveDuelVerdict,
+  startRunStandoff,
+} from './session-duel.ts'
 
 /** Kept for older imports; the session sees the whole Worker environment. */
 export type SessionEnv = Env
@@ -59,33 +45,6 @@ const IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const REPLACED = 4000
 /** The expiry alarm fires a moment after the window, so the verdict is unambiguous. */
 const RESUME_ALARM_SLACK_MS = RANKED_RESUME_WINDOW_MS + 1000
-
-interface ActiveDuel {
-  duel: number
-  level: number
-  phase: Phase
-  standoff: Standoff
-  done: boolean
-}
-
-type ClientMessage =
-  | { type: 'standoff'; duel: number; level: number }
-  | { type: 'shot'; duel: number; target: number; localMs: number | null }
-  | { type: 'pong'; n: number }
-  | { type: 'finish'; name: string }
-
-function parseMessage(raw: string): ClientMessage | null {
-  let value: unknown
-  try {
-    value = JSON.parse(raw)
-  } catch {
-    return null
-  }
-  if (typeof value !== 'object' || value === null || !('type' in value)) {
-    return null
-  }
-  return value as ClientMessage
-}
 
 export class DuelSession extends DurableObject<Env> {
   private socket: WebSocket | null = null
@@ -241,14 +200,7 @@ export class DuelSession extends DurableObject<Env> {
     }
     run.finished = true
     await this.save(run)
-    if (run.accountId && run.accountName) {
-      const name = validateName(run.accountName)
-      if (name.ok) {
-        await recordRun(this.env, run, name).catch((err: unknown) =>
-          console.error('expired run could not be recorded', err),
-        )
-      }
-    }
+    await recordExpiredRun(this.env, run)
   }
 
   // --- transport -------------------------------------------------------------------------------
@@ -353,7 +305,7 @@ export class DuelSession extends DurableObject<Env> {
   }
 
   private onMessage(data: string | ArrayBuffer): void {
-    const message = typeof data === 'string' ? parseMessage(data) : null
+    const message = typeof data === 'string' ? parseClientMessage(data) : null
     if (!message) {
       this.fail('Malformed message.')
       return
@@ -375,49 +327,25 @@ export class DuelSession extends DurableObject<Env> {
   // --- duel flow -------------------------------------------------------------------------------
 
   private onStandoff(duel: number, level: number): void {
-    const run = this.run
-    if (!run || run.finished || run.complete) {
-      this.fail('The run is over.')
-      return
-    }
-    if (this.active && !this.active.done) {
-      this.fail('A duel is already in progress.')
-      return
-    }
-    if (!Number.isInteger(duel) || duel < run.nextDuel) {
-      this.fail(`Duel numbers only go up: use ${run.nextDuel} or more.`)
-      return
-    }
-    if (level !== run.level) {
-      this.fail('Ranked runs go in order, starting with outlaw 1.')
-      return
-    }
-    const tuning = tuningFor(level, run.phase)
-    if (!tuning) {
-      this.fail('Unknown outlaw.')
-      return
-    }
-    run.nextDuel = duel + 1
-    run.inProgress = duel
-    void this.save(run)
-    const phase = run.phase
-    const standoff: Standoff = new Standoff({
-      mode: 'ranked',
-      seats: [
-        { kind: 'human', link: () => ({ ...rttStats(this.rttSamples), tcp: null }) },
-        outlawOpponent(tuning),
-      ],
-      plan: rankedWaitPlan(tuning),
-      leadMs: CALL_LEAD_MS,
-      events: {
-        cue: (cue) => this.send({ type: 'cue', duel, cue }),
-        call: (_seat, inMs) => this.send({ type: 'call', duel, inMs }),
-        end: (verdict, stats) => this.resolve(active, verdict, stats),
-      },
+    const started = startRunStandoff({
+      run: this.run,
+      currentActive: this.active,
+      duel,
+      level,
+      link: () => ({ ...rttStats(this.rttSamples), tcp: null }),
+      onCue: (cue) => this.send({ type: 'cue', duel, cue }),
+      onCall: (inMs) => this.send({ type: 'call', duel, inMs }),
+      onEnd: (active, verdict, stats) => this.resolve(active, verdict, stats),
     })
-    const active: ActiveDuel = { duel, level, phase, standoff, done: false }
-    this.active = active
-    standoff.start()
+    if (!started.ok) {
+      this.fail(started.error)
+      return
+    }
+    if (this.run) {
+      void this.save(this.run)
+    }
+    this.active = started.active
+    started.active.standoff.start()
   }
 
   private onShot(duel: number, target: number, localMs: number | null): void {
@@ -433,50 +361,18 @@ export class DuelSession extends DurableObject<Env> {
     if (!run || active.done || verdict.kind !== 'ranked' || this.active !== active) {
       return
     }
-    active.done = true
-    run.inProgress = null
-    const { outcome, reactionMs } = verdict
-    const record: DuelRecord = { level: active.level, outcome, reactionMs }
-
-    const bossPhaseOne = active.level === BOSS_LEVEL && active.phase === 1
-    let earned = 0
-    if (outcome === 'win' && bossPhaseOne) {
-      // Phase one only wounds him; the bounty is paid once, on the final kill.
-      run.phase = 2
-    } else {
-      run.records.push(record)
-      earned = payout(record)
-      if (outcome === 'win') {
-        run.winReactions.push(reactionMs ?? 0)
-        run.level++
-        run.phase = 1
-        run.complete = active.level >= LAST_LEVEL
-      }
-    }
-    run.coward ||= outcome === 'coward'
+    const { resultMessage, creditJob } = resolveDuelVerdict(run, active, verdict, stats)
     // Progress is stored before the result goes out (the output gate holds the message until the
     // write is durable), so a resumed run always continues from what the player was told.
     void this.save(run)
 
     // The credit job is stored before the result is sent too, and the outbox retries it (from an
     // alarm, across resets) until the D1 batch commits.
-    const queued = run.accountId
-      ? this.outbox.enqueue(
-          String(active.duel).padStart(4, '0'),
-          creditJobFor(run, { level: active.level, outcome, reactionMs, stats, bossPhaseOne }),
-        )
+    const queued = creditJob
+      ? this.outbox.enqueue(String(active.duel).padStart(4, '0'), creditJob)
       : null
 
-    this.send({
-      type: 'result',
-      duel: active.duel,
-      outcome,
-      reactionMs,
-      enemyMs: verdict.enemyMs,
-      payout: earned,
-      purse: scoreRun(run.records),
-      targetsHit: verdict.targetsHit,
-    })
+    this.send(resultMessage)
 
     if (queued) {
       this.ctx.waitUntil(
@@ -490,24 +386,12 @@ export class DuelSession extends DurableObject<Env> {
 
   // --- finish ----------------------------------------------------------------------------------
 
-  /** The leaderboard name: the account's own for a signed-in run; a guest may not take an owned one. */
-  private async boardName(run: RunState, rawName: string): Promise<NameResult> {
-    if (run.accountId && run.accountName) {
-      return validateName(run.accountName)
-    }
-    const name = validateName(rawName)
-    if (name.ok && (await isNameOwned(this.env, name.key))) {
-      return { ok: false, error: 'That name is taken. Pick another.' }
-    }
-    return name
-  }
-
   private async onFinish(rawName: string): Promise<void> {
     const run = this.run
     if (!run || run.finished) {
       return
     }
-    const name = await this.boardName(run, rawName)
+    const name = await resolveBoardName(this.env, run, rawName)
     if (!name.ok) {
       this.fail(name.error)
       return

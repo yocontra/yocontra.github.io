@@ -2,9 +2,6 @@
  * out-west API (Cloudflare Worker + D1 + Durable Objects). A thin router: each route module claims
  * the requests it owns. See api/migrations/README.md for ownership of the schema.
  */
-import { DailySession } from './daily/session.ts'
-import { Matchmaker } from './duel/matchmaker.ts'
-import { DuelRoom } from './duel/room.ts'
 import { runLedgerAudit } from './economy/audit.ts'
 import { rollover } from './economy/board.ts'
 import type { Env } from './env.ts'
@@ -20,11 +17,13 @@ import { rankedRoutes } from './routes/ranked.ts'
 import { socialRoutes } from './routes/social.ts'
 import { storeRoutes } from './routes/store.ts'
 import { townRoutes } from './routes/town.ts'
-import { DuelSession } from './session.ts'
-import { LobbyDirectory } from './town/directory.ts'
-import { Lobby } from './town/lobby.ts'
 
-export { DailySession, DuelRoom, DuelSession, Lobby, LobbyDirectory, Matchmaker }
+export { DailySession } from './daily/session.ts'
+export { Matchmaker } from './duel/matchmaker.ts'
+export { DuelRoom } from './duel/room.ts'
+export { DuelSession } from './session.ts'
+export { LobbyDirectory } from './town/directory.ts'
+export { Lobby } from './town/lobby.ts'
 
 const ROUTES: readonly RouteHandler[] = [
   leaderboardRoutes,
