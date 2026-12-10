@@ -21,7 +21,7 @@ export function isCoarsePointer(): boolean {
 }
 
 /** Evaluates whether the current viewport / device should receive mobile UI ergonomics. */
-export function computeIsMobile(): boolean {
+function computeIsMobile(): boolean {
   if (typeof globalThis.innerWidth !== 'number') {
     return false
   }

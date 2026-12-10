@@ -87,7 +87,7 @@ const VALIDATORS: Record<string, (m: Record<string, unknown>) => boolean> = {
 }
 
 /** Parse and shape-check one server message; null when it isn't one we know. */
-export function parseServerMessage(raw: unknown): ServerMessage | null {
+function parseServerMessage(raw: unknown): ServerMessage | null {
   if (typeof raw !== 'string') {
     return null
   }

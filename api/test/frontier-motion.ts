@@ -73,10 +73,6 @@ async function openRider(name: string, spotX: number, spotZ: number): Promise<Pa
   await page.addInitScript((hz: number) => {
     const period = 1000 / hz
     type Cb = (t: number) => void
-    const g = globalThis as unknown as {
-      requestAnimationFrame: (cb: Cb) => number
-      cancelAnimationFrame: (id: number) => void
-    }
     let queue: Cb[] = []
     let next = performance.now() + period
     let id = 0
@@ -96,13 +92,13 @@ async function openRider(name: string, spotX: number, spotZ: number): Promise<Pa
       setTimeout(pump, Math.max(0, next - performance.now() - 0.5))
     }
     setTimeout(pump, period)
-    g.requestAnimationFrame = (cb: Cb): number => {
+    Reflect.set(globalThis, 'requestAnimationFrame', (cb: Cb): number => {
       queue.push(cb)
       return ++id
-    }
-    g.cancelAnimationFrame = (): void => {
+    })
+    Reflect.set(globalThis, 'cancelAnimationFrame', (): void => {
       queue = []
-    }
+    })
   }, HZ)
 
   // Shape the lobby WebSocket: one-way lag plus uniform jitter, in order, both directions.

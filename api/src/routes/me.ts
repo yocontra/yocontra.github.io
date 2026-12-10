@@ -53,11 +53,7 @@ async function profileFor(env: Env, player: Player) {
 }
 
 /** Passive earnings since the player last dismissed the notice (§6 "while you were away"). */
-export async function awayReport(
-  env: Env,
-  accountId: string,
-  now = Date.now(),
-): Promise<AwayReport> {
+async function awayReport(env: Env, accountId: string, now = Date.now()): Promise<AwayReport> {
   const mark = await env.DB.prepare('SELECT away_seen_at FROM profiles WHERE account_id = ?')
     .bind(accountId)
     .first<{ away_seen_at: number | null }>()
@@ -84,7 +80,7 @@ export async function awayReport(
   }
 }
 
-export async function meResponse(env: Env, player: Player): Promise<MeResponse | null> {
+async function meResponse(env: Env, player: Player): Promise<MeResponse | null> {
   const detail = await profileFor(env, player)
   if (!detail) {
     return null

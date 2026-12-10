@@ -8,7 +8,7 @@ import { currentPlayer } from '../net/auth.ts'
 import { el } from './sheet.ts'
 
 /** "12 W · 8 L · 1 T · 3-win streak (best 5) · Early draws: 0" */
-export function recordLine(s: DuelStatsResponse): string {
+function recordLine(s: DuelStatsResponse): string {
   const streak = s.streak > 1 ? ` · ${s.streak}-win streak` : ''
   const best = s.bestStreak > 1 ? ` (best ${s.bestStreak})` : ''
   return `${s.wins} W · ${s.losses} L · ${s.draws} T${streak}${best} · Early draws: ${s.cowardice}`

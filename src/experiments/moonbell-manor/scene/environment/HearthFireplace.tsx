@@ -16,7 +16,7 @@ import { createGothicRoseWindowTexture } from '../textures/windowsAndPortraits.t
 const _emberDummy = new Object3D()
 
 /** Ornate Gothic Stained-Glass Rose Medallion set into the chimney breast above the mantel. */
-export function StainedGlassRoseWindow({ witchingHour }: { witchingHour: boolean }) {
+function StainedGlassRoseWindow({ witchingHour }: { witchingHour: boolean }) {
   const roseTex = useMemo(() => createGothicRoseWindowTexture(), [])
 
   useEffect(() => () => roseTex.dispose(), [roseTex])

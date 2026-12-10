@@ -127,7 +127,7 @@ function finishChannel(w: World, p: Player, kind: number): void {
 }
 
 /** The end of the 5 s "Leave town" channel: banked inside the bank, dropped anywhere else. */
-export function leaveTown(w: World, p: Player): void {
+function leaveTown(w: World, p: Player): void {
   if (inRect(w.grid.bankArea, p.x, p.z)) {
     deposit(w, p)
   } else {

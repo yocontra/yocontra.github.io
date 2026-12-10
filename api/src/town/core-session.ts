@@ -93,7 +93,7 @@ export interface CoreMetrics {
   droppedIn: number
 }
 
-export function rosterOf(p: Player, loadout: readonly string[]): RosterEntry {
+function rosterOf(p: Player, loadout: readonly string[]): RosterEntry {
   return { id: p.id, name: p.name, level: p.level, prestige: p.prestige, bot: p.bot, loadout }
 }
 
@@ -122,7 +122,7 @@ export function broadcastControl(
   }
 }
 
-export function buildRoster(world: World, sessions: ReadonlyMap<number, Session>): RosterEntry[] {
+function buildRoster(world: World, sessions: ReadonlyMap<number, Session>): RosterEntry[] {
   const out: RosterEntry[] = []
   for (const p of activePlayers(world)) {
     out.push(sessions.get(p.id)?.roster ?? rosterOf(p, []))

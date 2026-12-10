@@ -85,7 +85,7 @@ function tapDebugMeters(
   dbg.tap('voice', buses.voice)
 }
 
-export function buildAudioGraph(
+function buildAudioGraph(
   ctx: AudioContext,
   volumes: Readonly<Record<VolumeKind, number>>,
   roomAmount: number,

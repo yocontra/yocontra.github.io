@@ -156,7 +156,7 @@ function attachHostDomListeners(route: HostEventRoute): void {
 }
 
 /** Creates the default browser / Expo WebView bridge. */
-export function createWebOrExpoBridge(): GameHostBridge {
+function createWebOrExpoBridge(): GameHostBridge {
   const isExpoWebView = getWebViewBridge() !== null
   const memoryCache = new Map<string, string>()
   const pending = new Map<string, (msg: IncomingHostMessage) => void>()

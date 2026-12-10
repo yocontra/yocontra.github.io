@@ -69,7 +69,7 @@ export function loadRecord(): FrontierRecord {
   }
 }
 
-export function saveRecord(r: FrontierRecord): void {
+function saveRecord(r: FrontierRecord): void {
   try {
     localStorage.setItem(
       KEY,
@@ -88,7 +88,7 @@ export function patchRecord(patch: Partial<FrontierRecord>): FrontierRecord {
 }
 
 /** Lifetime practice kill/death ratio (1 with no record yet), for the bots' skill. */
-export function practiceKd(r: FrontierRecord): number {
+function practiceKd(r: FrontierRecord): number {
   if (r.kills + r.deaths < 10) {
     return 1
   }

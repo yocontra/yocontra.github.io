@@ -190,7 +190,7 @@ function validateSettings(raw: unknown): GameSettings {
 }
 
 /** Creates a fresh validated initial save state seeded for today's Moon Phase. */
-export function createInitialMoonbellSave(date = new Date()): MoonbellSaveData {
+function createInitialMoonbellSave(date = new Date()): MoonbellSaveData {
   const profile = getDailyHauntProfile(date)
   return {
     version: SAVE_VERSION,

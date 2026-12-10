@@ -36,7 +36,7 @@ export interface SaveData {
   bestTotal: number
 }
 
-export function emptyRun(): RunResult {
+function emptyRun(): RunResult {
   return { version: 1, duels: [], total: 0 }
 }
 

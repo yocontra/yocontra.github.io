@@ -76,7 +76,7 @@ export function killEnemyAnim(d: NativeDirector, victim: DuelActor | null): void
 }
 
 /** A round lands on a man: dust beaten out of his coat along the shot, cloth, a spark. No blood. */
-export function hitFx(d: NativeDirector, at: Vec3, away: Vec3, lethal: boolean): void {
+function hitFx(d: NativeDirector, at: Vec3, away: Vec3, lethal: boolean): void {
   shotVisuals(d.game, true).impact(at, true)
   d.dust.emit(at, 26, {
     speed: 0.4,
@@ -124,7 +124,7 @@ export function focusRemaining(d: NativeDirector, who: 0 | 1): void {
 // ------------------------------------------------------------------------------- the outcomes
 
 /** Time scale through an outcome: 1x lead, slow segment, eased ramp back to 1x. */
-export function slowMo(k: number, lead: number, slow: number, scale: number): number {
+function slowMo(k: number, lead: number, slow: number, scale: number): number {
   if (k < lead) {
     return 1
   }
@@ -268,7 +268,7 @@ export function trickStamp(d: NativeDirector): string | null {
 }
 
 /** The lose card's receipt: both times, or why there's only one. */
-export function loseTimes(d: NativeDirector): void {
+function loseTimes(d: NativeDirector): void {
   const you = d.reactionMs ?? d.lateMs
   const him = d.m.hisMs
   if (him === null) {

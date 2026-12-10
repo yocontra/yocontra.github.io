@@ -249,14 +249,18 @@ async function ranked(): Promise<void> {
      return { ok: true }`,
   )
   check('RankedSession.connect', started.ok, JSON.stringify(started))
-  const log = (): Promise<
-    {
-      type: string
-      duel?: number
-      outcome?: string
-      resumed?: { level: number; voided: number | null; nextDuel: number }
-    }[]
-  > => page.evaluate(() => (globalThis as unknown as { owRanked: { log: never[] } }).owRanked.log)
+  interface RankedLogEntry {
+    type: string
+    duel?: number
+    outcome?: string
+    resumed?: { level: number; voided: number | null; nextDuel: number }
+  }
+  interface RankedBridge {
+    log: RankedLogEntry[]
+    s: { standoff: (d: number, l: number) => void }
+  }
+  const log = (): Promise<RankedLogEntry[]> =>
+    page.evaluate(() => (Reflect.get(globalThis, 'owRanked') as RankedBridge).log)
   const waitLog = async (
     pred: (l: Awaited<ReturnType<typeof log>>) => boolean,
     ms = 30_000,
@@ -272,10 +276,7 @@ async function ranked(): Promise<void> {
   }
   const stage = (duel: number, level: number): Promise<void> =>
     page.evaluate(
-      ([d, l]) =>
-        (
-          globalThis as unknown as { owRanked: { s: { standoff: (d: number, l: number) => void } } }
-        ).owRanked.s.standoff(d ?? 0, l ?? 0),
+      ([d, l]) => (Reflect.get(globalThis, 'owRanked') as RankedBridge).s.standoff(d ?? 0, l ?? 0),
       [duel, level],
     )
   await sleep(1200)

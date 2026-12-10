@@ -21,7 +21,7 @@ const parseRecent = (text: string | null | undefined): number[] => {
 }
 
 /** The account's most recent judged reactions, oldest first. */
-export async function recentReactions(env: Env, accountId: string): Promise<number[]> {
+async function recentReactions(env: Env, accountId: string): Promise<number[]> {
   const [samples, stats] = await env.DB.batch([
     env.DB.prepare(
       'SELECT ms FROM ghost_samples WHERE account_id = ? ORDER BY id DESC LIMIT 40',

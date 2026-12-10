@@ -67,7 +67,7 @@ export interface Notice {
 }
 
 /** "Your ghost gunned down 3 greenhorns while you were away: +$41". */
-export function awayNotices(a: AwayReport | undefined): Notice[] {
+function awayNotices(a: AwayReport | undefined): Notice[] {
   if (!a) {
     return []
   }
@@ -97,7 +97,7 @@ const rewardName = (id: string): string =>
   itemById(id)?.name ?? (id === MOST_WANTED_FRAME ? 'Most Wanted frame (dated)' : id)
 
 /** Levels gained and reward items granted since this device last saw the profile. */
-export function progressNotices(me: MeResponse): Notice[] {
+function progressNotices(me: MeResponse): Notice[] {
   const seen = load(me.accountId)
   const rewards = me.owned.filter(isReward)
   store(me.accountId, { level: me.level, prestige: me.prestige, rewards })

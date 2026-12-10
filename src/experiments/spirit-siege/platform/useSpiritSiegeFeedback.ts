@@ -22,7 +22,7 @@ export interface SiegeFlags {
   upgradeHoldTriggered: boolean
 }
 
-export function getNextOnboardingStep(
+function getNextOnboardingStep(
   step: OnboardingStep,
   hud: HudSnapshot,
   quickBuildType: TowerType | null,

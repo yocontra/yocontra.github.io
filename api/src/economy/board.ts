@@ -57,7 +57,7 @@ const toRow = (r: Omit<RankedRow, 'account_id'>): MostWantedRow => ({
 })
 
 /** The live top `limit` of `month`. */
-export async function liveTop(env: Env, month: string, limit: number): Promise<MostWantedRow[]> {
+async function liveTop(env: Env, month: string, limit: number): Promise<MostWantedRow[]> {
   const { results } = await env.DB.prepare(`${RANKED} ORDER BY rank LIMIT ?2`)
     .bind(month, limit)
     .all<RankedRow>()
@@ -65,7 +65,7 @@ export async function liveTop(env: Env, month: string, limit: number): Promise<M
 }
 
 /** An account's rank and earnings in `month` (rank null if it earned nothing or is shadowed). */
-export async function standingIn(
+async function standingIn(
   env: Env,
   month: string,
   accountId: string,
@@ -85,7 +85,7 @@ export async function standingIn(
 }
 
 /** The frozen winners of a closed month (empty if it isn't frozen yet). */
-export async function frozenWinners(env: Env, month: string): Promise<MostWantedRow[]> {
+async function frozenWinners(env: Env, month: string): Promise<MostWantedRow[]> {
   const { results } = await env.DB.prepare(
     `SELECT w.rank, w.name, w.earned, COALESCE(p.level, 1) AS level,
        COALESCE(p.prestige, 0) AS prestige

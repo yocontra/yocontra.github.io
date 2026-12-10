@@ -226,9 +226,6 @@
             "noProcessGlobal": "off",
             "noUndeclaredVariables": "off"
           },
-          "performance": {
-            "noAwaitInLoops": "off"
-          },
           "suspicious": {
             "noConsole": "off"
           }
@@ -239,9 +236,6 @@
       "includes": ["api/test/**"],
       "linter": {
         "rules": {
-          "performance": {
-            "noAwaitInLoops": "off"
-          },
           "style": {
             "noPlaywrightWaitForSelector": "off"
           },
@@ -259,16 +253,6 @@
         "rules": {
           "performance": {
             "noBarrelFile": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["**/*.test.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noMagicNumbers": "off"
           }
         }
       }
@@ -313,9 +297,6 @@
         "rules": {
           "correctness": {
             "noUnresolvedImports": "off"
-          },
-          "security": {
-            "noGlobalEval": "off"
           },
           "style": {
             "noPlaywrightWaitForSelector": "off"

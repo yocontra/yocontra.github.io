@@ -11,7 +11,7 @@ import { BucketResponse } from './bucket-response.ts'
 import { NativeRagdolls } from './ragdolls.ts'
 import type { BreakableWindows } from './windows.ts'
 
-export function barrelFragmentUrl(): string {
+function barrelFragmentUrl(): string {
   const source = Object.entries(DYNAMIC_ASSETS).find(([name]) => name === 'barrel-fragments')?.[1]
   if (!source) {
     throw new Error('Rebuild barrel fragments before starting Perdition')

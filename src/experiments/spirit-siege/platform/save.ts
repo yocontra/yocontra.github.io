@@ -235,7 +235,7 @@ function validateMeta(raw: unknown): SpiritSiegeMetaSave {
   }
 }
 
-export function createInitialSpiritSiegeSave(): SpiritSiegeSaveData {
+function createInitialSpiritSiegeSave(): SpiritSiegeSaveData {
   const todayKey = getTodayDateKey()
   const dailyInfo = getDailyChallengeInfo()
   return {

@@ -39,7 +39,7 @@ function heightValue(): string {
 }
 
 /** Writes the CSS safe-area and app-height variables once. */
-export function applyViewportVars(root: HTMLElement = document.documentElement): Insets {
+function applyViewportVars(root: HTMLElement = document.documentElement): Insets {
   const native = nativeSafeArea()
   const insets = native ?? measureEnvInsets()
   for (const side of SIDES) {

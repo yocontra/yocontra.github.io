@@ -20,7 +20,7 @@ export interface QueueHandlers {
 
 const KNOWN = new Set(['queued', 'ping', 'status', 'matched', 'refused', 'error'])
 
-export function parseQueueMessage(raw: unknown): QueueServerMessage | null {
+function parseQueueMessage(raw: unknown): QueueServerMessage | null {
   if (typeof raw !== 'string') {
     return null
   }

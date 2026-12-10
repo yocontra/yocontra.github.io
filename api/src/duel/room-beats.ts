@@ -216,7 +216,7 @@ export function deliverDuelSettlement(
   host.io.settle(duel).then(sendResults, () => sendResults(null))
 }
 
-export function resolveTaunt(opts: {
+function resolveTaunt(opts: {
   taunt: unknown
   beat: Beat
   lastAt: number

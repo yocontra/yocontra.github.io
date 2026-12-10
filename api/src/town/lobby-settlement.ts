@@ -43,7 +43,7 @@ export async function loadPersistedDeposits(
   return { lobbyId, visits }
 }
 
-export function recordPendingDeposit(params: {
+function recordPendingDeposit(params: {
   ctx: DurableObjectState
   lobbyId: string
   deposit: SettledDeposit
@@ -141,7 +141,7 @@ export function queueXpFlush(options: {
   return next
 }
 
-export async function runXpFlush(params: {
+async function runXpFlush(params: {
   env: Env
   dep: Departure
   leftAt: number | null

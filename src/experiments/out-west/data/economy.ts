@@ -55,7 +55,7 @@ export function bountyFor(level: number): number {
 }
 
 /** The speed bonus alone for a win at `reactionMs` on `level`. */
-export function drawBonus(level: number, reactionMs: number | null): number {
+function drawBonus(level: number, reactionMs: number | null): number {
   if (reactionMs === null || !Number.isFinite(reactionMs) || reactionMs < MIN_HUMAN_MS) {
     return 0
   }
@@ -64,7 +64,7 @@ export function drawBonus(level: number, reactionMs: number | null): number {
 }
 
 /** The fine for shooting this outlaw in the back. */
-export function cowardFine(level: number): number {
+function cowardFine(level: number): number {
   const b = bountyFor(level)
   return b > 0 ? Math.max(COWARD_FINE_MIN, Math.round(b * COWARD_FINE)) : 0
 }

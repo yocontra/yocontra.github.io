@@ -62,7 +62,7 @@ export interface FakeD1 {
   d1: D1Database
 }
 
-export function fakeD1(): FakeD1 {
+function fakeD1(): FakeD1 {
   const db = new Database(':memory:')
   db.exec('PRAGMA foreign_keys = ON')
   for (const file of readdirSync(MIGRATIONS)

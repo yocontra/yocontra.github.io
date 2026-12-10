@@ -5,7 +5,7 @@ import type { Env } from '../env.ts'
 import { VoiceCoordinator } from '../voice/coordinator.ts'
 import type { LobbyCore } from './core.ts'
 
-export function sendVoice(peer: { send: (data: Uint8Array | string) => void }, msg: object): void {
+function sendVoice(peer: { send: (data: Uint8Array | string) => void }, msg: object): void {
   try {
     peer.send(JSON.stringify(msg))
   } catch {

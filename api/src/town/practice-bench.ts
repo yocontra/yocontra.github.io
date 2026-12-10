@@ -228,7 +228,7 @@ function tally(
   }
 }
 
-export async function practiceRun(
+async function practiceRun(
   minutes: number,
   seed: number,
   practice: PracticeOptions | null,

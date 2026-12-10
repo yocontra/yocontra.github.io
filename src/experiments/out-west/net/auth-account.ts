@@ -1,10 +1,5 @@
 import { sendSignal, startAuthentication, startRegistration } from '@simplewebauthn/browser'
-import type {
-  AccountInfo,
-  AppAuthorizeRequest,
-  PasskeyInfo,
-  TicketPurpose,
-} from '../contract/auth.ts'
+import type { AccountInfo, AppAuthorizeRequest, PasskeyInfo } from '../contract/auth.ts'
 import { isRecord } from '../contract/validate.ts'
 import {
   type AuthenticationOptions,
@@ -20,22 +15,6 @@ import {
 export interface AuthSessionAccess {
   getAccessToken: () => Promise<string | null>
   clearSession: () => void
-}
-
-/** A 30 s single-use WebSocket ticket for `purpose`. */
-export async function fetchTicket(
-  access: AuthSessionAccess,
-  purpose: TicketPurpose,
-): Promise<AuthResult<string>> {
-  const bearer = await access.getAccessToken()
-  if (!bearer) {
-    return { ok: false, error: 'Sign in first.' }
-  }
-  const r = await api('/tickets', { bearer, body: JSON.stringify({ purpose }) })
-  if (r.status === 201 && isRecord(r.body) && typeof r.body.ticket === 'string') {
-    return { ok: true, value: r.body.ticket }
-  }
-  return { ok: false, error: politeError(r, 'Couldn’t get a connection ticket.') }
 }
 
 /** The account's details and passkeys. */

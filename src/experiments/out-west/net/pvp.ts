@@ -38,7 +38,7 @@ const KNOWN = new Set([
   'closed',
 ])
 
-export function parseRoomMessage(raw: unknown): RoomServerMessage | null {
+function parseRoomMessage(raw: unknown): RoomServerMessage | null {
   if (typeof raw !== 'string') {
     return null
   }

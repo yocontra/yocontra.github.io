@@ -83,7 +83,7 @@ export const GHOST_MIN_DRAW_MS = 140
 const GHOST_NOISE_SD_MS = 8
 
 /** Standard normal via Box–Muller. */
-export function gaussian(rng: Rng): number {
+function gaussian(rng: Rng): number {
   const u = Math.max(Number.EPSILON, rng())
   const v = rng()
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)

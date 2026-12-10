@@ -19,7 +19,7 @@ import type { Env } from '../env.ts'
 import { ledgerStatements } from './ledger.ts'
 
 /** Fails the batch unless the statement just before it changed exactly one row. */
-export function guardStatements(env: Env): D1PreparedStatement[] {
+function guardStatements(env: Env): D1PreparedStatement[] {
   return [
     env.DB.prepare('INSERT INTO batch_guard (ok) VALUES (changes())'),
     env.DB.prepare('DELETE FROM batch_guard'),

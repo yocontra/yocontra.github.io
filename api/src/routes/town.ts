@@ -45,7 +45,7 @@ export function reopensOn(now = new Date()): string {
   return next.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })
 }
 
-export function refusalMessage(reason: TownJoinRefusal, now = new Date()): string {
+function refusalMessage(reason: TownJoinRefusal, now = new Date()): string {
   switch (reason) {
     case 'over_budget':
       return `Perdition is closed for the rest of the day. It reopens on ${reopensOn(now)} (UTC). Quick Draw is still open.`

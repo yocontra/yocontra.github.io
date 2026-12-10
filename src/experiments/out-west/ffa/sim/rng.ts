@@ -27,7 +27,7 @@ export class Rng {
 }
 
 /** Hash a few u32s into one (per-shot spread seeds that don't consume world RNG). */
-export function hash32(...parts: readonly number[]): number {
+function hash32(...parts: readonly number[]): number {
   let h = 0x81_1c_9d_c5
   for (const p of parts) {
     h ^= p >>> 0

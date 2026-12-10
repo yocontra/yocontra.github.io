@@ -8,7 +8,7 @@ import { money } from '../data/economy.ts'
 
 export const TAB_KEY = 'out-west-store-tab'
 
-export function recall(key: string): string | null {
+function recall(key: string): string | null {
   try {
     return localStorage.getItem(key)
   } catch {

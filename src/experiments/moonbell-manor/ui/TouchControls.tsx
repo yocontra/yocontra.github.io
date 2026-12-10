@@ -208,7 +208,7 @@ export function FloatingStick({
   )
 }
 
-export function HoldButton({
+function HoldButton({
   touch,
   name,
   className = '',
@@ -258,7 +258,7 @@ export function HoldButton({
   )
 }
 
-export function TapButton({
+function TapButton({
   touch,
   name,
   className = '',

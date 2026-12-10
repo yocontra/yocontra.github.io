@@ -44,7 +44,7 @@ export function surfaceTop(s: Surface, x: number, z: number): number {
 }
 
 /** Whether a circle at (x, z) overlaps a rect. */
-export function circleHitsRect(x: number, z: number, r: number, rect: Rect): boolean {
+function circleHitsRect(x: number, z: number, r: number, rect: Rect): boolean {
   const nx = Math.max(rect.x, Math.min(x, rect.x + rect.w))
   const nz = Math.max(rect.z, Math.min(z, rect.z + rect.d))
   return (x - nx) ** 2 + (z - nz) ** 2 < r * r

@@ -125,7 +125,7 @@ export function walkShot(d: NativeDirector): void {
 }
 
 /** The wait's slow eased dolly-in (settles toward 0.9 m). */
-export function waitPush(d: NativeDirector): number {
+function waitPush(d: NativeDirector): number {
   if (!d.pushing || reduced(d)) {
     return 0
   }

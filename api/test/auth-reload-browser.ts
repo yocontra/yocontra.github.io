@@ -51,6 +51,20 @@ interface CdpEvent {
   sessionId?: string
 }
 
+function isJson(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function toCdpEvent(message: Json): CdpEvent | null {
+  if (typeof message.method !== 'string') {
+    return null
+  }
+  const params = isJson(message.params) ? message.params : {}
+  return typeof message.sessionId === 'string'
+    ? { method: message.method, params, sessionId: message.sessionId }
+    : { method: message.method, params }
+}
+
 class Cdp {
   private readonly ws: WebSocket
   private seq = 0
@@ -68,8 +82,12 @@ class Cdp {
         this.pending.get(m.id)?.((m.result as Json | undefined) ?? {})
         this.pending.delete(m.id)
       } else {
+        const event = toCdpEvent(m)
+        if (!event) {
+          return
+        }
         for (const l of this.listeners) {
-          l(m as unknown as CdpEvent)
+          l(event)
         }
       }
     })

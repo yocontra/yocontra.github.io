@@ -104,7 +104,7 @@ export function duckForStandoff(d: NativeDirector, ramp: number): void {
 }
 
 /** The time-of-day bed under every duel phase, hushed for the standoff, and the odd hawk or dog. */
-export function tickAmbience(d: NativeDirector, dt: number): void {
+function tickAmbience(d: NativeDirector, dt: number): void {
   const day = d.outlaw.day
   const level = d.m.ambLevel * (d.phase === 'wait' ? WAIT_HUSH : 1)
   d.c.audio.setTimeOfDay(day, level, d.m.ambRamp)
@@ -282,7 +282,7 @@ function vignette(d: NativeDirector, k: number): void {
   }
 }
 
-export function tickGrade(d: NativeDirector, realDt: number): void {
+function tickGrade(d: NativeDirector, realDt: number): void {
   const m = d.m
   // the colour drains out of the street when you're shot (and comes back for the retry)
   m.sat += (m.satTarget - m.sat) * Math.min(1, realDt * 3)
@@ -333,7 +333,7 @@ export function settleTurn(d: NativeDirector, actor: DuelActor): void {
   }
 }
 
-export function tickTurns(d: NativeDirector, dt: number): void {
+function tickTurns(d: NativeDirector, dt: number): void {
   for (const turn of d.m.turns) {
     turn.t += dt
     const k = clamp01(turn.t / turn.secs)
@@ -344,7 +344,7 @@ export function tickTurns(d: NativeDirector, dt: number): void {
 }
 
 /** His draw time from his first planned shot: aimed just before it lands. */
-export function tickBodies(d: NativeDirector, dt: number): void {
+function tickBodies(d: NativeDirector, dt: number): void {
   const dying = d.m.dying
   const layer = dying?.actor.model.anim?.baseLayer
   if (

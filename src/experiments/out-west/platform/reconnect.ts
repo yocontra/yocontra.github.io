@@ -53,7 +53,7 @@ const STALE_CHECK_MS = 250
 const defaultFinal = (code: number): boolean => code === 1000 || (code >= 4000 && code < 4100)
 
 /** Delay before reconnect attempt `n` (1-based). The last backoff step repeats. */
-export function backoffDelay(n: number, steps: readonly number[] = DEFAULT_BACKOFF_MS): number {
+function backoffDelay(n: number, steps: readonly number[] = DEFAULT_BACKOFF_MS): number {
   return steps[Math.min(Math.max(n, 1), steps.length) - 1] ?? 0
 }
 

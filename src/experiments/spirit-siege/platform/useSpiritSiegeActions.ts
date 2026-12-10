@@ -22,7 +22,7 @@ import type { MusicIntensity } from './music.tsx'
 import type { SpiritSiegeSaveData } from './save.ts'
 import type { SiegeFlags } from './useSpiritSiegeFeedback.ts'
 
-export function buildOnboardingMeta(
+function buildOnboardingMeta(
   step: OnboardingStep,
   showTouchControls: boolean,
   hasSelectedTower: boolean,

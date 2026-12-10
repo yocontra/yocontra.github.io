@@ -199,7 +199,7 @@ export function tickCock(d: NativeDirector): void {
 
 // ---------------------------------------------------------------------------------- the walk
 
-export function enterWalk(d: NativeDirector): void {
+function enterWalk(d: NativeDirector): void {
   d.enter('walk')
   d.walkLines = 0
   d.c.hud.hideCard()

@@ -53,7 +53,7 @@ export async function issueNativeSeat(options: {
   })
 }
 
-export async function acceptNativeClient(options: {
+async function acceptNativeClient(options: {
   ctx: DurableObjectState
   request: Request
   native: NativeFrontierRoom

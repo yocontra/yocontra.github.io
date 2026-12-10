@@ -45,7 +45,7 @@ function environmentState(game: Record<string, unknown>) {
   return { health: decodePropHealth(game.props), seed }
 }
 /** Prediction adopts static cover before replaying commands from this decoded snapshot. */
-export function environmentFromSnapshot(value: string) {
+function environmentFromSnapshot(value: string) {
   return environmentState(gameData(value))
 }
 /** Share validated collision data only within one connection. Presentation decodes its own state. */

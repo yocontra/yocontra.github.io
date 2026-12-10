@@ -304,7 +304,7 @@ function applyParticles(grid: (Rgb | null)[][], expression: SpriteExpression, ph
 }
 
 /** Builds a 16x12 RGB pixel grid for an archetype portrait and mood expression. */
-export function buildPortraitGrid(
+function buildPortraitGrid(
   archetypeId: ArchetypeId,
   expression: SpriteExpression,
   frameIndex = 0,

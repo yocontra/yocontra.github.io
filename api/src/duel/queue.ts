@@ -65,7 +65,7 @@ export function sameNetwork(a: QueueEntry['net'], b: QueueEntry['net']): boolean
 }
 
 /** The same pair can't be matched more than twice in a row from the queue. */
-export function thirdInARow(a: QueueEntry, b: QueueEntry): boolean {
+function thirdInARow(a: QueueEntry, b: QueueEntry): boolean {
   const aTwice =
     a.lastOpponents.length >= 2 && a.lastOpponents.slice(0, 2).every((o) => o === b.accountId)
   const bTwice =

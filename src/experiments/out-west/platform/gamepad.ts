@@ -118,7 +118,7 @@ function visible(el: Element): boolean {
 }
 
 /** The menu that owns input now, or null in play. */
-export function activeMenu(): HTMLElement | null {
+function activeMenu(): HTMLElement | null {
   const open = [...document.querySelectorAll<HTMLElement>(MENU)].filter(visible)
   // the saloon sits under its sheets: prefer anything else that's open
   const top = open.filter((m) => !m.classList.contains('ow-hub')).at(-1) ?? open.at(-1)
@@ -145,7 +145,7 @@ function firstChoice(items: HTMLElement[]): HTMLElement | undefined {
 }
 
 /** Moves focus to the nearest control in `dir` inside the open menu. Returns true when it moved. */
-export function moveFocus(menu: HTMLElement, dir: Dir): boolean {
+function moveFocus(menu: HTMLElement, dir: Dir): boolean {
   const items = focusables(menu)
   const cur = document.activeElement
   if (!(cur instanceof HTMLElement && items.includes(cur))) {

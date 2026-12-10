@@ -70,7 +70,7 @@ bun tools/test-playcanvas-duel.ts http://localhost:4321
 OW_ORIGIN=http://localhost:4321 bun tools/test-playcanvas-frontier.ts
 ```
 
-The Frontier harness exercises32 riders, firing, native movement, bounded corpse physics,
+The Frontier harness exercises 32 riders, firing, native movement, bounded corpse physics,
 respawn and disposal. With `OW_API` pointed at the unshipped local API test fixture, it also
 checks authenticated authoritative input and fresh-seat reconnect. See `tools/PERF.md` for
 performance measurements and the physical iPhone13mini30FPS target.

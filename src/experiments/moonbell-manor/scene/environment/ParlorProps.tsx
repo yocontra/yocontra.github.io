@@ -33,7 +33,7 @@ function createWindowReflectionTexture(): CanvasTexture {
 const _tableNumberTexCache: Partial<Record<string, CanvasTexture>> = {}
 
 /** Painted antique brass table-number placard texture ('I', 'II', 'III', 'IV'), cached across shifts. */
-export function createTableNumberTexture(numeral: string): CanvasTexture {
+function createTableNumberTexture(numeral: string): CanvasTexture {
   const cached = _tableNumberTexCache[numeral]
   if (cached) {
     return cached

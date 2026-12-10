@@ -32,7 +32,7 @@ export interface SayOpts {
 }
 
 /** True when a line could be said now. */
-export function canSay(s: DuelState, gap = LINE_GAP): boolean {
+function canSay(s: DuelState, gap = LINE_GAP): boolean {
   return !QUIET.has(s.phase) && s.realTime >= s.lineFreeAt + gap - LINE_GAP
 }
 

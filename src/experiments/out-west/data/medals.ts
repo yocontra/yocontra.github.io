@@ -59,7 +59,7 @@ export const MEDAL_MS: readonly (readonly [number, number, number])[] = [
  * The reaction a medal or a timed challenge is judged on: as measured, less the touch allowance
  * when the shot was a tap.
  */
-export function medalMs(reactionMs: number, touch: boolean): number {
+function medalMs(reactionMs: number, touch: boolean): number {
   return touch ? reactionMs - TOUCH_ALLOWANCE_MS : reactionMs
 }
 
@@ -207,7 +207,7 @@ export function challengeFor(level: number): Challenge | undefined {
   return CHALLENGES[level]
 }
 
-export function challengeById(id: string): Challenge | undefined {
+function challengeById(id: string): Challenge | undefined {
   return CHALLENGES.find((c) => c.id === id)
 }
 

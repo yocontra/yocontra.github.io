@@ -40,7 +40,7 @@ export interface ChallengeRow {
   account_id: string | null
 }
 
-export function rpOrigins(env: Env): string[] {
+function rpOrigins(env: Env): string[] {
   return env.RP_ORIGINS.split(',')
     .map((o) => o.trim())
     .filter(Boolean)

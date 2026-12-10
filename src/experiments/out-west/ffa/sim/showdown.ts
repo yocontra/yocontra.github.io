@@ -38,7 +38,7 @@ import type { Player, Showdown } from './types.ts'
 const CUE_GAP_TICKS = 7
 
 /** Calm, solvent, free: who may call out or be called out. */
-export function canDuel(w: World, p: Player): boolean {
+function canDuel(w: World, p: Player): boolean {
   return (
     p.alive &&
     !p.gone &&

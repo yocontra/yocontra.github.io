@@ -83,7 +83,7 @@ type BaseSettlement = Omit<
  * every level gained, as its own `Level up · Lv N` line. The reward is counted once per duel, from
  * this duel's XP only, so rematches can't accumulate it.
  */
-export function withLevelUp(
+function withLevelUp(
   base: BaseSettlement,
   before: { xp: number; level: number },
   booked?: number,

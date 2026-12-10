@@ -72,7 +72,7 @@ export function applySafeAreaCssVars(insets: SafeAreaInsets): void {
   root.style.setProperty('--game-safe-left', `${Math.max(0, insets.left)}px`)
 }
 
-export function readBrowserStorage(): Storage | null {
+function readBrowserStorage(): Storage | null {
   try {
     return globalThis.localStorage ?? null
   } catch {

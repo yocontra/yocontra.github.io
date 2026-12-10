@@ -44,7 +44,7 @@ export const isNativeShell = (): boolean =>
   getHostBridge().kind !== 'web' || (nativeChannel() !== null && APP_UA.test(userAgent()))
 
 /** Detects the shell from the UA token plus the injected channel. */
-export function detectKind(ua = userAgent(), native = nativeChannel() !== null): PlatformKind {
+function detectKind(ua = userAgent(), native = nativeChannel() !== null): PlatformKind {
   const bridgeKind = getHostBridge().kind
   if (!(native && APP_UA.test(ua)) && bridgeKind === 'web') {
     return 'web'

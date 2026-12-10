@@ -13,8 +13,8 @@ export default defineConfig({
   build: {
     format: 'directory',
   },
-  // The perf harness's build (tools/frontier-perf.ts --prod) keeps hidden source maps so its
-  // profile names real functions; the deploy never sets PUBLIC_OW_PERF_HARNESS.
+  // Perf-harness builds (`PUBLIC_OW_PERF_HARNESS=1`) keep hidden source maps so profiles
+  // name real functions; the deploy never sets PUBLIC_OW_PERF_HARNESS.
   vite: {
     tsconfig: fileURLToPath(new URL('./tsconfig.json', import.meta.url)),
     plugins: [tailwindcss()],

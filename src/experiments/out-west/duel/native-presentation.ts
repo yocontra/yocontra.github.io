@@ -182,7 +182,7 @@ const BELL_MARGIN_MS = 50
  * The bell on the audio clock, scheduled ahead so its strike reaches the ear on the call frame.
  * It runs before the clock's tick, so a call that came late rings (and is timed) from now.
  */
-export function scheduleBell(d: NativeDirector, now: number): void {
+function scheduleBell(d: NativeDirector, now: number): void {
   const due = d.clock.callAt()
   const lookahead = Math.max(FEEL.bellLookaheadMs, d.c.audio.outputLatencyMs + BELL_MARGIN_MS)
   if (d.bellScheduled || due === null || now < due - lookahead) {

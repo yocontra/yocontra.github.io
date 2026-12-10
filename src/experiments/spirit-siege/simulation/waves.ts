@@ -29,7 +29,7 @@ function getTierHpBonus(tier: MapTier): number {
 }
 
 /** 6-Stage Escalating TD Difficulty Curve (Sharp Post-Round-5 Ramp). */
-export function getWaveScaling(
+function getWaveScaling(
   wave: number,
   tier: MapTier,
   difficulty: DifficultyId,

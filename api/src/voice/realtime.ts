@@ -23,7 +23,7 @@ export interface VoiceParticipant {
   token: string
 }
 
-export class VoiceServiceError extends Error {
+class VoiceServiceError extends Error {
   readonly status: number
   constructor(message: string, status: number) {
     super(message)

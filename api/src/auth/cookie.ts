@@ -21,11 +21,11 @@ export interface CookieConfig {
 
 const BASE = 'HttpOnly; SameSite=Strict; Path=/'
 
-export function isDevAuth(env: Env, url: URL): boolean {
+function isDevAuth(env: Env, url: URL): boolean {
   return env.RP_ID === 'localhost' || url.protocol === 'http:'
 }
 
-export function cookieConfig(env: Env, url: URL): CookieConfig {
+function cookieConfig(env: Env, url: URL): CookieConfig {
   if (isDevAuth(env, url)) {
     return { name: `ow_rt_${url.port || '80'}`, attributes: BASE }
   }

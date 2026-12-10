@@ -42,7 +42,7 @@ export function cancelChannel(w: World, p: Player): void {
  * Drop a bag of `amount` at (x, z), in the dropper's saddlebag style (cosmetic only). Returns the
  * bag id, or −1 if nothing dropped.
  */
-export function dropBag(
+function dropBag(
   w: World,
   { x, z, saddlebag = 0 }: Point & { saddlebag?: number },
   amount: number,
