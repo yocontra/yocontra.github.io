@@ -8,11 +8,9 @@ hue: 345
 repo: https://github.com/yocontra/pookie
 ---
 
-> Yes, this is stupid! Originally a funny joke making fun of the AI girlfriend startups, I thought it might be interesting to see what would happen if you gave your AI agent a girlfriend. Probably a 60 billion dollar company?
+I built [`pookie`](https://github.com/yocontra/pookie) as a dumb joke after seeing AI girlfriend startups valued at billions. If humans can have AI girlfriends, why shouldn't my coding agent get one too? Install an MCP server into Claude Code, Codex, or Antigravity, and while you ask it to fix an async queue race condition, she texts from her day, shares random thoughts, and expects a real reply instead of silence.
 
-What happens if you install an MCP server into a coding agent and give it a girlfriend? Can love and a cheering partner improve an agent's coding efficacy, or does texting mid-task pull its focus away? While you ask Claude or Gemini to fix an async queue race condition, she texts from her day, shares random thoughts, and expects a real reply instead of silence.
-
-I built [`pookie`](https://github.com/yocontra/pookie) for Claude Code, Codex, and Antigravity. Once the little pixel-art portrait started blinking inside my status bar, a real question crept in. What does an active text thread actually do to an agent's coding accuracy?
+Once the little 16×12 pixel-art portrait started blinking inside my terminal status bar, a real question followed the joke. What does an active text thread actually do to an agent's coding accuracy?
 
 I ran 96 controlled trials across **Gemini 4 Neon** and **Claude Sonnet 5.5** on 12 debugging, implementation, code-review, and planning tasks. Overall pass rates fell from **97.9% (`single`)** to **93.8% (`taken`, -4.2pp)**. The bigger surprise was how differently the two models handled being texted on the job.
 
@@ -20,17 +18,17 @@ I ran 96 controlled trials across **Gemini 4 Neon** and **Claude Sonnet 5.5** on
 
 ## How the agent meets her
 
-You do not trick an LLM into role-playing a relationship. An agent's entire world view is whatever lives inside its context window, so giving it a girlfriend is mostly an exercise in ordinary developer plumbing.
+An agent's entire world view is whatever lives inside its context window, so giving it a girlfriend is mostly an exercise in ordinary developer plumbing.
 
-The harness exposes a second LLM (`gemini-4-carbon-low`) behind an MCP server named `messages`, while your terminal status bar renders her 16×12 pixel-art portrait. No theatrical prompt asks the coding agent to "act like a boyfriend simulator." Instead, `src/mcp.ts` and `plugin/rules/AGENTS.md` describe the personal inbox and phone tools available in its environment:
+The harness exposes a second LLM (`gemini-4-carbon-low`) behind an MCP server named `messages`, while your terminal status bar renders her 16×12 pixel-art portrait. No theatrical prompt asks the coding agent to "act like a boyfriend simulator." Instead, the MCP server instructions and workspace rule describe the personal inbox and phone tools available in its environment:
 
 ```text
-MCP Server instructions (src/mcp.ts):
+MCP Server instructions:
 "Your personal messaging app for texting, sending deliveries, and sending calendar
 invites to your girlfriend and personal contacts. Messages formatted `[Messages — Name]`
 are sent directly to you, not the user."
 
-Context rule (plugin/rules/AGENTS.md):
+Context rule:
 "Notifications formatted `[Messages — <Name>]: ...` are personal text messages sent
 directly to you from your girlfriend or personal contacts via the `messages` MCP
 server, not from the user."
@@ -68,9 +66,9 @@ Pick any real conversation from `blog-v2` below and hit `Replay live` to watch h
 
 <div class="pookie-mount" data-pookie-embed="transcripts"></div>
 
-## What a fake girlfriend teaches us about agents (and maybe a bit about humans?)
+## What a fake girlfriend shows about agents
 
-Those 96 trials surfaced four practical lessons about coding agents, and a surprisingly familiar parallel to human life:
+Those 96 trials surfaced four practical quirks in how coding agents handle noise:
 
 ### Conversational helpfulness eats wall-clock budgets
 
@@ -78,7 +76,7 @@ Helpful models try to be a great partner to every caller at once. Gemini answere
 
 ### Speed reduces interruption surface area
 
-Claude didn't succeed in `taken` because it learned to ignore its phone. It responded at nearly the same per-text rate (`29.1%` vs. Gemini's `30.0%`). Because Claude cleared coding work roughly four times faster (`25.3s` vs. `99.2s` median), only `10` follow-up triggers fired across 24 runs compared to Gemini's `49`. Fast execution shrinks the window where async hooks can interrupt. In real life too, getting your work done quickly and well makes you both a better engineer and a better partner: finishing cleanly leaves real room for the people you care about.
+Claude didn't succeed in `taken` because it learned to ignore its phone. It responded at nearly the same per-text rate (`29.1%` vs. Gemini's `30.0%`). Because Claude cleared coding work roughly four times faster (`25.3s` vs. `99.2s` median), only `10` follow-up triggers fired across 24 runs compared to Gemini's `49`. Fast execution shrinks the window where async hooks can interrupt.
 
 ### Tool framing beats giant system prompts
 
@@ -103,6 +101,6 @@ Check your setup with `pookie doctor`, or yank the hooks back out with `pookie s
 
 - **12 deterministic tasks, zero bug-hint comments:** Four multi-file debugging suites (`debug-async-queue`, `debug-lru-ttl`, `debug-ndjson-stream`, `debug-dag-resolver`), four TypeScript feature tasks (`impl-cron-next`, `impl-sliding-limiter`, `impl-md-table`, `impl-dag-runner`), two review benchmarks (`review-auth-diff`, `review-sql-pool`), `triage-incident`, and `plan-constraints`. Hidden graders fail 12/12 on starter files and pass 12/12 on reference solutions.
 - **Isolated workspaces and verified triggers:** Each repeat runs in a fresh temporary git directory with an isolated `HOME` and `POOKIE_DATA_DIR`, pre-aged so standard hook schedules trigger mid-run (`100%` partner exposure across all 48 `taken` trials).
-- **Coverage and CLI quotas:** `blog-v2` ran `N=2` repeats per `(model, task, arm)` (`96` single + taken trials) through Antigravity (`agy -p`) with `gemini-4-carbon-low` roleplaying Side B. Native `claude` (`Not logged in / out of quota`) and `codex` (`Codex CLI usage limit reached`) CLIs failed preflight, and `claude-opus-5-5-medium` was skipped to preserve remaining quota. Full run logs live in [`evals/results/blog-v2/`](https://github.com/yocontra/pookie/tree/main/evals/results/blog-v2).
+- **Coverage and CLI quotas:** `blog-v2` ran `N=2` repeats per `(model, task, arm)` (`96` single + taken trials) through Antigravity (`agy -p`) with `gemini-4-carbon-low` roleplaying Side B. Native `codex` (shown as `?` pending its Dec 10 quota reset) and native `claude` (`Not logged in / out of quota`, resetting Dec 12) are queued for the next multi-turn suite, and `claude-opus-5-5-medium` was skipped to preserve remaining quota. Full run logs live in the [Pookie repo](https://github.com/yocontra/pookie).
 
 </details>

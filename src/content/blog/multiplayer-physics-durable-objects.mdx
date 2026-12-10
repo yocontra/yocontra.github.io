@@ -63,7 +63,7 @@ Early rooms stalled under quiet intervals because Cloudflare Workers freezes `Da
 
 Colyseus's built-in `maxMessagesPerSecond` check hits a related snag against that frozen clock: a brief tab stall replays queued packets into one logical "second" and kicks healthy clients. Replacing the room timer with `FixedRoomClock` keeps simulation time monotonic, while `CloudflareClient` handles per-socket burst pacing directly (`20` sustained frames/s, `60`-frame burst budget).
 
-<CodeFrame title="colyseus-cloudflare/src/clock.ts" lang="ts" badge="DO clock fix">
+<CodeFrame title="Fixed-step Durable Object clock" lang="ts" badge="DO clock fix">
 
 ```ts
 import { Clock } from '@colyseus/core'
@@ -101,8 +101,8 @@ An active timer keeps a Durable Object metered even when WebSockets sit quiet. W
 
 Here's the working room and Worker glue from the library's runnable example:
 
-<CodeGroup labels={['Physics Room (physics-room.ts)', 'Durable Object (worker.ts)']}>
-  <CodeTab label="Physics Room (physics-room.ts)" active>
+<CodeGroup labels={['Physics Room', 'Durable Object']}>
+  <CodeTab label="Physics Room" active>
 
 ```ts
 export class PhysicsRoom extends Room<{ state: InstanceType<typeof RoomState> }> {
@@ -132,7 +132,7 @@ export class PhysicsRoom extends Room<{ state: InstanceType<typeof RoomState> }>
 ```
 
   </CodeTab>
-  <CodeTab label="Durable Object (worker.ts)">
+  <CodeTab label="Durable Object">
 
 ```ts
 export class ExampleRoom extends DurableObject<ExampleEnv> {
@@ -163,7 +163,7 @@ export class ExampleRoom extends DurableObject<ExampleEnv> {
 Two safeguards keep hobby traffic comfortably under Cloudflare's free daily allowances:
 
 - **2:1 input packet batching (`colyseus-cloudflare/client`).** Cloudflare meters incoming WebSocket messages at a **20:1** request discount. The client transport packs two reliable SDK input frames per socket message (flushing a lone packet after 100 ms while sending control packets immediately), cutting billable WebSocket requests in half.
-- **Shared SQLite daily budget (`api/src/budget.ts`).** Out West checks `AdmissionLeases` against 80% of the daily 10,400 GB-s allowance: **66,560 lobby-seconds**, **16,640 duel-seconds**, **1.2M inbound WebSocket frames** (60,000 billed requests), and **4 concurrent 32-player Frontier lobbies**.
+- **Shared SQLite daily budget.** Out West checks `AdmissionLeases` against 80% of the daily 10,400 GB-s allowance: **66,560 lobby-seconds**, **16,640 duel-seconds**, **1.2M inbound WebSocket frames** (60,000 billed requests), and **4 concurrent 32-player Frontier lobbies**.
 
 <BarChart
   title="Out West daily Durable Object compute budget (seconds at 80% ceiling)"
@@ -202,7 +202,7 @@ Two safeguards keep hobby traffic comfortably under Cloudflare's free daily allo
 
 <Steps>
 1. **Install the package** with `npm install colyseus-cloudflare` (requires `nodejs_compat`).
-2. **Bind a SQLite Durable Object** in `wrangler.jsonc` (`new_sqlite_classes`) so seat tokens and admission leases persist cleanly.
+2. **Bind a SQLite Durable Object** in your Wrangler config (`new_sqlite_classes`) so seat tokens and admission leases persist cleanly.
 3. **Wrap room WebSockets** with `CloudflareClient` and `FixedRoomClock`, consuming single-use `DurableSeats` during upgrades.
 4. **Load `initializeWorkerAmmo()` once per isolate** and create or destroy the PlayCanvas Bullet world in `onJoin` and `onLeave`.
 </Steps>
@@ -211,11 +211,11 @@ Want to stress-test it live? [**Launch Out West Frontier →**](/experiments/out
 
 <Details summary="Modules included in colyseus-cloudflare">
 
-- `colyseus-cloudflare/transport`: Adapts DO WebSockets (`WebSocketPair` + `CloudflareClient`) to `@colyseus/core` with token-bucket frame limits.
-- `colyseus-cloudflare/clock`: `FixedRoomClock` that advances monotonic simulation time across quiet DO timer callbacks.
-- `colyseus-cloudflare/seats`: Expiring SQLite-backed single-use seat tokens with alarm scheduling.
-- `colyseus-cloudflare/admission`: Shared SQLite daily duration and frame budget leases.
-- `colyseus-cloudflare/worker-physics` & `physics`: Loads precompiled Ammo Wasm modules in Wrangler and wraps headless PlayCanvas Bullet worlds.
-- `colyseus-cloudflare/client`: 2-packet SDK input batching for browser clients.
+- **Transport adapter:** Adapts DO WebSockets (`WebSocketPair` + `CloudflareClient`) to `@colyseus/core` with token-bucket frame limits.
+- **Fixed-step clock:** `FixedRoomClock` advances monotonic simulation time across quiet DO timer callbacks.
+- **Seat reservations:** Expiring SQLite-backed single-use seat tokens with alarm scheduling.
+- **Admission budgets:** Shared SQLite daily duration and frame budget leases.
+- **Worker physics:** Loads precompiled Ammo Wasm modules in Wrangler and wraps headless PlayCanvas Bullet worlds.
+- **Batched browser client:** Packs two SDK input frames per socket message for browser clients.
 
 </Details>

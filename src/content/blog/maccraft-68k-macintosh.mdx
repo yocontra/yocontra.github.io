@@ -19,7 +19,7 @@ import Figure from '~/components/blog/Figure.astro'
 import Gallery from '~/components/blog/Gallery.astro'
 import Stats from '~/components/blog/Stats.astro'
 
-Almost a year ago, I tried building an isometric Minecraft clone for vintage 68000 Macintoshes ([X thread](https://x.com/contrahacks/status/2123458379960250661)). That version sucked. I wrote half the C by hand with physical 1980s *Inside Macintosh* books open on my desk, burned straight through Claude rate limits fighting QuickDraw bugs, and barely got blocks on screen.
+Almost a year ago, I tried building an isometric Minecraft clone for vintage 68000 Macintoshes. That version sucked. I wrote half the C by hand with physical 1980s *Inside Macintosh* books open on my desk, burned straight through Claude rate limits fighting QuickDraw bugs, and barely got blocks on screen.
 
 A year later, [MacCraft](https://github.com/yocontra/maccraft) is a playable 11,471-line C sandbox compiled with [Retro68](https://github.com/autc04/Retro68) against Apple's Universal Interfaces. It uses zero floating-point math, zero 3D hardware, and zero 68020-only instructions, so the same binary runs on a Mac Plus or SE as well as a Quadra or SheepShaver under System 7.
 
@@ -35,7 +35,7 @@ A year later, [MacCraft](https://github.com/yocontra/maccraft) is a playable 11,
     { label: 'World Grid', value: '96×96×12', delta: '108 KB RAM', tone: 'accent', note: '14 block kinds' },
     { label: 'Min Spec', value: '1.5 MB', delta: 'System 7+', tone: 'neutral', note: 'Pure 68000 integer C' },
     { label: 'Full Repaint', value: '25.3 ticks', delta: '2.6× faster', tone: 'good', note: 'Down from 66.8 ticks' },
-    { label: 'Reload Loop', value: '~8 sec', delta: 'reload.sh', tone: 'good', note: 'No guest reboots' },
+    { label: 'Reload Loop', value: '~8 sec', delta: 'two-slot swap', tone: 'good', note: 'No guest reboots' },
   ]}
 />
 
@@ -43,18 +43,18 @@ A year later, [MacCraft](https://github.com/yocontra/maccraft) is a playable 11,
 
 Newer coding models helped, yet the real multiplier was giving the agent the same tight test-and-inspect loop it expects on a modern web app:
 
-1. **Host unit tests under ASan and UBSan (`bash tests/host/run.sh`).** These verify world bounds, isometric tile picking, texture shearing bijections, flood-fill lighting, coastline geometry, and simulated walkability through every village doorway.
-2. **Direct emulator IPC (`src/selftest.c`).** Because SheepShaver captures keyboard focus poorly, the running Mac app polls a shared `Unix:MacCraft cmd` file for `walk`, `jump`, `select`, and `save` verbs, writes receipts to `Unix:MacCraft ack`, and logs exact 1/60s tick counts from the guest OS.
+1. **Host unit tests under ASan and UBSan.** These verify world bounds, isometric tile picking, texture shearing bijections, flood-fill lighting, coastline geometry, and simulated walkability through every village doorway.
+2. **Direct emulator IPC.** Because SheepShaver captures keyboard focus poorly, the running Mac app polls a shared host command file for `walk`, `jump`, `select`, and `save` verbs, writes receipts back, and logs exact 1/60s tick counts from the guest OS.
 
 Instead of guessing why a sprite vanished from reading C code, an agent could run `walk 1 0 30`, take a screenshot, and verify that two idle frames four seconds apart stayed byte-identical.
 
 ## Zero-resampling 16×16 texture shearing
 
-Every block face starts as a hand-authored 16×16 texture indexed into a 64-entry palette (16 hues across 4 shade steps). At launch, `src/ui/sprite_sheet.c` bakes all 14 block types × 3 visible faces × 4 shade levels into flat pixel buffers with byte coverage masks.
+Every block face starts as a hand-authored 16×16 texture indexed into a 64-entry palette (16 hues across 4 shade steps). At launch, the sprite baker pre-renders all 14 block types × 3 visible faces × 4 shade levels into flat pixel buffers with byte coverage masks.
 
-For the top face, `src/game/bake.c` rotates a 16×16 square by 45 degrees and squashes it 2:1 into a 32×16 diamond using exact integer arithmetic. Every texel hits one screen pixel without bilinear resampling or integer division.
+For the top face, the baking pass rotates a 16×16 square by 45 degrees and squashes it 2:1 into a 32×16 diamond using exact integer arithmetic. Every texel hits one screen pixel without bilinear resampling or integer division.
 
-<CodeFrame title="src/game/bake.c" lang="c" badge="16x16 shear">
+<CodeFrame title="Top-face isometric texture shear" lang="c" badge="16x16 shear">
 
 ```c
 static void BakeTop(const unsigned char *tex, short factor, Boolean shade,
@@ -119,7 +119,7 @@ Hoisting the depth branch out of the inner pixel loop and walking columns across
 
 Waiting 60 seconds for System 7 to cold-boot after every C edit makes agent iteration painful, and launching a binary straight off SheepShaver's `Unix:` extfs host mount crashed the emulator consistently.
 
-<Compare leftTitle="Cold guest reboot (~60s)" rightTitle="Two-slot reload.sh (~8s)" caption="Rebuilding and relaunching inside System 7 without corrupting the active executable">
+<Compare leftTitle="Cold guest reboot (~60s)" rightTitle="Two-slot hot reload (~8s)" caption="Rebuilding and relaunching inside System 7 without corrupting the active executable">
   <div slot="left">
 
 ```sh
@@ -148,31 +148,31 @@ Alternating slots `A` and `B` avoids overwriting the running binary mid-copy whi
 
 ## Play MacCraft in your browser
 
-Boot it right here in an emulated Power Macintosh 9500 running Mac OS 8.6 in SheepShaver on [Infinite Mac](https://infinitemac.org/), with the `MacCraft` floppy mounted on the desktop. Once Mac OS 8.6 reaches the desktop, open the `MacCraft` disk, double-click `MacCraft`, and give it ~15 seconds to generate the island and bake the sprite sheet into 32-bit color.
+Boot it right here in an emulated 68k Quadra 650 running System 7.5.3 on [Infinite Mac](https://infinitemac.org/), with the `MacCraft` floppy mounted on the desktop. Once System 7 finishes booting, open the `MacCraft` floppy and double-click `MacCraft`.
 
 Controls: `WASD` or arrow keys to walk, `Space` to jump, click to place a block, `Shift` + click to mine, `1`-`9` or `T` to switch blocks, and `N` to toggle day, dusk, and night.
 
 <Embed
-  src="https://infinitemac.org/embed?disk=Mac%20OS%208.6&machine=Power%20Macintosh%209500&disk_url=https%3A%2F%2Fraw.githubusercontent.com%2Fyocontra%2Fyocontra.github.io%2Fmaster%2Fpublic%2Fblog%2Fmaccraft-68k-macintosh%2FMacCraft.dsk&infinite_hd=false&saved_hd=false&auto_pause=true"
-  openHref="https://infinitemac.org/run?disk=Mac%20OS%208.6&machine=Power%20Macintosh%209500&disk_url=https%3A%2F%2Fraw.githubusercontent.com%2Fyocontra%2Fyocontra.github.io%2Fmaster%2Fpublic%2Fblog%2Fmaccraft-68k-macintosh%2FMacCraft.dsk&infinite_hd=false&saved_hd=false"
-  title="MacCraft on Mac OS 8.6 (SheepShaver via Infinite Mac)"
+  src="https://infinitemac.org/embed?disk=System%207.5.3&machine=Quadra%20650&disk_url=https%3A%2F%2Fraw.githubusercontent.com%2Fyocontra%2Fyocontra.github.io%2Fmaster%2Fpublic%2Fblog%2Fmaccraft-68k-macintosh%2FMacCraft.dsk&infinite_hd=false&saved_hd=false&auto_pause=true&settings=%7B%22speed%22%3A-1%7D"
+  openHref="https://infinitemac.org/run?disk=System%207.5.3&machine=Quadra%20650&disk_url=https%3A%2F%2Fraw.githubusercontent.com%2Fyocontra%2Fyocontra.github.io%2Fmaster%2Fpublic%2Fblog%2Fmaccraft-68k-macintosh%2FMacCraft.dsk&infinite_hd=false&saved_hd=false&settings=%7B%22speed%22%3A-1%7D"
+  title="MacCraft on System 7.5.3 (Quadra 650 via Infinite Mac)"
   aspect="4 / 3"
   width="wide"
   clickToLoad
   poster="/blog/maccraft-68k-macintosh/game.png"
   posterAlt="MacCraft village running in System 7"
-  launchLabel="Boot Mac OS 8.6 + MacCraft"
-  launchNote="Emulates a Power Macintosh 9500 running Mac OS 8.6 in WebAssembly via Infinite Mac"
-  caption="Once Mac OS 8.6 reaches the desktop, open the MacCraft disk, double-click MacCraft, and wait ~15 seconds for the island and sprite sheet to bake."
+  launchLabel="Boot 68k Mac + MacCraft"
+  launchNote="Emulates a 68k Quadra 650 running System 7.5.3 in WebAssembly via Infinite Mac"
+  caption="Once System 7.5.3 reaches the desktop, open the MacCraft floppy and double-click MacCraft. Click Open ↗ for full-speed SharedArrayBuffer mode."
 />
 
 ### Download for real hardware or local emulators
 
-Grab the built `v1.7.2` artifacts from the [GitHub Release](https://github.com/yocontra/maccraft/releases/tag/v1.7.2):
+Grab the built `v1.7.3` artifacts from the [GitHub Release](https://github.com/yocontra/maccraft/releases/tag/v1.7.3):
 
-- [`MacCraft.dsk`](https://github.com/yocontra/maccraft/releases/download/v1.7.2/MacCraft.dsk): 800 KB floppy disk image to write to a disk or drag into Basilisk II, SheepShaver, Mini vMac, or Infinite Mac.
-- [`MacCraft-v1.7.2-68k.sit`](https://github.com/yocontra/maccraft/releases/download/v1.7.2/MacCraft-v1.7.2-68k.sit): StuffIt archive with the resource fork intact for real 68k Macs.
-- [`MacCraft.bin`](https://github.com/yocontra/maccraft/releases/download/v1.7.2/MacCraft.bin): MacBinary application binary.
+- [`MacCraft.dsk`](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft.dsk): 800 KB floppy disk image to write to a disk or drag into Basilisk II, SheepShaver, Mini vMac, or Infinite Mac.
+- [`MacCraft-v1.7.3-68k.sit`](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft-v1.7.3-68k.sit): StuffIt archive with the resource fork intact for real 68k Macs.
+- [`MacCraft.bin`](https://github.com/yocontra/maccraft/releases/download/v1.7.3/MacCraft.bin): MacBinary application binary.
 
 <Details summary="Retro68 Docker build commands">
 
@@ -184,12 +184,6 @@ docker run --rm -v "$PWD:/root/work" \
   -w /root/work \
   -e APP_VERSION_STR="$(git describe --tags --always --dirty)" \
   ghcr.io/autc04/retro68 bash -lc 'make build APP_NAME=MacCraft IAL_DIR=/ial'
-```
-
-Run the host unit and walkability tests locally without an emulator:
-
-```bash
-bash tests/host/run.sh
 ```
 
 </Details>
