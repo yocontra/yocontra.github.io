@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-labelledby="title description">
+  <title id="title">Network-first agent containment pipeline</title>
+  <desc id="description">Even if a prompt-injected agent leaks past a local filesystem sandbox or macOS IPC boundary, an outbound network policy gate blocks exfiltration across L4 hostname allowlists, L7 verb, path, and payload scanning, and behavioral profiles.</desc>
+  <defs>
+    <linearGradient id="background" x2="0" y2="1">
+      <stop stop-color="#161e2d"/>
+      <stop offset="1" stop-color="#0c1422"/>
+    </linearGradient>
+    <marker id="amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#ffcd80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#72ead1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#fda4af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #f1f5fa; }
+      .title { font-size: 25px; font-weight: 750; }
+      .subtitle { font-size: 13.5px; fill: #9fb0c7; }
+      .heading { font-size: 16.5px; font-weight: 700; }
+      .body { font-size: 13px; fill: #bbc8d9; }
+      .label { font-size: 13.5px; font-weight: 650; }
+      .line { fill: none; stroke-width: 2; }
+      .amber { fill: #ffcd80; }
+      .mint { fill: #72ead1; }
+      .violet { fill: #c4b5fd; }
+      .rose { fill: #fda4af; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="798" height="418" rx="22" fill="url(#background)" stroke="#354359"/>
+  <text x="28" y="42" class="title">Network-first containment cuts off exfiltration</text>
+  <text x="28" y="65" class="subtitle">Even when a local filesystem sandbox leaks, stolen data cannot leave the host.</text>
+
+  <!-- Compromised agent -->
+  <rect x="24" y="92" width="196" height="296" rx="15" fill="#172437" stroke="#414f67"/>
+  <text x="40" y="120" class="heading">Agent Process</text>
+
+  <rect x="38" y="138" width="168" height="68" rx="10" fill="#2c191d" stroke="#8a444d"/>
+  <text x="50" y="164" class="label rose">Prompt-Injected</text>
+  <text x="50" y="185" class="body">Untrusted input hijacks</text>
+
+  <rect x="38" y="220" width="168" height="82" rx="10" fill="#2b2319" stroke="#8a663d" stroke-dasharray="4 4"/>
+  <text x="50" y="246" class="label amber">FS Sandbox Leak</text>
+  <text x="50" y="267" class="body">Mach IPC, XPC, cache,</text>
+  <text x="50" y="285" class="body">or secret read on disk</text>
+
+  <text x="40" y="334" class="body">Reads secret locally,</text>
+  <text x="40" y="353" class="body">tries to ship it out</text>
+
+  <!-- Egress arrows into policy gate -->
+  <path d="M220 172H256" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+  <path d="M220 264H256" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+
+  <!-- Three-layer network gate -->
+  <rect x="264" y="92" width="280" height="296" rx="15" fill="#14292d" stroke="#386663"/>
+  <text x="282" y="120" class="heading">Outbound Policy Gate</text>
+
+  <rect x="280" y="134" width="248" height="68" rx="10" fill="#0c2025" stroke="#3b716d"/>
+  <text x="294" y="159" class="label mint">1. L4 Hostname Allowlist</text>
+  <text x="294" y="180" class="body">Drop evil.com, raw IPs, DNS bypass</text>
+
+  <rect x="280" y="214" width="248" height="76" rx="10" fill="#0c2025" stroke="#3b716d"/>
+  <text x="294" y="239" class="label mint">2. L7 Verbs, Paths &amp; Payloads</text>
+  <text x="294" y="259" class="body">Enforce method and path scope;</text>
+  <text x="294" y="277" class="body">scan inbound and outbound bytes</text>
+
+  <rect x="280" y="302" width="248" height="72" rx="10" fill="#211e35" stroke="#635688"/>
+  <text x="294" y="327" class="label violet">3. Behavioral Profile</text>
+  <text x="294" y="347" class="body">Auto mode for network traffic:</text>
+  <text x="294" y="364" class="body">baseline passes, anomalies prompt</text>
+
+  <!-- Decision arrows -->
+  <path d="M544 166H580" class="line" stroke="#fda4af" marker-end="url(#rose)"/>
+  <path d="M544 316H580" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+
+  <!-- Outcomes -->
+  <rect x="588" y="98" width="188" height="130" rx="15" fill="#2c161b" stroke="#99434d"/>
+  <text x="606" y="128" class="heading rose">Blocked Exfil</text>
+  <text x="606" y="154" class="body">evil.com (L4 drop)</text>
+  <text x="606" y="176" class="body">POST /gists (L7 deny)</text>
+  <text x="606" y="198" class="body">Token leak (scrub / halt)</text>
+
+  <rect x="588" y="252" width="188" height="136" rx="15" fill="#0f2523" stroke="#3b716d"/>
+  <text x="606" y="282" class="heading mint">Approved Traffic</text>
+  <text x="606" y="308" class="body">Model inference APIs</text>
+  <text x="606" y="330" class="body">Scoped repo reads/PRs</text>
+  <text x="606" y="352" class="body">Matches normal profile</text>
+</svg>

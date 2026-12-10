@@ -1,0 +1,112 @@
+---
+title: "Everyone Is Sandboxing Agents Backwards"
+description: "Filesystem sandboxes leak, especially on macOS. Kill the exfiltration path first with L4 allowlists, L7 inspection, and network profiles."
+date: 2026-12-10
+tags: [security, macos, agents, networking]
+hue: 215
+draft: true
+unlisted: true
+---
+
+import Callout from '~/components/blog/Callout.astro'
+import Compare from '~/components/blog/Compare.astro'
+import Figure from '~/components/blog/Figure.astro'
+import Steps from '~/components/blog/Steps.astro'
+
+I spent most of this year working on sandboxing on macOS before I left Apple after roughly two and a half years there. Looking at how coding agent harnesses lock themselves down right now, almost everyone is solving the problem backwards.
+
+Start with a real threat model for what an agent can do when prompt-injected or hijacked. An attacker needs two steps to turn a hijacked coding session into a real breach:
+
+- Access secrets on your disk that the agent had no business reading.
+- Exfiltrate those secrets off the machine.
+
+<Callout kind="tldr" title="The thesis">
+An agent that cannot exfiltrate is not worth compromising. Filesystem sandboxing still matters for local blast radius, but the primary security boundary should live on the agent's network traffic.
+</Callout>
+
+## Why filesystem-first sandboxing is Sisyphus
+
+Trying to seal every sensitive byte on disk with a filesystem sandbox is pushing a boulder up the hill forever. There will always be leaks: temp directories, shell histories, package caches, environment variables passed into child compilers, symlinks, local sockets, and credential helpers. A coding agent needs build tools, language servers, and git binaries to do useful work, and those tools touch half of `$HOME`.
+
+On macOS, the mismatch is even sharper. Most agent sandboxes start from a Linux-shaped model (Landlock, mount namespaces, and seccomp filters) and bolt the same directory allowlist onto macOS as an afterthought. That ignores how macOS actually works under the hood.
+
+macOS processes rely on Mach IPC, XPC services, distributed notifications, Keychain helpers, LaunchServices, and the pasteboard, none of which map cleanly onto a Linux-shaped POSIX path tree. If your entire security model assumes every capability is a file descriptor under `/Users`, macOS will hand you side doors all day long.
+
+None of this means you delete your filesystem sandbox. Keep it so a bad command cannot wipe your home directory or overwrite dotfiles. Just stop treating file read denial as the wall that keeps secrets safe.
+
+<Figure
+  src="/blog/agent-sandboxing-network-first/egress-pipeline.svg"
+  alt="Diagram showing a prompt-injected agent passing a local filesystem leak into a three-layer outbound network policy gate (L4 allowlist, L7 verb/path/payload inspection, and behavioral profiles), blocking evil.com and rogue POST requests while allowing scoped work traffic."
+  caption="When outbound exfiltration is blocked at L4, L7, and the behavioral layer, a local read leak loses its payoff."
+  width="wide"
+/>
+
+## Put the main wall on network policy
+
+Suppose your agent reads a malicious prompt hidden in a GitHub issue, pulls your SSH key or API tokens off disk, and tries to ship them out. If the agent has no route to exfiltrate that payload, so what? You still want to fix the local leak, of course, but you killed the only thing that makes the attack worthwhile. An attacker has nothing to steal when the agent cannot report its findings back out.
+
+Good network containment starts coarse and gets smarter layer by layer.
+
+### Layer 1: Start at L4 with allowed hostnames
+
+Lock outbound traffic down to default-deny and allow only the hostnames the job needs: the model API, your git forge, package registries, and loopback dev servers. Terminate DNS inside the policy proxy or network filter itself so raw IP connections and DNS tunneling cannot walk right past hostname rules.
+
+Once unknown hosts and raw IPs are dropped before the socket connects, `curl https://evil.com` stops being an exfiltration path at the transport layer.
+
+### Layer 2: Move to L7 inspection
+
+Hostname allowlists break down on multi-tenant hosts. Allowing `github.com` or `s3.amazonaws.com` does not protect you if a hijacked agent can `POST` your secrets to a public Gist or an attacker's bucket on that exact same hostname. That is where L7 policy takes over:
+
+- **HTTP verb rules:** Separate read traffic (`GET`, `HEAD`) from state-changing traffic (`POST`, `PUT`, `DELETE`). Reading docs or CI logs does not need write verbs.
+- **Specific path scoping:** Allow `POST` to your repository's pull-request API while denying writes to `/gists`, third-party repos, or arbitrary webhook paths on the same domain.
+- **Outbound payload scanning:** Inspect headers, query strings, and request bodies for private key blocks, known token prefixes, and secret values before bytes leave the host.
+- **Inbound payload scanning:** Inspect fetched web pages, issue threads, and API responses on the way in to catch prompt injections before they reach the model.
+
+## Behavioral profiles: auto mode for network traffic
+
+Hand-maintaining strict L7 rules for every repo and CLI subcommand does not scale. When rules break every third build, engineers either broaden the allowlist to `*` or stop using the sandbox altogether.
+
+Instead of static rules alone, build profiles of each agent's normal network behavior over time: which hosts it contacts for a workspace, which HTTP methods and URL paths it uses, and what typical payload sizes look like.
+
+Expected traffic inside that baseline passes without interruption. Anything outside the norm pauses and prompts the human operator for approval. Think auto mode, except built specifically for an agent's network traffic:
+
+- First connection to a domain outside the workspace baseline.
+- A `POST` or `PUT` against a host the agent previously only accessed with `GET`.
+- A sudden spike in outbound payload size after reading untrusted external content.
+- High-entropy strings or token patterns showing up in request headers or query strings.
+
+<Compare leftTitle="Filesystem-first sandboxing" rightTitle="Network-first containment" caption="Defense in depth keeps local blast radius small while network egress policy removes the attacker's payoff.">
+  <div slot="left">
+
+```text
++ Limits accidental rm -rf and dotfile writes
+- Forever chasing helper paths and caches
+- Linux-shaped (Landlock) rules ignore
+  Mach IPC, XPC, and macOS side doors
+- One missed read path = full secret theft
+```
+
+  </div>
+  <div slot="right">
+
+```text
++ Kills the payoff of prompt injection
++ Default-deny L4 stops unknown hosts (evil.com)
++ L7 checks verbs, URI paths, and payloads
++ Behavioral profiles pause anomalous egress
+- Needs a local TLS/DNS boundary on the host
+```
+
+  </div>
+</Compare>
+
+## How to prioritize it
+
+<Steps>
+1. **Default-deny outbound L4 traffic** and keep an explicit hostname allowlist tied to DNS controlled by your proxy or filter.
+2. **Add L7 policy enforcement** for HTTP verbs, exact URI paths, inbound prompt scanning, and outbound secret detection.
+3. **Layer behavioral network profiles on top** so normal traffic runs uninterrupted and off-profile requests pause for operator approval.
+4. **Keep filesystem sandboxing underneath** as defense in depth for disk integrity, without betting secret protection on blocking every read.
+</Steps>
+
+No network to `evil.com` changes the economics of attacking an agent completely. Keep locking down the filesystem so an agent cannot trash your machine, and put the real enforcement wall where the stolen data tries to leave.

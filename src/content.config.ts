@@ -24,6 +24,7 @@ const blog = defineCollection({
     demoLabel: z.string().optional(),
     toc: z.boolean().default(true),
     draft: z.boolean().default(false),
+    unlisted: z.boolean().default(false),
   }),
 })
 

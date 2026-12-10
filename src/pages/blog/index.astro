@@ -82,7 +82,11 @@ const postLabel = posts.length === 1 ? 'post' : 'posts'
                     ·
                   </span>
                   <span>{minutes} min read</span>
-                  {post.data.draft && <span class="draft">Draft</span>}
+                  {post.data.draft ? (
+                    <span class="draft">{post.data.unlisted ? 'Draft · Unlisted' : 'Draft'}</span>
+                  ) : (
+                    post.data.unlisted && <span class="draft">Unlisted</span>
+                  )}
                 </div>
                 <div class="title-row">
                   <h2>{post.data.title}</h2>

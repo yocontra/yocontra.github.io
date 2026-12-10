@@ -8,6 +8,7 @@ import {
   escapeXml,
   estimateReadingTime,
   filterPublishedPosts,
+  filterRoutablePosts,
   formatBlogDate,
   formatIsoDate,
   getTagCounts,
@@ -57,18 +58,41 @@ describe('blog helpers', () => {
     expect(estimateReadingTime(longBody)).toBe(3)
   })
 
-  it('filters drafts only in production and sorts newest-first', () => {
+  it('filters drafts and unlisted posts in production and sorts newest-first', () => {
     const older = entry('older', { date: new Date('2026-11-01T00:00:00Z') })
     const newer = entry('newer', { date: new Date('2026-12-09T00:00:00Z') })
     const draft = entry('draft', { date: new Date('2026-12-10T00:00:00Z'), draft: true })
+    const unlistedDraft = entry('unlisted-draft', {
+      date: new Date('2026-12-10T00:00:00Z'),
+      draft: true,
+      unlisted: true,
+    })
+    const unlistedLive = entry('unlisted-live', {
+      date: new Date('2026-12-10T00:00:00Z'),
+      draft: false,
+      unlisted: true,
+    })
 
-    expect(filterPublishedPosts([older, draft, newer], true).map((p) => p.id)).toEqual([
-      'older',
-      'newer',
-    ])
-    expect(filterPublishedPosts([older, draft, newer], false).map((p) => p.id)).toEqual([
+    const sample = [older, draft, unlistedDraft, unlistedLive, newer]
+    expect(filterPublishedPosts(sample, true).map((p) => p.id)).toEqual(['older', 'newer'])
+    expect(filterPublishedPosts(sample, false).map((p) => p.id)).toEqual([
       'older',
       'draft',
+      'unlisted-draft',
+      'unlisted-live',
+      'newer',
+    ])
+    expect(filterRoutablePosts(sample, true).map((p) => p.id)).toEqual([
+      'older',
+      'unlisted-draft',
+      'unlisted-live',
+      'newer',
+    ])
+    expect(filterRoutablePosts(sample, false).map((p) => p.id)).toEqual([
+      'older',
+      'draft',
+      'unlisted-draft',
+      'unlisted-live',
       'newer',
     ])
     expect(sortBlogPosts([older, newer]).map((p) => p.id)).toEqual(['newer', 'older'])

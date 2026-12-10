@@ -6,6 +6,7 @@ export interface BlogMeta {
   tags: readonly string[]
   hue?: number | undefined
   draft: boolean
+  unlisted?: boolean | undefined
 }
 
 export interface BlogEntryLike {
@@ -53,12 +54,20 @@ export function estimateReadingTime(body: string | undefined): number {
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE))
 }
 
-/** Excludes draft posts in production builds. */
-export function filterPublishedPosts<T extends { data: { draft: boolean } }>(
-  posts: readonly T[],
-  isProd: boolean,
-): T[] {
-  return isProd ? posts.filter((post) => !post.data.draft) : [...posts]
+/** Excludes draft and unlisted posts from feeds and listings in production builds. */
+export function filterPublishedPosts<
+  T extends { data: { draft: boolean; unlisted?: boolean | undefined } },
+>(posts: readonly T[], isProd: boolean): T[] {
+  return isProd ? posts.filter((post) => !(post.data.draft || post.data.unlisted)) : [...posts]
+}
+
+/** Includes unlisted posts at direct URLs in production while omitting plain drafts. */
+export function filterRoutablePosts<
+  T extends { data: { draft: boolean; unlisted?: boolean | undefined } },
+>(posts: readonly T[], isProd: boolean): T[] {
+  return isProd
+    ? posts.filter((post) => !post.data.draft || Boolean(post.data.unlisted))
+    : [...posts]
 }
 
 /** Sorts posts newest-first by publication date. */

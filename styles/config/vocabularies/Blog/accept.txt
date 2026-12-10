@@ -221,6 +221,7 @@ IPC
 macOS
 iPhone
 iOS
+Landlock
 Linux
 MacBook
 Docker

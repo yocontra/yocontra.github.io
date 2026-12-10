@@ -40,7 +40,8 @@ repoLabel: See the code # optional button label override
 demo: /experiments/out-west/ # optional live demo link rendered beside the repo button
 demoLabel: Try live demo # optional demo button label
 toc: true # optional (default true); sticky TOC auto-hides if fewer than two ## / ### headings
-draft: false # optional (default false); omitted from production build + RSS when true
+draft: false # optional (default false); omitted from build + RSS when true unless unlisted is also true
+unlisted: false # optional (default false); omits post from /, /blog/, RSS, and sitemap while keeping its direct URL buildable with noindex
 ---
 ```
 

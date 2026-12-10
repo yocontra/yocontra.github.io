@@ -1,11 +1,11 @@
 import { type CollectionEntry, getCollection } from 'astro:content'
 import type { APIRoute } from 'astro'
-import { estimateReadingTime, filterPublishedPosts, sortBlogPosts } from '~/lib/blog.ts'
+import { estimateReadingTime, filterRoutablePosts, sortBlogPosts } from '~/lib/blog.ts'
 import { renderBlogPostOg } from '~/lib/blog-og.ts'
 
 export async function getStaticPaths() {
   const posts = sortBlogPosts(
-    filterPublishedPosts(await getCollection('blog'), import.meta.env.PROD),
+    filterRoutablePosts(await getCollection('blog'), import.meta.env.PROD),
   )
   return posts.map((entry) => ({
     params: { slug: entry.id },

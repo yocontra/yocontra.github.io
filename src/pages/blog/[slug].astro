@@ -6,6 +6,7 @@ import Base from '~/layouts/Base.astro'
 import {
   estimateReadingTime,
   filterPublishedPosts,
+  filterRoutablePosts,
   formatBlogDate,
   formatIsoDate,
   slugifyTag,
@@ -14,17 +15,22 @@ import {
 import '~/styles/blog.css'
 
 export async function getStaticPaths() {
-  const posts = sortBlogPosts(
-    filterPublishedPosts(await getCollection('blog'), import.meta.env.PROD),
-  )
-  return posts.map((entry, index) => ({
-    params: { slug: entry.id },
-    props: {
-      post: entry,
-      newer: index > 0 ? posts[index - 1] : undefined,
-      older: index + 1 < posts.length ? posts[index + 1] : undefined,
-    },
-  }))
+  const allPosts = sortBlogPosts(await getCollection('blog'))
+  const listed = filterPublishedPosts(allPosts, import.meta.env.PROD)
+  const routable = filterRoutablePosts(allPosts, import.meta.env.PROD)
+  const listedIndex = new Map(listed.map((entry, index) => [entry.id, index]))
+
+  return routable.map((entry) => {
+    const index = listedIndex.get(entry.id)
+    return {
+      params: { slug: entry.id },
+      props: {
+        post: entry,
+        newer: index !== undefined && index > 0 ? listed[index - 1] : undefined,
+        older: index !== undefined && index + 1 < listed.length ? listed[index + 1] : undefined,
+      },
+    }
+  })
 }
 
 interface Props {
@@ -66,6 +72,7 @@ if (repo) {
   type="article"
   image={ogImage}
   imageAlt={post.data.title}
+  noindex={post.data.draft || post.data.unlisted}
   {...isGeneratedOg ? { imageWidth: 1200, imageHeight: 630 } : {}}
 >
   <Fragment slot="head">
@@ -104,7 +111,11 @@ if (repo) {
                 </span>
               </>
             )}
-            {post.data.draft && <span class="draft">Draft</span>}
+            {post.data.draft ? (
+              <span class="draft">{post.data.unlisted ? 'Draft · Unlisted' : 'Draft'}</span>
+            ) : (
+              post.data.unlisted && <span class="draft">Unlisted</span>
+            )}
           </div>
 
           <h1>{post.data.title}</h1>

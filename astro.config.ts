@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import mdx from '@astrojs/mdx'
@@ -5,6 +7,35 @@ import react from '@astrojs/react'
 import sitemap from '@astrojs/sitemap'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
+
+const FRONTMATTER_RE = /^---\r?\n(?<frontmatter>[\s\S]*?)\r?\n---/u
+const HIDDEN_FLAG_RE = /^(?:draft|unlisted):\s*true\b/mu
+const POST_EXT_RE = /\.(?:md|mdx)$/u
+const DOC_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'README.md'])
+
+function getHiddenBlogPaths(): string[] {
+  const blogDir = fileURLToPath(new URL('./src/content/blog', import.meta.url))
+  const hidden: string[] = []
+  for (const file of readdirSync(blogDir)) {
+    if (!POST_EXT_RE.test(file) || DOC_FILES.has(file)) {
+      continue
+    }
+    const source = readFileSync(join(blogDir, file), 'utf8')
+    const frontmatter = FRONTMATTER_RE.exec(source)?.groups?.frontmatter ?? ''
+    if (HIDDEN_FLAG_RE.test(frontmatter)) {
+      const slug = file.replace(POST_EXT_RE, '')
+      hidden.push(`/blog/${slug}/`)
+    }
+  }
+  return hidden
+}
+
+const EXCLUDED_SITEMAP_PATHS = [
+  '/out-west/auth/',
+  '/out-west/delete/',
+  '/experiments/hax/',
+  ...getHiddenBlogPaths(),
+]
 
 export default defineConfig({
   site: 'https://contra.io',
@@ -34,11 +65,8 @@ export default defineConfig({
     mdx(),
     react(),
     sitemap({
-      // Dev tools, prank pages and app-only flows stay out of search.
-      filter: (page) =>
-        !['/out-west/auth/', '/out-west/delete/', '/experiments/hax/'].some((path) =>
-          page.includes(path),
-        ),
+      // Dev tools, prank pages, app-only flows, and drafts/unlisted posts stay out of search.
+      filter: (page) => !EXCLUDED_SITEMAP_PATHS.some((path) => page.includes(path)),
     }),
   ],
   markdown: {
