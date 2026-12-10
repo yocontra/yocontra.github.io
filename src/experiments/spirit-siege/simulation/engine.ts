@@ -379,54 +379,6 @@ export function spawnAcidPoolInPool(pools: readonly AcidPoolItem[], params: Acid
   pl.color = params.color
 }
 
-export function stepParticles(
-  particles: readonly ParticleItem[],
-  dt: number,
-  gravity = 5.8,
-): boolean {
-  let anyActive = false
-  for (const pt of particles) {
-    if (!pt.active) {
-      continue
-    }
-    anyActive = true
-    pt.life -= dt
-    if (pt.life <= 0) {
-      pt.active = false
-    } else {
-      pt.x += pt.vx * dt
-      pt.y += pt.vy * dt
-      pt.z += pt.vz * dt
-      pt.vy -= gravity * dt
-    }
-  }
-  return anyActive
-}
-
-export function stepBeams(beams: readonly BeamItem[], dt: number): void {
-  for (const b of beams) {
-    if (!b.active) {
-      continue
-    }
-    b.life -= dt
-    if (b.life <= 0) {
-      b.active = false
-    }
-  }
-}
-
-export function stepShockRings(rings: readonly ShockRingItem[], dt: number): void {
-  for (const r of rings) {
-    if (!r.active) {
-      continue
-    }
-    r.life -= dt
-    if (r.life <= 0) {
-      r.active = false
-    }
-  }
-}
-
 export function stepArcedProjectilePosition(p: ProjectileItem): void {
   const u = Math.min(1, p.t)
   p.x = p.sx + (p.tx - p.sx) * u

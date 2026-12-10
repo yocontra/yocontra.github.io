@@ -145,7 +145,6 @@ export function readDevice(): DeviceInfo {
 
 let current: DeviceInfo | null = null
 const postureListeners = new Set<(next: DeviceInfo, prev: DeviceInfo) => void>()
-const changeListeners = new Set<(info: DeviceInfo) => void>()
 
 /** The device as of the last viewport change (reads it on first use). */
 export function device(): DeviceInfo {
@@ -160,12 +159,6 @@ export function device(): DeviceInfo {
 export function onPostureChange(cb: (next: DeviceInfo, prev: DeviceInfo) => void): () => void {
   postureListeners.add(cb)
   return () => postureListeners.delete(cb)
-}
-
-/** Called after every settled viewport change, with the fresh reading. Returns an unsubscribe. */
-export function onDeviceChange(cb: (info: DeviceInfo) => void): () => void {
-  changeListeners.add(cb)
-  return () => changeListeners.delete(cb)
 }
 
 function mirror(info: DeviceInfo, root: HTMLElement): void {
@@ -209,9 +202,6 @@ export function installDevice(root: HTMLElement = document.documentElement): () 
       for (const cb of postureListeners) {
         cb(next, prev)
       }
-    }
-    for (const cb of changeListeners) {
-      cb(next)
     }
   }
 

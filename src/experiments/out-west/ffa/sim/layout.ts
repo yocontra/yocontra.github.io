@@ -13,12 +13,10 @@ import {
   circleBlockedImpl,
   hasLineOfSightImpl,
   inRectImpl,
-  pushOutImpl,
   rayGridImpl,
-  spawnFacingImpl,
   zoneAtImpl,
 } from './layout-queries.ts'
-import { buildingSideBoxesImpl, buildingWallSpansImpl, buildingWallsImpl } from './layout-walls.ts'
+import { buildingSideBoxesImpl } from './layout-walls.ts'
 
 export interface Rect {
   x: number
@@ -319,16 +317,6 @@ export function buildingSideBoxes(b: Building, side: Side): WallBox[] {
   return buildingSideBoxesImpl(b, side)
 }
 
-/** Every ground-level blocking rect a building contributes (upper-floor walls live in surfaces). */
-export function buildingWalls(b: Building): Rect[] {
-  return buildingWallsImpl(b)
-}
-
-/** Every wall span a building contributes, ground and upper floors. */
-export function buildingWallSpans(b: Building): Wall[] {
-  return buildingWallSpansImpl(b)
-}
-
 export function buildGrid(layout: TownLayout = TOWN): Grid {
   return buildGridFromLayout(layout)
 }
@@ -342,14 +330,6 @@ export const inRect = (r: Rect, x: number, z: number): boolean => inRectImpl(r, 
 /** Whether a circle overlaps a cell with any `mask` bit (cells with any `except` bit don't count). */
 export function circleBlocked(grid: Grid, circle: Circle, mask: number, except = 0): boolean {
   return circleBlockedImpl(grid, circle, mask, except)
-}
-
-/**
- * Push a circle out of every blocked cell it overlaps. Deterministic (fixed cell order, up to three
- * passes). Returns the resolved position.
- */
-export function pushOut(grid: Grid, circle: Circle, mask: number, except = 0): Point {
-  return pushOutImpl(grid, circle, mask, except)
 }
 
 /**
@@ -367,12 +347,4 @@ export function hasLineOfSight(grid: Grid, a: Point, b: Point): boolean {
 
 export function zoneAt(layout: TownLayout, x: number, z: number, y = 0): Zone | null {
   return zoneAtImpl(layout, x, z, y)
-}
-
-/**
- * Which way a rider faces on spawning there (radians, 0 = +x, toward +z): into town. Perimeter
- * spawns look in from their edge, leaning toward the crossroads; interior ones look at it.
- */
-export function spawnFacing(p: Point, layout: TownLayout = TOWN): number {
-  return spawnFacingImpl(p, layout)
 }

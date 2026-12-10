@@ -69,7 +69,6 @@ export const DEFAULTS: FrontierSettings = {
 }
 
 const KEY = 'ow.frontier.settings.v1'
-const FLAGS_KEY = 'ow.frontier.coach.v1'
 
 const VIEWS: readonly ViewMode[] = ['third', 'first', 'top']
 
@@ -136,15 +135,4 @@ export function loadSettings(search = globalThis.location?.search ?? ''): Fronti
 
 export function saveSettings(s: FrontierSettings): void {
   write(KEY, s)
-}
-
-export type CoachFlag = 'howto' | 'carry' | 'bankPrompt' | 'deathMoney' | 'banked'
-
-/** One-time coach marks already shown on this device. */
-export function coachSeen(flag: CoachFlag): boolean {
-  return read(FLAGS_KEY)[flag] === true
-}
-
-export function markCoach(flag: CoachFlag): void {
-  write(FLAGS_KEY, { ...read(FLAGS_KEY), [flag]: true })
 }

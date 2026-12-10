@@ -22,6 +22,7 @@ import { existsSync, mkdtempSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
+import { sleep } from './net-helpers.ts'
 
 const arg = (name: string, fallback: string): string => {
   const i = process.argv.indexOf(name)
@@ -112,7 +113,6 @@ class Cdp {
   }
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 let failures = 0
 function check(label: string, ok: boolean, detail = ''): void {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${detail ? ` (${detail})` : ''}`)

@@ -4,8 +4,6 @@ import { ROLL_IFRAME_TICKS, ROLL_TICKS, SLIDE_IFRAME_TICKS, SLIDE_TICKS } from '
 import { climbAt, roofWalkAt } from './roofwalks.ts'
 import type { MoveState } from './types.ts'
 
-const STICK_MAX = 127
-const STICK_DEAD_ZONE = 16
 export const quantize = (v: number): number => Math.round(v * POS_SCALE) / POS_SCALE
 
 export function aimRadians(aim: number): number {
@@ -20,16 +18,6 @@ export function radiansToAim(rad: number): number {
 export function aimDir(aim: number): { x: number; z: number } {
   const a = aimRadians(aim)
   return { x: Math.cos(a), z: Math.sin(a) }
-}
-
-/** Clamp a stick vector to the unit disc (with a dead zone). A hacked magnitude buys nothing. */
-export function stickVector(moveX: number, moveZ: number): { x: number; z: number; mag: number } {
-  const len = Math.sqrt(moveX * moveX + moveZ * moveZ)
-  if (len < STICK_DEAD_ZONE) {
-    return { x: 0, z: 0, mag: 0 }
-  }
-  const mag = Math.min(1, len / STICK_MAX)
-  return { x: moveX / len, z: moveZ / len, mag }
 }
 
 export const rolling = (m: MoveState): boolean => m.rollTicks > 0

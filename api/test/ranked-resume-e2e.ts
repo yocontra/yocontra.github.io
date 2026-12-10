@@ -26,6 +26,7 @@ import type {
 } from '../../src/experiments/out-west/contract/ranked.ts'
 import { gauntletFirstClearXp } from '../../src/experiments/out-west/data/progression.ts'
 import { check, failed, openLocalD1, seedPlayer } from './local-d1.ts'
+import { openWebSocket, sleep } from './net-helpers.ts'
 
 const BASE = process.argv[2] ?? 'http://localhost:8799'
 const ORIGIN = 'http://localhost:4354'
@@ -45,7 +46,6 @@ function reloadWorker(): () => void {
   return () => writeFileSync(RELOAD_TRIGGER, source)
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const db = openLocalD1()
 
 interface Msg {
@@ -67,7 +67,7 @@ class Conn {
   private wake: (() => void) | null = null
 
   constructor(url: string) {
-    this.ws = new WebSocket(url, { headers: { Origin: ORIGIN } } as unknown as string[])
+    this.ws = openWebSocket(url, ORIGIN)
     this.ws.addEventListener('message', (e) => {
       const m = JSON.parse(String(e.data)) as Msg
       if (m.type === 'ping') {

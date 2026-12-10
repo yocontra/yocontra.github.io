@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright'
 import { inPage as runInPage } from './in-page.ts'
+import { sleep } from './net-helpers.ts'
 
 export const arg = (flag: string, fallback: string): string => {
   const i = process.argv.indexOf(flag)
@@ -19,7 +20,6 @@ export const arg = (flag: string, fallback: string): string => {
 export const SITE = arg('--site', 'http://localhost:4400')
 export const SHOTS = arg('--shots', join(import.meta.dir, '../.wrangler/flow-shots'))
 export const OW = '/src/experiments/out-west'
-export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 mkdirSync(SHOTS, { recursive: true })
 
 export interface Flow {

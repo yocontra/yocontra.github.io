@@ -13,6 +13,7 @@ import {
 } from '../../tools/content/frontier-sign-layout.ts'
 import { signPaint } from '../../tools/content/frontier-sign-paint.ts'
 import { boardLettering, paintedSignAtlas } from '../../tools/content/frontier-sign-type.ts'
+import { hangTimeout } from '../timeout.ts'
 
 const boards = townSignBoards(TOWN)
 
@@ -70,38 +71,42 @@ it('every board has its own mip gutter and at least 300 vertical texels per metr
   expect(() => signRect(28)).toThrow()
 })
 
-it('finished paint keeps distinct ink and ground colours on every sign and repeats its edge texels', async () => {
-  const { data, info } = await sharp(await paintedSignAtlas(boards))
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true })
-  const pixel = (x: number, y: number) =>
-    data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)
-  const colour = (hex: string) => Buffer.from(hex.slice(1), 'hex')
-  for (const [row, board] of boards.entries()) {
-    const { left, top, width, height } = signRect(row)
-    const paint = signPaint(board.owner)
-    const ink = colour(paint.ink)
-    const ground = colour(paint.ground)
-    const close = (p: Buffer, c: Buffer) => p.every((v, i) => Math.abs(v - (c[i] ?? 0)) < 33)
-    let inkCount = 0
-    let groundCount = 0
-    for (let y = top + 8; y < top + height - 8; y += 8) {
-      for (let x = left + 8; x < left + width - 8; x += 8) {
-        const p = pixel(x, y)
-        if (close(p, ink)) {
-          inkCount++
-        }
-        if (close(p, ground)) {
-          groundCount++
+it(
+  'finished paint keeps distinct ink and ground colours on every sign and repeats its edge texels',
+  async () => {
+    const { data, info } = await sharp(await paintedSignAtlas(boards))
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    const pixel = (x: number, y: number) =>
+      data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)
+    const colour = (hex: string) => Buffer.from(hex.slice(1), 'hex')
+    for (const [row, board] of boards.entries()) {
+      const { left, top, width, height } = signRect(row)
+      const paint = signPaint(board.owner)
+      const ink = colour(paint.ink)
+      const ground = colour(paint.ground)
+      const close = (p: Buffer, c: Buffer) => p.every((v, i) => Math.abs(v - (c[i] ?? 0)) < 33)
+      let inkCount = 0
+      let groundCount = 0
+      for (let y = top + 8; y < top + height - 8; y += 8) {
+        for (let x = left + 8; x < left + width - 8; x += 8) {
+          const p = pixel(x, y)
+          if (close(p, ink)) {
+            inkCount++
+          }
+          if (close(p, ground)) {
+            groundCount++
+          }
         }
       }
+      expect(inkCount, board.label).toBeGreaterThan(((width * height) / 64) * 0.015)
+      expect(groundCount, board.label).toBeGreaterThan(inkCount)
+      for (let x = left; x < left + width; x += 23) {
+        expect(pixel(x, top - SIGN_GUTTER)).toEqual(pixel(x, top))
+        expect(pixel(x, top + height - 1 + SIGN_GUTTER)).toEqual(pixel(x, top + height - 1))
+      }
     }
-    expect(inkCount, board.label).toBeGreaterThan(((width * height) / 64) * 0.015)
-    expect(groundCount, board.label).toBeGreaterThan(inkCount)
-    for (let x = left; x < left + width; x += 23) {
-      expect(pixel(x, top - SIGN_GUTTER)).toEqual(pixel(x, top))
-      expect(pixel(x, top + height - 1 + SIGN_GUTTER)).toEqual(pixel(x, top + height - 1))
-    }
-  }
-}, 60_000)
+  },
+  hangTimeout(60_000),
+)

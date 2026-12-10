@@ -16,6 +16,7 @@ import { RELOAD_TICKS, TICK_MS } from '../../src/experiments/out-west/ffa/sim/co
 import { newPlayer } from '../../src/experiments/out-west/ffa/sim/state.ts'
 import type { PlayerState } from '../../src/experiments/out-west/runtime/protocol.ts'
 import { extractFirstPersonArms } from '../../tools/content/first-person-arms.ts'
+import { hangTimeout } from '../timeout.ts'
 import { nativeActorFixture } from './native-actor-fixture.ts'
 
 const FIT = 'outfit.trail-duds'
@@ -25,7 +26,7 @@ const POSE_BONES = /^(?:Root|Hips|Abdomen|Torso|Chest|Head|UpperArm[LR]|LowerArm
 let armsBytes: Uint8Array
 beforeAll(async () => {
   armsBytes = (await extractFirstPersonArms(FIT, { geometryOnly: true })).bytes
-}, 30_000)
+}, hangTimeout(30_000))
 
 function fixture() {
   return nativeActorFixture(async (url) =>

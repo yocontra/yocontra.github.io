@@ -19,7 +19,6 @@ import type {
   PasskeyInfo,
   Player,
   RefreshRequest,
-  TicketPurpose,
 } from '../contract/auth.ts'
 import { isRecord } from '../contract/validate.ts'
 import { platform, provideWebTokens } from '../platform/bridge.ts'
@@ -28,7 +27,6 @@ import {
   authorizeAppHandoff,
   deleteAccountWithProof,
   fetchAccountInfo,
-  fetchTicket,
 } from './auth-account.ts'
 import {
   AUTH_API_URL,
@@ -316,11 +314,6 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 const sessionAccess = {
   getAccessToken,
   clearSession: () => setSession(null),
-}
-
-/** A 30 s single-use WebSocket ticket for `purpose`. */
-export function getTicket(purpose: TicketPurpose): Promise<AuthResult<string>> {
-  return fetchTicket(sessionAccess, purpose)
 }
 
 /** The account's details and passkeys. */

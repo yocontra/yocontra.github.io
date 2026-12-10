@@ -25,6 +25,7 @@ import process from 'node:process'
 import { chromium } from 'playwright'
 import { inPage } from './in-page.ts'
 import { check, failed, openLocalD1 } from './local-d1.ts'
+import { sleep } from './net-helpers.ts'
 
 const arg = (flag: string, fallback: string): string => {
   const i = process.argv.indexOf(flag)
@@ -33,7 +34,6 @@ const arg = (flag: string, fallback: string): string => {
 const SITE = arg('--site', 'http://localhost:4354')
 const OW = '/src/experiments/out-west'
 const RELOAD_TRIGGER = join(import.meta.dir, '../src/tuning.ts')
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 const db = openLocalD1()
 
 /** Playwright's own Chromium if it's installed for this version, else a local Chrome. */

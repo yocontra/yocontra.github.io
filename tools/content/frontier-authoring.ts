@@ -3,31 +3,23 @@
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { Document, Node } from '@gltf-transform/core'
+import type { Document } from '@gltf-transform/core'
 import { dedup, prune, unpartition, weld } from '@gltf-transform/functions'
 import { Quat, Vec3 } from 'playcanvas'
-import { townWindows } from '../../src/experiments/out-west/ffa/sim/building-rules.ts'
-import { buildGrid, type TownLayout } from '../../src/experiments/out-west/ffa/sim/layout.ts'
+import type { TownLayout } from '../../src/experiments/out-west/ffa/sim/layout.ts'
 import { projectedUv, surfaceMaterial } from './animal-prop-surfaces.ts'
 import { installBarrelParts } from './barrel-install.ts'
 import { compressEnvironmentTextures } from './environment-textures.ts'
 import { formatContent } from './format-content.ts'
 import { packFreight } from './freight-crates-contract.ts'
 import { installFreightCrates, readFreightPrefabs } from './freight-crates-install.ts'
-import {
-  authorDecksAndRoofs,
-  bankServiceSigns,
-  buildingDetails,
-  canyonBoundary,
-} from './frontier-architecture.ts'
+import { authorDecksAndRoofs, bankServiceSigns, canyonBoundary } from './frontier-architecture.ts'
 import { authorBarrelCacti } from './frontier-barrel-cactus.ts'
 import { replaceCactusPrototype } from './frontier-cactus-candidate.ts'
-import { dressSiding, readClapboards } from './frontier-clapboards.ts'
-import { compileFrontierCollision, structuralWalls } from './frontier-collision.ts'
+import { compileFrontierCollision } from './frontier-collision.ts'
 import { frontierCutBanks } from './frontier-cut-banks.ts'
 import { FrontierGeometry, frontierIO, type Rgb } from './frontier-geometry.ts'
-import { frontierFlatGround, frontierGroundTransform } from './frontier-ground.ts'
-import { townGround } from './frontier-ground-detail.ts'
+import { frontierGroundTransform } from './frontier-ground.ts'
 import { hangingLampSites, installHangingLamps } from './frontier-hanging-lamps.ts'
 import { freightAtlasFiles } from './frontier-inert-wind-pool.ts'
 import { installFrontierLandmarks } from './frontier-landmarks.ts'
@@ -38,14 +30,10 @@ import {
   lampBracket,
   MOUNT_IRON_TINT,
 } from './frontier-mounts.ts'
-import { surround } from './frontier-openings.ts'
-import { readPorchPosts } from './frontier-porch-posts.ts'
 import { desertPlants } from './frontier-props.ts'
 import { authorRoofMaterial } from './frontier-roof-material.ts'
 import { authorCover, installPeriodFixtures } from './frontier-saloon.ts'
-import { frontierSiding } from './frontier-siding.ts'
-import { dressWaterTower } from './frontier-water-tower.ts'
-import { weatheredTimber } from './frontier-weathering.ts'
+import { authorBuildings, authorPanes, flatGround } from './frontier-town-shell.ts'
 import { installYardCacti } from './frontier-yard-cactus.ts'
 import { optimizeAsset } from './optimize.ts'
 
@@ -60,104 +48,6 @@ export interface FrontierPlan {
   tumbleweedPaths: { center: [number, number]; radius: [number, number] }[]
 }
 const SOURCE = 'tools/art/environments'
-function flatGround(g: FrontierGeometry, ground: Node, layout: TownLayout) {
-  const soil: Rgb = [0.92, 0.85, 0.7]
-  const slab = frontierFlatGround(layout.size)
-  const [x0, z0, x1, z1, y0, s] = [
-    slab.x,
-    slab.z,
-    slab.x + slab.w,
-    slab.z + slab.d,
-    slab.y0,
-    layout.size,
-  ]
-  for (const [ax, az, bx, bz] of [
-    [x0, z0, x1, 0],
-    [x0, s, x1, z1],
-    [x0, 0, 0, s],
-    [s, 0, x1, s],
-  ] as const) {
-    g.quad(
-      ground,
-      'ground',
-      [
-        [ax, 0, az],
-        [ax, 0, bz],
-        [bx, 0, bz],
-        [bx, 0, az],
-      ],
-      { tint: soil },
-    )
-  }
-  const corners = [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-  ] as const
-  for (const [index, [ax, az]] of corners.entries()) {
-    const [bx, bz] = corners[(index + 1) % 4] ?? corners[0]
-    g.quad(
-      ground,
-      'ground',
-      [
-        [ax, y0, az],
-        [ax, 0, az],
-        [bx, 0, bz],
-        [bx, y0, bz],
-      ],
-      { tint: soil },
-    )
-  }
-  g.surface(ground, 'ground', townGround(layout))
-}
-
-async function authorBuildings(g: FrontierGeometry, plan: FrontierPlan, layout: TownLayout) {
-  const groups = new Map(layout.buildings.map((b) => [b.id, g.group(`building-${b.id}`)]))
-  const paint = new Map(
-    layout.buildings.flatMap((building) => {
-      const color = plan.style.buildingPaint[building.id]
-      return color && !['bank', 'jail', 'church', 'tower'].includes(building.kind)
-        ? [[building.id, color] as const]
-        : []
-    }),
-  )
-  const posts = await readPorchPosts(join(SOURCE, 'frontier-porch-posts.glb'))
-  const boards = await readClapboards(join(SOURCE, 'frontier-clapboards.glb'))
-  await frontierSiding(g, paint)
-  for (const b of layout.buildings) {
-    const root = groups.get(b.id)
-    if (!root) {
-      throw new Error(`Missing ${b.id}`)
-    }
-    if (b.kind === 'water_tower') {
-      await dressWaterTower(g, root, b, join(SOURCE, 'frontier-water-tower.glb'))
-      continue
-    }
-    const role = ['bank', 'jail', 'church', 'tower'].includes(b.kind) ? 'stone' : 'wood'
-    const tint =
-      plan.style.buildingPaint[b.id] ??
-      (role === 'stone' ? plan.style.stoneTint : plan.style.woodTint)
-    const siding = paint.has(b.id)
-    const timber = role === 'wood' && !siding ? weatheredTimber(b, tint) : tint
-    const finishRole = siding ? `siding:${b.id}` : role
-    for (const wall of structuralWalls({ ...layout, buildings: [b] })) {
-      const finish = wall.id.includes(':partition:') ? tint : timber
-      const color = siding ? undefined : finish
-      g.box(root, finishRole, { ...wall, top: wall.y1, grime: 0.32 }, color)
-      dressSiding(g, root, {
-        building: b,
-        wall,
-        layout,
-        boards,
-        role: finishRole,
-        color: color ?? [1, 1, 1],
-      })
-    }
-    buildingDetails(g, root, b, { plan, posts })
-  }
-  return groups
-}
 
 export async function authorFrontier(output: string, highYard = false): Promise<void> {
   const plan = JSON.parse(
@@ -175,7 +65,7 @@ export async function authorFrontier(output: string, highYard = false): Promise<
   }
   await installFrontierLandmarks(g, layout.size, join(SOURCE, 'frontier-landmarks.glb'))
   canyonBoundary(g, layout)
-  const groups = await authorBuildings(g, plan, layout)
+  const groups = await authorBuildings(g, plan, layout, SOURCE)
   authorDecksAndRoofs(g, ground, layout, collision)
   const props = g.group('Perdition dressed interiors and purposeful cover')
   authorCover(g, props, layout)
@@ -261,62 +151,6 @@ if (import.meta.main) {
   } else {
     await authorFrontier(process.argv[2] ?? '/tmp/out-west-frontier-staged')
   }
-}
-
-function authorPanes(
-  g: FrontierGeometry,
-  layout: TownLayout,
-  groups: Map<string, import('@gltf-transform/core').Node>,
-) {
-  const panes = buildGrid(layout).glass
-  const windows = townWindows(layout)
-  for (const pane of panes) {
-    const along = (pane.a0 + pane.a1) / 2
-    const cy = (pane.y0 + pane.y1) / 2
-    const pos: [number, number, number] =
-      pane.axis === 0 ? [pane.at, cy, along] : [along, cy, pane.at]
-    const root = g.group(`window-glass-${pane.index}`).setTranslation(pos)
-    const w = (pane.a1 - pane.a0) / 2
-    const h = (pane.y1 - pane.y0) / 2
-    g.quad(
-      root,
-      'glass',
-      pane.axis === 0
-        ? [
-            [0, -h, -w],
-            [0, -h, w],
-            [0, h, w],
-            [0, h, -w],
-          ]
-        : [
-            [-w, -h, 0],
-            [w, -h, 0],
-            [w, h, 0],
-            [-w, h, 0],
-          ],
-      {
-        uvs: [
-          [0, 1],
-          [1, 1],
-          [1, 0],
-          [0, 0],
-        ],
-      },
-    )
-    const window = windows[pane.index]
-    const frame = window && groups.get(window.b.id)
-    if (!(window && frame)) {
-      throw new Error(`Missing building for window ${pane.index}`)
-    }
-    surround(g, frame, window.b, {
-      side: window.w.side,
-      at: window.w.at,
-      width: window.w.width,
-      y0: window.w.sill,
-      y1: window.w.top,
-    })
-  }
-  return panes
 }
 
 async function authorTumbleweeds(plan: FrontierPlan, output: string) {

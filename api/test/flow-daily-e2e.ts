@@ -21,10 +21,10 @@ import {
   resetTaps,
   SITE,
   shot,
-  sleep,
   toHub,
 } from './flow-harness.ts'
 import { openLocalD1 } from './local-d1.ts'
+import { sleep } from './net-helpers.ts'
 
 const db = openLocalD1()
 // a fresh day for every guest on this machine

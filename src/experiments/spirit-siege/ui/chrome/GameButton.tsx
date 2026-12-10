@@ -12,13 +12,6 @@ export type GameButtonVariant =
 
 export type GameButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'tile'
 
-/**
- * Backwards-compatible no-op placeholder; button & plaque CSS now lives in styles.css.
- */
-export function GameButtonStyles() {
-  return null
-}
-
 interface VariantPalette {
   background: string
   borderColor: string

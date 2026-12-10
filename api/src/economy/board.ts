@@ -26,12 +26,6 @@ import { FLAG_SHADOWED } from '../moderation/flags.ts'
 
 export const ROLLOVER_GRACE_MS = 10 * 60 * 1000
 
-/** Epoch ms of the first instant of `month` (`YYYY-MM`, UTC). */
-export function monthStart(month: string): number {
-  const [y, m] = month.split('-').map(Number)
-  return Date.UTC(y ?? 1970, (m ?? 1) - 1, 1)
-}
-
 /** Epoch ms of the first instant after `month`. */
 export function monthEnd(month: string): number {
   const [y, m] = month.split('-').map(Number)

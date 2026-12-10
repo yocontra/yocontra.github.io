@@ -132,8 +132,3 @@ export function ladderAt(
   const dir: 1 | -1 = y >= best.top - 0.6 ? -1 : 1
   return { climb: best, dir }
 }
-
-/** Is (x, z) on this walk's catwalk (the centre point, before the capsule radius)? */
-export function onRoofWalk(w: RoofWalk, x: number, z: number): boolean {
-  return x >= w.x && x <= w.x + w.w && z >= w.z && z <= w.z + w.d
-}

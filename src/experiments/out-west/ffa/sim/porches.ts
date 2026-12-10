@@ -89,19 +89,3 @@ export function decks(layout: TownLayout): Rect[] {
   }
   return out
 }
-
-const inside = (r: Rect, x: number, z: number): boolean =>
-  x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d
-
-/** The floor height props stand on at (x, z): a deck, a building's floorboards, or the dirt. */
-export function floorHeight(layout: TownLayout, deckRects: Rect[], x: number, z: number): number {
-  if (deckRects.some((r) => inside(r, x, z))) {
-    return PORCH_DECK
-  }
-  for (const b of layout.buildings) {
-    if (b.hollow && inside(b, x, z)) {
-      return FLOOR_TOP
-    }
-  }
-  return 0
-}

@@ -50,20 +50,6 @@ export function icon(name: IconName, cls = ''): SVGSVGElement {
   return svg
 }
 
-/** Paint an icon onto a canvas in the current fill style, `size` px square at (x, y). */
-export function drawIcon(
-  ctx: CanvasRenderingContext2D,
-  name: IconName,
-  at: { x: number; y: number; size: number },
-): void {
-  const k = at.size / 256
-  ctx.save()
-  ctx.translate(at.x, at.y + at.size)
-  ctx.scale(0.1 * k, -0.1 * k)
-  ctx.fill(new Path2D(PATHS[name]))
-  ctx.restore()
-}
-
 /** Eight squared teeth around a hub with a hole: the settings cog, drawn as one even-odd path. */
 function cogPath(): string {
   const teeth = 8

@@ -17,6 +17,7 @@ import process from 'node:process'
 import { DEFAULT_LOADOUT } from '../../src/experiments/out-west/data/catalog.ts'
 import { signAccessToken } from '../src/auth/token.ts'
 import { nameKey } from '../src/names.ts'
+import { openWebSocket, sleep } from './net-helpers.ts'
 
 const BASE = process.argv[2] ?? 'http://localhost:8797'
 const ORIGIN = 'http://localhost:4348'
@@ -26,8 +27,6 @@ const SECRET =
     ?.groups?.s ?? ''
 /** Any Worker source: touching it makes `wrangler dev` rebuild and reset every Durable Object. */
 const RELOAD_TRIGGER = join(import.meta.dir, '../src/tuning.ts')
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 function openD1(): Database {
   const file = readdirSync(D1_DIR).find((f) => f.endsWith('.sqlite') && !f.startsWith('metadata'))
@@ -97,7 +96,7 @@ async function main(): Promise<void> {
     body: JSON.stringify({ turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }),
   })
   const { wsUrl } = (await res.json()) as { wsUrl: string }
-  const ws = new WebSocket(wsUrl, { headers: { Origin: ORIGIN } } as unknown as string[])
+  const ws = openWebSocket(wsUrl, ORIGIN)
   const inbox: Msg[] = []
   let wake: (() => void) | null = null
   ws.addEventListener('message', (e) => {

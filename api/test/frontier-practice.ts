@@ -16,6 +16,7 @@ import process from 'node:process'
 import { chromium } from 'playwright'
 import { BTN_AIM, BTN_FIRE, BTN_INTERACT } from '../../src/experiments/out-west/contract/town.ts'
 import { TOWN } from '../../src/experiments/out-west/ffa/sim/layout.ts'
+import { sleep } from './net-helpers.ts'
 
 const arg = (flag: string, fallback: string): string => {
   const i = process.argv.indexOf(flag)
@@ -26,7 +27,6 @@ const SECS = Number(arg('--secs', '300'))
 const TOUCH = process.argv.includes('--touch')
 const FRESH = process.argv.includes('--fresh')
 const SHOTS = arg('--shots', '')
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 interface Other {
   id: number

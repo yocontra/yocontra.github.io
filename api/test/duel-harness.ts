@@ -17,7 +17,8 @@ import process from 'node:process'
 import { DEFAULT_LOADOUT } from '../../src/experiments/out-west/data/catalog.ts'
 import { signAccessToken } from '../src/auth/token.ts'
 import { nameKey } from '../src/names.ts'
-import { BASE, Client, ORIGIN, type Player, sleep, waitFor } from './duel-client.ts'
+import { BASE, Client, ORIGIN, type Player, waitFor } from './duel-client.ts'
+import { openWebSocket, sleep } from './net-helpers.ts'
 
 const D1_DIR = join(import.meta.dir, '../.wrangler/state/v3/d1/miniflare-D1DatabaseObject')
 const RUN = Date.now().toString(36)
@@ -322,7 +323,7 @@ async function signedInRanked(): Promise<void> {
     body: JSON.stringify({ turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }),
   })
   const { wsUrl } = (await res.json()) as { wsUrl: string }
-  const ws = new WebSocket(wsUrl, { headers: { Origin: ORIGIN } } as unknown as string[])
+  const ws = openWebSocket(wsUrl, ORIGIN)
   const result = await new Promise<Record<string, unknown>>((resolve) => {
     let callAt = 0
     ws.addEventListener('message', (event) => {

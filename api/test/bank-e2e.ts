@@ -27,6 +27,7 @@ import { BTN_FIRE, BTN_INTERACT, BTN_RELOAD } from '../../src/experiments/out-we
 import { BAG_PICKUP_RADIUS } from '../../src/experiments/out-west/ffa/sim/constants.ts'
 import { TOWN } from '../../src/experiments/out-west/ffa/sim/layout.ts'
 import { check, failed, openLocalD1, seedPlayer } from './local-d1.ts'
+import { sleep } from './net-helpers.ts'
 
 const arg = (flag: string, fallback: string): string => {
   const i = process.argv.indexOf(flag)
@@ -34,7 +35,6 @@ const arg = (flag: string, fallback: string): string => {
 }
 const SITE = arg('--site', 'http://localhost:4369')
 const VERBOSE = process.argv.includes('--verbose')
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 const db = openLocalD1()
 
 interface Other {

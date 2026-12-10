@@ -1,5 +1,5 @@
 import { doorTop, buildingSideRect as sideWallRect } from './building-rules.ts'
-import type { Building, Rect, Side, Wall, WallBox } from './layout.ts'
+import type { Building, Rect, Side, WallBox } from './layout.ts'
 
 const WALL_THICKNESS = 0.5
 const EPS = 1e-6
@@ -126,18 +126,4 @@ export function buildingWallsImpl(b: Building): Rect[] {
   const sides: Side[] = ['n', 's', 'e', 'w']
   const ground = (b.walls ?? []).filter((w) => (w.y0 ?? 0) <= 0.01)
   return [...sides.flatMap((side) => wallWithGaps(b, side)), ...ground]
-}
-
-/** Every wall span a building contributes, ground and upper floors. */
-export function buildingWallSpansImpl(b: Building): Wall[] {
-  if (!b.hollow) {
-    return [{ ...b, y0: 0, y1: b.height }]
-  }
-  const sides: Side[] = ['n', 's', 'e', 'w']
-  return [
-    ...sides.flatMap((side) =>
-      wallWithGaps(b, side).map((r) => ({ ...r, y0: 0, y1: b.height }) as Wall),
-    ),
-    ...(b.walls ?? []).map((w) => ({ ...w, y0: w.y0 ?? 0, y1: w.y1 ?? b.height }) as Wall),
-  ]
 }

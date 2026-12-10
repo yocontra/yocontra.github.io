@@ -6,11 +6,10 @@ import type {
   RoomClientMessage,
   RoomServerMessage,
 } from '../../src/experiments/out-west/contract/duel.ts'
+import { openWebSocket, sleep } from './net-helpers.ts'
 
 export const BASE = process.argv[2] ?? 'http://localhost:8792'
 export const ORIGIN = 'http://localhost:4321'
-
-export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export interface Player {
   id: string
@@ -61,9 +60,7 @@ export class Client {
       body: JSON.stringify({ turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }),
     })
     const { wsUrl } = (await res.json()) as { wsUrl: string }
-    const ws = new WebSocket(wsUrl, {
-      headers: { Origin: ORIGIN, 'X-Dev-Ip': this.player.ip },
-    } as unknown as string[])
+    const ws = openWebSocket(wsUrl, ORIGIN, { 'X-Dev-Ip': this.player.ip })
     return await new Promise((resolve) => {
       const timer = opts.leaveAfterMs
         ? setTimeout(() => {
@@ -99,7 +96,7 @@ export class Client {
   }
 
   join(wsUrl: string): void {
-    const ws = new WebSocket(wsUrl, { headers: { Origin: ORIGIN } } as unknown as string[])
+    const ws = openWebSocket(wsUrl, ORIGIN)
     this.room = ws
     let callAt = 0
     ws.addEventListener('message', (event) => {

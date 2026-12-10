@@ -218,11 +218,6 @@ export const WEAPON_REVOLVER = 0
 export const WEAPON_SHOTGUN = 1
 export const WEAPON_RIFLE = 2
 
-/** Unpack the self block's `weapon` byte. */
-export function selfWeapon(byte: number): { weapon: number; rounds: number; dynamite: boolean } {
-  return { weapon: byte & 3, rounds: (byte >> 2) & 7, dynamite: (byte & 32) !== 0 }
-}
-
 // --- Snapshot flags -----------------------------------------------------------------------------
 
 export const SNAP_FULL = 1

@@ -84,8 +84,3 @@ export function loadFonts(timeoutMs = 4000): Promise<void> {
   ]).catch(() => undefined)
   return loading
 }
-
-/** True once every face reports loaded. */
-export function fontsReady(): boolean {
-  return PROBES.every((p) => document.fonts.check(p, 'W'))
-}

@@ -25,6 +25,7 @@ import process from 'node:process'
 import { chromium } from 'playwright'
 import { inPage } from './in-page.ts'
 import { check, failed, openLocalD1 } from './local-d1.ts'
+import { sleep } from './net-helpers.ts'
 
 const arg = (flag: string, fallback: string): string => {
   const i = process.argv.indexOf(flag)
@@ -34,7 +35,6 @@ const SITE = arg('--site', 'http://localhost:4382')
 const SHOTS = arg('--shots', join(import.meta.dir, '../.wrangler/meta-shots'))
 const OW = '/src/experiments/out-west'
 const REACT_MS = 210
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 mkdirSync(SHOTS, { recursive: true })
 const db = openLocalD1()
 

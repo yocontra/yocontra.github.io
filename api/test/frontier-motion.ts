@@ -23,6 +23,7 @@ import process from 'node:process'
 import { type Browser, chromium, type Page } from 'playwright'
 import { RUN_SPEED } from '../../src/experiments/out-west/ffa/sim/constants.ts'
 import { openLocalD1, seedPlayer } from './local-d1.ts'
+import { sleep } from './net-helpers.ts'
 
 const arg = (flag: string, fallback: string): string => {
   const i = process.argv.indexOf(flag)
@@ -38,7 +39,6 @@ const THROTTLE = Number(arg('--throttle', '1'))
 const SHOTS = arg('--shots', '')
 const JSON_OUT = process.argv.includes('--json')
 const LOBBY_WS = /\/town\/.*\/ws/u
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 interface Pilot {
   go: (x: number, z: number) => boolean
