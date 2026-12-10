@@ -27,6 +27,16 @@ function makeTranscriptTab(
 export function mountTranscriptViewer(root: HTMLElement): void {
   const initial = REAL_TRANSCRIPTS[0]
   if (!initial) {
+    const emptyShell = el('div', 'pookie-widget pookie-transcripts')
+    emptyShell.setAttribute('aria-label', 'Real conversation receipts from paired multi-turn evals')
+    emptyShell.append(
+      el(
+        'p',
+        'pk-takeaway',
+        'Uncapped genderless runs are currently executing for DeepSeek v4.1 Flash and Codex, with Gemini 4 Neon queued next and Claude on Dec 12. Real conversation receipts will populate here once completed.',
+      ),
+    )
+    root.replaceChildren(emptyShell)
     return
   }
 

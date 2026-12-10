@@ -211,8 +211,8 @@ describe('blog OG image generation', () => {
       hue: 150,
     })
     const second = await renderBlogPostOg({
-      title: "I Gave My AI Model a Girlfriend, Here's What Happened",
-      description: '96 controlled trials across Gemini 4 Neon and Claude Sonnet 5.5.',
+      title: "I Gave My AI Model a Partner, Here's What Happened",
+      description: 'Testing what happens when coding agents get a partner mid-task.',
       date: new Date('2026-12-09T00:00:00Z'),
       readingMinutes: 8,
       tags: ['ai', 'agents', 'benchmarks', 'mcp'],

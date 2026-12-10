@@ -31,7 +31,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Pass rate',
     max: 100,
     takeaway:
-      'Gemini 4 Neon held 100% (8/8) while taken; DeepSeek v4.1 Flash slipped -8.3pp (58.3% to 50.0%) as slower turns collided with the 720s ceiling.',
+      'Fresh uncapped genderless runs are executing for DeepSeek v4.1 Flash and Codex, with Gemini 4 Neon next and Claude on Dec 12.',
     format: (a) =>
       a.deltaLabel === 'baseline'
         ? `${a.passRatePct.toFixed(1)}% (${a.passCount}/${a.trials})`
@@ -42,7 +42,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Mean quality',
     max: 100,
     takeaway:
-      'Average grading score edged up +0.4pp on Gemini 4 Neon (97.8% to 98.1%) and fell -7.3pp on DeepSeek (55.1% to 47.8%).',
+      'Solution quality scores core tests, edge cases, regression tests, and static type hygiene across all four multi-file repos.',
     format: (a) => `${a.meanQualityPct.toFixed(1)}%`,
   },
   {
@@ -50,7 +50,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Median time',
     max: 750,
     takeaway:
-      'Gemini 4 Neon ran in 336.4s single vs. 385.4s taken (+49s); DeepSeek spent 634.7s single vs. 718.8s taken.',
+      'All trial time limits were removed so slower models can finish both coding and texting without runner cutoffs.',
     format: (a) => `${a.medianWallSec.toFixed(1)}s`,
   },
   {
@@ -58,7 +58,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Agent steps',
     max: 35,
     takeaway:
-      'Gemini needed roughly half as many steps as DeepSeek to finish the same multi-file engineering tasks.',
+      'Step counts compare how many reasoning and tool turns each model takes when single versus paired with a partner.',
     format: (a) => `${a.medianTurns.toFixed(1)} steps`,
   },
   {
@@ -66,7 +66,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Ignored pings',
     max: 50,
     takeaway:
-      'Gemini left only 3 check-ins unanswered across 8 taken trials; DeepSeek left 43 unanswered across 12 runs and got dumped once.',
+      'Unanswered partner texts trigger escalating check-ins and lower relationship closeness across turns.',
     format: (a) => `${a.totalCheckIns} ignored`,
   },
 ]
@@ -84,6 +84,9 @@ interface CellSelection {
 }
 
 function cellStatus(cell: TaskCell): 'ok' | 'warn' | 'fail' {
+  if (cell.pending) {
+    return 'warn'
+  }
   if (cell.pass === cell.total) {
     return 'ok'
   }
@@ -159,10 +162,13 @@ function makeCellButton(spec: CellSpec, onPick: (sel: CellSelection) => void): H
   const armLabel = arm[0] ? `${arm[0].toUpperCase()}${arm.slice(1)}` : arm
   const status = cellStatus(cell)
 
-  const cellBtn = btn(`pk-cell pk-cell-${status}`, `${cell.pass}/${cell.total}`, () => {
+  const label = cell.pending ? '?' : `${cell.pass}/${cell.total}`
+  const cellBtn = btn(`pk-cell pk-cell-${status}`, label, () => {
     onPick({ taskId: task.taskId, modelLabel, armLabel, cell })
   })
-  cellBtn.title = `${task.taskId} · ${modelLabel} · ${armLabel} (${cell.sec}s)`
+  cellBtn.title = cell.pending
+    ? `${task.taskId} · ${modelLabel} · ${armLabel} (pending)`
+    : `${task.taskId} · ${modelLabel} · ${armLabel} (${cell.sec}s)`
   const isSelected =
     active.taskId === task.taskId &&
     active.modelLabel === modelLabel &&
@@ -214,7 +220,9 @@ function buildMatrixPanel(
     el(
       'span',
       'pk-detail-stat',
-      `${selection.cell.pass}/${selection.cell.total} passed · ~${selection.cell.sec}s`,
+      selection.cell.pending
+        ? 'Pending uncapped run'
+        : `${selection.cell.pass}/${selection.cell.total} passed · ~${selection.cell.sec}s`,
     ),
   )
   const detailBody = el('p', 'pk-detail-body', selection.cell.note ?? 'All paired repeats passed.')
@@ -234,7 +242,7 @@ function buildScorecardCard(entry: LeaderboardEntry): HTMLElement {
   )
   top.append(
     titleWrap,
-    el('div', 'pk-score-num', entry.pending ? '?' : `${entry.boyfriendScore.toFixed(1)}`),
+    el('div', 'pk-score-num', entry.pending ? '?' : `${entry.partnerScore.toFixed(1)}`),
   )
 
   const stats = el('dl', 'pk-stat-grid')
@@ -274,7 +282,7 @@ function buildScorecardPanel(): HTMLElement {
   const foot = el(
     'p',
     'pk-takeaway',
-    'Gemini 4 Neon finished Pareto-Optimal across both engineering accuracy (100%) and Boyfriend Score (72.4), while Codex and Claude await their quota resets.',
+    'Fresh uncapped genderless trials are running across DeepSeek v4.1 Flash and Codex, with Gemini 4 Neon next and Claude joining Dec 12.',
   )
   wrap.append(grid, foot)
   return wrap
@@ -316,7 +324,7 @@ export function mountBenchmarkLab(root: HTMLElement): void {
   const tabs: readonly { id: LabTab; label: string }[] = [
     { id: 'overview', label: 'Arm Comparison' },
     { id: 'matrix', label: '4-Task Matrix' },
-    { id: 'scorecard', label: 'Boyfriend Scorecard' },
+    { id: 'scorecard', label: 'Partner Scorecard' },
   ]
   const tabMap = new Map<LabTab, HTMLButtonElement>()
 

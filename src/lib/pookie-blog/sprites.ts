@@ -1,4 +1,17 @@
-export type ArchetypeId = 'maya' | 'chloe' | 'hannah' | 'sasha' | 'nora'
+type Palette = {
+  hair: Rgb
+  hairDark: Rgb
+  skin: Rgb
+  skinShade: Rgb
+  eye: Rgb
+  outfit: Rgb
+  outfitAccent: Rgb
+  blush: Rgb
+  lip: Rgb
+  glass?: Rgb
+}
+
+export type ArchetypeId = 'jules' | 'morgan' | 'rowan' | 'riley' | 'quinn'
 
 export type SpriteExpression =
   | 'warm'
@@ -11,23 +24,8 @@ export type SpriteExpression =
 
 type Rgb = readonly [number, number, number]
 
-interface Palette {
-  hair: Rgb
-  hairDark: Rgb
-  skin: Rgb
-  skinShade: Rgb
-  eye: Rgb
-  outfit: Rgb
-  outfitAccent: Rgb
-  blush: Rgb
-  lip: Rgb
-  glass?: Rgb
-  earring?: Rgb
-  hairClip?: Rgb
-}
-
 const ARCHETYPE_PALETTES: Record<ArchetypeId, Palette> = {
-  maya: {
+  jules: {
     hair: [0x6e, 0x45, 0x32],
     hairDark: [0x4a, 0x2c, 0x1e],
     skin: [0xf7, 0xce, 0xb2],
@@ -37,9 +35,8 @@ const ARCHETYPE_PALETTES: Record<ArchetypeId, Palette> = {
     outfitAccent: [0xa6, 0xcc, 0xad],
     blush: [0xf2, 0x8d, 0x96],
     lip: [0xd9, 0x6b, 0x78],
-    hairClip: [0xf5, 0x76, 0x9c],
   },
-  chloe: {
+  morgan: {
     hair: [0x2a, 0x21, 0x26],
     hairDark: [0x18, 0x12, 0x16],
     skin: [0xf5, 0xd4, 0xbe],
@@ -50,7 +47,7 @@ const ARCHETYPE_PALETTES: Record<ArchetypeId, Palette> = {
     blush: [0xeb, 0x8b, 0x95],
     lip: [0xc4, 0x51, 0x63],
   },
-  hannah: {
+  rowan: {
     hair: [0xa6, 0x4e, 0x32],
     hairDark: [0x75, 0x32, 0x1d],
     skin: [0xfc, 0xdc, 0xc7],
@@ -61,7 +58,7 @@ const ARCHETYPE_PALETTES: Record<ArchetypeId, Palette> = {
     blush: [0xf5, 0x90, 0x9a],
     lip: [0xd8, 0x6d, 0x7a],
   },
-  sasha: {
+  riley: {
     hair: [0x4a, 0x22, 0x42],
     hairDark: [0x2e, 0x13, 0x29],
     skin: [0xd9, 0x9b, 0x76],
@@ -71,9 +68,8 @@ const ARCHETYPE_PALETTES: Record<ArchetypeId, Palette> = {
     outfitAccent: [0xf7, 0xcb, 0x5e],
     blush: [0xe3, 0x6b, 0x7d],
     lip: [0xbd, 0x3c, 0x5a],
-    earring: [0xff, 0xd4, 0x52],
   },
-  nora: {
+  quinn: {
     hair: [0x22, 0x24, 0x33],
     hairDark: [0x12, 0x13, 0x1c],
     skin: [0xf7, 0xd8, 0xc6],
@@ -88,21 +84,21 @@ const ARCHETYPE_PALETTES: Record<ArchetypeId, Palette> = {
 }
 
 const SILHOUETTES: Record<ArchetypeId, readonly string[]> = {
-  maya: [
+  jules: [
     '....HHHHHHHH....',
     '...HHHHHhHHHH...',
-    '..HAhSSSSSShHH..',
+    '..HHhSSSSSShHH..',
     '..HhSSSSSSSShH..',
     '..HSSSSSSSSSSH..',
     '..HhSSSSSSSShH..',
     '...hSSSSSSSSh...',
-    '...hhSSSSSShh...',
+    '....SSSSSSSS....',
     '.....ssOOss.....',
     '...OOOoOOoOOO...',
     '..OOOOoOOoOOOO..',
     '..OOOOOOOOOOOO..',
   ],
-  chloe: [
+  morgan: [
     '....HHHHHHHH....',
     '...HHHHHHHHHh...',
     '..HHhSSSSSShHH..',
@@ -116,38 +112,38 @@ const SILHOUETTES: Record<ArchetypeId, readonly string[]> = {
     '..OOOOooooOOOO..',
     '..OOOOOooOOOOO..',
   ],
-  hannah: [
+  rowan: [
     '...HHHHHHHHHH...',
     '..HHHHHHHHHHHH..',
     '..HHhSSSSSShHH..',
-    '.HHhSSSSSSSShHH.',
-    '.HhSSSSSSSSSShH.',
-    '.HHSSSSSSSSSSHH.',
-    '.HHhSSSSSSSShHH.',
     '..HhSSSSSSSShH..',
+    '..hSSSSSSSSSSh..',
+    '...SSSSSSSSSS...',
+    '...hSSSSSSSSh...',
+    '....SSSSSSSS....',
     '...Hsssooosss...',
     '..OOOooOOooOOO..',
     '..OOOoOOOOoOOO..',
     '..OOOOOOOOOOOO..',
   ],
-  sasha: [
+  riley: [
     '..HHHHHHHHHHHH..',
     '.HHHHHHHHHHHHHH.',
     '.HHHhSSSSSShHHH.',
-    '.HHESSSSSSSSEHH.',
-    '.HhESSSSSSSSEhH.',
     '.HHHSSSSSSSSHHH.',
-    '..HhSSSSSSSShH..',
+    '.HhSSSSSSSSSShH.',
+    '..HHSSSSSSSSHH..',
     '...hSSSSSSSSh...',
+    '....SSSSSSSS....',
     '.....ssOOss.....',
     '..OOOOoOOoOOOO..',
     '..OOOOoOOoOOOO..',
     '..OOOOOOOOOOOO..',
   ],
-  nora: [
-    '......HHHH......',
-    '.....HhHHhH.....',
+  quinn: [
+    '....HHHHHHHH....',
     '...HHHHHHHHHH...',
+    '..HHHHHHHHHHHH..',
     '..HHhSSSSSShHH..',
     '..HhSSSSSSSShH..',
     '..HhSSSSSSSShH..',
@@ -182,10 +178,6 @@ function decodePixel(ch: string, pal: Palette): Rgb | null {
       return pal.outfit
     case 'o':
       return pal.outfitAccent
-    case 'E':
-      return pal.earring ?? pal.hair
-    case 'A':
-      return pal.hairClip ?? pal.outfitAccent
     default:
       return null
   }
