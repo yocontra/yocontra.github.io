@@ -6,7 +6,14 @@ import Base from '~/layouts/Base.astro'
 const sorted = [...experiments].sort((a, b) => b.date.localeCompare(a.date))
 ---
 
-<Base title="Experiments" description="Toys, games, shaders and other things Eric made for fun.">
+<Base
+  title="Experiments"
+  description="Toys, games, shaders and other things Eric made for fun."
+  image="/experiments/og/index.png"
+  imageAlt="Experiments — contra"
+  imageWidth={1200}
+  imageHeight={630}
+>
   <BackLink href="/" label="contra.io" />
   <main class="wrap">
     <header>

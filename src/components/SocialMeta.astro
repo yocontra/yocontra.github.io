@@ -1,0 +1,47 @@
+---
+interface Props {
+  title: string
+  description?: string
+  image?: string
+  imageAlt?: string
+  imageWidth?: number
+  imageHeight?: number
+  type?: 'website' | 'article'
+  author?: string
+  twitterCreator?: string
+}
+
+const {
+  title,
+  description,
+  image = '/og.jpg',
+  imageAlt,
+  imageWidth,
+  imageHeight,
+  type = 'website',
+  author = 'Eric Schoffstall',
+  twitterCreator = '@contrahacks',
+} = Astro.props
+
+const canonical = new URL(Astro.url.pathname, Astro.site)
+const ogImage = new URL(image, Astro.site)
+const ogImageAlt = imageAlt ?? title
+---
+
+<link rel="canonical" href={canonical} />
+<meta property="og:site_name" content="contra" />
+<meta property="og:type" content={type} />
+<meta property="og:title" content={title} />
+{description && <meta property="og:description" content={description} />}
+<meta property="og:url" content={canonical} />
+<meta property="og:image" content={ogImage} />
+<meta property="og:image:alt" content={ogImageAlt} />
+{imageWidth !== undefined && <meta property="og:image:width" content={String(imageWidth)} />}
+{imageHeight !== undefined && <meta property="og:image:height" content={String(imageHeight)} />}
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:creator" content={twitterCreator} />
+<meta name="twitter:title" content={title} />
+{description && <meta name="twitter:description" content={description} />}
+<meta name="twitter:image" content={ogImage} />
+<meta name="twitter:image:alt" content={ogImageAlt} />
+<meta name="author" content={author} />

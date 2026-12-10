@@ -1,5 +1,6 @@
 ---
 import Favicon from '~/components/Favicon.astro'
+import SocialMeta from '~/components/SocialMeta.astro'
 
 /**
  * Unstyled document shell for experiments: no global CSS, no fonts, no resets.
@@ -7,7 +8,13 @@ import Favicon from '~/components/Favicon.astro'
  */
 interface Props {
   title: string
+  socialTitle?: string
   description?: string
+  image?: string
+  imageAlt?: string
+  imageWidth?: number
+  imageHeight?: number
+  type?: 'website' | 'article'
   noindex?: boolean
   /** Legacy pages that had no viewport meta can opt out to match their original rendering. */
   viewport?: string | false
@@ -21,7 +28,13 @@ interface Props {
 
 const {
   title,
+  socialTitle,
   description,
+  image,
+  imageAlt,
+  imageWidth,
+  imageHeight,
+  type,
   noindex = false,
   viewport = 'width=device-width, initial-scale=1',
   staticFavicon = false,
@@ -38,6 +51,15 @@ const {
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <SocialMeta
+      title={socialTitle ?? `${title} — contra`}
+      {...description ? { description } : {}}
+      {...image ? { image } : {}}
+      {...imageAlt ? { imageAlt } : {}}
+      {...imageWidth === undefined ? {} : { imageWidth }}
+      {...imageHeight === undefined ? {} : { imageHeight }}
+      {...type ? { type } : {}}
+    />
     <Favicon {...icon ? { icon } : {}} {...appleIcon ? { appleIcon } : {}} />
     <slot name="head" />
   </head>
