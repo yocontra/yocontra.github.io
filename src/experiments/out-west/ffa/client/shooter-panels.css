@@ -111,6 +111,9 @@
 }
 
 .fr-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 0 6px var(--ow-lift-sc);
   line-height: 1;
@@ -195,6 +198,7 @@
 }
 
 .fr-set-check input {
+  flex: none;
   width: 22px;
   height: 22px;
   margin: 11px;

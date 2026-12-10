@@ -66,6 +66,9 @@ export default function App() {
             showTouchControls={c.showTouchControls}
             touchRef={c.touchRef}
             launchBadge={c.launchBadge}
+            onboardingMeta={c.onboardingMeta}
+            onboardingDoneToast={c.onboardingDoneToast}
+            onSkipOnboarding={c.skipOnboarding}
             onToggleMenu={c.handleToggleMenu}
           />
         )}

@@ -5,9 +5,10 @@
  *
  * The practice purse is what you've banked in the practice town. It lives only here, in this
  * browser, capped at `PRACTICE_PURSE_CAP`; it is never minted into the real economy (live lobbies
- * bank into your account's wallet on the server). Stored in localStorage, wrapped: a private
- * window or blocked storage just plays with a fresh record.
+ * bank into your account's wallet on the server). Stored per device via the host storage bridge,
+ * wrapped: a private window or blocked storage just plays with a fresh record.
  */
+import { getHostBridge } from '../../../shared/host/bridge.ts'
 import { MAX_FRONTIER_BOTS, MAX_PLAYERS } from '../sim/constants.ts'
 
 const KEY = 'ow.frontier.record.v1'
@@ -49,7 +50,7 @@ export function practiceBots(requested = MAX_FRONTIER_BOTS, stress = false): num
 
 export function loadRecord(): FrontierRecord {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = getHostBridge().storage.getItem(KEY)
     const r: unknown = raw ? JSON.parse(raw) : null
     if (!r || typeof r !== 'object') {
       return { ...EMPTY }
@@ -71,7 +72,7 @@ export function loadRecord(): FrontierRecord {
 
 function saveRecord(r: FrontierRecord): void {
   try {
-    localStorage.setItem(
+    getHostBridge().storage.setItem(
       KEY,
       JSON.stringify({ ...r, purse: Math.min(PRACTICE_PURSE_CAP, r.purse) }),
     )

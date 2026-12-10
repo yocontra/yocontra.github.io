@@ -334,12 +334,14 @@ export class Rounds {
     const buttons = el('div', 'fr-summary-row', inner)
     const again = el('button', 'fr-menu-item fr-hit', buttons, 'Ride again')
     again.type = 'button'
+    again.title = 'Start the next round in this town'
     again.addEventListener('click', (e) => {
       e.stopPropagation()
       this.next()
     })
     const leave = el('button', 'fr-menu-item fr-hit fr-menu-quiet', buttons, 'Leave town')
     leave.type = 'button'
+    leave.title = 'Leave Frontier and return to the saloon'
     leave.addEventListener('click', (e) => {
       e.stopPropagation()
       if (!this.summaryOpen) {

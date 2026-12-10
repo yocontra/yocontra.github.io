@@ -56,6 +56,7 @@ export function buildHudChrome(root: HTMLElement, touch: boolean): HudChromeDom 
   const menuBtn = el('button', 'fr-menu-btn fr-hit', tl, '≡')
   menuBtn.type = 'button'
   menuBtn.setAttribute('aria-label', 'Menu')
+  menuBtn.title = 'Open pause menu'
   const vitals = el('div', 'fr-vitals', tl)
   const hp = el('div', 'fr-hp', vitals)
   const hpFill = el('div', 'fr-hp-fill', hp)
@@ -167,6 +168,7 @@ export function buildDeathCard(root: HTMLElement, onKiller: () => void): DeathCa
   )
   deathPoster.type = 'button'
   deathPoster.hidden = true
+  deathPoster.title = 'View your killer’s wanted poster'
   deathPoster.addEventListener('click', (e) => {
     e.stopPropagation()
     onKiller()
@@ -195,7 +197,9 @@ export function buildPauseMenu(
   el('h2', 'fr-menu-title', head, 'Paused')
   const shut = el('button', 'fr-menu-x fr-hit', head, '✕')
   shut.setAttribute('aria-label', 'Resume')
+  shut.title = 'Resume game'
   const back = el('button', 'fr-menu-item fr-menu-resume fr-hit', card, 'Resume')
+  back.title = 'Resume game'
   const cols = el('div', 'fr-menu-cols', card)
   const left = el('div', 'fr-menu-col', cols)
   const right = el('div', 'fr-menu-col', cols)
@@ -207,6 +211,7 @@ export function buildPauseMenu(
     'Leaving drops your carried money, unless you’re in the bank. Banked money is safe.',
   )
   const howto = el('button', 'fr-menu-item fr-menu-quiet fr-hit', right, 'How to play')
+  howto.title = 'Show controls and how to play'
   const help = el('section', 'fr-help', left)
   help.hidden = true
   el('h3', '', help, 'How to play')
@@ -237,13 +242,16 @@ export function buildPauseMenu(
 
   // who's in town (report and block live there)
   const playersEl = el('button', 'fr-menu-item fr-menu-quiet fr-hit', right, 'Players')
+  playersEl.title = 'See players in town to report or block'
   const leave = el('button', 'fr-menu-item fr-hit', right, 'Leave (5 s)')
+  leave.title = 'Leave town safely after 5 seconds (keeps carried money)'
   const exit = el(
     'button',
     'fr-menu-item fr-menu-quiet fr-hit',
     right,
     'Quit now (lose carried money)',
   )
+  exit.title = 'Leave immediately and drop carried money'
   playersEl.addEventListener('click', (e) => {
     e.stopPropagation()
     hooks.onClose()
@@ -271,6 +279,7 @@ export function buildPauseMenu(
       help.hidden = !help.hidden
       menuSettings.hidden = !help.hidden
       howto.textContent = help.hidden ? 'How to play' : 'Back to settings'
+      howto.title = help.hidden ? 'Show controls and how to play' : 'Return to settings'
     }
   })
   leave.addEventListener('click', () => {

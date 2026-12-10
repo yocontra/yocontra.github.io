@@ -30,7 +30,10 @@ export function GameHudNightPlaque({
   score: number
 }) {
   return (
-    <div className="relative h-[32px] sm:h-[34px] pl-1.5 pr-2.5 sm:pr-3 rounded-[8px] sm:rounded-[9px] bg-gradient-to-b from-[#261a3c]/95 to-[#140e24]/95 border border-[#c89643]/55 shadow-[inset_0_1px_0_rgba(246,218,146,0.25),0_4px_12px_rgba(0,0,0,0.48)] flex items-center gap-1.5 sm:gap-2 whitespace-nowrap">
+    <div
+      title={`Moon Cycle ${moonCycle} · Night ${shift} — ${roomName} (Score: ${formatNumber(score)})`}
+      className="relative h-[32px] sm:h-[34px] pl-1.5 pr-2.5 sm:pr-3 rounded-[8px] sm:rounded-[9px] bg-gradient-to-b from-[#261a3c]/95 to-[#140e24]/95 border border-[#c89643]/55 shadow-[inset_0_1px_0_rgba(246,218,146,0.25),0_4px_12px_rgba(0,0,0,0.48)] flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"
+    >
       <span className="max-[379px]:hidden w-6 h-6 rounded-[7px] bg-[#100a1d]/90 border border-[#c89643]/45 flex items-center justify-center shrink-0">
         <WingEmblemIcon shift={shift} size={15} className="block" />
       </span>
@@ -98,6 +101,7 @@ export function GameHudHarmonyMeter({
 
   return (
     <div
+      title={`Manor Harmony: ${formatPercent(pct)}${activeHaunts > 0 ? ` (${activeHaunts} active haunt${activeHaunts > 1 ? 's' : ''})` : ''}`}
       className={`h-[32px] sm:h-[34px] px-2 sm:px-2.5 rounded-[8px] sm:rounded-[9px] bg-gradient-to-b from-[#261634]/95 to-[#140d21]/95 border ${
         low || activeHaunts > 0
           ? 'border-[#e06c86]/80 shadow-[0_0_12px_rgba(224,108,134,0.34),0_4px_12px_rgba(0,0,0,0.48)]'
@@ -172,9 +176,16 @@ export function GameHudMidnightClock({
   const circ = 2 * Math.PI * radius
   const dashOffset = circ * (1 - frac)
   const palette = getClockPalette(lastCall, witchingHour)
+  let clockTitle = `Shift time remaining: ${formatClock(timeLeft)}`
+  if (lastCall) {
+    clockTitle = `Last Call! ${formatClock(timeLeft)} remaining`
+  } else if (witchingHour) {
+    clockTitle = `Witching Hour (2× points)! ${formatClock(timeLeft)} remaining`
+  }
 
   return (
     <div
+      title={clockTitle}
       className={`relative h-[32px] sm:h-[34px] px-2 sm:px-2.5 rounded-[8px] sm:rounded-[9px] border flex items-center gap-1.5 whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.22),0_4px_12px_rgba(0,0,0,0.48)] ${palette.container}`}
     >
       <svg
@@ -270,13 +281,23 @@ function TraySlotGraphic({ item, blessed }: { item: TrayItem | undefined; blesse
  */
 export function GameHudTrayPlatter({ tray }: { tray: TrayItem[] }) {
   return (
-    <div className="h-[32px] sm:h-[34px] px-1.5 sm:px-2 rounded-[8px] sm:rounded-[9px] bg-gradient-to-b from-[#261b3b]/95 to-[#140e24]/95 border border-[#c89643]/45 shadow-[inset_0_1px_0_rgba(246,218,146,0.22),0_4px_12px_rgba(0,0,0,0.48)] flex items-center gap-1.5 whitespace-nowrap">
+    <div
+      title="2-Slot Serving Platter"
+      className="h-[32px] sm:h-[34px] px-1.5 sm:px-2 rounded-[8px] sm:rounded-[9px] bg-gradient-to-b from-[#261b3b]/95 to-[#140e24]/95 border border-[#c89643]/45 shadow-[inset_0_1px_0_rgba(246,218,146,0.22),0_4px_12px_rgba(0,0,0,0.48)] flex items-center gap-1.5 whitespace-nowrap"
+    >
       {TRAY_SLOT_KEYS.map((slotKey, slotIdx) => {
         const item = tray[slotIdx]
         const blessed = Boolean(item && item.kind === 'tea' && item.blessed)
+        let slotTitle = 'Empty tray slot'
+        if (item?.kind === 'keepsake') {
+          slotTitle = `Holding keepsake: ${item.keepsake}`
+        } else if (item?.kind === 'tea') {
+          slotTitle = blessed ? `Holding blessed ${item.tea} tea` : `Holding ${item.tea} tea`
+        }
         return (
           <div
             key={slotKey}
+            title={slotTitle}
             className={`relative w-[22px] h-[22px] sm:w-6 sm:h-6 rounded-full flex items-center justify-center border transition-colors ${getTraySlotClass(item, blessed)}`}
           >
             <TraySlotGraphic item={item} blessed={blessed} />
@@ -299,6 +320,11 @@ export function GameHudStreakBadge({
 }) {
   return (
     <div
+      title={
+        feverActive
+          ? `Moonbell Fever active (${formatMultiplier(streak)} score multiplier)`
+          : `Serve streak: ${formatMultiplier(streak)}`
+      }
       className={`h-[28px] sm:h-[30px] px-2.5 rounded-[8px] border flex items-center justify-center gap-1.5 whitespace-nowrap font-bold text-[10.5px] sm:text-[11px] leading-none tracking-[0.06em] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_4px_12px_rgba(0,0,0,0.48)] ${
         feverActive
           ? 'bg-gradient-to-b from-[#134c4e]/95 to-[#0a2a2e]/95 border-[#5eead4]/80 text-[#ccfbf1] shadow-[0_0_14px_rgba(74,212,196,0.45)]'

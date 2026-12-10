@@ -57,9 +57,10 @@ import Bare from '~/layouts/Bare.astro'
   import { installDevice } from '~/experiments/out-west/platform/device.ts'
   import { registerServiceWorker } from '~/experiments/out-west/platform/sw.ts'
   import { installViewportVars } from '~/experiments/out-west/platform/viewport.ts'
-  import { initHostBridge } from '~/experiments/shared/host/bridge.ts'
+  import { getHostBridge, initHostBridge } from '~/experiments/shared/host/bridge.ts'
+  import { installWebViewTouchHygiene } from '~/experiments/shared/platform/webviewHygiene.ts'
 
-  initHostBridge('out-west')
+  initHostBridge('out-west-frontier', { orientation: 'landscape' })
   registerServiceWorker()
   const root = document.querySelector<HTMLElement>('#frontier')
   const q = new URLSearchParams(location.search)
@@ -68,6 +69,7 @@ import Bare from '~/layouts/Bare.astro'
     return q.has(k) && Number.isFinite(v) ? v : undefined
   }
   if (root) {
+    installWebViewTouchHygiene(root)
     installViewportVars()
     // form factor attributes, fold/unfold, late WebKit resizes (the camera re-fits)
     installDevice()
@@ -117,8 +119,10 @@ import Bare from '~/layouts/Bare.astro'
       ...(token ? { getToken: () => Promise.resolve(token) } : {}),
       ...(apiUrl ? { apiUrl } : {}),
       onExit: () => {
+        getHostBridge().postEvent('navigation:exit', { target: '/experiments/out-west/?saloon' })
         location.href = '/experiments/out-west/?saloon'
       },
     })
+    globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('out-west-frontier'))
   }
 </script>

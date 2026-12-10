@@ -3,6 +3,7 @@
  * (free-for-all) and the Outfitter. Signed out, single player works fully and the online tiles
  * ask for a sign-in instead. Quick Draw and Frontier lead the grid.
  */
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import { type IconName, icon } from './icons.ts'
 import { el, panelSheet } from './sheet.ts'
 
@@ -104,6 +105,15 @@ export class ModeTiles {
       const b = this.btns.get(t.mode)
       b?.classList.toggle('locked', t.online && !s.signedIn)
       b?.classList.toggle('waiting', t.mode === 'gauntlet' && !s.ready)
+      if (b) {
+        const titles: Record<Mode, string> = {
+          gauntlet: s.ready ? 'Play Quick Draw single-player gauntlet' : 'Loading Quick Draw…',
+          frontier: 'Enter Frontier free-for-all',
+          bounty: s.signedIn ? 'Queue for live Bounty Hunt duels' : 'Sign in to play Bounty Hunt',
+          store: 'Browse hats, guns, outfits, and dyes in the Outfitter',
+        }
+        b.title = titles[t.mode]
+      }
     }
   }
 }
@@ -120,7 +130,7 @@ const LAST_KEY = 'out-west-last-quickdraw'
 /** The Quick Draw choice made last time on this device (it leads the sheet next time). */
 function lastPick(): QuickDrawPick | null {
   try {
-    const v = localStorage.getItem(LAST_KEY)
+    const v = getHostBridge().storage.getItem(LAST_KEY)
     return v === 'ranked' || v === 'continue' || v === 'practice' ? v : null
   } catch {
     return null
@@ -129,7 +139,7 @@ function lastPick(): QuickDrawPick | null {
 
 function rememberPick(p: QuickDrawPick): void {
   try {
-    localStorage.setItem(LAST_KEY, p)
+    getHostBridge().storage.setItem(LAST_KEY, p)
   } catch {
     // private mode: the sheet just leads with the default
   }
@@ -173,6 +183,7 @@ export function gauntletSheet(
   const choice = (title: string, sub: string, c: GauntletChoice, pick: QuickDrawPick): void => {
     const b = el('button', `ow-choice${pick === lead ? ' primary' : ''}`, list)
     b.type = 'button'
+    b.title = `${title} — ${sub}`
     el('b', '', b, title)
     el('span', '', b, sub)
     b.addEventListener('click', (e) => {
@@ -204,6 +215,7 @@ export function gauntletSheet(
     const row = el('div', 'ow-hub-row', panel)
     const m = el('button', 'ow-btn', row, 'Gauntlet map')
     m.type = 'button'
+    m.title = 'View all 17 outlaws, medals, and challenges'
     m.addEventListener('click', (e) => {
       e.stopPropagation()
       close(null)

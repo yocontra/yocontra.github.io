@@ -28,9 +28,12 @@ function HomeUpgradeRow({
   const maxed = level >= upgrade.maxLevel
   const cost = upgrade.baseCost + level * upgrade.costStep
   const canBuy = !maxed && starGems >= cost
-  const buttonTitle = maxed
-    ? `${upgrade.name} is at maximum level`
-    : `Upgrade ${upgrade.name} for ${formatNumber(cost)} Star Gems — ${upgrade.desc}`
+  let buttonTitle = `Upgrade ${upgrade.name} for ${formatNumber(cost)} Star Gems — ${upgrade.desc}`
+  if (maxed) {
+    buttonTitle = `${upgrade.name} is at maximum level`
+  } else if (!canBuy) {
+    buttonTitle = `Need ${formatNumber(cost - starGems)} more Star Gems to upgrade ${upgrade.name} (${formatNumber(cost)} required)`
+  }
 
   return (
     <div
@@ -40,7 +43,7 @@ function HomeUpgradeRow({
       <div className="flex items-center gap-2.5 min-w-0">
         <HomeUpgradeIcon id={upgrade.id} size={34} />
         <div className="min-w-0">
-          <div className="font-bold text-sm text-[#f7ecd0] flex items-center gap-2 leading-none mb-1">
+          <div className="font-bold text-sm text-[#f7ecd0] flex flex-wrap items-center gap-2 leading-none mb-1">
             <span
               className="ss-opt-text"
               style={{ color: upgrade.color, fontFamily: THEME.displayFont }}

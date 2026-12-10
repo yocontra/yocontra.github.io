@@ -78,7 +78,9 @@ export function renderHubStrip(o: StripOpts): void {
       el('div', 'ow-hub-meta', strip, line)
     }
     if (!signedIn) {
-      button(strip, 'Sign in', o.openAccount, true).classList.add('ow-hub-signin')
+      const signIn = button(strip, 'Sign in', o.openAccount, true)
+      signIn.classList.add('ow-hub-signin')
+      signIn.title = 'Sign in or create an account'
     }
     return
   }
@@ -111,9 +113,9 @@ export function renderHubStrip(o: StripOpts): void {
   bounty.title = 'Bounty: the reward for beating you. It grows with your level and win streak.'
   bounty.append(icon('bounty'), el('small', '', null, 'Bounty'), b)
   if (canPrestige(me.level, me.prestige)) {
-    button(strip, 'Prestige', () => rideAgain(o.parent, me, o.onPrestige), true).classList.add(
-      'ow-feat-prestige',
-    )
+    const prestigeBtn = button(strip, 'Prestige', () => rideAgain(o.parent, me, o.onPrestige), true)
+    prestigeBtn.classList.add('ow-feat-prestige')
+    prestigeBtn.title = 'Prestige to reset to level 1 with a star and higher bounty'
   }
 }
 
@@ -136,8 +138,8 @@ export function openLicenceGate(o: LicenceGateOpts): boolean {
   el('p', 'ow-hub-note', s.body, line)
   el('p', 'ow-hub-note', s.body, copy.progress ?? copy.kicker)
   const row = el('div', 'ow-hub-row', s.body)
-  button(row, 'Not now', () => s.close())
-  button(
+  button(row, 'Not now', () => s.close()).title = 'Close without playing ranked'
+  const playBtn = button(
     row,
     'Play ranked',
     () => {
@@ -145,7 +147,9 @@ export function openLicenceGate(o: LicenceGateOpts): boolean {
       onPlayRanked()
     },
     true,
-  ).focus()
+  )
+  playBtn.title = 'Start a ranked Gauntlet run to earn your licence'
+  playBtn.focus()
   return true
 }
 

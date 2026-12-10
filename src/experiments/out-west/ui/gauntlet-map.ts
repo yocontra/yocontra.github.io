@@ -160,8 +160,9 @@ export function openGauntletMap(root: HTMLElement, meta: Meta, links: MapLinks):
     }
     rewards(s.body, meta)
     const row = el('div', 'ow-hub-row', s.body)
-    button(row, 'Read the Gazette', () => links.gazette())
-    button(row, 'Achievements', () => links.achievements())
+    button(row, 'Read the Gazette', () => links.gazette()).title =
+      'Open past issues of The Perdition Gazette'
+    button(row, 'Achievements', () => links.achievements()).title = 'View your achievements'
   }
   paint()
   off = meta.onChange(paint)

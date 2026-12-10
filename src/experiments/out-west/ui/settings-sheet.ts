@@ -86,6 +86,7 @@ function graphics(parent: HTMLElement): void {
   seg.setAttribute('aria-label', 'Graphics quality')
   const note = el('p', 'ow-hub-note', box)
   const reload = button(box, 'Reload now', () => location.reload())
+  reload.title = 'Reload page to apply graphics quality'
   const sync = (): void => {
     const g = getSettings().graphics
     for (const b of seg.querySelectorAll<HTMLButtonElement>('button')) {
@@ -104,6 +105,7 @@ function graphics(parent: HTMLElement): void {
     b.type = 'button'
     b.dataset.g = g.id
     b.setAttribute('role', 'radio')
+    b.title = `Set graphics quality to ${g.label}`
     b.addEventListener('click', (e) => {
       e.stopPropagation()
       setSetting('graphics', g.id)

@@ -302,7 +302,7 @@ function GameOverOverlay({
             size="md"
             title="Return to the main Estate Hub"
             onClick={onQuitToMenu}
-            className="w-full"
+            className="w-full [@media(max-height:450px)]:h-[44px]"
           >
             <Home size={18} className="text-amber-300" />
             <span>Main Menu</span>

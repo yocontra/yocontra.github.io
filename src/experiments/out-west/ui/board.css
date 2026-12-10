@@ -139,13 +139,15 @@
   color: var(--ow-ink-2);
 }
 .ow-board-panel .ow-btn {
-  align-self: center;
   color: var(--ow-ink);
   background: transparent;
   border-color: var(--ow-ink-2);
   box-shadow:
     inset 0 0 0 3px transparent,
     inset 0 0 0 4px var(--ow-rule-ink);
+}
+.ow-board-panel > .ow-btn {
+  align-self: center;
 }
 .ow-board-panel .ow-btn:hover {
   background: rgb(29 20 12 / 0.08);

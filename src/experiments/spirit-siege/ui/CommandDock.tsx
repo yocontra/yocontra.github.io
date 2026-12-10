@@ -110,6 +110,18 @@ function getSpeedVariant(speed: 1 | 2 | 3): 'gold' | 'sky' | 'iron' {
   return speed === 2 ? 'sky' : 'iron'
 }
 
+function getWaveButtonTitle(hud: HudSnapshot): string {
+  if (!hud.canCallWaveEarly) {
+    return hud.waveActive
+      ? 'Round in progress — wait for the current wave to clear before calling the next round'
+      : 'Next round is not ready to launch yet'
+  }
+  if (hud.earlyWaveBonus > 0) {
+    return `Call the next round early [Space] for +${formatNumber(hud.earlyWaveBonus)} bonus Ghost Coins`
+  }
+  return 'Launch the next round of ghosts [Space]'
+}
+
 function PowersAndWaveRail({
   hud,
   onboardingStep,
@@ -142,7 +154,11 @@ function PowersAndWaveRail({
             </span>
           )
         }
-        title="Shock Bell [Q] — Drop a cathedral shockwave anywhere on the path to stun, reveal Cloaked spirits & damage ghosts"
+        title={
+          hud.shockCooldown > 0
+            ? `Shock Bell [Q] — Recharging (${Math.ceil(hud.shockCooldown)}s remaining)`
+            : 'Shock Bell [Q] — Drop a cathedral shockwave anywhere on the path to stun, reveal Cloaked spirits & damage ghosts'
+        }
         accentBorder={getShockAccent(hud.activePowerMode, hud.shockCooldown)}
         style={{ fontFamily: THEME.uiFont }}
         onClick={() => gameApiRef.current?.activateShockBellMode()}
@@ -175,7 +191,11 @@ function PowersAndWaveRail({
             </span>
           )
         }
-        title="Speed Boost [E] — Overcharges every tower's fire rate for 6 seconds"
+        title={
+          hud.boostCooldown > 0 && hud.boostActiveTimer <= 0
+            ? `Speed Boost [E] — Recharging (${Math.ceil(hud.boostCooldown)}s remaining)`
+            : "Speed Boost [E] — Overcharges every tower's fire rate for 6 seconds"
+        }
         onClick={() => gameApiRef.current?.castSpeedBoost()}
         className={`shrink-0 h-[50px] sm:h-[68px] [@media(max-height:450px)]:h-[56px] w-[54px] sm:w-[58px] [@media(max-height:450px)]:w-[50px] px-1 ${
           hud.boostActiveTimer > 0 ? 'ring-2 ring-yellow-200' : ''
@@ -206,11 +226,7 @@ function PowersAndWaveRail({
             </span>
           ) : undefined
         }
-        title={
-          hud.earlyWaveBonus > 0
-            ? `Call the next round early [Space] for +${formatNumber(hud.earlyWaveBonus)} bonus Ghost Coins`
-            : 'Launch the next round of ghosts [Space]'
-        }
+        title={getWaveButtonTitle(hud)}
         onClick={() => gameApiRef.current?.sendNextWave()}
         className={`flex-1 sm:flex-initial shrink-0 h-[50px] sm:h-[68px] [@media(max-height:450px)]:h-[56px] sm:w-[88px] px-2 ${
           onboardingStep === 'send_wave' ? 'ring-2 ring-amber-200 animate-pulse' : ''
@@ -357,7 +373,11 @@ export function CommandDock({
                     label={sp.shortName}
                     cost={scaledCost}
                     hotkey={sp.hotkey}
-                    title={`${sp.name} [${sp.hotkey}] (${formatNumber(scaledCost)} Coins) — ${sp.summary}`}
+                    title={
+                      canAfford
+                        ? `${sp.name} [${sp.hotkey}] (${formatNumber(scaledCost)} Coins) — ${sp.summary}`
+                        : `${sp.name} [${sp.hotkey}] (${formatNumber(scaledCost)} Coins) — Need ${formatNumber(scaledCost - hud.coins)} more Ghost Coins`
+                    }
                     accentColor={sp.color}
                     canAfford={canAfford}
                     disabled={isTileBuild && !canAfford}

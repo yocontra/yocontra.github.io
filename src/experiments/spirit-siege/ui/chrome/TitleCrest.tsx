@@ -74,31 +74,7 @@ export function GameTitleCrestBanner({
         <div className="absolute -inset-1.5 rounded-full bg-[#d4af37]/15 blur-md" />
         <HauntedManorCrest size={54} />
       </div>
-      <div className="min-w-0 relative z-10">
-        <div className="[@media(max-height:450px)]:hidden flex items-center gap-1.5 mb-1 leading-none">
-          <svg
-            width="16"
-            height="8"
-            viewBox="0 0 16 8"
-            fill="none"
-            aria-hidden="true"
-            className="block shrink-0"
-          >
-            <path
-              d="M1 4H12M12 1.5L15 4L12 6.5"
-              stroke="#d4af37"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span
-            className="ss-opt-text text-[9px] font-bold uppercase tracking-[0.22em] text-[#d4af37]"
-            style={{ fontFamily: THEME.displayFont }}
-          >
-            Hold Your Keep Against The Night
-          </span>
-        </div>
+      <div className="min-w-0 relative z-10 flex flex-col justify-center">
         <h1
           className="text-xl sm:text-3xl [@media(max-height:450px)]:text-lg font-black tracking-[0.04em] leading-[1.06] bg-gradient-to-b from-[#fdf5dc] via-[#e8cf8a] to-[#b5872f] bg-clip-text text-transparent drop-shadow-[0_3px_10px_rgba(0,0,0,0.92)]"
           style={{ fontFamily: THEME.displayFont }}

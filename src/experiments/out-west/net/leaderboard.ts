@@ -4,6 +4,7 @@
  * short, polite message and the game carries on.
  */
 
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import { isRecord } from '../contract/validate.ts'
 import { API_URL } from './auth.ts'
 
@@ -33,7 +34,7 @@ export function cleanName(raw: string): string | null {
 
 export function loadName(): string {
   try {
-    return localStorage.getItem(NAME_KEY) ?? ''
+    return getHostBridge().storage.getItem(NAME_KEY) ?? ''
   } catch {
     return ''
   }
@@ -41,7 +42,7 @@ export function loadName(): string {
 
 export function saveName(name: string): void {
   try {
-    localStorage.setItem(NAME_KEY, name)
+    getHostBridge().storage.setItem(NAME_KEY, name)
   } catch {
     // private mode: the name just won't be remembered
   }

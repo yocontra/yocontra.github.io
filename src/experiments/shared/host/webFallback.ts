@@ -6,30 +6,32 @@ import type {
   SharePayload,
   StorageAdapter,
 } from './bridge.ts'
-
-export interface HostEnvelope {
-  readonly source: 'contra-game'
-  readonly version: 1
-  readonly v: 1
-  readonly id?: string
-  readonly type: string
-  readonly payload?: unknown
-}
-
-export interface IncomingHostMessage {
-  readonly source?: string
-  readonly v?: number
-  readonly id?: string
-  readonly ok?: boolean
-  readonly type?: string
-  readonly payload?: unknown
-}
+import {
+  EXPO_BOOTSTRAP_GLOBAL,
+  type ExpoBootstrapPayload,
+  type HostEnvelope,
+  type IncomingHostMessage,
+} from './protocol.ts'
 
 export interface ReactNativeWebViewLike {
   postMessage: (data: string) => void
 }
 
 export const ZERO_INSETS: SafeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+
+export function readExpoBootstrap(): ExpoBootstrapPayload | null {
+  const raw: unknown = Reflect.get(globalThis, EXPO_BOOTSTRAP_GLOBAL)
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  return raw as ExpoBootstrapPayload
+}
+
+export function performWebOpenExternal(url: string): void {
+  if (typeof globalThis.open === 'function') {
+    globalThis.open(url, '_blank', 'noopener,noreferrer')
+  }
+}
 
 export function getWebViewBridge(): ReactNativeWebViewLike | null {
   const candidate = Reflect.get(globalThis, 'ReactNativeWebView') as
@@ -183,12 +185,14 @@ function notificationPattern(style: HapticNotificationStyle): number[] {
 export function hydrateMemoryAndStorage(
   entries: [string, unknown][],
   memoryCache: Map<string, string>,
-): void {
+): string[] {
   const store = readBrowserStorage()
+  const keys: string[] = []
   for (const [k, v] of entries) {
     if (typeof v !== 'string') {
       continue
     }
+    keys.push(k)
     memoryCache.set(k, v)
     try {
       store?.setItem(k, v)
@@ -196,6 +200,7 @@ export function hydrateMemoryAndStorage(
       // Ignore quota issues during hydration.
     }
   }
+  return keys
 }
 
 export function createStorageAdapter(

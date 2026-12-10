@@ -58,21 +58,23 @@ export function GameOverModal({
             <span className="text-[11px] text-[#cbb692] mt-0.5">Final Score</span>
           </div>
         </div>
-        <div className="w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5">
+        <div className="w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 items-stretch">
           <button
             type="button"
+            title="Retry this shift from the beginning"
             onClick={onTryAgain}
             style={DISPLAY_FONT_STYLE}
-            className={VICTORIAN_BTN_PRIMARY}
+            className={`h-full ${VICTORIAN_BTN_PRIMARY}`}
           >
             <RotateCw size={15} className="block shrink-0" />
             <span className="mb-display-text">Try Again</span>
           </button>
           <button
             type="button"
+            title="Return to the Manor title lobby"
             onClick={onBackToLobby}
             style={DISPLAY_FONT_STYLE}
-            className={`w-full ${VICTORIAN_BTN_SECONDARY}`}
+            className={`h-full w-full ${VICTORIAN_BTN_SECONDARY}`}
           >
             <Home size={14} className="block shrink-0 text-[#e6b04c]" />
             <span className="mb-display-text">Back to Lobby</span>
@@ -139,6 +141,7 @@ export function VictoryModal({
         <div className="w-full flex flex-col gap-2">
           <button
             type="button"
+            title={`Advance to Moon Cycle ${moonCycle + 1} with all upgrades, relics, and bonds`}
             onClick={onEnterNextCycle}
             style={DISPLAY_FONT_STYLE}
             className={VICTORIAN_BTN_PRIMARY}
@@ -152,6 +155,7 @@ export function VictoryModal({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              title="Start a fresh run from Night 1"
               onClick={onPlayAgain}
               style={DISPLAY_FONT_STYLE}
               className={VICTORIAN_BTN_SECONDARY}
@@ -161,6 +165,7 @@ export function VictoryModal({
             </button>
             <button
               type="button"
+              title="Open Manor Ledger (Spirits & Trophies)"
               onClick={onOpenLedger}
               style={DISPLAY_FONT_STYLE}
               className={VICTORIAN_BTN_SECONDARY}

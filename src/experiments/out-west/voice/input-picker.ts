@@ -44,8 +44,14 @@ export function microphonePicker(parent: HTMLElement, signal: AbortSignal): void
     }
     select.value = getMicrophoneInput()
     select.disabled = devices === null
+    select.title = select.disabled
+      ? 'Allow microphone access to select an input device'
+      : 'Choose microphone input device'
     choose.hidden = devices !== null
     choose.disabled = !navigator.mediaDevices?.getUserMedia
+    choose.title = choose.disabled
+      ? 'Microphone capture is not supported in this browser'
+      : 'Request microphone access to pick an input device'
     status.textContent =
       devices === null
         ? 'Allow microphone access to choose an input.'
@@ -63,6 +69,7 @@ export function microphonePicker(parent: HTMLElement, signal: AbortSignal): void
     'click',
     async () => {
       choose.disabled = true
+      choose.title = 'Waiting for microphone permission…'
       let track: MediaStreamTrack | undefined
       try {
         track = await captureMicrophone('')
@@ -76,6 +83,7 @@ export function microphonePicker(parent: HTMLElement, signal: AbortSignal): void
         track?.stop()
         if (!signal.aborted) {
           choose.disabled = false
+          choose.title = 'Request microphone access to pick an input device'
         }
       }
     },

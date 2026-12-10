@@ -1,4 +1,6 @@
-import { initHostBridge } from '../shared/host/bridge.ts'
+import { getHostBridge, initHostBridge } from '../shared/host/bridge.ts'
+import { installWebViewTouchHygiene } from '../shared/platform/webviewHygiene.ts'
+import { attachWebGlContextLossReporter } from '../shared/ui/WebGlBoundary.tsx'
 import { AudioEngine } from './audio/audio.ts'
 import { startupFailure } from './client/startup-error.ts'
 import { OUTLAWS } from './data/outlaws.ts'
@@ -25,8 +27,8 @@ import { Hub } from './ui/hub.ts'
 import { hubMeta } from './ui/meta-hub.ts'
 import { loadPosterArt } from './ui/poster.ts'
 import { installUiSounds } from './ui/sfx.ts'
-import { swallow } from './ui/sheet.ts'
 import { installTitleInput } from './ui/title-input.ts'
+import { wireTitleLinks } from './ui/title-links.ts'
 import { Toaster } from './ui/toast.ts'
 
 /** Hashes that jump into a debug view or a non-default run: never ranked. */
@@ -79,44 +81,6 @@ function rankedConnector(root: HTMLElement, hash: URLSearchParams): RankedConnec
     }
     return await RankedSession.connect(token)
   }
-}
-
-/** Credits and leaderboard buttons on the title; their clicks never start the game. */
-function wireTitleLinks(root: HTMLElement, title: HTMLElement): void {
-  const credits = root.querySelector<HTMLElement>('.ow-credits')
-  const creditsButton = root.querySelector('.ow-credits-btn')
-  const showCredits = (open: boolean) => {
-    credits?.classList.toggle('on', open)
-    creditsButton?.setAttribute('aria-expanded', String(open))
-    if (open) {
-      credits?.querySelector<HTMLButtonElement>('.ow-credits-close')?.focus()
-    }
-  }
-  creditsButton?.addEventListener('click', (e) => {
-    e.stopPropagation()
-    showCredits(!credits?.classList.contains('on'))
-  })
-  const closeCredits = () => {
-    showCredits(false)
-    if (creditsButton instanceof HTMLElement) {
-      creditsButton.focus()
-    }
-  }
-  credits?.querySelector('.ow-credits-close')?.addEventListener('click', closeCredits)
-  title.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && credits?.classList.contains('on')) {
-      e.stopPropagation()
-      closeCredits()
-    }
-  })
-  let board: Board | null = null
-  root.querySelector('.ow-board-btn')?.addEventListener('click', (e) => {
-    e.stopPropagation()
-    board ??= new Board(root)
-    board.open()
-  })
-  // The title's background also starts the game, including after native input is ready.
-  swallow(title)
 }
 
 /** The queue spends its own Turnstile tokens (one per search), apart from ranked runs'. */
@@ -296,7 +260,9 @@ function debugView(g: Game, hash: URLSearchParams, title: HTMLElement): boolean 
  * native game streams in behind it via a dynamic import.
  */
 export function boot(root: HTMLElement): void {
-  initHostBridge('out-west')
+  initHostBridge('out-west', { orientation: 'any' })
+  installWebViewTouchHygiene(root)
+  root.style.setProperty('-webkit-touch-callout', 'none')
   registerServiceWorker()
   const audio = new AudioEngine()
   audio.prefetch()
@@ -318,6 +284,7 @@ export function boot(root: HTMLElement): void {
   if (!(canvas && title && startText)) {
     return
   }
+  attachWebGlContextLossReporter(canvas, 'out-west')
   wireTitleLinks(root, title)
   const connectRanked = rankedConnector(root, hash)
 
@@ -474,11 +441,19 @@ export function boot(root: HTMLElement): void {
       }
       hub?.gameReady()
       title.classList.add('ready')
+      globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('out-west'))
       if (pressed) {
         go()
       }
     })
     .catch((error: unknown) => {
+      const message = startupFailure(error)
+      getHostBridge().reportError({
+        gameId: 'out-west',
+        source: 'startup',
+        message,
+        fatal: true,
+      })
       stopTitleInput()
       game?.destroy()
       game = null
@@ -486,7 +461,7 @@ export function boot(root: HTMLElement): void {
       startText.removeAttribute('aria-busy')
       startText.textContent = 'Retry loading'
       if (loading) {
-        loading.textContent = startupFailure(error)
+        loading.textContent = message
       }
       startText.addEventListener('click', () => location.reload(), { once: true })
     })

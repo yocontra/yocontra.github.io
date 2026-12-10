@@ -97,6 +97,7 @@ export class Hud {
     this.pauseBtn = el('button', 'ow-pause', hud)
     this.pauseBtn.type = 'button'
     this.pauseBtn.setAttribute('aria-label', 'Pause')
+    this.pauseBtn.title = 'Pause game'
     this.pauseBtn.innerHTML = '<span></span><span></span>'
     this.mode = el('div', 'ow-mode', hud)
     this.pips = el('div', 'ow-pips', hud)

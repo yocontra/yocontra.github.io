@@ -30,6 +30,7 @@ export function button(
 ): HTMLButtonElement {
   const b = el('button', primary ? 'ow-btn ow-btn-primary' : 'ow-btn', parent, label)
   b.type = 'button'
+  b.title = label
   b.addEventListener('click', (e) => {
     e.stopPropagation()
     onClick()

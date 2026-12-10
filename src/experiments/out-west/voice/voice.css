@@ -2,7 +2,7 @@
 .ow-voice {
   position: fixed;
   left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(12px, var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)));
   z-index: 29;
   display: none;
   align-items: center;
@@ -21,6 +21,9 @@
   display: none;
 }
 .ow-voice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   pointer-events: auto;
   touch-action: none;
@@ -36,6 +39,7 @@
   font-weight: 700;
   font-variant-caps: all-small-caps;
   letter-spacing: 0.1em;
+  line-height: 1;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
   backdrop-filter: blur(4px);
   cursor: pointer;
@@ -45,7 +49,7 @@
 }
 .ow-voice-btn:disabled {
   opacity: 0.6;
-  cursor: default;
+  cursor: not-allowed;
 }
 .ow-voice-btn.talking {
   border-color: #e2b85c;
@@ -100,7 +104,7 @@
     flex-direction: column;
     gap: 4px;
     bottom: calc(
-      max(18px, env(safe-area-inset-bottom)) +
+      max(18px, var(--game-safe-bottom, env(safe-area-inset-bottom, 0px))) +
       48px *
       max(1, var(--control-scale, 1)) +
       18px
@@ -116,8 +120,13 @@
 /* Portrait fills the bottom with thumbs and the USE/CALL row: sit above that row, stick side. */
 @media (pointer: coarse) and (orientation: portrait) {
   .ow-voice {
-    left: max(16px, env(safe-area-inset-left));
-    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 258px * var(--control-scale, 1) + 12px);
+    left: max(16px, var(--game-safe-left, env(safe-area-inset-left, 0px)));
+    bottom: calc(
+      max(18px, var(--game-safe-bottom, env(safe-area-inset-bottom, 0px))) +
+      258px *
+      var(--control-scale, 1) +
+      12px
+    );
     align-items: flex-start;
     max-width: min(46vw, 200px);
     transform: none;
@@ -125,7 +134,7 @@
   }
   :has(> .pc-touch-controls.left-handed) .ow-voice {
     left: auto;
-    right: max(16px, env(safe-area-inset-right));
+    right: max(16px, var(--game-safe-right, env(safe-area-inset-right, 0px)));
     align-items: flex-end;
     text-align: end;
   }

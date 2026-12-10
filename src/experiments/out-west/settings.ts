@@ -14,7 +14,11 @@
  * `prefers-reduced-motion` and the rest read as their defaults (captions on).
  */
 
-import { type GameHostBridge, getHostBridge } from '../shared/host/bridge.ts'
+import {
+  type GameHostBridge,
+  getHostBridge,
+  subscribeStorageHydrate,
+} from '../shared/host/bridge.ts'
 
 export type Graphics = 'auto' | 'low' | 'high'
 
@@ -87,6 +91,17 @@ function read(): Settings {
 let current: Settings | null = null
 let currentBridge: GameHostBridge | null = null
 const listeners = new Set<(s: Readonly<Settings>) => void>()
+
+subscribeStorageHydrate((keys) => {
+  if (!keys.includes(KEY)) {
+    return
+  }
+  currentBridge = getHostBridge()
+  current = read()
+  for (const cb of listeners) {
+    cb(current)
+  }
+})
 
 export function getSettings(): Readonly<Settings> {
   const bridge = getHostBridge()

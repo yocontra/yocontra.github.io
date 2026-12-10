@@ -93,10 +93,8 @@ body {
   letter-spacing: var(--ow-track-num);
   color: var(--ow-bone);
 }
-.ow-counter:empty {
-  display: none;
-}
 /* the Daily Outlaw: no gauntlet counter, no run purse */
+.ow-counter:empty,
 .ow-counter[hidden],
 .ow-purse[hidden] {
   display: none;
@@ -373,7 +371,8 @@ body {
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--ow-ink);
 }
-.ow-card-big:empty {
+.ow-card-big:empty,
+.ow-card-pay:empty {
   display: none;
 }
 .ow-card-big img {
@@ -400,9 +399,6 @@ body {
   color: var(--ow-ink);
   border-top: 1px solid var(--ow-rule-ink);
   border-bottom: 1px solid var(--ow-rule-ink);
-}
-.ow-card-pay:empty {
-  display: none;
 }
 .ow-card-hint {
   margin-top: var(--ow-s3);
@@ -441,10 +437,7 @@ body {
   font-size: var(--ow-fs-h1);
   color: var(--ow-red);
 }
-.ow-card-coward .ow-card-title,
-.ow-card-coward .ow-card-sub,
-.ow-card-coward .ow-card-pay,
-.ow-card-coward .ow-card-hint {
+.ow-card-coward > :not(.ow-card-big) {
   grid-column: 2;
   justify-self: start;
 }
@@ -472,6 +465,21 @@ body {
   .ow-card-lose .ow-card-title {
     font-size: var(--ow-fs-h2);
   }
+}
+
+.ow button:not(:disabled),
+.ow [role="button"]:not([aria-disabled="true"]),
+.ow a[href]:not([aria-disabled="true"]),
+.ow select:not(:disabled),
+.ow summary {
+  cursor: pointer;
+}
+.ow button:disabled,
+.ow [role="button"][aria-disabled="true"],
+.ow a[aria-disabled="true"],
+.ow select:disabled,
+.ow input:disabled {
+  cursor: not-allowed;
 }
 
 @media (prefers-reduced-motion: reduce) {

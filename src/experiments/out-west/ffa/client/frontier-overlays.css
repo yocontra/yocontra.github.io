@@ -173,6 +173,9 @@
 }
 
 .fr-menu-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 52px;
   padding: 0 var(--ow-s3) var(--ow-lift-sc);
   line-height: 1;
@@ -222,15 +225,20 @@
   align-items: center;
   justify-content: center;
   position: relative;
+  padding-inline: 36px;
 }
 
 .fr-menu-x {
   position: absolute;
   right: -8px;
   top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   height: 44px;
   margin-top: -22px;
+  padding: 0;
   border: 0;
   border-radius: var(--ow-radius);
   background: none;

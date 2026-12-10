@@ -79,6 +79,7 @@ export class SettingsPanel {
       b.className = 'fr-seg-btn fr-hit'
       b.textContent = VIEW_LABEL[v]
       b.setAttribute('role', 'radio')
+      b.title = `Switch camera view to ${VIEW_LABEL[v]}`
       b.addEventListener('click', (e) => {
         e.stopPropagation()
         this.change((s) => {
@@ -330,8 +331,12 @@ export class SettingsPanel {
     this.invert.checked = s.invertY
     this.adsToggle.checked = s.adsToggle
     this.shoulderBtn.textContent = s.shoulder === 1 ? 'Right' : 'Left'
+    this.shoulderBtn.title =
+      s.shoulder === 1 ? 'Switch camera to left shoulder' : 'Switch camera to right shoulder'
     if (this.adsModeBtn) {
       this.adsModeBtn.textContent = s.adsMode === 'hold' ? 'Hold' : 'Toggle'
+      this.adsModeBtn.title =
+        s.adsMode === 'hold' ? 'Switch AIM button to toggle mode' : 'Switch AIM button to hold mode'
     }
     if (this.autoSprint) {
       this.autoSprint.checked = s.autoSprint

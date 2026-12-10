@@ -161,6 +161,6 @@ export function openBackIssues(root: HTMLElement, meta: Meta): void {
           ? showEpilogue(root)
           : (showFrontPage(root, slot) ?? Promise.resolve())
       read.catch(() => undefined)
-    })
+    }).title = `Read The Perdition Gazette: ${p.headline}`
   }
 }

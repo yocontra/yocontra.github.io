@@ -84,12 +84,13 @@ function SpiritsLedgerList({
                   <TeaIcon
                     type={id === 'vip' ? dailyProfile.vipFavoriteTea : g.favoriteTea}
                     size={12}
+                    className="block shrink-0"
                   />
                   <span>{favTea.label}</span>
                 </span>
                 <span className="text-[#c89643]/50">·</span>
                 <span className="inline-flex items-center gap-1 text-[#f6da92]">
-                  <KeepsakeIcon type={g.keepsake} size={12} />
+                  <KeepsakeIcon type={g.keepsake} size={12} className="block shrink-0" />
                   <span>{KEEPSAKE_META[g.keepsake].label}</span>
                 </span>
               </div>
@@ -210,12 +211,13 @@ export function ManorLedgerModal({
           <div className="w-full grid grid-cols-2 p-1 rounded-[11px] bg-[#0e0918] border border-[#c89643]/45 gap-1">
             <button
               type="button"
+              title="View ghost guestbook bonds and favorite offerings"
               onClick={() => {
                 gameAudio.playCrispClick()
                 onSelectTab('guests')
               }}
               style={DISPLAY_FONT_STYLE}
-              className={`h-[34px] px-2 rounded-[8px] flex items-center justify-center text-[11px] sm:text-[11.5px] font-bold tracking-[0.05em] uppercase transition-all ${
+              className={`h-[34px] px-2 rounded-[8px] flex items-center justify-center text-[11px] sm:text-[11.5px] font-bold tracking-[0.05em] uppercase transition-all cursor-pointer disabled:cursor-not-allowed ${
                 ledgerTab === 'guests'
                   ? 'mb-btn-secondary border border-[#fae4a4]/80'
                   : 'text-[#ded4ee] hover:text-[#ffffff] hover:bg-[#1e1535] border border-transparent'
@@ -225,12 +227,13 @@ export function ManorLedgerModal({
             </button>
             <button
               type="button"
+              title="View Manor Trophies and career milestones"
               onClick={() => {
                 gameAudio.playCrispClick()
                 onSelectTab('trophies')
               }}
               style={DISPLAY_FONT_STYLE}
-              className={`h-[34px] px-2 rounded-[8px] flex items-center justify-center text-[11px] sm:text-[11.5px] font-bold tracking-[0.05em] uppercase transition-all ${
+              className={`h-[34px] px-2 rounded-[8px] flex items-center justify-center text-[11px] sm:text-[11.5px] font-bold tracking-[0.05em] uppercase transition-all cursor-pointer disabled:cursor-not-allowed ${
                 ledgerTab === 'trophies'
                   ? 'mb-btn-secondary border border-[#fae4a4]/80'
                   : 'text-[#ded4ee] hover:text-[#ffffff] hover:bg-[#1e1535] border border-transparent'
@@ -253,6 +256,7 @@ export function ManorLedgerModal({
 
         <button
           type="button"
+          title="Close the Manor Ledger"
           onClick={() => {
             gameAudio.playCrispClick()
             haptics.trigger('tap')

@@ -98,6 +98,7 @@ function button(parent: HTMLElement, label: string, kind = ''): HTMLButtonElemen
     .join('')
   const b = el('button', `ow-btn${cls}`, parent, label)
   b.type = 'button'
+  b.title = label
   return b
 }
 
@@ -181,6 +182,7 @@ class Panel implements AccountPanel {
     this.root.setAttribute('aria-busy', 'true')
     for (const b of this.root.querySelectorAll<HTMLButtonElement>('button')) {
       b.disabled = true
+      b.title = pending
     }
     this.setStatus(pending)
     const result = await task()
@@ -209,6 +211,7 @@ class Panel implements AccountPanel {
       const close = el('button', 'ow-acct-close', head, '×')
       close.type = 'button'
       close.setAttribute('aria-label', 'Close')
+      close.title = 'Close account panel'
       close.addEventListener('click', () => this.opts.onClose?.())
     }
     if (this.view === 'guest') {
@@ -241,6 +244,7 @@ class Panel implements AccountPanel {
       'Use your face, fingerprint or device PIN. No password or email.',
     )
     const signInBtn = button(this.root, 'Sign in with a passkey', 'primary')
+    signInBtn.title = 'Sign in with a passkey on this device'
     signInBtn.addEventListener('click', () => void this.doSignIn(false))
     el('div', 'ow-acct-or', this.root, 'New here?')
     this.renderSignUp()
@@ -282,6 +286,7 @@ class Panel implements AccountPanel {
     update()
     const submit = button(form, 'Sign up', '')
     submit.type = 'submit'
+    submit.title = 'Create your account with a passkey'
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       const name = tidyName(input.value)
@@ -338,6 +343,7 @@ class Panel implements AccountPanel {
     button(btns, 'Add a passkey').addEventListener('click', () => void this.doAddPasskey())
     button(btns, 'Sign out').addEventListener('click', () => void this.doSignOut())
     const del = button(this.root, 'Delete account', 'danger ghost')
+    del.title = 'Permanently delete your account and progress'
     del.addEventListener('click', () => {
       this.view = 'confirm-delete'
       this.status = { text: '', kind: 'info' }
@@ -445,7 +451,9 @@ class Panel implements AccountPanel {
     const go = button(btns, 'Delete forever', 'danger')
     go.type = 'submit'
     go.disabled = true
+    go.title = 'Type your name above to enable deletion'
     const keep = button(btns, 'Keep my account')
+    keep.title = 'Cancel and keep your account'
     keep.addEventListener('click', () => {
       this.view = 'player'
       this.status = { text: '', kind: 'info' }
@@ -453,6 +461,9 @@ class Panel implements AccountPanel {
     })
     input.addEventListener('input', () => {
       go.disabled = key(input.value) !== key(name) || key(name) === ''
+      go.title = go.disabled
+        ? 'Type your name above to enable deletion'
+        : 'Permanently delete your account'
     })
     form.addEventListener('submit', (e) => {
       e.preventDefault()

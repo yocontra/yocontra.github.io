@@ -1,5 +1,5 @@
 import { getHostBridge } from '../host/bridge.ts'
-import { playUnlockSilence, setAudioSessionMode } from './audioSession.ts'
+import { playUnlockSilence, reportAudioSessionState, setAudioSessionMode } from './audioSession.ts'
 
 export interface AudioBusNodes {
   readonly ctx: AudioContext
@@ -12,16 +12,26 @@ function getWebkitAudioCtor(): typeof AudioContext | undefined {
   return Reflect.get(globalThis, 'webkitAudioContext') as typeof AudioContext | undefined
 }
 
-function resumeAudioContext(ctx: AudioContext): void {
-  void ctx.resume().catch(() => {
-    // Ignore resume rejections before user gesture.
-  })
+function resumeAudioContext(ctx: AudioContext, muted: boolean): void {
+  void ctx
+    .resume()
+    .then(() => {
+      reportAudioSessionState({ active: !muted && ctx.state === 'running', muted })
+    })
+    .catch(() => {
+      // Ignore resume rejections before user gesture.
+    })
 }
 
-function suspendAudioContext(ctx: AudioContext): void {
-  void ctx.suspend().catch(() => {
-    // Ignore suspend rejections during teardown.
-  })
+function suspendAudioContext(ctx: AudioContext, muted: boolean): void {
+  void ctx
+    .suspend()
+    .then(() => {
+      reportAudioSessionState({ active: false, muted })
+    })
+    .catch(() => {
+      // Ignore suspend rejections during teardown.
+    })
 }
 
 /**
@@ -86,7 +96,7 @@ export abstract class WebAudioEngineBase {
     const unlock = (): void => {
       const st = this.ctx?.state as string | undefined
       if (this.ctx && (st === 'suspended' || st === 'interrupted')) {
-        resumeAudioContext(this.ctx)
+        resumeAudioContext(this.ctx, this.flags.muted)
         playUnlockSilence(this.ctx)
       }
     }
@@ -107,10 +117,10 @@ export abstract class WebAudioEngineBase {
       }
       if (state === 'background') {
         if (this.ctx.state === 'running') {
-          suspendAudioContext(this.ctx)
+          suspendAudioContext(this.ctx, this.flags.muted)
         }
       } else if (!this.flags.muted && this.ctx.state !== 'running') {
-        resumeAudioContext(this.ctx)
+        resumeAudioContext(this.ctx, this.flags.muted)
       }
     })
   }
@@ -120,8 +130,10 @@ export abstract class WebAudioEngineBase {
     if (!(ctx && this.sfxMaster) || this.flags.muted) {
       return null
     }
-    if (ctx.state !== 'running') {
-      resumeAudioContext(ctx)
+    if (ctx.state === 'running') {
+      reportAudioSessionState({ active: true, muted: false })
+    } else {
+      resumeAudioContext(ctx, this.flags.muted)
     }
     return { ctx, out: this.sfxMaster, now: ctx.currentTime }
   }
@@ -135,6 +147,10 @@ export abstract class WebAudioEngineBase {
 
   setMuted(muted: boolean): void {
     this.flags.muted = muted
+    reportAudioSessionState({
+      active: !muted && this.ctx?.state === 'running',
+      muted,
+    })
     if (this.ctx && this.sfxMaster) {
       this.sfxMaster.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.02)
     }
@@ -152,7 +168,7 @@ export abstract class WebAudioEngineBase {
   unlock(): void {
     const ctx = this.ensureContext()
     if (ctx && ctx.state !== 'running') {
-      resumeAudioContext(ctx)
+      resumeAudioContext(ctx, this.flags.muted)
     }
   }
 }

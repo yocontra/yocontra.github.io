@@ -51,6 +51,7 @@ export function RelicSelectorCard({
       <button
         type="button"
         aria-label="Previous Relic"
+        title={`Previous Relic (current: ${relic.name})`}
         onClick={() => onCycle(-1)}
         className={VICTORIAN_BTN_STEPPER}
       >
@@ -75,6 +76,7 @@ export function RelicSelectorCard({
       <button
         type="button"
         aria-label="Next Relic"
+        title={`Next Relic (current: ${relic.name})`}
         onClick={() => onCycle(1)}
         className={VICTORIAN_BTN_STEPPER}
       >

@@ -106,12 +106,22 @@ const VARIANT_PALETTES: Record<GameButtonVariant, VariantPalette> = {
   },
 }
 
+const BASE_HEIGHT_CLASS_RE = /(?:^|\s)h-(?:\[[^\]]+\]|full|auto|screen|fit|min|max|\d+)/u
+
 const SIZE_CLASSES: Record<GameButtonSize, string> = {
-  xs: 'h-[28px] px-2.5 py-0.5 rounded-[7px] text-[10px] font-bold tracking-[0.06em]',
-  sm: 'h-[34px] px-3 py-0.5 rounded-[8px] text-[11px] font-bold tracking-[0.05em]',
-  md: 'h-[48px] px-3.5 py-1 rounded-[9px] text-xs sm:text-[13px] font-bold tracking-[0.04em]',
-  lg: 'h-[50px] px-5 py-1.5 [@media(max-height:450px)]:h-[44px] rounded-[10px] text-sm sm:text-[15px] font-extrabold tracking-[0.08em]',
-  tile: 'h-[62px] px-1.5 py-1 rounded-[9px] text-[11px] font-bold tracking-[0.04em]',
+  xs: 'px-2.5 py-0.5 rounded-[7px] text-[10px] font-bold tracking-[0.06em]',
+  sm: 'px-3 py-0.5 rounded-[8px] text-[11px] font-bold tracking-[0.05em]',
+  md: 'px-3.5 py-1 rounded-[9px] text-xs sm:text-[13px] font-bold tracking-[0.04em]',
+  lg: 'px-5 py-1.5 rounded-[10px] text-sm sm:text-[15px] font-extrabold tracking-[0.08em]',
+  tile: 'px-1.5 py-1 rounded-[9px] text-[11px] font-bold tracking-[0.04em]',
+}
+
+const SIZE_DEFAULT_HEIGHTS: Record<GameButtonSize, string> = {
+  xs: 'h-[28px]',
+  sm: 'h-[34px]',
+  md: 'h-[48px]',
+  lg: 'h-[50px] [@media(max-height:450px)]:h-[44px]',
+  tile: 'h-[62px]',
 }
 
 const FILIGREE_CORNER_POSITIONS = [
@@ -234,10 +244,13 @@ export function GameButton({
     ...restStyle,
   }
 
+  const hasBaseHeightOverride = BASE_HEIGHT_CLASS_RE.test(className)
+  const heightClass = hasBaseHeightOverride ? '' : SIZE_DEFAULT_HEIGHTS[size]
+
   return (
     <button
       type={type}
-      className={`ss-btn inline-flex items-center justify-center ${SIZE_CLASSES[size]} ${className}`}
+      className={`ss-btn cursor-pointer disabled:cursor-not-allowed inline-flex items-center justify-center ${heightClass} ${SIZE_CLASSES[size]} ${className}`}
       style={computedStyle}
       {...rest}
     >

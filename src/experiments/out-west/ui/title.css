@@ -107,6 +107,9 @@
   animation: ow-fade-in 1.2s 0.2s var(--ow-ease-out) both;
 }
 .ow-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 52px;
   padding: 12px 28px;
   font-family: var(--ow-font-display);
@@ -177,10 +180,16 @@
   font-size: var(--ow-fs-small);
   color: var(--ow-ink-2);
 }
+.ow-title-links > span {
+  display: inline-flex;
+  align-items: center;
+  padding-bottom: var(--ow-lift-sc);
+}
 .ow-title-links a,
 .ow-title-links button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--ow-tap);
   padding: 0 var(--ow-s2) var(--ow-lift-sc);
   color: var(--ow-ink);
@@ -245,12 +254,16 @@
 }
 .ow-credits-close {
   flex: none;
-  min-width: var(--ow-tap);
-  min-height: var(--ow-tap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ow-tap);
+  height: var(--ow-tap);
+  padding: 0;
   color: var(--ow-ink);
   background: transparent;
   border: 0;
-  font: 24px var(--ow-font-num);
+  font: 24px / 1 var(--ow-font-num);
   cursor: pointer;
 }
 .ow-credits-close:focus-visible {

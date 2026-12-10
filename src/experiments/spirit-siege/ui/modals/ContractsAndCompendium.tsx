@@ -118,6 +118,7 @@ export function DailyContractsModal({
             Daily Contracts
           </h2>
           <span
+            title={`Available Star Gems: ${formatNumber(starGems)}`}
             className="ss-chip inline-flex items-center justify-center gap-1.5 h-[28px] px-2.5 rounded-[7px] bg-[#2a1f0f] border border-[#c9a24b]/60 text-[#f5e1a4] font-bold text-xs leading-none tabular-nums"
             style={{ fontFamily: THEME.displayFont }}
           >
@@ -141,6 +142,7 @@ export function DailyContractsModal({
             {[1, 2, 3, 4, 5, 6, 7].map((day) => (
               <div
                 key={day}
+                title={`Night ${day} of 7${day <= dailyStreak ? ' — Completed' : ''}`}
                 className={`h-[28px] rounded-[5px] flex items-center justify-center text-[10px] font-bold leading-none border ${
                   day <= dailyStreak
                     ? 'text-[#1b1104] border-[#f5e4b3]'

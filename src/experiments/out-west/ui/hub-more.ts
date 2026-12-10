@@ -38,6 +38,6 @@ export function openMore(root: HTMLElement, links: readonly HubLink[]): void {
     button(list, l.label, () => {
       s.close()
       l.open()
-    })
+    }).title = `Open ${l.label}`
   }
 }

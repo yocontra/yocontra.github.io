@@ -437,7 +437,7 @@
 .ow-hub-strip > .ow-hub-signin {
   flex: 0 0 auto;
   min-height: var(--ow-tap);
-  padding: 8px 14px;
+  padding: 0 14px var(--ow-lift-sc);
   font-size: var(--ow-fs-small);
 }
 .ow-hub-strip:has(> .ow-hub-signin) > .ow-hub-meta {

@@ -4,6 +4,7 @@
  * on this device) and the "Can afford" badge. Presentation only: prices, gates and ownership are
  * the server's.
  */
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import { type CatalogItem, type ItemId, isItemId, type Loadout } from '../data/catalog.ts'
 
 export interface KitSet {
@@ -77,7 +78,7 @@ const KEY = 'ow.store.seen.v1:'
 
 function readSeen(account: string): Set<ItemId> | null {
   try {
-    const raw = localStorage.getItem(KEY + account)
+    const raw = getHostBridge().storage.getItem(KEY + account)
     const v: unknown = raw ? JSON.parse(raw) : null
     return Array.isArray(v) ? new Set(v.filter(isItemId)) : null
   } catch {
@@ -87,7 +88,7 @@ function readSeen(account: string): Set<ItemId> | null {
 
 function writeSeen(account: string, seen: Set<ItemId>): void {
   try {
-    localStorage.setItem(KEY + account, JSON.stringify([...seen]))
+    getHostBridge().storage.setItem(KEY + account, JSON.stringify([...seen]))
   } catch {
     // private mode: the badges just come back next visit
   }

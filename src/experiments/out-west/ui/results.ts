@@ -128,8 +128,9 @@ export class ResultsPanel {
     this.vote = el('div', 'ow-results-vote', actions)
     this.vote.setAttribute('aria-live', 'polite')
     const row = el('div', 'ow-hub-row', actions)
-    button(row, 'Menu', h.saloon)
+    button(row, 'Menu', h.saloon).title = 'Return to the saloon'
     this.nextBtn = button(row, 'Next duel', h.next)
+    this.nextBtn.title = 'Queue for the next Bounty Hunt duel'
     this.rematchBtn = button(
       row,
       'Rematch',
@@ -142,16 +143,21 @@ export class ResultsPanel {
       true,
     )
     this.rematchBtn.classList.add('ow-results-rematch')
+    this.rematchBtn.title = 'Request a rematch with this opponent'
     if (!v.canRematch) {
       this.closeRematch()
     }
     if (opponent) {
       const who = el('div', 'ow-hub-row ow-feat-opponent', actions)
       const label = opponent.kind === 'ghost' ? 'His owner’s poster' : 'His poster'
-      button(who, label, () => openProfile(this.root, opponent.name, { context: opponent.context }))
-      button(who, 'Report', () =>
+      button(who, label, () =>
+        openProfile(this.root, opponent.name, { context: opponent.context }),
+      ).title = `View ${opponent.name}’s wanted poster`
+      const rep = button(who, 'Report', () =>
         reportSheet(this.root, opponent.name, { context: opponent.context }),
-      ).classList.add('ow-btn-danger')
+      )
+      rep.classList.add('ow-btn-danger')
+      rep.title = `Report ${opponent.name}`
     }
     requestAnimationFrame(() => this.root.classList.add('on'))
   }
@@ -226,6 +232,7 @@ export class ResultsPanel {
     }
     this.rematch = 'voted'
     this.rematchBtn.disabled = true
+    this.rematchBtn.title = 'Waiting for opponent to accept rematch'
     this.rematchBtn.classList.remove('ow-btn-primary')
     this.rematchBtn.setAttribute('aria-pressed', 'true')
   }

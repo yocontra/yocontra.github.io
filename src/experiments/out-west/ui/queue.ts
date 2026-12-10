@@ -48,6 +48,7 @@ export class QueueSheet {
     const row = el('div', 'ow-hub-row', panel)
     this.ghostBtn = button(row, 'Duel a ghost now', () => this.search.ghost(), true)
     this.ghostBtn.hidden = true
+    this.ghostBtn.title = 'Duel a ghost opponent immediately'
     this.rankedBtn = button(
       row,
       'Play ranked',
@@ -58,9 +59,11 @@ export class QueueSheet {
       true,
     )
     this.rankedBtn.hidden = true
+    this.rankedBtn.title = 'Play a ranked Gauntlet run to earn your licence'
     // a dropped line or a failed bot check: search again in place, never back to the saloon first
     this.retryBtn = button(row, 'Try again', () => this.retry(), true)
     this.retryBtn.hidden = true
+    this.retryBtn.title = 'Try joining the queue again'
     this.search = this.newSearch()
     this.begin().catch(() => undefined)
   }

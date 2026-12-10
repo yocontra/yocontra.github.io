@@ -12,6 +12,7 @@ import {
   TOTAL_STORY_LEVELS,
 } from '../src/experiments/spirit-siege/config/rules.ts'
 import { getWaveDefForRound } from '../src/experiments/spirit-siege/config/waves.ts'
+import { resolveOnboardingStep } from '../src/experiments/spirit-siege/platform/onboarding.ts'
 import { spiritSiegeSaveStore } from '../src/experiments/spirit-siege/platform/save.ts'
 import {
   canTowerSeeCloaked,
@@ -39,7 +40,7 @@ import {
   buildWaveSpawnQueue,
   createGhostInstance,
 } from '../src/experiments/spirit-siege/simulation/waves.ts'
-import type { PlacedTower } from '../src/experiments/spirit-siege/types.ts'
+import type { HudSnapshot, PlacedTower } from '../src/experiments/spirit-siege/types.ts'
 
 const noop = (): undefined => undefined
 const noopUnsub = (): (() => undefined) => noop
@@ -68,6 +69,9 @@ function createMemoryHostBridge(): { bridge: GameHostBridge; store: Map<string, 
       signIn: () => Promise.resolve(),
     },
     share: () => Promise.resolve(),
+    openExternal: noop,
+    reportError: noop,
+    notifyFirstFrame: noop,
     postEvent: noop,
     request: () => Promise.reject(new Error('not implemented in test mock')),
   }
@@ -201,6 +205,90 @@ describe('spirit-siege economy and waves', () => {
     const breached = advanceGhostAlongPath(ghost, map, 1.0, 0.5)
     expect(ghost.progress).toBeGreaterThan(0)
     expect(typeof breached).toBe('boolean')
+  })
+})
+
+function makeHud(overrides: Partial<HudSnapshot> = {}): HudSnapshot {
+  return {
+    coins: 200,
+    houseHealth: 20,
+    maxHouseHealth: 20,
+    wave: 1,
+    totalWaves: 20,
+    isEndless: false,
+    autoNextWave: false,
+    waveActive: false,
+    ghostsRemaining: 0,
+    speedMult: 1,
+    shockCooldown: 0,
+    shockMaxCooldown: 18,
+    boostCooldown: 0,
+    boostMaxCooldown: 24,
+    boostActiveTimer: 0,
+    selectedPadId: null,
+    selectedTower: null,
+    activePowerMode: 'none',
+    nextWavePreview: [],
+    canCallWaveEarly: true,
+    earlyWaveBonus: 0,
+    activePerks: [],
+    waveCountdown: 0,
+    comboStreak: 0,
+    goldenWispActive: false,
+    difficulty: 'normal',
+    waveTotalGhosts: 0,
+    bossHud: null,
+    selectedTowerStats: null,
+    runStats: { ghostsStopped: 0, combosTriggered: 0, mvpTower: null },
+    towerCount: 0,
+    maxTowerLevel: 0,
+    powersUsedCount: 0,
+    wavesCleared: 0,
+    ...overrides,
+  }
+}
+
+describe('spirit-siege onboarding auto-advance', () => {
+  it('advances single steps when matching actions occur', () => {
+    expect(resolveOnboardingStep('pick_tower', makeHud(), null)).toBe('pick_tower')
+    expect(resolveOnboardingStep('pick_tower', makeHud(), 'fire')).toBe('place_tower')
+    expect(resolveOnboardingStep('pick_tower', makeHud({ selectedPadId: 'tile:0:0' }), null)).toBe(
+      'place_tower',
+    )
+    expect(resolveOnboardingStep('place_tower', makeHud({ towerCount: 1 }), null)).toBe('send_wave')
+    expect(resolveOnboardingStep('send_wave', makeHud({ waveActive: true }), null)).toBe(
+      'combat_tip',
+    )
+    expect(resolveOnboardingStep('combat_tip', makeHud({ powersUsedCount: 1 }), null)).toBe(
+      'upgrade_tower',
+    )
+    expect(resolveOnboardingStep('combat_tip', makeHud({ towerCount: 2 }), null)).toBe(
+      'upgrade_tower',
+    )
+    expect(resolveOnboardingStep('upgrade_tower', makeHud({ maxTowerLevel: 2 }), null)).toBe(
+      'complete',
+    )
+  })
+
+  it('greedily skips intermediate steps when players act ahead and completes on tower upgrade', () => {
+    expect(resolveOnboardingStep('pick_tower', makeHud({ towerCount: 1 }), null)).toBe('send_wave')
+    expect(
+      resolveOnboardingStep('pick_tower', makeHud({ towerCount: 1, waveActive: true }), null),
+    ).toBe('combat_tip')
+    expect(
+      resolveOnboardingStep('pick_tower', makeHud({ towerCount: 1, wavesCleared: 1 }), null),
+    ).toBe('upgrade_tower')
+    expect(
+      resolveOnboardingStep(
+        'pick_tower',
+        makeHud({ towerCount: 1, wavesCleared: 1, maxTowerLevel: 2 }),
+        null,
+      ),
+    ).toBe('complete')
+    expect(
+      resolveOnboardingStep('combat_tip', makeHud({ towerCount: 1, maxTowerLevel: 2 }), null),
+    ).toBe('complete')
+    expect(resolveOnboardingStep('complete', makeHud(), null)).toBe('complete')
   })
 })
 

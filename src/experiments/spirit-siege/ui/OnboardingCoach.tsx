@@ -83,7 +83,7 @@ function OnboardingCoachCard({
   return (
     <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 pointer-events-none w-[92%] max-w-[368px]">
       <div
-        className="relative pointer-events-auto px-3.5 py-2.5 rounded-xl backdrop-blur-xl border-2 border-[#c9a24b]/60 flex items-start justify-between gap-2.5"
+        className="relative pointer-events-auto px-3.5 py-2.5 rounded-xl backdrop-blur-xl border-2 border-[#c9a24b]/60 flex items-center justify-between gap-2.5"
         style={GAME_DOCK_STYLE}
       >
         <OrnamentalCorners color="#d4af37" />
@@ -120,6 +120,7 @@ function OnboardingCoachCard({
               variant="emerald"
               size="xs"
               rivets={false}
+              title="Complete the interactive tutorial"
               onClick={() => onFinishOnboarding(true)}
               className="whitespace-nowrap"
             >
@@ -130,6 +131,7 @@ function OnboardingCoachCard({
             variant="iron"
             size="xs"
             rivets={false}
+            title="Dismiss the interactive tutorial"
             onClick={() => {
               gameAudio.playCrispClick()
               onFinishOnboarding(false)
@@ -140,6 +142,75 @@ function OnboardingCoachCard({
           </GameButton>
         </div>
       </div>
+    </div>
+  )
+}
+
+function WaveScoutOverlay({
+  hud,
+  hideScoutOnNarrow,
+}: {
+  hud: HudSnapshot
+  hideScoutOnNarrow: boolean
+}) {
+  return (
+    <div
+      className={`absolute top-2 z-10 pointer-events-none flex flex-col gap-1 max-w-[220px] ${
+        hideScoutOnNarrow ? 'hidden md:flex' : 'flex'
+      }`}
+      style={{ left: 'max(8px, var(--game-safe-left, env(safe-area-inset-left, 0px)))' }}
+    >
+      {!hud.waveActive && hud.nextWavePreview.length > 0 && (
+        <div
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[#c9a24b]/45 backdrop-blur-sm shadow"
+          style={VICTORIAN_CHIP_STYLE}
+        >
+          <span
+            className="ss-opt-text text-[10px] font-bold text-[#d4af37] uppercase tracking-[0.08em]"
+            style={{ fontFamily: THEME.displayFont }}
+          >
+            Next:
+          </span>
+          <div className="flex items-center gap-1.5">
+            {hud.nextWavePreview.slice(0, 4).map((item) => (
+              <div
+                key={item.type}
+                className="inline-flex items-center gap-0.5 leading-none"
+                title={`${GHOST_SPECS[item.type].name} x${formatNumber(item.count)} — ${GHOST_SPECS[item.type].tip}`}
+              >
+                <GhostPortraitIcon type={item.type} size={20} />
+                <span className="text-[10.5px] font-bold text-[#f3e7ca] tabular-nums leading-none">
+                  x{formatNumber(item.count)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {hud.activePerks.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {hud.activePerks.map((pid) => {
+            const perk = BONUS_PERKS.find((b) => b.id === pid)
+            if (!perk) {
+              return null
+            }
+            return (
+              <span
+                key={pid}
+                title={`${perk.name}: ${perk.desc}`}
+                className="inline-flex items-center justify-center h-[22px] px-2 rounded-[6px] border border-[#c9a24b]/40 text-[10px] font-bold leading-none shadow"
+                style={{
+                  ...VICTORIAN_CHIP_STYLE,
+                  color: perk.color,
+                  fontFamily: THEME.displayFont,
+                }}
+              >
+                {perk.badge}
+              </span>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -277,7 +348,13 @@ export function GameplayOverlays({
           >
             <ShockBellPowerIcon size={17} dark />
             <span className="leading-none">Tap path to drop Shock Bell</span>
-            <GameButton variant="ironBrass" size="xs" rivets={false} onClick={onClearSelection}>
+            <GameButton
+              variant="ironBrass"
+              size="xs"
+              rivets={false}
+              title="Cancel Shock Bell targeting (Esc)"
+              onClick={onClearSelection}
+            >
               Cancel
             </GameButton>
           </div>
@@ -311,6 +388,7 @@ export function GameplayOverlays({
                     variant="ironBrass"
                     size="xs"
                     rivets={false}
+                    title="Exit tower placement mode"
                     onClick={onClearQuickBuild}
                     className="shrink-0"
                   >
@@ -330,6 +408,7 @@ export function GameplayOverlays({
                     variant="ironBrass"
                     size="xs"
                     rivets={false}
+                    title="Deselect build tile"
                     onClick={onClearSelection}
                     className="shrink-0"
                   >
@@ -341,65 +420,7 @@ export function GameplayOverlays({
           </div>
         )}
 
-      {!isSimPaused && (
-        <div
-          className={`absolute top-2 z-10 pointer-events-none flex flex-col gap-1 max-w-[220px] ${
-            hideScoutOnNarrow ? 'hidden md:flex' : 'flex'
-          }`}
-          style={{ left: 'max(8px, var(--game-safe-left, env(safe-area-inset-left, 0px)))' }}
-        >
-          {!hud.waveActive && hud.nextWavePreview.length > 0 && (
-            <div
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[#c9a24b]/45 backdrop-blur-sm shadow"
-              style={VICTORIAN_CHIP_STYLE}
-            >
-              <span
-                className="ss-opt-text text-[10px] font-bold text-[#d4af37] uppercase tracking-[0.08em]"
-                style={{ fontFamily: THEME.displayFont }}
-              >
-                Next:
-              </span>
-              <div className="flex items-center gap-1.5">
-                {hud.nextWavePreview.slice(0, 4).map((item) => (
-                  <div
-                    key={item.type}
-                    className="inline-flex items-center gap-0.5 leading-none"
-                    title={`${GHOST_SPECS[item.type].name} x${formatNumber(item.count)} — ${GHOST_SPECS[item.type].tip}`}
-                  >
-                    <GhostPortraitIcon type={item.type} size={20} />
-                    <span className="text-[10.5px] font-bold text-[#f3e7ca] tabular-nums leading-none">
-                      x{formatNumber(item.count)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {hud.activePerks.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {hud.activePerks.map((pid) => {
-                const perk = BONUS_PERKS.find((b) => b.id === pid)
-                if (!perk) {
-                  return null
-                }
-                return (
-                  <span
-                    key={pid}
-                    className="px-2 py-0.5 rounded-[6px] border border-[#c9a24b]/40 text-[10px] font-bold shadow"
-                    style={{
-                      ...VICTORIAN_CHIP_STYLE,
-                      color: perk.color,
-                      fontFamily: THEME.displayFont,
-                    }}
-                  >
-                    {perk.badge}
-                  </span>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )}
+      {!isSimPaused && <WaveScoutOverlay hud={hud} hideScoutOnNarrow={hideScoutOnNarrow} />}
     </>
   )
 }

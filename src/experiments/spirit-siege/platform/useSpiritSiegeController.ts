@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { subscribeBackPress } from '../../shared/host/bridge.ts'
 import { createBaseTouchState, useTouchMode, useTouchReset } from '../../shared/input/touch.ts'
 import { useIsMobile } from '../../shared/platform/device.ts'
 import { useGameSave } from '../../shared/platform/storage.ts'
@@ -209,6 +210,26 @@ export function useSpiritSiegeController() {
   })
 
   const isSimPaused = isModalBlocking(st)
+  const backHandlerRef = useRef<() => boolean>(() => false)
+  backHandlerRef.current = () => {
+    if (
+      st.activeSubModal !== 'none' ||
+      st.isHowToPlayOpen ||
+      st.isGameMenuOpen ||
+      st.perkChoices.length > 0 ||
+      st.centuryModalOpen ||
+      st.hud.selectedTower ||
+      st.hud.activePowerMode !== 'none' ||
+      st.quickBuildType !== null ||
+      st.gameStateRef.current.status === 'PLAYING'
+    ) {
+      actions.handleCancelKey()
+      return true
+    }
+    return false
+  }
+  useEffect(() => subscribeBackPress(() => backHandlerRef.current()), [])
+
   useGameplayShortcuts({
     gameStateRef: st.gameStateRef,
     gameApiRef,

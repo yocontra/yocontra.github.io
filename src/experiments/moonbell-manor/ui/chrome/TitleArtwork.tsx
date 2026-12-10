@@ -182,7 +182,10 @@ export function MoonbellTitleArtwork({
       </div>
 
       {/* Daily Moon Phase & Haunt Forecast Plaque (wraps cleanly on narrow screens — zero truncation!) */}
-      <div className="mt-2 sm:mt-3 min-h-[28px] inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3 sm:px-3.5 py-1 rounded-[9px] bg-[#140e24] border border-[#d4a24c]/55 text-[11px] sm:text-[12px] font-semibold text-[#99f6e4] shadow-[inset_0_1px_0_rgba(243,209,137,0.16)] max-w-full">
+      <div
+        title={`Today's Moon Phase: ${moonPhase} · Forecast: ${forecast}`}
+        className="mt-2 sm:mt-3 min-h-[28px] inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3 sm:px-3.5 py-1 rounded-[9px] bg-[#140e24] border border-[#d4a24c]/55 text-[11px] sm:text-[12px] font-semibold text-[#99f6e4] shadow-[inset_0_1px_0_rgba(243,209,137,0.16)] max-w-full"
+      >
         <span className="w-1.5 h-1.5 rounded-full bg-[#4ad4c4] shadow-[0_0_6px_#4ad4c4] shrink-0" />
         <span className="leading-snug">{moonPhase}</span>
         <span className="text-[#e6b04c]/85 text-[9px] leading-none shrink-0">◆</span>

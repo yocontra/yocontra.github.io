@@ -69,7 +69,7 @@ import '~/experiments/out-west/ui/device.css'
         <h1 class="ow-logo">Out West</h1>
         <span class="ow-orn-rule" aria-hidden="true"></span>
         <div class="ow-title-art" aria-hidden="true"></div>
-        <button type="button" class="ow-start">Start playing</button>
+        <button type="button" class="ow-start" title="Start playing Out West">Start playing</button>
         <div class="ow-loading" aria-live="polite"></div>
         <div class="ow-howto">
           <span class="desktop-only"
@@ -81,23 +81,33 @@ import '~/experiments/out-west/ui/device.css'
         </div>
       </div>
       <div class="ow-title-links">
-        <a href="/experiments/out-west/classic/">play the 2019 original</a>
+        <a href="/experiments/out-west/classic/" title="Play the original 2019 2D Out West"
+          >play the 2019 original</a
+        >
         <span aria-hidden="true">·</span>
         <button
           type="button"
           class="ow-credits-btn"
+          title="View game credits"
           aria-controls="ow-credits"
           aria-expanded="false"
         >
           credits
         </button>
         <span aria-hidden="true">·</span>
-        <button type="button" class="ow-board-btn">leaderboard</button>
+        <button type="button" class="ow-board-btn" title="Open the leaderboard">leaderboard</button>
       </div>
       <div id="ow-credits" class="ow-credits" role="dialog" aria-label="Credits">
         <div class="ow-credits-head">
           <b>Credits</b
-          ><button type="button" class="ow-credits-close" aria-label="Close credits">×</button>
+          ><button
+            type="button"
+            class="ow-credits-close"
+            title="Close credits"
+            aria-label="Close credits"
+          >
+            ×
+          </button>
         </div>
         <p>
           <b>out west</b>
@@ -110,7 +120,12 @@ import '~/experiments/out-west/ui/device.css'
           Duffner and Octavio Pardo (SIL OFL). Oswald by Vernon Adams (SIL OFL).
         </p>
         <p>Title print drawn in code. Paper, seal and icon art generated with Gemini.</p>
-        <p>Full list: <a href="/experiments/out-west/3d/CREDITS.md">CREDITS.md</a></p>
+        <p>
+          Full list:
+          <a href="/experiments/out-west/3d/CREDITS.md" title="Read full asset and font credits"
+            >CREDITS.md</a
+          >
+        </p>
       </div>
     </div>
   </div>

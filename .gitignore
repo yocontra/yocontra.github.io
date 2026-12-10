@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-expo
 .astro
 .DS_Store
 .playwright-mcp

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "bun --bun astro dev",
     "build": "bun --bun astro build",
+    "build:expo": "bun scripts/export-expo-games.ts",
     "build:worker": "bun scripts/build-worker.ts",
     "preview": "bun --bun astro preview",
     "lint": "oxlint --deny-warnings && biome lint .",

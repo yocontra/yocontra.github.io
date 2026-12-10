@@ -26,6 +26,8 @@ function EstateTierFilters({
         variant={mapFilterTier === 'all' ? 'gold' : 'iron'}
         size="sm"
         rivets={false}
+        style={{ fontFamily: THEME.uiFont }}
+        title={`Show all ${STORY_MAPS.length} estate maps`}
         onClick={() => {
           gameAudio.playCrispClick()
           onFilterChange('all')
@@ -42,6 +44,7 @@ function EstateTierFilters({
             variant={active ? 'ironBrass' : 'iron'}
             size="sm"
             rivets={false}
+            title={`Filter estate maps by ${tSpec.label} difficulty`}
             accentBorder={active ? tSpec.color : `${tSpec.color}66`}
             style={{
               fontFamily: THEME.uiFont,
@@ -86,12 +89,13 @@ function EstateMapCard({
   return (
     <button
       type="button"
+      title={`Select #${map.level} ${map.name} (${tSpec.label}, ${bSpec.name}) — ${map.tacticalNote}`}
       onClick={() => {
         gameAudio.playCrispClick()
         haptics.tap()
         onSelect()
       }}
-      className={`ss-tower-card h-full text-left rounded-[10px] p-2 border-2 transition-all flex flex-col gap-1.5 ${
+      className={`ss-tower-card cursor-pointer h-full text-left rounded-[10px] p-2 border-2 transition-all flex flex-col gap-1.5 ${
         isSelected
           ? 'border-[#f0d78c] ring-2 ring-[#d4af37]/50'
           : 'border-[#c9a24b]/30 hover:border-[#c9a24b]/65'
@@ -225,6 +229,7 @@ export function EstateAtlasModal({
             variant="gold"
             size="lg"
             rivets
+            title={`Start Campaign on #${selectedStartLevel} ${selectedStartMap.name}`}
             onClick={() => onPlayMap(selectedStartLevel, false)}
             className="min-h-[50px] h-auto py-2 px-4"
           >
@@ -237,6 +242,7 @@ export function EstateAtlasModal({
             variant="sky"
             size="lg"
             rivets
+            title={`Start Endless Freeplay on #${selectedStartLevel} ${selectedStartMap.name}`}
             onClick={() => onPlayMap(selectedStartLevel, true)}
             className="min-h-[50px] h-auto py-2 px-4"
           >

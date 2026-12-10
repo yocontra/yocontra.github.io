@@ -74,6 +74,10 @@ export function openSaloon(root: HTMLElement, deps: SaloonDeps): void {
     return
   }
   const row = el('div', 'ow-hub-row', sheet.body)
+  const buyTitle = (purse: number): string =>
+    purse < HOUSE_ROUND_PRICE
+      ? `Need ${money(HOUSE_ROUND_PRICE - purse)} more to buy a round`
+      : `Buy everyone a round for ${money(HOUSE_ROUND_PRICE)}`
   const buy = button(
     row,
     `Buy a round · ${money(HOUSE_ROUND_PRICE)}`,
@@ -92,10 +96,12 @@ export function openSaloon(root: HTMLElement, deps: SaloonDeps): void {
             return
           }
           buy.disabled = true
+          buy.title = 'Buying a round…'
           say('Buying…')
           const r = await buyRound()
           if (!r.ok) {
             buy.disabled = false
+            buy.title = buyTitle(now.purse)
             say(r.error, 'error')
             return
           }
@@ -104,12 +110,14 @@ export function openSaloon(root: HTMLElement, deps: SaloonDeps): void {
           chalk(board, r.value.rounds, hide)
           say('Done. Your name is on the board.', 'ok')
           buy.disabled = r.value.purse < HOUSE_ROUND_PRICE
+          buy.title = buyTitle(r.value.purse)
         })
         .catch(() => undefined)
     },
     true,
   )
   buy.disabled = me.purse < HOUSE_ROUND_PRICE
+  buy.title = buyTitle(me.purse)
   if (buy.disabled) {
     say(`You need ${money(HOUSE_ROUND_PRICE - me.purse)} more.`)
   }

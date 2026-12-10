@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getHostBridge } from '../host/bridge.ts'
+import { getHostBridge, subscribeStorageHydrate } from '../host/bridge.ts'
 
 export interface LegacyRunData {
   readonly level: number
@@ -115,8 +115,14 @@ export function createGameSaveStore<TSave>(
 
   const subscribe = (listener: (next: TSave) => void): (() => void) => {
     listeners.add(listener)
+    const offHydrate = subscribeStorageHydrate((keys) => {
+      if (keys.includes(config.key) || (config.legacyKey && keys.includes(config.legacyKey))) {
+        listener(load())
+      }
+    })
     return () => {
       listeners.delete(listener)
+      offHydrate()
     }
   }
 

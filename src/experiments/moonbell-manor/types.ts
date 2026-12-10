@@ -46,6 +46,14 @@ export type PlayerAnimState = 'idle' | 'walk' | 'run'
 
 export type LedgerTab = 'guests' | 'trophies'
 
+export type MoonbellOnboardingStep =
+  | 'move_brew'
+  | 'serve_guest'
+  | 'dash_move'
+  | 'ring_bell'
+  | 'serve_streak'
+  | 'complete'
+
 export interface SparkParticle {
   active: boolean
   x: number

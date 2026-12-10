@@ -89,7 +89,7 @@ export class Hub {
     const meta = this.metaUi
     // the modes are the tiles; one row under them: the board, and More for everything else
     const links = el('div', 'ow-hub-links', side)
-    button(links, 'Leaderboard', () => deps.openBoard())
+    button(links, 'Leaderboard', () => deps.openBoard()).title = 'Open leaderboards'
     button(links, 'More', () =>
       openHubMore({
         parent: this.parent,
@@ -98,7 +98,7 @@ export class Hub {
         onPatch: (patch) => this.patch(patch),
         onLedger: () => this.openLedger(),
       }),
-    )
+    ).title = 'Gauntlet map, achievements, chalkboard, and ledger'
     onAuthChange(() => {
       this.refresh()
         .then(() => this.carryOn())

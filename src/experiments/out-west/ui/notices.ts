@@ -5,6 +5,7 @@
  * Most Wanted frame). One paper notice at a time, each dismissed once; the away report is
  * acknowledged on the server so it isn't told twice, the rest is remembered per account here.
  */
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import type { AwayReport, MeResponse } from '../contract/economy.ts'
 import { itemById } from '../data/catalog.ts'
 import { levelRewards, titleFor } from '../data/progression.ts'
@@ -24,7 +25,7 @@ const KEY = 'ow-seen:'
 
 function load(accountId: string): Seen | null {
   try {
-    const raw = localStorage.getItem(KEY + accountId)
+    const raw = getHostBridge().storage.getItem(KEY + accountId)
     const v: unknown = raw ? JSON.parse(raw) : null
     if (
       typeof v === 'object' &&
@@ -42,7 +43,7 @@ function load(accountId: string): Seen | null {
 
 function store(accountId: string, seen: Seen): void {
   try {
-    localStorage.setItem(KEY + accountId, JSON.stringify(seen))
+    getHostBridge().storage.setItem(KEY + accountId, JSON.stringify(seen))
   } catch {
     // private mode: notices may repeat next visit, nothing worse
   }

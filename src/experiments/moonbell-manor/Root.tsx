@@ -1,10 +1,12 @@
 import './styles.css'
 import { initHostBridge } from '../shared/host/bridge.ts'
 import { ensureSafePointerLockPatch } from '../shared/platform/device.ts'
+import { installWebViewTouchHygiene } from '../shared/platform/webviewHygiene.ts'
 import App from './App.tsx'
 import { installFonts } from './platform/fonts.ts'
 
-initHostBridge('moonbell-manor')
+initHostBridge('moonbell-manor', { orientation: 'landscape' })
+installWebViewTouchHygiene()
 ensureSafePointerLockPatch()
 installFonts()
 

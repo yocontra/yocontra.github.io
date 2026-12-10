@@ -165,6 +165,7 @@ export class Board {
       input.value = loadName()
       const btn = el('button', 'ow-btn ow-btn-primary', row, this.opts.submitLabel ?? 'Submit')
       btn.type = 'submit'
+      btn.title = 'Submit your score to the leaderboard'
       form.addEventListener('submit', (e) => {
         e.preventDefault()
         this.send(submit, { input, btn }).catch(() => undefined)
@@ -193,6 +194,8 @@ export class Board {
     for (const [tab, label] of tabs) {
       const b = el('button', `ow-store-tab${tab === current ? ' on' : ''}`, bar, label)
       b.type = 'button'
+      b.title =
+        tab === 'gauntlet' ? 'View Gauntlet runs leaderboard' : 'View monthly Most Wanted earnings'
       b.setAttribute('role', 'tab')
       b.setAttribute('aria-selected', String(tab === current))
       b.addEventListener('click', (e) => {
@@ -276,6 +279,7 @@ export class Board {
     saveName(name)
     btn.disabled = true
     btn.textContent = 'Sending…'
+    btn.title = 'Submitting your score…'
     const r = await submit(name)
     if (!this.isOpen) {
       return
@@ -283,12 +287,14 @@ export class Board {
     if (!r.ok) {
       btn.disabled = false
       btn.textContent = this.opts.submitLabel ?? 'Submit'
+      btn.title = 'Submit your score to the leaderboard'
       this.setStatus(r.error, 'error')
       return
     }
     this.banked = true
     this.myRank = r.value.rank
     btn.textContent = 'Submitted'
+    btn.title = 'Score already submitted'
     this.setStatus(`You’re #${r.value.rank} with ${money(r.value.total)}.`, 'ok')
     await this.refresh()
   }

@@ -74,7 +74,14 @@ export function CenturyCrownModal({ onClaim }: { onClaim: () => void }) {
             </span>
           </div>
         </div>
-        <GameButton variant="gold" size="lg" rivets onClick={onClaim} className="w-full">
+        <GameButton
+          variant="gold"
+          size="lg"
+          rivets
+          title="Claim the Astral Century Crown relic (+15% Tower DMG & SPD) and continue playing"
+          onClick={onClaim}
+          className="w-full"
+        >
           <Play size={18} />
           <span>CLAIM CROWN &amp; CONTINUE</span>
         </GameButton>
@@ -123,6 +130,7 @@ export function PerkDraftModal({
                 size="md"
                 rivets={false}
                 accentBorder={perk.color}
+                title={`Select ${perk.name} (${perk.badge}): ${perk.desc}`}
                 onClick={() => onPickPerk(pid)}
                 className="w-full min-h-[60px] h-auto p-3 text-left"
               >

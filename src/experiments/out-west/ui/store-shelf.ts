@@ -165,6 +165,7 @@ export function buildTabs(
     b.append(icon(ic), label)
     b.setAttribute('role', 'tab')
     b.dataset.slot = t
+    b.title = `Browse ${label}`
     b.addEventListener('click', (e) => {
       e.stopPropagation()
       onSelect(t)
@@ -243,6 +244,8 @@ export function renderItemCard(o: CardOpts): void {
     b.classList.add('unaffordable')
     // dimmed, not disabled: the card is still the way to try the piece on and see its price
     b.title = me ? `Need ${money(item.price - me.purse)} more to buy` : 'Sign in to buy'
+  } else {
+    b.title = locked ? `Unlocks at level ${item.level}` : `Preview ${item.name}`
   }
   const badges = el('span', 'ow-item-badges', b)
   if (o.shelf?.isNew(item.id)) {
@@ -260,6 +263,7 @@ export function renderItemCard(o: CardOpts): void {
 export function renderNoneCard(list: HTMLElement, eq: Loadout, onPickNone: () => void): void {
   const b = el('button', 'ow-item r-starter', list)
   b.type = 'button'
+  b.title = 'Equip no extra item'
   el('span', 'ow-item-art', b).append(icon('badge'))
   el('span', 'ow-item-rarity', b, 'Bare')
   el('span', 'ow-item-name', b, 'Nothing extra')
@@ -294,6 +298,7 @@ export function renderSetsList(o: SetsOpts): void {
     for (const p of pieces) {
       const chip = el('button', `ow-set-piece${o.owned.has(p.id) ? ' owned' : ''}`, row)
       chip.type = 'button'
+      chip.title = `Inspect ${p.name}`
       o.art(chip, p)
       el('span', '', chip, p.name)
       chip.addEventListener('click', (e) => {
@@ -301,7 +306,9 @@ export function renderSetsList(o: SetsOpts): void {
         o.onPickPiece(p)
       })
     }
-    button(box, 'Try on', () => o.onTrySet(wearSet(o.equipped, set, o.items)))
+    button(box, 'Try on', () =>
+      o.onTrySet(wearSet(o.equipped, set, o.items)),
+    ).title = `Try on the full ${set.name} set`
   }
 }
 
@@ -337,6 +344,19 @@ function renderBuyButton(o: BuyButtonOpts): void {
   const verdict = canBuy({ level: me.level, purse: me.purse }, priced, owned)
   const b = button(detail, buyLabel(verdict, priced, me.purse), onBuy, true)
   b.disabled = verdict !== 'ok' || busy
+  if (busy) {
+    b.title = 'Purchase in progress…'
+  } else if (verdict === 'ok') {
+    b.title = `Buy ${item.name} for ${money(total)}`
+  } else if (verdict === 'level') {
+    b.title = `Requires level ${item.level}`
+  } else if (verdict === 'owned') {
+    b.title = 'Already owned'
+  } else if (verdict === 'not_for_sale') {
+    b.title = item.unlock ?? 'Not available for purchase'
+  } else {
+    b.title = `Need ${money(total - me.purse)} more`
+  }
   if (extra) {
     el(
       'p',
@@ -364,6 +384,22 @@ export interface DetailOpts {
   onApplyDye: (item: CatalogItem, want: DyeId, price: number) => void
 }
 
+function renderEquipButton(o: {
+  detail: HTMLElement
+  item: CatalogItem
+  equipped: boolean
+  signedIn: boolean
+  onEquip: () => void
+}): void {
+  const b = button(o.detail, o.equipped ? 'Equipped' : 'Equip', o.onEquip, true)
+  b.disabled = o.equipped || !o.signedIn
+  if (o.equipped) {
+    b.title = 'Currently equipped'
+  } else {
+    b.title = o.signedIn ? `Equip ${o.item.name}` : 'Sign in to equip'
+  }
+}
+
 export function renderDetailPanel(o: DetailOpts): void {
   o.detail.replaceChildren()
   const item = o.picked
@@ -386,6 +422,7 @@ export function renderDetailPanel(o: DetailOpts): void {
     line.append(`${set.name} set · Owned: ${have}/${set.items.length} · `)
     const see = el('button', 'ow-store-link', line, 'See the set')
     see.type = 'button'
+    see.title = `View the ${set.name} set`
     see.addEventListener('click', (e) => {
       e.stopPropagation()
       o.onSeeSet()
@@ -393,9 +430,13 @@ export function renderDetailPanel(o: DetailOpts): void {
   }
   const mine = o.owned.has(item.id)
   if (mine) {
-    const on = o.equipped[item.slot] === item.id
-    const b = button(o.detail, on ? 'Equipped' : 'Equip', () => o.onEquip(item), true)
-    b.disabled = on || !o.me
+    renderEquipButton({
+      detail: o.detail,
+      item,
+      equipped: o.equipped[item.slot] === item.id,
+      signedIn: Boolean(o.me),
+      onEquip: () => o.onEquip(item),
+    })
   } else {
     renderBuyButton({
       detail: o.detail,

@@ -1,4 +1,6 @@
 /** Browser microphone identifiers stay on this device, outside run saves and game controls. */
+import { getHostBridge } from '../../shared/host/bridge.ts'
+
 const KEY = 'ow.voice.input.v1'
 let selected: string | undefined
 let access = false
@@ -8,7 +10,7 @@ const permissions = new Set<() => void>()
 export function getMicrophoneInput(): string {
   if (selected === undefined) {
     try {
-      selected = localStorage.getItem(KEY) ?? ''
+      selected = getHostBridge().storage.getItem(KEY) ?? ''
     } catch {
       selected = ''
     }
@@ -22,10 +24,11 @@ export function setMicrophoneInput(id: string): void {
   }
   selected = id
   try {
+    const storage = getHostBridge().storage
     if (id) {
-      localStorage.setItem(KEY, id)
+      storage.setItem(KEY, id)
     } else {
-      localStorage.removeItem(KEY)
+      storage.removeItem(KEY)
     }
   } catch {
     // Private browsing can keep the choice for this visit only.

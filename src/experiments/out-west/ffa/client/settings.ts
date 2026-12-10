@@ -1,13 +1,14 @@
 /**
  * Frontier view and control settings, per device: the view mode (over the shoulder by default,
  * first person, or the original top-down camera), field of view, look sensitivity for mouse and
- * touch, invert-Y and the shoulder. Stored in localStorage (wrapped: private windows and blocked
- * storage just fall back to the defaults). `?view=top|first|third` overrides the mode for one
- * visit without saving it.
+ * touch, invert-Y and the shoulder. Stored per device via the host storage bridge (wrapped:
+ * private windows and blocked storage just fall back to the defaults). `?view=top|first|third`
+ * overrides the mode for one visit without saving it.
  *
  * Also the one-time onboarding flags ("seen how to play", the first-carry hint, and so on), so a
  * player sees each coach mark once per device.
  */
+import { getHostBridge } from '../../../shared/host/bridge.ts'
 
 export type ViewMode = 'third' | 'first' | 'top'
 
@@ -79,7 +80,7 @@ const clamp = (v: unknown, lo: number, hi: number, d: number): number =>
 
 function read(key: string): Record<string, unknown> {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = getHostBridge().storage.getItem(key)
     const parsed: unknown = raw ? JSON.parse(raw) : null
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
   } catch {
@@ -89,7 +90,7 @@ function read(key: string): Record<string, unknown> {
 
 function write(key: string, value: unknown): void {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
+    getHostBridge().storage.setItem(key, JSON.stringify(value))
   } catch {
     // Storage blocked or full: the setting lasts for this visit only.
   }

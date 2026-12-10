@@ -1,9 +1,11 @@
 import { Canvas } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
-import React, { useCallback, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, PCFShadowMap, WebGLRenderer } from 'three'
+import { getHostBridge } from '../shared/host/bridge.ts'
 import { isCoarsePointer } from '../shared/platform/device.ts'
 import {
+  attachWebGlContextLossReporter,
   CanvasErrorBoundary,
   canCreateWebGLContext,
   WebGlUnavailableFallback,
@@ -41,11 +43,20 @@ const CANVAS_CAMERA = {
 
 export function Game(props: GameProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const glCleanupRef = useRef<(() => void) | null>(null)
   const inputRef = useInput(containerRef, {
     enabled: true,
     externalInputRef: props.externalInputRef,
   })
   const [webGlAvailable, setWebGlAvailable] = useState(canCreateWebGLContext)
+
+  useEffect(
+    () => () => {
+      glCleanupRef.current?.()
+      glCleanupRef.current = null
+    },
+    [],
+  )
 
   const { panOffsetRef, zoomRef, dragMovedRef } = useCanvasGestures({
     containerRef,
@@ -72,6 +83,9 @@ export function Game(props: GameProps) {
         powerPreference: 'high-performance',
         preserveDrawingBuffer: false,
       })
+      glCleanupRef.current?.()
+      glCleanupRef.current = attachWebGlContextLossReporter(renderer.domElement, 'spirit-siege')
+      globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('spirit-siege'))
       renderer.toneMapping = ACESFilmicToneMapping
       renderer.toneMappingExposure = 1.0
       renderer.shadowMap.enabled = true
@@ -79,6 +93,12 @@ export function Game(props: GameProps) {
       return renderer
     } catch (err) {
       console.error(err)
+      getHostBridge().reportError({
+        gameId: 'spirit-siege',
+        source: 'startup',
+        message: err instanceof Error ? err.message : String(err),
+        fatal: true,
+      })
       setWebGlAvailable(false)
       return new Promise<never>(() => {
         /* Keep canvas suspended while the WebGL fallback renders. */
@@ -102,7 +122,7 @@ export function Game(props: GameProps) {
       style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
     >
       {webGlAvailable ? (
-        <CanvasErrorBoundary title="Spirit Siege" bgColor={bgColor}>
+        <CanvasErrorBoundary gameId="spirit-siege" title="Spirit Siege" bgColor={bgColor}>
           <Canvas
             shadows
             dpr={CANVAS_DPR}

@@ -78,6 +78,9 @@
   font-size: var(--ow-fs-lead);
 }
 .ow-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 7rem;
   min-height: var(--ow-tap);
   padding: 0 var(--ow-s3) var(--ow-lift-num);

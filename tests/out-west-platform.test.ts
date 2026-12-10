@@ -73,6 +73,9 @@ function createMemoryBridge(kind: GameHostBridge['kind'] = 'native'): {
       shareCalls.push(payload.url)
       return Promise.resolve()
     },
+    openExternal: noop,
+    reportError: noop,
+    notifyFirstFrame: noop,
     postEvent: noop,
     request: () => Promise.reject(new Error('not implemented in test mock')),
   }

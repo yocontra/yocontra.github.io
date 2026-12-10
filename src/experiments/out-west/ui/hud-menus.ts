@@ -126,15 +126,18 @@ export function renderPauseMenu(o: PauseMenuOpts): void {
   const btns = hudEl('div', 'ow-menu-btns', m)
   const resume = hudEl('button', 'ow-btn ow-btn-primary', btns, 'Resume')
   resume.type = 'button'
+  resume.title = 'Resume duel'
   resume.addEventListener('click', handlers.resume)
   const settingsBtn = hudEl('button', 'ow-btn', btns, 'Settings')
   settingsBtn.type = 'button'
+  settingsBtn.title = 'Open settings'
   settingsBtn.addEventListener('click', () => {
     remap.cancel()
     openSettings(root, () => handlers.change(s))
   })
   const restart = hudEl('button', 'ow-btn', btns, 'Restart')
   restart.type = 'button'
+  restart.title = 'Restart duel'
   restart.addEventListener('click', handlers.restart)
   if (handlers.saloon) {
     const saloon = hudEl('button', 'ow-btn', btns, 'Quit')
@@ -161,6 +164,7 @@ export function renderPauseMenu(o: PauseMenuOpts): void {
     hudEl('span', '', r, label)
     const b = hudEl('button', 'ow-key', r, s.keys[a].map(keyLabel).join(' / '))
     b.type = 'button'
+    b.title = `Click to remap ${label} key`
     b.addEventListener('click', () => {
       remap.cancel()
       captureKey({
@@ -222,14 +226,17 @@ function confirmLegendRun(
   const row = hudEl('div', 'ow-menu-btns ow-end-confirm-row', note)
   const yes = hudEl('button', 'ow-btn ow-btn-primary', row, 'Start Legend run')
   yes.type = 'button'
+  yes.title = 'Start a new Legend mode run'
   yes.addEventListener('click', onLegend)
   if (ranked) {
     const submitFirst = hudEl('button', 'ow-btn', row, 'Submit first')
     submitFirst.type = 'button'
+    submitFirst.title = 'Submit this run to the leaderboard first'
     submitFirst.addEventListener('click', onBoard)
   }
   const no = hudEl('button', 'ow-btn', row, 'Cancel')
   no.type = 'button'
+  no.title = 'Keep viewing this ledger'
   no.addEventListener('click', () => note.remove())
 }
 
@@ -275,18 +282,22 @@ export function renderEndScreen(
     stats.ranked ? 'Submit to leaderboard' : 'Leaderboard',
   )
   submit.type = 'button'
+  submit.title = stats.ranked ? 'Submit your run to the leaderboard' : 'View the leaderboard'
   submit.addEventListener('click', onBoard)
   const again = hudEl('button', stats.ranked ? 'ow-btn' : 'ow-btn ow-btn-primary', b, 'Play again')
   again.type = 'button'
+  again.title = 'Start a new Gauntlet run'
   again.addEventListener('click', onAgain)
   if (stats.legendUnlocked) {
     const leg = hudEl('button', 'ow-btn', b, 'Legend mode')
     leg.type = 'button'
+    leg.title = 'Start a Legend mode run at 2019 speeds'
     leg.addEventListener('click', () => confirmLegendRun(e, stats.ranked, onLegend, onBoard))
   }
   if (spec.onSaloon) {
     const saloon = hudEl('button', 'ow-btn', b, 'Back')
     saloon.type = 'button'
+    saloon.title = 'Return to the saloon'
     saloon.addEventListener('click', spec.onSaloon)
   }
   ;(stats.ranked ? submit : again).focus()

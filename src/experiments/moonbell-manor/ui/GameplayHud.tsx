@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { THEME } from '../config/theme.ts'
+import type { MoonbellOnboardingMeta } from '../platform/onboarding.ts'
 import type { ContextActionTone, HudTelemetry } from '../types.ts'
 import {
   GameHudHarmonyMeter,
@@ -11,6 +12,7 @@ import {
 import { GameBannerRibbon, GameplayAtmosphereFrame, VICTORIAN_KBD_CAP } from './chrome/Tokens.tsx'
 import { SurgeEventIcon } from './icons/GameplayIcons.tsx'
 import { MenuBarsIcon } from './icons/UiChromeIcons.tsx'
+import { OnboardingCoach } from './OnboardingCoach.tsx'
 import { InnTouchControls, type TouchState } from './TouchControls.tsx'
 
 const DISPLAY_FONT_STYLE = { fontFamily: THEME.displayFont }
@@ -42,10 +44,13 @@ export interface GameplayHudProps {
   readonly showTouchControls: boolean
   readonly touchRef: RefObject<TouchState>
   readonly launchBadge: string | null
+  readonly onboardingMeta: MoonbellOnboardingMeta | null
+  readonly onboardingDoneToast: boolean
+  readonly onSkipOnboarding: () => void
   readonly onToggleMenu: () => void
 }
 
-/** Active gameplay HUD bar, streak/event ribbons, desktop keycaps, and touch controls. */
+/** Active gameplay HUD bar, streak/event ribbons, onboarding coach, keycaps, and touch controls. */
 export function GameplayHud({
   level,
   moonCycle,
@@ -57,8 +62,13 @@ export function GameplayHud({
   showTouchControls,
   touchRef,
   launchBadge,
+  onboardingMeta,
+  onboardingDoneToast,
+  onSkipOnboarding,
   onToggleMenu,
 }: GameplayHudProps) {
+  const onboardingVisible = Boolean(onboardingMeta) || onboardingDoneToast
+
   return (
     <>
       <header
@@ -95,8 +105,9 @@ export function GameplayHud({
           type="button"
           onClick={onToggleMenu}
           aria-label="Open Game Menu"
+          title="Open pause menu and settings (Esc)"
           style={DISPLAY_FONT_STYLE}
-          className="mb-btn-secondary shrink-0 h-[32px] sm:h-[34px] px-2.5 sm:px-3.5 rounded-[8px] sm:rounded-[9px] active:translate-y-[1px] font-bold text-[11px] sm:text-[12px] tracking-[0.06em] uppercase border border-[#d4a24c]/65 hover:border-[#fae4a4] transition-all flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f6da92]"
+          className="mb-btn-secondary shrink-0 h-[32px] sm:h-[34px] px-2.5 sm:px-3.5 rounded-[8px] sm:rounded-[9px] active:translate-y-[1px] font-bold text-[11px] sm:text-[12px] tracking-[0.06em] uppercase border border-[#d4a24c]/65 hover:border-[#fae4a4] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f6da92]"
         >
           <MenuBarsIcon size={13} className="text-[#f6da92]" />
           <span className="max-[330px]:hidden mb-display-text">Menu</span>
@@ -107,7 +118,15 @@ export function GameplayHud({
         <GameplayAtmosphereFrame feverActive={hud.feverActive} witchingHour={hud.witchingHour} />
       )}
 
-      {!isOverlayPaused && (hud.streak >= 2 || hud.surgeEventName) && (
+      {!isOverlayPaused && (
+        <OnboardingCoach
+          onboardingMeta={onboardingMeta}
+          onboardingDoneToast={onboardingDoneToast}
+          onSkip={onSkipOnboarding}
+        />
+      )}
+
+      {!(isOverlayPaused || onboardingVisible) && (hud.streak >= 2 || hud.surgeEventName) && (
         <div
           className="absolute inset-x-2.5 flex flex-wrap items-center justify-center gap-1.5 pointer-events-none z-20"
           style={{
@@ -119,6 +138,7 @@ export function GameplayHud({
           )}
           {Boolean(hud.surgeEventName) && (
             <div
+              title={`Active Surge Event: ${hud.surgeEventName}`}
               className="h-[28px] sm:h-[30px] px-2.5 rounded-[8px] bg-gradient-to-b from-[#452811]/95 to-[#241308]/95 border border-[#e6b04c]/65 text-[10px] sm:text-[10.5px] font-bold tracking-[0.05em] text-[#f6da92] whitespace-nowrap flex items-center justify-center gap-1.5 shadow-[inset_0_1px_0_rgba(246,218,146,0.24),0_4px_12px_rgba(0,0,0,0.48)]"
               style={DISPLAY_FONT_STYLE}
             >
@@ -131,10 +151,11 @@ export function GameplayHud({
 
       {!isOverlayPaused && hud.toast && (
         <div
-          className="absolute inset-x-2.5 flex justify-center pointer-events-none z-20"
-          style={{
-            top: 'calc(max(6px, var(--game-safe-top, env(safe-area-inset-top, 0px))) + 84px)',
-          }}
+          className={`absolute inset-x-2.5 flex justify-center pointer-events-none z-20 ${
+            onboardingVisible
+              ? 'top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+186px)] min-[480px]:top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+146px)]'
+              : 'top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+84px)]'
+          }`}
         >
           <GameBannerRibbon text={hud.toast} tone={hud.toastTone} />
         </div>

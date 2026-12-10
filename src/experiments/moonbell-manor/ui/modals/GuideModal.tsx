@@ -90,6 +90,7 @@ export function InnkeeperGuideModal({
         <button
           type="button"
           onClick={onClose}
+          title="Close the Caretaker Guide"
           style={DISPLAY_FONT_STYLE}
           className={VICTORIAN_BTN_PRIMARY}
         >

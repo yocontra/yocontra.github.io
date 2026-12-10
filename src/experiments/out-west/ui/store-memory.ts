@@ -3,6 +3,7 @@
  * owned pieces you were trying on), and what its Buy button says. The memory is device-local and
  * best effort: private mode forgets.
  */
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import type { CatalogItem, ItemId, Loadout } from '../data/catalog.ts'
 import { money } from '../data/economy.ts'
 
@@ -10,7 +11,7 @@ export const TAB_KEY = 'out-west-store-tab'
 
 function recall(key: string): string | null {
   try {
-    return localStorage.getItem(key)
+    return getHostBridge().storage.getItem(key)
   } catch {
     return null
   }
@@ -24,7 +25,7 @@ export function recallOne<T extends string>(key: string, valid: readonly T[], fa
 
 export function remember(key: string, value: string): void {
   try {
-    localStorage.setItem(key, value)
+    getHostBridge().storage.setItem(key, value)
   } catch {
     // private mode: nothing to remember
   }

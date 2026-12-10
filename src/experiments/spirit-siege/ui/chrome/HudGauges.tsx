@@ -60,7 +60,10 @@ export function TowerStatGauge({
 }) {
   const pct = Math.max(8, Math.min(100, ratio * 100))
   return (
-    <div className="flex flex-col justify-center w-[68px] shrink-0 gap-[3px]">
+    <div
+      title={`${label}: ${valueText}`}
+      className="flex flex-col justify-center w-[68px] shrink-0 gap-[3px]"
+    >
       <div
         className="flex items-center justify-between text-[10px] font-bold leading-none"
         style={{ fontFamily: THEME.uiFont }}

@@ -132,11 +132,12 @@ export function FloatingStick({
     <div
       role="slider"
       aria-label="Movement stick"
+      title="Drag to move the Caretaker"
       aria-valuemin={-1}
       aria-valuemax={1}
       aria-valuenow={0}
       tabIndex={-1}
-      className={`absolute touch-none select-none pointer-events-auto ${className}`}
+      className={`absolute touch-none select-none pointer-events-auto cursor-grab active:cursor-grabbing ${className}`}
       style={{ WebkitTouchCallout: 'none', ...style }}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
@@ -211,11 +212,15 @@ export function FloatingStick({
 function HoldButton({
   touch,
   name,
+  title,
+  ariaLabel,
   className = '',
   children,
 }: {
   touch: RefObject<TouchState>
   name: string
+  title?: string
+  ariaLabel?: string
   className?: string
   children?: ReactNode
 }) {
@@ -237,7 +242,9 @@ function HoldButton({
   return (
     <button
       type="button"
-      className={`touch-none select-none pointer-events-auto opacity-95 ${className}`}
+      title={title}
+      aria-label={ariaLabel}
+      className={`touch-none select-none pointer-events-auto cursor-pointer disabled:cursor-not-allowed opacity-95 ${className}`}
       style={{ WebkitTouchCallout: 'none' }}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
@@ -261,11 +268,15 @@ function HoldButton({
 function TapButton({
   touch,
   name,
+  title,
+  ariaLabel,
   className = '',
   children,
 }: {
   touch: RefObject<TouchState>
   name: string
+  title?: string
+  ariaLabel?: string
   className?: string
   children?: ReactNode
 }) {
@@ -275,7 +286,9 @@ function TapButton({
   return (
     <button
       type="button"
-      className={`touch-none select-none pointer-events-auto opacity-95 ${className}`}
+      title={title}
+      aria-label={ariaLabel}
+      className={`touch-none select-none pointer-events-auto cursor-pointer disabled:cursor-not-allowed opacity-95 ${className}`}
       style={{ WebkitTouchCallout: 'none' }}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
@@ -327,7 +340,7 @@ function renderActionIcon(actionLabel: string): ReactNode {
   if (actionLabel === 'Bell') {
     return <SpectralBellIcon size={18} className="block shrink-0" />
   }
-  return <SparkleActIcon size={17} />
+  return <SparkleActIcon size={17} className="block shrink-0" />
 }
 
 export function InnTouchControls({
@@ -373,13 +386,15 @@ export function InnTouchControls({
           <TapButton
             touch={touchRef}
             name="dash"
+            ariaLabel="Dash"
+            title={dashReady ? 'Dash forward and cleanse Ectoplasm puddles' : 'Dash recharging'}
             className={`transition-transform duration-100 backdrop-blur-md min-w-[48px] min-h-[48px] w-[48px] h-[48px] min-[380px]:w-[54px] min-[380px]:h-[54px] sm:w-16 sm:h-16 [@media(max-height:360px)]:w-12 [@media(max-height:360px)]:h-12 rounded-full border-2 ring-1 ring-inset ring-[#f3d189]/25 ${
               dashReady
                 ? 'border-[#f08aa3]/80 bg-gradient-to-b from-[#541932] to-[#2e0d1e] text-[#fff2f5] shadow-[inset_0_1px_0_rgba(253,164,175,0.32),0_6px_18px_rgba(0,0,0,0.58)]'
                 : 'border-[#c89643]/35 bg-[#181229]/90 text-[#c2b8d6]'
             } shrink-0 flex flex-col items-center justify-center gap-1`}
           >
-            <DashWindIcon size={15} />
+            <DashWindIcon size={15} className="block shrink-0" />
             <span
               className="mb-display-text text-[8px] min-[380px]:text-[8.5px] font-bold uppercase tracking-[0.05em]"
               style={{ fontFamily: THEME.displayFont }}
@@ -390,6 +405,12 @@ export function InnTouchControls({
           <HoldButton
             touch={touchRef}
             name="ping"
+            ariaLabel="Ring Spectral Bell"
+            title={
+              bellReady
+                ? 'Ring Spectral Bell to soothe guests, clear puddles, and reveal keepsakes'
+                : 'Spectral Bell recharging'
+            }
             className={`transition-transform duration-100 backdrop-blur-md min-w-[48px] min-h-[48px] w-[48px] h-[48px] min-[380px]:w-[54px] min-[380px]:h-[54px] sm:w-16 sm:h-16 [@media(max-height:360px)]:w-12 [@media(max-height:360px)]:h-12 rounded-full border-2 ring-1 ring-inset ring-[#f3d189]/25 ${getBellButtonClass(keepsakeNeedsPing, bellReady)} shrink-0 flex flex-col items-center justify-center gap-1`}
           >
             <SpectralBellIcon size={15} className="block shrink-0" />
@@ -404,6 +425,8 @@ export function InnTouchControls({
         <TapButton
           touch={touchRef}
           name="act"
+          ariaLabel={actionLabel}
+          title={`Perform context action: ${actionLabel}`}
           className={`transition-colors duration-100 backdrop-blur-md min-w-[64px] min-h-[64px] w-[64px] h-[64px] min-[380px]:w-[72px] min-[380px]:h-[72px] sm:w-20 sm:h-20 [@media(max-height:360px)]:w-[60px] [@media(max-height:360px)]:h-[60px] rounded-full border-2 ring-1 ring-inset ring-[#fef3c7]/25 shrink-0 flex flex-col items-center justify-center gap-1 px-1 ${actStyle}`}
         >
           {renderActionIcon(actionLabel)}

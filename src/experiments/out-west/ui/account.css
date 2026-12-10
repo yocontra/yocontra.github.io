@@ -33,7 +33,7 @@
   place-items: center;
   width: var(--ow-tap);
   height: var(--ow-tap);
-  margin: -8px -8px 0 0;
+  margin: -8px -8px -8px 0;
   padding: 0;
   font-family: var(--ow-font-text);
   font-size: var(--ow-fs-h3);

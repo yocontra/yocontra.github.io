@@ -6,7 +6,10 @@ import {
   resetHostBridgeForTests,
   setHostBridge,
   setWebAuthTokenProvider,
+  subscribeBackPress,
+  subscribeHostSettings,
 } from '../src/experiments/shared/host/bridge.ts'
+import { EXPO_BOOTSTRAP_GLOBAL } from '../src/experiments/shared/host/protocol.ts'
 import { approach, shapeStick } from '../src/experiments/shared/input/touch.ts'
 import { setAudioSessionMode } from '../src/experiments/shared/platform/audioSession.ts'
 import { createGameSaveStore } from '../src/experiments/shared/platform/storage.ts'
@@ -63,6 +66,15 @@ function createMemoryHostBridge(kind: GameHostBridge['kind'] = 'native'): {
       signIn: () => Promise.resolve(),
     },
     share: () => Promise.resolve(),
+    openExternal: (url) => {
+      events.push({ type: 'navigation:openExternal', payload: { url } })
+    },
+    reportError: (payload) => {
+      events.push({ type: 'game:error', payload })
+    },
+    notifyFirstFrame: (gameId) => {
+      events.push({ type: 'game:firstFrame', payload: { gameId } })
+    },
     postEvent: (type, payload) => {
       events.push({ type, payload })
     },
@@ -75,6 +87,7 @@ afterEach(() => {
   resetHostBridgeForTests()
   setWebAuthTokenProvider(null)
   Reflect.deleteProperty(globalThis, 'ReactNativeWebView')
+  Reflect.deleteProperty(globalThis, EXPO_BOOTSTRAP_GLOBAL)
 })
 
 describe('shared host bridge', () => {
@@ -128,7 +141,9 @@ describe('shared host bridge', () => {
     const resolved = initHostBridge('moonbell-manor')
     expect(resolved).toBe(bridge)
     expect(resolved.kind).toBe('native')
-    expect(events).toEqual([{ type: 'game:ready', payload: { gameId: 'moonbell-manor' } }])
+    expect(events).toEqual([
+      { type: 'game:ready', payload: { gameId: 'moonbell-manor', orientation: 'any' } },
+    ])
   })
 
   it('uses web auth token provider and rejects RPC requests outside Expo WebView', async () => {
@@ -180,6 +195,89 @@ describe('shared host bridge', () => {
     expect(expoBridge.kind).toBe('expo-webview')
     expoBridge.storage.setItem('k', 'v')
     expect(expoBridge.storage.getItem('k')).toBe('v')
+  })
+
+  it('hydrates pre-boot storage, safeArea, and settings synchronously from Expo bootstrap', () => {
+    const posted: { type: string; payload?: unknown }[] = []
+    Reflect.set(globalThis, 'ReactNativeWebView', {
+      postMessage: (data: string) => {
+        posted.push(JSON.parse(data) as { type: string; payload?: unknown })
+      },
+    })
+    Reflect.set(globalThis, EXPO_BOOTSTRAP_GLOBAL, {
+      storage: { 'demo/save:v2': '{"level":9}' },
+      safeArea: { top: 47, bottom: 34, left: 0, right: 0 },
+      settings: { sfxMuted: true },
+    })
+
+    const bridge = initHostBridge('moonbell-manor', { orientation: 'landscape' })
+    expect(bridge.storage.getItem('demo/save:v2')).toBe('{"level":9}')
+    expect(bridge.viewport.getSafeAreaInsets()).toEqual({ top: 47, bottom: 34, left: 0, right: 0 })
+
+    let seenMuted = false
+    const unsubSettings = subscribeHostSettings((next) => {
+      if (typeof next.sfxMuted === 'boolean') {
+        seenMuted = next.sfxMuted
+      }
+    })
+    expect(seenMuted).toBe(true)
+    unsubSettings()
+
+    bridge.notifyFirstFrame('moonbell-manor')
+    bridge.notifyFirstFrame('moonbell-manor')
+    bridge.openExternal('https://contra.io/credits')
+    bridge.reportError({
+      gameId: 'moonbell-manor',
+      source: 'webgl-context-lost',
+      message: 'lost',
+      fatal: false,
+    })
+
+    expect(posted.map((m) => m.type)).toEqual([
+      'game:ready',
+      'game:firstFrame',
+      'navigation:openExternal',
+      'game:error',
+    ])
+    expect(posted[0]?.payload).toEqual({ gameId: 'moonbell-manor', orientation: 'landscape' })
+  })
+
+  it('routes back:pressed LIFO and emits navigation:exit when unhandled', () => {
+    const posted: { type: string; payload?: unknown }[] = []
+    Reflect.set(globalThis, 'ReactNativeWebView', {
+      postMessage: (data: string) => {
+        posted.push(JSON.parse(data) as { type: string; payload?: unknown })
+      },
+    })
+    initHostBridge('spirit-siege', { orientation: 'landscape' })
+
+    let modalOpen = true
+    const offBase = subscribeBackPress(() => false)
+    const offModal = subscribeBackPress(() => {
+      if (!modalOpen) {
+        return false
+      }
+      modalOpen = false
+      return true
+    })
+
+    globalThis.dispatchEvent(
+      new MessageEvent('message', {
+        data: JSON.stringify({ source: 'contra-expo-host', v: 1, type: 'back:pressed' }),
+      }),
+    )
+    expect(modalOpen).toBe(false)
+    expect(posted.some((m) => m.type === 'navigation:exit')).toBe(false)
+
+    globalThis.dispatchEvent(
+      new MessageEvent('message', {
+        data: JSON.stringify({ source: 'contra-expo-host', v: 1, type: 'back:pressed' }),
+      }),
+    )
+    expect(posted.some((m) => m.type === 'navigation:exit')).toBe(true)
+
+    offModal()
+    offBase()
   })
 })
 
@@ -234,6 +332,42 @@ describe('createGameSaveStore', () => {
 
     const reset = saveStore.reset()
     expect(reset).toEqual({ version: 2, level: 1, score: 0 })
+    unsub()
+  })
+
+  it('pushes updated save state to subscribers on async storage:hydrate', () => {
+    Reflect.set(globalThis, 'ReactNativeWebView', { postMessage: noop })
+    initHostBridge('moonbell-manor')
+
+    const saveStore = createGameSaveStore<DemoSave>({
+      key: 'demo/hydrate:v2',
+      version: 2,
+      createDefault: () => ({ version: 2, level: 1, score: 0 }),
+      validate: (raw) => {
+        const rec = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+        const level = typeof rec.level === 'number' && Number.isFinite(rec.level) ? rec.level : 1
+        const score = typeof rec.score === 'number' && Number.isFinite(rec.score) ? rec.score : 0
+        return { version: 2, level, score }
+      },
+    })
+
+    const snapshots: DemoSave[] = []
+    const unsub = saveStore.subscribe((next) => {
+      snapshots.push(next)
+    })
+
+    globalThis.dispatchEvent(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          source: 'contra-expo-host',
+          v: 1,
+          type: 'storage:hydrate',
+          payload: { 'demo/hydrate:v2': JSON.stringify({ level: 5, score: 1200 }) },
+        }),
+      }),
+    )
+
+    expect(snapshots).toEqual([{ version: 2, level: 5, score: 1200 }])
     unsub()
   })
 })

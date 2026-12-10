@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { getHostBridge } from '../host/bridge.ts'
 
 /** Detects whether a WebGL / WebGL2 context can be created in the current browser or WebView. */
 export function canCreateWebGLContext(): boolean {
@@ -10,6 +11,30 @@ export function canCreateWebGLContext(): boolean {
     return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'))
   } catch {
     return false
+  }
+}
+
+/** Forwards WebGL context loss and restoration events to the active host bridge. */
+export function attachWebGlContextLossReporter(
+  canvas: HTMLCanvasElement,
+  gameId: string,
+): () => void {
+  const onLost = (): void => {
+    getHostBridge().reportError({
+      gameId,
+      source: 'webgl-context-lost',
+      message: 'WebGL context lost',
+      fatal: false,
+    })
+  }
+  const onRestored = (): void => {
+    getHostBridge().postEvent('game:webglRestored', { gameId })
+  }
+  canvas.addEventListener('webglcontextlost', onLost)
+  canvas.addEventListener('webglcontextrestored', onRestored)
+  return () => {
+    canvas.removeEventListener('webglcontextlost', onLost)
+    canvas.removeEventListener('webglcontextrestored', onRestored)
   }
 }
 
@@ -55,6 +80,7 @@ export function WebGlUnavailableFallback({
 
 interface BoundaryProps {
   title: string
+  gameId?: string
   bgColor?: string
   accentColor?: string
   children: ReactNode
@@ -66,23 +92,29 @@ interface BoundaryState {
 
 /** Error boundary catching WebGL context creation failures inside R3F `<Canvas>`. */
 export class CanvasErrorBoundary extends Component<BoundaryProps, BoundaryState> {
-  state: BoundaryState = { failed: false }
+  override state: BoundaryState = { failed: false }
 
   static getDerivedStateFromError(): BoundaryState {
     return { failed: true }
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo): void {
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.warn(`[${this.props.title}] 3D canvas error:`, error.message, info.componentStack)
+    getHostBridge().reportError({
+      ...(this.props.gameId ? { gameId: this.props.gameId } : {}),
+      source: 'canvas-boundary',
+      message: error.message,
+      fatal: true,
+    })
   }
 
-  render(): ReactNode {
+  override render(): ReactNode {
     if (this.state.failed) {
       return (
         <WebGlUnavailableFallback
           title={this.props.title}
-          bgColor={this.props.bgColor}
-          accentColor={this.props.accentColor}
+          {...(this.props.bgColor === undefined ? {} : { bgColor: this.props.bgColor })}
+          {...(this.props.accentColor === undefined ? {} : { accentColor: this.props.accentColor })}
         />
       )
     }

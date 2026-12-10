@@ -27,6 +27,7 @@ export interface MoonbellMetaSave {
   readonly career: CareerStats
   readonly dailyDateKey: string
   readonly dailyContracts: DailyContract[]
+  readonly onboardingComplete: boolean
 }
 
 export interface MoonbellSaveData {
@@ -204,6 +205,7 @@ function createInitialMoonbellSave(date = new Date()): MoonbellSaveData {
       career: { ...DEFAULT_CAREER },
       dailyDateKey: profile.dateKey,
       dailyContracts: profile.contracts.map((c) => ({ ...c })),
+      onboardingComplete: false,
     },
     settings: { ...DEFAULT_SETTINGS },
   }
@@ -229,6 +231,9 @@ function validateMoonbellSave(raw: unknown): MoonbellSaveData {
     profile.contracts,
   )
 
+  const career = validateCareer(metaRec?.career)
+  const onboardingComplete = readBool(metaRec?.onboardingComplete, career.totalServed >= 3)
+
   return {
     version: SAVE_VERSION,
     run: validateRun(root.run),
@@ -238,9 +243,10 @@ function validateMoonbellSave(raw: unknown): MoonbellSaveData {
       activeRelic,
       upgrades: validateUpgrades(metaRec?.upgrades),
       bonds: validateBonds(metaRec?.bonds),
-      career: validateCareer(metaRec?.career),
+      career,
       dailyDateKey,
       dailyContracts,
+      onboardingComplete,
     },
     settings: validateSettings(root.settings),
   }

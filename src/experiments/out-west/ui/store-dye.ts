@@ -88,4 +88,15 @@ export function dyePanel(parent: HTMLElement, o: DyePanel): void {
   }
   const go = button(box, label(o, name, price), () => o.onDye(o.want, price))
   go.disabled = o.purse === null || o.want === o.current || o.busy || o.purse < price
+  if (o.purse === null) {
+    go.title = 'Sign in to dye items'
+  } else if (o.busy) {
+    go.title = 'Applying dye…'
+  } else if (o.want === o.current) {
+    go.title = o.current === 'natural' ? 'Choose a different colour first' : `Already dyed ${name}`
+  } else if (o.purse < price) {
+    go.title = `Need ${money(price - o.purse)} more to dye`
+  } else {
+    go.title = o.want === 'natural' ? 'Remove dye for free' : `Dye ${o.item.name} ${name}`
+  }
 }

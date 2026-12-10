@@ -69,7 +69,7 @@ function StartHeaderBar({
 >) {
   return (
     <div
-      className="pointer-events-auto w-full max-w-5xl mx-auto flex flex-wrap items-start justify-between gap-2"
+      className="pointer-events-auto w-full max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2"
       style={{
         paddingTop: 'max(12px, var(--game-safe-top, env(safe-area-inset-top, 0px)))',
         paddingLeft: 'max(12px, var(--game-safe-left, env(safe-area-inset-left, 0px)))',
@@ -205,7 +205,7 @@ function StartMapCard({
           haptics.tap()
           onOpenSubModal('maps')
         }}
-        className="ss-tower-card shrink-0 w-[110px] sm:w-[132px] rounded-[9px] overflow-hidden border-2 border-[#c9a24b]/65 hover:border-[#f5e4b3] transition-all"
+        className="ss-tower-card cursor-pointer shrink-0 w-[110px] sm:w-[132px] rounded-[9px] overflow-hidden border-2 border-[#c9a24b]/65 hover:border-[#f5e4b3] transition-all"
         style={{
           boxShadow: '0 3px 0 #07050a, 0 8px 18px rgba(0,0,0,0.68)',
         }}
@@ -369,7 +369,7 @@ export function StartOverlay(props: StartOverlayProps) {
                       haptics.tap()
                       props.onSetDifficulty(did)
                     }}
-                    className={`h-[32px] px-1.5 rounded-[6px] border-2 inline-flex items-center justify-center text-[11px] font-bold tracking-[0.03em] uppercase leading-none transition-colors ${
+                    className={`cursor-pointer h-[32px] px-1.5 rounded-[6px] border-2 inline-flex items-center justify-center text-[11px] font-bold tracking-[0.03em] uppercase leading-none transition-colors ${
                       active ? '' : 'text-[#d9cba8] hover:text-[#ffffff] border-transparent'
                     }`}
                     style={{
@@ -390,7 +390,7 @@ export function StartOverlay(props: StartOverlayProps) {
               })}
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex items-stretch gap-1.5 sm:gap-2">
               <GameButton
                 variant="gold"
                 size="lg"
@@ -398,7 +398,7 @@ export function StartOverlay(props: StartOverlayProps) {
                 title={`Start ${STORY_CAMPAIGN_ROUNDS}-Round Campaign on #${selectedStartMap.level} ${selectedStartMap.name}`}
                 onClick={props.onStartCampaign}
                 data-testid="start-button"
-                className="flex-1 h-[54px] px-3 sm:px-5"
+                className="flex-1 h-[54px] [@media(max-height:450px)]:h-[46px] px-3 sm:px-5"
               >
                 <Play size={21} />
                 <span className="text-sm sm:text-base">PLAY</span>
@@ -409,7 +409,7 @@ export function StartOverlay(props: StartOverlayProps) {
                 rivets={false}
                 style={{ fontFamily: THEME.uiFont }}
                 onClick={props.onStartEndless}
-                className="h-[54px] w-[72px] px-1.5"
+                className="h-[54px] [@media(max-height:450px)]:h-[46px] w-[72px] px-1.5"
                 title={`Endless Freeplay on #${selectedStartMap.level} ${selectedStartMap.name} — survive infinite escalating waves`}
               >
                 <div className="flex flex-col items-center justify-center gap-1 leading-none">
@@ -429,7 +429,7 @@ export function StartOverlay(props: StartOverlayProps) {
                 badge={dailyCompletedToday ? <CheckSealIcon size={12} /> : undefined}
                 accentBorder="rgba(251,191,36,0.75)"
                 onClick={props.onStartDaily}
-                className="h-[54px] w-[72px] px-1.5"
+                className="h-[54px] [@media(max-height:450px)]:h-[46px] w-[72px] px-1.5"
                 title={`Today's Daily Challenge: ${DAILY_TWISTS[dailyTwist].name} — bonus Star Gems & Streak progress`}
               >
                 <div className="flex flex-col items-center justify-center gap-1 leading-none">

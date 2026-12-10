@@ -16,8 +16,8 @@ export function frontierSheet(parent: HTMLElement, signedIn: boolean, live: () =
     'Free-for-all in Perdition. Shoot riders, collect their money, and bank it before you die.',
   )
   const row = el('div', 'ow-hub-row', s.body)
-  const practice = () =>
-    button(
+  const practice = () => {
+    const b = button(
       row,
       'Practice town',
       () => {
@@ -26,10 +26,13 @@ export function frontierSheet(parent: HTMLElement, signedIn: boolean, live: () =
       },
       !signedIn,
     )
+    b.title = 'Play free-for-all against bots (no account or purse needed)'
+    return b
+  }
   if (!signedIn) {
     practice()
   }
-  button(
+  const liveBtn = button(
     row,
     signedIn ? 'Live town' : 'Sign in for live town',
     () => {
@@ -38,6 +41,9 @@ export function frontierSheet(parent: HTMLElement, signedIn: boolean, live: () =
     },
     signedIn,
   )
+  liveBtn.title = signedIn
+    ? 'Enter the live Frontier town with your online purse'
+    : 'Sign in to play in the live Frontier town'
   if (signedIn) {
     practice()
   }

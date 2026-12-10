@@ -28,6 +28,7 @@ export class StorePreview {
     this.turn = el('button', 'ow-store-turntable', this.root)
     this.turn.type = 'button'
     this.turn.setAttribute('aria-label', 'Rotate preview: drag, or use left and right arrow keys')
+    this.turn.title = 'Drag left or right to rotate preview'
     this.content = el('div', 'ow-store-preview-content', this.root)
     const hint = el('span', 'ow-store-preview-hint', this.turn, 'Drag to turn')
     hint.setAttribute('aria-hidden', 'true')
@@ -133,7 +134,7 @@ export class StorePreview {
       const sample = el('div', 'ow-store-sound', this.content)
       el('h2', 'ow-hub-h', sample, item.name)
       el('p', 'ow-hub-note', sample, 'Your Bounty Hunt gunshot')
-      button(sample, 'Replay', () => this.replay(item.id))
+      button(sample, 'Replay', () => this.replay(item.id)).title = `Replay ${item.name} draw sound`
       if (playSound) {
         this.replay(item.id)
       }

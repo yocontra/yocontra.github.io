@@ -6,6 +6,10 @@ import {
   MAX_UPGRADE_LEVEL,
   TOTAL_SHIFTS,
 } from '../src/experiments/moonbell-manor/config/rules.ts'
+import {
+  buildMoonbellOnboardingMeta,
+  resolveMoonbellOnboardingStep,
+} from '../src/experiments/moonbell-manor/platform/onboarding.ts'
 import { moonbellSaveStore } from '../src/experiments/moonbell-manor/platform/save.ts'
 import {
   computeFeverState,
@@ -59,6 +63,9 @@ function createMemoryHostBridge(): { bridge: GameHostBridge; store: Map<string, 
       signIn: () => Promise.resolve(),
     },
     share: () => Promise.resolve(),
+    openExternal: noop,
+    reportError: noop,
+    notifyFirstFrame: noop,
     postEvent: noop,
     request: () => Promise.reject(new Error('not implemented in test mock')),
   }
@@ -298,5 +305,127 @@ describe('moonbell-manor shift state and save store', () => {
     expect(saved.meta.moonShards).toBe(0)
     expect(saved.meta.upgrades.copperKettle).toBe(MAX_UPGRADE_LEVEL)
     expect(saved.meta.bonds.gentleman).toBe(MAX_BOND_LEVEL)
+  })
+
+  it('defaults, migrates, and persists onboardingComplete based on career.totalServed', () => {
+    const { bridge, store } = createMemoryHostBridge()
+    setHostBridge(bridge)
+
+    const fresh = moonbellSaveStore.load()
+    expect(fresh.meta.onboardingComplete).toBe(false)
+
+    const savedTrue = moonbellSaveStore.update((prev) => ({
+      ...prev,
+      meta: { ...prev.meta, onboardingComplete: true },
+    }))
+    expect(savedTrue.meta.onboardingComplete).toBe(true)
+    expect(moonbellSaveStore.load().meta.onboardingComplete).toBe(true)
+
+    store.set(
+      'contra.io/games/moonbell-manor/save:v2',
+      JSON.stringify({
+        version: 2,
+        run: { level: 2, score: 150 },
+        meta: { career: { totalServed: 2 } },
+      }),
+    )
+    expect(moonbellSaveStore.load().meta.onboardingComplete).toBe(false)
+
+    store.set(
+      'contra.io/games/moonbell-manor/save:v2',
+      JSON.stringify({
+        version: 2,
+        run: { level: 2, score: 350 },
+        meta: { career: { totalServed: 3 } },
+      }),
+    )
+    expect(moonbellSaveStore.load().meta.onboardingComplete).toBe(true)
+  })
+})
+
+describe('moonbell-manor onboarding progression', () => {
+  it('advances step-by-step and greedily across satisfied milestones', () => {
+    const baseHud = createInitialHud(1)
+
+    expect(resolveMoonbellOnboardingStep('move_brew', baseHud)).toBe('move_brew')
+    expect(
+      resolveMoonbellOnboardingStep('move_brew', {
+        ...baseHud,
+        tray: [{ kind: 'tea', tea: 'amber' }],
+      }),
+    ).toBe('serve_guest')
+    expect(
+      resolveMoonbellOnboardingStep('serve_guest', {
+        ...baseHud,
+        served: 1,
+      }),
+    ).toBe('dash_move')
+    expect(
+      resolveMoonbellOnboardingStep('dash_move', {
+        ...baseHud,
+        served: 1,
+        dashReady: false,
+      }),
+    ).toBe('ring_bell')
+    expect(
+      resolveMoonbellOnboardingStep('ring_bell', {
+        ...baseHud,
+        served: 1,
+        bellReady: false,
+      }),
+    ).toBe('serve_streak')
+    expect(
+      resolveMoonbellOnboardingStep('ring_bell', {
+        ...baseHud,
+        served: 1,
+        keepsakeRevealed: true,
+      }),
+    ).toBe('serve_streak')
+    expect(
+      resolveMoonbellOnboardingStep('serve_streak', {
+        ...baseHud,
+        served: 2,
+      }),
+    ).toBe('complete')
+    expect(
+      resolveMoonbellOnboardingStep('serve_streak', {
+        ...baseHud,
+        streak: 2,
+      }),
+    ).toBe('complete')
+
+    // Greedy jump from step 1 when multiple milestones are already met
+    expect(
+      resolveMoonbellOnboardingStep('move_brew', {
+        ...baseHud,
+        served: 2,
+      }),
+    ).toBe('ring_bell')
+    expect(
+      resolveMoonbellOnboardingStep('move_brew', {
+        ...baseHud,
+        served: 2,
+        bellReady: false,
+      }),
+    ).toBe('complete')
+    expect(resolveMoonbellOnboardingStep('complete', baseHud)).toBe('complete')
+  })
+
+  it('builds touch- and desktop-tailored onboarding copy and returns null on complete', () => {
+    const desktopMove = buildMoonbellOnboardingMeta('move_brew', false)
+    const touchMove = buildMoonbellOnboardingMeta('move_brew', true)
+    expect(desktopMove?.index).toBe(1)
+    expect(desktopMove?.body).toContain('WASD')
+    expect(touchMove?.index).toBe(1)
+    expect(touchMove?.body).toContain('compass stick')
+
+    const desktopBell = buildMoonbellOnboardingMeta('ring_bell', false)
+    const touchBell = buildMoonbellOnboardingMeta('ring_bell', true)
+    expect(desktopBell?.index).toBe(4)
+    expect(desktopBell?.body).toContain('Press F')
+    expect(touchBell?.body).toContain('Tap Bell')
+
+    expect(buildMoonbellOnboardingMeta('complete', false)).toBeNull()
+    expect(buildMoonbellOnboardingMeta('complete', true)).toBeNull()
   })
 })

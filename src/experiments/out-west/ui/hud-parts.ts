@@ -58,6 +58,7 @@ export function renderConfirm(m: HTMLElement, spec: ConfirmSpec): void {
   const button = (cls: string, c: Choice): HTMLButtonElement => {
     const b = el('button', cls, btns, c.label)
     b.type = 'button'
+    b.title = c.label
     b.addEventListener('click', c.run)
     return b
   }

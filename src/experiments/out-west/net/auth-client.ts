@@ -2,6 +2,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import {
   type AccountInfo,
   type AuthSession,
@@ -64,7 +65,7 @@ export function isAccountInfo(v: unknown): v is AccountInfo {
 
 export function readHint(): Player | null {
   try {
-    const raw = localStorage.getItem(HINT_KEY)
+    const raw = getHostBridge().storage.getItem(HINT_KEY)
     const v: unknown = raw ? JSON.parse(raw) : null
     return isRecord(v) && typeof v.accountId === 'string' && typeof v.name === 'string'
       ? { accountId: v.accountId, name: v.name }
@@ -76,10 +77,11 @@ export function readHint(): Player | null {
 
 export function writeHint(p: Player | null): void {
   try {
+    const storage = getHostBridge().storage
     if (p) {
-      localStorage.setItem(HINT_KEY, JSON.stringify(p))
+      storage.setItem(HINT_KEY, JSON.stringify(p))
     } else {
-      localStorage.removeItem(HINT_KEY)
+      storage.removeItem(HINT_KEY)
     }
   } catch {
     // private mode: we'll just try a refresh on every boot

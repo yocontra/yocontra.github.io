@@ -247,6 +247,7 @@ export class VoiceControls {
     }
     this.button.setAttribute('aria-label', label)
     this.button.disabled = this.flags.blocked || this.flags.silenced
+    this.button.title = this.titleFor(label)
     this.status.textContent = this.flags.message || 'Connect your microphone to nearby players.'
     this.status.className =
       this.flags.state === 'listening' ? 'ow-voice-status' : 'ow-voice-status bad'
@@ -287,9 +288,21 @@ export class VoiceControls {
     }
     this.button.textContent = label
     const micLabel = this.flags.muted ? 'Unmute microphone' : 'Mute microphone'
+    const activeLabel = ptt ? 'Hold to talk (or press T)' : micLabel
     this.button.setAttribute('aria-label', ptt ? 'Hold to talk' : micLabel)
+    this.button.title = this.titleFor(activeLabel)
     this.status.textContent = this.statusText(ptt)
     this.status.className = 'ow-voice-status'
+  }
+
+  private titleFor(active: string): string {
+    if (this.flags.blocked) {
+      return 'Voice controls unavailable while a menu is open'
+    }
+    if (this.flags.silenced) {
+      return 'Microphone muted during the draw'
+    }
+    return active
   }
 
   private statusText(ptt: boolean): string {

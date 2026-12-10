@@ -96,6 +96,7 @@
 .ow-store-tab {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-height: var(--ow-tap);
   padding: 0 12px var(--ow-lift-sc);
@@ -379,6 +380,9 @@
   gap: 0 4px;
 }
 .ow-store-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 0 4px;
   font: inherit;
@@ -474,4 +478,10 @@
 .ow-store-detail .ow-btn:disabled {
   opacity: 0.45;
   filter: grayscale(0.6);
+  cursor: not-allowed;
+}
+.ow-item:disabled,
+.ow-set-piece:disabled,
+.ow-store-link:disabled {
+  cursor: not-allowed;
 }

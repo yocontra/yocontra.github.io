@@ -2,10 +2,12 @@ import { Environment, Lightformer } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { Physics } from '@react-three/rapier'
-import React, { useCallback, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, Color, PCFShadowMap, WebGLRenderer } from 'three'
+import { getHostBridge } from '../shared/host/bridge.ts'
 import { isCoarsePointer } from '../shared/platform/device.ts'
 import {
+  attachWebGlContextLossReporter,
   CanvasErrorBoundary,
   canCreateWebGLContext,
   WebGlUnavailableFallback,
@@ -45,9 +47,18 @@ export const Game = React.memo(function GameInner({
   onLaunchCountdown,
 }: GameProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const glCleanupRef = useRef<(() => void) | null>(null)
   const inputRef = useInput(containerRef, { enabled: true, externalInputRef })
   const [webGlAvailable, setWebGlAvailable] = useState(canCreateWebGLContext)
   const [postEnabled, setPostEnabled] = useState(false)
+
+  useEffect(
+    () => () => {
+      glCleanupRef.current?.()
+      glCleanupRef.current = null
+    },
+    [],
+  )
   const isMobileDevice = useMemo(() => isCoarsePointer(), [])
   const dprRange = useMemo<[number, number]>(
     () => (isMobileDevice ? [1, 1.75] : [1, 2]),
@@ -80,7 +91,10 @@ export const Game = React.memo(function GameInner({
         powerPreference: 'high-performance',
         preserveDrawingBuffer: false,
       })
+      glCleanupRef.current?.()
+      glCleanupRef.current = attachWebGlContextLossReporter(renderer.domElement, 'moonbell-manor')
       globalThis.requestAnimationFrame(() => setPostEnabled(true))
+      globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('moonbell-manor'))
       renderer.toneMapping = ACESFilmicToneMapping
       renderer.toneMappingExposure = 0.88
       renderer.shadowMap.enabled = true
@@ -88,6 +102,12 @@ export const Game = React.memo(function GameInner({
       return renderer
     } catch (err) {
       console.error(err)
+      getHostBridge().reportError({
+        gameId: 'moonbell-manor',
+        source: 'startup',
+        message: err instanceof Error ? err.message : String(err),
+        fatal: true,
+      })
       setWebGlAvailable(false)
       // R3F accepts an async gl factory at runtime. A never-settling renderer
       // keeps the failed canvas inert while the WebGL fallback UI renders.
@@ -101,6 +121,7 @@ export const Game = React.memo(function GameInner({
     <div ref={containerRef} className="w-full h-full canvas-wrapper">
       {webGlAvailable ? (
         <CanvasErrorBoundary
+          gameId="moonbell-manor"
           title="Moonbell Manor"
           bgColor={activeLayout.skyTint}
           accentColor="#d4af37"

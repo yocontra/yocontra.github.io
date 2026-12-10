@@ -68,7 +68,9 @@ function offerUnposted(row: HTMLElement, play: () => void): void {
   if (row.querySelector('.ow-daily-unposted')) {
     return
   }
-  button(row, 'Play without posting', play).classList.add('ow-daily-unposted')
+  const unposted = button(row, 'Play without posting', play)
+  unposted.classList.add('ow-daily-unposted')
+  unposted.title = 'Play today’s outlaw without posting to the leaderboard'
 }
 
 /** "$50 + 75 XP" */
@@ -125,6 +127,7 @@ export class DailyTile {
     this.deps = deps
     const b = el('button', 'ow-tile ow-tile-daily', parent)
     b.type = 'button'
+    b.title = 'Open Daily Outlaw challenge'
     b.append(icon('badge'))
     this.kicker = el('span', 'ow-tile-kicker', b, 'Daily Outlaw')
     el('span', 'ow-tile-title', b, dailySpec(dayKey()).title)
@@ -175,7 +178,7 @@ export class DailyTile {
       if (today.status !== 404) {
         // retry in place: the same sheet asks again
         const row = el('div', 'ow-hub-row', s.body)
-        button(
+        const retryBtn = button(
           row,
           'Try again',
           () => {
@@ -183,7 +186,9 @@ export class DailyTile {
             this.open().catch(() => undefined)
           },
           true,
-        ).focus()
+        )
+        retryBtn.title = 'Retry loading Daily Outlaw'
+        retryBtn.focus()
       }
       return
     }
@@ -222,8 +227,15 @@ export class DailyTile {
     )
     board(s.body, b.ok ? b.value : null)
     const row = el('div', 'ow-hub-row', s.body)
+    const rideReadyTitle = (): string => {
+      if (left === 0) {
+        return 'No Daily Outlaw tries remaining today'
+      }
+      return this.deps.ready() ? 'Start today’s Daily Outlaw duel' : 'Game is still loading'
+    }
     const go = (unposted: boolean): void => {
       ride.disabled = true
+      ride.title = 'Starting Daily Outlaw duel…'
       this.ride(status, null, unposted)
         .then((r) => {
           if (r === 'ok') {
@@ -231,17 +243,21 @@ export class DailyTile {
             return
           }
           ride.disabled = false
+          ride.title = rideReadyTitle()
           if (r === 'unverified') {
             ride.textContent = 'Try again'
+            ride.title = 'Retry verifying and starting the duel'
             offerUnposted(row, () => go(true))
           }
         })
         .catch(() => {
           ride.disabled = false
+          ride.title = rideReadyTitle()
         })
     }
     const ride = button(row, left > 0 ? 'Duel' : 'No tries left', () => go(false), true)
     ride.disabled = left === 0 || !this.deps.ready()
+    ride.title = rideReadyTitle()
   }
 
   /**
@@ -341,12 +357,14 @@ export class DailyTile {
       true,
     )
     again.disabled = true
+    again.title = 'Checking remaining tries…'
     again.focus()
     const [today, b] = await Promise.all([this.reload(), fetchDailyBoard()])
     const left = today ? Math.max(0, today.maxTries - today.tries) : 0
     if (left > 0) {
       again.textContent = `Try again (${left} left)`
       again.disabled = !this.deps.ready()
+      again.title = again.disabled ? 'Game is still loading' : 'Duel today’s outlaw again'
     } else {
       again.remove()
     }
@@ -368,6 +386,7 @@ export class DailyTile {
   ): void {
     const hold = (on: boolean): void => {
       o.again.disabled = on
+      o.again.title = on ? 'Starting next try…' : 'Duel today’s outlaw again'
     }
     hold(true)
     // the early token is spent (or refused) on the first press; a retry asks for a fresh one

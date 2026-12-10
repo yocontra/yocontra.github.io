@@ -61,6 +61,7 @@ export function reportSheet(root: HTMLElement, name: string, o: ProfileOpts = {}
     b.dataset.reason = r
     b.setAttribute('role', 'radio')
     b.setAttribute('aria-checked', 'false')
+    b.title = `Select reason: ${REPORT_LABELS[r]}`
     el('b', '', b, REPORT_LABELS[r])
     choices.push(b)
   }
@@ -78,6 +79,7 @@ export function reportSheet(root: HTMLElement, name: string, o: ProfileOpts = {}
       c.setAttribute('aria-checked', String(c === b))
     }
     send.disabled = false
+    send.title = 'Submit report'
   })
   const label = el('label', 'ow-toggle', sheet.body)
   const alsoBlock = el('input', '', label)
@@ -87,7 +89,7 @@ export function reportSheet(root: HTMLElement, name: string, o: ProfileOpts = {}
   el('span', 'ow-toggle-hint', label, 'You’ll never be matched with them or see them again.')
   const say = statusLine(sheet.body)
   const row = el('div', 'ow-hub-row', sheet.body)
-  button(row, 'Cancel', () => sheet.close())
+  button(row, 'Cancel', () => sheet.close()).title = 'Cancel report'
   const send = button(
     row,
     'Send report',
@@ -96,6 +98,7 @@ export function reportSheet(root: HTMLElement, name: string, o: ProfileOpts = {}
         return
       }
       send.disabled = true
+      send.title = 'Sending report…'
       say('Sending…')
       report({
         name,
@@ -106,6 +109,7 @@ export function reportSheet(root: HTMLElement, name: string, o: ProfileOpts = {}
         .then((r) => {
           if (!r.ok) {
             send.disabled = false
+            send.title = 'Submit report'
             say(r.error, 'error')
             return
           }
@@ -121,6 +125,7 @@ export function reportSheet(root: HTMLElement, name: string, o: ProfileOpts = {}
     true,
   )
   send.disabled = true
+  send.title = 'Select a reason above before sending'
 }
 
 function actions(root: HTMLElement, body: HTMLElement, p: PlayerPoster, o: ProfileOpts): void {
@@ -137,23 +142,29 @@ function actions(root: HTMLElement, body: HTMLElement, p: PlayerPoster, o: Profi
   let blocked = p.blockedByYou
   const toggle = button(row, blocked ? 'Unblock' : 'Block', () => {
     toggle.disabled = true
+    toggle.title = blocked ? 'Unblocking…' : 'Blocking…'
     const call = blocked ? unblock(p.name) : block(p.name)
     call
       .then((r) => {
         toggle.disabled = false
         if (!r.ok) {
+          toggle.title = blocked ? `Unblock ${p.name}` : `Block ${p.name}`
           say(r.error, 'error')
           return
         }
         blocked = !blocked
         setBlocked(r.value.blocked)
         toggle.textContent = blocked ? 'Unblock' : 'Block'
+        toggle.title = blocked ? `Unblock ${p.name}` : `Block ${p.name}`
         say(blocked ? `${p.name} is blocked.` : `${p.name} is unblocked.`, 'ok')
         o.onBlockChange?.(p.name, blocked)
       })
       .catch(() => undefined)
   })
-  button(row, 'Report…', () => reportSheet(root, p.name, o)).classList.add('ow-btn-danger')
+  toggle.title = blocked ? `Unblock ${p.name}` : `Block ${p.name}`
+  const rep = button(row, 'Report…', () => reportSheet(root, p.name, o))
+  rep.classList.add('ow-btn-danger')
+  rep.title = `Report ${p.name}`
 }
 
 /** Open `name`'s public poster over `root`. */

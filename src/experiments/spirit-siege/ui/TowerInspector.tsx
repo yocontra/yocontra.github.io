@@ -280,7 +280,9 @@ function LinearUpgradeSlot({
           {isInspecting && canAfford ? 'BUY' : `L${payload.nextLevel}`}
         </span>
       }
-      title={`Lv.${payload.nextLevel} ${nextUp.name} (${formatNumber(scaledCost)} Coins) — ${nextUp.desc}. Click or hold to inspect; click again to upgrade.`}
+      title={`Lv.${payload.nextLevel} ${nextUp.name} (${formatNumber(scaledCost)} Coins${
+        canAfford ? '' : `, need ${formatNumber(scaledCost - coins)} more`
+      }) — ${nextUp.desc}. Click or hold to inspect; click again to upgrade.`}
       onPointerDown={() => onStartUpgradeHold(payload)}
       onPointerUp={onCancelUpgradeHold}
       onPointerLeave={onCancelUpgradeHold}
@@ -401,7 +403,9 @@ export function TowerInspector({
                     {isInspecting && canAfford ? 'BUY' : 'L3'}
                   </span>
                 }
-                title={`Lv.3 Path: ${br.name} (${formatNumber(scaledCost)} Coins) — ${payload.desc}. Click or hold to inspect; click again to choose path.`}
+                title={`Lv.3 Path: ${br.name} (${formatNumber(scaledCost)} Coins${
+                  canAfford ? '' : `, need ${formatNumber(scaledCost - coins)} more`
+                }) — ${payload.desc}. Click or hold to inspect; click again to choose path.`}
                 onPointerDown={() => onStartUpgradeHold(payload)}
                 onPointerUp={onCancelUpgradeHold}
                 onPointerLeave={onCancelUpgradeHold}
@@ -411,7 +415,7 @@ export function TowerInspector({
                   isInspecting ? 'ring-2 ring-[#fef08a]' : ''
                 }`}
               >
-                <div className="flex flex-col items-center justify-center gap-[2px] leading-none w-full min-w-0">
+                <div className="flex flex-col items-center justify-center gap-1 leading-none w-full min-w-0">
                   <div className="flex items-center justify-center gap-1 max-w-full">
                     <span
                       className="w-2 h-2 rounded-full shrink-0 border border-white/40"
@@ -422,7 +426,7 @@ export function TowerInspector({
                     </span>
                   </div>
                   <span
-                    className={`inline-flex items-center justify-center gap-0.5 px-1.5 py-[2px] mt-0.5 rounded bg-black/45 border border-amber-300/35 text-[9.5px] font-extrabold leading-none tabular-nums ${
+                    className={`inline-flex items-center justify-center gap-0.5 px-1.5 py-[2px] rounded bg-black/45 border border-amber-300/35 text-[9.5px] font-extrabold leading-none tabular-nums ${
                       canAfford ? 'text-[#fef08a]' : 'text-[#fda4af]'
                     }`}
                   >

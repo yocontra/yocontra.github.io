@@ -58,10 +58,15 @@ function CompletedContractsPanel({
           key={c.id}
           type="button"
           disabled={c.claimed}
-          onClick={() => onClaimContract(c.id)}
-          className={`w-full min-h-[44px] px-3.5 py-2 rounded-[11px] border text-[13px] font-semibold flex items-center justify-between gap-2.5 transition-colors text-left ${
+          title={
             c.claimed
-              ? 'mb-btn-muted border-[#4ad4c4]/40 cursor-default'
+              ? `${c.label} — reward already claimed`
+              : `Claim ${formatSignedNumber(c.rewardShards)} Moon Shards for completing: ${c.label}`
+          }
+          onClick={() => onClaimContract(c.id)}
+          className={`w-full min-h-[44px] px-3.5 py-2 rounded-[11px] border text-[13px] font-semibold flex items-center justify-between gap-2.5 transition-colors text-left cursor-pointer disabled:cursor-not-allowed ${
+            c.claimed
+              ? 'mb-btn-muted border-[#4ad4c4]/40'
               : 'mb-btn-teal active:translate-y-[1px] border-[#5eead4]/75'
           }`}
         >
@@ -131,16 +136,23 @@ function ManorRestorationGrid({
           const maxed = curLv >= MAX_UPGRADE_LEVEL
           const cost = getUpgradeCost(u, curLv)
           const affordable = !maxed && moonShards >= cost
+          let upgradeTitle = `Upgrade ${u.name} for ${formatNumber(cost)} Moon Shards: ${u.shortEffect(curLv)}`
+          if (maxed) {
+            upgradeTitle = `${u.name} — Master Tier complete (maximum level reached)`
+          } else if (!affordable) {
+            upgradeTitle = `${u.name} (${u.shortEffect(curLv)}) — Need ${formatNumber(cost)} Moon Shards (have ${formatNumber(moonShards)})`
+          }
           return (
             <button
               key={u.id}
               type="button"
               disabled={maxed || !affordable}
+              title={upgradeTitle}
               onClick={() => onBuyUpgrade(u.id)}
-              className={`min-h-[96px] h-full [@media(max-height:450px)]:min-h-[72px] p-2.5 sm:p-3 [@media(max-height:450px)]:p-2 rounded-[11px] border text-left flex flex-col justify-between gap-1.5 transition-colors active:translate-y-[1px] ${getUpgradeCardClass(maxed, affordable)}`}
+              className={`min-h-[96px] h-full [@media(max-height:450px)]:min-h-[72px] p-2.5 sm:p-3 [@media(max-height:450px)]:p-2 rounded-[11px] border text-left flex flex-col justify-between gap-1.5 transition-colors active:translate-y-[1px] cursor-pointer disabled:cursor-not-allowed ${getUpgradeCardClass(maxed, affordable)}`}
             >
               <div
-                className="w-full text-[11.5px] sm:text-[12px] font-bold flex items-start justify-between gap-1.5"
+                className="w-full text-[11.5px] sm:text-[12px] font-bold flex items-center justify-between gap-1.5"
                 style={DISPLAY_FONT_STYLE}
               >
                 <span className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -256,6 +268,7 @@ export function ShiftCompleteModal({
         <div className="w-full flex flex-col items-center gap-1">
           <button
             type="button"
+            title={`Begin Shift ${shiftSummary.shift + 1} in ${nextRoom.roomName}`}
             onClick={onStartNextShift}
             style={DISPLAY_FONT_STYLE}
             className={VICTORIAN_BTN_PRIMARY}

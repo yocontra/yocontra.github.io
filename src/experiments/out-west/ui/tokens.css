@@ -175,10 +175,10 @@
   --ow-s7: 64px;
   --ow-tap: 44px;
   --ow-radius: 2px;
-  --ow-sai-t: env(safe-area-inset-top, 0px);
-  --ow-sai-r: env(safe-area-inset-right, 0px);
-  --ow-sai-b: env(safe-area-inset-bottom, 0px);
-  --ow-sai-l: env(safe-area-inset-left, 0px);
+  --ow-sai-t: var(--game-safe-top, env(safe-area-inset-top, 0px));
+  --ow-sai-r: var(--game-safe-right, env(safe-area-inset-right, 0px));
+  --ow-sai-b: var(--game-safe-bottom, env(safe-area-inset-bottom, 0px));
+  --ow-sai-l: var(--game-safe-left, env(safe-area-inset-left, 0px));
 
   /* --------------------------------------------------------- texture */
   --ow-tex-paper: url("/experiments/out-west/ui/paper.webp");

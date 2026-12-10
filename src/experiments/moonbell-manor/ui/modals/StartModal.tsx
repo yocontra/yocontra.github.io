@@ -39,6 +39,7 @@ function WingSelectorCard({
       <button
         type="button"
         aria-label="Previous Manor Wing"
+        title={`Previous Manor Wing (current: Night ${activeRoom.shift} · ${activeRoom.roomName})`}
         onClick={onPrevWing}
         className={VICTORIAN_BTN_STEPPER}
       >
@@ -63,6 +64,7 @@ function WingSelectorCard({
       <button
         type="button"
         aria-label="Next Manor Wing"
+        title={`Next Manor Wing (current: Night ${activeRoom.shift} · ${activeRoom.roomName})`}
         onClick={onNextWing}
         className={VICTORIAN_BTN_STEPPER}
       >
@@ -171,32 +173,35 @@ export function StartModal({
           <RelicSelectorCard relic={equippedRelic} onCycle={onCycleRelic} />
         </div>
 
-        <div className="w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 sm:gap-3 pt-0.5">
+        <div className="w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 sm:gap-3 pt-0.5 items-stretch">
           <button
             type="button"
+            title={`Begin Night ${activeRoom.shift} in ${activeRoom.roomName}`}
             onClick={onStart}
             data-testid="start-button"
             style={DISPLAY_FONT_STYLE}
-            className={VICTORIAN_BTN_PRIMARY}
+            className={`h-full ${VICTORIAN_BTN_PRIMARY}`}
           >
             <Play size={15} className="block shrink-0" />
             <span className="mb-display-text">Begin Shift</span>
           </button>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 h-full">
             <button
               type="button"
+              title="Open Manor Ledger (Spirits & Trophies)"
               onClick={onOpenLedger}
               style={DISPLAY_FONT_STYLE}
-              className={VICTORIAN_BTN_SECONDARY}
+              className={`h-full ${VICTORIAN_BTN_SECONDARY}`}
             >
               <Trophy size={14} className="block shrink-0 text-[#e6b04c]" />
               <span className="mb-display-text">Ledger</span>
             </button>
             <button
               type="button"
+              title="Open Caretaker Guide (controls & rituals)"
               onClick={onOpenGuide}
               style={DISPLAY_FONT_STYLE}
-              className={VICTORIAN_BTN_SECONDARY}
+              className={`h-full ${VICTORIAN_BTN_SECONDARY}`}
             >
               <Info size={14} className="block shrink-0 text-[#4ad4c4]" />
               <span className="mb-display-text">Guide</span>

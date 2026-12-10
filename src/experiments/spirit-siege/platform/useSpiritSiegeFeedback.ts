@@ -14,40 +14,13 @@ import type {
 } from '../types.ts'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
+import { resolveOnboardingStep } from './onboarding.ts'
 import type { SpiritSiegeSaveData } from './save.ts'
 
 export interface SiegeFlags {
   won: boolean
   autoplayed: boolean
   upgradeHoldTriggered: boolean
-}
-
-function getNextOnboardingStep(
-  step: OnboardingStep,
-  hud: HudSnapshot,
-  quickBuildType: TowerType | null,
-): OnboardingStep {
-  if (step === 'pick_tower') {
-    if (hud.towerCount >= 1) {
-      return 'send_wave'
-    }
-    return quickBuildType !== null || hud.selectedPadId !== null ? 'place_tower' : 'pick_tower'
-  }
-  if (step === 'place_tower') {
-    return hud.towerCount >= 1 ? 'send_wave' : 'place_tower'
-  }
-  if (step === 'send_wave') {
-    return hud.waveActive || hud.wavesCleared >= 1 ? 'combat_tip' : 'send_wave'
-  }
-  if (step === 'combat_tip') {
-    return hud.powersUsedCount >= 1 || hud.towerCount >= 2 || hud.wavesCleared >= 1
-      ? 'upgrade_tower'
-      : 'combat_tip'
-  }
-  if (step === 'upgrade_tower' && hud.maxTowerLevel >= 2) {
-    return 'complete'
-  }
-  return step
 }
 
 export function useSiegeLifecycleSync(params: {
@@ -178,10 +151,10 @@ export function useSiegeTransientFeedback(params: {
   const [coinPop, setCoinPop] = useState(false)
   const [inspectedUpgrade, setInspectedUpgrade] = useState<TowerUpgradePreview | null>(null)
   const prevCoinsRef = useRef<number>(initialCoins)
-  const flashTimerRef = useRef<number>(0)
-  const bannerTimerRef = useRef<number>(0)
-  const coinTimerRef = useRef<number>(0)
-  const holdTimerRef = useRef<number>(0)
+  const flashTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
+  const bannerTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
+  const coinTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
+  const holdTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
 
   useEffect(
     () => () => {
@@ -213,7 +186,7 @@ export function useSiegeTransientFeedback(params: {
     if (gameStatus !== 'PLAYING' || onboardingStep === 'complete') {
       return
     }
-    const next = getNextOnboardingStep(onboardingStep, hud, quickBuildType)
+    const next = resolveOnboardingStep(onboardingStep, hud, quickBuildType)
     if (next === 'complete') {
       finishOnboarding(true)
     } else if (next !== onboardingStep) {
@@ -249,7 +222,7 @@ export function useSiegeTransientFeedback(params: {
 
   const cancelUpgradeHold = useCallback(() => {
     globalThis.clearTimeout(holdTimerRef.current)
-    holdTimerRef.current = 0
+    holdTimerRef.current = undefined
   }, [])
 
   const handleUpgradeButtonClick = useCallback(

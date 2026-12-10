@@ -202,14 +202,25 @@ export function IllustratedTowerCard({
     ringClass = 'ring-2 ring-[#d4af37] animate-pulse'
   }
 
+  let resolvedTitle = title ?? `${label} tower (${formatNumber(cost)} Ghost Coins)`
+  if (!title && (disabled || !canAfford)) {
+    resolvedTitle = `${resolvedTitle} — Need ${formatNumber(cost)} Ghost Coins to build`
+  } else if (disabled && !canAfford && !resolvedTitle.includes('Need')) {
+    resolvedTitle = `${resolvedTitle} — Not enough Ghost Coins`
+  } else if (disabled && !resolvedTitle.includes('Unavailable')) {
+    resolvedTitle = `${resolvedTitle} — Unavailable`
+  }
+
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      title={title}
-      aria-label={title ?? `${label} tower (${formatNumber(cost)} Ghost Coins)`}
-      className={`ss-tower-card relative overflow-hidden shrink-0 h-[62px] sm:h-[68px] [@media(max-height:450px)]:h-[56px] w-[56px] sm:w-[70px] [@media(max-height:450px)]:w-[58px] px-[3px] py-[3px] rounded-[9px] border-2 font-bold text-[10px] sm:text-[11px] flex flex-col items-center justify-between touch-manipulation ${ringClass} ${
+      title={resolvedTitle}
+      aria-label={resolvedTitle}
+      className={`ss-tower-card ${
+        disabled || !canAfford ? 'cursor-not-allowed' : 'cursor-pointer'
+      } disabled:cursor-not-allowed relative overflow-hidden shrink-0 h-[62px] sm:h-[68px] [@media(max-height:450px)]:h-[56px] w-[56px] sm:w-[70px] [@media(max-height:450px)]:w-[58px] px-[3px] py-[3px] rounded-[9px] border-2 font-bold text-[10px] sm:text-[11px] flex flex-col items-center justify-between touch-manipulation ${ringClass} ${
         canAfford ? '' : 'opacity-72 saturate-[0.45]'
       }`}
       style={{

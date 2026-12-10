@@ -203,6 +203,9 @@
   border-color: var(--ow-red-hi);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M3 9.5l4 4 8-9' fill='none' stroke='%23fff6e6' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
+.ow-toggle input:disabled {
+  cursor: not-allowed;
+}
 .ow-toggle input:focus-visible {
   outline: 2px solid var(--ow-brass-hi);
   outline-offset: 3px;
@@ -260,32 +263,9 @@
 }
 
 /* the one close control a modal gets: an X at the header's edge, not a text button */
-.ow-sheet-close {
-  flex: none;
-  width: var(--ow-tap);
-  min-width: var(--ow-tap);
-  height: var(--ow-tap);
-  padding: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--ow-font-num);
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
 /* the header rule above is for a text Close; the X keeps its square target */
-.ow-store-head > .ow-sheet-close {
-  flex: none;
-  width: var(--ow-tap);
-  min-width: var(--ow-tap);
-  height: var(--ow-tap);
-  padding: 0;
-  display: grid;
-  place-items: center;
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
+.ow-sheet-close,
+.ow-store-head > .ow-sheet-close,
 .ow-hub-row.ow-sheet-head > .ow-sheet-close {
   flex: none;
   width: var(--ow-tap);
@@ -294,6 +274,7 @@
   padding: 0;
   display: grid;
   place-items: center;
+  font-family: var(--ow-font-num);
   font-size: 1.5rem;
   line-height: 1;
 }

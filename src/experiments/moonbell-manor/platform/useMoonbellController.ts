@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getHostBridge, subscribeHostSettings } from '../../shared/host/bridge.ts'
+import {
+  getHostBridge,
+  subscribeBackPress,
+  subscribeHostSettings,
+} from '../../shared/host/bridge.ts'
 import { blurActiveElement } from '../../shared/input/touch.ts'
 import { useAppLifecycle, useIsMobile } from '../../shared/platform/device.ts'
 import { useGameSave } from '../../shared/platform/storage.ts'
@@ -7,11 +11,18 @@ import { getDailyHauntProfile } from '../config/daily.ts'
 import { getMapLayout, MAP_LAYOUTS } from '../config/maps.ts'
 import { getConfig, SHIFT_CONFIGS, TOTAL_SHIFTS } from '../config/rules.ts'
 import { createInitialHud } from '../simulation/shiftState.ts'
-import type { GameState, HudTelemetry, LedgerTab, ShiftSummary } from '../types.ts'
+import type {
+  GameState,
+  HudTelemetry,
+  LedgerTab,
+  MoonbellOnboardingStep,
+  ShiftSummary,
+} from '../types.ts'
 import { createTouchState, useTouchMode, useTouchReset } from '../ui/TouchControls.tsx'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
 import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
+import { buildMoonbellOnboardingMeta, resolveMoonbellOnboardingStep } from './onboarding.ts'
 import { DEFAULT_UPGRADES, type MoonbellSaveData, moonbellSaveStore } from './save.ts'
 import { useMoonbellMetaActions } from './useMoonbellMeta.ts'
 
@@ -21,11 +32,62 @@ interface RunFlags {
   autoplayed: boolean
 }
 
+function getShiftTotalDuration(level: number): number {
+  const shiftIndex = Math.max(0, Math.min(SHIFT_CONFIGS.length - 1, (level || 1) - 1))
+  return getConfig('shiftDuration') + (SHIFT_CONFIGS[shiftIndex]?.durationBonus ?? 0)
+}
+
 function stepWingLevel(current: number, dir: 1 | -1): number {
   if (dir < 0) {
     return current <= 1 ? MAP_LAYOUTS.length : current - 1
   }
   return current >= MAP_LAYOUTS.length ? 1 : current + 1
+}
+
+function useMoonbellBackPress(params: {
+  readonly isHowToPlayOpen: boolean
+  readonly isGuestbookOpen: boolean
+  readonly isGameMenuOpen: boolean
+  readonly gameStateRef: React.RefObject<GameState>
+  readonly setIsHowToPlayOpen: (open: boolean) => void
+  readonly setIsGuestbookOpen: (open: boolean) => void
+  readonly setIsGameMenuOpen: (open: boolean) => void
+}): void {
+  const latestRef = useRef(params)
+  latestRef.current = params
+
+  useEffect(
+    () =>
+      subscribeBackPress(() => {
+        const {
+          isHowToPlayOpen,
+          isGuestbookOpen,
+          isGameMenuOpen,
+          gameStateRef,
+          setIsHowToPlayOpen,
+          setIsGuestbookOpen,
+          setIsGameMenuOpen,
+        } = latestRef.current
+        if (isHowToPlayOpen) {
+          setIsHowToPlayOpen(false)
+          return true
+        }
+        if (isGuestbookOpen) {
+          setIsGuestbookOpen(false)
+          return true
+        }
+        if (isGameMenuOpen) {
+          setIsGameMenuOpen(false)
+          return true
+        }
+        if (gameStateRef.current.status === 'PLAYING') {
+          setIsGameMenuOpen(true)
+          return true
+        }
+        return false
+      }),
+    [],
+  )
 }
 
 function useMoonbellLifecycleSync(params: {
@@ -111,6 +173,85 @@ function useMoonbellLifecycleSync(params: {
       onAutoplay()
     }
   }, [runFlagsRef, onAutoplay])
+}
+
+function useMoonbellOnboarding(params: {
+  readonly initialComplete: boolean
+  readonly gameStatus: GameState['status']
+  readonly hud: HudTelemetry
+  readonly showTouchControls: boolean
+  readonly updateSave: (updater: (prev: MoonbellSaveData) => MoonbellSaveData) => void
+}) {
+  const { initialComplete, gameStatus, hud, showTouchControls, updateSave } = params
+  const [onboardingStep, setOnboardingStep] = useState<MoonbellOnboardingStep>(() =>
+    initialComplete ? 'complete' : 'move_brew',
+  )
+  const [onboardingDoneToast, setOnboardingDoneToast] = useState(false)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current)
+        toastTimerRef.current = null
+      }
+    },
+    [],
+  )
+
+  const completeOnboarding = useCallback(
+    (showToast: boolean) => {
+      setOnboardingStep('complete')
+      updateSave((prev) =>
+        prev.meta.onboardingComplete
+          ? prev
+          : { ...prev, meta: { ...prev.meta, onboardingComplete: true } },
+      )
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current)
+        toastTimerRef.current = null
+      }
+      if (showToast) {
+        setOnboardingDoneToast(true)
+        toastTimerRef.current = setTimeout(() => {
+          setOnboardingDoneToast(false)
+          toastTimerRef.current = null
+        }, 3200)
+      } else {
+        setOnboardingDoneToast(false)
+      }
+    },
+    [updateSave],
+  )
+
+  const skipOnboarding = useCallback(() => {
+    gameAudio.playCrispClick()
+    haptics.trigger('tap')
+    completeOnboarding(false)
+  }, [completeOnboarding])
+
+  useEffect(() => {
+    if (gameStatus !== 'PLAYING' || onboardingStep === 'complete') {
+      return
+    }
+    const nextStep = resolveMoonbellOnboardingStep(onboardingStep, hud)
+    if (nextStep === onboardingStep) {
+      return
+    }
+    gameAudio.playCrispClick()
+    if (nextStep === 'complete') {
+      completeOnboarding(true)
+    } else {
+      setOnboardingStep(nextStep)
+    }
+  }, [gameStatus, hud, onboardingStep, completeOnboarding])
+
+  const onboardingMeta = useMemo(
+    () => buildMoonbellOnboardingMeta(onboardingStep, showTouchControls),
+    [onboardingStep, showTouchControls],
+  )
+
+  return { onboardingMeta, onboardingDoneToast, skipOnboarding }
 }
 
 export function useMoonbellController() {
@@ -210,6 +351,16 @@ export function useMoonbellController() {
     onAutoplay: initGame,
   })
 
+  useMoonbellBackPress({
+    isHowToPlayOpen,
+    isGuestbookOpen,
+    isGameMenuOpen,
+    gameStateRef,
+    setIsHowToPlayOpen,
+    setIsGuestbookOpen,
+    setIsGameMenuOpen,
+  })
+
   const handleToggleMenu = useCallback(() => {
     gameAudio.playCrispClick()
     haptics.trigger('tap')
@@ -236,12 +387,17 @@ export function useMoonbellController() {
   }, [])
 
   const meta = useMoonbellMetaActions({ save, updateSave, setGameState, setShiftSummary })
+  const onboarding = useMoonbellOnboarding({
+    initialComplete: save.meta.onboardingComplete,
+    gameStatus: gameState.status,
+    hud,
+    showTouchControls,
+    updateSave,
+  })
   const isOverlayPaused = isGameMenuOpen || isHowToPlayOpen || isGuestbookOpen
   const isMusicPlaying =
     (gameState.status === 'PLAYING' || gameState.status === 'LEVEL_COMPLETE') && !isGameMenuOpen
-  const shiftIndex = Math.max(0, Math.min(SHIFT_CONFIGS.length - 1, (gameState.level || 1) - 1))
-  const shiftTotalDuration =
-    getConfig('shiftDuration') + (SHIFT_CONFIGS[shiftIndex]?.durationBonus ?? 0)
+  const shiftTotalDuration = getShiftTotalDuration(gameState.level)
   const activeRoom = getMapLayout(gameState.level || 1)
 
   return {
@@ -279,6 +435,7 @@ export function useMoonbellController() {
     isMusicPlaying,
     shiftTotalDuration,
     activeRoom,
+    ...onboarding,
     ...meta,
   }
 }

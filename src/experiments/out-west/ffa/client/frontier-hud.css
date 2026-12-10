@@ -57,6 +57,21 @@
   pointer-events: auto;
 }
 
+#frontier button:not(:disabled),
+#frontier [role="button"]:not([aria-disabled="true"]),
+#frontier a[href]:not([aria-disabled="true"]),
+#frontier select:not(:disabled),
+#frontier summary {
+  cursor: pointer;
+}
+#frontier button:disabled,
+#frontier [role="button"][aria-disabled="true"],
+#frontier a[aria-disabled="true"],
+#frontier select:disabled,
+#frontier input:disabled {
+  cursor: not-allowed;
+}
+
 /* small-caps label, the HUD's voice */
 .fr-weapon,
 .fr-dynamite,
