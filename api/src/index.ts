@@ -2,6 +2,9 @@
  * out-west API (Cloudflare Worker + D1 + Durable Objects). A thin router: each route module claims
  * the requests it owns. See api/migrations/README.md for ownership of the schema.
  */
+import { DailySession } from './daily/session.ts'
+import { Matchmaker } from './duel/matchmaker.ts'
+import { DuelRoom } from './duel/room.ts'
 import { runLedgerAudit } from './economy/audit.ts'
 import { rollover } from './economy/board.ts'
 import type { Env } from './env.ts'
@@ -17,14 +20,11 @@ import { rankedRoutes } from './routes/ranked.ts'
 import { socialRoutes } from './routes/social.ts'
 import { storeRoutes } from './routes/store.ts'
 import { townRoutes } from './routes/town.ts'
+import { DuelSession } from './session.ts'
+import { LobbyDirectory } from './town/directory.ts'
+import { Lobby } from './town/lobby.ts'
 
-// biome-ignore lint/performance/noBarrelFile: the Workers runtime needs every Durable Object class exported from the entry module
-export { DailySession } from './daily/session.ts'
-export { Matchmaker } from './duel/matchmaker.ts'
-export { DuelRoom } from './duel/room.ts'
-export { DuelSession } from './session.ts'
-export { LobbyDirectory } from './town/directory.ts'
-export { Lobby } from './town/lobby.ts'
+export { DailySession, DuelRoom, DuelSession, Lobby, LobbyDirectory, Matchmaker }
 
 const ROUTES: readonly RouteHandler[] = [
   leaderboardRoutes,
@@ -49,7 +49,6 @@ export default {
     try {
       for (const route of ROUTES) {
         // Routes are tried in order; the first to claim the request wins.
-        // biome-ignore lint/performance/noAwaitInLoops: ordered dispatch, at most one route handles a request
         const response = await route(request, env, url, ctx)
         if (response) {
           return response

@@ -11,8 +11,9 @@ import type {
   RankedRefusal,
   RankedSessionResponse,
 } from '../../../src/experiments/out-west/contract/ranked.ts'
+import { authenticate } from '../auth/session.ts'
 import { budgetState } from '../budget.ts'
-import { authenticate, getProfile } from '../duel/external.ts'
+import { getProfile } from '../economy/profile.ts'
 import type { Env } from '../env.ts'
 import {
   allowedOrigin,
@@ -74,7 +75,7 @@ export const rankedRoutes: RouteHandler = async (request, env, url) => {
         error: 'Ranked is closed until next month. Practice is still open.',
         reason: 'over_budget',
       }
-      return json(request, env, refusal, 503, { 'Retry-After': '86400' })
+      return json(request, env, refusal, { status: 503, headers: { 'Retry-After': '86400' } })
     }
     const hash = await clientHash(request)
     const now = Date.now()
@@ -83,10 +84,7 @@ export const rankedRoutes: RouteHandler = async (request, env, url) => {
         request,
         env,
         { ok: false, error: 'Too many requests. Wait a moment and try again.' },
-        429,
-        {
-          'Retry-After': '600',
-        },
+        { status: 429, headers: { 'Retry-After': '600' } },
       )
     }
     const player = await authenticate(request, env)

@@ -5,7 +5,6 @@
  */
 import type { DuelRecord } from '../../../src/experiments/out-west/data/economy.ts'
 import type { CreditJob } from '../duel/credit-outbox.ts'
-import { gauntletClearStatements, getProfile, grantItemStatement } from '../duel/external.ts'
 import {
   drawRating,
   GHOST_RING,
@@ -14,7 +13,9 @@ import {
   RANKED_GHOST_MIN_LEVEL,
 } from '../duel/ghost.ts'
 import type { WaitStats } from '../duel/standoff.ts'
+import { gauntletClearStatements } from '../economy/gauntlet.ts'
 import { medalStatements } from '../economy/medals.ts'
+import { getProfile, grantItemStatement } from '../economy/profile.ts'
 import type { Env } from '../env.ts'
 import { reviewTiming } from '../moderation/timing.ts'
 import type { RunState } from './run-state.ts'

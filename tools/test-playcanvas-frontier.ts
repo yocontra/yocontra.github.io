@@ -1,12 +1,40 @@
-// biome-ignore-all lint/style/useNamingConvention: these names match the existing DEV browser hooks
-// biome-ignore-all lint/suspicious/noPlaywrightWaitForTimeout: timed controls and physics lifecycle windows are intentionally measured
 /** Actual production-page native Frontier regression. Desktop Chromium is a proxy, not device certification. */
 import { mkdir } from 'node:fs/promises'
-import { chromium } from 'playwright'
+import { chromium, type Page } from 'playwright'
 import type { FrontierSession } from '../src/experiments/out-west/client/frontier-session.ts'
 import type { GameViewport } from '../src/experiments/out-west/client/viewport.ts'
-import { DEFAULTS } from '../src/experiments/out-west/ffa/client/settings.ts'
+import { DEFAULTS, type FrontierSettings } from '../src/experiments/out-west/ffa/client/settings.ts'
 import { CLIMBS } from '../src/experiments/out-west/ffa/sim/roofwalks.ts'
+
+const waitForFrontier = (target: Page) =>
+  target.waitForFunction(
+    () => Boolean(Reflect.get(globalThis, '__playcanvasFrontier')),
+    undefined,
+    { timeout: 90_000 },
+  )
+const tapFrontier = (target: Page, button: number) =>
+  target.evaluate(
+    (b) => (Reflect.get(globalThis, '__playcanvasFrontier') as GameViewport | undefined)?.tap(b),
+    button,
+  )
+const configureFrontier = (target: Page, settings: FrontierSettings) =>
+  target.evaluate(
+    (s) =>
+      (Reflect.get(globalThis, '__playcanvasFrontier') as GameViewport | undefined)?.configure(s),
+    settings,
+  )
+const setPracticePause = (target: Page, on: boolean) =>
+  target.evaluate(
+    (paused) =>
+      (Reflect.get(globalThis, '__nativeFrontierSession') as FrontierSession | undefined)?.control(
+        JSON.stringify({ type: 'practice_pause', on: paused }),
+      ),
+    on,
+  )
+const destroyFrontier = (target: Page) =>
+  target.evaluate(() =>
+    (Reflect.get(globalThis, '__playcanvasFrontier') as GameViewport | undefined)?.destroy(),
+  )
 
 const origin = process.env.OW_ORIGIN ?? 'http://127.0.0.1:4390'
 const output = process.env.OW_EVIDENCE ?? '/tmp/out-west-client-evidence'
@@ -18,32 +46,27 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors: string[] = []
 page.on('pageerror', (error) => errors.push(error.message.split('?')[0] ?? 'Page error'))
-interface Probe {
-  __playcanvasFrontier?: GameViewport
-  __nativeFrontierSession?: FrontierSession
-  __frontierMoves?: number[]
-}
 await page.routeWebSocket(`ws://${new URL(origin).host}/**`, (socket) => socket.close())
 const read = () =>
   page.evaluate(() => {
-    const state = globalThis as Probe
-    const session = state.__nativeFrontierSession
+    const frontier = Reflect.get(globalThis, '__playcanvasFrontier') as GameViewport | undefined
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
     const self = session?.world.players[session.selfSlot]
-    return { debug: state.__playcanvasFrontier?.debug(), tick: session?.world.tick, self }
+    return { debug: frontier?.debug(), tick: session?.world.tick, self }
   })
 try {
   await page.goto(
     `${origin}/experiments/out-west/frontier/?server=loopback&bots=31&cluster&seed=7&spawn=72,66`,
     { waitUntil: 'domcontentloaded' },
   )
-  await page.waitForFunction(() => Boolean((globalThis as Probe).__playcanvasFrontier), undefined, {
-    timeout: 90_000,
-  })
+  await waitForFrontier(page)
   const initial = await read()
   if (initial.debug?.players !== 32) {
     throw new Error('Packed town did not contain32 riders')
   }
-  await page.evaluate(() => (globalThis as Probe).__playcanvasFrontier?.tap(1))
+  await tapFrontier(page, 1)
   await page.waitForTimeout(700)
   const shot = await read()
   if (!(shot.self && initial.self) || shot.self.stats.shots <= initial.self.stats.shots) {
@@ -57,8 +80,9 @@ try {
     throw new Error('Movement did not reach native domain motor')
   }
   await page.evaluate(() => {
-    const state = globalThis as Probe
-    const session = state.__nativeFrontierSession
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
     if (!session) {
       throw new Error('Missing native session')
     }
@@ -81,11 +105,7 @@ try {
   ) {
     throw new Error(`Native corpse bound failed: ${JSON.stringify(dead.debug?.ragdolls)}`)
   }
-  await page.evaluate(() =>
-    (globalThis as Probe).__nativeFrontierSession?.control(
-      JSON.stringify({ type: 'practice_pause', on: true }),
-    ),
-  )
+  await setPracticePause(page, true)
   await page.screenshot({ path: `${output}/native-packed32-corpses.png` })
   await page.waitForTimeout(4500)
   const frozen = await read()
@@ -93,28 +113,29 @@ try {
     throw new Error('Sleeping corpse bodies were not released')
   }
   await page.evaluate(() => {
-    const state = globalThis as Probe
-    for (const player of state.__nativeFrontierSession?.world.players ?? []) {
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
+    for (const player of session?.world.players ?? []) {
       if (player) {
         player.alive = true
         player.hp = 100
       }
     }
   })
-  await page.evaluate(() =>
-    (globalThis as Probe).__nativeFrontierSession?.control(
-      JSON.stringify({ type: 'practice_pause', on: false }),
-    ),
-  )
+  await setPracticePause(page, false)
   await page.waitForTimeout(300)
   const respawned = await read()
   if (respawned.debug?.ragdolls.frozen !== 0) {
     throw new Error('Respawn retained corpse poses')
   }
   const panes = await page.evaluate(() => {
-    const state = globalThis as Probe
-    const world = state.__nativeFrontierSession?.world
-    const before = state.__playcanvasFrontier?.debug().windows.intact
+    const frontier = Reflect.get(globalThis, '__playcanvasFrontier') as GameViewport | undefined
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
+    const world = session?.world
+    const before = frontier?.debug().windows.intact
     const index = world?.glass.indexOf(0) ?? -1
     if (world && index >= 0) {
       world.glass[index] = 1
@@ -123,11 +144,15 @@ try {
   })
   await page.waitForFunction(
     (before) =>
-      (globalThis as Probe).__playcanvasFrontier?.debug().windows.intact === Number(before) - 1,
+      (Reflect.get(globalThis, '__playcanvasFrontier') as GameViewport | undefined)?.debug().windows
+        .intact ===
+      Number(before) - 1,
     panes,
   )
   await page.evaluate(() => {
-    const session = (globalThis as Probe).__nativeFrontierSession
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
     if (!session) {
       throw new Error('Missing local showdown session')
     }
@@ -152,36 +177,36 @@ try {
   })
   await page.waitForFunction(
     () =>
-      (globalThis as Probe).__nativeFrontierSession?.world.showdowns.get(60_000)?.phase ===
-      'called',
+      (
+        Reflect.get(globalThis, '__nativeFrontierSession') as FrontierSession | undefined
+      )?.world.showdowns.get(60_000)?.phase === 'called',
   )
   await page.waitForTimeout(120)
-  await page.evaluate(() => (globalThis as Probe).__playcanvasFrontier?.tap(1))
+  await tapFrontier(page, 1)
   await page.waitForFunction(
-    () => !(globalThis as Probe).__nativeFrontierSession?.world.showdowns.has(60_000),
+    () =>
+      !(
+        Reflect.get(globalThis, '__nativeFrontierSession') as FrontierSession | undefined
+      )?.world.showdowns.has(60_000),
   )
   const verdict = await read()
   if (!verdict.self?.alive) {
     throw new Error('Valid local showdown draw did not beat bot reaction')
   }
-  await page.evaluate(
-    (settings) => (globalThis as Probe).__playcanvasFrontier?.configure(settings),
-    { ...DEFAULTS, view: 'top' as const },
-  )
+  await configureFrontier(page, { ...DEFAULTS, view: 'top' })
   await page.mouse.move(640, 100)
   await page.waitForFunction(() => {
-    const session = (globalThis as Probe).__nativeFrontierSession
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
     const angle = session?.world.players[session.selfSlot]?.aim ?? 0
     return Math.abs(angle - 49_152) < 500
   })
   await page.screenshot({ path: `${output}/native-top-view.png` })
-  await page.evaluate(
-    (settings) => (globalThis as Probe).__playcanvasFrontier?.configure(settings),
-    { ...DEFAULTS, view: 'first' as const },
-  )
+  await configureFrontier(page, { ...DEFAULTS, view: 'first' })
   await page.waitForTimeout(150)
   await page.screenshot({ path: `${output}/native-first-person.png` })
-  await page.evaluate(() => (globalThis as Probe).__playcanvasFrontier?.destroy())
+  await destroyFrontier(page)
   if (await page.locator('.pc-game-canvas').count()) {
     throw new Error('Unmount retained canvas')
   }
@@ -213,16 +238,14 @@ try {
     `${origin}/experiments/out-west/frontier/?server=loopback&bots=1&seed=7&spawn=72,66`,
     { waitUntil: 'domcontentloaded' },
   )
-  await mobile.waitForFunction(
-    () => Boolean((globalThis as Probe).__playcanvasFrontier),
-    undefined,
-    { timeout: 90_000 },
-  )
+  await waitForFrontier(mobile)
   const autoFire = await mobile.evaluate(
     (settings) => {
-      const state = globalThis as Probe
-      state.__playcanvasFrontier?.configure(settings)
-      const session = state.__nativeFrontierSession
+      const frontier = Reflect.get(globalThis, '__playcanvasFrontier') as GameViewport | undefined
+      frontier?.configure(settings)
+      const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+        | FrontierSession
+        | undefined
       if (!session) {
         throw new Error('Missing touch session')
       }
@@ -246,7 +269,9 @@ try {
   )
   await mobile.waitForFunction(
     (before) => {
-      const session = (globalThis as Probe).__nativeFrontierSession
+      const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+        | FrontierSession
+        | undefined
       return (session?.world.players[session.selfSlot]?.stats.shots ?? 0) > Number(before)
     },
     autoFire,
@@ -258,7 +283,9 @@ try {
     }
   }
   const initialPurse = await mobile.evaluate(() => {
-    const session = (globalThis as Probe).__nativeFrontierSession
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
     const self = session?.world.players[session.selfSlot]
     const bank = session?.world.layout.zones.find((zone) => zone.kind === 'bank')
     if (!(session && self && bank)) {
@@ -279,7 +306,9 @@ try {
     throw new Error('Automatic deposit showed a redundant USE action')
   }
   await mobile.waitForFunction((purse) => {
-    const session = (globalThis as Probe).__nativeFrontierSession
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
     const self = session?.world.players[session.selfSlot]
     return session && self?.carried === 0 && session.banked >= purse + 100
   }, initialPurse)
@@ -291,7 +320,9 @@ try {
     .waitFor()
   await hud.locator('.fr-menu-resume').click()
   await mobile.evaluate((climb) => {
-    const session = (globalThis as Probe).__nativeFrontierSession
+    const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+      | FrontierSession
+      | undefined
     const self = session?.world.players[session.selfSlot]
     const challenger = session?.world.players.find((rider) => rider?.alive && rider.id !== self?.id)
     if (!(session && self && climb && challenger)) {
@@ -319,13 +350,15 @@ try {
   await use.tap()
   await mobile.waitForFunction(
     () => {
-      const session = (globalThis as Probe).__nativeFrontierSession
+      const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+        | FrontierSession
+        | undefined
       return (session?.world.players[session.selfSlot]?.y ?? 0) > 2
     },
     undefined,
     { timeout: 5000 },
   )
-  await mobile.evaluate(() => (globalThis as Probe).__playcanvasFrontier?.destroy())
+  await destroyFrontier(mobile)
   await mobile.close()
   if (errors.length > 0) {
     throw new Error(errors.join('\n'))
@@ -350,13 +383,7 @@ try {
     url.searchParams.set('api', api)
     url.searchParams.set('token', fixture.token)
     await page.goto(url.href, { waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(
-      () => Boolean((globalThis as Probe).__playcanvasFrontier),
-      undefined,
-      {
-        timeout: 90_000,
-      },
-    )
+    await waitForFrontier(page)
     const online = await read()
     await page.keyboard.down('KeyW')
     await page.waitForTimeout(1000)
@@ -368,7 +395,7 @@ try {
     ) {
       throw new Error('Remote input did not move authoritative state')
     }
-    await page.evaluate(() => (globalThis as Probe).__playcanvasFrontier?.tap(1))
+    await tapFrontier(page, 1)
     await page.waitForTimeout(500)
     const fired = await read()
     if (!fired.self || fired.self.stats.shots <= authoritative.self.stats.shots) {
@@ -398,14 +425,15 @@ try {
       throw new Error('Reconnect restored gameplay input behind the menu')
     }
     await page.evaluate(() => {
-      const probe = globalThis as Probe
-      const session = probe.__nativeFrontierSession
+      const session = Reflect.get(globalThis, '__nativeFrontierSession') as
+        | FrontierSession
+        | undefined
       if (!session) {
         throw new Error('Missing session for gameplay input check')
       }
       const update = session.update.bind(session)
       const moves: number[] = []
-      probe.__frontierMoves = moves
+      Reflect.set(globalThis, '__frontierMoves', moves)
       session.update = (dt, input) => {
         if (!document.querySelector<HTMLElement>('.pc-touch-controls')?.inert && moves.length < 5) {
           moves.push(Math.hypot(input.moveX, input.moveZ))
@@ -416,19 +444,23 @@ try {
     await page.keyboard.down('KeyW')
     try {
       await page.locator('.fr-menu-resume').click()
-      await page.waitForFunction(() => (globalThis as Probe).__frontierMoves?.length === 5)
+      await page.waitForFunction(
+        () => (Reflect.get(globalThis, '__frontierMoves') as number[] | undefined)?.length === 5,
+      )
     } finally {
       await page.keyboard.up('KeyW')
     }
     if (
       !(await page.evaluate(() =>
-        (globalThis as Probe).__frontierMoves?.every((move) => move === 0),
+        (Reflect.get(globalThis, '__frontierMoves') as number[] | undefined)?.every(
+          (move) => move === 0,
+        ),
       ))
     ) {
       throw new Error('A key held in the menu reached play after reconnect')
     }
     await page.screenshot({ path: `${output}/native-authenticated-remote.png` })
-    await page.evaluate(() => (globalThis as Probe).__playcanvasFrontier?.destroy())
+    await destroyFrontier(page)
     if (errors.length > 0) {
       throw new Error(errors.join('\n'))
     }

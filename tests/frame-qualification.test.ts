@@ -237,7 +237,6 @@ it('requires authoritative ADS rather than only desktop mouse input', () => {
   expect(qualifyProductionFixture(value)).toContain('Authoritative ADS input not confirmed')
 })
 it('refuses external, credentialed, or provider-enabled performance fixtures', () => {
-  // biome-ignore lint/security/noSecrets: deliberately invalid synthetic credential URL
   for (const url of ['https://example.com', 'http://user:pass@localhost', 'ftp://localhost']) {
     expect(() => localFixtureURL(url)).toThrow()
   }

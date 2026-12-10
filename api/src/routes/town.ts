@@ -154,9 +154,9 @@ async function join(request: Request, env: Env): Promise<Response> {
       request,
       env,
       { ok: false, error: refusalMessage(assigned.reason), reason: assigned.reason },
-      503,
       {
-        'Retry-After': assigned.reason === 'all_full' ? '60' : '86400',
+        status: 503,
+        headers: { 'Retry-After': assigned.reason === 'all_full' ? '60' : '86400' },
       },
     )
   }
@@ -199,8 +199,7 @@ async function join(request: Request, env: Env): Promise<Response> {
         request,
         env,
         { ok: false, error: refusalMessage('over_budget'), reason: 'over_budget' },
-        503,
-        { 'Retry-After': '86400' },
+        { status: 503, headers: { 'Retry-After': '86400' } },
       )
     }
     ws.pathname = `/town/${assigned.lobbyId}/native/${reservation.roomId}`

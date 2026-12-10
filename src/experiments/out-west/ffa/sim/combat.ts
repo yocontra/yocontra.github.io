@@ -242,7 +242,7 @@ export function fire(w: World, p: Player, aim: number, viewTime: number): ShotRe
   const ray = shotRay(p, aim, jitter * spread * DEG, jitter * spread * DEG * 0.6)
   const scenery = traceEnvironment(w, ray)
   const wall = scenery.range
-  shatterGlass(w, ray.ox, ray.oy, ray.oz, ray.dx, ray.dy, ray.dz, wall)
+  shatterGlass(w, ray, wall)
   const time = rewindTime(w, viewTime)
   const hit = traceTargets(w, p, { ...ray, maxT: wall }, time)
   const range = hit ? hit.t : wall

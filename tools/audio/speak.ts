@@ -153,7 +153,45 @@ function readReview(f: string): Review | null {
 /** A take's score: right words first, then the fit. */
 const score = (r: Review | null) => (r ? (r.wordsMatch ? 100 : 0) + r.fitsCharacter : -1)
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one pass over speakers, lines and takes
+function pickFromRank(c: Cast, key: string, ranked: Rank): string {
+  // the director's choice when its words are right, else the best performance that is
+  const ok = ranked.takes
+    .filter((x) => x.wordsMatch && existsSync(takePath(c, key, x.n)))
+    .sort(
+      (a, b) =>
+        (b.n === ranked.best ? 1 : 0) - (a.n === ranked.best ? 1 : 0) ||
+        b.performance - a.performance,
+    )
+  const t = ok[0]?.n ?? ranked.best
+  if (!ok[0]) {
+    console.log(`weak: ${c.id}/${key} (no take with the right words; shipping t${t})`)
+  }
+  return `  '${c.id}/${key}': ${t},`
+}
+
+function pickFromReviews(c: Cast, key: string, files: string[]): string | null {
+  let best = 0
+  let bestScore = -2
+  for (let t = 1; t <= 9; t++) {
+    const f = takePath(c, key, t)
+    if (files.includes(f.split('/').pop() ?? '')) {
+      const s = score(readReview(f))
+      if (s > bestScore) {
+        best = t
+        bestScore = s
+      }
+    }
+  }
+  if (best <= 0) {
+    console.log(`missing: ${c.id}/${key}`)
+    return null
+  }
+  if (bestScore < 100) {
+    console.log(`weak: ${c.id}/${key} (best take ${best}, score ${bestScore})`)
+  }
+  return `  '${c.id}/${key}': ${best},`
+}
+
 function pick(): void {
   const rows: string[] = []
   for (const c of [...CAST, PLAYER]) {
@@ -161,41 +199,9 @@ function pick(): void {
     const files = existsSync(dir) ? readdirSync(dir) : []
     for (const l of linesFor(c)) {
       const ranked = readRank(c, l.key)
-      if (ranked) {
-        // the director's choice when its words are right, else the best performance that is
-        const ok = ranked.takes
-          .filter((x) => x.wordsMatch && existsSync(takePath(c, l.key, x.n)))
-          .sort(
-            (a, b) =>
-              (b.n === ranked.best ? 1 : 0) - (a.n === ranked.best ? 1 : 0) ||
-              b.performance - a.performance,
-          )
-        const t = ok[0]?.n ?? ranked.best
-        if (!ok[0]) {
-          console.log(`weak: ${c.id}/${l.key} (no take with the right words; shipping t${t})`)
-        }
-        rows.push(`  '${c.id}/${l.key}': ${t},`)
-        continue
-      }
-      let best = 0
-      let bestScore = -2
-      for (let t = 1; t <= 9; t++) {
-        const f = takePath(c, l.key, t)
-        if (files.includes(f.split('/').pop() ?? '')) {
-          const s = score(readReview(f))
-          if (s > bestScore) {
-            best = t
-            bestScore = s
-          }
-        }
-      }
-      if (best > 0) {
-        rows.push(`  '${c.id}/${l.key}': ${best},`)
-        if (bestScore < 100) {
-          console.log(`weak: ${c.id}/${l.key} (best take ${best}, score ${bestScore})`)
-        }
-      } else {
-        console.log(`missing: ${c.id}/${l.key}`)
+      const row = ranked ? pickFromRank(c, l.key, ranked) : pickFromReviews(c, l.key, files)
+      if (row) {
+        rows.push(row)
       }
     }
   }

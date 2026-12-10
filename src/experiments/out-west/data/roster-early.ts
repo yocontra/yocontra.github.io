@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: tint keys mirror the base GLB's material names (Shirt, Sleeves, Pants…)
 /**
  * The first half of the roster: the greenhorn to the Starer (the running order is `ORDER` in
  * `outlaws.ts`; `bounty` and `day` follow each man's slot there). Times are in ms unless

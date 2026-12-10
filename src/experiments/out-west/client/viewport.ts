@@ -140,11 +140,13 @@ function updateGuide(
     guide?.setGrid(session.world.grid)
     guide?.update(
       camera.camera,
-      domain.x,
-      domain.z,
-      domain.carried,
-      domain.alive,
-      Boolean(zoneAt(session.world.layout, domain.x, domain.z, domain.y)),
+      {
+        x: domain.x,
+        z: domain.z,
+        carried: domain.carried,
+        alive: domain.alive,
+        inZone: Boolean(zoneAt(session.world.layout, domain.x, domain.z, domain.y)),
+      },
       dt,
     )
   }

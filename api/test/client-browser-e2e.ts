@@ -73,7 +73,6 @@ function inPage<T>(path: string, body: string): Promise<T> {
   return page.evaluate(
     async ({ url, code }) => {
       const m: unknown = await import(url)
-      // biome-ignore lint/security/noGlobalEval: the harness runs its own snippets in the page under test
       const run = globalThis.eval as (src: string) => (mod: unknown) => Promise<T> // oxlint-disable-line no-eval -- evaluates the harness script in the test page
       return await run(`(async (m) => { ${code} })`)(m)
     },

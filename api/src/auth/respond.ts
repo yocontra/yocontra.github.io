@@ -54,10 +54,7 @@ export async function limited(
     request,
     env,
     { ok: false, error: 'Too many requests. Wait a moment and try again.' },
-    429,
-    {
-      'Retry-After': String(verdict.retryAfter),
-    },
+    { status: 429, headers: { 'Retry-After': String(verdict.retryAfter) } },
   )
 }
 
@@ -78,11 +75,14 @@ export async function sessionResponse(
   const body: AuthSession = { accessToken: token, expiresAt, player: grant.player }
   if (grant.platform !== 'web') {
     body.refreshToken = grant.refreshToken
-    return json(request, env, body, status, { 'Cache-Control': 'no-store' })
+    return json(request, env, body, { status, headers: { 'Cache-Control': 'no-store' } })
   }
-  return json(request, env, body, status, {
-    'Cache-Control': 'no-store',
-    'Set-Cookie': setRefreshCookie(env, url, grant.refreshToken),
+  return json(request, env, body, {
+    status,
+    headers: {
+      'Cache-Control': 'no-store',
+      'Set-Cookie': setRefreshCookie(env, url, grant.refreshToken),
+    },
   })
 }
 

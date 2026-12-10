@@ -1,4 +1,3 @@
-// biome-ignore-all lint/suspicious/noPlaywrightWaitForTimeout: gait cadence and ambience timers are measured in real time
 /**
  * Frontier world audio in real Chrome: every sound loads; footsteps follow the gait and the
  * surface underfoot and stay inside their readable range; authoritative strikes pick the struck

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: geometry helpers take positional coordinates (x, y, z, extents), like the three.js builders
 /** The duel street's false fronts, porches and boardwalks in perspective (tools/build-title-art.ts). */
 import { FOCAL, gouge, jitter, poly, proj, rect, wallQuad } from './print.ts'
 
@@ -104,12 +103,12 @@ export function buildFront(f: Front, side: 1 | -1, out: Street): void {
   const { z0, z1, h } = f
   const span = z1 - z0
   // cornice: a black band with a carved bead under it
-  out.black.push(poly(wallQuad(x, z0, z1, h - 0.42, h - 0.1)))
-  out.carveRed.push(poly(wallQuad(x, z0 + 0.15, z1 - 0.15, h - 0.6, h - 0.52)))
+  out.black.push(poly(wallQuad({ x, z0, z1, y0: h - 0.42, y1: h - 0.1 })))
+  out.carveRed.push(poly(wallQuad({ x, z0: z0 + 0.15, z1: z1 - 0.15, y0: h - 0.6, y1: h - 0.52 })))
   // rim light: the backlit far edge of each front
-  out.carveRed.push(poly(wallQuad(x, z1 - 0.32, z1 - 0.2, 0.4, h - 0.6)))
+  out.carveRed.push(poly(wallQuad({ x, z0: z1 - 0.32, z1: z1 - 0.2, y0: 0.4, y1: h - 0.6 })))
   // the porch: its shade on the wall, the roof, posts and the boardwalk
-  out.black.push(poly(wallQuad(x, z0, z1, WALK_H, PORCH_IN)))
+  out.black.push(poly(wallQuad({ x, z0, z1, y0: WALK_H, y1: PORCH_IN })))
   const xo = side * (WALK + 0.1)
   out.black.push(
     poly([
@@ -119,7 +118,7 @@ export function buildFront(f: Front, side: 1 | -1, out: Street): void {
       proj(xo, PORCH_OUT, z0),
     ]),
   )
-  out.black.push(poly(wallQuad(xo, z0, z1, PORCH_OUT - 0.26, PORCH_OUT)))
+  out.black.push(poly(wallQuad({ x: xo, z0, z1, y0: PORCH_OUT - 0.26, y1: PORCH_OUT })))
   const posts = Math.max(1, Math.round(span / 3.1))
   for (let i = 0; i <= posts; i++) {
     const z = z0 + 0.15 + ((span - 0.3) * i) / posts
@@ -147,7 +146,7 @@ export function buildFront(f: Front, side: 1 | -1, out: Street): void {
       proj(side * WALK, WALK_H, z0),
     ]),
   )
-  out.black.push(poly(wallQuad(side * WALK, z0, z1, 0, WALK_H)))
+  out.black.push(poly(wallQuad({ x: side * WALK, z0, z1, y0: 0, y1: WALK_H })))
   for (let z = z0 + 0.5; z < z1 - 0.2; z += 0.62) {
     const a = proj(side * (FACADE - 0.1), WALK_H, z)
     const b = proj(side * (WALK + 0.05), WALK_H, z + 0.02)
@@ -155,11 +154,11 @@ export function buildFront(f: Front, side: 1 | -1, out: Street): void {
   }
   // door and windows under the porch: carved frames on the black (the red shows through)
   const door = z0 + span * (0.35 + jitter(0.08))
-  frame(out, x, door, door + 1.15, WALK_H + 0.05, 2.55)
+  frame(out, { x, za: door, zb: door + 1.15, y0: WALK_H + 0.05, y1: 2.55 })
   for (const t of [0.12, 0.66]) {
     const zw = z0 + span * t
     if (zw + 1.2 < z1 - 0.3) {
-      frame(out, x, zw, zw + 1.2, 1.05, 2.45)
+      frame(out, { x, za: zw, zb: zw + 1.2, y0: 1.05, y1: 2.45 })
     }
   }
   // upper windows: black panes on the red, a carved sash bar
@@ -168,16 +167,24 @@ export function buildFront(f: Front, side: 1 | -1, out: Street): void {
     for (let i = 0; i < count; i++) {
       const zc = z0 + (span * (i + 0.5)) / count
       const top = Math.min(h - 0.9, f.upper ? 5.7 : 5.3)
-      out.black.push(poly(wallQuad(x, zc - 0.5, zc + 0.5, 3.9, top)))
-      out.carveBlack.push(poly(wallQuad(x, zc - 0.04, zc + 0.04, 4, top - 0.1)))
+      out.black.push(poly(wallQuad({ x, z0: zc - 0.5, z1: zc + 0.5, y0: 3.9, y1: top })))
+      out.carveBlack.push(poly(wallQuad({ x, z0: zc - 0.04, z1: zc + 0.04, y0: 4, y1: top - 0.1 })))
       out.carveBlack.push(
-        poly(wallQuad(x, zc - 0.45, zc + 0.45, (3.9 + top) / 2 - 0.04, (3.9 + top) / 2 + 0.04)),
+        poly(
+          wallQuad({
+            x,
+            z0: zc - 0.45,
+            z1: zc + 0.45,
+            y0: (3.9 + top) / 2 - 0.04,
+            y1: (3.9 + top) / 2 + 0.04,
+          }),
+        ),
       )
     }
   }
   // a gallery rail across the upper storey
   if (f.upper) {
-    out.black.push(poly(wallQuad(xo, z0, z1, 4.15, 4.3)))
+    out.black.push(poly(wallQuad({ x: xo, z0, z1, y0: 4.15, y1: 4.3 })))
     for (let z = z0 + 0.4; z < z1; z += 0.55) {
       const a = proj(xo, PORCH_OUT, z)
       const b = proj(xo, 4.2, z)
@@ -186,19 +193,22 @@ export function buildFront(f: Front, side: 1 | -1, out: Street): void {
   }
 }
 
-export function frame(
-  out: Street,
-  x: number,
-  za: number,
-  zb: number,
-  y0: number,
-  y1: number,
-): void {
+export interface FrameBounds {
+  x: number
+  za: number
+  zb: number
+  y0: number
+  y1: number
+}
+
+export function frame(out: Street, { x, za, zb, y0, y1 }: FrameBounds): void {
   const t = 0.05
-  out.carveBlack.push(poly(wallQuad(x, za, za + t * 2, y0, y1)))
-  out.carveBlack.push(poly(wallQuad(x, zb - t * 2, zb, y0, y1)))
-  out.carveBlack.push(poly(wallQuad(x, za, zb, y1 - t, y1 + t)))
-  out.carveBlack.push(poly(wallQuad(x, za, zb, (y0 + y1) / 2 + 0.1, (y0 + y1) / 2 + 0.16)))
+  out.carveBlack.push(poly(wallQuad({ x, z0: za, z1: za + t * 2, y0, y1 })))
+  out.carveBlack.push(poly(wallQuad({ x, z0: zb - t * 2, z1: zb, y0, y1 })))
+  out.carveBlack.push(poly(wallQuad({ x, z0: za, z1: zb, y0: y1 - t, y1: y1 + t })))
+  out.carveBlack.push(
+    poly(wallQuad({ x, z0: za, z1: zb, y0: (y0 + y1) / 2 + 0.1, y1: (y0 + y1) / 2 + 0.16 })),
+  )
 }
 
 export function street(): Street {

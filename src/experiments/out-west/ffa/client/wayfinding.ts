@@ -12,7 +12,7 @@ import type { CameraComponent } from 'playcanvas'
 import { MOST_WANTED_MIN } from '../sim/constants.ts'
 import { BANK_WINDOWS, BLOCK_MOVE, type Grid, rayGrid, TOWN, type Zone } from '../sim/layout.ts'
 import { MinHeap } from './min-heap.ts'
-import { type ScreenPoint, toScreen } from './screen.ts'
+import { type ScreenPoint, toScreen, type WorldPoint } from './screen.ts'
 
 export interface BankWindow {
   id: string
@@ -179,6 +179,14 @@ function repairOpenings(previous: Grid, grid: Grid, dist: Float64Array): boolean
   return true
 }
 
+export interface BankGuideState {
+  x: number
+  z: number
+  carried: number
+  alive: boolean
+  inZone: boolean
+}
+
 export class BankGuide {
   private grid: Grid
   private readonly windows: BankWindow[]
@@ -188,6 +196,7 @@ export class BankGuide {
   private readonly dist: HTMLElement
   private readonly chevron: HTMLElement
   private readonly sp: ScreenPoint = { x: 0, y: 0, on: false, angle: 0 }
+  private readonly worldAt: WorldPoint = { x: 0, y: 2.1, z: 0 }
   /** The eased world point the marker sits on. */
   private readonly at: { x: number; z: number; has: boolean } = { x: 0, z: 0, has: false }
   private shown: boolean
@@ -344,16 +353,8 @@ export class BankGuide {
    * Per frame. `carried` 0 (or dead) hides it. `inZone` (standing at a window) hides the marker:
    * the bank prompt takes over there.
    */
-  // biome-ignore lint/complexity/useMaxParams: per-frame marker update takes positional numbers
-  update(
-    cam: CameraComponent,
-    x: number,
-    z: number,
-    carried: number,
-    alive: boolean,
-    inZone: boolean,
-    dt: number,
-  ): void {
+  update(cam: CameraComponent, state: BankGuideState, dt: number): void {
+    const { x, z, carried, alive, inZone } = state
     const show = alive && carried > 0 && !inZone
     this.metres = alive && carried > 0 ? this.walk(x, z) : -1
     if (!show) {
@@ -382,7 +383,9 @@ export class BankGuide {
       this.at.z = wp.z
       this.at.has = true
     }
-    const sp = toScreen(cam, this.at.x, 2.1, this.at.z, INSET, this.sp)
+    this.worldAt.x = this.at.x
+    this.worldAt.z = this.at.z
+    const sp = toScreen(cam, this.worldAt, INSET, this.sp)
     const m = Math.max(0, Math.round(this.metres))
     const text = `${m} m`
     if (text !== this.lastText) {

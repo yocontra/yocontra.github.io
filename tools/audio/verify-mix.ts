@@ -1,5 +1,3 @@
-// biome-ignore-all lint/security/noSecrets: engine calls and captions in page scripts, not secrets
-// biome-ignore-all lint/suspicious/noPlaywrightWaitForTimeout: real-time playback: waits are listening time
 /**
  * The mix, moment by moment (`tools/audio/MIX.md`), in real Chrome through the `#audiodebug` taps:
  * each screen's song at its resting level, the duel's walk and standoff (the cue, ducked), an

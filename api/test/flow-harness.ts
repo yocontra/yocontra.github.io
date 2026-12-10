@@ -6,7 +6,6 @@
  * swallow their pointer events, never the click's capture). Keys pressed to walk and draw in a
  * duel are not taps. A flow asserts how many taps it took from one screen to the next.
  */
-// biome-ignore-all lint/style/noPlaywrightWaitForSelector: the harness waits on the game's own DOM
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -95,7 +94,6 @@ export function inPage<T>(p: Page, path: string, body: string): Promise<T> {
   return p.evaluate(
     async ({ url, code }) => {
       const m: unknown = await import(url)
-      // biome-ignore lint/security/noGlobalEval: the harness runs its own snippets in the page under test
       const run = globalThis.eval as (src: string) => (mod: unknown) => Promise<T> // oxlint-disable-line no-eval -- evaluates the harness script in the test page
       return await run(`(async (m) => { ${code} })`)(m)
     },

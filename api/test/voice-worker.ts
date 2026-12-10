@@ -5,7 +5,14 @@ import type { Env } from '../src/env.ts'
 import { reserveVoiceBudget } from '../src/voice/budget.ts'
 import type { VoiceCoordinator, VoiceStorage } from '../src/voice/coordinator.ts'
 import type { VoicePeer } from '../src/voice/proximity.ts'
-import fixture, { Lobby as ProductionLobby } from './production-worker.ts'
+import fixture, {
+  DailySession,
+  DuelSession,
+  LobbyDirectory,
+  Matchmaker,
+  Lobby as ProductionLobby,
+  SettlementProbe,
+} from './production-worker.ts'
 
 export class Lobby extends ProductionLobby {
   private readonly voiceTrace: object[] = []
@@ -128,14 +135,7 @@ export class DuelRoom extends ProductionDuel {
   }
 }
 
-// biome-ignore lint/performance/noBarrelFile: Wrangler requires DO exports on the fixture entrypoint
-export {
-  DailySession,
-  DuelSession,
-  LobbyDirectory,
-  Matchmaker,
-  SettlementProbe,
-} from './production-worker.ts'
+export { DailySession, DuelSession, LobbyDirectory, Matchmaker, SettlementProbe }
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url)

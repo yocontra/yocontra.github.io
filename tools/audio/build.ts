@@ -1,5 +1,3 @@
-// biome-ignore-all lint/performance/useTopLevelRegex: ffmpeg log parsing, run once per file
-// biome-ignore-all lint/style/useNamedCaptureGroup: one-number captures from ffmpeg logs
 /**
  * Build the shipped out west 3D audio from `recipes.ts`.
  *
@@ -27,14 +25,15 @@ interface Point {
 /** Biome formats long literals with separators (`151.204_71`). */
 const num = (s: string | undefined) => Number((s ?? '').replaceAll('_', ''))
 
+const POINT_LINE = /^ {2}(?<id>\w+): \{ start: (?<start>[\d._]+), end: (?<end>[\d._]+) \},$/gmu
+
 function readPoints(): Record<string, Point> {
   if (!existsSync(POINTS)) {
     return {}
   }
   const out: Record<string, Point> = {}
-  const re = /^ {2}(\w+): \{ start: ([\d._]+), end: ([\d._]+) \},$/gmu
-  for (const m of readFileSync(POINTS, 'utf8').matchAll(re)) {
-    out[m[1] ?? ''] = { start: num(m[2]), end: num(m[3]) }
+  for (const m of readFileSync(POINTS, 'utf8').matchAll(POINT_LINE)) {
+    out[m.groups?.id ?? ''] = { start: num(m.groups?.start), end: num(m.groups?.end) }
   }
   return out
 }
@@ -74,7 +73,7 @@ function main(): void {
     const out = resolve(PUB, r.out)
     mkdirSync(dirname(out), { recursive: true })
     const kbps = r.kbps ?? (ch.length > 1 ? 112 : 96)
-    const e = master(ch, out, r.lufs, r.maxGR ?? 1.5, kbps)
+    const e = master(ch, out, { target: r.lufs, maxGR: r.maxGR ?? 1.5, kbps })
     const row = `${id.padEnd(15)} ${r.out.padEnd(26)} ch${ch.length} ${secs(ch).toFixed(2).padStart(7)}s ${(e.bytes / 1024).toFixed(0).padStart(5)}KB  ${e.lufs.toFixed(1).padStart(6)} LUFS (target ${r.lufs})  ${e.tp.toFixed(1).padStart(5)} dBTP  gain ${e.gainDb.toFixed(1)}  lim ${e.limitDb.toFixed(1)}`
     console.log(row)
     rows.push(row)

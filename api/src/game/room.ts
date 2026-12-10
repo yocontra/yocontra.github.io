@@ -170,7 +170,6 @@ export class NativeFrontierRoom extends Room<{ state: FrontierState; input: Move
       let blocks: JoinBlocks | undefined
       if (readJoinBlocks) {
         do {
-          // biome-ignore lint/performance/noAwaitInLoops: a live block change invalidated the previous read
           blocks = await readJoinBlocks(options.profile.accountId)
         } while (!blocks.current() && this.pendingJoins.has(client.sessionId))
       }

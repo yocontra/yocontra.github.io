@@ -31,5 +31,10 @@ export const leaderboardRoutes: RouteHandler = async (request, env, url) => {
     total: row.total,
     createdAt: row.created_at,
   }))
-  return json(request, env, { entries }, 200, { 'Cache-Control': 'public, max-age=15' })
+  return json(
+    request,
+    env,
+    { entries },
+    { status: 200, headers: { 'Cache-Control': 'public, max-age=15' } },
+  )
 }

@@ -31,9 +31,9 @@ import {
   dayKey,
   isDayKey,
 } from '../../../src/experiments/out-west/data/daily.ts'
+import { authenticate } from '../auth/session.ts'
 import { budgetState } from '../budget.ts'
 import { dailyBoard } from '../daily/board.ts'
-import { authenticate } from '../economy/auth.ts'
 import type { Env } from '../env.ts'
 import {
   allowedOrigin,
@@ -142,8 +142,7 @@ async function issue(request: Request, env: Env, verify: Verify): Promise<Respon
         error: 'Too many tries from this network. Wait a minute.',
         reason: 'rate_limited',
       },
-      429,
-      { 'Retry-After': '60' },
+      { status: 429, headers: { 'Retry-After': '60' } },
     )
   }
   if (!(await budgetState(env)).duelsOpen) {
@@ -155,8 +154,7 @@ async function issue(request: Request, env: Env, verify: Verify): Promise<Respon
         error: 'The Daily Outlaw is closed until next month.',
         reason: 'over_budget',
       },
-      503,
-      { 'Retry-After': '86400' },
+      { status: 503, headers: { 'Retry-After': '86400' } },
     )
   }
   // an unverified try is a guest's: counted per network, never posted or paid
@@ -169,8 +167,10 @@ async function issue(request: Request, env: Env, verify: Verify): Promise<Respon
       request,
       env,
       { ok: false, error: `That’s your ${DAILY_ATTEMPTS} tries for today. Come back tomorrow.` },
-      429,
-      { 'Retry-After': String(Math.ceil((dayEnds(day) - Date.now()) / 1000)) },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(Math.ceil((dayEnds(day) - Date.now()) / 1000)) },
+      },
     )
   }
   const id = env.DAILY_SESSIONS.newUniqueId().toString()

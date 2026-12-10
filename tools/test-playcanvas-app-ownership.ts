@@ -2,6 +2,7 @@
 import { chromium } from 'playwright'
 
 const origin = process.env.OW_ORIGIN ?? 'http://127.0.0.1:4390'
+const engineImportPattern = 'from ["\'](?<url>[^"\']*playcanvas[^"\']*)'
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
@@ -9,7 +10,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.routeWebSocket(`ws://${new URL(origin).host}/**`, (socket) => socket.close())
   await page.goto(`${origin}/404`)
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async (pattern) => {
     const applicationPath = '/src/experiments/out-west/client/application.ts'
     const arenasPath = '/src/experiments/out-west/duel/native-arenas.ts'
     const actorPath = '/src/experiments/out-west/duel/native-actor.ts'
@@ -23,8 +24,7 @@ try {
     const { ASSETS }: typeof import('../src/experiments/out-west/content/manifest.ts') =
       await import(/* @vite-ignore */ manifestPath)
     const source = await (await fetch(applicationPath)).text()
-    // biome-ignore lint/performance/useTopLevelRegex: this callback executes in the browser realm
-    const enginePath = source.match(/from ["'](?<url>[^"']*playcanvas[^"']*)/u)?.groups?.url
+    const enginePath = source.match(new RegExp(pattern, 'u'))?.groups?.url
     if (!enginePath) {
       throw new Error('Missing native engine URL')
     }
@@ -75,7 +75,7 @@ try {
       second.destroy()
       viewport.remove()
     }
-  })
+  }, engineImportPattern)
   if (errors.length > 0) {
     throw new Error(errors.join('\n'))
   }

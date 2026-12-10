@@ -1,5 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: synth helpers take positional numeric args (times, corners, levels), like the DSP kit
-// biome-ignore-all lint/complexity/noExcessiveCognitiveComplexity: the tracker is one linear pipeline (envelope, tempo, phase, fit, downbeat)
 /**
  * A small beat tracker and percussion kit for the streak layer (`recipes.ts`): finds a generated
  * theme's tempo and beat grid from its onset strength, so its loop can be cut on whole bars and a
@@ -68,58 +66,61 @@ export interface Grid {
   first: number
 }
 
-/** Tempo, beats and downbeats of a piece in 4/4 (`bpm` searched in 60–180, nearest 110 preferred). */
-export function beatGrid(ch: Ch): Grid {
-  const x = mono(ch)[0] ?? new Float32Array(0)
-  const env = flux(x, 30, 8000)
-  const bass = flux(x, 30, 200)
-  const n = env.length
-  // autocorrelation over the tempo range, gently weighted toward a moderate tempo
+function autocorrelate(env: Float32Array, lag: number): number {
+  let r = 0
+  for (let i = 0; i + lag < env.length; i++) {
+    r += (env[i] ?? 0) * (env[i + lag] ?? 0)
+  }
+  return r / (env.length - lag)
+}
+
+function estimatePeriod(env: Float32Array): number {
   let bestLag = 0
   let bestR = Number.NEGATIVE_INFINITY
-  const ac = (lag: number) => {
-    let r = 0
-    for (let i = 0; i + lag < n; i++) {
-      r += (env[i] ?? 0) * (env[i + lag] ?? 0)
-    }
-    return r / (n - lag)
-  }
   for (let lag = Math.round(60 / 180 / HOP); lag <= Math.round(60 / 60 / HOP); lag++) {
     const bpm = 60 / (lag * HOP)
     const wgt = Math.exp(-0.5 * (Math.log2(bpm / 110) / 0.9) ** 2)
-    const r = ac(lag) * wgt
+    const r = autocorrelate(env, lag) * wgt
     if (r > bestR) {
       bestR = r
       bestLag = lag
     }
   }
-  // parabolic refinement of the lag
-  const a = ac(bestLag - 1)
-  const b = ac(bestLag)
-  const c = ac(bestLag + 1)
+  const a = autocorrelate(env, bestLag - 1)
+  const b = autocorrelate(env, bestLag)
+  const c = autocorrelate(env, bestLag + 1)
   const den = a - 2 * b + c
-  let period = (bestLag + (den === 0 ? 0 : (0.5 * (a - c)) / den)) * HOP
-  // phase: the offset whose comb collects the most onset energy
-  const combAt = (ph0: number, p: number) => {
-    let s = 0
-    for (let t = ph0; t < n * HOP; t += p) {
-      s += env[Math.round(t / HOP)] ?? 0
-    }
-    return s
-  }
+  return (bestLag + (den === 0 ? 0 : (0.5 * (a - c)) / den)) * HOP
+}
+
+function estimatePhase(env: Float32Array, period: number): number {
   let phase = 0
   let best = Number.NEGATIVE_INFINITY
   for (let ph = 0; ph < period; ph += HOP) {
-    const s = combAt(ph, period)
+    let s = 0
+    for (let t = ph; t < env.length * HOP; t += period) {
+      s += env[Math.round(t / HOP)] ?? 0
+    }
     if (s > best) {
       best = s
       phase = ph
     }
   }
-  // refine period and phase by a least-squares fit to the local onset peaks near each beat
+  return phase
+}
+
+function refineTempo(
+  env: Float32Array,
+  initialPeriod: number,
+  initialPhase: number,
+): { period: number; phase: number } {
   const ts: number[] = []
   const ks: number[] = []
-  for (let k = 0, t = phase; t < n * HOP; k++, t = phase + k * period) {
+  for (
+    let k = 0, t = initialPhase;
+    t < env.length * HOP;
+    k++, t = initialPhase + k * initialPeriod
+  ) {
     let bi = Math.round(t / HOP)
     let bv = -1
     for (let j = bi - 4; j <= bi + 4; j++) {
@@ -133,31 +134,49 @@ export function beatGrid(ch: Ch): Grid {
       ks.push(k)
     }
   }
-  if (ts.length > 8) {
-    const mk = ks.reduce((s, v) => s + v, 0) / ks.length
-    const mt = ts.reduce((s, v) => s + v, 0) / ts.length
-    let num = 0
-    let dk = 0
-    for (let i = 0; i < ts.length; i++) {
-      num += ((ks[i] ?? 0) - mk) * ((ts[i] ?? 0) - mt)
-      dk += ((ks[i] ?? 0) - mk) ** 2
-    }
-    period = num / dk
-    phase = mt - period * mk
+  if (ts.length <= 8) {
+    return { period: initialPeriod, phase: initialPhase }
   }
+  const mk = ks.reduce((s, v) => s + v, 0) / ks.length
+  const mt = ts.reduce((s, v) => s + v, 0) / ts.length
+  let num = 0
+  let dk = 0
+  for (let i = 0; i < ts.length; i++) {
+    num += ((ks[i] ?? 0) - mk) * ((ts[i] ?? 0) - mt)
+    dk += ((ks[i] ?? 0) - mk) ** 2
+  }
+  const period = num / dk
+  return { period, phase: mt - period * mk }
+}
+
+function collectBeats(phase: number, period: number, nFrames: number): number[] {
   const beats: number[] = []
-  for (let k = 0; phase + k * period < n * HOP + N / SR; k++) {
+  for (let k = 0; phase + k * period < nFrames * HOP + N / SR; k++) {
     if (phase + k * period >= 0) {
       beats.push(phase + k * period)
     }
   }
-  // the downbeat: the beat of the bar where the low end hits hardest
+  return beats
+}
+
+function findDownbeat(beats: number[], bass: Float32Array): number {
   const sums = [0, 0, 0, 0]
   beats.forEach((t, i) => {
     sums[i % 4] = (sums[i % 4] ?? 0) + (bass[Math.round(t / HOP)] ?? 0)
   })
-  const first = sums.indexOf(Math.max(...sums))
-  return { period, bpm: 60 / period, beats, first }
+  return sums.indexOf(Math.max(...sums))
+}
+
+/** Tempo, beats and downbeats of a piece in 4/4 (`bpm` searched in 60–180, nearest 110 preferred). */
+export function beatGrid(ch: Ch): Grid {
+  const x = mono(ch)[0] ?? new Float32Array(0)
+  const env = flux(x, 30, 8000)
+  const bass = flux(x, 30, 200)
+  const rawPeriod = estimatePeriod(env)
+  const rawPhase = estimatePhase(env, rawPeriod)
+  const { period, phase } = refineTempo(env, rawPeriod, rawPhase)
+  const beats = collectBeats(phase, period, env.length)
+  return { period, bpm: 60 / period, beats, first: findDownbeat(beats, bass) }
 }
 
 // ------------------------------------------------------------------ the kit
@@ -185,15 +204,17 @@ function tom(out: Float32Array, at: number, f0: number, level: number): void {
   }
 }
 
+interface NoiseHitOpts {
+  at: number
+  hp: number
+  lp: number
+  decay: number
+  level: number
+}
+
 /** One-pole filtered noise burst: `hp` high-pass and `lp` low-pass corners, `decay` s. */
-function noiseHit(
-  out: Float32Array,
-  at: number,
-  hp: number,
-  lp: number,
-  decay: number,
-  level: number,
-): void {
+function noiseHit(out: Float32Array, opts: NoiseHitOpts): void {
+  const { at, hp, lp, decay, level } = opts
   const s = Math.round(at * SR)
   const n = Math.round(decay * 6 * SR)
   const aL = Math.exp((-2 * Math.PI * lp) / SR)
@@ -232,10 +253,10 @@ export function gallop(seconds: number, downbeat: number, period: number): Ch {
     tom(toms, t + period * 0.5, 118, 0.35)
     tom(toms, t + period * 0.75, 118, 0.42)
     if (beat === 1 || beat === 3) {
-      noiseHit(rim, t, 900, 3200, 0.025, 0.9)
+      noiseHit(rim, { at: t, hp: 900, lp: 3200, decay: 0.025, level: 0.9 })
     }
-    noiseHit(shaker, t, 5000, 11_000, 0.018, 0.22)
-    noiseHit(shaker, t + period * 0.5, 5000, 11_000, 0.018, 0.32)
+    noiseHit(shaker, { at: t, hp: 5000, lp: 11_000, decay: 0.018, level: 0.22 })
+    noiseHit(shaker, { at: t + period * 0.5, hp: 5000, lp: 11_000, decay: 0.018, level: 0.32 })
   }
   const left = new Float32Array(n)
   const right = new Float32Array(n)

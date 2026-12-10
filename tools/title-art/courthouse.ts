@@ -1,10 +1,18 @@
-// biome-ignore-all lint/complexity/useMaxParams: geometry helpers take positional coordinates (x, y, z, extents), like the three.js builders
 /** The courthouse and its clock tower at the end of the street (tools/build-title-art.ts). */
 import { circle, FOCAL, gouge, type Pt, poly, proj, ring } from './print.ts'
 
 /* ---------------------------------------------- the courthouse and clock tower */
 export const TOWER_Z = 55
 export const HALL_Z = 57
+
+type ElevationPlane = (x: number, y: number) => Pt
+
+interface BoxBounds {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
 
 /** An elevation point (x across, y up, metres) on a plane facing the viewer at depth z. */
 export const at =
@@ -20,27 +28,16 @@ export interface Civic {
   carve: string[]
 }
 
-export function courthouse(): Civic {
-  const t = at(TOWER_Z)
-  const hall = at(HALL_Z)
-  const body: string[] = []
-  const carve: string[] = []
-  const dial: string[] = []
-  const box = (
-    plane: (x: number, y: number) => Pt,
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-  ): string => poly([plane(x0, y0), plane(x1, y0), plane(x1, y1), plane(x0, y1)])
+const box = (plane: ElevationPlane, { x0, y0, x1, y1 }: BoxBounds): string =>
+  poly([plane(x0, y0), plane(x1, y0), plane(x1, y1), plane(x0, y1)])
 
-  // the hall: plinth, walls, cornice, hipped roof, chimneys
-  body.push(box(hall, -9.3, 0, 9.3, 9.6))
-  body.push(box(hall, -9.7, 9.5, 9.7, 10.1))
+function addHall(hall: ElevationPlane, body: string[], carve: string[]): void {
+  body.push(box(hall, { x0: -9.3, y0: 0, x1: 9.3, y1: 9.6 }))
+  body.push(box(hall, { x0: -9.7, y0: 9.5, x1: 9.7, y1: 10.1 }))
   body.push(poly([hall(-9.5, 10.1), hall(9.5, 10.1), hall(6.6, 12.6), hall(-6.6, 12.6)]))
   for (const cx of [-5.6, 5.6]) {
-    body.push(box(hall, cx - 0.45, 11, cx + 0.45, 13.6))
-    body.push(box(hall, cx - 0.6, 13.6, cx + 0.6, 13.9))
+    body.push(box(hall, { x0: cx - 0.45, y0: 11, x1: cx + 0.45, y1: 13.6 }))
+    body.push(box(hall, { x0: cx - 0.6, y0: 13.6, x1: cx + 0.6, y1: 13.9 }))
   }
   for (const side of [-1, 1]) {
     for (const bx of [4.4, 6.4, 8.4]) {
@@ -49,35 +46,20 @@ export function courthouse(): Civic {
         [5.3, 7.8],
       ] as const) {
         const cx = side * bx
-        carve.push(box(hall, cx - 0.55, y0, cx + 0.55, y0 + 0.09))
-        carve.push(box(hall, cx - 0.55, y1 - 0.09, cx + 0.55, y1))
-        carve.push(box(hall, cx - 0.55, y0, cx - 0.47, y1))
-        carve.push(box(hall, cx + 0.47, y0, cx + 0.55, y1))
-        carve.push(box(hall, cx - 0.04, y0, cx + 0.04, y1))
+        carve.push(box(hall, { x0: cx - 0.55, y0, x1: cx + 0.55, y1: y0 + 0.09 }))
+        carve.push(box(hall, { x0: cx - 0.55, y0: y1 - 0.09, x1: cx + 0.55, y1 }))
+        carve.push(box(hall, { x0: cx - 0.55, y0, x1: cx - 0.47, y1 }))
+        carve.push(box(hall, { x0: cx + 0.47, y0, x1: cx + 0.55, y1 }))
+        carve.push(box(hall, { x0: cx - 0.04, y0, x1: cx + 0.04, y1 }))
       }
     }
-    carve.push(box(hall, side * 9.3 - 0.5, 1, side * 9.3 + 0.5, 1.07))
+    carve.push(box(hall, { x0: side * 9.3 - 0.5, y0: 1, x1: side * 9.3 + 0.5, y1: 1.07 }))
   }
-  carve.push(box(hall, -9.3, 4.5, 9.3, 4.58))
-  carve.push(box(hall, -9.3, 1, 9.3, 1.07))
+  carve.push(box(hall, { x0: -9.3, y0: 4.5, x1: 9.3, y1: 4.58 }))
+  carve.push(box(hall, { x0: -9.3, y0: 1, x1: 9.3, y1: 1.07 }))
+}
 
-  // the tower: plinth, brick shaft with quoins, string course, clock stage, cornice
-  body.push(box(t, -2.9, 0, 2.9, 1.3))
-  body.push(box(t, -2.5, 1.3, 2.5, 12.6))
-  for (let y = 1.6; y < 12.4; y += 0.9) {
-    const long = Math.round((y - 1.6) / 0.9) % 2 === 0
-    for (const side of [-1, 1]) {
-      const xa = side * 2.5
-      const xb = side * (2.5 - (long ? 0.8 : 0.45))
-      carve.push(box(t, Math.min(xa, xb), y, Math.max(xa, xb), y + 0.06))
-    }
-  }
-  body.push(box(t, -2.8, 12.6, 2.8, 13.05))
-  body.push(box(t, -2.6, 13.05, 2.6, 16.4))
-  body.push(box(t, -2.95, 16.4, 2.95, 16.85))
-  carve.push(box(t, -2.8, 12.95, 2.8, 13.02))
-  carve.push(box(t, -2.95, 16.75, 2.95, 16.8))
-  // the dial at noon: a paper face, a ring, twelve hour marks, both hands up
+function addClockDial(t: ElevationPlane, dial: string[], carve: string[]): void {
   const dc = t(0, 14.72)
   const r = (FOCAL * 1.3) / TOWER_Z
   carve.push(circle(dc, r))
@@ -98,10 +80,12 @@ export function courthouse(): Civic {
   dial.push(gouge([dc[0], dc[1] + r * 0.18], [dc[0], dc[1] - r * 0.52], 3.6))
   dial.push(gouge([dc[0], dc[1] + r * 0.24], [dc[0], dc[1] - r * 0.8], 2))
   dial.push(circle(dc, 1.6))
-  // the open belfry: piers and round arches, the bell hung in the middle
-  body.push(box(t, -2.4, 16.85, -1.75, 19.6))
-  body.push(box(t, 1.75, 16.85, 2.4, 19.6))
-  body.push(box(t, -2.4, 16.85, 2.4, 17.25))
+}
+
+function addBelfryAndSpire(t: ElevationPlane, body: string[], carve: string[]): void {
+  body.push(box(t, { x0: -2.4, y0: 16.85, x1: -1.75, y1: 19.6 }))
+  body.push(box(t, { x0: 1.75, y0: 16.85, x1: 2.4, y1: 19.6 }))
+  body.push(box(t, { x0: -2.4, y0: 16.85, x1: 2.4, y1: 17.25 }))
   const arch: Pt[] = [t(-1.75, 19.6), t(-1.75, 18.55)]
   for (let i = 0; i <= 14; i++) {
     const a = Math.PI - (i / 14) * Math.PI
@@ -109,7 +93,7 @@ export function courthouse(): Civic {
   }
   arch.push(t(1.75, 19.6))
   body.push(poly(arch))
-  body.push(box(t, -0.08, 18.6, 0.08, 19.5))
+  body.push(box(t, { x0: -0.08, y0: 18.6, x1: 0.08, y1: 19.5 }))
   const bell: Pt[] = []
   for (let i = 0; i <= 16; i++) {
     const v = i / 16
@@ -122,8 +106,8 @@ export function courthouse(): Civic {
     bell.push(t(w, 18.75 - v * 1.05))
   }
   body.push(poly(bell))
-  body.push(box(t, -2.75, 19.6, 2.75, 20.05))
-  carve.push(box(t, -2.75, 19.68, 2.75, 19.73))
+  body.push(box(t, { x0: -2.75, y0: 19.6, x1: 2.75, y1: 20.05 }))
+  carve.push(box(t, { x0: -2.75, y0: 19.68, x1: 2.75, y1: 19.73 }))
   // the bell-cast spire, its lucarnes, the gilt ball and the weathervane
   const spire: Pt[] = []
   for (let i = 0; i <= 20; i++) {
@@ -136,25 +120,48 @@ export function courthouse(): Civic {
   }
   body.push(poly(spire))
   body.push(poly([t(-0.55, 20.4), t(0.55, 20.4), t(0.55, 21.1), t(0, 21.55), t(-0.55, 21.1)]))
-  carve.push(box(t, -0.36, 20.5, 0.36, 20.56))
-  carve.push(box(t, -0.36, 20.68, 0.36, 20.74))
-  carve.push(box(t, -0.36, 20.86, 0.36, 20.92))
+  carve.push(box(t, { x0: -0.36, y0: 20.5, x1: 0.36, y1: 20.56 }))
+  carve.push(box(t, { x0: -0.36, y0: 20.68, x1: 0.36, y1: 20.74 }))
+  carve.push(box(t, { x0: -0.36, y0: 20.86, x1: 0.36, y1: 20.92 }))
   body.push(circle(t(0, 23.62), (FOCAL * 0.26) / TOWER_Z))
-  body.push(box(t, -0.05, 23.4, 0.05, 25))
-  body.push(box(t, -0.65, 24.92, 0.65, 25))
-  body.push(box(t, -0.65, 23.98, 0.65, 24.03))
+  body.push(box(t, { x0: -0.05, y0: 23.4, x1: 0.05, y1: 25 }))
+  body.push(box(t, { x0: -0.65, y0: 24.92, x1: 0.65, y1: 25 }))
+  body.push(box(t, { x0: -0.65, y0: 23.98, x1: 0.65, y1: 24.03 }))
   body.push(poly([t(0.8, 24.48), t(0.42, 24.66), t(0.42, 24.3)]))
   body.push(poly([t(-1.05, 24.46), t(-0.5, 24.46), t(-0.5, 24.52), t(-1.05, 24.52)]))
   body.push(poly([t(-1.2, 24.72), t(-0.85, 24.52), t(-1.2, 24.32), t(-0.95, 24.52)]))
-  body.push(box(t, -0.9, 24.47, 0.5, 24.51))
-  // the portico in front of the tower door: steps, columns, a pediment
+  body.push(box(t, { x0: -0.9, y0: 24.47, x1: 0.5, y1: 24.51 }))
+}
+
+function addTower(t: ElevationPlane, civic: Civic): void {
+  const { body, carve, dial } = civic
+  body.push(box(t, { x0: -2.9, y0: 0, x1: 2.9, y1: 1.3 }))
+  body.push(box(t, { x0: -2.5, y0: 1.3, x1: 2.5, y1: 12.6 }))
+  for (let y = 1.6; y < 12.4; y += 0.9) {
+    const long = Math.round((y - 1.6) / 0.9) % 2 === 0
+    for (const side of [-1, 1]) {
+      const xa = side * 2.5
+      const xb = side * (2.5 - (long ? 0.8 : 0.45))
+      carve.push(box(t, { x0: Math.min(xa, xb), y0: y, x1: Math.max(xa, xb), y1: y + 0.06 }))
+    }
+  }
+  body.push(box(t, { x0: -2.8, y0: 12.6, x1: 2.8, y1: 13.05 }))
+  body.push(box(t, { x0: -2.6, y0: 13.05, x1: 2.6, y1: 16.4 }))
+  body.push(box(t, { x0: -2.95, y0: 16.4, x1: 2.95, y1: 16.85 }))
+  carve.push(box(t, { x0: -2.8, y0: 12.95, x1: 2.8, y1: 13.02 }))
+  carve.push(box(t, { x0: -2.95, y0: 16.75, x1: 2.95, y1: 16.8 }))
+  addClockDial(t, dial, carve)
+  addBelfryAndSpire(t, body, carve)
+}
+
+function addPortico(body: string[], carve: string[]): void {
   const p = at(TOWER_Z - 1.2)
   body.push(poly([p(-3.9, 0), p(3.9, 0), p(3.6, 0.6), p(-3.6, 0.6)]))
-  body.push(box(p, -3.4, 0.6, 3.4, 5.1))
+  body.push(box(p, { x0: -3.4, y0: 0.6, x1: 3.4, y1: 5.1 }))
   body.push(poly([p(-3.8, 5.1), p(3.8, 5.1), p(0, 6.6)]))
-  carve.push(box(p, -3.9, 0.18, 3.9, 0.22))
-  carve.push(box(p, -3.7, 0.4, 3.7, 0.44))
-  carve.push(box(p, -3.4, 4.88, 3.4, 4.95))
+  carve.push(box(p, { x0: -3.9, y0: 0.18, x1: 3.9, y1: 0.22 }))
+  carve.push(box(p, { x0: -3.7, y0: 0.4, x1: 3.7, y1: 0.44 }))
+  carve.push(box(p, { x0: -3.4, y0: 4.88, x1: 3.4, y1: 4.95 }))
   carve.push(
     poly([
       p(-3.05, 5.32),
@@ -168,7 +175,17 @@ export function courthouse(): Civic {
     ]),
   )
   for (const cx of [-2.75, -0.95, 0.95, 2.75]) {
-    carve.push(box(p, cx + 0.22, 0.75, cx + 0.3, 4.75))
+    carve.push(box(p, { x0: cx + 0.22, y0: 0.75, x1: cx + 0.3, y1: 4.75 }))
   }
-  return { body, dial, carve }
+}
+
+export function courthouse(): Civic {
+  const civic: Civic = { body: [], dial: [], carve: [] }
+  // the hall: plinth, walls, cornice, hipped roof, chimneys
+  addHall(at(HALL_Z), civic.body, civic.carve)
+  // the tower: plinth, brick shaft with quoins, string course, clock stage, cornice
+  addTower(at(TOWER_Z), civic)
+  // the portico in front of the tower door: steps, columns, a pediment
+  addPortico(civic.body, civic.carve)
+  return civic
 }

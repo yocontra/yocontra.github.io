@@ -4,15 +4,16 @@
  */
 import type { Building, RoofSpec, Side } from './layout.ts'
 
+export interface RoofSpecOptions {
+  falseFront: boolean
+  front: Side
+  span: number
+  bays: number
+}
+
 /** The roof spec a building kind gets, matching the scene's old inline choices. */
-// biome-ignore lint/complexity/useMaxParams: the roof math takes its coordinates positionally
-export function roofSpecFor(
-  b: Building,
-  falseFront: boolean,
-  front: Side,
-  span: number,
-  bays: number,
-): RoofSpec {
+export function roofSpecFor(b: Pick<Building, 'w' | 'd'>, opts: RoofSpecOptions): RoofSpec {
+  const { falseFront, front, span, bays } = opts
   if (falseFront) {
     return {
       axis: front === 'n' || front === 's' ? 'z' : 'x',

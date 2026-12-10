@@ -135,7 +135,6 @@ function queryElements(root: HTMLElement): FlowElements {
     panel: must(root, '[data-flow-panel]', HTMLDetailsElement),
     form,
     hudBox: must(root, '[data-flow-hud]', HTMLElement),
-    // biome-ignore lint/security/noSecrets: a CSS selector, not a credential
     hudBackend: must(root, '[data-hud="backend"]', HTMLElement),
     hudFps: must(root, '[data-hud="fps"]', HTMLElement),
     hudRes: must(root, '[data-hud="res"]', HTMLElement),
@@ -264,7 +263,6 @@ class FlowPlayground {
         ? { params: this.model, scrollTarget: this.el.stage, prefer: kind }
         : { params: this.model, scrollTarget: this.el.stage }
       // Backends are tried one after another on purpose: each attempt needs a fresh canvas.
-      // biome-ignore lint/performance/noAwaitInLoops: sequential fallback, not parallelisable work
       const next = await mountHero(this.freshCanvas(), opts)
       if (token !== this.mountToken) {
         next?.destroy()

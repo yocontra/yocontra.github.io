@@ -9,7 +9,7 @@ import {
   WEAPON_RIFLE,
   WEAPON_SHOTGUN,
 } from '../contract/town.ts'
-import { Hud } from '../ffa/client/hud.ts'
+import { Hud, type ReticleState } from '../ffa/client/hud.ts'
 import { Minimap } from '../ffa/client/minimap.ts'
 import { Riders } from '../ffa/client/riders.ts'
 import { Rounds } from '../ffa/client/round.ts'
@@ -67,6 +67,13 @@ export class FrontierHud {
   private killer: string | null = null
   private readonly viewport: GameViewport
   private mapPaint: { at: number; x: number; z: number; aim: number; shooter: boolean } | undefined
+  private readonly reticleState: ReticleState = {
+    x: 0,
+    y: 0,
+    visible: true,
+    close: null,
+    ready: false,
+  }
   constructor(
     root: HTMLElement,
     session: FrontierSession,
@@ -272,15 +279,15 @@ export class FrontierHud {
       protectedFor: Math.max(0, (player.protectUntil - world.tick) / TICK_HZ),
       lowPower: false,
     })
-    this.hud.setReticle(
-      aim.x,
-      aim.y,
-      true,
+    this.reticleState.x = aim.x
+    this.reticleState.y = aim.y
+    this.reticleState.visible = true
+    this.reticleState.close =
       player.deadEyeStart >= 0
         ? Math.min(1, (world.tick - player.deadEyeStart) / DEAD_EYE_CLOSE_TICKS)
-        : null,
-      deadEyeReady(world, player),
-    )
+        : null
+    this.reticleState.ready = deadEyeReady(world, player)
+    this.hud.setReticle(this.reticleState)
     const half = player.weapon === WEAPON_SHOTGUN ? 0.5 : 1
     const spread = Math.tan((spreadFor(player) * half * Math.PI) / 180)
     this.hud.setCrosshair(aim.shooter, Math.max(4, spread * aim.focalPixels), false)

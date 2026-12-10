@@ -18,21 +18,21 @@ export function breakGlass(w: World, index: number): void {
   w.events.push({ type: 'glass_break', window: index })
 }
 
+export interface GlassRay {
+  ox: number
+  oy: number
+  oz: number
+  dx: number
+  dy: number
+  dz: number
+}
+
 /**
  * Shatter every intact pane whose plane this ray crosses before `maxDist`, emitting one
  * `glass_break` per pane. The caller's bullet trace continues unchanged.
  */
-// biome-ignore lint/complexity/useMaxParams: a ray origin and direction are positional in the shot hot path
-export function shatterGlass(
-  w: World,
-  ox: number,
-  oy: number,
-  oz: number,
-  dx: number,
-  dy: number,
-  dz: number,
-  maxDist: number,
-): void {
+export function shatterGlass(w: World, ray: GlassRay, maxDist: number): void {
+  const { ox, oy, oz, dx, dy, dz } = ray
   for (const p of w.grid.glass) {
     if (w.glass[p.index] === 1) {
       continue

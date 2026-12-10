@@ -168,7 +168,6 @@ describe('POST /store/buy', () => {
       [42, 400],
     ]
     for (const [itemId, status] of tries) {
-      // biome-ignore lint/performance/noAwaitInLoops: purchases are sequential
       expect((await call('POST', '/store/buy', { as: id, body: { itemId } })).status).toBe(status)
     }
   })

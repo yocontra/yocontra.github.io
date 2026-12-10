@@ -44,19 +44,16 @@ class FakeStatement {
     return { results: [], success: true, meta: { changes: info.changes } }
   }
 
-  // biome-ignore lint/suspicious/useAwait: mirrors D1's async API
-  async first<T>(): Promise<T | null> {
-    return (this.exec().results[0] as T | undefined) ?? null
+  first<T>(): Promise<T | null> {
+    return Promise.resolve((this.exec().results[0] as T | undefined) ?? null)
   }
 
-  // biome-ignore lint/suspicious/useAwait: mirrors D1's async API
-  async all<T>(): Promise<{ results: T[] }> {
-    return { results: this.exec().results as T[] }
+  all<T>(): Promise<{ results: T[] }> {
+    return Promise.resolve({ results: this.exec().results as T[] })
   }
 
-  // biome-ignore lint/suspicious/useAwait: mirrors D1's async API
-  async run(): Promise<Result> {
-    return this.exec()
+  run(): Promise<Result> {
+    return Promise.resolve(this.exec())
   }
 }
 

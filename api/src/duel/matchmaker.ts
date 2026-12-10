@@ -29,12 +29,12 @@ import {
   effectiveLevel,
 } from '../../../src/experiments/out-west/data/progression.ts'
 import { budgetState } from '../budget.ts'
+import { getProfileDetail } from '../economy/profile.ts'
 import { dyesOf } from '../economy/sinks.ts'
 import type { Env } from '../env.ts'
 import { rttStats } from '../judge.ts'
 import { isShadowed, standing } from '../moderation/flags.ts'
 import { DODGE_WINDOW_MS } from '../net/constants.ts'
-import { getProfileDetail } from './external.ts'
 import { eligibleGhosts, type GhostCandidate } from './ghost.ts'
 import { linkOkForPvp } from './judge-pvp.ts'
 import { ghostButton, pickGhost, planTick, type QueueEntry, windowFor } from './queue.ts'
@@ -315,7 +315,6 @@ export class Matchmaker extends DurableObject<Env> {
     )
     for (const action of actions) {
       try {
-        // biome-ignore lint/performance/noAwaitInLoops: rooms are created one at a time, in queue order
         await (action.kind === 'pair'
           ? this.pairUp(waiting, action.a, action.b)
           : this.ghostDuel(waiting, action.a))
@@ -358,7 +357,6 @@ export class Matchmaker extends DurableObject<Env> {
     const until = Date.now() + IN_ROOM_TTL_MS
     for (const id of init.accounts) {
       if (id) {
-        // biome-ignore lint/performance/noAwaitInLoops: at most two writes
         await this.ctx.storage.put(`room:${id}`, until)
         await this.ctx.storage.delete(`priority:${id}`)
       }

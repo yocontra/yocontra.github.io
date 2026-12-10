@@ -286,9 +286,12 @@ const tickets: Handler = async (request, env) => {
     const player = { accountId: auth.claims.sub, name: auth.claims.name }
     const now = Date.now()
     const ticket = await issueTicket(env, player, purpose as TicketPurpose, now)
-    return json(request, env, { ticket, expiresAt: now + TICKET_TTL_MS }, 201, {
-      'Cache-Control': 'no-store',
-    })
+    return json(
+      request,
+      env,
+      { ticket, expiresAt: now + TICKET_TTL_MS },
+      { status: 201, headers: { 'Cache-Control': 'no-store' } },
+    )
   } catch (err) {
     if (err instanceof AccountGoneError) {
       return error(request, env, 401, 'That account is gone. Sign in again.')
@@ -316,9 +319,12 @@ const appAuthorize: Handler = async (request, env) => {
     authTime: auth.claims.auth_time * 1000,
   })
   return result.ok
-    ? json(request, env, { code: result.code, redirect: result.redirect }, 201, {
-        'Cache-Control': 'no-store',
-      })
+    ? json(
+        request,
+        env,
+        { code: result.code, redirect: result.redirect },
+        { status: 201, headers: { 'Cache-Control': 'no-store' } },
+      )
     : error(request, env, 400, result.error)
 }
 

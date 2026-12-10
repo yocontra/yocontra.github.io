@@ -24,7 +24,7 @@ If Node reports `EMFILE` from the file watcher, run `CHOKIDAR_USEPOLLING=true bu
 ## Checks
 
 ```bash
-bun run check            # lint, format, type checks, tests, debt and asset checks
+bun run check            # lint, format, type checks, tests and asset checks
 bun run test             # API and client tests
 bun run typecheck        # Astro component checks and tsrs for every TypeScript project
 bun run fix              # apply lint fixes and format source
@@ -40,12 +40,6 @@ Rolldown Worker bundle and its WebAssembly modules. Wrangler ships esbuild as a 
 ```bash
 git config core.hooksPath .githooks
 ```
-
-The ratchets in `scripts/` keep the debt visible:
-
-- `lint-debt.ts` caps the number of Biome suppressions.
-- `debt-audit.ts` caps cross-boundary duplicated constants, name-based scene classification and
-  `as unknown as` in shipping source. Lower a baseline in the same commit that fixes one.
 
 ## Layout
 

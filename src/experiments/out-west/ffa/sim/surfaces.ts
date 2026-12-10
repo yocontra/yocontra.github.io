@@ -1,7 +1,12 @@
 /** Static pathfinding occupancy derived from authored layout. Native PlayCanvas owns all movement,
  * support, contact response and shot collision; these helpers only build and prune bot routes. */
 import type { ShapedCover } from './cover-shape.ts'
-import type { Grid, Rect, Surface } from './layout.ts'
+import type { Circle, Grid, Rect, Surface } from './layout.ts'
+
+export interface CapsuleQuery extends Circle {
+  feetY: number
+  height?: number
+}
 
 const BODY_HEIGHT = 1.8
 const STEP_UP = 0.35
@@ -46,15 +51,8 @@ export function circleHitsRect(x: number, z: number, r: number, rect: Rect): boo
 }
 
 /** Whether the capsule at (x, z, feetY) overlaps a solid. */
-// biome-ignore lint/complexity/useMaxParams: compact pathfinding occupancy queries
-export function blockedAt(
-  grid: Grid,
-  x: number,
-  z: number,
-  r: number,
-  feetY: number,
-  height = BODY_HEIGHT,
-): boolean {
+export function blockedAt(grid: Grid, capsule: CapsuleQuery): boolean {
+  const { x, z, r, feetY, height = BODY_HEIGHT } = capsule
   const head = feetY + height
   const c = grid.cell
   const c0 = Math.floor((x - r) / c)

@@ -85,7 +85,6 @@ export async function reconnectableSession(
     let failure = reason
     for (const delay of [0, 500, 1500]) {
       if (delay > 0) {
-        // biome-ignore lint/performance/noAwaitInLoops: reservations retry sequentially with bounded backoff
         await new Promise((resolve) => setTimeout(resolve, delay))
       }
       if (lifecycle.signal.aborted) {

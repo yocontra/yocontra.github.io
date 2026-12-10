@@ -72,7 +72,6 @@ try {
         gpu: Reflect.get(globalThis, '__owTextureStats')?.(),
       }
     })
-    // biome-ignore lint/suspicious/noPlaywrightNetworkidle: this fixture drains deliberately aborted texture requests to detect late GPU resurrection.
     await page.waitForLoadState('networkidle')
     result.gpu = await page.evaluate(() => Reflect.get(globalThis, '__owTextureStats')?.())
     if (!result.result.cancelled || errors.length > 0 || result.gpu.bytes !== 0) {

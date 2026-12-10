@@ -78,7 +78,6 @@ it('imports without simulator side effects and plans only guest/headless lifecyc
   expect(() => commandPlan('booted', url, 10_892)).toThrow()
   expect(() => commandPlan(device, url, 80)).toThrow()
   expect(() => preflightURL('https://example.com', 'id')).toThrow()
-  // biome-ignore lint/security/noSecrets: deliberately invalid synthetic credential URL
   expect(() => preflightURL('http://name:secret@localhost', 'id')).toThrow()
 })
 it('refuses existing or unrelated simulator sessions', () => {
@@ -159,7 +158,6 @@ function privacyFixture(original: string | null, backup?: string, hash = '') {
     storage.set('ow.settings.v1', original)
   }
   if (backup) {
-    // biome-ignore lint/security/noSecrets: fixed localStorage key, not a credential
     storage.set('__owQaSettingsBackup', backup)
   }
   let nativeCalls = 0
@@ -217,7 +215,6 @@ it('blocks microphone and temporarily selects auto graphics while preserving exa
   })
   value.guard.restoreSettings()
   expect(value.storage.get('ow.settings.v1')).toBe(original)
-  // biome-ignore lint/security/noSecrets: fixed localStorage key, not a credential
   expect(value.storage.has('__owQaSettingsBackup')).toBe(false)
 })
 it('restores absent/malformed settings and preserves a crash backup instead of overwriting it', () => {

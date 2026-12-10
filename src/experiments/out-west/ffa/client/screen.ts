@@ -16,21 +16,24 @@ export interface ScreenPoint {
   angle: number
 }
 
+export interface WorldPoint {
+  x: number
+  y: number
+  z: number
+}
+
 const v = new Vec3()
 const world = new Vec3()
 const direction = new Vec3()
 
-// biome-ignore lint/complexity/useMaxParams: a hot-path projection helper takes positional numbers
 export function toScreen(
   cam: CameraComponent,
-  wx: number,
-  wy: number,
-  wz: number,
+  point: WorldPoint,
   inset: number,
   out: ScreenPoint,
 ): ScreenPoint {
   const { width: w, height: h } = cam.system.app.graphicsDevice.clientRect
-  world.set(wx, wy, wz)
+  world.set(point.x, point.y, point.z)
   direction.sub2(world, cam.entity.getPosition())
   const behind = direction.dot(cam.entity.forward) < cam.nearClip
   cam.worldToScreen(world, v)

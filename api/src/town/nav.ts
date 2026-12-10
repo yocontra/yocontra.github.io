@@ -40,7 +40,7 @@ function legClear(grid: Grid, from: Point & { y?: number }, to: Point): boolean 
     const z = from.z + (to.z - from.z) * t
     if (
       circleBlocked(grid, { x, z, r: radius }, BLOCK_MOVE) ||
-      blockedAt(grid, x, z, radius, from.y ?? 0)
+      blockedAt(grid, { x, z, r: radius, feetY: from.y ?? 0 })
     ) {
       return false
     }
@@ -76,7 +76,7 @@ export function buildNav(grid: Grid): NavGrid {
       const z = (row + 0.5) * NAV_CELL
       free[row * n + col] =
         circleBlocked(grid, { x, z, r: PLAYER_RADIUS + 0.05 }, BLOCK_MOVE) ||
-        blockedAt(grid, x, z, PLAYER_RADIUS + 0.05, 0)
+        blockedAt(grid, { x, z, r: PLAYER_RADIUS + 0.05, feetY: 0 })
           ? 0
           : 1
     }

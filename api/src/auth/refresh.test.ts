@@ -68,7 +68,6 @@ describe('refresh tokens', () => {
     const lostToken = lost.ok ? lost.grant.refreshToken : ''
     // The reloaded page presents the old cookie, inside and well past the 10 s race grace.
     for (const later of [500, ROTATION_GRACE_MS + 1, REPLAY_WINDOW_MS - 1]) {
-      // biome-ignore lint/performance/noAwaitInLoops: one reload after another
       const again = await rotateSession(env, first.refreshToken, 'web', {
         now: now + later,
         client: CLIENT,

@@ -53,8 +53,7 @@ const getAccount: Handler = async (request, env, _url, claims) => {
       createdAt: row.created_at,
       passkeys: await listPasskeys(env, claims.sub),
     },
-    200,
-    NO_STORE,
+    { status: 200, headers: NO_STORE },
   )
 }
 
@@ -67,13 +66,18 @@ const removeAccount: Handler = async (request, env, url, claims) => {
     return error(request, env, 403, REAUTH_NEEDED)
   }
   await deleteAccount(env, claims.sub)
-  const res = json(request, env, { ok: true }, 200, NO_STORE)
+  const res = json(request, env, { ok: true }, { status: 200, headers: NO_STORE })
   res.headers.append('Set-Cookie', clearRefreshCookie(env, url))
   return res
 }
 
 const getPasskeys: Handler = async (request, env, _url, claims) =>
-  json(request, env, { passkeys: await listPasskeys(env, claims.sub) }, 200, NO_STORE)
+  json(
+    request,
+    env,
+    { passkeys: await listPasskeys(env, claims.sub) },
+    { status: 200, headers: NO_STORE },
+  )
 
 const passkeyOptions: Handler = async (request, env, _url, claims) => {
   const blocked = await limited(request, env, LIMITS.sensitive, claims.sub)
@@ -92,7 +96,7 @@ const passkeyOptions: Handler = async (request, env, _url, claims) => {
     accountId: claims.sub,
     name,
   })
-  return json(request, env, options, 200, NO_STORE)
+  return json(request, env, options, { status: 200, headers: NO_STORE })
 }
 
 const addPasskey: Handler = async (request, env, _url, claims) => {
@@ -110,7 +114,12 @@ const addPasskey: Handler = async (request, env, _url, claims) => {
   } catch {
     return error(request, env, 409, 'That passkey is already on an account.')
   }
-  return json(request, env, { passkeys: await listPasskeys(env, claims.sub) }, 201, NO_STORE)
+  return json(
+    request,
+    env,
+    { passkeys: await listPasskeys(env, claims.sub) },
+    { status: 201, headers: NO_STORE },
+  )
 }
 
 async function deletePasskey(
@@ -125,7 +134,12 @@ async function deletePasskey(
   if (!(await removePasskey(env, claims.sub, id))) {
     return error(request, env, 409, 'You need at least one passkey to sign in.')
   }
-  return json(request, env, { passkeys: await listPasskeys(env, claims.sub) }, 200, NO_STORE)
+  return json(
+    request,
+    env,
+    { passkeys: await listPasskeys(env, claims.sub) },
+    { status: 200, headers: NO_STORE },
+  )
 }
 
 const ROUTES: Readonly<Record<string, Handler>> = {

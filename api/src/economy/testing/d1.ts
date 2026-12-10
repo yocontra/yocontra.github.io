@@ -91,7 +91,6 @@ async function migrate(db: D1Database): Promise<void> {
   const hasAccounts = files.some((f) => f.startsWith('0003_'))
   for (const file of files) {
     if (!hasAccounts && file.startsWith('0004_')) {
-      // biome-ignore lint/performance/noAwaitInLoops: migrations apply strictly in order
       await db.prepare('CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL)').run()
     }
     const statements = statementsOf(readFileSync(join(MIGRATIONS, file), 'utf8'))

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/suspicious/noApproximativeNumericConstant: slice times, not constants
 /**
  * Takes kept from an earlier cast whose raw files are gone: `legacy/<id>.m4a` is that speaker's
  * shipped file as it was, and each line is the slice [at, len] in seconds (from the

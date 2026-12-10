@@ -129,7 +129,6 @@ export class CreditOutbox {
       }
       this.inflight.add(key)
       try {
-        // biome-ignore lint/performance/noAwaitInLoops: one account's credits apply in order
         await this.apply(value.job)
         await this.storage.delete(key)
       } catch (err) {

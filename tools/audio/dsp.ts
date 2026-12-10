@@ -1,6 +1,3 @@
-// biome-ignore-all lint/performance/useTopLevelRegex: ffmpeg log parsing, run once per file
-// biome-ignore-all lint/style/useNamedCaptureGroup: one-number captures from ffmpeg logs
-// biome-ignore-all lint/complexity/useMaxParams: DSP helpers take positional numeric args (frequencies, times, levels), like ffmpeg filters
 /**
  * Small offline DSP kit for the out west audio build: ffmpeg does decoding, filtering, loudness
  * measurement and AAC encoding; TypeScript does the sample-exact work (trims, layering, fades,
@@ -333,14 +330,18 @@ export interface Loudness {
   tp: number
 }
 
+const EBU_LUFS = /I:\s*(?<lufs>-?[\d.]+) LUFS/u
+const EBU_MOMENTARY = / M:\s*(?<m>-?[\d.]+)/gu
+const EBU_TP = /True peak:\s*Peak:\s*(?<tp>-?[\d.]+|-inf)/u
+
 function parseEbu(err: string): Loudness {
   const sum = err.slice(err.lastIndexOf('Summary:'))
-  let lufs = Number.parseFloat(sum.match(/I:\s*(-?[\d.]+) LUFS/u)?.[1] ?? 'NaN')
+  let lufs = Number.parseFloat(sum.match(EBU_LUFS)?.groups?.lufs ?? 'NaN')
   if (!Number.isFinite(lufs) || lufs <= -69) {
-    const ms = [...err.matchAll(/ M:\s*(-?[\d.]+)/gu)].map((m) => Number.parseFloat(m[1] ?? ''))
+    const ms = [...err.matchAll(EBU_MOMENTARY)].map((m) => Number.parseFloat(m.groups?.m ?? ''))
     lufs = Math.max(...ms.filter(Number.isFinite))
   }
-  const tp = Number.parseFloat(sum.match(/True peak:\s*Peak:\s*(-?[\d.]+|-inf)/u)?.[1] ?? '-200')
+  const tp = Number.parseFloat(sum.match(EBU_TP)?.groups?.tp ?? '-200')
   return { lufs, tp: Number.isFinite(tp) ? tp : -200 }
 }
 
@@ -388,12 +389,24 @@ export interface Encoded {
   bytes: number
 }
 
+export interface MasterOpts {
+  target: number
+  maxGR: number
+  kbps: number
+}
+
 /**
  * Bring `ch` to `target` LUFS with true peak ≤ −1 dBTP after AAC encoding. Peaks above the ceiling
  * are limited, by at most `maxGR` dB; past that the whole sound is turned down instead (it then
  * lands under target, and the report shows it). Writes AAC-LC `.m4a` (Apple encoder, faststart).
  */
-export function master(ch: Ch, out: string, target: number, maxGR: number, kbps: number): Encoded {
+export function master(
+  ch: Ch,
+  out: string,
+  ...args: [opts: MasterOpts] | [target: number, maxGR: number, kbps: number]
+): Encoded {
+  const [target, maxGR, kbps] =
+    args.length === 1 ? [args[0].target, args[0].maxGR, args[0].kbps] : args
   const m = loudness(ch)
   let g = target - m.lufs
   const peakDb = linToDb(peak(ch))

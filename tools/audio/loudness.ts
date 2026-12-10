@@ -1,5 +1,3 @@
-// biome-ignore-all lint/performance/useTopLevelRegex: ffmpeg log parsing, run once per file
-// biome-ignore-all lint/style/useNamedCaptureGroup: one-number captures from ffmpeg logs
 /**
  * Offline loudness report for every audio file under the given directories (or files).
  *
@@ -16,7 +14,18 @@ import { basename, join } from 'node:path'
 
 const FFMPEG = '/opt/homebrew/bin/ffmpeg'
 const FFPROBE = '/opt/homebrew/bin/ffprobe'
-const AUDIO = /\.(m4a|mp3|wav|ogg|aac)$/iu
+const AUDIO = /\.(?:m4a|mp3|wav|ogg|aac)$/iu
+const PEAK_LEVEL = /Peak level dB:\s*(?<v>-?[\d.]+|-inf)/u
+const PROBE_DUR = /duration=(?<v>[\d.]+)/u
+const EBU_LUFS = /I:\s*(?<v>-?[\d.]+) LUFS/u
+const EBU_MOMENTARY = / M:\s*(?<v>-?[\d.]+)/gu
+const PROBE_CODEC = /codec_name=(?<v>\w+)/u
+const PROBE_CH = /channels=(?<v>\d+)/u
+const PROBE_RATE = /sample_rate=(?<v>\d+)/u
+const PROBE_BITRATE = /bit_rate=(?<v>\d+)/u
+const EBU_LRA = /LRA:\s*(?<v>-?[\d.]+) LU/u
+const EBU_TP = /True peak:\s*Peak:\s*(?<v>-?[\d.]+|-inf) dBFS/u
+const EBU_SP = /Sample peak:\s*Peak:\s*(?<v>-?[\d.]+|-inf) dBFS/u
 
 export interface Row {
   file: string
@@ -40,8 +49,8 @@ function run(cmd: string[]): string {
 }
 
 function num(re: RegExp, s: string, fallback = Number.NaN): number {
-  const m = s.match(re)
-  return m?.[1] ? Number.parseFloat(m[1]) : fallback
+  const v = s.match(re)?.groups?.v
+  return v ? Number.parseFloat(v) : fallback
 }
 
 /** Peak level (dBFS) of a window of the file. */
@@ -62,7 +71,7 @@ function windowPeak(file: string, from: number, len: number): number {
     'null',
     '-',
   ])
-  return num(/Peak level dB:\s*(-?[\d.]+|-inf)/u, out, -120)
+  return num(PEAK_LEVEL, out, -120)
 }
 
 export function measure(file: string): Row {
@@ -76,7 +85,7 @@ export function measure(file: string): Row {
     'default=nw=1',
     file,
   ])
-  const dur = num(/duration=([\d.]+)/u, probe, 0)
+  const dur = num(PROBE_DUR, probe, 0)
   const ebu = run([
     FFMPEG,
     '-hide_banner',
@@ -85,33 +94,32 @@ export function measure(file: string): Row {
     file,
     '-af',
     // Pad one-shots shorter than the 400 ms momentary window so they still get a reading.
-    // biome-ignore lint/security/noSecrets: an ffmpeg filter graph, not a secret
     'apad=whole_dur=0.5,ebur128=peak=true+sample',
     '-f',
     'null',
     '-',
   ])
   const summary = ebu.slice(ebu.lastIndexOf('Summary:'))
-  let lufs = num(/I:\s*(-?[\d.]+) LUFS/u, summary)
+  let lufs = num(EBU_LUFS, summary)
   if (!Number.isFinite(lufs) || lufs < -69) {
     // Too short for the gated integral: use the loudest momentary (400 ms) reading instead.
-    const moments = [...ebu.matchAll(/ M:\s*(-?[\d.]+)/gu)].map((m) =>
-      Number.parseFloat(m[1] ?? ''),
+    const moments = [...ebu.matchAll(EBU_MOMENTARY)].map((m) =>
+      Number.parseFloat(m.groups?.v ?? ''),
     )
     lufs = Math.max(...moments.filter(Number.isFinite))
   }
   return {
     file: basename(file),
-    codec: probe.match(/codec_name=(\w+)/u)?.[1] ?? '?',
-    ch: num(/channels=(\d+)/u, probe, 0),
-    rate: num(/sample_rate=(\d+)/u, probe, 0),
-    kbps: Math.round(num(/bit_rate=(\d+)/u, probe, 0) / 1000),
+    codec: probe.match(PROBE_CODEC)?.groups?.v ?? '?',
+    ch: num(PROBE_CH, probe, 0),
+    rate: num(PROBE_RATE, probe, 0),
+    kbps: Math.round(num(PROBE_BITRATE, probe, 0) / 1000),
     dur,
     kb: Math.round(statSync(file).size / 1024),
     lufs,
-    lra: num(/LRA:\s*(-?[\d.]+) LU/u, summary),
-    tp: num(/True peak:\s*Peak:\s*(-?[\d.]+|-inf) dBFS/u, summary),
-    peak: num(/Sample peak:\s*Peak:\s*(-?[\d.]+|-inf) dBFS/u, summary),
+    lra: num(EBU_LRA, summary),
+    tp: num(EBU_TP, summary),
+    peak: num(EBU_SP, summary),
     head: windowPeak(file, 0, 0.01),
     tail: windowPeak(file, Math.max(0, dur - 0.03), 0.025),
   }

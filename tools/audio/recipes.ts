@@ -1,5 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: DSP helpers take positional numeric args (counts, times, levels)
-// biome-ignore-all lint/style/noExcessiveLinesPerFile: one recipe per shipped sound, in one table
 /**
  * How every shipped out west 3D sound is made from its raw take (`manifest.ts`) or a first-party /
  * CC0 original. Run with `build.ts`. Each recipe returns audio at 48 kHz; `build.ts` masters it to
@@ -8,26 +6,16 @@
  * Mono for everything positional or centred (half the decoded memory); stereo only where width is
  * the point: the gunshot town tail, the ambience beds and the music.
  */
-import { existsSync, mkdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { beatGrid, gallop } from './beats.ts'
 import {
   type Ch,
-  concat,
-  events,
   fade,
   filt,
   gain,
-  linToDb,
   load,
   loopify,
   loudness,
   mixInto,
-  mono,
-  onset,
-  type Packed,
   pack,
-  peak,
   secs,
   silence,
   slice,
@@ -35,143 +23,22 @@ import {
   tick,
 } from './dsp.ts'
 import { FRONTIER_RECIPES } from './frontier-recipes.ts'
-import { findLoop, findLoopAmong } from './loops.ts'
-
-const HERE = import.meta.dir
-const RAW = resolve(HERE, 'raw')
-const ROOT = resolve(HERE, '../..')
-/** The redesign commit the 2019 / CC0 originals are read from, so a rebuild never re-processes its own output. */
-const ORIGIN = 'ed10ef6'
-
-export interface Recipe {
-  /** Output path under `public/experiments/out-west/3d/`. */
-  out: string
-  /** Loudness target, LUFS (integrated; loudest momentary for one-shots). */
-  lufs: number
-  /** Most the limiter may take off the peaks, dB. */
-  maxGR?: number
-  kbps?: number
-  credit: string
-  make: () => Ch | Packed
-}
-
-const raw = (id: string) => `${RAW}/${id}.mp3`
-/** A Lyria take (`generate.ts`: take N is seed + N − 1). */
-const lyriaTake = (id: string, take: number) => `${RAW}/${id}${take > 1 ? `.t${take}` : ''}.wav`
-
-/** An original from the repo at ORIGIN, extracted once into raw/orig. */
-function orig(path: string): string {
-  const out = `${RAW}/orig/${path.replaceAll('/', '_')}`
-  if (!existsSync(out)) {
-    mkdirSync(dirname(out), { recursive: true })
-    const p = Bun.spawnSync(['git', 'show', `${ORIGIN}:${path}`], { cwd: ROOT, stdout: 'pipe' })
-    if (p.exitCode !== 0) {
-      throw new Error(`git show ${ORIGIN}:${path} failed`)
-    }
-    Bun.write(out, p.stdout)
-  }
-  return out
-}
-const OLD = (f: string) => orig(`public/experiments/out-west/assets/${f}`)
-const OLD3D = (f: string) => orig(`public/experiments/out-west/3d/sfx/${f}`)
-
-/** Normalise to a sample peak, so layer gains below mean something. */
-const norm = (ch: Ch, db = 0) => gain(ch, db - linToDb(peak(ch)))
-
-/** Cut from just before the attack, keep `len` s, fade the end. */
-function shot(ch: Ch, len: number, fadeOut = Math.min(0.25, len * 0.4), rel = -30): Ch {
-  const o = Math.max(0, onset(ch, rel) - 0.003)
-  return fade(slice(ch, o, o + len), 0.002, fadeOut)
-}
-
-/** Lay `n` separate events from a performance onto a fixed grid (`step` s apart, `len` s each). */
-function grid(ch: Ch, n: number, step: number, len: number, minGap: number): Ch {
-  const at = events(ch, n, minGap)
-  let out = silence(step * n, 1)
-  at.forEach((t, i) => {
-    const one = fade(slice(ch, Math.max(0, t - 0.008), t + len), 0.003, len * 0.45)
-    out = mixInto(out, norm(one, -1), i * step)
-  })
-  return out
-}
-
-/** Seamless streamed loop from a take that is already loop-shaped (ElevenLabs `--loop`). */
-function bed(ch: Ch, x = 1, post = 2): Packed {
-  const body = loopify(ch, 0, secs(ch), x)
-  return pack(body, slice(body, secs(body) - post), post)
-}
-
-/** Pseudo-stereo from mono: two different short early-reflection patterns, one per side. */
-function widen(m: Ch, a = '23|61', b = '37|79'): Ch {
-  const l = filt(m, `aecho=1:0.7:${a}:0.22|0.14`)[0]
-  const r = filt(m, `aecho=1:0.7:${b}:0.22|0.14`)[0]
-  const n = Math.min(l?.length ?? 0, r?.length ?? 0)
-  return [l?.slice(0, n) ?? new Float32Array(0), r?.slice(0, n) ?? new Float32Array(0)]
-}
-
-/** Pitch by semitones, keeping tempo (`keep`) or letting it follow like tape (darker, slower). */
-function pitch(path: string, ch: 1 | 2, semis: number, keep: boolean): Ch {
-  const r = 2 ** (semis / 12)
-  const tempo = keep ? `,atempo=${(1 / r).toFixed(6)}` : ''
-  return load(path, ch, `asetrate=${Math.round(48_000 * r)},aresample=48000${tempo}`)
-}
-
-/** A through-composed theme: play from the top, loop [start, end) found by `findLoop`. */
-function theme(path: string, sMax: number, endBy: number): Packed {
-  const ch = load(path, 2)
-  const lp = findLoop(ch, 2, sMax, endBy * 0.6, endBy)
-  const body = loopify(ch, lp.start, lp.end, 0.35)
-  const intro = slice(ch, 0, lp.start)
-  return pack(body, fade(intro, 0.01, 0), 2)
-}
-
-/** Lyria takes end mid-phrase: a loop must close this long before the end (plus `findLoop`'s 4 s window). */
-const LYRIA_TAIL = 0.6
-
-/**
- * A Lyria theme looped on whole bars: the beat grid (`beats.ts`) gives the downbeats, and the loop
- * is the best-matching (start downbeat, whole-bar length) pair that leaves room for the comparison
- * window, the longest few lengths preferred. `hot` lays the galloping streak layer on the beats:
- * its grid is fitted to the loop exactly (whole bars), so it wraps with the music.
- */
-function act(take: string, hot: boolean): Packed {
-  const ch = load(take, 2)
-  const g = beatGrid(ch)
-  const bar = g.period * 4
-  const last = secs(ch) - LYRIA_TAIL - 4
-  const downs = g.beats.filter((t, i) => i % 4 === g.first % 4 && t >= 0.25 && t <= 7)
-  const most = Math.floor((last - (downs[0] ?? 0)) / bar)
-  const pairs: [number, number][] = []
-  for (const s of downs) {
-    for (let n = Math.max(4, most - 2); s + n * bar <= last; n++) {
-      pairs.push([s, s + n * bar])
-    }
-  }
-  const lp = findLoopAmong(ch, pairs)
-  const bars = Math.round((lp.end - lp.start) / bar)
-  console.log(
-    `  ${take.split('/').pop()}: ${g.bpm.toFixed(1)} bpm, loop ${lp.start.toFixed(2)}–${lp.end.toFixed(2)} s (${bars} bars, match ${lp.score.toFixed(3)})`,
-  )
-  let body = loopify(ch, lp.start, lp.end, 0.25)
-  let intro = fade(slice(ch, 0, lp.start), 0.01, 0)
-  if (hot) {
-    // beats every (loop / whole beats) s from the body's first sample, so the layer wraps exactly
-    const p = secs(body) / (bars * 4)
-    const layer = (len: number, downbeat: number) => gallop(len, downbeat, p)
-    const level = loudness(body).lufs - 7
-    const drums = layer(secs(body), 0)
-    const k = level - loudness(drums).lufs
-    body = mixInto(body, drums, 0, k)
-    const lead = layer(secs(intro), secs(intro))
-    intro = mixInto(intro, fade(lead, Math.min(2, secs(intro)), 0), 0, k)
-  }
-  return pack(body, intro, 2)
-}
-
-const LYRIA = 'generated (Lyria 2, Google)'
-const GEN = 'generated (ElevenLabs)'
-/** Wind takes are mostly sub-80 Hz rumble that phone speakers can't play: thin it, add air. */
-const WIND_AIR = 'highpass=f=55,equalizer=f=900:t=q:w=1:g=3,highshelf=f=2500:g=6'
+import {
+  bed,
+  GEN,
+  grid,
+  HERE,
+  norm,
+  OLD,
+  OLD3D,
+  pitch,
+  type Recipe,
+  raw,
+  shot,
+  WIND_AIR,
+  widen,
+} from './recipes-helpers.ts'
+import { MUSIC_RECIPES } from './recipes-music.ts'
 
 // --------------------------------------------------------------------------- the gunshot kit
 
@@ -328,19 +195,32 @@ export const RECIPES: Record<string, Recipe> = {
     out: 'sfx/dirtsteps.m4a',
     lufs: -18,
     credit: GEN,
-    make: () => grid(load(raw('steps_dirt'), 1, 'highpass=f=40'), 6, 0.6, 0.45, 0.35),
+    make: () =>
+      grid(load(raw('steps_dirt'), 1, 'highpass=f=40'), {
+        n: 6,
+        step: 0.6,
+        len: 0.45,
+        minGap: 0.35,
+      }),
   },
   woodsteps: {
     out: 'sfx/woodsteps.m4a',
     lufs: -18,
     credit: GEN,
-    make: () => grid(load(raw('steps_wood'), 1, 'highpass=f=50'), 6, 0.6, 0.45, 0.35),
+    make: () =>
+      grid(load(raw('steps_wood'), 1, 'highpass=f=50'), {
+        n: 6,
+        step: 0.6,
+        len: 0.45,
+        minGap: 0.35,
+      }),
   },
   spursteps: {
     out: 'sfx/spursteps.m4a',
     lufs: -18,
     credit: GEN,
-    make: () => grid(load(raw('spurs'), 1, 'highpass=f=300'), 8, 1, 0.65, 0.4),
+    make: () =>
+      grid(load(raw('spurs'), 1, 'highpass=f=300'), { n: 8, step: 1, len: 0.65, minGap: 0.4 }),
   },
   // ---------------------------------------------------------------- ambience beds (streamed)
   amb_wind_day: {
@@ -410,7 +290,6 @@ export const RECIPES: Record<string, Recipe> = {
     credit: GEN,
     // One soft beat; the engine plays the lub and a quieter, lower dub from it.
     make: () => {
-      // biome-ignore lint/security/noSecrets: an ffmpeg filter, not a secret
       const x = shot(load(raw('heart'), 1, 'lowpass=f=180'), 0.3, 0.12)
       return mixInto(norm(x, -1), norm(thump(62, 44, 0.06, 0.25), -1), 0, -9)
     },
@@ -570,159 +449,6 @@ export const RECIPES: Record<string, Recipe> = {
     credit: '2019 original (`assets/shout.m4a`), remastered',
     make: () => fade(load(OLD('shout.m4a'), 1), 0.002, 0.2),
   },
-  // ---------------------------------------------------------------- music (streamed)
-  m_title: {
-    out: 'music/title.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: '2019 original (`assets/intro.m4a`), remastered and looped',
-    make: () => theme(OLD('intro.m4a'), 50, 157),
-  },
-  m_boss: {
-    out: 'music/boss.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: '2019 original (`assets/boss.m4a`), remastered and looped',
-    make: () => theme(OLD('boss.m4a'), 60, 198),
-  },
-  m_tension: {
-    out: 'music/tension.m4a',
-    lufs: -18,
-    kbps: 112,
-    credit: `${GEN}, pitched into A`,
-    // Tape-style down a major third into A: darker and slower, and further below the bell.
-    make: () => {
-      const m = mono(pitch(raw('s_tension'), 1, -4, false))
-      const body = loopify(m, 0, secs(m), 1.5)
-      const wide = widen(
-        concat(slice(body, secs(body) - 2), body, slice(body, 0, 2)),
-        '31|73',
-        '47|97',
-      )
-      // Re-cut after widening (the echoes are periodic with the loop, so the wrap stays seamless).
-      return {
-        ch: wide.map((c) => c.slice(0, Math.round((secs(body) + 4) * 48_000))),
-        loopStart: 2,
-        loopEnd: 2 + secs(body),
-      }
-    },
-  },
-  m_frontier: {
-    out: 'music/frontier.m4a',
-    lufs: -18,
-    kbps: 128,
-    credit: `${GEN}, pitched into A`,
-    make: () => bed(pitch(raw('s_frontier2'), 2, -2, true), 0.25),
-  },
-  m_victory: {
-    out: 'music/victory.m4a',
-    lufs: -18,
-    kbps: 128,
-    credit: LYRIA,
-    // audio director pass: the old synth sting (rated 4/10) redone as a Lyria trumpet flourish
-    make: () => shot(load(lyriaTake('l_victory', 2), 2), 6, 1.5, -40),
-  },
-  m_defeat: {
-    out: 'music/defeat.m4a',
-    lufs: -18,
-    kbps: 128,
-    credit: GEN,
-    make: () => fade(load(raw('s_defeat'), 2), 0.005, 1),
-  },
-  // ---------------------------------------------------------------- music, round two (Lyria 2)
-  m_saloon: {
-    out: 'music/saloon.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: LYRIA,
-    // audio director pass: a live fiddle band instead of the lone piano that read as MIDI
-    make: () => act(lyriaTake('l_saloon_c', 2), false),
-  },
-  /** The hub's second tune: the two take turns visit by visit (`AudioEngine.playSong`). */
-  m_saloon_b: {
-    out: 'music/saloon_b.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: LYRIA,
-    make: () => act(lyriaTake('l_saloon_d', 3), false),
-  },
-  /** The duel cues: the act theme thins to these for the walk and the standoff. */
-  m_duel_day: {
-    out: 'music/duel_day.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: LYRIA,
-    make: () => act(lyriaTake('l_duel_day', 1), false),
-  },
-  m_duel_dusk: {
-    out: 'music/duel_dusk.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: LYRIA,
-    make: () => act(lyriaTake('l_duel_dusk', 2), false),
-  },
-  m_duel_night: {
-    out: 'music/duel_night.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: LYRIA,
-    make: () => act(lyriaTake('l_duel_night', 3), false),
-  },
-  m_act_day: {
-    out: 'music/act_day.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: LYRIA,
-    make: () => act(lyriaTake('l_day_b', 3), false),
-  },
-  m_act_day_hot: {
-    out: 'music/act_day_hot.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: `${LYRIA}, with a synthesised percussion layer`,
-    make: () => act(lyriaTake('l_day_b', 3), true),
-  },
-  m_act_dusk: {
-    out: 'music/act_dusk.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: LYRIA,
-    make: () => act(lyriaTake('l_dusk_b', 1), false),
-  },
-  m_act_dusk_hot: {
-    out: 'music/act_dusk_hot.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: `${LYRIA}, with a synthesised percussion layer`,
-    make: () => act(lyriaTake('l_dusk_b', 1), true),
-  },
-  m_act_night: {
-    out: 'music/act_night.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: LYRIA,
-    make: () => act(lyriaTake('l_night_b', 1), false),
-  },
-  m_act_night_hot: {
-    out: 'music/act_night_hot.m4a',
-    lufs: -18,
-    kbps: 96,
-    credit: `${LYRIA}, with a synthesised percussion layer`,
-    make: () => act(lyriaTake('l_night_b', 1), true),
-  },
-  m_victory_big: {
-    out: 'music/victory_big.m4a',
-    lufs: -18,
-    kbps: 128,
-    credit: GEN,
-    make: () => shot(load(raw('s_victory_big'), 2), 5, 1.2, -40),
-  },
-  m_victory_lucky: {
-    out: 'music/victory_lucky.m4a',
-    lufs: -18,
-    kbps: 128,
-    credit: LYRIA,
-    make: () => shot(load(lyriaTake('l_lucky_b', 3), 2), 5, 1.2, -40),
-  },
+  ...MUSIC_RECIPES,
   ...FRONTIER_RECIPES,
 }

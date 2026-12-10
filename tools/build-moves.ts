@@ -25,20 +25,13 @@ const PLAYER = 'public/experiments/out-west/3d/baked/player.glb'
 /** Game clip name ← Universal Animation Library clip. */
 const CLIPS: Record<string, string> = {
   Sprint: 'Sprint_Loop',
-  // biome-ignore lint/style/useNamingConvention: the game's clip names
   Crouch_Idle: 'Crouch_Idle_Loop',
-  // biome-ignore lint/style/useNamingConvention: the game's clip names
   Crouch_Walk: 'Crouch_Fwd_Loop',
-  // biome-ignore lint/style/useNamingConvention: the game's clip names
   Jump_Start: 'Jump_Start',
-  // biome-ignore lint/style/useNamingConvention: the game's clip names
   Jump_Loop: 'Jump_Loop',
-  // biome-ignore lint/style/useNamingConvention: the game's clip names
   Jump_Land: 'Jump_Land',
   Reload: 'Pistol_Reload',
-  // biome-ignore lint/style/useNamingConvention: the game's clip names
   Aim_Up: 'Pistol_Aim_Up',
-  // biome-ignore lint/style/useNamingConvention: the game's clip names
   Aim_Down: 'Pistol_Aim_Down',
 }
 

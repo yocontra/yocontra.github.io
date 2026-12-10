@@ -17,7 +17,7 @@ import {
   OUTLAW_COUNT,
   SOLO_REWARDS,
 } from '../../../src/experiments/out-west/data/medals.ts'
-import { authenticate, type Player } from '../economy/auth.ts'
+import { authenticate, type Player } from '../auth/session.ts'
 import { FULL_CLEAR_MASK } from '../economy/gauntlet.ts'
 import { isConstraintError, ledgerStatements } from '../economy/ledger.ts'
 import { claimStatements, dailyWinsOf, marksOf } from '../economy/medals.ts'

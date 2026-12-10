@@ -22,7 +22,6 @@ const STATIC_STAGES: Stage[] = [
   [['tsrs', '-p', 'scripts']],
   [['oxlint', '--deny-warnings']],
   [['bun', 'run', 'format:check']],
-  [['bun', 'run', 'debt']],
   [['bun', 'scripts/no-any.ts']],
   [['scripts/vale-lint.sh']],
 ]

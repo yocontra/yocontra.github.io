@@ -1,4 +1,3 @@
-// biome-ignore-all lint/suspicious/noPlaywrightWaitForTimeout: the server judges real reaction and reconnect timing
 /** Two native browser clients using real authenticated matchmaking and DuelRoom settlement. */
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'

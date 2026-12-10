@@ -73,7 +73,7 @@ it('keeps the real water-tower to bank route clear for the actual player capsule
       FROM,
       (p) =>
         circleBlocked(grid, { ...p, r: PLAYER_RADIUS }, BLOCK_MOVE) ||
-        blockedAt(grid, p.x, p.z, PLAYER_RADIUS, 0),
+        blockedAt(grid, { ...p, r: PLAYER_RADIUS, feetY: 0 }),
     ),
   ).toEqual([])
 })
@@ -81,7 +81,7 @@ it('keeps the real water-tower to bank route clear for the actual player capsule
 it('excludes bank-stair waypoints that have clear 2D cells but insufficient capsule headroom', () => {
   const grid = buildGrid()
   expect(circleBlocked(grid, { x: 38.5, z: 73.5, r: PLAYER_RADIUS }, BLOCK_MOVE)).toBe(false)
-  expect(blockedAt(grid, 38.5, 73.5, PLAYER_RADIUS, 0)).toBe(true)
+  expect(blockedAt(grid, { x: 38.5, z: 73.5, r: PLAYER_RADIUS, feetY: 0 })).toBe(true)
   const nav = buildNav(grid)
   expect(nav.free[73 * nav.n + 38]).toBe(0)
 })

@@ -63,6 +63,22 @@ export const HANDS: Record<string, Hand> = {
   novice: { reactTicks: 9, wanderRad: 0.07, fireMin: 9, fireMax: 16 },
 }
 
+function findTarget(w: World, p: Player): Player | null {
+  let best: Player | null = null
+  let bestD = MAX_RANGE ** 2
+  for (const q of activePlayers(w)) {
+    if (q === p || !q.alive || q.showdown >= 0) {
+      continue
+    }
+    const d2 = dist2(p.x, p.z, q.x, q.z)
+    if (d2 < bestD && hasLineOfSight(w.grid, p, q)) {
+      bestD = d2
+      best = q
+    }
+  }
+  return best
+}
+
 /** The reviewer-shaped player: perfect aim after a beat, walks to money and then to the bank. */
 export class PracticePilot {
   private readonly rng: Rng
@@ -84,83 +100,84 @@ export class PracticePilot {
     this.nav = buildNav(w.grid)
   }
 
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one scripted player's whole policy, flat
   frame(w: World, p: Player): { moveX: number; moveZ: number; aim: number; buttons: number } {
-    const out = { moveX: 0, moveZ: 0, aim: radiansToAim(0), buttons: 0 }
     if (!p.alive) {
       this.target = -1
       this.path = []
-      return out
+      return { moveX: 0, moveZ: 0, aim: radiansToAim(0), buttons: 0 }
     }
-    let best: Player | null = null
-    let bestD = MAX_RANGE ** 2
-    for (const q of activePlayers(w)) {
-      if (q === p || !q.alive || q.showdown >= 0) {
-        continue
-      }
-      const d2 = dist2(p.x, p.z, q.x, q.z)
-      if (d2 < bestD && hasLineOfSight(w.grid, p, q)) {
-        bestD = d2
-        best = q
-      }
-    }
+    const best = findTarget(w, p)
     if (best?.id !== this.target) {
       this.target = best?.id ?? -1
       this.seenAt = w.tick
     }
-    if (best && w.tick - this.seenAt >= this.hand.reactTicks) {
-      const dx = best.x - p.x
-      const dz = best.z - p.z
-      if (w.tick >= this.wanderAt) {
-        this.wanderAt = w.tick + 10
-        const g = this.rng.next() + this.rng.next() + this.rng.next() - 1.5
-        this.wander = g * 2 * this.hand.wanderRad
-      }
-      out.aim = radiansToAim(Math.atan2(dz, dx) + this.wander)
-      out.buttons |= BTN_AIM
-      if (w.tick >= this.nextFire && !(this.lastButtons & BTN_FIRE)) {
-        out.buttons |= BTN_FIRE
-        this.nextFire = w.tick + this.rng.int(this.hand.fireMin, this.hand.fireMax)
-      }
-      if (p.ammo === 0) {
-        out.buttons |= BTN_RELOAD
-      }
-      if (this.rng.next() < 0.03) {
-        this.strafe = -this.strafe
-      }
-      const d = Math.sqrt(dx * dx + dz * dz) || 1
-      out.moveX = Math.round((-dz / d) * this.strafe * 90)
-      out.moveZ = Math.round((dx / d) * this.strafe * 90)
-      this.lastButtons = out.buttons
-      return out
+    const out =
+      best && w.tick - this.seenAt >= this.hand.reactTicks
+        ? this.engageTarget(w, p, best)
+        : this.navigate(w, p)
+    this.lastButtons = out.buttons
+    return out
+  }
+
+  private engageTarget(
+    w: World,
+    p: Player,
+    target: Player,
+  ): { moveX: number; moveZ: number; aim: number; buttons: number } {
+    const dx = target.x - p.x
+    const dz = target.z - p.z
+    if (w.tick >= this.wanderAt) {
+      this.wanderAt = w.tick + 10
+      const g = this.rng.next() + this.rng.next() + this.rng.next() - 1.5
+      this.wander = g * 2 * this.hand.wanderRad
     }
+    let buttons = BTN_AIM
+    if (w.tick >= this.nextFire && !(this.lastButtons & BTN_FIRE)) {
+      buttons |= BTN_FIRE
+      this.nextFire = w.tick + this.rng.int(this.hand.fireMin, this.hand.fireMax)
+    }
+    if (p.ammo === 0) {
+      buttons |= BTN_RELOAD
+    }
+    if (this.rng.next() < 0.03) {
+      this.strafe = -this.strafe
+    }
+    const d = Math.sqrt(dx * dx + dz * dz) || 1
+    return {
+      moveX: Math.round((-dz / d) * this.strafe * 90),
+      moveZ: Math.round((dx / d) * this.strafe * 90),
+      aim: radiansToAim(Math.atan2(dz, dx) + this.wander),
+      buttons,
+    }
+  }
+
+  private navigate(
+    w: World,
+    p: Player,
+  ): { moveX: number; moveZ: number; aim: number; buttons: number } {
     // Nothing to shoot: money first, then the bank, else roam.
     if (w.tick >= this.replanAt || this.path.length === 0) {
       this.replanAt = w.tick + 20
-      const goal = this.goal(w, p)
-      this.path = findPath(this.nav, p, goal) ?? []
+      this.path = findPath(this.nav, p, this.goal(w, p)) ?? []
     }
     const next = nextWaypoint(w.grid, this.path, p)
     const zone = zoneAt(w.layout, p.x, p.z)
     if (zone && p.carried > 0) {
-      out.buttons = this.lastButtons & BTN_INTERACT ? 0 : BTN_INTERACT
-      if (p.channel) {
-        out.buttons = 0
-      }
-      this.lastButtons = out.buttons
-      return out
+      const buttons = p.channel || this.lastButtons & BTN_INTERACT ? 0 : BTN_INTERACT
+      return { moveX: 0, moveZ: 0, aim: radiansToAim(0), buttons }
     }
-    if (next) {
-      const dx = next.x - p.x
-      const dz = next.z - p.z
-      const d = Math.sqrt(dx * dx + dz * dz) || 1
-      out.moveX = Math.round((dx / d) * 127)
-      out.moveZ = Math.round((dz / d) * 127)
-      out.aim = radiansToAim(Math.atan2(dz, dx))
-      out.buttons |= BTN_SPRINT
+    if (!next) {
+      return { moveX: 0, moveZ: 0, aim: radiansToAim(0), buttons: 0 }
     }
-    this.lastButtons = out.buttons
-    return out
+    const dx = next.x - p.x
+    const dz = next.z - p.z
+    const d = Math.sqrt(dx * dx + dz * dz) || 1
+    return {
+      moveX: Math.round((dx / d) * 127),
+      moveZ: Math.round((dz / d) * 127),
+      aim: radiansToAim(Math.atan2(dz, dx)),
+      buttons: BTN_SPRINT,
+    }
   }
 
   private goal(w: World, p: Player): { x: number; z: number } {
@@ -298,7 +315,6 @@ if (import.meta.main) {
     record === 'off' ? null : { rounds: { new: 0, mid: 6, vet: 30 }[record] ?? 0, kd: 1 }
   const all: PracticeResult[] = []
   for (let i = 0; i < runs; i++) {
-    // biome-ignore lint/performance/noAwaitInLoops: independent runs are deliberately sequential to bound native physics memory
     const r = await practiceRun(minutes, 1000 + i * 77, practice, hand)
     all.push(r)
     stdout.write(`${JSON.stringify(r)}\n`)

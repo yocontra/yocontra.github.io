@@ -1,5 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: browser probe names mirror native module exports
-// biome-ignore-all lint/suspicious/noPlaywrightWaitForTimeout: compatibility mouse suppression has a bounded timing window
 /** Native input regressions against the real browser class; a connected physical controller is not required. */
 import { chromium } from 'playwright'
 

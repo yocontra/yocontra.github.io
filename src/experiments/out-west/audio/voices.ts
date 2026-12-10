@@ -1,5 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: keys are the roster's names, as the captions name the speaker
-// biome-ignore-all lint/suspicious/noApproximativeNumericConstant: slice times, not constants
 /**
  * Voice lines, written by `tools/audio/build-voices.ts`. Do not edit by hand.
  *

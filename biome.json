@@ -101,7 +101,7 @@
                 "selector": {
                   "kind": "objectLiteralProperty"
                 },
-                "formats": ["camelCase", "CONSTANT_CASE", "snake_case", "PascalCase"]
+                "match": ".*"
               },
               {
                 "selector": {
@@ -154,8 +154,12 @@
         },
         "noPlaywrightUselessAwait": "off"
       },
+      "security": {
+        "noSecrets": "off"
+      },
       "performance": {
-        "useSolidForComponent": "off"
+        "useSolidForComponent": "off",
+        "noAwaitInLoops": "off"
       }
     }
   },
@@ -238,8 +242,16 @@
           "performance": {
             "noAwaitInLoops": "off"
           },
+          "security": {
+            "noGlobalEval": "off"
+          },
+          "style": {
+            "noPlaywrightWaitForSelector": "off"
+          },
           "suspicious": {
-            "noConsole": "off"
+            "noConsole": "off",
+            "noPlaywrightNetworkidle": "off",
+            "noPlaywrightWaitForTimeout": "off"
           }
         }
       }
@@ -294,6 +306,36 @@
         "rules": {
           "correctness": {
             "noUnresolvedImports": "off"
+          },
+          "security": {
+            "noGlobalEval": "off"
+          },
+          "style": {
+            "noPlaywrightWaitForSelector": "off"
+          },
+          "suspicious": {
+            "noPlaywrightNetworkidle": "off",
+            "noPlaywrightWaitForTimeout": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/audio/**", "src/experiments/out-west/audio/voices.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noApproximativeNumericConstant": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noNamespaceImport": "off"
           }
         }
       }

@@ -33,7 +33,6 @@ describe('CC0 animation clip set', () => {
       .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
     const names = new Set<string>()
     for (const file of ['player.glb', 'moves.glb']) {
-      // biome-ignore lint/performance/noAwaitInLoops: two small rig files, read in sequence
       const doc = await io.read(`${ROOT}/${file}`)
       for (const anim of doc.getRoot().listAnimations()) {
         names.add(anim.getName())

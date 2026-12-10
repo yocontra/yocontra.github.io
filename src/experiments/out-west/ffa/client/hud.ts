@@ -28,6 +28,15 @@ export interface HudState {
   lowPower: boolean
 }
 
+export interface ReticleState {
+  x: number
+  y: number
+  visible: boolean
+  /** Dead-Eye reticle closing (0 open … 1 closed), or null to hide the ring. */
+  close: number | null
+  ready: boolean
+}
+
 export type FeedKind = 'kill' | 'you' | 'died' | 'info' | 'gold'
 
 const money = (n: number): string => `$${Math.max(0, Math.round(n)).toLocaleString('en-US')}`
@@ -319,8 +328,8 @@ export class Hud {
    * Reticle at client (x, y). `close` is the Dead-Eye reticle closing (0 open … 1 closed),
    * `ready` flashes it, null hides the ring (the plain crosshair stays).
    */
-  // biome-ignore lint/complexity/useMaxParams: the reticle setter takes its per-frame state positionally to avoid allocating
-  setReticle(x: number, y: number, visible: boolean, close: number | null, ready: boolean): void {
+  setReticle(state: ReticleState): void {
+    const { x, y, visible, close, ready } = state
     if (this.changed('retv', visible)) {
       this.reticle.classList.toggle('on', visible)
     }

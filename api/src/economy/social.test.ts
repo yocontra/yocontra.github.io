@@ -218,7 +218,6 @@ describe('Most Wanted board', () => {
     const at = Date.UTC(2026, 0, 15)
     const ids: string[] = []
     for (let i = 0; i < 12; i++) {
-      // biome-ignore lint/performance/noAwaitInLoops: seeding in a fixed order
       const p = await player()
       ids.push(p.id)
       await t.db
@@ -466,7 +465,6 @@ describe('posters, reports and blocks', () => {
       )?.flags ?? -1
     // Unlicensed reporters don't count.
     for (let i = 0; i < 6; i++) {
-      // biome-ignore lint/performance/noAwaitInLoops: reports in order
       const r = await player()
       await call('POST', '/reports', { as: r.id, body: { name: target.name, reason: 'cheating' } })
     }
@@ -474,11 +472,9 @@ describe('posters, reports and blocks', () => {
     const reporters: { id: string; name: string }[] = []
     const seen: number[] = []
     for (let i = 0; i < 5; i++) {
-      // biome-ignore lint/performance/noAwaitInLoops: reports in order
       reporters.push(await player({ licensed: true }))
     }
     for (const [i, r] of reporters.entries()) {
-      // biome-ignore lint/performance/noAwaitInLoops: thresholds are crossed in order
       const res = await call('POST', '/reports', {
         as: r.id,
         body: { name: target.name, reason: 'cheating', block: i === 0 },

@@ -25,7 +25,7 @@ import {
   MOST_WANTED_WINNERS,
   monthOf,
 } from '../../../src/experiments/out-west/data/sinks.ts'
-import { authenticate, type Player } from '../economy/auth.ts'
+import { authenticate, type Player } from '../auth/session.ts'
 import { mostWanted } from '../economy/board.ts'
 import { isOverdraft } from '../economy/ledger.ts'
 import { getProfile } from '../economy/profile.ts'
@@ -64,8 +64,9 @@ async function board(request: Request, env: Env, url: URL): Promise<Response> {
     accountId: player?.accountId ?? null,
     now,
   })
-  return json(request, env, body, 200, {
-    'Cache-Control': player ? 'private, no-store' : 'public, max-age=60',
+  return json(request, env, body, {
+    status: 200,
+    headers: { 'Cache-Control': player ? 'private, no-store' : 'public, max-age=60' },
   })
 }
 
@@ -174,7 +175,10 @@ export const socialRoutes: RouteHandler = async (request, env, url, ctx) => {
   }
   if (path === '/saloon/chalkboard' && method === 'GET') {
     const out: ChalkboardResponse = { rounds: await chalkboard(env) }
-    return json(request, env, out, 200, { 'Cache-Control': 'public, max-age=30' })
+    return json(request, env, out, {
+      status: 200,
+      headers: { 'Cache-Control': 'public, max-age=30' },
+    })
   }
   if (path === '/saloon/round' && method === 'POST') {
     return signedIn(request, env, (p) => round(request, env, p))
@@ -198,8 +202,9 @@ export const socialRoutes: RouteHandler = async (request, env, url, ctx) => {
     if (!poster) {
       return error(request, env, 404, 'No player with that name.')
     }
-    return json(request, env, poster, 200, {
-      'Cache-Control': viewer ? 'private, no-store' : 'public, max-age=30',
+    return json(request, env, poster, {
+      status: 200,
+      headers: { 'Cache-Control': viewer ? 'private, no-store' : 'public, max-age=30' },
     })
   }
   return null

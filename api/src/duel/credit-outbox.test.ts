@@ -101,7 +101,6 @@ describe('ranked credit outbox', () => {
       },
     })
     for (const level of [0, 1]) {
-      // biome-ignore lint/performance/noAwaitInLoops: duels happen in order
       await outbox.enqueue(String(level), jobFor(id, level))
       await outbox.drain()
     }

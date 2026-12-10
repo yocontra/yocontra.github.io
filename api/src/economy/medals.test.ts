@@ -256,7 +256,6 @@ describe('medalStatements', () => {
   it('golds on all 17 earn the three medal sets and the satchel', async () => {
     const id = await newPlayer()
     for (let i = 0; i < 17; i++) {
-      // biome-ignore lint/performance/noAwaitInLoops: sequential wins
       await winOn(id, i, 'full', ev({ reactionMs: 150 }))
     }
     const owned = await ownedItems(t.env, id)

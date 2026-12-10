@@ -43,7 +43,7 @@ describe('breakable windows', () => {
     const ray = { ...throughPane(win, pane, 1), dy: 0, maxT: 2 }
     expect(physics.castWorld(ray)).toBeNull()
     expect(w.glass[index]).toBe(0)
-    shatterGlass(w, ray.ox, ray.oy, ray.oz, ray.dx, ray.dy, ray.dz, ray.maxT)
+    shatterGlass(w, ray, ray.maxT)
     expect(w.glass[index]).toBe(1)
     expect(w.events).toContainEqual({ type: 'glass_break', window: index })
     expect(physics.castWorld(ray)).toBeNull()
@@ -56,7 +56,7 @@ describe('breakable windows', () => {
     const out = 3
     const ray = throughPane(win, pane, out)
     expect(w.glass[index]).toBe(0)
-    shatterGlass(w, ray.ox, ray.oy, ray.oz, ray.dx, 0, ray.dz, out * 2)
+    shatterGlass(w, { ...ray, dy: 0 }, out * 2)
     expect(w.glass[index]).toBe(1)
     expect(w.events).toContainEqual({ type: 'glass_break', window: index })
   })
@@ -66,8 +66,8 @@ describe('breakable windows', () => {
     const { w: win, index, pane } = openWindow()
     const out = 2
     const ray = throughPane(win, pane, out)
-    shatterGlass(w, ray.ox, ray.oy, ray.oz, ray.dx, 0, ray.dz, out * 2)
-    shatterGlass(w, ray.ox, ray.oy, ray.oz, ray.dx, 0, ray.dz, out * 2)
+    shatterGlass(w, { ...ray, dy: 0 }, out * 2)
+    shatterGlass(w, { ...ray, dy: 0 }, out * 2)
     expect(w.events.filter((e) => e.type === 'glass_break')).toHaveLength(1)
     expect(w.glass[index]).toBe(1)
   })

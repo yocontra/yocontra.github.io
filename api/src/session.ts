@@ -24,9 +24,9 @@ import {
   payout,
   scoreRun,
 } from '../../src/experiments/out-west/data/economy.ts'
+import { isNameOwned } from './auth/accounts.ts'
 import { recordUsage } from './budget.ts'
 import { CreditOutbox } from './duel/credit-outbox.ts'
-import { isNameOwned } from './duel/external.ts'
 import { outlawOpponent } from './duel/opponents.ts'
 import {
   CALL_LEAD_MS,

@@ -24,7 +24,7 @@ import {
   slice,
   thump,
 } from './dsp.ts'
-import type { Recipe } from './recipes.ts'
+import type { Recipe } from './recipes-helpers.ts'
 
 const PUB = resolve(import.meta.dir, '../../public/experiments/out-west/3d/sfx')
 const shipped = (name: string) => `${PUB}/${name}.m4a`

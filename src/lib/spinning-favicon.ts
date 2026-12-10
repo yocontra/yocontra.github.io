@@ -22,7 +22,6 @@ export function spinFavicon(src = '/face.png'): void {
   if (skip) {
     return
   }
-  // biome-ignore lint/security/noSecrets: a CSS selector, not a credential
   const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (!link) {
     return

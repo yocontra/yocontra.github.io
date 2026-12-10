@@ -51,7 +51,6 @@ it('shares the prefetch through decode and backs off a failed fetch without exte
   const decodeCalls = spyOn(ctx, 'decodeAudioData')
   for (let i = 0; i < 120; i++) {
     advance(15)
-    // biome-ignore lint/performance/noAwaitInLoops: each simulated frame settles before the next request.
     const missed = await Promise.all([decode(url), fetchRaw(url)])
     expect(missed).toEqual([null, null])
   }

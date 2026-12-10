@@ -44,7 +44,6 @@ export function installQARecorderPrivacy(): void {
     })
   }
   const key = 'ow.settings.v1'
-  // biome-ignore lint/security/noSecrets: fixed localStorage key, not a credential
   const backupKey = '__owQaSettingsBackup'
   const existing = localStorage.getItem(backupKey)
   if (!existing) {

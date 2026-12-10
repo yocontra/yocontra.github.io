@@ -135,7 +135,7 @@ function fireRifle(w: World, p: Player, aim: number, viewTime: number): void {
   }
   const scenery = traceEnvironment(w, ray)
   const wall = scenery.range
-  shatterGlass(w, ray.ox, ray.oy, ray.oz, ray.dx, ray.dy, ray.dz, wall)
+  shatterGlass(w, ray, wall)
   const time = rewindTime(w, viewTime)
   const hit = traceTargets(w, p, { ...ray, maxT: wall }, time)
   let flags = SHOT_RIFLE
@@ -171,7 +171,7 @@ function fireShotgun(w: World, p: Player, aim: number, viewTime: number): void {
     }
     const scenery = traceEnvironment(w, ray)
     const wall = scenery.range
-    shatterGlass(w, ray.ox, ray.oy, ray.oz, ray.dx, ray.dy, ray.dz, wall)
+    shatterGlass(w, ray, wall)
     const hit = traceTargets(w, p, { ...ray, maxT: wall }, time)
     if (hit) {
       damage.set(hit.id, (damage.get(hit.id) ?? 0) + SHOTGUN_PELLET_DAMAGE)

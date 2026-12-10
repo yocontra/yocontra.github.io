@@ -1,4 +1,3 @@
-// biome-ignore-all lint/security/noSecrets: ElevenLabs voice ids are public identifiers, not secrets
 /**
  * The out west voice cast (premium review #13): every outlaw speaks his captioned lines in a voice
  * of his own, grunts or breathes his last when he falls, and the player breathes and grunts through

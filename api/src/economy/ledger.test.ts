@@ -208,7 +208,6 @@ describe('gauntletClearStatements', () => {
       expect(p?.xp).toBe(84)
       expect(p?.purse).toBe(260)
       for (let i = 3; i < 60; i++) {
-        // biome-ignore lint/performance/noAwaitInLoops: sequential runs
         const s = await gauntletClearStatements(t.env, id, 2, `run${i}`)
         if (s.length > 0) {
           await t.db.batch(s)
@@ -228,7 +227,6 @@ describe('gauntletClearStatements', () => {
   it('the full gauntlet grants every first clear and Hardin’s Pair', async () => {
     const id = await newPlayer()
     for (let level = 0; level < 17; level++) {
-      // biome-ignore lint/performance/noAwaitInLoops: sequential wins
       await t.db.batch(await gauntletClearStatements(t.env, id, level, 'full'))
     }
     const p = await getProfile(t.env, id)

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: DSP helpers take positional numeric args (frequencies, times, levels), like ffmpeg filters
 /**
  * Loop-point search for through-composed music (the 2019 title and boss themes end in a fade, so
  * looping the whole file leaves a gap). Finds the pair (start, end) whose next few seconds sound
@@ -121,15 +120,17 @@ export function findLoopAmong(
   return { ...best, end: align(x, best.start, best.end) }
 }
 
+export interface FindLoopOpts {
+  sMin: number
+  sMax: number
+  minLen: number
+  eMax: number
+  win?: number
+}
+
 /** Search starts in [sMin, sMax] and ends in [start + minLen, eMax] (seconds). */
-export function findLoop(
-  ch: Ch,
-  sMin: number,
-  sMax: number,
-  minLen: number,
-  eMax: number,
-  win = 4,
-): LoopPoints {
+export function findLoop(ch: Ch, opts: FindLoopOpts): LoopPoints {
+  const { sMin, sMax, minLen, eMax, win = 4 } = opts
   const x = mono(ch)[0] ?? new Float32Array(0)
   const fr = features(x)
   const w = Math.round(win / HOP)

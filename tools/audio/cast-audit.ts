@@ -44,53 +44,66 @@ export async function hear(file: string): Promise<Heard> {
   return JSON.parse(r) as Heard
 }
 
-/**
- * Median fundamental of the voiced frames, Hz (YIN, 40 ms frames): adult men speak around
- * 85–155 Hz, women 165–255 Hz. A whisper or a grunt has little pitch, so few frames count.
- */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: YIN is one tight loop nest; split, it reads worse
-export function medianF0(x: Float32Array): { f0: number; voiced: number } {
-  const n = Math.round(SR * 0.04)
-  const maxLag = Math.round(SR / 60)
-  const minLag = Math.round(SR / 400)
+const YIN_FRAME = Math.round(SR * 0.04)
+const YIN_MAX_LAG = Math.round(SR / 60)
+const YIN_MIN_LAG = Math.round(SR / 400)
+
+function peakAbs(x: Float32Array): number {
   let pk = 0
   for (const v of x) {
     pk = Math.max(pk, Math.abs(v))
   }
+  return pk
+}
+
+function frameRms(x: Float32Array, start: number, n: number): number {
+  let e = 0
+  for (let i = 0; i < n; i++) {
+    e += (x[start + i] ?? 0) ** 2
+  }
+  return Math.sqrt(e / n)
+}
+
+function yinBestLag(x: Float32Array, start: number, d: Float32Array): number {
+  for (let lag = YIN_MIN_LAG; lag <= YIN_MAX_LAG; lag++) {
+    let sum = 0
+    for (let i = 0; i < YIN_FRAME; i += 2) {
+      const v = (x[start + i] ?? 0) - (x[start + i + lag] ?? 0)
+      sum += v * v
+    }
+    d[lag] = sum
+  }
+  // cumulative mean normalised difference, first dip under the threshold
+  let run = 0
+  for (let lag = YIN_MIN_LAG; lag <= YIN_MAX_LAG; lag++) {
+    run += d[lag] ?? 0
+    const c = ((d[lag] ?? 0) * (lag - YIN_MIN_LAG + 1)) / (run || 1)
+    if (c < 0.2) {
+      let best = lag
+      while (best + 1 <= YIN_MAX_LAG && (d[best + 1] ?? 0) < (d[best] ?? 0)) {
+        best++
+      }
+      return best
+    }
+  }
+  return 0
+}
+
+/**
+ * Median fundamental of the voiced frames, Hz (YIN, 40 ms frames): adult men speak around
+ * 85–155 Hz, women 165–255 Hz. A whisper or a grunt has little pitch, so few frames count.
+ */
+export function medianF0(x: Float32Array): { f0: number; voiced: number } {
+  const minRms = peakAbs(x) * 0.05
   const f0s: number[] = []
   let frames = 0
-  const d = new Float32Array(maxLag + 1)
-  for (let s = 0; s + n + maxLag < x.length; s += n / 2) {
-    let e = 0
-    for (let i = 0; i < n; i++) {
-      e += (x[s + i] ?? 0) ** 2
-    }
-    if (Math.sqrt(e / n) < pk * 0.05) {
+  const d = new Float32Array(YIN_MAX_LAG + 1)
+  for (let s = 0; s + YIN_FRAME + YIN_MAX_LAG < x.length; s += YIN_FRAME / 2) {
+    if (frameRms(x, s, YIN_FRAME) < minRms) {
       continue
     }
     frames++
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      let sum = 0
-      for (let i = 0; i < n; i += 2) {
-        const v = (x[s + i] ?? 0) - (x[s + i + lag] ?? 0)
-        sum += v * v
-      }
-      d[lag] = sum
-    }
-    // cumulative mean normalised difference, first dip under the threshold
-    let run = 0
-    let best = 0
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      run += d[lag] ?? 0
-      const c = ((d[lag] ?? 0) * (lag - minLag + 1)) / (run || 1)
-      if (c < 0.2) {
-        while (lag + 1 <= maxLag && (d[lag + 1] ?? 0) < (d[lag] ?? 0)) {
-          lag++
-        }
-        best = lag
-        break
-      }
-    }
+    const best = yinBestLag(x, s, d)
     if (best > 0) {
       f0s.push(SR / best)
     }

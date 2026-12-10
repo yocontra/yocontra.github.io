@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: tint keys mirror the base GLB's material names (Shirt, Sleeves, Pants…)
 /**
  * The second half of the roster, up to the underboss and John Wesley Hardin (the running order is
  * `ORDER` in `outlaws.ts`; `bounty` and `day` follow each man's slot there). Times are

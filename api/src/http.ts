@@ -31,14 +31,11 @@ export function corsHeaders(request: Request, env: Env): Record<string, string> 
   }
 }
 
-// biome-ignore lint/complexity/useMaxParams: every route calls json(request, env, body, status?, headers?); the two optionals keep the common call short
-export function json(
-  request: Request,
-  env: Env,
-  body: unknown,
-  status = 200,
-  extra: Record<string, string> = {},
-): Response {
+export type JsonInit = number | { status?: number; headers?: Record<string, string> }
+
+export function json(request: Request, env: Env, body: unknown, init: JsonInit = 200): Response {
+  const status = typeof init === 'number' ? init : (init.status ?? 200)
+  const extra = typeof init === 'number' ? undefined : init.headers
   return new Response(JSON.stringify(body), {
     status,
     headers: {

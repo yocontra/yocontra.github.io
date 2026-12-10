@@ -1,4 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: geometry helpers take positional coordinates (x, y, z, extents), like the three.js builders
 /** The title print's camera, plates and drawing helpers (tools/build-title-art.ts). */
 export type Pt = readonly [number, number]
 
@@ -48,8 +47,16 @@ export function rect(x0: number, y0: number, x1: number, y1: number): Pt[] {
   ]
 }
 
+export interface WallQuadSpec {
+  x: number
+  z0: number
+  z1: number
+  y0: number
+  y1: number
+}
+
 /** A quad on a street-facing wall (x fixed): z0..z1 along the street, y0..y1 up. */
-export function wallQuad(x: number, z0: number, z1: number, y0: number, y1: number): Pt[] {
+export function wallQuad({ x, z0, z1, y0, y1 }: WallQuadSpec): Pt[] {
   return [proj(x, y0, z0), proj(x, y0, z1), proj(x, y1, z1), proj(x, y1, z0)]
 }
 

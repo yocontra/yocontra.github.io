@@ -35,7 +35,6 @@ export async function auditLedger(env: Env): Promise<AuditReport> {
   let checked = 0
   let after = ''
   for (;;) {
-    // biome-ignore lint/performance/noAwaitInLoops: keyset pagination is sequential by nature
     const { results } = await env.DB.prepare(AUDIT_SQL).bind(after, PAGE).all<AuditMismatch>()
     for (const row of results) {
       if (row.ledgerSum !== row.purse || (row.lastBalance ?? 0) !== row.purse) {

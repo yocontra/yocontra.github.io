@@ -114,7 +114,6 @@ describe('POST /town/join and Turnstile', () => {
       { wire: W, turnstileToken: '' },
       { wire: W, turnstileToken: 'fail' },
     ]) {
-      // biome-ignore lint/performance/noAwaitInLoops: one request at a time keeps the counter honest
       const res = await join(env, bearer, body)
       expect(res.status).toBe(403)
       expect(await res.json()).toMatchObject({ ok: false, reason: 'turnstile' })
@@ -137,7 +136,6 @@ describe('POST /town/join and Turnstile', () => {
       { wire: W - 1, turnstileToken: 'ok' },
       { wire: W + 1, turnstileToken: 'ok' },
     ]) {
-      // biome-ignore lint/performance/noAwaitInLoops: one request at a time keeps the counter honest
       const res = await join(env, bearer, body)
       expect(res.status).toBe(409)
       expect(await res.json()).toMatchObject({ ok: false, reason: 'outdated' })

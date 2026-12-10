@@ -14,7 +14,8 @@ import type {
   MatchSummary,
   QueueTicketResponse,
 } from '../../../src/experiments/out-west/contract/duel.ts'
-import { authenticate, issueTicket, redeemTicket } from '../duel/external.ts'
+import { authenticate } from '../auth/session.ts'
+import { issueTicket, redeemTicket } from '../auth/ticket.ts'
 import { duelStats, setGhostOptOutStatements } from '../duel/stats.ts'
 import { verifyRoomToken } from '../duel/token.ts'
 import type { Env } from '../env.ts'

@@ -38,7 +38,6 @@ async function render(src: string, frames: number): Promise<Blob[]> {
     ctx.drawImage(image, -SIZE / 2, 0, SIZE, SIZE)
     ctx.restore()
     // Frames depend on each other's canvas state, so they are encoded in order.
-    // biome-ignore lint/performance/noAwaitInLoops: sequential frames on one canvas
     blobs.push(await canvas.convertToBlob({ type: 'image/png' }))
   }
   return blobs

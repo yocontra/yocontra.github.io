@@ -1,6 +1,3 @@
-// biome-ignore-all lint/security/noSecrets: page-side JS expressions and selectors, not secrets
-// biome-ignore-all lint/complexity/noExcessiveLinesPerFunction: one linear test script
-// biome-ignore-all lint/suspicious/noPlaywrightWaitForTimeout: real-time menus and duels: waits are beats, not flaky selectors
 import { Database } from 'bun:sqlite'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -63,13 +60,18 @@ interface PageLike {
   }
   waitForTimeout: (ms: number) => Promise<void>
 }
+interface BrowserLike {
+  newPage: (o: unknown) => Promise<PageLike>
+  close: () => Promise<void>
+}
 interface Pw {
   chromium: {
-    launch: (o: unknown) => Promise<{
-      newPage: (o: unknown) => Promise<PageLike>
-      close: () => Promise<void>
-    }>
+    launch: (o: unknown) => Promise<BrowserLike>
   }
+}
+interface Round {
+  call: Ev | null
+  frames: Frame[]
 }
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:4353'
@@ -78,7 +80,7 @@ const d1Dir =
   join(import.meta.dir, '../../api/.wrangler/state/v3/d1/miniflare-D1DatabaseObject')
 const RUN = Date.now().toString(36).slice(-4)
 const pwPath = process.env.PLAYWRIGHT ?? 'playwright'
-const { chromium } = (await import(pwPath)) as Pw
+const BELL_WHEN = /"when":(?<w>[\d.]+)/u
 const f1 = (v: number) => v.toFixed(1)
 const rmsDb = (xs: number[]) =>
   xs.length > 0 ? 10 * Math.log10(xs.reduce((a, d) => a + 10 ** (d / 10), 0) / xs.length) : -200
@@ -93,11 +95,26 @@ const UI = new Set([
   'ghostVanish',
 ])
 
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: true,
-  args: ['--autoplay-policy=no-user-gesture-required'],
-})
+const getEvents = (page: PageLike) => page.evaluate<Ev[]>('globalThis.__owAudio.events')
+const markEvents = async (page: PageLike) => (await getEvents(page)).length
+
+async function waitEvent(
+  page: PageLike,
+  pred: (e: Ev) => boolean,
+  ms: number,
+  from = 0,
+): Promise<Ev | null> {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    const e = (await getEvents(page)).slice(from).find(pred)
+    if (e) {
+      return e
+    }
+    await page.waitForTimeout(50)
+  }
+  return null
+}
+
 /** Give `name` the Bounty Hunt licence (the first three outlaws) in the local D1. */
 function license(name: string): void {
   const file = readdirSync(d1Dir).find((x) => x.endsWith('.sqlite') && !x.startsWith('metadata'))
@@ -113,7 +130,7 @@ function license(name: string): void {
 }
 
 /** A fresh browser context, signed up with a passkey as `name`, in the saloon with audio on. */
-async function saloon(name: string): Promise<PageLike> {
+async function saloon(browser: BrowserLike, name: string): Promise<PageLike> {
   const pg = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   const cdp = await pg.context().newCDPSession(pg)
   await cdp.send('WebAuthn.enable')
@@ -144,63 +161,36 @@ async function saloon(name: string): Promise<PageLike> {
   return pg
 }
 
-const page = await saloon('Verifier')
-const tiles = page.locator('.ow-tile-store')
-
-const events = () => page.evaluate<Ev[]>('globalThis.__owAudio.events')
-const waitEvent = async (pred: (e: Ev) => boolean, ms: number, from = 0): Promise<Ev | null> => {
-  const end = Date.now() + ms
-  while (Date.now() < end) {
-    const e = (await events()).slice(from).find(pred)
-    if (e) {
-      return e
+async function browseAndBuy(page: PageLike): Promise<void> {
+  console.log('store: open, pick an item, buy it')
+  await page.locator('.ow-tile-store').click()
+  await page.locator('.ow-item').first().waitFor({ timeout: 10_000 })
+  await page.waitForTimeout(800)
+  const priced = page.locator('.ow-item:has(.ow-item-tag:text-matches("^\\\\$"))')
+  const n = await priced.count()
+  let bought = false
+  for (let i = 0; i < n && !bought; i++) {
+    await page.evaluate(
+      `[...document.querySelectorAll('.ow-item')].filter((b) => /^\\$/.test(b.querySelector('.ow-item-tag')?.textContent ?? ''))[${i}]?.click()`,
+    )
+    await page.waitForTimeout(300)
+    const buy = page
+      .locator('.ow-store-detail button:has-text("Buy ·"), button:has-text("Buy ·")')
+      .first()
+    if ((await buy.count()) > 0 && (await buy.isEnabled())) {
+      await buy.click()
+      await page.locator('.ow-sheet button.ow-btn-primary:has-text("Buy")').first().click()
+      bought = true
     }
-    await page.waitForTimeout(50)
   }
-  return null
+  await page.waitForTimeout(1500)
+  console.log('  bought:', bought)
+  await page.locator('button:has-text("Done")').first().click()
+  await page.waitForTimeout(800)
 }
-const mark = async () => (await events()).length
 
-// --- the Outfitter: browse, pick, buy
-console.log('store: open, pick an item, buy it')
-await tiles.click()
-await page.locator('.ow-item').first().waitFor({ timeout: 10_000 })
-await page.waitForTimeout(800)
-const priced = page.locator('.ow-item:has(.ow-item-tag:text-matches("^\\\\$"))')
-const n = await priced.count()
-let bought = false
-for (let i = 0; i < n && !bought; i++) {
-  await page.evaluate(
-    `[...document.querySelectorAll('.ow-item')].filter((b) => /^\\$/.test(b.querySelector('.ow-item-tag')?.textContent ?? ''))[${i}]?.click()`,
-  )
-  await page.waitForTimeout(300)
-  const buy = page
-    .locator('.ow-store-detail button:has-text("Buy ·"), button:has-text("Buy ·")')
-    .first()
-  if ((await buy.count()) > 0 && (await buy.isEnabled())) {
-    await buy.click()
-    await page.locator('.ow-sheet button.ow-btn-primary:has-text("Buy")').first().click()
-    bought = true
-  }
-}
-await page.waitForTimeout(1500)
-console.log('  bought:', bought)
-await page.locator('button:has-text("Done")').first().click()
-await page.waitForTimeout(800)
-
-// --- Bounty Hunt: the queue, a ghost, a win then a loss
-console.log('queue: open, take a ghost')
-await page.locator('.ow-tile-bounty').click()
-const ghostBtn = page.locator('button:has-text("Duel a ghost now")')
-await ghostBtn.waitFor({ timeout: 30_000, state: 'visible' })
-await ghostBtn.click()
-
-interface Round {
-  call: Ev | null
-  frames: Frame[]
-}
 /** One duel: ready, walk, wait for the call, then draw after `reactMs` (null: never draw). */
-async function duel(reactMs: number | null): Promise<Round> {
+async function duel(page: PageLike, reactMs: number | null): Promise<Round> {
   const ready = page.locator('button:has-text("Ready")')
   await ready.first().waitFor({ timeout: 30_000, state: 'visible' })
   await page.waitForFunction(
@@ -209,16 +199,18 @@ async function duel(reactMs: number | null): Promise<Round> {
     { timeout: 30_000 },
   )
   await ready.first().click()
-  const from = await mark()
+  const from = await markEvents(page)
   await page.mouse.move(640, 500)
   await page.mouse.down()
   const standoff = await waitEvent(
+    page,
     (e) => e.name === 'musicLevel' && Number(e.args.split(',')[0]) <= -7,
     60_000,
     from,
   )
   await page.mouse.up()
   const call = await waitEvent(
+    page,
     (e) => e.name === 'play' && e.args.startsWith('bell') && e.args.includes('"priority":true'),
     30_000,
     from,
@@ -232,86 +224,113 @@ async function duel(reactMs: number | null): Promise<Round> {
   return { call, frames: await page.evaluate<Frame[]>('globalThis.__owAudio.frames') }
 }
 
-console.log('duel 1: a quick draw (win)')
-const r1 = await duel(150)
-console.log('duel 2: the next bounty (another ghost), no draw (loss)')
-await page.locator('button:has-text("Next bounty")').first().click()
-await ghostBtn.waitFor({ timeout: 30_000, state: 'visible' })
-await ghostBtn.click()
-const r2 = await duel(null)
-await page.locator('button:has-text("Saloon")').first().click()
-await page.waitForTimeout(2500)
-
-// --- two live guns in the queue at once: a match is found (queueFound), then both flee
-console.log('queue: two players, a live match')
-const other = await saloon('Rival')
-await page.locator('.ow-tile-bounty').click()
-await other.locator('.ow-tile-bounty').click()
-const found = await waitEvent(
-  (e) => e.name === 'play' && e.args.startsWith('queueFound'),
-  20_000,
-  await mark(),
-)
-console.log(`  match found cue: ${Boolean(found)}`)
-await page.waitForTimeout(3000)
-
-const all = await events()
-const frames = await page.evaluate<Frame[]>('globalThis.__owAudio.frames')
-await browser.close()
-
-const t0 = all[0]?.t ?? 0
-const at = (e: Ev) => `${f1(e.t - t0)}s`
-console.log('\ntimeline (UI cues, music, stings, calls):')
-for (const e of all) {
-  const head = e.args.split(',')[0] ?? ''
-  const ui = e.name === 'play' && UI.has(head)
-  if (
-    ui ||
-    e.name === 'playSong' ||
-    e.name === 'sting' ||
-    e.name === 'hushUi' ||
-    e.name === 'uiHushed' ||
-    (e.name === 'play' && head === 'bell')
-  ) {
-    console.log(`  ${at(e)} ${e.name} ${e.args.slice(0, 70)}`)
-  }
+async function runBountyDuels(page: PageLike): Promise<[Round, Round]> {
+  console.log('queue: open, take a ghost')
+  await page.locator('.ow-tile-bounty').click()
+  const ghostBtn = page.locator('button:has-text("Duel a ghost now")')
+  await ghostBtn.waitFor({ timeout: 30_000, state: 'visible' })
+  await ghostBtn.click()
+  console.log('duel 1: a quick draw (win)')
+  const r1 = await duel(page, 150)
+  console.log('duel 2: the next bounty (another ghost), no draw (loss)')
+  await page.locator('button:has-text("Next bounty")').first().click()
+  await ghostBtn.waitFor({ timeout: 30_000, state: 'visible' })
+  await ghostBtn.click()
+  const r2 = await duel(page, null)
+  await page.locator('button:has-text("Saloon")').first().click()
+  await page.waitForTimeout(2500)
+  return [r1, r2]
 }
-const count = (name: string) =>
-  all.filter((e) => e.name === 'play' && e.args.split(',')[0] === name).length
-console.log('\nUI cue counts:', [...UI].map((u) => `${u}:${count(u)}`).join(' '))
-console.log(
-  'stings:',
-  all
-    .filter((e) => e.name === 'sting')
-    .map((e) => e.args)
-    .join(' '),
-)
-// Nothing from the UI between the standoff hush and its lift (nor a positional bell, ever).
-let hushed = false as boolean
-let leaks = 0
-for (const e of all) {
-  if (e.name === 'hushUi') {
-    hushed = e.args === 'true'
-  } else if (hushed && e.name === 'play' && UI.has(e.args.split(',')[0] ?? '')) {
-    leaks++
-  }
-}
-const posBells = all.filter(
-  (e) => e.name === 'play' && e.args.startsWith('bell') && e.args.includes('"pos"'),
-)
-console.log(
-  `UI cues played while hushed: ${leaks}; positional bells (the death knell, never the call): ${posBells.length}`,
-)
-for (const [i, r] of [r1, r2].entries()) {
-  if (!r.call) {
-    continue
-  }
-  const tb = Number(r.call.args.match(/"when":(?<w>[\d.]+)/u)?.groups?.w ?? r.call.t)
-  const w = (tap: string) =>
-    rmsDb(r.frames.filter((f) => f.tap === tap && f.t >= tb && f.t < tb + 0.7).map((f) => f.rms))
-  console.log(
-    `duel ${i + 1} call: sfx ${f1(w('sfx'))}  music ${f1(w('music'))}  amb ${f1(w('amb'))} → bell over music ${f1(w('sfx') - w('music'))} dB, over ambience ${f1(w('sfx') - w('amb'))} dB`,
+
+async function runLiveQueueMatch(browser: BrowserLike, page: PageLike): Promise<void> {
+  console.log('queue: two players, a live match')
+  const other = await saloon(browser, 'Rival')
+  await page.locator('.ow-tile-bounty').click()
+  await other.locator('.ow-tile-bounty').click()
+  const found = await waitEvent(
+    page,
+    (e) => e.name === 'play' && e.args.startsWith('queueFound'),
+    20_000,
+    await markEvents(page),
   )
+  console.log(`  match found cue: ${Boolean(found)}`)
+  await page.waitForTimeout(3000)
 }
-const out = frames.filter((f) => f.tap === 'out')
-console.log(`output peak ${f1(Math.max(...out.map((f) => f.peak)))} dBFS`)
+
+function reportSummary(all: Ev[], calls: readonly Round[], frames: Frame[]): void {
+  const t0 = all[0]?.t ?? 0
+  const at = (e: Ev) => `${f1(e.t - t0)}s`
+  console.log('\ntimeline (UI cues, music, stings, calls):')
+  for (const e of all) {
+    const head = e.args.split(',')[0] ?? ''
+    const ui = e.name === 'play' && UI.has(head)
+    if (
+      ui ||
+      e.name === 'playSong' ||
+      e.name === 'sting' ||
+      e.name === 'hushUi' ||
+      e.name === 'uiHushed' ||
+      (e.name === 'play' && head === 'bell')
+    ) {
+      console.log(`  ${at(e)} ${e.name} ${e.args.slice(0, 70)}`)
+    }
+  }
+  const count = (name: string) =>
+    all.filter((e) => e.name === 'play' && e.args.split(',')[0] === name).length
+  console.log('\nUI cue counts:', [...UI].map((u) => `${u}:${count(u)}`).join(' '))
+  console.log(
+    'stings:',
+    all
+      .filter((e) => e.name === 'sting')
+      .map((e) => e.args)
+      .join(' '),
+  )
+  // Nothing from the UI between the standoff hush and its lift (nor a positional bell, ever).
+  let hushed = false
+  let leaks = 0
+  for (const e of all) {
+    if (e.name === 'hushUi') {
+      hushed = e.args === 'true'
+    } else if (hushed && e.name === 'play' && UI.has(e.args.split(',')[0] ?? '')) {
+      leaks++
+    }
+  }
+  const posBells = all.filter(
+    (e) => e.name === 'play' && e.args.startsWith('bell') && e.args.includes('"pos"'),
+  )
+  console.log(
+    `UI cues played while hushed: ${leaks}; positional bells (the death knell, never the call): ${posBells.length}`,
+  )
+  for (const [i, r] of calls.entries()) {
+    if (!r.call) {
+      continue
+    }
+    const tb = Number(r.call.args.match(BELL_WHEN)?.groups?.w ?? r.call.t)
+    const w = (tap: string) =>
+      rmsDb(r.frames.filter((f) => f.tap === tap && f.t >= tb && f.t < tb + 0.7).map((f) => f.rms))
+    console.log(
+      `duel ${i + 1} call: sfx ${f1(w('sfx'))}  music ${f1(w('music'))}  amb ${f1(w('amb'))} → bell over music ${f1(w('sfx') - w('music'))} dB, over ambience ${f1(w('sfx') - w('amb'))} dB`,
+    )
+  }
+  const out = frames.filter((f) => f.tap === 'out')
+  console.log(`output peak ${f1(Math.max(...out.map((f) => f.peak)))} dBFS`)
+}
+
+async function main(): Promise<void> {
+  const { chromium } = (await import(pwPath)) as Pw
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args: ['--autoplay-policy=no-user-gesture-required'],
+  })
+  const page = await saloon(browser, 'Verifier')
+  await browseAndBuy(page)
+  const calls = await runBountyDuels(page)
+  await runLiveQueueMatch(browser, page)
+  const all = await getEvents(page)
+  const frames = await page.evaluate<Frame[]>('globalThis.__owAudio.frames')
+  await browser.close()
+  reportSummary(all, calls, frames)
+}
+
+await main()

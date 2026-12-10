@@ -19,7 +19,6 @@
  * `RP_ORIGINS` and `ALLOWED_ORIGINS` in `api/.dev.vars` must include the site origin. Not part of
  * `bun test`.
  */
-// biome-ignore-all lint/style/noPlaywrightWaitForSelector: the harness waits on the game's own DOM
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -84,7 +83,6 @@ function inPage<T>(p: Page, path: string, body: string): Promise<T> {
   return p.evaluate(
     async ({ url, code }) => {
       const m: unknown = await import(url)
-      // biome-ignore lint/security/noGlobalEval: the harness runs its own snippets in the page under test
       const run = globalThis.eval as (src: string) => (mod: unknown) => Promise<T> // oxlint-disable-line no-eval -- evaluates the harness script in the test page
       return await run(`(async (m) => { ${code} })`)(m)
     },
@@ -258,7 +256,6 @@ check('the daily paid once: $50 and 75 XP', paid.length === 1 && paid[0]?.delta 
 const board = await inPage<{ ok: boolean; value?: { rows: { name: string }[] } }>(
   page,
   'net/meta.ts',
-  // biome-ignore lint/security/noSecrets: a snippet of the harness, not a secret
   'return await m.fetchDailyBoard()',
 )
 check(

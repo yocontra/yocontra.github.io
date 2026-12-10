@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamedCaptureGroup: one-number capture from a MIME type
 /**
  * The generators behind the out west voice and music, reached through the sibling Apparish repo's
  * own vendor doors so no key is ever read, printed or copied here:
@@ -16,7 +15,7 @@ import { dirname } from 'node:path'
 const CARD_SPEND = '/Users/contra/Projects/apparish/server/src/lib/card-spend.ts'
 const GOOGLE = '/Users/contra/Projects/apparish/scripts/lib/google-genai.ts'
 const FFMPEG = '/opt/homebrew/bin/ffmpeg'
-const RATE = /rate=(\d+)/u
+const RATE = /rate=(?<rate>\d+)/u
 const HOST = /^https:\/\/[^/]+/u
 const LOCATION = /locations\/[^/]+/u
 
@@ -100,7 +99,7 @@ export async function geminiTts(
   if (!data) {
     throw new Error('Gemini TTS returned no audio')
   }
-  const rate = RATE.exec(part.inlineData?.mimeType ?? '')?.[1] ?? '24000'
+  const rate = RATE.exec(part.inlineData?.mimeType ?? '')?.groups?.rate ?? '24000'
   mkdirSync(dirname(out), { recursive: true })
   const w = Bun.spawnSync(
     [

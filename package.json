@@ -14,7 +14,6 @@
     "check": "bun scripts/check.ts",
     "check:static": "bun scripts/check.ts --static",
     "check:test": "bun scripts/check.ts --test",
-    "debt": "bun scripts/lint-debt.ts && bun scripts/debt-audit.ts",
     "api:dev": "wrangler dev --config api/wrangler.jsonc --local --port 8787 --infer-origin-from-routes=false",
     "api:migrate:local": "wrangler d1 migrations apply contra-leaderboard --config api/wrangler.jsonc --local",
     "test": "bun test --parallel=5 --timings=tests/timings.json api tests",

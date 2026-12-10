@@ -5,7 +5,6 @@ import { TEST_SECRET } from './d1-fake.ts'
 import { signAccessToken, verifyAccessToken } from './token.ts'
 
 const input = {
-  // biome-ignore lint/security/noSecrets: a fake account id
   accountId: 'acct_1234567890abcdef',
   name: 'Wild Bill',
   sid: 'family-1',
@@ -69,7 +68,6 @@ describe('crypto helpers', () => {
   it('computes RFC 7636 S256', async () => {
     // Appendix B of RFC 7636
     const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
-    // biome-ignore lint/security/noSecrets: the RFC's published test vector
     const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
     expect(await s256(verifier)).toBe(challenge)
   })

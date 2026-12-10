@@ -368,7 +368,6 @@ describe('the Daily Outlaw routes', () => {
   it('three tries a day per account, then 429; another account is unaffected', async () => {
     const id = await player()
     for (let i = 0; i < DAILY_ATTEMPTS; i++) {
-      // biome-ignore lint/performance/noAwaitInLoops: tries in order
       const r = await call('POST', '/daily/sessions', { as: id, body: { turnstileToken: 'x' } })
       expect(r.status).toBe(201)
       expect((r.body as RankedSessionResponse).wsUrl).toContain('/daily/sessions/')
@@ -506,7 +505,6 @@ describe('settling a daily attempt', () => {
     const a = await player()
     for (let i = 1; i <= 7; i++) {
       const day = `2026-02-0${i}`
-      // biome-ignore lint/performance/noAwaitInLoops: days in order
       await settleDaily(env, {
         id: await ticket(a, day),
         day,

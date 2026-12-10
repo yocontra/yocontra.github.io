@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/useNamingConvention: tint keys mirror the base GLB's material names (Shirt, Sleeves, Pants…)
 /**
  * Every outlaw's tuning (design doc §3.4): the 17-strong roster (split across `roster-early.ts` and
  * `roster-late.ts`), the underboss's rifleman, the boss's second phase, Legend mode and the draw

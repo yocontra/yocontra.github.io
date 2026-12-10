@@ -1,5 +1,4 @@
 import { spyOn } from 'bun:test'
-// biome-ignore lint/performance/noNamespaceImport: spyOn must replace the live production export; this fixture is never bundled.
 import * as shots from '../../src/experiments/out-west/client/shot-visuals.ts'
 import { OUTLAWS } from '../../src/experiments/out-west/data/outlaws.ts'
 import { LocalDuelClock } from '../../src/experiments/out-west/duel/clock.ts'
@@ -67,7 +66,6 @@ export function simulate(o: SimOptions) {
   data.legend = Boolean(o.legend)
   data.settings.assist = Boolean(o.assist)
   data.attempts[o.level] = 1
-  // biome-ignore lint/style/useNamingConvention: PlayCanvas's AppBase field for the rAF timestamp
   const app = { _time: 0 }
   const actor = () => presentation({ muzzle: () => null })
   const underboss = outlaw.gimmick === 'underboss'

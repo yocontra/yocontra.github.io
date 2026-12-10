@@ -26,7 +26,7 @@ import {
   NAME_CHANGE_COOLDOWN_MS,
   NAME_CHANGE_PRICE,
 } from '../../../src/experiments/out-west/data/sinks.ts'
-import { authenticate, type Player } from '../economy/auth.ts'
+import { authenticate, type Player } from '../auth/session.ts'
 import { rollover } from '../economy/board.ts'
 import { isConstraintError, isOverdraft } from '../economy/ledger.ts'
 import { createProfile, getProfileDetail, ownedItems } from '../economy/profile.ts'

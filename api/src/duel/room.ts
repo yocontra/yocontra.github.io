@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/noExcessiveLinesPerFile: voice lifecycle and the existing room/lobby flow live together
 /**
  * DuelRoom: one Bounty Hunt duel (two humans, or a human and a ghost or Town Outlaw), plus its
  * rematches. Server-authoritative; the beat sheet lives in `room-flow.ts`.
@@ -12,66 +11,33 @@
  */
 import { DurableObject } from 'cloudflare:workers'
 import type {
-  DuelMode,
-  Poster,
   RoomClientMessage,
   RoomServerMessage,
-  Settlement,
 } from '../../../src/experiments/out-west/contract/duel.ts'
-import type { VoiceClientControl } from '../../../src/experiments/out-west/contract/voice.ts'
-import { pairFactor } from '../../../src/experiments/out-west/data/progression.ts'
-import { recordUsage } from '../budget.ts'
 import type { Env } from '../env.ts'
 import { rttStats } from '../judge.ts'
-import { accountFlags, isShadowed } from '../moderation/flags.ts'
-import { reviewTiming } from '../moderation/timing.ts'
 import { PING_INTERVAL_MS, RTT_SAMPLES } from '../net/constants.ts'
-import { VoiceCoordinator, type VoiceStorage } from '../voice/coordinator.ts'
-import { getProfile, isConstraintError } from './external.ts'
+import type { VoiceCoordinator, VoiceStorage } from '../voice/coordinator.ts'
 import { loadGhostTraits } from './ghost.ts'
-import { type Pair, type PvpLink, rttCapped, type Seat } from './judge-pvp.ts'
-import { type AiOpponent, type GhostTraits, ghostOpponent, townOutlaw } from './opponents.ts'
+import type { PvpLink, Seat } from './judge-pvp.ts'
+import { type AiOpponent, ghostOpponent, townOutlaw } from './opponents.ts'
 import { RoomFlow } from './room-flow.ts'
-import type { FinishedDuel, RestState } from './room-types.ts'
+import { type RoomInit, type StoredRoom, settleRoomDuel } from './room-settle.ts'
+import type { RestState } from './room-types.ts'
 import {
-  BOOKED_LEVEL_REWARD,
-  buildSettlement,
-  FLAG_ROUGH_TRAIL,
-  FLAG_RTT_CAPPED,
-  type HumanSeat,
-  pairHistory,
-  reconcileLevelReward,
-} from './settle.ts'
+  createRoomVoice,
+  migrateLegacyRoomVoice,
+  type RoomAttachment,
+  restoreRoomVoiceAttachments,
+  sendRoomMessage,
+  syncRoomVoiceAttachment,
+} from './room-voice.ts'
 import { realClock } from './standoff.ts'
-import { duelStats } from './stats.ts'
+
+export type { RoomInit } from './room-settle.ts'
 
 /** Nobody connected within this long: the room closes without a duel. */
 const CONNECT_TIMEOUT_MS = 30_000
-const ROUGH_JITTER_MS = 50
-
-/** What the matchmaker hands a new room. */
-export interface RoomInit {
-  roomId: string
-  mode: DuelMode
-  /** Seat 0 and seat 1 account ids. Seat 1 is null in a ghost duel. */
-  accounts: [string, string | null]
-  posters: [Poster, Poster]
-  /** The ghost (ownerId set) or Town Outlaw (ownerId null) in seat 1. */
-  ghost: { ownerId: string | null; level: number; prestige: number; rating: number } | null
-}
-
-interface Stored {
-  init: RoomInit
-  traits: GhostTraits | null
-  /** RealtimeKit voice, created lazily when a seat turns it on. */
-  voice?: { meetingId: string; participants: [string | null, string | null] }
-}
-
-interface Attachment {
-  seat: Seat
-  accountId: string
-  voice?: Extract<VoiceClientControl, { type: 'voice_on' }>
-}
 
 function parse(data: string | ArrayBuffer): RoomClientMessage | null {
   if (typeof data !== 'string' || data.length > 1024) {
@@ -88,7 +54,7 @@ function parse(data: string | ArrayBuffer): RoomClientMessage | null {
 }
 
 export class DuelRoom extends DurableObject<Env> {
-  private stored: Stored | null = null
+  private stored: StoredRoom | null = null
   private flow: RoomFlow | null = null
   private closed: boolean
   private readonly tcp: [number | null, number | null] = [null, null]
@@ -104,27 +70,13 @@ export class DuelRoom extends DurableObject<Env> {
     super(ctx, env)
     this.closed = false
     this.startedOnce = false
-    this.voice = new VoiceCoordinator({
+    this.voice = createRoomVoice({
+      ctx,
       env,
-      title: () => `bounty-${this.stored?.init.roomId ?? ctx.id.toString()}`,
-      peers: () =>
-        ([0, 1] as const).map((seat) => ({
-          id: seat,
-          name: this.stored?.init.posters[seat].name ?? '',
-          x: seat,
-          z: 0,
-          human: this.stored?.init.mode === 'pvp' && Boolean(this.stored.init.accounts[seat]),
-          connected: ctx.getWebSockets(`seat:${seat}`).length > 0,
-          available: !this.closed && (this.flow?.beat === 'intro' || this.flow?.beat === 'result'),
-        })),
-      send: (id, message) => {
-        for (const ws of ctx.getWebSockets(`seat:${id}`)) {
-          sendRoomMessage(ws, message)
-        }
-      },
-      save: (state) => ctx.storage.put('voice', state),
+      getStored: () => this.stored,
+      isAvailable: () =>
+        !this.closed && (this.flow?.beat === 'intro' || this.flow?.beat === 'result'),
       reschedule: () => this.scheduleAlarm(),
-      waitUntil: (work) => ctx.waitUntil(work),
     })
     const restored = ctx.blockConcurrencyWhile(async () => {
       this.closed = (await ctx.storage.get<boolean>('closed')) ?? false
@@ -132,18 +84,8 @@ export class DuelRoom extends DurableObject<Env> {
       if (!this.closed && this.gameAlarmAt === undefined) {
         this.gameAlarmAt = (await ctx.storage.getAlarm()) ?? undefined
       }
-      let voice = await ctx.storage.get<VoiceStorage>('voice')
-      const stored = await ctx.storage.get<Stored>('stored')
-      if (stored?.voice) {
-        voice ??= {
-          meetingId: stored.voice.meetingId,
-          participants: Object.fromEntries(
-            stored.voice.participants.flatMap((id, seat) => (id ? [[String(seat), id]] : [])),
-          ),
-        }
-        await ctx.storage.put('voice', voice)
-        await ctx.storage.put('stored', { init: stored.init, traits: stored.traits })
-      }
+      const existingVoice = await ctx.storage.get<VoiceStorage>('voice')
+      const voice = await migrateLegacyRoomVoice(ctx, existingVoice)
       await this.voice.restore(voice)
     })
     ctx.waitUntil(restored.then(() => this.voice.retry()))
@@ -184,7 +126,7 @@ export class DuelRoom extends DurableObject<Env> {
     const pair = new WebSocketPair()
     const [client, server] = [pair[0], pair[1]]
     this.ctx.acceptWebSocket(server, [`seat:${seat}`])
-    server.serializeAttachment({ seat, accountId } satisfies Attachment)
+    server.serializeAttachment({ seat, accountId } satisfies RoomAttachment)
 
     const flow = this.ensureFlow(stored)
     if (this.startedOnce) {
@@ -202,7 +144,7 @@ export class DuelRoom extends DurableObject<Env> {
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
     const stored = await this.load()
-    const attachment = ws.deserializeAttachment() as Attachment | null
+    const attachment = ws.deserializeAttachment() as RoomAttachment | null
     const message = parse(data)
     if (!(stored && attachment && message)) {
       return
@@ -213,12 +155,7 @@ export class DuelRoom extends DurableObject<Env> {
     }
     if (this.voice.handle(attachment.seat, message)) {
       if (message.type === 'voice_on' || message.type === 'voice_off') {
-        const preference = this.voice.preference(attachment.seat)
-        ws.serializeAttachment({
-          seat: attachment.seat,
-          accountId: attachment.accountId,
-          ...(preference ? { voice: preference } : {}),
-        } satisfies Attachment)
+        syncRoomVoiceAttachment(ws, this.voice, attachment)
       }
       return
     }
@@ -239,7 +176,7 @@ export class DuelRoom extends DurableObject<Env> {
 
   private async dropped(ws: WebSocket): Promise<void> {
     const stored = await this.load()
-    const attachment = ws.deserializeAttachment() as Attachment | null
+    const attachment = ws.deserializeAttachment() as RoomAttachment | null
     if (!(stored && attachment)) {
       return
     }
@@ -286,11 +223,11 @@ export class DuelRoom extends DurableObject<Env> {
 
   // --- state -----------------------------------------------------------------------------------
 
-  private async load(): Promise<Stored | null> {
+  private async load(): Promise<StoredRoom | null> {
     if (this.stored) {
       return this.stored
     }
-    this.stored = (await this.ctx.storage.get<Stored>('stored')) ?? null
+    this.stored = (await this.ctx.storage.get<StoredRoom>('stored')) ?? null
     this.closed = (await this.ctx.storage.get<boolean>('closed')) ?? false
     const rest = await this.ctx.storage.get<RestState>('rest')
     if (this.stored && rest && !this.closed) {
@@ -301,17 +238,12 @@ export class DuelRoom extends DurableObject<Env> {
       this.startedOnce = true
     }
     if (!this.closed) {
-      for (const ws of this.ctx.getWebSockets()) {
-        const attachment = ws.deserializeAttachment() as Attachment | null
-        if (attachment?.voice) {
-          this.voice.handle(attachment.seat, attachment.voice)
-        }
-      }
+      restoreRoomVoiceAttachments(this.ctx, this.voice)
     }
     return this.stored
   }
 
-  private ensureFlow(stored: Stored): RoomFlow {
+  private ensureFlow(stored: StoredRoom): RoomFlow {
     if (this.flow) {
       return this.flow
     }
@@ -327,7 +259,8 @@ export class DuelRoom extends DurableObject<Env> {
           }
         },
         link: (seat) => this.link(seat),
-        settle: (duel) => this.settle(stored, duel),
+        settle: (duel) =>
+          settleRoomDuel(this.env, this.ctx, { stored, duel, links: [this.link(0), this.link(1)] }),
         idle: (deadline) => this.idle(deadline),
         close: () => this.finishRoom(),
         requeue: (seat) => this.requeue(stored, seat),
@@ -440,7 +373,7 @@ export class DuelRoom extends DurableObject<Env> {
     )
   }
 
-  private requeue(stored: Stored, seat: Seat): void {
+  private requeue(stored: StoredRoom, seat: Seat): void {
     const accountId = stored.init.accounts[seat]
     if (accountId) {
       this.ctx.waitUntil(
@@ -450,126 +383,9 @@ export class DuelRoom extends DurableObject<Env> {
       )
     }
   }
-
-  // --- settlement ------------------------------------------------------------------------------
-
-  private async human(accountId: string | null): Promise<HumanSeat | null> {
-    if (!accountId) {
-      return null
-    }
-    const [profile, stats, flags] = await Promise.all([
-      getProfile(this.env, accountId),
-      duelStats(this.env, accountId),
-      accountFlags(this.env, accountId),
-    ])
-    return profile ? { accountId, profile, stats, frozen: isShadowed(flags) } : null
-  }
-
-  private async settle(stored: Stored, duel: FinishedDuel): Promise<Pair<Settlement | null>> {
-    const { init } = stored
-    const matchId = `${init.roomId}:${duel.rematch}`
-    const now = Date.now()
-    this.ctx.waitUntil(
-      recordUsage(this.env, 'duel_seconds', (duel.endedAt - duel.startedAt) / 1000).catch(
-        () => undefined,
-      ),
-    )
-    const [a, b] = await Promise.all([this.human(init.accounts[0]), this.human(init.accounts[1])])
-    if (!a || (init.mode === 'pvp' && !b)) {
-      return [null, null]
-    }
-    const pair =
-      init.mode === 'pvp' && b
-        ? await pairHistory(this.env, a.accountId, b.accountId, now)
-        : { recent: [], matchNumber: 1 }
-    const royaltiesToday = init.ghost?.ownerId ? await this.royaltiesToday(init.ghost.ownerId) : 0
-    const links = [this.link(0), this.link(1)] as const
-    const humanSeats: Seat[] = init.mode === 'pvp' ? [0, 1] : [0]
-    let flags = 0
-    for (const s of humanSeats) {
-      if (rttCapped(links[s])) {
-        flags |= FLAG_RTT_CAPPED
-      }
-      if (links[s].jitter > ROUGH_JITTER_MS) {
-        flags |= FLAG_ROUGH_TRAIL
-      }
-    }
-    const { statements, settlements } = buildSettlement(this.env, {
-      matchId,
-      rematch: duel.rematch,
-      mode: init.mode,
-      outcome: duel.outcome,
-      winner: duel.winner,
-      culprit: duel.culprit,
-      reactions: duel.reactions,
-      deadHeats: duel.deadHeats,
-      humans: [a, init.mode === 'pvp' ? b : null],
-      ghost: init.ghost ? { ...init.ghost, royaltiesToday } : null,
-      wait: duel.wait,
-      rtts: [links[0].median, init.mode === 'pvp' ? links[1].median : null],
-      flags,
-      pairMatchNumber: pair.matchNumber,
-      pairFactor: init.mode === 'pvp' ? pairFactor(pair.matchNumber) : 1,
-      pairRecent: pair.recent,
-      startedAt: duel.startedAt,
-      now,
-    })
-    try {
-      await this.env.DB.batch(statements)
-    } catch (err) {
-      // A retried settlement collides on the match row: it already committed.
-      const done = await this.env.DB.prepare('SELECT 1 AS done FROM matches WHERE id = ?')
-        .bind(matchId)
-        .first<{ done: number }>()
-      if (!done) {
-        console.error('settlement failed', isConstraintError(err), err)
-        throw err
-      }
-    }
-    // The §8 timing statistics, on the reactions this duel just added: a tripped tell sends the
-    // account to the Badlands. Out of band, so it never delays the result.
-    for (const h of [a, b]) {
-      if (h && duel.outcome !== 'dodge') {
-        this.ctx.waitUntil(reviewTiming(this.env, h.accountId).then(() => undefined))
-      }
-    }
-    // Level-up rewards are applied inside the ledger, so read the purses and rewards back.
-    return [
-      await this.committed(settlements[0], a.accountId, matchId),
-      await this.committed(settlements[1], b?.accountId ?? null, matchId),
-    ]
-  }
-
-  /** A seat's settlement as committed: its purse now and the level reward actually booked. */
-  private async committed(
-    s: Settlement | null,
-    accountId: string | null,
-    matchId: string,
-  ): Promise<Settlement | null> {
-    if (!(s && accountId)) {
-      return s
-    }
-    const [profile, booked] = await Promise.all([
-      getProfile(this.env, accountId),
-      this.env.DB.prepare(BOOKED_LEVEL_REWARD)
-        .bind(accountId, `match:${matchId}#`)
-        .first<{ reward: number }>(),
-    ])
-    const settled = reconcileLevelReward(s, booked?.reward ?? 0)
-    return { ...settled, purse: profile?.purse ?? settled.purse }
-  }
-
-  private async royaltiesToday(ownerId: string): Promise<number> {
-    const row = await this.env.DB.prepare(
-      'SELECT royalties_today, royalties_day FROM ghost_profiles WHERE account_id = ?',
-    )
-      .bind(ownerId)
-      .first<{ royalties_today: number; royalties_day: string | null }>()
-    return row?.royalties_day === new Date().toISOString().slice(0, 10) ? row.royalties_today : 0
-  }
 }
 
-function helloMessage(stored: Stored, seat: Seat, rematch: number): RoomServerMessage {
+function helloMessage(stored: StoredRoom, seat: Seat, rematch: number): RoomServerMessage {
   return {
     type: 'hello',
     serverTime: Date.now(),
@@ -581,7 +397,7 @@ function helloMessage(stored: Stored, seat: Seat, rematch: number): RoomServerMe
   }
 }
 
-function aiFor(stored: Stored): (() => AiOpponent) | null {
+function aiFor(stored: StoredRoom): (() => AiOpponent) | null {
   const ghost = stored.init.ghost
   if (stored.init.mode !== 'ghost' || !ghost) {
     return null
@@ -590,12 +406,4 @@ function aiFor(stored: Stored): (() => AiOpponent) | null {
   return traits && traits.reactions.length > 0
     ? () => ghostOpponent(traits)
     : () => townOutlaw(ghost.rating)
-}
-
-function sendRoomMessage(ws: WebSocket, message: RoomServerMessage): void {
-  try {
-    ws.send(JSON.stringify(message))
-  } catch {
-    // The close handler deals with dead sockets.
-  }
 }

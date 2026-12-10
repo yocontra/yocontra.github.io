@@ -12,16 +12,17 @@ import { ledgerStatements } from '../src/economy/ledger.ts'
 import { createProfileStatements, getProfile } from '../src/economy/profile.ts'
 import type { Env } from '../src/env.ts'
 import type { NativeFrontierRoom } from '../src/game/room.ts'
-import worker from '../src/index.ts'
+import worker, { DailySession, DuelRoom, DuelSession, Matchmaker } from '../src/index.ts'
 import type { LobbyCore } from '../src/town/core.ts'
 import { Lobby as ProductionLobby } from '../src/town/lobby.ts'
+import { LobbyDirectory } from './directory-probe.ts'
 import {
   fixturePopulation,
   OUTDOOR_FIXTURE_CENTER,
   PerformanceProbe,
   packedFixturePositions,
 } from './performance-probe.ts'
-import type { SettlementProbe } from './settlement-worker.ts'
+import { SettlementProbe } from './settlement-worker.ts'
 import { staleBudgetProbe } from './stale-budget-probe.ts'
 import { observeTimers, ownedTimers } from './timers.ts'
 
@@ -184,10 +185,7 @@ export class Lobby extends ProductionLobby {
   }
 }
 
-// biome-ignore lint/performance/noBarrelFile: Wrangler requires Durable Object class exports from its entrypoint
-export { DailySession, DuelRoom, DuelSession, Matchmaker } from '../src/index.ts'
-export { LobbyDirectory } from './directory-probe.ts'
-export { SettlementProbe } from './settlement-worker.ts'
+export { DailySession, DuelRoom, DuelSession, LobbyDirectory, Matchmaker, SettlementProbe }
 
 async function performanceRequest(request: Request, env: Env) {
   if (request.method !== 'POST') {
