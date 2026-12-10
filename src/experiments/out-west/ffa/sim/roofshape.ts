@@ -1,4 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: the roof math takes its coordinates positionally
 /**
  * The pitched roof shape the sim and the scene share. `b.roof` is written by the town plan; the
  * scene builds the mesh from it and the sim walks on `roofHeightAt`, so the two can never drift.
@@ -6,6 +5,7 @@
 import type { Building, RoofSpec, Side } from './layout.ts'
 
 /** The roof spec a building kind gets, matching the scene's old inline choices. */
+// biome-ignore lint/complexity/useMaxParams: the roof math takes its coordinates positionally
 export function roofSpecFor(
   b: Building,
   falseFront: boolean,

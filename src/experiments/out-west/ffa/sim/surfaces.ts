@@ -1,4 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: compact pathfinding occupancy queries
 /** Static pathfinding occupancy derived from authored layout. Native PlayCanvas owns all movement,
  * support, contact response and shot collision; these helpers only build and prune bot routes. */
 import type { ShapedCover } from './cover-shape.ts'
@@ -17,11 +16,11 @@ function flatCellTop(grid: Grid, col: number, row: number): number {
 
 function shapeBarrier(
   shape: ShapedCover,
-  x: number,
-  z: number,
+  pt: { x: number; z: number },
   radius: number,
   feetY: number,
 ): Rect | null {
+  const { x, z } = pt
   if (!circleHitsRect(x, z, radius, shape)) {
     return null
   }
@@ -47,6 +46,7 @@ export function circleHitsRect(x: number, z: number, r: number, rect: Rect): boo
 }
 
 /** Whether the capsule at (x, z, feetY) overlaps a solid. */
+// biome-ignore lint/complexity/useMaxParams: compact pathfinding occupancy queries
 export function blockedAt(
   grid: Grid,
   x: number,
@@ -75,7 +75,7 @@ export function blockedAt(
     }
   }
   for (const shape of grid.shaped) {
-    const barrier = shapeBarrier(shape, x, z, r, feetY)
+    const barrier = shapeBarrier(shape, { x, z }, r, feetY)
     if (barrier && circleHitsRect(x, z, r, barrier)) {
       return true
     }

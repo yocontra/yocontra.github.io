@@ -1,26 +1,12 @@
-// biome-ignore-all lint/style/noExcessiveLinesPerFile: the HUD card, menu copy and end ledger live together
+/**
+ * The duel HUD: counter, purse, pips, captions, result cards, pause menu and end-of-run ledger.
+ */
 import { money } from '../data/economy.ts'
-import { type Action, keyLabel } from '../engine/input.ts'
 import type { Settings } from '../save.ts'
+import { hudEl as el, renderEndScreen, renderPauseMenu } from './hud-menus.ts'
 import { type CardTimes, type ConfirmSpec, renderConfirm, renderTimes } from './hud-parts.ts'
 import { icon } from './icons.ts'
-import { openSettings } from './settings-sheet.ts'
 import { uiSound } from './sfx.ts'
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  cls: string,
-  parent: HTMLElement,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag)
-  e.className = cls
-  if (text !== undefined) {
-    e.textContent = text
-  }
-  parent.appendChild(e)
-  return e
-}
 
 /** The card's (and DRAW!'s) CSS fade, ms: their text is cleared once it's done. */
 const CARD_FADE_MS = 400
@@ -390,101 +376,18 @@ export class Hud {
       saloon?: () => void
     },
   ): void {
-    this.cancelRemap?.()
-    const m = this.menu
-    m.innerHTML = ''
-    m.classList.add('on')
-    el('h2', 'ow-menu-title', m, 'Paused')
-    const btns = el('div', 'ow-menu-btns', m)
-    const resume = el('button', 'ow-btn ow-btn-primary', btns, 'Resume')
-    resume.type = 'button'
-    resume.addEventListener('click', handlers.resume)
-    const settings = el('button', 'ow-btn', btns, 'Settings')
-    settings.type = 'button'
-    settings.addEventListener('click', () => {
-      this.cancelRemap?.()
-      openSettings(this.root, () => handlers.change(s))
-    })
-    const restart = el('button', 'ow-btn', btns, 'Restart')
-    restart.type = 'button'
-    restart.addEventListener('click', handlers.restart)
-    if (handlers.saloon) {
-      const saloon = el('button', 'ow-btn', btns, 'Quit')
-      saloon.type = 'button'
-      saloon.title = 'Back to the menu. Your run is saved.'
-      saloon.addEventListener('click', handlers.saloon)
-    }
-    const list = el('div', 'ow-menu-list', m)
-    const row = el('label', 'ow-toggle', list)
-    const assist = el('input', '', row)
-    assist.type = 'checkbox'
-    assist.checked = s.assist
-    el('span', 'ow-toggle-label', row, 'Assist')
-    el('span', 'ow-toggle-hint', row, '150 ms extra to react. Shown on your results.')
-    assist.addEventListener('change', () => {
-      s.assist = assist.checked
-      handlers.change(s)
-    })
-    // a phone has no keys to remap
-    const keys = el('div', 'ow-keys desktop-only', m)
-    el('div', 'ow-keys-title', keys, 'Keys · click to remap')
-    const actions: [Action, string][] = [
-      ['walk', 'Walk'],
-      ['fire', 'Draw / fire'],
-      ['pause', 'Pause'],
-      ['retry', 'Retry'],
-      ['skip', 'Skip poster'],
-    ]
-    for (const [a, label] of actions) {
-      const r = el('div', 'ow-key-row', keys)
-      el('span', '', r, label)
-      const b = el('button', 'ow-key', r, s.keys[a].map(keyLabel).join(' / '))
-      b.type = 'button'
-      b.addEventListener('click', () => this.captureKey(b, a, s, handlers.change))
-    }
-    resume.focus()
-  }
-
-  private captureKey(
-    button: HTMLButtonElement,
-    action: Action,
-    settings: Settings,
-    change: (settings: Settings) => void,
-  ): void {
-    this.cancelRemap?.()
-    const controller = new AbortController()
-    const options = { signal: controller.signal }
-    const cancel = () => {
-      controller.abort()
-      this.cancelRemap = undefined
-      button.textContent = settings.keys[action].map(keyLabel).join(' / ')
-    }
-    this.cancelRemap = cancel
-    button.textContent = 'press a key…'
-    button.focus()
-    button.addEventListener('blur', cancel, options)
-    button.addEventListener(
-      'keydown',
-      (event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        if (!event.repeat) {
-          settings.keys[action] = [event.code]
-          cancel()
-          change(settings)
-        }
+    renderPauseMenu({
+      menu: this.menu,
+      root: this.root,
+      settings: s,
+      handlers,
+      remap: {
+        cancel: () => this.cancelRemap?.(),
+        setCancel: (fn) => {
+          this.cancelRemap = fn
+        },
       },
-      options,
-    )
-    document.addEventListener(
-      'visibilitychange',
-      () => {
-        if (document.hidden) {
-          cancel()
-        }
-      },
-      options,
-    )
+    })
   }
 
   /**
@@ -507,108 +410,7 @@ export class Hud {
   }
 
   showEnd(rows: LedgerRow[], spec: EndSpec): void {
-    const { stats, onAgain, onLegend, onBoard } = spec
-    const e = this.end
-    e.innerHTML = ''
-    e.classList.add('on')
-    el('h1', 'ow-end-line', e, 'Fastest hand in the West.')
-    if (stats.cowardice >= 10) {
-      el('div', 'ow-end-title', e, 'The Yellowest Hand in the West')
-    }
-    // the ledger scrolls inside its paper under a sticky header, so the page never cuts it off
-    const table = el('table', 'ow-ledger', el('div', 'ow-ledger-wrap', e))
-    const head = el('tr', '', el('thead', '', table))
-    for (const h of ['#', 'Outlaw', 'Best', 'Grade', 'Tries', 'Bounty']) {
-      el('th', '', head, h)
-    }
-    const body = el('tbody', '', table)
-    rows.forEach((r, i) => {
-      const tr = el('tr', '', body)
-      el('td', '', tr, String(i + 1))
-      el('td', '', tr, r.name)
-      el('td', '', tr, r.ms === null ? '—' : `${Math.round(r.ms)} ms`)
-      el('td', '', tr, r.grade)
-      el('td', '', tr, String(r.attempts))
-      el('td', '', tr, r.paid === null ? '—' : money(r.paid))
-    })
-    // the total sits under the scroll, so it stays in view without covering the last rows
-    const foot = el('div', 'ow-ledger-foot', e)
-    el('span', '', foot, 'Total earned')
-    el('b', '', foot, money(stats.total))
-    const s = el('div', 'ow-end-stats', e)
-    el(
-      'div',
-      'ow-end-purse',
-      s,
-      stats.total >= stats.best && stats.total > 0
-        ? 'A new best purse'
-        : `Best ${money(stats.best)}`,
-    )
-    el(
-      'div',
-      '',
-      s,
-      `Average reaction: ${stats.avg === null ? '—' : `${Math.round(stats.avg)} ms`}`,
-    )
-    el(
-      'div',
-      '',
-      s,
-      stats.cowardice === 1 ? 'Drew early: 1 time' : `Drew early: ${stats.cowardice} times`,
-    )
-    if (stats.assist) {
-      el('div', '', s, 'Assist mode was on (+150 ms).')
-    }
-    if (stats.legend) {
-      el('div', '', s, 'Legend mode: the original 2019 speeds.')
-    }
-    const b = el('div', 'ow-menu-btns', e)
-    // ranked: banking the purse comes first; practice: another run
-    const submit = el(
-      'button',
-      stats.ranked ? 'ow-btn ow-btn-primary' : 'ow-btn',
-      b,
-      stats.ranked ? 'Submit to leaderboard' : 'Leaderboard',
-    )
-    submit.type = 'button'
-    submit.addEventListener('click', onBoard)
-    const again = el('button', stats.ranked ? 'ow-btn' : 'ow-btn ow-btn-primary', b, 'Play again')
-    again.type = 'button'
-    again.addEventListener('click', onAgain)
-    if (stats.legendUnlocked) {
-      const leg = el('button', 'ow-btn', b, 'Legend mode')
-      leg.type = 'button'
-      leg.addEventListener('click', () => {
-        // a second click, not a single stray one: starting Legend leaves this ledger
-        e.querySelector('.ow-end-confirm')?.remove()
-        const note = el(
-          'div',
-          'ow-end-confirm',
-          e,
-          stats.ranked
-            ? 'Legend mode starts a new run. Submit this run to the leaderboard first, or start anyway.'
-            : 'Legend mode starts a new run. The 2019 speeds are faster.',
-        )
-        const row = el('div', 'ow-menu-btns ow-end-confirm-row', note)
-        const yes = el('button', 'ow-btn ow-btn-primary', row, 'Start Legend run')
-        yes.type = 'button'
-        yes.addEventListener('click', onLegend)
-        if (stats.ranked) {
-          const submitFirst = el('button', 'ow-btn', row, 'Submit first')
-          submitFirst.type = 'button'
-          submitFirst.addEventListener('click', onBoard)
-        }
-        const no = el('button', 'ow-btn', row, 'Cancel')
-        no.type = 'button'
-        no.addEventListener('click', () => note.remove())
-      })
-    }
-    if (spec.onSaloon) {
-      const saloon = el('button', 'ow-btn', b, 'Back')
-      saloon.type = 'button'
-      saloon.addEventListener('click', spec.onSaloon)
-    }
-    ;(stats.ranked ? submit : again).focus()
+    renderEndScreen(this.end, rows, spec)
   }
 
   hideEnd(): void {

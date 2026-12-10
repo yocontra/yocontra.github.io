@@ -1,71 +1,40 @@
 /**
- * The raw native channel to the future Expo WebView: `globalThis.ReactNativeWebView.postMessage` out,
- * `CustomEvent('ow-bridge')` in. Messages are `{ v: 1, id, type, payload }`. Everything here is a
- * no-op (or rejects) on the web. Most code should use `bridge.ts` instead. Owned by stream A.
+ * Native channel helpers routed through `src/experiments/shared/host/bridge.ts` while preserving
+ * Out West's legacy `ow-bridge` CustomEvent listeners and `OutWestApp/<n>` user-agent token.
  */
-import { isRecord } from '../contract/validate.ts'
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import type { BridgeCommands, BridgeEvents } from './bridge-types.ts'
 
-const BRIDGE_VERSION = 1
 export const APP_UA = /\bOutWestApp\/\d+/u
 export const IOS_UA = /\b(?:iPhone|iPad|iPod)\b|\bOS \d+_\d+ like Mac OS X/u
-const REQUEST_TIMEOUT_MS = 10_000
 
 interface NativeChannel {
   postMessage: (message: string) => void
 }
 
 interface BridgeDetail {
-  v: number
+  v?: number
   id?: string
-  type: string
-  ok?: boolean
+  type?: string
   payload?: unknown
-}
-
-const isNativeChannel = (v: unknown): v is NativeChannel =>
-  isRecord(v) && typeof v.postMessage === 'function'
-
-function isBridgeDetail(v: unknown): v is BridgeDetail {
-  return isRecord(v) && v.v === BRIDGE_VERSION && typeof v.type === 'string'
 }
 
 export function nativeChannel(): NativeChannel | null {
   const rn: unknown = Reflect.get(globalThis, 'ReactNativeWebView')
-  return isNativeChannel(rn) ? rn : null
+  if (typeof rn === 'object' && rn !== null && 'postMessage' in rn) {
+    const candidate = rn as Partial<NativeChannel>
+    if (typeof candidate.postMessage === 'function') {
+      return candidate as NativeChannel
+    }
+  }
+  return null
 }
 
 export const userAgent = (): string => (typeof navigator === 'undefined' ? '' : navigator.userAgent)
 
-let seq = 0
-const pending = new Map<string, (detail: BridgeDetail) => void>()
-const eventHandlers = new Map<string, Set<(payload: unknown) => void>>()
-
-function onBridgeEvent(e: Event): void {
-  const detail: unknown = (e as CustomEvent<unknown>).detail
-  if (!isBridgeDetail(detail)) {
-    return
-  }
-  const d = detail
-  if (d.id && pending.has(d.id)) {
-    pending.get(d.id)?.(d)
-    pending.delete(d.id)
-    return
-  }
-  for (const cb of eventHandlers.get(d.type) ?? []) {
-    cb(d.payload)
-  }
-}
-
-if (typeof document !== 'undefined') {
-  globalThis.addEventListener('ow-bridge', onBridgeEvent)
-}
-
 /** Fire-and-forget message to the native side. No-op on the web. */
 export function post<K extends keyof BridgeCommands>(type: K, payload?: BridgeCommands[K]): void {
-  nativeChannel()?.postMessage(
-    JSON.stringify({ v: BRIDGE_VERSION, id: `m${++seq}`, type, payload }),
-  )
+  getHostBridge().postEvent(type, payload)
 }
 
 /** Request/response to the native side. Rejects on the web, on timeout, or when native says no. */
@@ -73,39 +42,49 @@ export function request<K extends keyof BridgeCommands>(
   type: K,
   payload?: BridgeCommands[K],
 ): Promise<unknown> {
-  const channel = nativeChannel()
-  if (!channel) {
-    return Promise.reject(new Error('no native bridge'))
-  }
-  const id = `r${++seq}`
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pending.delete(id)
-      reject(new Error(`bridge ${type} timed out`))
-    }, REQUEST_TIMEOUT_MS)
-    pending.set(id, (d) => {
-      clearTimeout(timer)
-      if (d.ok === false) {
-        reject(new Error(typeof d.payload === 'string' ? d.payload : `bridge ${type} failed`))
-      } else {
-        resolve(d.payload)
-      }
-    })
-    channel.postMessage(JSON.stringify({ v: BRIDGE_VERSION, id, type, payload }))
-  })
+  return getHostBridge().request(type, payload)
 }
 
-/** Subscribes to a native event (e.g. `pause`, `resume`, `safeArea`). Returns an unsubscribe. */
+/** Subscribes to a native event (`pause`, `resume`, `safeArea`). Returns an unsubscribe. */
 export function onNative<K extends keyof BridgeEvents>(
   type: K,
   cb: (payload: BridgeEvents[K]) => void,
 ): () => void {
-  let set = eventHandlers.get(type)
-  if (!set) {
-    set = new Set()
-    eventHandlers.set(type, set)
+  const bridge = getHostBridge()
+  if (type === 'pause' || type === 'resume') {
+    const target = type === 'pause' ? 'background' : 'active'
+    let prev = bridge.lifecycle.getState()
+    return bridge.lifecycle.subscribe((next) => {
+      if (next === prev) {
+        return
+      }
+      prev = next
+      if (next === target) {
+        cb(undefined as BridgeEvents[K])
+      }
+    })
   }
-  const handler = (payload: unknown): void => cb(payload as BridgeEvents[K])
-  set.add(handler)
-  return () => set.delete(handler)
+
+  if (type === 'safeArea') {
+    const offViewport = bridge.viewport.subscribe((insets) => {
+      cb(insets as BridgeEvents[K])
+    })
+    const onLegacy = (event: Event): void => {
+      const detail = (event as CustomEvent<unknown>).detail as BridgeDetail | undefined
+      if (detail?.v === 1 && detail.type === 'safeArea') {
+        cb(detail.payload as BridgeEvents[K])
+      }
+    }
+    if (typeof globalThis.addEventListener === 'function') {
+      globalThis.addEventListener('ow-bridge', onLegacy)
+    }
+    return () => {
+      offViewport()
+      if (typeof globalThis.removeEventListener === 'function') {
+        globalThis.removeEventListener('ow-bridge', onLegacy)
+      }
+    }
+  }
+
+  return () => undefined
 }

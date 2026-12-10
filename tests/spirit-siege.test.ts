@@ -63,7 +63,13 @@ function createMemoryHostBridge(): { bridge: GameHostBridge; store: Map<string, 
       getSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
       subscribe: noopUnsub,
     },
+    auth: {
+      getAccessToken: () => Promise.resolve(null),
+      signIn: () => Promise.resolve(),
+    },
+    share: () => Promise.resolve(),
     postEvent: noop,
+    request: () => Promise.reject(new Error('not implemented in test mock')),
   }
   return { bridge, store }
 }

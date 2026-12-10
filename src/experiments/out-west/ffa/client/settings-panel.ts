@@ -1,4 +1,3 @@
-// biome-ignore-all lint/security/noSecrets: voice setting keys and key names are not credentials
 /**
  * The pause menu's settings: view (over the shoulder, first person, top-down), field of view for
  * the current view, look sensitivity (mouse on desktop, thumbs on touch), invert-Y, hold or toggle

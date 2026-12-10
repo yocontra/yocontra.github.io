@@ -1,4 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: canvas drawing helpers take positional coordinates
 /**
  * The minimap: the whole of Perdition (north up, like the camera), baked once from the layout,
  * with live dots drawn over it at 10 Hz: you (an arrow), other players in interest, money bags,
@@ -254,7 +253,7 @@ export class Minimap {
     }
     if (f.mostWanted) {
       const [x, y] = this.at(f.mostWanted)
-      star(ctx, x, y, (f.mostWanted.you ? 6 : 5.5) * r, nowS)
+      star(ctx, { x, z: y }, (f.mostWanted.you ? 6 : 5.5) * r, nowS)
     }
     if (f.bank && f.self) {
       // a gold line from you toward the bank, with a pulsing $ ring at its end
@@ -291,9 +290,9 @@ function arrow(ctx: CanvasRenderingContext2D, r: number): void {
   ctx.stroke()
 }
 
-function star(ctx: CanvasRenderingContext2D, x: number, y: number, rad: number, t: number): void {
+function star(ctx: CanvasRenderingContext2D, pos: MapDot, rad: number, t: number): void {
   ctx.save()
-  ctx.translate(x, y)
+  ctx.translate(pos.x, pos.z)
   ctx.rotate(Math.sin(t * 2) * 0.15)
   ctx.beginPath()
   for (let i = 0; i < 10; i++) {

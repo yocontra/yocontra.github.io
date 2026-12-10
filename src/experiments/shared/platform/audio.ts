@@ -1,4 +1,5 @@
 import { getHostBridge } from '../host/bridge.ts'
+import { playUnlockSilence, setAudioSessionMode } from './audioSession.ts'
 
 export interface AudioBusNodes {
   readonly ctx: AudioContext
@@ -58,6 +59,7 @@ export abstract class WebAudioEngineBase {
     if (!Ctor) {
       return null
     }
+    setAudioSessionMode('playback')
     const ctx = new Ctor()
     const master = ctx.createGain()
     const sfxMaster = ctx.createGain()
@@ -85,6 +87,7 @@ export abstract class WebAudioEngineBase {
       const st = this.ctx?.state as string | undefined
       if (this.ctx && (st === 'suspended' || st === 'interrupted')) {
         resumeAudioContext(this.ctx)
+        playUnlockSilence(this.ctx)
       }
     }
     globalThis.addEventListener('pointerdown', unlock, { passive: true })

@@ -1,0 +1,316 @@
+.fr-root {
+  --fr-gold: var(--ow-brass-hi);
+  --fr-ink: var(--ow-ink);
+  --fr-paper: var(--ow-bone);
+  --fr-red: var(--ow-red-hi);
+  --fr-scrim: rgb(14 9 6 / 0.74);
+  --fr-hair: rgb(210 173 92 / 0.45);
+  --fr-top: var(--sai-top, env(safe-area-inset-top, 0px));
+  --fr-right: var(--sai-right, env(safe-area-inset-right, 0px));
+  --fr-bottom: var(--sai-bottom, env(safe-area-inset-bottom, 0px));
+  --fr-left: var(--sai-left, env(safe-area-inset-left, 0px));
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #2a1d12;
+  color: var(--fr-paper);
+  font-family: var(--ow-font-text);
+  font-weight: 500;
+  font-size: var(--ow-fs-body);
+  line-height: var(--ow-lead-snug);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  height: 100dvh;
+}
+
+.fr-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: none;
+}
+
+.fr-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow:
+    0 1px 0 rgb(0 0 0 / 0.85),
+    0 0 10px rgb(0 0 0 / 0.45);
+}
+
+/* a smoked band behind the top HUD, so type holds up over sunlit sand */
+.fr-hud::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--fr-top) + 132px);
+  background: linear-gradient(180deg, rgb(12 7 4 / 0.62), rgb(12 7 4 / 0.28) 55%, transparent);
+}
+
+.fr-hit,
+.fr-hud button {
+  pointer-events: auto;
+}
+
+/* small-caps label, the HUD's voice */
+.fr-weapon,
+.fr-dynamite,
+.fr-reload,
+.fr-protect,
+.fr-carried-label,
+.fr-channel-label,
+.fr-prompt,
+.fr-banner,
+.fr-poster-head,
+.fr-load-label,
+.fr-btn {
+  font-family: var(--ow-font-text);
+  font-weight: 600;
+  font-variant-caps: all-small-caps;
+  letter-spacing: var(--ow-track-caps);
+}
+
+.fr-tl {
+  position: absolute;
+  top: calc(var(--fr-top) + 12px);
+  left: calc(var(--fr-left) + 12px);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.fr-menu-btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: var(--ow-radius);
+  border: 1px solid #000;
+  color: var(--ow-brass-hi);
+  background-color: #2b1a10;
+  background-image:
+    radial-gradient(120% 120% at 25% 0%, rgb(255 210 160 / 0.14), transparent 60%),
+    var(--ow-tex-leather);
+  background-size:
+    100% 100%,
+    160px 160px;
+  box-shadow:
+    inset 0 0 0 2px rgb(210 173 92 / 0.5),
+    inset 0 0 0 3px rgb(0 0 0 / 0.5),
+    var(--ow-shadow-1);
+  font-family: var(--ow-font-num);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fr-menu-btn:focus-visible {
+  outline: 2px solid var(--ow-brass-hi);
+  outline-offset: 3px;
+}
+
+.fr-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* health: an oxblood strip in a brass frame */
+.fr-hp {
+  position: relative;
+  width: 200px;
+  height: 20px;
+  border-radius: 1px;
+  background: rgb(10 6 4 / 0.82);
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.9),
+    0 0 0 1px rgb(0 0 0 / 0.7),
+    0 0 0 2px var(--fr-hair);
+  overflow: hidden;
+}
+
+.fr-hp-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background:
+    linear-gradient(180deg, rgb(255 220 190 / 0.3), transparent 45%, rgb(0 0 0 / 0.3)),
+    linear-gradient(90deg, var(--ow-red-lo), var(--ow-red) 55%, var(--ow-red-hi));
+  transition: transform 0.12s linear;
+}
+
+.fr-hp-fill.low {
+  background:
+    linear-gradient(180deg, rgb(255 220 190 / 0.35), transparent 45%, rgb(0 0 0 / 0.3)),
+    linear-gradient(90deg, var(--ow-red), #e0482e);
+  animation: fr-blink 0.9s ease-in-out infinite;
+}
+
+.fr-hp-text {
+  position: absolute;
+  inset: 0;
+  font-family: var(--ow-font-num);
+  font-weight: 600;
+  font-size: 13px;
+  font-variant-numeric: var(--ow-figs-hud);
+  letter-spacing: 0.04em;
+  line-height: 20px;
+  text-align: center;
+  color: var(--ow-bone);
+}
+
+.fr-ammo {
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+  min-height: 24px;
+}
+
+/* a cartridge: lead nose on a brass case, lit from the top left */
+.fr-pip {
+  width: 9px;
+  height: 24px;
+  border-radius: 4.5px 4.5px 1px 1px;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0.35), transparent 40%, rgb(0 0 0 / 0.35)),
+    linear-gradient(180deg, #8d8a82 0 30%, #2a2018 30% 34%, #e6c77a 34%, #b0853a 80%, #6e4f1e);
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.7),
+    0 0 0 1px rgb(0 0 0 / 0.45);
+}
+
+.fr-pip.spent {
+  background: rgb(10 6 4 / 0.55);
+  box-shadow: inset 0 0 0 1px rgb(239 228 204 / 0.28);
+}
+
+.fr-weapon,
+.fr-dynamite,
+.fr-reload,
+.fr-protect {
+  display: none;
+  font-size: var(--ow-fs-body);
+  line-height: 1;
+  color: var(--ow-brass-hi);
+  margin-left: 6px;
+}
+
+.fr-reload {
+  color: var(--ow-bad);
+  align-self: center;
+}
+
+.fr-reload.on,
+.fr-protect.on {
+  display: block;
+  animation: fr-blink 0.6s steps(2) infinite;
+}
+
+.fr-weapon.on,
+.fr-dynamite.on {
+  display: block;
+  margin-left: 0;
+}
+
+.fr-dynamite {
+  color: #e7a06a;
+}
+
+.fr-dynamite .ow-icon {
+  margin-right: 0.3em;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.85));
+}
+
+.fr-btn-throw {
+  background-color: rgb(110 20 14 / 0.82);
+}
+
+.fr-btn-throw[hidden] {
+  display: none;
+}
+
+.fr-protect {
+  color: var(--ow-bone);
+  margin-left: 0;
+}
+
+/* the purse you carry: big tabular figures */
+.fr-tc {
+  position: absolute;
+  top: calc(var(--fr-top) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.fr-carry {
+  display: none;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+}
+
+.fr-tc.carry .fr-carry {
+  display: flex;
+}
+
+.fr-carried {
+  font-family: var(--ow-font-num);
+  font-weight: 600;
+  font-size: 34px;
+  font-variant-numeric: var(--ow-figs-hud);
+  letter-spacing: 0.01em;
+  color: var(--ow-brass-hi);
+  /* Oswald's figures stand taller than 1em: room for them over the label */
+  line-height: 1.15;
+  text-shadow:
+    0 2px 0 rgb(0 0 0 / 0.9),
+    0 0 18px rgb(0 0 0 / 0.5);
+}
+
+.fr-carried-label {
+  font-size: var(--ow-fs-small);
+  letter-spacing: var(--ow-track-kicker);
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: #f0a08a;
+}
+
+.fr-banked {
+  font-family: var(--ow-font-text);
+  font-weight: 600;
+  font-size: var(--ow-fs-small);
+  font-variant-numeric: var(--ow-figs-hud);
+  line-height: 1.2;
+  color: var(--ow-bone);
+}
+
+.fr-mw {
+  display: none;
+  margin-top: 6px;
+  padding: 3px 12px 4px;
+  border-radius: 1px;
+  background-color: var(--ow-paper);
+  background-image: var(--ow-tex-paper);
+  background-size: 200px 200px;
+  color: var(--ow-red-lo);
+  text-shadow: none;
+  box-shadow:
+    inset 0 0 0 1px rgb(110 20 14 / 0.6),
+    var(--ow-shadow-1);
+  font-family: var(--ow-font-display);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.fr-mw.on {
+  display: inline-block;
+  animation: fr-pulse 1s ease-in-out infinite;
+}

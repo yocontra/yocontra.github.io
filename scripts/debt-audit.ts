@@ -14,8 +14,8 @@ import { Glob } from 'bun'
 
 const BASELINE = {
   crossBoundaryConstants: 0,
-  nameClassification: 4,
-  doubleAssertions: 1,
+  nameClassification: 3,
+  doubleAssertions: 0,
 } as const
 
 const CONST =

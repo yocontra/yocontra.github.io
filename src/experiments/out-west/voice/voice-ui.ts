@@ -1,5 +1,3 @@
-// biome-ignore-all lint/suspicious/noUnnecessaryConditions: live voice state changes between async callbacks and frames
-// biome-ignore-all lint/security/noSecrets: voice setting keys and key names are not credentials
 /**
  * Voice controls shared by Frontier and Bounty Hunt: touch TALK, desktop T, open-mic mute and
  * connection/retry controls, plus a small state line. They sit outside the game HUD and only
@@ -19,18 +17,30 @@ export interface VoiceUiOpts {
 
 export type VoiceUiState = 'off' | 'connecting' | 'standby' | 'live' | 'listening' | 'error'
 
+interface VoiceUiFlags {
+  state: VoiceUiState
+  message: string
+  silenced: boolean
+  muted: boolean
+  talking: boolean
+  blocked: boolean
+  activePointer: number
+}
+
 export class VoiceControls {
   readonly root: HTMLElement
   private readonly button: HTMLButtonElement
   private readonly status: HTMLElement
   private readonly o: VoiceUiOpts
-  private state: VoiceUiState = 'off'
-  private message = ''
-  private silenced = false
-  private muted = false
-  private talking = false
-  private blocked = false
-  private activePointer = -1
+  private readonly flags: VoiceUiFlags = {
+    state: 'off',
+    message: '',
+    silenced: false,
+    muted: false,
+    talking: false,
+    blocked: false,
+    activePointer: -1,
+  }
   private readonly offKey: () => void
 
   constructor(o: VoiceUiOpts) {
@@ -49,44 +59,52 @@ export class VoiceControls {
     document.body.append(this.root)
 
     this.button.addEventListener('pointerdown', (e) => {
-      if (this.silenced || this.blocked) {
+      if (this.flags.silenced || this.flags.blocked) {
         return
       }
       e.stopPropagation()
-      if (this.state === 'off' || this.state === 'error' || this.state === 'listening') {
+      if (
+        this.flags.state === 'off' ||
+        this.flags.state === 'error' ||
+        this.flags.state === 'listening'
+      ) {
         return
       }
       e.preventDefault()
       if (this.o.settings().voicePushToTalk) {
-        this.activePointer = e.pointerId
-        this.talking = true
+        this.flags.activePointer = e.pointerId
+        this.flags.talking = true
         this.o.talk(true)
         this.render()
       } else {
-        this.muted = !this.muted
-        this.o.mute(this.muted)
+        this.flags.muted = !this.flags.muted
+        this.o.mute(this.flags.muted)
         this.render()
       }
     })
     this.button.addEventListener('click', (event) => {
       event.stopPropagation()
-      if (this.blocked || this.silenced) {
+      if (this.flags.blocked || this.flags.silenced) {
         return
       }
-      if (this.state === 'off' || this.state === 'error' || this.state === 'listening') {
+      if (
+        this.flags.state === 'off' ||
+        this.flags.state === 'error' ||
+        this.flags.state === 'listening'
+      ) {
         this.o.connect()
       } else if (!this.o.settings().voicePushToTalk && event.detail === 0) {
-        this.muted = !this.muted
-        this.o.mute(this.muted)
+        this.flags.muted = !this.flags.muted
+        this.o.mute(this.flags.muted)
         this.render()
       }
     })
     const release = (e: PointerEvent) => {
-      if (this.activePointer !== e.pointerId) {
+      if (this.flags.activePointer !== e.pointerId) {
         return
       }
-      this.activePointer = -1
-      this.talking = false
+      this.flags.activePointer = -1
+      this.flags.talking = false
       this.o.talk(false)
       this.render()
     }
@@ -101,30 +119,34 @@ export class VoiceControls {
         e.metaKey ||
         e.ctrlKey ||
         e.altKey ||
-        this.blocked ||
-        this.silenced
+        this.flags.blocked ||
+        this.flags.silenced
       ) {
         return
       }
       const target = e.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) {
+      if (target?.isContentEditable || target?.closest('input, textarea, select')) {
         return
       }
-      if (this.state === 'off' || this.state === 'error' || this.state === 'listening') {
+      if (
+        this.flags.state === 'off' ||
+        this.flags.state === 'error' ||
+        this.flags.state === 'listening'
+      ) {
         e.preventDefault()
         this.o.connect()
         return
       }
       if (this.o.settings().voicePushToTalk) {
         e.preventDefault()
-        this.talking = true
+        this.flags.talking = true
         this.o.talk(true)
         this.render()
       }
     }
     const keyUp = (e: KeyboardEvent): void => {
-      if (e.code === 'KeyT' && this.talking) {
-        this.talking = false
+      if (e.code === 'KeyT' && this.flags.talking) {
+        this.flags.talking = false
         this.o.talk(false)
         this.render()
       }
@@ -162,33 +184,33 @@ export class VoiceControls {
   }
 
   setState(state: VoiceUiState, message?: string): void {
-    this.state = state
+    this.flags.state = state
     if (state === 'off' || state === 'error') {
       this.quiet()
     }
-    this.message = message ?? ''
+    this.flags.message = message ?? ''
     this.render()
   }
 
   /** The pause menu, the coach card or a summary is up: stay out of its way. */
   setBlocked(on: boolean): void {
-    if (this.blocked === on) {
+    if (this.flags.blocked === on) {
       return
     }
-    this.blocked = on
+    this.flags.blocked = on
     this.root.classList.toggle('blocked', on)
     if (on) {
-      this.activePointer = -1
+      this.flags.activePointer = -1
       this.quiet()
     }
     this.render()
   }
 
   setSilenced(on: boolean): void {
-    if (this.silenced === on) {
+    if (this.flags.silenced === on) {
       return
     }
-    this.silenced = on
+    this.flags.silenced = on
     if (on) {
       this.quiet()
     }
@@ -197,16 +219,16 @@ export class VoiceControls {
 
   /** Stop transmitting (a setting change, a modal, or the match ending). */
   private quiet(): void {
-    this.activePointer = -1
-    if (!this.talking) {
+    this.flags.activePointer = -1
+    if (!this.flags.talking) {
       return
     }
-    this.talking = false
+    this.flags.talking = false
     this.o.talk(false)
   }
 
   get isMuted(): boolean {
-    return this.muted
+    return this.flags.muted
   }
 
   dispose(): void {
@@ -216,17 +238,18 @@ export class VoiceControls {
   }
 
   private renderUnavailable(): void {
-    const retry = this.state === 'error'
+    const retry = this.flags.state === 'error'
     this.button.textContent = retry ? 'RETRY VOICE' : 'CONNECT VOICE'
     let label = retry ? 'Retry voice chat' : 'Connect voice chat'
-    if (this.state === 'listening') {
+    if (this.flags.state === 'listening') {
       this.button.textContent = 'RETRY MICROPHONE'
       label = 'Retry microphone'
     }
     this.button.setAttribute('aria-label', label)
-    this.button.disabled = this.blocked || this.silenced
-    this.status.textContent = this.message || 'Connect your microphone to nearby players.'
-    this.status.className = this.state === 'listening' ? 'ow-voice-status' : 'ow-voice-status bad'
+    this.button.disabled = this.flags.blocked || this.flags.silenced
+    this.status.textContent = this.flags.message || 'Connect your microphone to nearby players.'
+    this.status.className =
+      this.flags.state === 'listening' ? 'ow-voice-status' : 'ow-voice-status bad'
   }
 
   private render(): void {
@@ -234,51 +257,60 @@ export class VoiceControls {
     const ptt = s.voicePushToTalk
     this.root.classList.toggle(
       'ptt',
-      ptt && this.state !== 'off' && this.state !== 'error' && this.state !== 'listening',
+      ptt &&
+        this.flags.state !== 'off' &&
+        this.flags.state !== 'error' &&
+        this.flags.state !== 'listening',
     )
-    this.button.classList.toggle('talking', this.talking && !this.silenced)
+    this.button.classList.toggle('talking', this.flags.talking && !this.flags.silenced)
     this.button.setAttribute(
       'aria-pressed',
       String(
-        (this.state === 'live' || this.state === 'standby' || this.state === 'connecting') &&
-          (ptt ? this.talking : !this.muted),
+        (this.flags.state === 'live' ||
+          this.flags.state === 'standby' ||
+          this.flags.state === 'connecting') &&
+          (ptt ? this.flags.talking : !this.flags.muted),
       ),
     )
-    if (this.state === 'error' || this.state === 'off' || this.state === 'listening') {
+    if (
+      this.flags.state === 'error' ||
+      this.flags.state === 'off' ||
+      this.flags.state === 'listening'
+    ) {
       this.renderUnavailable()
       return
     }
-    this.button.disabled = this.blocked || this.silenced
-    let label = this.silenced || this.muted ? 'MUTED' : 'MIC ON'
-    if (!this.silenced && ptt) {
-      label = this.talking ? 'TALKING' : 'TALK'
+    this.button.disabled = this.flags.blocked || this.flags.silenced
+    let label = this.flags.silenced || this.flags.muted ? 'MUTED' : 'MIC ON'
+    if (!this.flags.silenced && ptt) {
+      label = this.flags.talking ? 'TALKING' : 'TALK'
     }
     this.button.textContent = label
-    const micLabel = this.muted ? 'Unmute microphone' : 'Mute microphone'
+    const micLabel = this.flags.muted ? 'Unmute microphone' : 'Mute microphone'
     this.button.setAttribute('aria-label', ptt ? 'Hold to talk' : micLabel)
     this.status.textContent = this.statusText(ptt)
     this.status.className = 'ow-voice-status'
   }
 
   private statusText(ptt: boolean): string {
-    if (this.silenced) {
+    if (this.flags.silenced) {
       return 'muted for the draw'
     }
-    if (this.state === 'connecting') {
-      return this.message || 'connecting…'
+    if (this.flags.state === 'connecting') {
+      return this.flags.message || 'connecting…'
     }
-    if (this.muted) {
+    if (this.flags.muted) {
       return 'microphone muted'
     }
-    if (ptt && this.talking) {
+    if (ptt && this.flags.talking) {
       return 'Talking'
     }
     if (!ptt) {
       return 'open mic'
     }
     const hint = matchMedia('(pointer: coarse)').matches ? 'hold TALK to talk' : 'hold T to talk'
-    if (this.state === 'standby') {
-      return this.message || `Ready · ${hint}`
+    if (this.flags.state === 'standby') {
+      return this.flags.message || `Ready · ${hint}`
     }
     return hint
   }

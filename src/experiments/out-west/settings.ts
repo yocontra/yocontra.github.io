@@ -14,6 +14,8 @@
  * `prefers-reduced-motion` and the rest read as their defaults (captions on).
  */
 
+import { type GameHostBridge, getHostBridge } from '../shared/host/bridge.ts'
+
 export type Graphics = 'auto' | 'low' | 'high'
 
 export interface Settings {
@@ -61,7 +63,7 @@ const unit = (v: unknown, d: number): number =>
 function read(): Settings {
   let raw: unknown = null
   try {
-    const s = localStorage.getItem(KEY)
+    const s = getHostBridge().storage.getItem(KEY)
     raw = s ? JSON.parse(s) : null
   } catch {
     // blocked storage or a smudged entry: the defaults
@@ -83,18 +85,25 @@ function read(): Settings {
 }
 
 let current: Settings | null = null
+let currentBridge: GameHostBridge | null = null
 const listeners = new Set<(s: Readonly<Settings>) => void>()
 
 export function getSettings(): Readonly<Settings> {
-  current ??= read()
+  const bridge = getHostBridge()
+  if (!current || currentBridge !== bridge) {
+    currentBridge = bridge
+    current = read()
+  }
   return current
 }
 
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
   const next = { ...getSettings(), [key]: value }
+  const bridge = getHostBridge()
+  currentBridge = bridge
   current = next
   try {
-    localStorage.setItem(KEY, JSON.stringify(next))
+    bridge.storage.setItem(KEY, JSON.stringify(next))
   } catch {
     // private mode: this visit only
   }

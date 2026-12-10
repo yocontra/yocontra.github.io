@@ -1,5 +1,3 @@
-// biome-ignore-all lint/suspicious/noUnnecessaryConditions: marker state is mutated across frames; Biome narrows the fields to their initialisers
-// biome-ignore-all lint/complexity/useMaxParams: per-frame marker update takes positional numbers
 /**
  * The way to the bank while you carry money. A walking-distance field is flooded once over the
  * town's movement grid from every bank window, so the marker never points you into a wall: it sits
@@ -52,27 +50,37 @@ const NEIGHBOURS: readonly (readonly [number, number, number])[] = [
   [-1, -1, Math.SQRT2],
 ]
 
-function canStep(grid: Grid, column: number, row: number, nextColumn: number, nextRow: number) {
+function canStep(
+  grid: Grid,
+  from: { c: number; r: number },
+  to: { c: number; r: number },
+): boolean {
   const { cells, n } = grid
-  if ((cells[nextRow * n + nextColumn] ?? 0) & BLOCK_MOVE) {
+  if ((cells[to.r * n + to.c] ?? 0) & BLOCK_MOVE) {
     return false
   }
-  if (column === nextColumn || row === nextRow) {
+  if (from.c === to.c || from.r === to.r) {
     return true
   }
   // A diagonal needs both adjacent cells clear of walls.
-  const adjacent = (cells[row * n + nextColumn] ?? 0) | (cells[nextRow * n + column] ?? 0)
+  const adjacent = (cells[from.r * n + to.c] ?? 0) | (cells[to.r * n + from.c] ?? 0)
   return (adjacent & BLOCK_MOVE) === 0
 }
 
-function relax(grid: Grid, dist: Float64Array, heap: MinHeap, i: number, d: number): void {
+function relax(
+  grid: Grid,
+  dist: Float64Array,
+  heap: MinHeap,
+  cell: { i: number; d: number },
+): void {
+  const { i, d } = cell
   const n = grid.n
   const c = i % n
   const r = (i - c) / n
   for (const [dc, dr, w] of NEIGHBOURS) {
     const cc = c + dc
     const rr = r + dr
-    if (cc < 0 || rr < 0 || cc >= n || rr >= n || !canStep(grid, c, r, cc, rr)) {
+    if (cc < 0 || rr < 0 || cc >= n || rr >= n || !canStep(grid, { c, r }, { c: cc, r: rr })) {
       continue
     }
     const j = rr * n + cc
@@ -88,7 +96,7 @@ function propagate(grid: Grid, dist: Float64Array, heap: MinHeap): void {
   while (heap.size > 0) {
     const [i, d] = heap.pop()
     if (d <= (dist[i] ?? 0)) {
-      relax(grid, dist, heap, i, d)
+      relax(grid, dist, heap, { i, d })
     }
   }
 }
@@ -162,7 +170,7 @@ function repairOpenings(previous: Grid, grid: Grid, dist: Float64Array): boolean
         const source = row * n + column
         const distance = dist[source] ?? Number.POSITIVE_INFINITY
         if (Number.isFinite(distance)) {
-          relax(grid, dist, heap, source, distance)
+          relax(grid, dist, heap, { i: source, d: distance })
         }
       }
     }
@@ -181,13 +189,14 @@ export class BankGuide {
   private readonly chevron: HTMLElement
   private readonly sp: ScreenPoint = { x: 0, y: 0, on: false, angle: 0 }
   /** The eased world point the marker sits on. */
-  private readonly at = { x: 0, z: 0, has: false }
-  private shown = false
+  private readonly at: { x: number; z: number; has: boolean } = { x: 0, z: 0, has: false }
+  private shown: boolean
   private lastText = ''
   /** Walking metres to the nearest window last frame (for the onboarding hint), or −1. */
   metres = -1
 
   constructor(parent: HTMLElement, grid: Grid, windows: readonly Zone[] = BANK_WINDOWS) {
+    this.shown = false
     this.grid = grid
     this.windows = bankWindows(windows)
     const layer = document.createElement('div')
@@ -288,7 +297,7 @@ export class BankGuide {
       for (const [dc, dr] of NEIGHBOURS) {
         const cc = c + dc
         const rr = r + dr
-        if (cc < 0 || rr < 0 || cc >= n || rr >= n || !canStep(g, c, r, cc, rr)) {
+        if (cc < 0 || rr < 0 || cc >= n || rr >= n || !canStep(g, { c, r }, { c: cc, r: rr })) {
           continue
         }
         const d = f[rr * n + cc] ?? Number.POSITIVE_INFINITY
@@ -335,6 +344,7 @@ export class BankGuide {
    * Per frame. `carried` 0 (or dead) hides it. `inZone` (standing at a window) hides the marker:
    * the bank prompt takes over there.
    */
+  // biome-ignore lint/complexity/useMaxParams: per-frame marker update takes positional numbers
   update(
     cam: CameraComponent,
     x: number,

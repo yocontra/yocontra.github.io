@@ -1,3 +1,4 @@
+import { getHostBridge } from '../shared/host/bridge.ts'
 import type { RunResult } from './data/economy.ts'
 import { emptyMark, OUTLAW_COUNT, type OutlawMark } from './data/medals.ts'
 import { DEFAULT_KEYS, type KeyMap } from './engine/input.ts'
@@ -71,7 +72,7 @@ function defaults(): SaveData {
 export function load(): SaveData {
   const d = defaults()
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = getHostBridge().storage.getItem(KEY)
     if (!raw) {
       return d
     }
@@ -100,7 +101,7 @@ export function load(): SaveData {
 
 export function save(data: SaveData): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(data))
+    getHostBridge().storage.setItem(KEY, JSON.stringify(data))
   } catch {
     // Private mode or storage full: progress just won't persist.
   }
@@ -170,7 +171,7 @@ const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFi
 export function loadMeta(): MetaSave {
   const d = emptyMeta()
   try {
-    const raw = localStorage.getItem(META_KEY)
+    const raw = getHostBridge().storage.getItem(META_KEY)
     const p = raw ? (JSON.parse(raw) as Partial<MetaSave>) : null
     if (p?.version !== 1) {
       return d
@@ -212,7 +213,7 @@ export function loadMeta(): MetaSave {
 
 export function saveMeta(m: MetaSave): void {
   try {
-    localStorage.setItem(META_KEY, JSON.stringify(m))
+    getHostBridge().storage.setItem(META_KEY, JSON.stringify(m))
   } catch {
     // private mode: medals just won't persist on this device
   }

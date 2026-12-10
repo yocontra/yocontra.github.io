@@ -1,5 +1,3 @@
-// biome-ignore-all lint/security/noSecrets: CSS selector lists, not credentials
-// biome-ignore-all lint/suspicious/noUnnecessaryConditions: pad state is mutated across polls; Biome narrows the module flags to their initialisers
 /**
  * Game controllers (and arrow keys) for Quick Draw, Bounty Hunt and every menu: an iPad with a
  * PlayStation or Xbox pad, or a Backbone on an iPhone, plays the whole game without touching
@@ -49,6 +47,9 @@ const TRIGGER = 0.4
 const REPEAT_FIRST_MS = 380
 const REPEAT_MS = 140
 
+const role = (name: string): string => `[role="${name}"]`
+const notDisabled = (tag: string): string => `${tag}:not([disabled])`
+
 /** Anything the player can be inside of; the newest visible, non-inert one owns the pad. */
 const MENU = [
   '.ow-sheet.on',
@@ -58,19 +59,42 @@ const MENU = [
   '.ow-end.on',
   '.ow-results.on',
   '.ow-hub.on',
-  '[role="dialog"]',
-  '[role="alertdialog"]',
+  role('dialog'),
+  role('alertdialog'),
 ].join(', ')
-const FOCUSABLE =
-  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"]), [role="tab"], [role="radio"]'
+const FOCUSABLE = [
+  notDisabled('button'),
+  'a[href]',
+  notDisabled('input'),
+  notDisabled('select'),
+  '[tabindex]:not([tabindex="-1"])',
+  role('tab'),
+  role('radio'),
+].join(', ')
 /** Keys whose arrows belong to the control (text, sliders, radio groups, tab lists). */
-const OWNS_ARROWS =
-  'input, textarea, select, [contenteditable], [role="slider"], [role="radiogroup"]'
+const OWNS_ARROWS = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]',
+  role('slider'),
+  role('radiogroup'),
+].join(', ')
 
 type Dir = 'up' | 'down' | 'left' | 'right'
 
+const ARROW_DIRS: Record<string, Dir | undefined> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+}
+
 const listeners = new Set<(p: PadPress) => void>()
-let walkHeld = false
+const state: { walkHeld: boolean; installed: (() => void) | null } = {
+  walkHeld: false,
+  installed: null,
+}
 
 /** Subscribe to pad presses meant for the game (never fired while a menu owns the pad). */
 export function onPad(cb: (p: PadPress) => void): () => void {
@@ -79,7 +103,7 @@ export function onPad(cb: (p: PadPress) => void): () => void {
 }
 
 /** True while a pad asks to walk (A held, stick or D-pad up, LT). */
-export const padWalking = (): boolean => walkHeld
+export const padWalking = (): boolean => state.walkHeld
 
 function visible(el: Element): boolean {
   if (!(el instanceof HTMLElement) || el.closest('[inert]')) {
@@ -222,10 +246,56 @@ function emit(action: PadAction, gp: Gamepad): void {
   }
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one pad's edges, routed to the menu, the title or the game
+function isDown(held: boolean[], prev: boolean[], button: number): boolean {
+  return held[button] === true && prev[button] !== true
+}
+
+interface PadSnapshot {
+  dir: Dir | null
+  held: boolean[]
+  now: number
+}
+
+function handleMenuPad(menu: HTMLElement, s: PadState, snap: PadSnapshot): void {
+  const { dir, held, now } = snap
+  state.walkHeld = false
+  if (dir && (dir !== s.dir || now >= s.dirRepeat)) {
+    moveFocus(menu, dir)
+    s.dirRepeat = now + (dir === s.dir ? REPEAT_MS : REPEAT_FIRST_MS)
+  }
+  if (isDown(held, s.buttons, BTN.a)) {
+    press(menu)
+  }
+  if (isDown(held, s.buttons, BTN.b) || isDown(held, s.buttons, BTN.start)) {
+    key('Escape')
+  }
+}
+
+function handleGamePad(gp: Gamepad, s: PadState, snap: PadSnapshot): void {
+  const { dir, held } = snap
+  state.walkHeld = held[BTN.a] === true || held[BTN.lt] === true || dir === 'up'
+  // a held stick walks; it isn't a repeating menu move, so it never re-reads the DOM per frame
+  s.dirRepeat = Number.POSITIVE_INFINITY
+  if (
+    isDown(held, s.buttons, BTN.a) ||
+    isDown(held, s.buttons, BTN.rt) ||
+    isDown(held, s.buttons, BTN.x)
+  ) {
+    emit('fire', gp)
+  }
+  if (isDown(held, s.buttons, BTN.start) || isDown(held, s.buttons, BTN.back)) {
+    emit('pause', gp)
+  }
+  if (isDown(held, s.buttons, BTN.y)) {
+    emit('retry', gp)
+  }
+  if (isDown(held, s.buttons, BTN.b)) {
+    emit('skip', gp)
+  }
+}
+
 function pollPad(gp: Gamepad, s: PadState, now: number): void {
   const held = pressedAt(gp)
-  const down = (i: number): boolean => held[i] === true && s.buttons[i] !== true
   const dir = readDir(gp)
   const changed =
     held.some((h, i) => h !== (s.buttons[i] === true)) ||
@@ -235,39 +305,16 @@ function pollPad(gp: Gamepad, s: PadState, now: number): void {
     // nothing moved: skip the DOM reads (a layout per frame mid-duel is a hitch)
     return
   }
+  const snap: PadSnapshot = { dir, held, now }
   const menu = activeMenu()
   if (menu) {
-    walkHeld = false
-    if (dir && (dir !== s.dir || now >= s.dirRepeat)) {
-      moveFocus(menu, dir)
-      s.dirRepeat = now + (dir === s.dir ? REPEAT_MS : REPEAT_FIRST_MS)
-    }
-    if (down(BTN.a)) {
-      press(menu)
-    }
-    if (down(BTN.b) || down(BTN.start)) {
-      key('Escape')
-    }
+    handleMenuPad(menu, s, snap)
   } else if (titleUp()) {
-    if (down(BTN.a) || down(BTN.start)) {
+    if (isDown(held, s.buttons, BTN.a) || isDown(held, s.buttons, BTN.start)) {
       key('Enter')
     }
   } else {
-    walkHeld = held[BTN.a] === true || held[BTN.lt] === true || dir === 'up'
-    // a held stick walks; it isn't a repeating menu move, so it never re-reads the DOM per frame
-    s.dirRepeat = Number.POSITIVE_INFINITY
-    if (down(BTN.a) || down(BTN.rt) || down(BTN.x)) {
-      emit('fire', gp)
-    }
-    if (down(BTN.start) || down(BTN.back)) {
-      emit('pause', gp)
-    }
-    if (down(BTN.y)) {
-      emit('retry', gp)
-    }
-    if (down(BTN.b)) {
-      emit('skip', gp)
-    }
+    handleGamePad(gp, s, snap)
   }
   s.dir = dir
   s.buttons = held
@@ -275,9 +322,7 @@ function pollPad(gp: Gamepad, s: PadState, now: number): void {
 
 /** Arrow keys walk the focus through an open menu (an iPad keyboard, a desktop). */
 function onArrow(e: KeyboardEvent): void {
-  const dir = (
-    { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as const
-  )[e.code as 'ArrowUp']
+  const dir = ARROW_DIRS[e.code]
   if (!dir || e.altKey || e.metaKey || e.ctrlKey) {
     return
   }
@@ -292,15 +337,13 @@ function onArrow(e: KeyboardEvent): void {
   }
 }
 
-let installed: (() => void) | null = null
-
 /** Starts listening for pads (and menu arrow keys). Idempotent; returns a dispose function. */
 export function installGamepad(): () => void {
-  if (installed) {
-    return installed
+  if (state.installed) {
+    return state.installed
   }
   const states = new Map<number, PadState>()
-  let frame = 0
+  const loopState = { frame: 0 }
   const loop = (now: number): void => {
     const pads = navigator.getGamepads()
     let any = false
@@ -319,13 +362,13 @@ export function installGamepad(): () => void {
       pollPad(gp, s, now)
     }
     if (!any) {
-      walkHeld = false
+      state.walkHeld = false
     }
-    frame = any ? requestAnimationFrame(loop) : 0
+    loopState.frame = any ? requestAnimationFrame(loop) : 0
   }
   const start = (): void => {
-    if (frame === 0) {
-      frame = requestAnimationFrame(loop)
+    if (loopState.frame === 0) {
+      loopState.frame = requestAnimationFrame(loop)
     }
   }
   const lost = (e: GamepadEvent): void => {
@@ -343,14 +386,14 @@ export function installGamepad(): () => void {
   }
   globalThis.addEventListener('keydown', onArrow, true)
   globalThis.addEventListener('pointerdown', pointer, true)
-  installed = () => {
-    cancelAnimationFrame(frame)
-    frame = 0
+  state.installed = () => {
+    cancelAnimationFrame(loopState.frame)
+    loopState.frame = 0
     globalThis.removeEventListener('gamepadconnected', start)
     globalThis.removeEventListener('gamepaddisconnected', lost)
     globalThis.removeEventListener('keydown', onArrow, true)
     globalThis.removeEventListener('pointerdown', pointer, true)
-    installed = null
+    state.installed = null
   }
-  return installed
+  return state.installed
 }

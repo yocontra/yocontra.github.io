@@ -1,21 +1,20 @@
 /**
- * The native bridge (spec §11.2). On the web every call is a no-op or a browser fallback. Inside
- * the future Expo WebView it talks to `globalThis.ReactNativeWebView`:
- *
- * - The app is detected by `globalThis.ReactNativeWebView` plus the UA token `OutWestApp/<n>`
- *   (`applicationNameForUserAgent: "OutWestApp/1"`).
- * - Requests are `{ v: 1, id, type, payload }` strings sent with `postMessage`. Replies and native
- *   events arrive as a `CustomEvent('ow-bridge', { detail: { v, id?, type, ok?, payload } })`
- *   dispatched on `window` by injected JavaScript.
- *
- * Game code imports `platform` and never checks the shell itself. Owned by stream A.
+ * Out West platform facade backed by `src/experiments/shared/host/bridge.ts`.
+ * Keeps the existing `platform` object API intact for Out West callers and tests.
  */
+import {
+  getHostBridge,
+  type SharePayload,
+  type SignInPurpose,
+  setWebAuthTokenProvider,
+} from '../../shared/host/bridge.ts'
 import { isRecord } from '../contract/validate.ts'
-import type { HapticKind, Insets, SharePayload, SignInPurpose } from './bridge-types.ts'
+import type { HapticKind, Insets } from './bridge-types.ts'
 import { onPause, onResume } from './lifecycle.ts'
-import { APP_UA, IOS_UA, nativeChannel, onNative, post, request, userAgent } from './native.ts'
+import { APP_UA, IOS_UA, nativeChannel, onNative, userAgent } from './native.ts'
 
-export type { HapticKind, Insets, SharePayload, SignInPurpose } from './bridge-types.ts'
+export type { SharePayload, SignInPurpose } from '../../shared/host/bridge.ts'
+export type { HapticKind, Insets } from './bridge-types.ts'
 
 const MAC_PLATFORM = /\bMac/u
 
@@ -41,11 +40,13 @@ export interface Platform {
 }
 
 /** True inside the Expo WebView shell. */
-export const isNativeShell = (): boolean => nativeChannel() !== null && APP_UA.test(userAgent())
+export const isNativeShell = (): boolean =>
+  getHostBridge().kind !== 'web' || (nativeChannel() !== null && APP_UA.test(userAgent()))
 
 /** Detects the shell from the UA token plus the injected channel. */
 export function detectKind(ua = userAgent(), native = nativeChannel() !== null): PlatformKind {
-  if (!(native && APP_UA.test(ua))) {
+  const bridgeKind = getHostBridge().kind
+  if (!(native && APP_UA.test(ua)) && bridgeKind === 'web') {
     return 'web'
   }
   return IOS_UA.test(ua) ? 'ios-app' : 'android-app'
@@ -80,7 +81,13 @@ function readCssInsets(): Insets {
 }
 
 /** Native safe-area override, pushed by the app; viewport.ts mirrors it into `--sai-*`. */
-export const nativeSafeArea = (): Insets | null => nativeInsets
+export const nativeSafeArea = (): Insets | null => {
+  if (nativeInsets) {
+    return nativeInsets
+  }
+  const shared = getHostBridge().viewport.getSafeAreaInsets()
+  return shared.top || shared.right || shared.bottom || shared.left ? shared : null
+}
 
 onNative('safeArea', (payload) => {
   if (
@@ -88,61 +95,44 @@ onNative('safeArea', (payload) => {
     ['top', 'right', 'bottom', 'left'].every((k) => typeof payload[k] === 'number')
   ) {
     nativeInsets = payload
-    globalThis.dispatchEvent(new CustomEvent('ow-safe-area'))
+    if (typeof globalThis.dispatchEvent === 'function') {
+      globalThis.dispatchEvent(new CustomEvent('ow-safe-area'))
+    }
   }
 })
 
-async function webShare(p: SharePayload): Promise<void> {
-  if (typeof navigator.share === 'function') {
-    try {
-      await navigator.share({ title: p.title, url: p.url })
-      return
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return
-      }
-    }
-  }
-  await navigator.clipboard?.writeText(p.url)
-}
-
-let webTokenSource: TokenSource | null = null
-
 /** net/auth registers the cookie-refresh token source here (keeps the bridge free of a cycle). */
 export function provideWebTokens(source: TokenSource): void {
-  webTokenSource = source
+  setWebAuthTokenProvider(() => source.getAccessToken())
 }
 
-const webTokens: TokenSource = {
-  getAccessToken: () => webTokenSource?.getAccessToken() ?? Promise.resolve(null),
-}
-
-const nativeTokens: TokenSource = {
-  async getAccessToken() {
-    try {
-      const token = await request('tokens.access')
-      return typeof token === 'string' ? token : null
-    } catch {
-      return null
-    }
-  },
+function toImpactStyle(kind: HapticKind): 'light' | 'medium' | 'heavy' {
+  if (kind === 'hit') {
+    return 'heavy'
+  }
+  if (kind === 'shot') {
+    return 'medium'
+  }
+  return 'light'
 }
 
 function createPlatform(): Platform {
-  const kind = detectKind()
-  const app = kind !== 'web'
   return {
-    kind,
-    haptic: (h) => {
-      if (app) {
-        post('haptic', { kind: h })
+    get kind(): PlatformKind {
+      return detectKind()
+    },
+    haptic: (kind) => {
+      const bridge = getHostBridge()
+      if (bridge.kind !== 'web' || detectKind() !== 'web') {
+        bridge.haptics.impact(toImpactStyle(kind))
       }
     },
-    share: (p) => (app ? request('share', p).then(() => undefined) : webShare(p)),
-    safeArea: () => nativeInsets ?? readCssInsets(),
-    tokens: app ? nativeTokens : webTokens,
-    signIn: (purpose) =>
-      app ? request('signIn', { purpose }).then(() => undefined) : Promise.resolve(),
+    share: (p) => getHostBridge().share(p),
+    safeArea: () => nativeSafeArea() ?? readCssInsets(),
+    tokens: {
+      getAccessToken: () => getHostBridge().auth.getAccessToken(),
+    },
+    signIn: (purpose) => getHostBridge().auth.signIn(purpose),
     onPause,
     onResume,
   }

@@ -99,8 +99,10 @@ export class DeckPool {
     return d
   }
 
-  // biome-ignore lint/style/useThisInClassMethods: the pool's API; the deck carries its own state
   give(d: Deck): void {
+    if (!this.decks.includes(d)) {
+      return
+    }
     d.el.pause()
     d.el.playbackRate = 1
     d.gain.disconnect()

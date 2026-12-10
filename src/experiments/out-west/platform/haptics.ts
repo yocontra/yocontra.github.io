@@ -1,14 +1,12 @@
 /**
- * Haptics (spec §11.1). `navigator.vibrate` on Android Chrome, the bridge inside the app, and a
- * silent no-op on iOS Safari (unsupported there).
- *
- * **Never call this for the call ("DRAW!") or a fake-out.** Touch reaction is faster than audio,
- * so a buzz on the call would be an unfair cue, and desktop players have no motor. The type only
- * admits the player's own shot, being hit, and an optional heartbeat. Owned by stream A.
+ * Haptics delegated through `src/experiments/shared/host/bridge.ts`.
+ * **Never call this for the call ("DRAW!") or a fake-out.** Only the player's own shot,
+ * being hit, and optional heartbeat are admitted by `HapticKind`.
  */
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import { type HapticKind, isIOS, platform } from './bridge.ts'
 
-/** Milliseconds (or a pattern) per kind, within the spec's 15–30 ms. */
+/** Milliseconds (or a pattern) per kind on web Chrome within the 15–30 ms spec. */
 const PATTERNS: Readonly<Record<HapticKind, number | number[]>> = {
   shot: 18,
   hit: [30, 40, 20],
@@ -37,6 +35,7 @@ export function haptic(kind: HapticKind): void {
   if (!enabled) {
     return
   }
+  const bridge = getHostBridge()
   if (platform.kind !== 'web') {
     platform.haptic(kind)
     return
@@ -45,8 +44,12 @@ export function haptic(kind: HapticKind): void {
     return
   }
   try {
-    navigator.vibrate(PATTERNS[kind])
+    if (kind === 'hit') {
+      bridge.haptics.vibrate(PATTERNS.hit)
+    } else {
+      bridge.haptics.impact(kind === 'shot' ? 'medium' : 'light')
+    }
   } catch {
-    // some browsers throw without a recent user gesture; a missed buzz is fine
+    // Some browsers throw without a recent user gesture; a missed buzz is fine.
   }
 }

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/security/noSecrets: voice setting keys and key names are not credentials
 /**
  * The Settings sheet, from the saloon and the pause menu: volumes and mono audio, captions and
  * toggle walk, vibration, reduced motion and graphics quality. Everything saves as you change it

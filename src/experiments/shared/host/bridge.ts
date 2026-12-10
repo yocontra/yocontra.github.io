@@ -1,9 +1,29 @@
 import type { AppLifecycleState, GameSettings, SafeAreaInsets } from '../types.ts'
+import {
+  applySafeAreaCssVars,
+  createHapticsAdapter,
+  createStorageAdapter,
+  dispatchSettingsUpdate,
+  getWebViewBridge,
+  hydrateMemoryAndStorage,
+  type IncomingHostMessage,
+  parseIncomingMessage,
+  performWebShare,
+  sanitizeInsets,
+  sendHostMessage,
+  ZERO_INSETS,
+} from './webFallback.ts'
 
 export type HostBridgeKind = 'web' | 'expo-webview' | 'native'
-
 export type HapticImpactStyle = 'light' | 'medium' | 'heavy'
 export type HapticNotificationStyle = 'success' | 'warning' | 'error'
+export type SignInPurpose = 'login' | 'register' | 'reauth'
+
+export interface SharePayload {
+  readonly title: string
+  readonly url: string
+  readonly image?: string
+}
 
 export interface StorageAdapter {
   getItem: (key: string) => string | null
@@ -28,182 +48,31 @@ export interface ViewportAdapter {
   subscribe: (listener: (insets: SafeAreaInsets) => void) => () => void
 }
 
+export interface AuthAdapter {
+  getAccessToken: () => Promise<string | null>
+  signIn: (purpose: SignInPurpose) => Promise<void>
+}
+
 export interface GameHostBridge {
   readonly kind: HostBridgeKind
   readonly storage: StorageAdapter
   readonly haptics: HapticsAdapter
   readonly lifecycle: LifecycleAdapter
   readonly viewport: ViewportAdapter
+  readonly auth: AuthAdapter
+  share: (payload: SharePayload) => Promise<void>
   postEvent: (type: string, payload?: unknown) => void
+  request: <T = unknown>(type: string, payload?: unknown) => Promise<T>
 }
 
-interface HostEnvelope {
-  readonly source: 'contra-game'
-  readonly version: 1
-  readonly type: string
-  readonly payload?: unknown
-}
-
-interface IncomingHostMessage {
-  readonly source?: string
-  readonly type?: string
-  readonly payload?: unknown
-}
-
-interface ReactNativeWebViewLike {
-  postMessage: (data: string) => void
-}
-
-const ZERO_INSETS: SafeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 }
-
-function getWebViewBridge(): ReactNativeWebViewLike | null {
-  const candidate = Reflect.get(globalThis, 'ReactNativeWebView') as
-    | Partial<ReactNativeWebViewLike>
-    | undefined
-  if (candidate && typeof candidate.postMessage === 'function') {
-    return candidate as ReactNativeWebViewLike
-  }
-  return null
-}
-
-function sendHostMessage(type: string, payload?: unknown): void {
-  const rn = getWebViewBridge()
-  if (!rn) {
-    return
-  }
-  const envelope: HostEnvelope = {
-    source: 'contra-game',
-    version: 1,
-    type,
-    ...(payload === undefined ? {} : { payload }),
-  }
-  try {
-    rn.postMessage(JSON.stringify(envelope))
-  } catch {
-    // Ignore serialization or detached WebView errors.
-  }
-}
-
-function applySafeAreaCssVars(insets: SafeAreaInsets): void {
-  if (typeof document === 'undefined') {
-    return
-  }
-  const root = document.documentElement
-  root.style.setProperty('--game-safe-top', `${Math.max(0, insets.top)}px`)
-  root.style.setProperty('--game-safe-right', `${Math.max(0, insets.right)}px`)
-  root.style.setProperty('--game-safe-bottom', `${Math.max(0, insets.bottom)}px`)
-  root.style.setProperty('--game-safe-left', `${Math.max(0, insets.left)}px`)
-}
-
-function readBrowserStorage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null
-  } catch {
-    return null
-  }
-}
-
-function isCoarseTouchDevice(): boolean {
-  return (
-    typeof globalThis.matchMedia === 'function' &&
-    globalThis.matchMedia('(pointer: coarse)').matches
-  )
-}
-
-function createIosSwitchHapticTrigger(): () => void {
-  let iosLabel: HTMLLabelElement | null = null
-  return () => {
-    if (typeof document === 'undefined' || !isCoarseTouchDevice()) {
-      return
-    }
-    try {
-      if (!iosLabel?.isConnected) {
-        const label = document.createElement('label')
-        label.setAttribute('aria-hidden', 'true')
-        label.style.position = 'fixed'
-        label.style.left = '0'
-        label.style.top = '0'
-        label.style.width = '0'
-        label.style.height = '0'
-        label.style.overflow = 'hidden'
-        label.style.opacity = '0'
-        label.style.pointerEvents = 'none'
-
-        const input = document.createElement('input')
-        input.type = 'checkbox'
-        input.setAttribute('switch', '')
-        input.tabIndex = -1
-        label.appendChild(input)
-        document.body.appendChild(label)
-        iosLabel = label
-      }
-      iosLabel.click()
-    } catch {
-      // Ignore restricted or non-iOS realms.
-    }
-  }
-}
-
-function fireBrowserVibrate(pattern: number | number[]): boolean {
-  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
-    return false
-  }
-  try {
-    navigator.vibrate(pattern)
-    return true
-  } catch {
-    return false
-  }
-}
-
-function parseIncomingMessage(raw: unknown): IncomingHostMessage | null {
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw) as unknown
-      return parsed && typeof parsed === 'object' ? (parsed as IncomingHostMessage) : null
-    } catch {
-      return null
-    }
-  }
-  return raw && typeof raw === 'object' ? (raw as IncomingHostMessage) : null
-}
-
-function sanitizeInsets(raw: unknown): SafeAreaInsets | null {
-  if (!raw || typeof raw !== 'object') {
-    return null
-  }
-  const obj = raw as Partial<Record<keyof SafeAreaInsets, unknown>>
-  const toPx = (v: unknown): number =>
-    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0
-  return {
-    top: toPx(obj.top),
-    right: toPx(obj.right),
-    bottom: toPx(obj.bottom),
-    left: toPx(obj.left),
-  }
-}
-
-function impactDurationMs(style: HapticImpactStyle): number {
-  if (style === 'heavy') {
-    return 28
-  }
-  if (style === 'medium') {
-    return 16
-  }
-  return 10
-}
-
-function notificationPattern(style: HapticNotificationStyle): number[] {
-  if (style === 'error') {
-    return [28, 28, 28]
-  }
-  if (style === 'warning') {
-    return [16, 26, 20]
-  }
-  return [12, 18, 26]
-}
-
+const REQUEST_TIMEOUT_MS = 10_000
 const settingsListeners = new Set<(settings: Partial<GameSettings>) => void>()
+let webAuthTokenProvider: (() => Promise<string | null>) | null = null
+
+/** Registers the browser token provider used when no native host bridge is active. */
+export function setWebAuthTokenProvider(provider: (() => Promise<string | null>) | null): void {
+  webAuthTokenProvider = provider
+}
 
 /** Subscribes to host-pushed settings updates (used by Expo native shells). */
 export function subscribeHostSettings(
@@ -215,104 +84,74 @@ export function subscribeHostSettings(
   }
 }
 
-function hydrateMemoryAndStorage(
-  entries: [string, unknown][],
-  memoryCache: Map<string, string>,
-): void {
-  const store = readBrowserStorage()
-  for (const [k, v] of entries) {
-    if (typeof v !== 'string') {
-      continue
+interface HostEventRoute {
+  readonly memoryCache: Map<string, string>
+  readonly pending: Map<string, (msg: IncomingHostMessage) => void>
+  readonly setLifecycle: (next: AppLifecycleState) => void
+  readonly setInsets: (next: SafeAreaInsets) => void
+}
+
+function handleIncomingHostPayload(msg: IncomingHostMessage, route: HostEventRoute): void {
+  if (msg.id && route.pending.has(msg.id)) {
+    const finish = route.pending.get(msg.id)
+    route.pending.delete(msg.id)
+    finish?.(msg)
+    return
+  }
+  if (msg.type === 'lifecycle:pause' || msg.type === 'pause') {
+    route.setLifecycle('background')
+  } else if (msg.type === 'lifecycle:resume' || msg.type === 'resume') {
+    route.setLifecycle('active')
+  } else if (msg.type === 'safeArea:update' || msg.type === 'safeArea') {
+    const insets = sanitizeInsets(msg.payload)
+    if (insets) {
+      route.setInsets(insets)
     }
-    memoryCache.set(k, v)
-    try {
-      store?.setItem(k, v)
-    } catch {
-      // Ignore quota issues during hydration.
-    }
+  } else if (msg.type === 'storage:hydrate' && msg.payload && typeof msg.payload === 'object') {
+    hydrateMemoryAndStorage(
+      Object.entries(msg.payload as Record<string, unknown>),
+      route.memoryCache,
+    )
+  } else if (msg.type === 'settings:update' && msg.payload && typeof msg.payload === 'object') {
+    dispatchSettingsUpdate(msg.payload as Partial<GameSettings>, settingsListeners)
   }
 }
 
-function createStorageAdapter(memoryCache: Map<string, string>): StorageAdapter {
-  return {
-    getItem(key) {
-      if (memoryCache.has(key)) {
-        return memoryCache.get(key) ?? null
-      }
-      const store = readBrowserStorage()
-      if (!store) {
-        return null
-      }
-      try {
-        const value = store.getItem(key)
-        if (value !== null) {
-          memoryCache.set(key, value)
-        }
-        return value
-      } catch {
-        return null
-      }
-    },
-    setItem(key, value) {
-      memoryCache.set(key, value)
-      try {
-        readBrowserStorage()?.setItem(key, value)
-      } catch {
-        // Storage full or restricted; keep in memory cache.
-      }
-      sendHostMessage('storage:set', { key, value })
-    },
-    removeItem(key) {
-      memoryCache.delete(key)
-      try {
-        readBrowserStorage()?.removeItem(key)
-      } catch {
-        // Ignore restricted storage.
-      }
-      sendHostMessage('storage:remove', { key })
-    },
+function attachHostDomListeners(route: HostEventRoute): void {
+  if (typeof globalThis.addEventListener !== 'function') {
+    return
   }
-}
-
-function createHapticsAdapter(isExpoWebView: boolean): HapticsAdapter {
-  const triggerIosSwitch = createIosSwitchHapticTrigger()
-  return {
-    impact(style) {
-      if (isExpoWebView) {
-        sendHostMessage('haptics:impact', { style })
-        return
-      }
-      if (!fireBrowserVibrate(impactDurationMs(style))) {
-        triggerIosSwitch()
-      }
-    },
-    notification(style) {
-      if (isExpoWebView) {
-        sendHostMessage('haptics:notification', { style })
-        return
-      }
-      if (!fireBrowserVibrate(notificationPattern(style))) {
-        triggerIosSwitch()
-      }
-    },
-    selection() {
-      if (isExpoWebView) {
-        sendHostMessage('haptics:selection')
-        return
-      }
-      if (!fireBrowserVibrate(8)) {
-        triggerIosSwitch()
-      }
-    },
-    vibrate(pattern) {
-      if (isExpoWebView) {
-        sendHostMessage('haptics:vibrate', { pattern })
-        return
-      }
-      if (!fireBrowserVibrate(pattern)) {
-        triggerIosSwitch()
-      }
-    },
+  const onMessage = (event: MessageEvent): void => {
+    const msg = parseIncomingMessage(event.data)
+    if (!msg || (msg.source && msg.source !== 'contra-expo-host' && msg.v !== 1)) {
+      return
+    }
+    handleIncomingHostPayload(msg, route)
+  }
+  const onLegacyBridgeEvent = (event: Event): void => {
+    const msg = parseIncomingMessage((event as CustomEvent<unknown>).detail)
+    if (msg && msg.v === 1 && typeof msg.type === 'string') {
+      handleIncomingHostPayload(msg, route)
+    }
+  }
+  const resumeIfVisible = (): void => {
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+      route.setLifecycle('active')
+    }
+  }
+  globalThis.addEventListener('message', onMessage)
+  globalThis.addEventListener('ow-bridge', onLegacyBridgeEvent)
+  globalThis.addEventListener('pagehide', () => route.setLifecycle('background'))
+  globalThis.addEventListener('pageshow', resumeIfVisible)
+  globalThis.addEventListener('blur', () => route.setLifecycle('background'))
+  globalThis.addEventListener('focus', resumeIfVisible)
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      route.setLifecycle(document.visibilityState === 'hidden' ? 'background' : 'active')
+    })
+    document.addEventListener('freeze', () => route.setLifecycle('background'))
+    document.addEventListener('resume', resumeIfVisible)
+    document.addEventListener('message', onMessage as EventListener)
   }
 }
 
@@ -320,8 +159,10 @@ function createHapticsAdapter(isExpoWebView: boolean): HapticsAdapter {
 export function createWebOrExpoBridge(): GameHostBridge {
   const isExpoWebView = getWebViewBridge() !== null
   const memoryCache = new Map<string, string>()
+  const pending = new Map<string, (msg: IncomingHostMessage) => void>()
   const lifecycleListeners = new Set<(state: AppLifecycleState) => void>()
   const viewportListeners = new Set<(insets: SafeAreaInsets) => void>()
+  let seq = 0
 
   let currentLifecycle: AppLifecycleState =
     typeof document !== 'undefined' && document.visibilityState === 'hidden'
@@ -347,53 +188,33 @@ export function createWebOrExpoBridge(): GameHostBridge {
     }
   }
 
-  const handleHostPayload = (msg: IncomingHostMessage): void => {
-    if (msg.type === 'lifecycle:pause') {
-      setLifecycle('background')
-    } else if (msg.type === 'lifecycle:resume') {
-      setLifecycle('active')
-    } else if (msg.type === 'safeArea:update') {
-      const insets = sanitizeInsets(msg.payload)
-      if (insets) {
-        setInsets(insets)
-      }
-    } else if (msg.type === 'storage:hydrate' && msg.payload && typeof msg.payload === 'object') {
-      hydrateMemoryAndStorage(Object.entries(msg.payload as Record<string, unknown>), memoryCache)
-    } else if (msg.type === 'settings:update' && msg.payload && typeof msg.payload === 'object') {
-      const next = msg.payload as Partial<GameSettings>
-      for (const listener of settingsListeners) {
-        listener(next)
-      }
-    }
-  }
+  attachHostDomListeners({ memoryCache, pending, setLifecycle, setInsets })
 
-  if (typeof globalThis.addEventListener === 'function') {
-    const onMessage = (event: MessageEvent): void => {
-      const msg = parseIncomingMessage(event.data)
-      if (!msg || (msg.source && msg.source !== 'contra-expo-host')) {
-        return
-      }
-      handleHostPayload(msg)
+  const request = <T = unknown>(type: string, payload?: unknown): Promise<T> => {
+    if (!getWebViewBridge()) {
+      return Promise.reject(new Error('no native bridge'))
     }
-    globalThis.addEventListener('message', onMessage)
-    globalThis.addEventListener('pagehide', () => setLifecycle('background'))
-    globalThis.addEventListener('blur', () => setLifecycle('background'))
-    globalThis.addEventListener('focus', () => {
-      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
-        setLifecycle('active')
-      }
-    })
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', () => {
-        setLifecycle(document.visibilityState === 'hidden' ? 'background' : 'active')
+    const id = `r${++seq}`
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id)
+        reject(new Error(`bridge ${type} timed out`))
+      }, REQUEST_TIMEOUT_MS)
+      pending.set(id, (msg) => {
+        clearTimeout(timer)
+        if (msg.ok === false) {
+          reject(new Error(typeof msg.payload === 'string' ? msg.payload : `bridge ${type} failed`))
+        } else {
+          resolve(msg.payload as T)
+        }
       })
-      document.addEventListener('message', onMessage as EventListener)
-    }
+      sendHostMessage(type, payload, id)
+    })
   }
 
   return {
     kind: isExpoWebView ? 'expo-webview' : 'web',
-    storage: createStorageAdapter(memoryCache),
+    storage: createStorageAdapter(memoryCache, isExpoWebView),
     haptics: createHapticsAdapter(isExpoWebView),
     lifecycle: {
       getState: () => currentLifecycle,
@@ -413,9 +234,33 @@ export function createWebOrExpoBridge(): GameHostBridge {
         }
       },
     },
+    auth: {
+      async getAccessToken() {
+        if (!getWebViewBridge()) {
+          return (await webAuthTokenProvider?.()) ?? null
+        }
+        try {
+          const token = await request<unknown>('auth:accessToken')
+          return typeof token === 'string' ? token : null
+        } catch {
+          return null
+        }
+      },
+      async signIn(purpose) {
+        if (!getWebViewBridge()) {
+          return
+        }
+        await request('auth:signIn', { purpose })
+      },
+    },
+    share: (payload) =>
+      getWebViewBridge()
+        ? request('share', payload).then(() => undefined)
+        : performWebShare(payload),
     postEvent: (type, payload) => {
       sendHostMessage(type, payload)
     },
+    request,
   }
 }
 

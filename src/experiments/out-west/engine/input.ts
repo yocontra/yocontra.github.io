@@ -1,4 +1,3 @@
-// biome-ignore-all lint/suspicious/noUnnecessaryConditions: class fields are flags mutated from outside the method; Biome narrows them to their literal initializer
 /**
  * Unified keyboard / mouse / touch input. Every press carries the browser's
  * event.timeStamp (performance.now() timebase) so the duel can be judged on
@@ -30,24 +29,31 @@ export const DEFAULT_KEYS: KeyMap = {
 
 export class Input {
   keys: KeyMap
-  toggleWalk = false
+  toggleWalk: boolean
   private readonly heldKeys = new Set<string>()
   private readonly pointers = new Set<number>()
-  private toggled = false
+  private toggled: boolean
   private readonly listeners = new Set<(p: Press) => void>()
   private readonly stopPad: () => void
   private readonly target: HTMLElement
   /** When false, pointer presses are ignored (menus are open). */
-  enabled = true
+  enabled: boolean
   /**
    * The last press came from a touch screen (or a pen). Before any press: a coarse primary
    * pointer. The duel slows the outlaw by its touch allowance while this holds.
    */
-  touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false
+  touch: boolean
 
   constructor(target: HTMLElement, keys: KeyMap) {
     this.target = target
     this.keys = keys
+    this.toggleWalk = false
+    this.toggled = false
+    this.enabled = true
+    this.touch =
+      typeof globalThis.matchMedia === 'function'
+        ? globalThis.matchMedia('(pointer: coarse)').matches
+        : false
     globalThis.addEventListener('keydown', this.onKeyDown)
     globalThis.addEventListener('keyup', this.onKeyUp)
     target.addEventListener('pointerdown', this.onPointerDown)

@@ -384,7 +384,7 @@ export function tickWait(d: NativeDirector, now: number): void {
       d.c.hud.letterbox(true)
     }
   }
-  if (d.rig.name === 'clock' && d.realTime >= d.clockInsertUntil) {
+  if (d.rig.shot === 'clock' && d.realTime >= d.clockInsertUntil) {
     otsShot(d, true, 0)
   }
 }

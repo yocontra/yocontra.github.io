@@ -24,12 +24,12 @@ const lerpVec = (a: Vec3, b: Vec3, k: number): Vec3 => new Vec3().lerp(a, b, k)
  * trauma shake. Poses are computed on the real clock, so slow-motion never slows the lens.
  */
 export class CameraRig {
-  name = ''
+  shot = ''
   owner: 'hub' | 'duel' | null = null
   trauma = 0
   decay = 1.5
   reduced = false as boolean
-  private shot: ShotFn | null = null
+  private shotFn: ShotFn | null = null
   private t = 0
   private noiseT = 0
   private blend = 0
@@ -43,10 +43,10 @@ export class CameraRig {
   }
 
   /** Switch to a new shot; with `blend` > 0 ease from the current framing over that many seconds. */
-  cut(name: string, fn: ShotFn, blend = 0, owner: 'hub' | 'duel' = 'duel'): void {
-    this.name = name
+  cut(shot: string, fn: ShotFn, blend = 0, owner: 'hub' | 'duel' = 'duel'): void {
+    this.shot = shot
     this.owner = owner
-    this.shot = fn
+    this.shotFn = fn
     this.t = 0
     this.blend = this.hasLast ? blend : 0
     this.from.pos.copy(this.last.pos)
@@ -57,15 +57,15 @@ export class CameraRig {
 
   /** Hand the camera back to another owner (the hub); the next cut starts without a blend. */
   release(): void {
-    this.shot = null
-    this.name = ''
+    this.shotFn = null
+    this.shot = ''
     this.owner = null
     this.hasLast = false
     this.trauma = 0
   }
 
   get active(): boolean {
-    return this.shot !== null
+    return this.shotFn !== null
   }
 
   get shotTime(): number {
@@ -89,12 +89,12 @@ export class CameraRig {
   }
 
   update(dt: number): void {
-    if (!this.shot) {
+    if (!this.shotFn) {
       return
     }
     this.t += dt
     this.noiseT += dt
-    const p = this.shot(this.t, dt)
+    const p = this.shotFn(this.t, dt)
     if (this.blend > 0 && this.t < this.blend) {
       const k = easeInOutCubic(this.t / this.blend)
       p.pos = lerpVec(this.from.pos, p.pos, k)

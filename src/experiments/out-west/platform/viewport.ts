@@ -1,21 +1,13 @@
 /**
- * Viewport CSS variables (spec §11.1), set on `<html>`:
- *
- * - `--sai-top|right|bottom|left`: the safe-area insets in px. Read from `env(safe-area-inset-*)`
- *   (needs `viewport-fit=cover`), or pushed by the native bridge, which wins.
- * - `--app-h`: the usable height. `100dvh` where supported, else `100svh`, else the measured
- *   `visualViewport` height in px (old iOS). Use `height: var(--app-h, 100dvh)` on the root.
- *
- * Keep the HUD out of the home-indicator zone with `padding-bottom: max(12px, var(--sai-bottom))`.
- * Owned by stream A.
+ * Viewport CSS variables mirrored onto `<html>` (`--sai-*`, `--ow-sai-*`, `--game-safe-*`, and
+ * `--app-h`) and synchronized with `getHostBridge().viewport`.
  */
+import { getHostBridge } from '../../shared/host/bridge.ts'
 import { type Insets, nativeSafeArea } from './bridge.ts'
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const
-/** `--ow-sai-*` suffixes (tokens.css). */
 const SHORT = { top: 't', right: 'r', bottom: 'b', left: 'l' } as const
 
-/** Measures `env(safe-area-inset-*)` with an off-screen probe. */
 function measureEnvInsets(): Insets {
   const probe = document.createElement('div')
   probe.style.cssText = [
@@ -46,15 +38,13 @@ function heightValue(): string {
   return `${Math.round(globalThis.visualViewport?.height ?? globalThis.innerHeight)}px`
 }
 
-/** Writes the variables once. */
+/** Writes the CSS safe-area and app-height variables once. */
 export function applyViewportVars(root: HTMLElement = document.documentElement): Insets {
   const native = nativeSafeArea()
   const insets = native ?? measureEnvInsets()
   for (const side of SIDES) {
     root.style.setProperty(`--sai-${side}`, `${insets[side]}px`)
-    // The UI reads `--ow-sai-*` (tokens.css: live `env()`). A native push wins over `env()`, which
-    // is 0 in a WebView that isn't edge-to-edge (older Android WebViews, an inset-adjusted
-    // WKWebView); without one, the live `env()` stays in charge.
+    root.style.setProperty(`--game-safe-${side}`, `${insets[side]}px`)
     const ow = `--ow-sai-${SHORT[side]}`
     if (native) {
       root.style.setProperty(ow, `${native[side]}px`)
@@ -67,7 +57,7 @@ export function applyViewportVars(root: HTMLElement = document.documentElement):
 }
 
 /**
- * Keeps the variables current across rotation, keyboard and toolbar changes, and native pushes.
+ * Keeps the variables current across rotation, keyboard and toolbar changes, and host pushes.
  * Returns a dispose function.
  */
 export function installViewportVars(root: HTMLElement = document.documentElement): () => void {
@@ -77,6 +67,7 @@ export function installViewportVars(root: HTMLElement = document.documentElement
     frame = requestAnimationFrame(() => applyViewportVars(root))
   }
   applyViewportVars(root)
+  const offHostViewport = getHostBridge().viewport.subscribe(update)
   const targets: [EventTarget | undefined, string][] = [
     [globalThis, 'resize'],
     [globalThis, 'orientationchange'],
@@ -88,6 +79,7 @@ export function installViewportVars(root: HTMLElement = document.documentElement
   }
   return () => {
     cancelAnimationFrame(frame)
+    offHostViewport()
     for (const [t, ev] of targets) {
       t?.removeEventListener(ev, update)
     }

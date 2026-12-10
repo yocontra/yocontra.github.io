@@ -1,22 +1,25 @@
 /**
- * Pause and resume hooks (spec §11.1). Fires once per transition, from whichever signal arrives
- * first: `visibilitychange`, `pagehide`/`pageshow` (bfcache), `freeze`/`resume` (Chrome page
- * lifecycle) and the native bridge's `pause`/`resume` events. Owned by stream A.
+ * Pause and resume hooks delegated to `src/experiments/shared/host/bridge.ts`.
+ * Subscribes against the current active bridge so tests calling `setHostBridge` work cleanly.
  */
-import { onNative } from './native.ts'
+import { type GameHostBridge, getHostBridge } from '../../shared/host/bridge.ts'
 
 type Listener = () => void
 
 const pauseListeners = new Set<Listener>()
 const resumeListeners = new Set<Listener>()
-let paused = typeof document !== 'undefined' && document.visibilityState === 'hidden'
-let installed = false
+
+let attachedBridge: GameHostBridge | null = null
+let unsubscribeBridge: (() => void) | null = null
+let lastState: 'active' | 'background' =
+  typeof document !== 'undefined' && document.visibilityState === 'hidden' ? 'background' : 'active'
 
 function emit(nextPaused: boolean): void {
-  if (paused === nextPaused) {
+  const next = nextPaused ? 'background' : 'active'
+  if (lastState === next) {
     return
   }
-  paused = nextPaused
+  lastState = next
   for (const cb of nextPaused ? pauseListeners : resumeListeners) {
     try {
       cb()
@@ -26,33 +29,36 @@ function emit(nextPaused: boolean): void {
   }
 }
 
-function install(): void {
-  if (installed || typeof document === 'undefined') {
+function ensureBridgeSubscription(): void {
+  const bridge = getHostBridge()
+  if (attachedBridge === bridge && unsubscribeBridge) {
     return
   }
-  installed = true
-  document.addEventListener('visibilitychange', () => emit(document.visibilityState === 'hidden'))
-  globalThis.addEventListener('pagehide', () => emit(true))
-  globalThis.addEventListener('pageshow', () => emit(document.visibilityState === 'hidden'))
-  document.addEventListener('freeze', () => emit(true))
-  document.addEventListener('resume', () => emit(document.visibilityState === 'hidden'))
-  onNative('pause', () => emit(true))
-  onNative('resume', () => emit(false))
+  unsubscribeBridge?.()
+  attachedBridge = bridge
+  lastState = bridge.lifecycle.getState()
+  unsubscribeBridge = bridge.lifecycle.subscribe((next) => {
+    emit(next === 'background')
+  })
 }
 
 /** True while the page is hidden or the app is backgrounded. */
-export const isPaused = (): boolean => paused
+export const isPaused = (): boolean => getHostBridge().lifecycle.getState() === 'background'
 
 /** Called when the page goes to the background. Returns an unsubscribe. */
 export function onPause(cb: Listener): () => void {
-  install()
+  ensureBridgeSubscription()
   pauseListeners.add(cb)
-  return () => pauseListeners.delete(cb)
+  return () => {
+    pauseListeners.delete(cb)
+  }
 }
 
 /** Called when the page comes back. Returns an unsubscribe. */
 export function onResume(cb: Listener): () => void {
-  install()
+  ensureBridgeSubscription()
   resumeListeners.add(cb)
-  return () => resumeListeners.delete(cb)
+  return () => {
+    resumeListeners.delete(cb)
+  }
 }

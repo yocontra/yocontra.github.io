@@ -1,3 +1,4 @@
+import { initHostBridge } from '../shared/host/bridge.ts'
 import { AudioEngine } from './audio/audio.ts'
 import { startupFailure } from './client/startup-error.ts'
 import { OUTLAWS } from './data/outlaws.ts'
@@ -295,6 +296,7 @@ function debugView(g: Game, hash: URLSearchParams, title: HTMLElement): boolean 
  * native game streams in behind it via a dynamic import.
  */
 export function boot(root: HTMLElement): void {
+  initHostBridge('out-west')
   registerServiceWorker()
   const audio = new AudioEngine()
   audio.prefetch()

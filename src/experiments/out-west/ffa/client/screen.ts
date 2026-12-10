@@ -1,4 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: a hot-path projection helper takes positional numbers
 /**
  * World → screen for HUD markers, in every view. A point in front of the camera projects as usual;
  * a point behind it (third and first person look along the ground, so half the world is behind
@@ -21,6 +20,7 @@ const v = new Vec3()
 const world = new Vec3()
 const direction = new Vec3()
 
+// biome-ignore lint/complexity/useMaxParams: a hot-path projection helper takes positional numbers
 export function toScreen(
   cam: CameraComponent,
   wx: number,

@@ -5,8 +5,10 @@ import {
   initHostBridge,
   resetHostBridgeForTests,
   setHostBridge,
+  setWebAuthTokenProvider,
 } from '../src/experiments/shared/host/bridge.ts'
 import { approach, shapeStick } from '../src/experiments/shared/input/touch.ts'
+import { setAudioSessionMode } from '../src/experiments/shared/platform/audioSession.ts'
 import { createGameSaveStore } from '../src/experiments/shared/platform/storage.ts'
 import {
   formatClock,
@@ -56,15 +58,22 @@ function createMemoryHostBridge(kind: GameHostBridge['kind'] = 'native'): {
       getSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
       subscribe: noopUnsub,
     },
+    auth: {
+      getAccessToken: () => Promise.resolve('test-token'),
+      signIn: () => Promise.resolve(),
+    },
+    share: () => Promise.resolve(),
     postEvent: (type, payload) => {
       events.push({ type, payload })
     },
+    request: <T = unknown>() => Promise.reject(new Error(`Unexpected request in mock: ${'' as T}`)),
   }
   return { bridge, store, events }
 }
 
 afterEach(() => {
   resetHostBridgeForTests()
+  setWebAuthTokenProvider(null)
   Reflect.deleteProperty(globalThis, 'ReactNativeWebView')
 })
 
@@ -120,6 +129,57 @@ describe('shared host bridge', () => {
     expect(resolved).toBe(bridge)
     expect(resolved.kind).toBe('native')
     expect(events).toEqual([{ type: 'game:ready', payload: { gameId: 'moonbell-manor' } }])
+  })
+
+  it('uses web auth token provider and rejects RPC requests outside Expo WebView', async () => {
+    setWebAuthTokenProvider(() => Promise.resolve('web-cookie-token'))
+    const bridge = initHostBridge('out-west')
+    expect(await bridge.auth.getAccessToken()).toBe('web-cookie-token')
+    await expect(bridge.request('share')).rejects.toThrow('no native bridge')
+  })
+
+  it('resolves RPC request envelopes posted back from Expo WebView', async () => {
+    const sent: { id: string; type: string }[] = []
+    Reflect.set(globalThis, 'ReactNativeWebView', {
+      postMessage: (data: string) => {
+        const msg = JSON.parse(data) as { id?: string; type: string }
+        if (msg.id) {
+          sent.push({ id: msg.id, type: msg.type })
+          globalThis.dispatchEvent(
+            new MessageEvent('message', {
+              data: JSON.stringify({
+                source: 'contra-expo-host',
+                v: 1,
+                id: msg.id,
+                ok: true,
+                payload: 'native-jwt-123',
+              }),
+            }),
+          )
+        }
+      },
+    })
+
+    const bridge = initHostBridge('out-west')
+    const token = await bridge.auth.getAccessToken()
+    expect(token).toBe('native-jwt-123')
+    expect(sent).toEqual([{ id: sent[0]?.id ?? '', type: 'auth:accessToken' }])
+
+    setAudioSessionMode('playback')
+  })
+
+  it('keeps web fallback storage stateless without localStorage while retaining Expo memory cache', () => {
+    const webBridge = initHostBridge('out-west')
+    expect(webBridge.kind).toBe('web')
+    webBridge.storage.setItem('k', 'v')
+    expect(webBridge.storage.getItem('k')).toBeNull()
+
+    resetHostBridgeForTests()
+    Reflect.set(globalThis, 'ReactNativeWebView', { postMessage: noop })
+    const expoBridge = initHostBridge('out-west')
+    expect(expoBridge.kind).toBe('expo-webview')
+    expoBridge.storage.setItem('k', 'v')
+    expect(expoBridge.storage.getItem('k')).toBe('v')
   })
 })
 

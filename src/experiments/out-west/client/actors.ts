@@ -1,25 +1,26 @@
 import type { AnimTrack, Entity, GraphNode } from 'playcanvas'
 import { Vec3 } from 'playcanvas'
-import { ASSETS, DYNAMIC_ASSETS } from '../content/manifest.ts'
-import { DEFAULT_LOADOUT, type Loadout } from '../data/catalog.ts'
+import type { Loadout } from '../data/catalog.ts'
 import type { Dyes } from '../data/dye.ts'
-import { DuelActor } from '../duel/native-actor.ts'
+import type { DuelActor } from '../duel/native-actor.ts'
 import type { World } from '../ffa/sim/state.ts'
 import type { PlayerInput, PlayerState } from '../runtime/protocol.ts'
+import { setRigidEquipmentBatching } from '../scene/native-equipment.ts'
 import {
-  attachHeldWeapon,
-  equippedActor,
-  setRigidEquipmentBatching,
-} from '../scene/native-equipment.ts'
-import {
-  type AnimatedRider,
   animateRider,
   beginDynamiteThrow,
   beginRecoil,
   displayedWeapon,
 } from './actor-animation.ts'
 import { commonCharacters, loadCharacterTracks } from './actor-assets.ts'
-import { createRiderPose, type RiderPose } from './actor-pose.ts'
+import {
+  createAssignedRider,
+  createFallbackActor,
+  createRiderActor,
+  prepareCharacters,
+  type Rider,
+  requestRiderHeldWeapon,
+} from './actor-loading.ts'
 import type { GameApplication } from './application.ts'
 import { FirstPersonModel } from './first-person-model.ts'
 import type { HeldWeapon } from './first-person-sights.ts'
@@ -51,17 +52,6 @@ export interface PreparedCharacters {
   dispose: () => void
   take: () => { actor: DuelActor; key: string; release: () => void }
 }
-interface Rider extends AnimatedRider {
-  key: string
-  throwingUntil: number
-  dead: boolean
-  pose: RiderPose
-  held: Map<string, Entity>
-  heldPending: Set<string>
-  heldFailures: Set<string>
-}
-
-const heldUrl = (weapon: 'rifle' | 'shotgun'): string => DYNAMIC_ASSETS[`held-${weapon}`].url
 
 /** Every mode uses the same authored rigs, native animation, equipment and dye pipeline. */
 export class Actors {
@@ -80,6 +70,7 @@ export class Actors {
   private releaseCommon: (() => void) | undefined
   private readonly lifecycle = new AbortController()
   private readonly showFailure: (visible: boolean) => void
+
   constructor(
     game: GameApplication,
     ragdolls: NativeRagdolls,
@@ -96,6 +87,7 @@ export class Actors {
     this.world = options.world
     this.showFailure = options.showFailure
   }
+
   retry(): void {
     this.failures.clear()
     this.firstPerson.retry()
@@ -104,48 +96,11 @@ export class Actors {
     }
     this.showFailure(false)
   }
-  static async prepare(
-    game: GameApplication,
-    appearance?: Appearance,
-  ): Promise<PreparedCharacters> {
-    const [own, common] = await Promise.allSettled([
-      equippedActor(game, appearance?.loadout ?? DEFAULT_LOADOUT, appearance?.dyes ?? {}, {
-        local: true,
-        carryDrawn: true,
-      }),
-      commonCharacters(game),
-    ])
-    if (own.status === 'rejected' || common.status === 'rejected') {
-      if (own.status === 'fulfilled') {
-        own.value.destroy()
-      }
-      if (common.status === 'fulfilled') {
-        common.value()
-      }
-      throw own.status === 'rejected' ? own.reason : (common as PromiseRejectedResult).reason
-    }
-    const actor = own.value
-    const release = common.value
-    actor.root.enabled = false
-    let available = true
-    return {
-      root: actor.root,
-      dispose() {
-        if (available) {
-          available = false
-          actor.destroy()
-          release()
-        }
-      },
-      take() {
-        if (!available) {
-          throw new Error('Prepared character was already disposed or adopted')
-        }
-        available = false
-        return { actor, key: appearance?.key ?? 'default', release }
-      },
-    }
+
+  static prepare(game: GameApplication, appearance?: Appearance): Promise<PreparedCharacters> {
+    return prepareCharacters(game, appearance)
   }
+
   async initialize(
     players: ReadonlyMap<string, PlayerState>,
     ownId?: string,
@@ -184,11 +139,7 @@ export class Actors {
         [...players.keys()]
           .filter((id) => id !== own)
           .map(async (id) => {
-            const fallback = await DuelActor.create(
-              this.game,
-              ASSETS['outlaw-0'].url,
-              `rider-${id}-loading`,
-            )
+            const fallback = await createFallbackActor(this.game, id)
             if (this.lifecycle.signal.aborted || !this.incarnations.has(id)) {
               fallback.destroy()
               return
@@ -211,6 +162,7 @@ export class Actors {
       throw new Error('Could not load the riders. Check your connection and try again.', { cause })
     }
   }
+
   private syncPlayers(players: ReadonlyMap<string, PlayerState>): void {
     this.players = players
     const domainPlayers = this.world()?.players
@@ -227,36 +179,23 @@ export class Actors {
       }
     }
   }
+
   private assign(id: string, actor: DuelActor, key: string): void {
-    setRigidEquipmentBatching(this.game, actor, id !== this.ownId)
-    actor.root.tags.add(`rider:${id}`)
-    this.game.frontierShadows?.registerRider(actor.root, id)
-    for (const track of this.tracks) {
-      if (!actor.hasAnimation(track.name)) {
-        actor.model.anim?.baseLayer?.assignAnimation(track.name, track)
-      }
-    }
-    const pose = createRiderPose(this.game, actor)
-    const weaponLayer = pose.weapon
-    const aim = pose.aim
-    this.ragdolls.release(id)
-    this.actors.get(id)?.actor.destroy()
-    actor.root.enabled = false
-    this.actors.set(id, {
-      actor,
-      key,
-      clip: '',
-      firingUntil: 0,
-      throwingUntil: 0,
-      dead: false,
-      aim,
-      weaponLayer,
-      pose,
-      held: new Map(),
-      heldPending: new Set(),
-      heldFailures: new Set(),
-    })
+    this.actors.set(
+      id,
+      createAssignedRider({
+        game: this.game,
+        ragdolls: this.ragdolls,
+        tracks: this.tracks,
+        id,
+        actor,
+        key,
+        isOwn: id === this.ownId,
+        previous: this.actors.get(id),
+      }),
+    )
   }
+
   private ensure(id: string, initial = false): Promise<void> | undefined {
     const incarnation = this.incarnations.get(id)
     if (!incarnation || (this.players.get(id)?.hp ?? 0) <= 0) {
@@ -282,27 +221,14 @@ export class Actors {
       (this.players.get(id)?.hp ?? 0) > 0
     const promise = (async () => {
       if (!(initial || this.actors.has(id))) {
-        const fallback = await DuelActor.create(
-          this.game,
-          ASSETS['outlaw-0'].url,
-          `rider-${id}-loading`,
-        )
+        const fallback = await createFallbackActor(this.game, id)
         if (!current()) {
           fallback.destroy()
           return
         }
         this.assign(id, fallback, 'loading')
       }
-      const actor = appearance
-        ? await equippedActor(this.game, appearance.loadout, appearance.dyes, {
-            local: id === this.ownId,
-            carryDrawn: true,
-          })
-        : await DuelActor.create(
-            this.game,
-            ASSETS[`outlaw-${Math.abs(Number(id)) % 17}` as keyof typeof ASSETS].url,
-            `rider-${id}`,
-          )
+      const actor = await createRiderActor(this.game, id, id === this.ownId, appearance)
       if (!current()) {
         actor.destroy()
         return
@@ -322,6 +248,7 @@ export class Actors {
     this.pending.set(id, promise)
     return promise
   }
+
   private setOwnRider(ownId: string | undefined): void {
     if (ownId === this.ownId) {
       return
@@ -333,6 +260,7 @@ export class Actors {
     }
     this.ownId = ownId
   }
+
   update(
     players: ReadonlyMap<string, PlayerState>,
     ownId: string | undefined,
@@ -375,7 +303,10 @@ export class Actors {
       const crouched = player.crouched ?? domain?.crouched ?? false
       const weapon = player.hp > 0 ? displayedWeapon(rider, domain, crouched, false) : 'revolver'
       if (weapon !== 'revolver') {
-        this.ensureHeld(rider, weapon)
+        requestRiderHeldWeapon(this.game, rider, weapon, {
+          aborted: () => this.lifecycle.signal.aborted,
+          onFailure: () => this.showFailure(true),
+        })
       }
       actor.hold(weapon, player.hp > 0)
       animateRider(rider, player, { first: false, domain })
@@ -384,6 +315,7 @@ export class Actors {
     this.firstPerson.update(firstPersonId ? this.firstPersonRequest(firstPersonId) : undefined)
     this.removeDeparted(players)
   }
+
   private healthy(): boolean {
     for (const rider of this.actors.values()) {
       if (rider.heldFailures.size > 0) {
@@ -392,6 +324,7 @@ export class Actors {
     }
     return !this.firstPerson.failed && this.failures.size === 0
   }
+
   private firstPersonRequest(id: string) {
     const rider = this.actors.get(id)
     const player = this.players.get(id)
@@ -406,35 +339,17 @@ export class Actors {
         }
       : undefined
   }
+
   /** Narrows the aimed lens and places the local arms; the shot ray never reads them. */
   presentFirstPerson(camera: Entity, dt: number): void {
     this.firstPerson.present(camera, dt)
   }
+
   /** Eased sights for the local arms; zero until they show the held weapon's landmarks. */
   aim(intent: Pick<PlayerInput, 'buttons'>, active: boolean, dt: number): void {
     this.firstPerson.aim(intent, active, dt)
   }
-  private ensureHeld(rider: Rider, weapon: 'rifle' | 'shotgun'): void {
-    if (rider.held.has(weapon) || rider.heldPending.has(weapon) || rider.heldFailures.has(weapon)) {
-      return
-    }
-    rider.heldPending.add(weapon)
-    void attachHeldWeapon(this.game, rider.actor, weapon, heldUrl(weapon))
-      .then((model) => {
-        if (this.lifecycle.signal.aborted || !rider.actor.root.parent) {
-          model.destroy()
-          return
-        }
-        rider.held.set(weapon, model)
-      })
-      .catch(() => {
-        if (rider.actor.root.parent) {
-          rider.heldFailures.add(weapon)
-          this.showFailure(true)
-        }
-      })
-      .finally(() => rider.heldPending.delete(weapon))
-  }
+
   private removeDeparted(players: ReadonlyMap<string, PlayerState>): void {
     for (const [id, rider] of this.actors) {
       if (!players.has(id)) {
@@ -444,6 +359,7 @@ export class Actors {
       }
     }
   }
+
   fire(id: string, weapon?: HeldWeapon): void {
     const rider = this.actors.get(id)
     if (rider && !rider.dead) {
@@ -457,6 +373,7 @@ export class Actors {
       }
     }
   }
+
   /** Accepted events start one native toss; rejected input cannot animate a throw. */
   throwDynamite(id: string): () => GraphNode | null {
     const rider = this.actors.get(id)
@@ -471,6 +388,7 @@ export class Actors {
         ? (this.firstPerson.wrist(id) ?? rider.actor.model.findByName('WristR'))
         : null
   }
+
   cancelThrow(id: string): void {
     const rider = this.actors.get(id)
     if (rider) {
@@ -478,9 +396,11 @@ export class Actors {
       rider.actor.weaponsVisible(true)
     }
   }
+
   muzzle(id: string): { position: Vec3; direction: Vec3 } | null {
     return this.firstPerson.muzzle(id) ?? this.actors.get(id)?.actor.muzzle() ?? null
   }
+
   stats(): ActorStats {
     const riders = [...this.actors.values()]
     return {
@@ -492,6 +412,7 @@ export class Actors {
       visible: riders.filter((rider) => rider.actor.root.enabled).length,
     }
   }
+
   destroy(): void {
     this.lifecycle.abort()
     this.firstPerson.destroy()
