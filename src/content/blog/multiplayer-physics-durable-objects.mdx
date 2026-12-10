@@ -9,7 +9,6 @@ demo: /experiments/out-west/frontier/
 demoLabel: Play Out West
 ---
 
-import BarChart from '~/components/blog/BarChart.astro'
 import Callout from '~/components/blog/Callout.astro'
 import CodeFrame from '~/components/blog/CodeFrame.astro'
 import CodeGroup from '~/components/blog/CodeGroup.astro'
@@ -17,7 +16,6 @@ import CodeTab from '~/components/blog/CodeTab.astro'
 import Compare from '~/components/blog/Compare.astro'
 import Details from '~/components/blog/Details.astro'
 import Figure from '~/components/blog/Figure.astro'
-import Stats from '~/components/blog/Stats.astro'
 import Steps from '~/components/blog/Steps.astro'
 
 Building cheat-proof multiplayer games usually leaves you stuck choosing between client trust (where players open DevTools and teleport across the map) or always-on VM bills for an idle physics server.
@@ -33,15 +31,6 @@ I wanted to see if full server-authoritative **Colyseus** rooms plus headless **
   alt="Out West Frontier 3D western town at sunset with rigged gunfighters in a dusty street."
   caption="Out West Frontier: 32-player authoritative PlayCanvas + Bullet Wasm physics running inside Cloudflare Durable Objects."
   width="wide"
-/>
-
-<Stats
-  items={[
-    { label: 'Server Tick', value: '20 Hz', delta: '3× substeps', tone: 'accent', note: '60 Hz Bullet physics step' },
-    { label: 'Room Capacity', value: '32 players', delta: '4 lobbies max', tone: 'neutral', note: 'Shared town simulation' },
-    { label: 'Idle Compute', value: '0 ms', delta: 'DO auto-sleep', tone: 'good', note: 'Teardown on last leave' },
-    { label: 'WS Billing', value: '20:1', delta: '2× packet batch', tone: 'good', note: 'Fits Workers Free tier' },
-  ]}
 />
 
 ## Architecture: one Durable Object per room
@@ -164,15 +153,6 @@ Two safeguards keep hobby traffic comfortably under Cloudflare's free daily allo
 
 - **2:1 input packet batching (`colyseus-cloudflare/client`).** Cloudflare meters incoming WebSocket messages at a **20:1** request discount. The client transport packs two reliable SDK input frames per socket message (flushing a lone packet after 100 ms while sending control packets immediately), cutting billable WebSocket requests in half.
 - **Shared SQLite daily budget.** Out West checks `AdmissionLeases` against 80% of the daily 10,400 GB-s allowance: **66,560 lobby-seconds**, **16,640 duel-seconds**, **1.2M inbound WebSocket frames** (60,000 billed requests), and **4 concurrent 32-player Frontier lobbies**.
-
-<BarChart
-  title="Out West daily Durable Object compute budget (seconds at 80% ceiling)"
-  unit="s"
-  items={[
-    { label: 'Frontier lobbies (up to 4 × 32 players)', value: 66560, highlight: true },
-    { label: '1v1 Duels', value: 16640 },
-  ]}
-/>
 
 <Compare leftTitle="Always-on VM server" rightTitle="Colyseus on Durable Objects" caption="Trade-offs for indie and side-project multiplayer">
   <div slot="left">
