@@ -73,7 +73,9 @@ Because in practice, built-in harness messaging falls apart as soon as real work
 
 ## The inbox is just SQLite
 
-Pulling in Redis, Kafka, NATS, or a cloud websocket cluster just to deliver that reliability is overkill. Pulsar keeps the entire inbox in **one WAL-mode SQLite file** per machine.
+Under the hood, Pulsar is dead simple. It is not a sprawling agent framework or a context-wasting MCP server stuffed with dozens of tool schemas. It is one of the smallest MCP servers you can install, backed by **one WAL-mode SQLite file** per machine and modeled like a real message queue (with delivery receipts, retries, and nacks for durability). At its core, it is a cross-harness inbox with a handful of practical bells and whistles built on those same primitives.
+
+Pulling in Redis, Kafka, NATS, or a cloud websocket cluster for that is overkill. Even the whole desktop and mobile web UI is built on top of the message bus and is optional: if you only want terminal agents talking over MCP and SQLite, you never have to touch the UI.
 
 <Figure
   src="/blog/pulsar-agent-message-bus/sqlite-inbox.svg"
@@ -85,7 +87,7 @@ Pulling in Redis, Kafka, NATS, or a cloud websocket cluster just to deliver that
 Keeping the inbox in local SQLite gives agents properties that bolted-on chat bridges miss:
 
 - **One atomic claim boundary:** When five workers race to pick up work from a task lane, SQLite's write lock guarantees two agents never claim the same task.
-- **Full crash, sleep, and reboot durability:** Closing your laptop lid or rebooting mid-build never loses pending messages or task state. Everything stays committed on disk, and queued remote messages retry once peers wake back up.
+- **Full crash, sleep, and reboot durability:** Messages use queue-style receipts, nacks, and retries on disk. Closing your laptop lid or rebooting mid-build never loses pending messages or task state, and queued remote messages retry once peers wake back up.
 - **Event-driven turns at zero token cost:** Instead of burning tool calls sleeping in a bash loop to check if a peer finished, an agent sleeps inside a wait call until SQLite records a reply or completion event.
 
 <Figure
@@ -160,7 +162,7 @@ Looking inside the tool traces explains where those savings came from:
 
 ## Pocket approvals and quick setup
 
-When an agent hits a risky shell prompt or finishes a swarm wave while you step away from your desk, **Needs You** pulls it straight to the top on desktop and mobile so you can inspect the diff and sign with Face ID.
+The web UI sits directly on top of the message bus and stays optional. If you turn it on and step away from your desk while an agent hits a risky shell prompt or finishes a swarm wave, **Needs You** pulls it straight to the top on desktop and mobile so you can inspect the diff and sign with Face ID.
 
 <Gallery cols={2} compact caption="iPhone Needs You queue and a live session card with Face ID passkey approval.">
   ![Mobile Needs You and active sessions rail](/blog/pulsar-agent-message-bus/phone-home-dark.webp)
