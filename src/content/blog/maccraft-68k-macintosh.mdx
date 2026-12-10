@@ -39,6 +39,12 @@ A year later, [MacCraft](https://github.com/yocontra/maccraft) is a playable 11,
   ]}
 />
 
+## Modern C on a 1986 Mac, thanks to Retro68
+
+The whole project lives in modern C with CMake, thanks to [Retro68](https://github.com/autc04/Retro68). Instead of editing inside THINK C or MPW inside an emulator, I write code on my host machine with git, modern editors, and coding agents, cross-compile straight into a 68k binary and `.dsk` image, and boot the guest only to test.
+
+There is a real classic Mac renaissance happening around Retro68 right now: libraries and tools like [MacHTTP](https://github.com/antscode/MacHTTP) (an HTTP/HTTPS client for 68k Macs), [mbedtls-Mac-68k](https://github.com/antscode/mbedtls-Mac-68k) (modern TLS on classic hardware), and [MacWifi](https://github.com/antscode/MacWifi) (a Wi-Fi menu extension) are all being built with the same modern host workflow.
+
 ## Fast harnesses beat better prompts
 
 Newer coding models helped, yet the real multiplier was giving the agent the same tight test-and-inspect loop it expects on a modern web app:
