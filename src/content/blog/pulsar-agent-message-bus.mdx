@@ -1,97 +1,166 @@
 ---
 title: "Why Your Coding Agents Need a Message Bus (and a Mesh)"
-description: "Let Claude Code, Codex, OpenCode, and Antigravity talk across harnesses and machines, plus control them from your phone."
+description: "Stop copy-pasting between agent terminals. Run a crash-safe SQLite inbox and Tailscale mesh across Claude Code, Codex, and multi-machine swarms."
 date: 2026-11-17
 tags: [ai, agents, mcp, devtools]
 hue: 255
 repo: https://github.com/yocontra/pulsar
 ---
 
+import BarChart from '~/components/blog/BarChart.astro'
 import Callout from '~/components/blog/Callout.astro'
 import CodeGroup from '~/components/blog/CodeGroup.astro'
 import CodeTab from '~/components/blog/CodeTab.astro'
 import Compare from '~/components/blog/Compare.astro'
-import Details from '~/components/blog/Details.astro'
 import Figure from '~/components/blog/Figure.astro'
 import Gallery from '~/components/blog/Gallery.astro'
 import Steps from '~/components/blog/Steps.astro'
 
 <Callout kind="tldr">
-Run `npx pulsar@latest setup` to wire your coding agents onto a shared MCP message bus and Tailscale mesh. Claude Code, Codex, OpenCode, pi, OMP, and Antigravity can coordinate across harnesses and computers while you approve commands from your phone. Repo: [yocontra/pulsar](https://github.com/yocontra/pulsar) ([original post on X](https://x.com/contrahacks/status/2122528874777268523)).
+Run `npx pulsar@latest setup` to put your coding agents on one crash-safe SQLite message bus and Tailscale mesh. Claude Code, Codex, OpenCode, pi, `omp`, and Antigravity can coordinate work without collisions while you approve commands from your phone. Repo: [yocontra/pulsar](https://github.com/yocontra/pulsar).
 </Callout>
 
-Run three coding agents at once and **you** quickly become the message bus.
+Run three coding agents at once and **you** become the message bus.
 
-Claude Code is rewriting auth middleware in one terminal. Codex is adjusting the billing schema in another. Antigravity is regenerating site assets in a third window, while a Linux machine across the room runs the test suite. Whenever an agent touches a shared lockfile or API contract, you end up copying errors between tabs by hand.
+Claude Code is rewriting auth middleware in one terminal. Codex is changing the billing schema in another. Antigravity is regenerating site assets in a third window, while a Linux workstation runs the test suite. Every time two agents touch a shared schema or lockfile, you end up copying errors between tabs by hand.
 
-Some harnesses offer cross-session messaging inside their own app, which breaks down as soon as you mix tools or split work across machines. I built [Pulsar](https://github.com/yocontra/pulsar) to connect any harness on any box through one local daemon and MCP bus.
+I built [Pulsar](https://github.com/yocontra/pulsar) so agents solve that coordination themselves: they claim separate tasks, warn each other before breaking a shared contract, sleep without burning tokens while waiting on a peer, recover cleanly from crashes or reboots, and let you review diffs or approve commands from your phone.
 
 <Figure
   src="/blog/pulsar-agent-message-bus/desktop-session-dark.webp"
   alt="Pulsar desktop view showing a Claude Code session receiving a peer message from codex@apparish about rebasing main right above a Face ID command approval card."
-  caption="Cross-harness traffic in one session: codex@apparish warns apparish-auth about a rebase while a shell command waits for passkey approval."
+  caption="Cross-harness coordination in practice: codex@apparish warns an auth agent about an upcoming rebase while a shell command waits for Face ID approval."
   width="wide"
 />
 
-## Agent ↔ agent messaging matters as much as phone control
+## Why use Pulsar even if you only use Claude Code
 
-Controlling an agent from an iPhone gets the most demos, and Pulsar includes diffs, interrupts, a **Needs You** inbox, and Face ID approvals out of the box.
+If you only ever open Claude Code, it already ships built-in agent-to-agent tools and Agent Teams. Why install another layer?
 
-Direct agent ↔ agent messaging saves just as much time in practice. When sessions coordinate their own branches, locks, and retries, you stop babysitting five terminal windows. Pulsar adds primitives that single-tool chat bridges leave out:
+Because in practice, built-in harness messaging falls apart as soon as real work gets messy:
 
-- **Stable identities and auto PR tags.** Agents claim persistent names with `set_identity`. Pulsar tracks harness renames for 15 minutes and checks local git refs once a minute to tag active sessions with `pr:<number>` without making network requests.
-- **Reply threads and delivery receipts.** Tracked sends (`await_reply=true`) move through explicit states: `Waiting`, `Held`, `Handed over`, `In its conversation`, `Read`, `Working on it`, and `Replied`. Senders know whether an agent actually saw a request or is still finishing a turn.
-- **Cheap waiting instead of polling.** An orchestrator calls `wait` with `for="idle:<agent>"` and sleeps until the peer finishes, avoiding token burn from repeated status checks.
-- **Cross-harness quota handoffs.** When one provider hits a usage wall mid-task, type `/pulsar-handoff` (or click **Hand off** in the UI) and send the context to another tool. The new session calls `inspect_agent` to pull the full transcript and git patches in 1 MB chunks, even if the donor ran on another computer.
+- **Messages survive crashes and reboots.** Built-in Claude Code messaging keeps transient state inside active processes or JSON mailboxes and drops in-flight messages if a Claude session crashes, closes, or the machine reboots. Pulsar stores every message, delivery receipt, pinned spec, and outbox retry in disk-backed SQLite behind a persistent OS service, so messages finish delivering once the session or computer comes back up.
+- **Inspect real work instead of lossy summaries.** Native `SendMessage` passes short plain-text strings between isolated context windows. With Pulsar, any agent can inspect a peer's full transcript and git diff cleanly, which makes mid-task handoffs and integration checks clean without re-explaining context.
+- **Stable identities and atomic work queues.** Folder-derived team names and experimental teardown leave orphaned windows and duplicate claims. Pulsar lets agents set explicit names, pin shared API contracts in Swarm Rooms, and claim tasks atomically from a SQLite DAG so two sessions never grab the same file slice.
+- **Cross-machine without `claude.ai` lock-in.** Native remote messaging relies on `claude.ai` Remote Control sessions and breaks on API-key, Bedrock, or Vertex setups. Pulsar links laptops and Linux workstations directly over Tailscale regardless of how you authenticate models.
+- **Zero-token waiting and one phone inbox.** Calling `wait` puts a waiting Claude session to sleep at zero tokens until a peer finishes or replies, and every permission prompt lands in one **Needs You** queue you can sign with Face ID.
+- **Zero lock-in when you add another tool.** The day you want Codex to review a Claude diff or DeepSeek workers to chew through bulk edits, they join the exact same bus with zero migration.
 
-<Compare leftTitle="Manual tab juggling" rightTitle="Pulsar message bus" caption="Coordinating overlapping work without playing copy-paste router">
+<Compare leftTitle="Claude built-in agent comms" rightTitle="Pulsar (even Claude-only)" caption="Reliability and workflow gains even inside a single-harness Claude Code setup">
   <div slot="left">
 
 ```text
-1. Wait for Claude to finish auth edits
-2. Copy lockfile warning to Codex tab
-3. Poll terminal tabs for test output
-4. Hit usage limit and re-explain the
-   whole task to a new agent from zero
+- Process crash or reboot drops in-flight messages
+- Short plain-text SendMessage only (no diffs)
+- Folder-derived names and fragile team teardown
+- Remote bridging tied to claude.ai Remote Control
+- Stuck inside one vendor's harness
 ```
 
   </div>
   <div slot="right">
 
 ```text
-codex@billing -> auth:
-  "Rebasing main in ~5 min, push lock
-   changes before then."
-claude@auth calls wait(for="idle:codex")
-Quota hit -> /pulsar-handoff -> omp
-  pulls transcript + git patch cleanly
++ Persistent daemon + SQLite survives crashes and reboots
++ Full peer transcript + git patch inspection via MCP
++ Pinned Swarm Rooms + atomic SQLite task claims
++ Direct Tailscale mesh across boxes (any auth mode)
++ Claude, Codex, OpenCode, omp, pi, Antigravity together
 ```
 
   </div>
 </Compare>
 
+## The inbox is just SQLite
+
+Pulling in Redis, Kafka, NATS, or a cloud websocket cluster just to deliver that reliability is overkill. Pulsar keeps the entire inbox in **one WAL-mode SQLite file** per machine.
+
+<Figure
+  src="/blog/pulsar-agent-message-bus/sqlite-inbox.svg"
+  alt="Diagram showing local harnesses connecting over MCP and local sockets into one WAL-mode SQLite database with messages, receipts, rooms and task lanes, and outbox tables, synced peer-to-peer over Tailscale HTTPS."
+  caption="Everything lives in one local SQLite file: messages, receipts, pinned room specs, atomic task claims, and the sleep/reboot outbox."
+  width="wide"
+/>
+
+Keeping the inbox in local SQLite gives agents properties that bolted-on chat bridges miss:
+
+- **One atomic claim boundary:** When five workers race to pick up work from a task lane, SQLite's write lock guarantees two agents never claim the same task.
+- **Full crash, sleep, and reboot durability:** Closing your laptop lid or rebooting mid-build never loses pending messages or task state. Everything stays committed on disk, and queued remote messages retry once peers wake back up.
+- **Event-driven turns at zero token cost:** Instead of burning tool calls sleeping in a bash loop to check if a peer finished, an agent calls `wait` and blocks inside its MCP call until SQLite records a reply or completion event.
+
+<Figure
+  src="/blog/pulsar-agent-message-bus/agent-messaging-flow.svg"
+  alt="Four-stage sequence showing Agent A sending a message and sleeping on wait at zero tokens, SQLite storing the message and outbox entry across crashes or reboots, Agent B waking or inspecting diffs and replying, and Agent A resuming immediately."
+  caption="Sending a message writes one SQLite row, wakes or steers the target harness, and resumes the caller only when the reply lands."
+  width="wide"
+/>
+
 ## Why a Tailscale mesh beats a hosted relay
 
-Most setups span more than one computer: a laptop on your desk, a beefier workstation for Docker or local models, and maybe an extra Linux box for CI. An agent bus limited to `localhost` stops working the moment an agent moves off your laptop.
+Local SQLite covers one machine, yet most workflows span more than one box: a laptop on the couch, a heavy workstation under the desk for Docker and local tests, and a Linux machine or VM for long jobs. Lots of agent dashboards try to bridge those machines through a hosted cloud relay.
 
-Running `pulsar mesh on` links every machine on the same Tailscale account over direct HTTPS using MagicDNS certificates. Prompts never route through a central third-party server, and API credentials stay on the box that runs each agent:
+Hosted relays suck for four concrete reasons:
 
-- **Address any box cleanly.** Filter selectors with `machine=studio` or `project=demo`, and Pulsar automatically prefixes colliding names across machines.
-- **Outbox queues across laptop sleep.** Close your laptop lid mid-task and remote agents keep replies queued in the daemon's outbox with retries for up to 24 hours once the machine wakes up.
-- **Per-session team sharing.** Sessions start private. Click **Share session** when you want teammates on your tailnet to follow a thread or answer passkey-signed approvals under their own Tailscale identity.
+- **Your prompts and secrets leave your network.** Every diff, env hint, and private codebase prompt gets pushed through a third-party server, often decoded in plaintext so the SaaS UI can render notifications and transcripts.
+- **You add an external outage between your own computers.** If your laptop wants to ask your workstation to run tests, routing that message through someone else's cloud relay means an external outage, rate limit, or expired token can break local work.
+- **Cloud round-trips tax big payloads.** Streaming megabyte transcripts, git patches, and live command approvals over a remote relay adds latency to every inspection call when your boxes could talk directly over WireGuard.
+- **Credential sprawl.** Cloud relays frequently want long-lived provider keys or daemon tokens stored upstream to wake remote agents, widening the blast radius if that relay is compromised.
+
+Running `pulsar mesh on` links your machines over **direct Tailscale HTTPS** with MagicDNS certificates. Prompts travel straight from box to box without a central relay, API credentials never leave the machine running each agent, and optional **Share session** controls let teammates inspect a live thread or sign approvals under their own Tailscale identity and passkeys.
 
 <Figure
   src="/blog/pulsar-agent-message-bus/desktop-home-dark.webp"
   alt="Pulsar desktop home pool showing telemetry cards for online agents, active turns, catch-up summaries, pending approvals, and connected machines."
-  caption="Unified Agent Pool across machines: online agents, active turns, catch-up summaries, and pending approvals."
+  caption="One unified pool across your laptop, workstation, and phone over direct Tailscale HTTPS."
   width="wide"
 />
 
-## Pocket approvals when you do step away
+## Benchmark: 5 DeepSeek agents with Pulsar vs without Pulsar
 
-When an agent hits a permission check or asks a question, **Needs You** pulls it to the top on desktop and mobile. Run `pulsar qr`, scan it with your phone on the same tailnet, and approve shell commands with Face ID (`Prove Human`) while away from your keyboard.
+Those primitives look clean on paper, so I tested what actually changes when five cheap models build multi-module code together: **five `deepseek-v4.1-flash` agents** (`omp` harness) head-to-head across three TypeScript benchmarks: a double-entry accounting ledger (`mini-ledger`), an async DAG workflow scheduler (`task-dag`), and a vector-clock CRDT store (`kv-sync`).
 
-<Gallery cols={2} compact caption="iPhone Needs You overview and a live session card with Face ID passkey approval.">
+- **`no-pulsar-5` (uncoordinated baseline):** Four DeepSeek agents raced in parallel worktrees directly from the spec (one on shared types, three on separate modules) with no message bus, followed by a fifth `integrator` agent reconciling merged branches blindly from disk.
+- **`pulsar-5` (Pulsar swarm):** A DeepSeek `coordinator` registered on Pulsar, locked the shared types module first, pinned the exported API contract in a Swarm Room, and created a SQLite task lane. Three workers claimed tasks atomically against that pinned contract, branches merged onto `main`, and a fifth `integrator` wired the public barrel exports.
+
+| Task | Mode | Wall Time | Tests Passed | Git Merge Conflicts | Output Tokens | API Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mini-ledger` | `no-pulsar-5` | 364.3s | 11 / 11 (`tsc` OK) | 2 | 61,082 | $0.0602 |
+| `mini-ledger` | `pulsar-5` | 396.0s | 11 / 11 (`tsc` OK) | **0** | **28,649** | **$0.0450** |
+| `task-dag` | `no-pulsar-5` | 336.4s | 8 / 8 (`tsc` OK) | 3 | 64,558 | $0.0642 |
+| `task-dag` | `pulsar-5` | 442.4s | 8 / 8 (`tsc` OK) | **0** | **54,054** | **$0.0580** |
+| `kv-sync` | `no-pulsar-5` | 450.1s | 6 / 6 (`tsc` OK) | 3 | 62,652 | $0.0580 |
+| `kv-sync` | `pulsar-5` | 577.0s | 6 / 6 (`tsc` OK) | **0** | **32,300** | **$0.0495** |
+
+Across all three tasks, total **output tokens dropped 38.9%** (`188,292` down to `115,003`), **total API cost dropped 16.4%** (`$0.1824` down to `$0.1525`), and **git merge conflicts dropped from 8 to 0**.
+
+<BarChart
+  title="Output tokens burned across 5 DeepSeek agents per task (lower is less thrash)"
+  unit="tok"
+  items={[
+    { label: 'mini-ledger: Without Pulsar (2 merge conflicts)', value: 61082 },
+    { label: 'mini-ledger: With Pulsar (0 conflicts)', value: 28649, highlight: true },
+    { label: 'task-dag: Without Pulsar (3 merge conflicts)', value: 64558 },
+    { label: 'task-dag: With Pulsar (0 conflicts)', value: 54054, highlight: true },
+    { label: 'kv-sync: Without Pulsar (3 merge conflicts)', value: 62652 },
+    { label: 'kv-sync: With Pulsar (0 conflicts)', value: 32300, highlight: true },
+  ]}
+/>
+
+### How the five agents actually behaved
+
+Looking inside the tool traces explains where those savings came from:
+
+- **Blind guessing caused conflicts and 240s timeouts without Pulsar.** On `no-pulsar-5`, workers had to invent or stub shared types in isolation so their own branches would compile. Two workers hit the 240-second timeout cap on both `mini-ledger` and `kv-sync` while burning 17K–20K output tokens apiece, and every task hit 2 or 3 merge conflicts across shared type and module files. On `kv-sync`, the uncoordinated fifth `integrator` agent spent **208.3 seconds and 15,761 output tokens** reading four conflicting branches and rewriting broken glue code.
+- **Locking contracts eliminated every merge conflict.** Under `pulsar-5`, pinning the contract upfront meant all three workers on `task-dag` claimed separate tasks (`graph`, `metrics`, `scheduler`) atomically, read the pinned signatures from the room, and merged cleanly with zero conflicts. On `kv-sync`, the Pulsar `integrator` finished in **96.3 seconds and 3,339 output tokens**, less than a quarter of the output tokens its blind counterpart burned.
+- **SQLite task claims prevented duplicate work even when the coordinator over-reached.** On `mini-ledger`, DeepSeek's `coordinator` eagerly spun up internal sub-tasks and finished the three implementation modules itself before closing out the lane. When the three external workers woke up and called `claim`, the SQLite lane reported zero pending tasks, so they posted a short FYI in the room and exited cleanly in `17s–68s` instead of trampling already-written files.
+- **Agents inspected and waited on peers autonomously.** On `kv-sync`, when one worker found the remaining implementation slots already taken, it listed live agents, inspected sibling progress without interrupting anyone, sent a direct peer message to `worker-1`, slept on `wait` until `worker-1` went idle, and got a `"done"` reply receipt cleanly.
+- **The honest trade-off is startup serialization.** Serializing the Wave 0 contract lock before parallel workers branch added roughly 88 seconds on average wall time (`471.8s` vs `383.6s`). In exchange, zero branches conflicted at merge time and total spend dropped across every benchmark.
+
+## Pocket approvals and quick setup
+
+When an agent hits a risky shell prompt or finishes a swarm wave while you step away from your desk, **Needs You** pulls it straight to the top on desktop and mobile so you can inspect the diff and sign with Face ID.
+
+<Gallery cols={2} compact caption="iPhone Needs You queue and a live session card with Face ID passkey approval.">
   ![Mobile Needs You and active sessions rail](/blog/pulsar-agent-message-bus/phone-home-dark.webp)
   ![iPhone session approval card with Face ID button and peer message banner](/blog/pulsar-agent-message-bus/phone-session-dark.webp)
 </Gallery>
@@ -100,10 +169,10 @@ When an agent hits a permission check or asks a question, **Needs You** pulls it
   <CodeTab label="Quick Setup" active>
 
 ```bash
-# Connects Claude Code, Codex, OpenCode, Antigravity, pi, and OMP
+# Connects Claude Code, Codex, OpenCode, Antigravity, pi, and omp
 npx pulsar@latest setup
 
-# Check online agents across projects
+# Check online agents across projects and machines
 pulsar ls
 ```
 
@@ -138,23 +207,9 @@ pi install npm:pulsar
   </CodeTab>
 </CodeGroup>
 
-## Wiring up a multi-machine workflow
-
 <Steps>
-1. **Run `npx pulsar@latest setup`** on your primary dev machine and restart open agent sessions so they load the Pulsar MCP server and hooks.
-2. **Enable the mesh** with `pulsar mesh on` on secondary boxes, then run `pulsar qr` to pair your phone.
-3. **Tag long-running agents** using `set_identity` (or let Pulsar auto-tag active PR branches).
-4. **Let agents coordinate turns** via `send`, `respond`, and `wait`, or trigger `/pulsar-handoff` when a provider runs out of quota.
+1. **Run `npx pulsar@latest setup`** on your primary dev machine and restart open sessions so they load the SQLite bus and hooks.
+2. **Enable the mesh** with `pulsar mesh on` on secondary machines, then scan `pulsar qr` from your phone.
+3. **Name active agents and pin contracts** in Swarm Rooms before parallel workers branch so merges stay conflict-free.
+4. **Let agents coordinate turns** via `send`, `respond`, `wait`, and `inspect_agent` across harnesses, reboots, and machines.
 </Steps>
-
-<Details summary="Per-harness steering, wake, and interrupt support">
-
-| Harness | Mid-turn steering & idle wake | Interrupt (`Stop`) |
-| --- | --- | --- |
-| **Claude Code** | Session inbox injects urgent messages between tool calls and wakes idle sessions | Sends Escape in tmux or aborts via hook at tool boundaries |
-| **Codex** | `turn/steer` on the active app-server thread, or queues the next turn | Calls `turn/interrupt` on the Codex app server |
-| **OpenCode** | Steers and starts prompts directly against the local OpenCode service | `session.interrupt` via the local OpenCode service |
-| **pi & OMP** | Bundled extension steers live turns and submits follow-up prompts | Aborts active turn via extension API |
-| **Antigravity** | Hooks deliver urgent input at model boundaries; relays or tmux wake idle CLIs | Hook stops before the next tool call, or sends Escape in tmux |
-
-</Details>

@@ -72,7 +72,7 @@ On egress, the outbound proxy swaps a dummy value back to the real credential on
 
 ## Behavioral profiles: auto mode for network traffic
 
-Hand-maintaining strict L7 rules for every repo and CLI subcommand does not scale. When rules break every third build, engineers either broaden the allowlist to `*` or stop using the sandbox altogether.
+Once traffic passes through L4, L7, and credential-swapping rules, maintaining static allowlists for every repo and CLI subcommand breaks down fast. When strict rules block every third build, engineers broaden the allowlist to `*` or turn the sandbox off.
 
 Instead of static rules alone, build profiles of each agent's normal network behavior over time: which hosts it contacts for a workspace, which HTTP methods and URL paths it uses, and what typical payload sizes look like.
 
@@ -106,29 +106,6 @@ Whenever macOS sandboxing limits come up, someone always proposes skipping macOS
 - Anyone building iOS, iPadOS, watchOS, or Mac software eventually needs their agent to run `xcodebuild`, talk to Simulator, or touch Apple SDKs, bringing every macOS sandboxing headache straight back.
 - More broadly, most software developers write code on Macs. I enjoy Linux too, yet pretending developer workstations do not run macOS does not fix real developer workflows. We need containment that works across macOS, Linux, and Windows.
 
-## Case study: nono.sh
-
-[nono.sh](https://nono.sh/) is the best open-source agent sandbox I have seen so far, and its [network filtering architecture](https://nono.sh/network-filtering) checks almost all of the boxes. Built as a single unprivileged Rust binary, it applies **Seatbelt** on macOS and **Landlock** on Linux with fail-closed defaults so sensitive directories like SSH and cloud credentials stay blocked from the start.
-
-Inside `nono-proxy`, it binds a local proxy port with a per-session token, locks the child sandbox to that localhost port, enforces domain allowlists and built-in profiles, hard-blocks cloud metadata IPs and DNS rebinding, and does **L7 endpoint filtering** (per-service HTTP method and wildcard path rules, like allowing `GET` on repository issues or scoped `POST` comments) alongside **credential injection** that keeps real API keys out of the child environment.
-
-Two big gaps keep it from full encapsulation:
-
-- **No traffic steering on macOS, and punted on Linux too.** Blocking direct sockets so processes can only reach a localhost proxy port without transparently steering packets creates a real ergonomics wall. Most software ignores proxy environment variables and expects to connect directly to remote hosts, so binaries fail noisily instead of flowing smoothly through the egress proxy.
-- **No payload inspection or content policies.** It lacks inbound prompt-injection scanning, outbound DLP inspection, and policy rules that trigger human approval based on what is inside the request or response body.
-
-Even with those gaps, it is close and trending in the right direction.
-
-## Off-host MITM, Cilium, and the memory-safe proxy gap
-
-If you want complete network capture without trusting the agent's local runtime, the cleanest path is **off-host enforcement and MITM**, outside the container or machine boundary. Think **Cilium** enforcing policy outside a pod in a Kubernetes cluster.
-
-Even Cilium hits a wall on agent workflows. Cilium's eBPF datapath is L4-only, so it cannot express rules like "let this agent, or anything in its process tree, read freely from `github.com`, while pausing for human approval if it sends a `PUT`, `PATCH`, or `DELETE`." Cilium's L7 path delegates HTTP parsing to **Envoy**.
-
-That exposes an uncomfortable gap in the proxy market: while Go has Caddy and Rust is getting libraries like Pingora and Rama, the production workhorses powering ingress and service meshes (Envoy, Nginx, HAProxy) are still memory-unsafe C and C++ codebases sitting right on an untrusted parsing boundary. Agents are going to spend the next few years poking holes in memory-unsafe parsers until memory-safe multi-protocol proxies replace them.
-
-What agent security needs is a dedicated, memory-safe **L7 egress proxy** designed to sit around agents. Properly supporting ~40 protocols (DNS, ICMP, FTP, Postgres, MySQL, HTTP/1.1, HTTP/2, HTTP/3, WebSockets, gRPC, Redis, SSH, SMTP, and the rest of a standard developer stack) is a large amount of code, though none of it is conceptually tricky. Once that proxy exists, the entire problem becomes steering.
-
 ## The hardest problem: steering traffic
 
 Setting `HTTP_PROXY` and `HTTPS_PROXY` environment variables, which most wrappers rely on, is only a hint. Any compiled binary, static runtime, custom DNS client, or hijacked shell command that ignores those variables bypasses the proxy. You need the agent and its entire process tree forced into the outbound proxy with zero opt-out.
@@ -141,7 +118,7 @@ Windows lands in a similar spot locally. You can strip direct internet capabilit
 
 ## Why process-tree tracing breaks on macOS
 
-Many sandboxes also assume they can trace "the agent and everything it launches" by following parent-child PID trees across `fork` and `exec`. That is brittle on Linux and broken on macOS, where a process has dozens of native ways to spawn children or trigger work outside its own PID tree:
+Enforcing steering across an agent and every tool it spawns also assumes you can track parent-child PID trees over `fork` and `exec`. That is brittle on Linux and broken on macOS, where a process has dozens of native ways to spawn children or trigger work outside its own PID tree:
 
 - **`launchd` (`launchctl`, LaunchAgents, `SMAppService`):** Registering or kicking a job launches it under `launchd` (PID 1), detached from the agent's tree.
 - **LaunchServices (`open`, `NSWorkspace`):** Opening an application or URL hands launch execution to LaunchServices under `launchd`, outside the caller's process hierarchy.
@@ -151,6 +128,29 @@ Many sandboxes also assume they can trace "the agent and everything it launches"
 - **Daemonization (`setsid` and double-fork), `cron`/`at`, and local IPC servers:** Writing to a domain socket for Docker Desktop, an editor daemon, or a local build server moves execution out of the traced PID tree immediately.
 
 Windows **Job Objects** handle direct `CreateProcess` descendants much better than POSIX PID tracking when you forbid `BREAKAWAY_OK` flags. Even there, COM and DCOM activation, WinRT app brokers, Windows Services, and Task Scheduler still let a process trigger out-of-tree execution with the broker's own network access.
+
+## Case study: nono.sh
+
+Against those OS constraints, [nono.sh](https://nono.sh/) is the best open-source agent sandbox I have seen so far, and its [network filtering architecture](https://nono.sh/network-filtering) checks almost all of the boxes. Built as a single unprivileged Rust binary, it applies **Seatbelt** on macOS and **Landlock** on Linux with fail-closed defaults so sensitive directories like SSH and cloud credentials stay blocked from the start.
+
+Inside `nono-proxy`, it binds a local proxy port with a per-session token, locks the child sandbox to that localhost port, enforces domain allowlists and built-in profiles, hard-blocks cloud metadata IPs and DNS rebinding, and does **L7 endpoint filtering** (per-service HTTP method and wildcard path rules, like allowing `GET` on repository issues or scoped `POST` comments) alongside **credential injection** that keeps real API keys out of the child environment.
+
+Two big gaps keep it from full encapsulation:
+
+- **No traffic steering on macOS, and punted on Linux too.** Blocking direct sockets so processes can only reach a localhost proxy port without transparently steering packets creates a real ergonomics wall. Most software ignores proxy environment variables and expects to connect directly to remote hosts, so binaries fail noisily instead of flowing smoothly through the egress proxy.
+- **No payload inspection or content policies.** It lacks inbound prompt-injection scanning, outbound DLP inspection, and policy rules that trigger human approval based on what is inside the request or response body.
+
+Even with those gaps, it is close and trending in the right direction.
+
+## Off-host MITM, Cilium, and the memory-safe proxy gap
+
+When local OS primitives block clean host-side steering and deep inspection, the practical fallback is **off-host enforcement and MITM**, outside the container or machine boundary. Think **Cilium** enforcing policy outside a pod in a Kubernetes cluster.
+
+Even Cilium hits a wall on agent workflows. Cilium's eBPF datapath is L4-only, so it cannot express rules like "let this agent, or anything in its process tree, read freely from `github.com`, while pausing for human approval if it sends a `PUT`, `PATCH`, or `DELETE`." Cilium's L7 path delegates HTTP parsing to **Envoy**.
+
+That exposes a major gap in the proxy market: there is not a single dominant, memory-safe multi-protocol egress proxy built for this layer. Envoy, Nginx, and HAProxy (the workhorses people actually deploy for deep L7 proxying) are memory-unsafe C and C++ codebases sitting right on an untrusted parsing boundary. Agents are going to spend the next few years poking holes in memory-unsafe parsers until memory-safe multi-protocol proxies replace them.
+
+What agent security needs is a dedicated, memory-safe **L7 egress proxy** designed to sit around agents. Properly supporting ~40 protocols (DNS, ICMP, FTP, Postgres, MySQL, HTTP/1.1, HTTP/2, HTTP/3, WebSockets, gRPC, Redis, SSH, SMTP, and the rest of a standard developer stack) is a large amount of code, though none of it is conceptually tricky. Once that proxy exists, the remaining work moves back to the operating system.
 
 ## Better OS primitives on the horizon
 

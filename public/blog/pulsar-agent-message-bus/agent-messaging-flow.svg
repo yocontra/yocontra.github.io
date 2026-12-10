@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 390" role="img" aria-labelledby="title description">
+  <title id="title">Event-driven agent-to-agent messaging lifecycle</title>
+  <desc id="description">Agent A sends a message or claims a task written to local SQLite, sleeps on wait at zero tokens, Agent B receives the message or mid-turn steer, inspects context if needed, and replies, waking Agent A immediately.</desc>
+  <defs>
+    <linearGradient id="background" x2="0" y2="1">
+      <stop stop-color="#161e2d"/>
+      <stop offset="1" stop-color="#0c1422"/>
+    </linearGradient>
+    <marker id="mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#72ead1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#ffcd80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #f1f5fa; }
+      .title { font-size: 25px; font-weight: 750; }
+      .subtitle { font-size: 13.5px; fill: #9fb0c7; }
+      .heading { font-size: 15.5px; font-weight: 700; }
+      .body { font-size: 12.5px; fill: #bbc8d9; }
+      .label { font-size: 13px; font-weight: 650; }
+      .line { fill: none; stroke-width: 2; }
+      .mint { fill: #72ead1; }
+      .amber { fill: #ffcd80; }
+      .violet { fill: #c4b5fd; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="798" height="388" rx="22" fill="url(#background)" stroke="#354359"/>
+  <text x="28" y="42" class="title">How two agents talk without burning polling tokens</text>
+  <text x="28" y="65" class="subtitle">One SQLite write triggers delivery, receipt tracking, and instant wakeup with zero sleep loops.</text>
+
+  <!-- Step 1 -->
+  <rect x="24" y="96" width="166" height="262" rx="15" fill="#172437" stroke="#414f67"/>
+  <text x="40" y="126" class="heading mint">1. Agent A sends</text>
+  <rect x="38" y="144" width="138" height="58" rx="9" fill="#0f1b2b" stroke="#3d526b"/>
+  <text x="48" y="167" class="label">send / @mention</text>
+  <text x="48" y="187" class="body">Question or handoff</text>
+  <rect x="38" y="214" width="138" height="62" rx="9" fill="#0f2523" stroke="#3b716d"/>
+  <text x="48" y="238" class="label mint">Calls wait()</text>
+  <text x="48" y="258" class="body">Sleeps at 0 tokens</text>
+  <text x="40" y="308" class="body">No polling bash</text>
+  <text x="40" y="326" class="body">or timer loops</text>
+
+  <path d="M190 226H212" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+
+  <!-- Step 2 -->
+  <rect x="218" y="96" width="166" height="262" rx="15" fill="#14292d" stroke="#386663"/>
+  <text x="234" y="126" class="heading amber">2. SQLite stores</text>
+  <rect x="232" y="144" width="138" height="62" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <text x="242" y="167" class="label">Atomic insert</text>
+  <text x="242" y="187" class="body">Row + receipt state</text>
+  <rect x="232" y="218" width="138" height="64" rx="9" fill="#2b2319" stroke="#8a663d" stroke-dasharray="4 4"/>
+  <text x="242" y="241" class="label amber">Offline? Outbox</text>
+  <text x="242" y="261" class="body">Retries up to 24h</text>
+  <text x="234" y="308" class="body">Survives crashes</text>
+  <text x="234" y="326" class="body">and full reboots</text>
+
+  <path d="M384 226H406" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+
+  <!-- Step 3 -->
+  <rect x="412" y="96" width="166" height="262" rx="15" fill="#172437" stroke="#414f67"/>
+  <text x="428" y="126" class="heading violet">3. Agent B acts</text>
+  <rect x="426" y="144" width="138" height="62" rx="9" fill="#211e35" stroke="#635688"/>
+  <text x="436" y="167" class="label violet">Steer or wake</text>
+  <text x="436" y="187" class="body">Pokes B mid-turn</text>
+  <rect x="426" y="218" width="138" height="64" rx="9" fill="#0f1b2b" stroke="#3d526b"/>
+  <text x="436" y="241" class="label">Reads inbox</text>
+  <text x="436" y="261" class="body">Or inspect_agent</text>
+  <text x="428" y="308" class="body">Calls respond()</text>
+  <text x="428" y="326" class="body">Updates receipt</text>
+
+  <path d="M578 226H600" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+
+  <!-- Step 4 -->
+  <rect x="606" y="96" width="170" height="262" rx="15" fill="#0f2523" stroke="#3b716d"/>
+  <text x="622" y="126" class="heading mint">4. A wakes up</text>
+  <rect x="620" y="144" width="142" height="62" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <text x="630" y="167" class="label mint">Receipt: Replied</text>
+  <text x="630" y="187" class="body">Instant resume</text>
+  <rect x="620" y="218" width="142" height="64" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <text x="630" y="241" class="label">Continues work</text>
+  <text x="630" y="261" class="body">No re-explaining</text>
+  <text x="622" y="308" class="body">Shared branch and</text>
+  <text x="622" y="326" class="body">contract stay intact</text>
+</svg>

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-labelledby="title description">
+  <title id="title">Pulsar SQLite inbox and Tailscale mesh architecture</title>
+  <desc id="description">Local coding harnesses connect via MCP and Unix socket to one WAL-mode SQLite database containing messages, receipts, rooms and lanes, and outbox tables. Linked machines communicate directly over Tailscale HTTPS without a hosted cloud relay.</desc>
+  <defs>
+    <linearGradient id="background" x2="0" y2="1">
+      <stop stop-color="#161e2d"/>
+      <stop offset="1" stop-color="#0c1422"/>
+    </linearGradient>
+    <marker id="mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#72ead1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#c4b5fd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #f1f5fa; }
+      .title { font-size: 25px; font-weight: 750; }
+      .subtitle { font-size: 13.5px; fill: #9fb0c7; }
+      .heading { font-size: 16.5px; font-weight: 700; }
+      .body { font-size: 12.8px; fill: #bbc8d9; }
+      .label { font-size: 13.5px; font-weight: 650; }
+      .line { fill: none; stroke-width: 2; }
+      .mint { fill: #72ead1; }
+      .violet { fill: #c4b5fd; }
+      .amber { fill: #ffcd80; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="798" height="418" rx="22" fill="url(#background)" stroke="#354359"/>
+  <text x="28" y="42" class="title">The whole inbox is just SQLite</text>
+  <text x="28" y="65" class="subtitle">No Redis, no Kafka, no hosted broker: one local WAL database per machine, linked directly over Tailscale.</text>
+
+  <!-- Left: Local harnesses -->
+  <rect x="24" y="92" width="198" height="296" rx="15" fill="#172437" stroke="#414f67"/>
+  <text x="40" y="120" class="heading">Local Harnesses</text>
+  <text x="40" y="140" class="body">MCP + hooks + local socket</text>
+
+  <rect x="38" y="156" width="170" height="40" rx="9" fill="#0f1b2b" stroke="#3d526b"/>
+  <text x="52" y="181" class="label">Claude Code</text>
+
+  <rect x="38" y="204" width="170" height="40" rx="9" fill="#0f1b2b" stroke="#3d526b"/>
+  <text x="52" y="229" class="label">Codex &amp; OpenCode</text>
+
+  <rect x="38" y="252" width="170" height="40" rx="9" fill="#0f1b2b" stroke="#3d526b"/>
+  <text x="52" y="277" class="label">omp, pi &amp; Antigravity</text>
+
+  <rect x="38" y="302" width="170" height="68" rx="9" fill="#211e35" stroke="#635688" stroke-dasharray="4 4"/>
+  <text x="52" y="325" class="label violet">Claude-only works too</text>
+  <text x="52" y="344" class="body">Shared receipts, worktrees,</text>
+  <text x="52" y="360" class="body">&amp; transcripts across tabs</text>
+
+  <!-- Arrow Left <-> Center -->
+  <path d="M226 240H256" class="line" stroke="#72ead1" marker-start="url(#mint)" marker-end="url(#mint)"/>
+
+  <!-- Center: SQLite DB -->
+  <rect x="262" y="92" width="276" height="296" rx="15" fill="#14292d" stroke="#386663"/>
+  <text x="280" y="120" class="heading mint">Local WAL SQLite Inbox</text>
+  <text x="280" y="140" class="body">Single local file; crash, sleep, &amp; reboot safe</text>
+
+  <rect x="278" y="154" width="244" height="48" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <text x="292" y="175" class="label mint">messages</text>
+  <text x="292" y="193" class="body">Payloads, thread IDs, reply links</text>
+
+  <rect x="278" y="210" width="244" height="48" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <text x="292" y="231" class="label mint">receipts</text>
+  <text x="292" y="249" class="body">Held, read, working, replied state</text>
+
+  <rect x="278" y="266" width="244" height="48" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <text x="292" y="287" class="label mint">rooms &amp; task lanes</text>
+  <text x="292" y="305" class="body">Pinned contracts &amp; atomic claims</text>
+
+  <rect x="278" y="322" width="244" height="48" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <text x="292" y="343" class="label amber">outbox</text>
+  <text x="292" y="361" class="body">Queues 24h across laptop sleep</text>
+
+  <!-- Arrows Center <-> Right -->
+  <path d="M542 178H576" class="line" stroke="#c4b5fd" marker-start="url(#violet)" marker-end="url(#violet)"/>
+  <path d="M542 308H576" class="line" stroke="#72ead1" marker-start="url(#mint)" marker-end="url(#mint)"/>
+
+  <!-- Right: Direct Tailscale mesh -->
+  <rect x="582" y="92" width="194" height="142" rx="15" fill="#211e35" stroke="#635688"/>
+  <text x="598" y="120" class="heading violet">Tailscale Mesh</text>
+  <text x="598" y="142" class="body">Direct HTTPS (WireGuard)</text>
+  <text x="598" y="162" class="body">No third-party relay server</text>
+  <text x="598" y="184" class="body">Workstation &amp; Linux peers</text>
+  <text x="598" y="204" class="body">API keys never leave host</text>
+
+  <rect x="582" y="250" width="194" height="138" rx="15" fill="#0f2523" stroke="#3b716d"/>
+  <text x="598" y="278" class="heading mint">iPhone &amp; Desktop UI</text>
+  <text x="598" y="300" class="body">Needs You queue on top</text>
+  <text x="598" y="320" class="body">Face ID passkey approvals</text>
+  <text x="598" y="340" class="body">Per-session team sharing</text>
+  <text x="598" y="360" class="body">under Tailscale identity</text>
+</svg>

@@ -20,7 +20,7 @@ import Steps from '~/components/blog/Steps.astro'
 
 Building cheat-proof multiplayer games usually leaves you stuck choosing between client trust (where players open DevTools and teleport across the map) or always-on VM bills for an idle physics server.
 
-I wanted to see if full server-authoritative **Colyseus** rooms plus headless **PlayCanvas + Ammo/Bullet Wasm physics** could run entirely inside **Cloudflare Workers + Durable Objects free tier** ([X thread](https://x.com/contrahacks/status/2123623162852360627)). It works: the open-source adapter lives at [`yocontra/colyseus-cloudflare`](https://github.com/yocontra/colyseus-cloudflare) and powers [**Out West Frontier**](/experiments/out-west/frontier/) live on this site.
+I wanted to see if full server-authoritative **Colyseus** rooms plus headless **PlayCanvas + Ammo/Bullet Wasm physics** could run entirely inside **Cloudflare Workers + Durable Objects free tier**. It works: the open-source adapter lives at [`yocontra/colyseus-cloudflare`](https://github.com/yocontra/colyseus-cloudflare) and powers [**Out West Frontier**](/experiments/out-west/frontier/) live on this site.
 
 <Callout kind="tldr" title="Play the live demo">
 **[Try Out West →](/experiments/out-west/)** or **[jump straight into Frontier multiplayer →](/experiments/out-west/frontier/)**. Movement, collisions, and shots run inside a headless Bullet physics world owned by one Cloudflare Durable Object per town.
@@ -48,7 +48,7 @@ Both server and client load the exact same `ammo.wasm` binary (`colyseus-cloudfl
 
 ## Why stock Colyseus timers freeze in Workers
 
-Early rooms stalled under quiet intervals because Cloudflare Workers freezes `Date.now()` across timer callbacks until new I/O happens. As soon as players stopped sending inputs briefly, Colyseus's stock `Clock` stopped advancing.
+Running that 20 Hz simulation loop inside a Durable Object hits a runtime quirk immediately: early rooms stalled under quiet intervals because Cloudflare Workers freezes `Date.now()` across timer callbacks until new I/O arrives. As soon as players stopped sending inputs briefly, Colyseus's stock `Clock` stopped advancing.
 
 Colyseus's built-in `maxMessagesPerSecond` check hits a related snag against that frozen clock: a brief tab stall replays queued packets into one logical "second" and kicks healthy clients. Replacing the room timer with `FixedRoomClock` keeps simulation time monotonic, while `CloudflareClient` handles per-socket burst pacing directly (`20` sustained frames/s, `60`-frame burst budget).
 
@@ -149,7 +149,7 @@ export class ExampleRoom extends DurableObject<ExampleEnv> {
 
 ## Staying inside Workers Free Tier limits
 
-Two safeguards keep hobby traffic comfortably under Cloudflare's free daily allowances:
+Zero idle compute keeps quiet rooms free; two runtime safeguards keep active hobby traffic inside Cloudflare's free daily allowances:
 
 - **2:1 input packet batching (`colyseus-cloudflare/client`).** Cloudflare meters incoming WebSocket messages at a **20:1** request discount. The client transport packs two reliable SDK input frames per socket message (flushing a lone packet after 100 ms while sending control packets immediately), cutting billable WebSocket requests in half.
 - **Shared SQLite daily budget.** Out West checks `AdmissionLeases` against 80% of the daily 10,400 GB-s allowance: **66,560 lobby-seconds**, **16,640 duel-seconds**, **1.2M inbound WebSocket frames** (60,000 billed requests), and **4 concurrent 32-player Frontier lobbies**.

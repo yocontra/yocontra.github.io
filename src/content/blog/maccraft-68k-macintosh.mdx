@@ -54,9 +54,40 @@ Newer coding models helped, yet the real multiplier was giving the agent the sam
 
 Instead of guessing why a sprite vanished from reading C code, an agent could run `walk 1 0 30`, take a screenshot, and verify that two idle frames four seconds apart stayed byte-identical.
 
+## The 8-second emulator hot-reload loop
+
+Tight verification alone is not enough when each iteration pays a full emulator boot. Waiting 60 seconds for System 7 to cold-boot after every C edit makes agent iteration painful, and launching a binary straight off SheepShaver's `Unix:` extfs host mount crashed the emulator consistently.
+
+<Compare leftTitle="Cold guest reboot (~60s)" rightTitle="Two-slot hot reload (~8s)" caption="Rebuilding and relaunching inside System 7 without corrupting the active executable">
+  <div slot="left">
+
+```sh
+1. Cross-compile with Retro68
+2. Build fresh .dsk image
+3. Kill and cold-boot SheepShaver
+4. Wait ~60s for System 7 boot
+5. Launch MacCraft manually
+```
+
+  </div>
+  <div slot="right">
+
+```sh
+1. Cross-compile with Retro68
+2. Stage binary into alternating slot A/B
+3. Write `launch A` command file
+4. Running app copies data + resource
+   forks to local disk, spawns new build, exits
+```
+
+  </div>
+</Compare>
+
+Alternating slots `A` and `B` avoids overwriting the running binary mid-copy while staging both forks onto local emulated storage. Adding a `MacCraft play` skip flag puts the new build straight into the village roughly eight seconds after compilation finishes.
+
 ## Zero-resampling 16×16 texture shearing
 
-Every block face starts as a hand-authored 16×16 texture indexed into a 64-entry palette (16 hues across 4 shade steps). At launch, the sprite baker pre-renders all 14 block types × 3 visible faces × 4 shade levels into flat pixel buffers with byte coverage masks.
+With an eight-second edit-to-screen loop in place, iterating on the 68k software renderer became straightforward. Every block face starts as a hand-authored 16×16 texture indexed into a 64-entry palette (16 hues across 4 shade steps). At launch, the sprite baker pre-renders all 14 block types × 3 visible faces × 4 shade levels into flat pixel buffers with byte coverage masks.
 
 For the top face, the baking pass rotates a 16×16 square by 45 degrees and squashes it 2:1 into a 32×16 diamond using exact integer arithmetic. Every texel hits one screen pixel without bilinear resampling or integer division.
 
@@ -120,37 +151,6 @@ Hoisting the depth branch out of the inner pixel loop and walking columns across
   ![East coast sand cliffs with snow-capped mountain peak](/blog/maccraft-68k-macintosh/forest.png)
   ![Village at night illuminated by two torches casting orange light pools](/blog/maccraft-68k-macintosh/night.png)
 </Gallery>
-
-## The 8-second emulator hot-reload loop
-
-Waiting 60 seconds for System 7 to cold-boot after every C edit makes agent iteration painful, and launching a binary straight off SheepShaver's `Unix:` extfs host mount crashed the emulator consistently.
-
-<Compare leftTitle="Cold guest reboot (~60s)" rightTitle="Two-slot hot reload (~8s)" caption="Rebuilding and relaunching inside System 7 without corrupting the active executable">
-  <div slot="left">
-
-```sh
-1. Cross-compile with Retro68
-2. Build fresh .dsk image
-3. Kill and cold-boot SheepShaver
-4. Wait ~60s for System 7 boot
-5. Launch MacCraft manually
-```
-
-  </div>
-  <div slot="right">
-
-```sh
-1. Cross-compile with Retro68
-2. Stage binary into alternating slot A/B
-3. Write `launch A` command file
-4. Running app copies data + resource
-   forks to local disk, spawns new build, exits
-```
-
-  </div>
-</Compare>
-
-Alternating slots `A` and `B` avoids overwriting the running binary mid-copy while staging both forks onto local emulated storage. Adding a `MacCraft play` skip flag puts the new build straight into the village roughly eight seconds after compilation finishes.
 
 ## Play MacCraft in your browser
 

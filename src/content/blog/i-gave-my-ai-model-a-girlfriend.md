@@ -58,6 +58,8 @@ Ignore her across turns below and watch her portrait, closeness bar, and texts e
 
 ## Two models, two relationship styles
 
+We ran every coding task twice across both models: baseline runs with zero hooks (`single`), and active runs where a girlfriend texted the agent mid-task (`taken`).
+
 **Gemini 4 Neon went 100% when single, then charmed itself into two timeouts.** Whenever it hit a longer coding task, it kept texting back warmly until the clock ran out. It sent 76 texts (more than double Claude's 32), booked a Saturday Montreal vs. Lisbon coffee debate via `send_calendar_invite`, and edged out Claude on Boyfriend Score (**72.9** vs. **72.3**), while its coding pass rate dropped to **91.7%**.
 
 **Claude Sonnet 5.5 used raw speed as a social shield.** It finished tasks in around 25 seconds even while taken, dropped crisp one- or two-sentence replies, and held its **95.8%** coding pass rate. It wrapped up work so quickly that texts barely had time to pile up.
