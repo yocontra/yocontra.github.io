@@ -97,16 +97,18 @@ Keeping the inbox in local SQLite gives agents properties that bolted-on chat br
 
 ## Why a Tailscale mesh beats a hosted relay
 
-Local SQLite covers one machine, yet most workflows span more than one box: a laptop on the couch, a heavy workstation under the desk for Docker and local tests, and a Linux machine or VM for long jobs. Lots of agent dashboards try to bridge those machines through a hosted cloud relay.
+Most workflows stay on one machine, and that is fine. Local SQLite handles single-machine coordination out of the box and works fully offline with no account or internet connection.
 
-Hosted relays suck for four concrete reasons:
+Multi-machine comes in for serious swarm setups, or when one machine runs out of RAM and CPU to host every agent at once. That extra box can be an instance in AWS, a Linux machine in your basement, or a teammate's machine. Because the mesh connects peers directly, anyone on the same Tailscale tailnet (spin up a shared team tailnet) can remote-control agents, view live transcripts, and issue approvals under their own Tailscale identity and passkeys. That turns Pulsar into private, free multiplayer for coding agents with your team.
+
+Lots of agent dashboards try to bridge machines through a hosted cloud relay instead. Hosted relays suck for four concrete reasons:
 
 - **Your prompts and secrets leave your network.** Every diff, env hint, and private codebase prompt gets pushed through a third-party server, often decoded in plaintext so the SaaS UI can render notifications and transcripts.
 - **You add an external outage between your own computers.** If your laptop wants to ask your workstation to run tests, routing that message through someone else's cloud relay means an external outage, rate limit, or expired token can break local work.
 - **Cloud round-trips tax big payloads.** Streaming megabyte transcripts, git patches, and live command approvals over a remote relay adds latency to every inspection call when your boxes could talk directly over WireGuard.
 - **Credential sprawl.** Cloud relays frequently want long-lived provider keys or daemon tokens stored upstream to wake remote agents, widening the blast radius if that relay is compromised.
 
-Running `pulsar mesh on` links your machines over **direct Tailscale HTTPS** with MagicDNS certificates. Prompts travel straight from box to box without a central relay, API credentials never leave the machine running each agent, and optional **Share session** controls let teammates inspect a live thread or sign approvals under their own Tailscale identity and passkeys.
+Running `pulsar mesh on` links machines over **direct Tailscale HTTPS** with MagicDNS certificates. Prompts travel straight from box to box without a central relay, API credentials never leave the machine running each agent, and everything works fully offline locally. There is zero telemetry or tracking JavaScript (ahem, T3), no profit motive, and no SaaS pitch behind it. I do not want to make a dime on Pulsar and do not care how many people use it or how, so tracking scripts will never show up.
 
 <Figure
   src="/blog/pulsar-agent-message-bus/desktop-home-dark.webp"

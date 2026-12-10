@@ -23,6 +23,73 @@
       .mint { fill: #72ead1; }
       .violet { fill: #c4b5fd; }
       .amber { fill: #ffcd80; }
+      .anim-dot, .anim-ring { pointer-events: none; opacity: 0; }
+      @keyframes glide-26-r {
+        0%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        5% { transform: translate(0px, 0px); opacity: 1; }
+        34% { transform: translate(26px, 0px); opacity: 1; }
+        39%, 99% { transform: translate(26px, 0px); opacity: 0; }
+      }
+      @keyframes glide-26-l {
+        0%, 50%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        55% { transform: translate(0px, 0px); opacity: 1; }
+        86% { transform: translate(-26px, 0px); opacity: 1; }
+        91%, 99% { transform: translate(-26px, 0px); opacity: 0; }
+      }
+      @keyframes glide-30-r-mesh {
+        0%, 4%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        9% { transform: translate(0px, 0px); opacity: 1; }
+        40% { transform: translate(30px, 0px); opacity: 1; }
+        45%, 99% { transform: translate(30px, 0px); opacity: 0; }
+      }
+      @keyframes glide-30-l-mesh {
+        0%, 54%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        59% { transform: translate(0px, 0px); opacity: 1; }
+        90% { transform: translate(-30px, 0px); opacity: 1; }
+        95%, 99% { transform: translate(-30px, 0px); opacity: 0; }
+      }
+      @keyframes glide-30-r-ui {
+        0%, 10%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        15% { transform: translate(0px, 0px); opacity: 1; }
+        44% { transform: translate(30px, 0px); opacity: 1; }
+        49%, 99% { transform: translate(30px, 0px); opacity: 0; }
+      }
+      @keyframes glide-30-l-ui {
+        0%, 58%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        63% { transform: translate(0px, 0px); opacity: 1; }
+        90% { transform: translate(-30px, 0px); opacity: 1; }
+        95%, 99% { transform: translate(-30px, 0px); opacity: 0; }
+      }
+      @keyframes table-pulse-1 {
+        0%, 24%, 100% { opacity: 0; }
+        8%, 16% { opacity: 0.65; }
+      }
+      @keyframes table-pulse-2 {
+        0%, 22%, 49%, 100% { opacity: 0; }
+        31%, 41% { opacity: 0.65; }
+      }
+      @keyframes table-pulse-3 {
+        0%, 47%, 74%, 100% { opacity: 0; }
+        56%, 66% { opacity: 0.65; }
+      }
+      @keyframes table-pulse-4 {
+        0%, 72%, 98%, 100% { opacity: 0; }
+        81%, 90% { opacity: 0.65; }
+      }
+      .dot-harness-in { animation: glide-26-r 4.4s ease-in-out infinite; }
+      .dot-harness-out { animation: glide-26-l 4.4s ease-in-out infinite; }
+      .dot-mesh-out { animation: glide-30-r-mesh 5.6s ease-in-out infinite; }
+      .dot-mesh-in { animation: glide-30-l-mesh 5.6s ease-in-out infinite; }
+      .dot-ui-out { animation: glide-30-r-ui 6.4s ease-in-out infinite; }
+      .dot-ui-in { animation: glide-30-l-ui 6.4s ease-in-out infinite; }
+      .tbl-1 { animation: table-pulse-1 8s ease-in-out infinite; }
+      .tbl-2 { animation: table-pulse-2 8s ease-in-out infinite; }
+      .tbl-3 { animation: table-pulse-3 8s ease-in-out infinite; }
+      .tbl-4 { animation: table-pulse-4 8s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .anim-dot, .anim-ring { display: none; }
+      }
     </style>
   </defs>
 
@@ -51,6 +118,8 @@
 
   <!-- Arrow Left <-> Center -->
   <path d="M226 240H256" class="line" stroke="#72ead1" marker-start="url(#mint)" marker-end="url(#mint)"/>
+  <circle cx="228" cy="240" r="3" fill="#72ead1" class="anim-dot dot-harness-in"/>
+  <circle cx="254" cy="240" r="3" fill="#72ead1" class="anim-dot dot-harness-out"/>
 
   <!-- Center: SQLite DB -->
   <rect x="262" y="92" width="276" height="296" rx="15" fill="#14292d" stroke="#386663"/>
@@ -58,24 +127,32 @@
   <text x="280" y="140" class="body">Single local file; crash, sleep, &amp; reboot safe</text>
 
   <rect x="278" y="154" width="244" height="48" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="278" y="154" width="244" height="48" rx="9" fill="none" stroke="#72ead1" stroke-width="1.8" class="anim-ring tbl-1"/>
   <text x="292" y="175" class="label mint">messages</text>
   <text x="292" y="193" class="body">Payloads, thread IDs, reply links</text>
 
   <rect x="278" y="210" width="244" height="48" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="278" y="210" width="244" height="48" rx="9" fill="none" stroke="#72ead1" stroke-width="1.8" class="anim-ring tbl-2"/>
   <text x="292" y="231" class="label mint">receipts</text>
   <text x="292" y="249" class="body">Held, read, working, replied state</text>
 
   <rect x="278" y="266" width="244" height="48" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="278" y="266" width="244" height="48" rx="9" fill="none" stroke="#72ead1" stroke-width="1.8" class="anim-ring tbl-3"/>
   <text x="292" y="287" class="label mint">rooms &amp; task lanes</text>
   <text x="292" y="305" class="body">Pinned contracts &amp; atomic claims</text>
 
   <rect x="278" y="322" width="244" height="48" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="278" y="322" width="244" height="48" rx="9" fill="none" stroke="#ffcd80" stroke-width="1.8" class="anim-ring tbl-4"/>
   <text x="292" y="343" class="label amber">outbox</text>
   <text x="292" y="361" class="body">Queues 24h across laptop sleep</text>
 
   <!-- Arrows Center <-> Right -->
   <path d="M542 178H576" class="line" stroke="#c4b5fd" marker-start="url(#violet)" marker-end="url(#violet)"/>
+  <circle cx="544" cy="178" r="3" fill="#c4b5fd" class="anim-dot dot-mesh-out"/>
+  <circle cx="574" cy="178" r="3" fill="#c4b5fd" class="anim-dot dot-mesh-in"/>
   <path d="M542 308H576" class="line" stroke="#72ead1" marker-start="url(#mint)" marker-end="url(#mint)"/>
+  <circle cx="544" cy="308" r="3" fill="#72ead1" class="anim-dot dot-ui-out"/>
+  <circle cx="574" cy="308" r="3" fill="#72ead1" class="anim-dot dot-ui-in"/>
 
   <!-- Right: Direct Tailscale mesh -->
   <rect x="582" y="92" width="194" height="142" rx="15" fill="#211e35" stroke="#635688"/>

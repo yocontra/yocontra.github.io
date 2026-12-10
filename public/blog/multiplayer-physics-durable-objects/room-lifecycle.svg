@@ -15,6 +15,58 @@
       .amber { fill: #ffcd80; }
       .mint { fill: #72ead1; }
       .muted { fill: #b7c9df; }
+      .anim-dot, .anim-ring { pointer-events: none; opacity: 0; }
+      @keyframes stage-1-ring {
+        0%, 28%, 100% { opacity: 0; }
+        6%, 22% { opacity: 0.85; }
+      }
+      @keyframes stage-1-halo {
+        0%, 28%, 100% { opacity: 0; r: 9; }
+        6% { opacity: 0.7; r: 9; }
+        24% { opacity: 0; r: 15; }
+      }
+      @keyframes down-1-2 {
+        0%, 22%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        24% { transform: translate(0px, 0px); opacity: 1; }
+        33% { transform: translate(0px, 72px); opacity: 1; }
+        36%, 99% { transform: translate(0px, 72px); opacity: 0; }
+      }
+      @keyframes stage-2-ring {
+        0%, 30%, 66%, 100% { opacity: 0; }
+        38%, 58% { opacity: 0.85; }
+      }
+      @keyframes stage-2-halo {
+        0%, 30%, 66%, 100% { opacity: 0; r: 9; }
+        36% { opacity: 0.7; r: 9; }
+        58% { opacity: 0; r: 15; }
+      }
+      @keyframes down-2-3 {
+        0%, 60%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        62% { transform: translate(0px, 0px); opacity: 1; }
+        71% { transform: translate(0px, 72px); opacity: 1; }
+        74%, 99% { transform: translate(0px, 72px); opacity: 0; }
+      }
+      @keyframes stage-3-ring {
+        0%, 68%, 95%, 100% { opacity: 0; }
+        74%, 89% { opacity: 0.85; }
+      }
+      @keyframes stage-3-halo {
+        0%, 68%, 95%, 100% { opacity: 0; r: 9; }
+        74% { opacity: 0.7; r: 9; }
+        91% { opacity: 0; r: 15; }
+      }
+      .ring-s1 { animation: stage-1-ring 7.5s ease-in-out infinite; }
+      .halo-s1 { animation: stage-1-halo 7.5s ease-out infinite; }
+      .dot-1-2 { animation: down-1-2 7.5s ease-in-out infinite; }
+      .ring-s2 { animation: stage-2-ring 7.5s ease-in-out infinite; }
+      .halo-s2 { animation: stage-2-halo 7.5s ease-out infinite; }
+      .dot-2-3 { animation: down-2-3 7.5s ease-in-out infinite; }
+      .ring-s3 { animation: stage-3-ring 7.5s ease-in-out infinite; }
+      .halo-s3 { animation: stage-3-halo 7.5s ease-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .anim-dot, .anim-ring { display: none; }
+      }
     </style>
   </defs>
 
@@ -27,23 +79,34 @@
 
   <circle cx="46" cy="112" r="9" fill="#33291e" stroke="#ffcd80" stroke-width="2"/>
   <circle cx="46" cy="112" r="3" fill="#ffcd80"/>
+  <circle cx="46" cy="112" r="9" fill="none" stroke="#ffcd80" stroke-width="1.5" class="anim-ring halo-s1"/>
   <rect x="70" y="88" width="702" height="80" rx="12" fill="#1d2635" stroke="#4b4650"/>
+  <rect x="70" y="88" width="702" height="80" rx="12" fill="none" stroke="#ffcd80" stroke-width="2" class="anim-ring ring-s1"/>
   <text x="91" y="119" class="heading">Reserve a seat</text>
   <text x="91" y="144" class="body">Write a short-lived seat to SQLite.</text>
   <rect x="606" y="109" width="145" height="35" rx="17" fill="#342a20" stroke="#8a663d"/>
   <text x="678.5" y="132" text-anchor="middle" class="label amber">Physics idle</text>
 
+  <circle cx="46" cy="122" r="3" fill="#72ead1" class="anim-dot dot-1-2"/>
+
   <circle cx="46" cy="205" r="9" fill="#133333" stroke="#72ead1" stroke-width="2"/>
   <circle cx="46" cy="205" r="3" fill="#72ead1"/>
+  <circle cx="46" cy="205" r="9" fill="none" stroke="#72ead1" stroke-width="1.5" class="anim-ring halo-s2"/>
   <rect x="70" y="181" width="702" height="80" rx="12" fill="#172b32" stroke="#386663"/>
+  <rect x="70" y="181" width="702" height="80" rx="12" fill="none" stroke="#72ead1" stroke-width="2" class="anim-ring ring-s2"/>
   <text x="91" y="212" class="heading">First player joins</text>
   <text x="91" y="237" class="body">Consume the seat, create the world, and start fixed steps.</text>
   <rect x="606" y="202" width="145" height="35" rx="17" fill="#153635" stroke="#3b7670"/>
+  <rect x="606" y="202" width="145" height="35" rx="17" fill="none" stroke="#72ead1" stroke-width="2" class="anim-ring ring-s2"/>
   <text x="678.5" y="225" text-anchor="middle" class="label mint">Physics active</text>
+
+  <circle cx="46" cy="215" r="3" fill="#b7c9df" class="anim-dot dot-2-3"/>
 
   <circle cx="46" cy="298" r="9" fill="#233043" stroke="#b7c9df" stroke-width="2"/>
   <circle cx="46" cy="298" r="3" fill="#b7c9df"/>
+  <circle cx="46" cy="298" r="9" fill="none" stroke="#b7c9df" stroke-width="1.5" class="anim-ring halo-s3"/>
   <rect x="70" y="274" width="702" height="80" rx="12" fill="#1d2635" stroke="#414f67"/>
+  <rect x="70" y="274" width="702" height="80" rx="12" fill="none" stroke="#b7c9df" stroke-width="2" class="anim-ring ring-s3"/>
   <text x="91" y="305" class="heading">Last player leaves</text>
   <text x="91" y="330" class="body">Stop the room timer and destroy the physics world.</text>
   <rect x="606" y="295" width="145" height="35" rx="17" fill="#233043" stroke="#51637a"/>

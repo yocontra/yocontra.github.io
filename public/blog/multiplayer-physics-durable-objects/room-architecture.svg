@@ -25,6 +25,65 @@
       .amber { fill: #ffcd80; }
       .mint { fill: #72ead1; }
       .violet { fill: #c4b5fd; }
+      .anim-dot, .anim-ring { pointer-events: none; opacity: 0; }
+      @keyframes seat-upgrade {
+        0%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        3% { transform: translate(0px, 0px); opacity: 1; }
+        11% { transform: translate(0px, -74px); opacity: 1; }
+        24% { transform: translate(128px, -74px); opacity: 1; }
+        27%, 99% { transform: translate(128px, -74px); opacity: 0; }
+      }
+      @keyframes worker-ring {
+        0%, 20%, 40%, 100% { opacity: 0; }
+        26%, 34% { opacity: 0.85; }
+      }
+      @keyframes route-room {
+        0%, 34%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        37% { transform: translate(0px, 0px); opacity: 1; }
+        46% { transform: translate(66px, 0px); opacity: 1; }
+        55% { transform: translate(66px, 63px); opacity: 1; }
+        58%, 99% { transform: translate(66px, 63px); opacity: 0; }
+      }
+      @keyframes ws-inputs {
+        0%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        4% { transform: translate(0px, 0px); opacity: 1; }
+        36% { transform: translate(200px, 0px); opacity: 1; }
+        41%, 99% { transform: translate(200px, 0px); opacity: 0; }
+      }
+      @keyframes do-to-room {
+        0%, 32%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        35% { transform: translate(0px, 0px); opacity: 1; }
+        46% { transform: translate(0px, 20px); opacity: 1; }
+        49%, 99% { transform: translate(0px, 20px); opacity: 0; }
+      }
+      @keyframes room-to-bullet {
+        0%, 40%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        43% { transform: translate(0px, 0px); opacity: 1; }
+        54% { transform: translate(15px, 0px); opacity: 1; }
+        57%, 99% { transform: translate(15px, 0px); opacity: 0; }
+      }
+      @keyframes ws-patches {
+        0%, 52%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        56% { transform: translate(0px, 0px); opacity: 1; }
+        90% { transform: translate(-200px, 0px); opacity: 1; }
+        95%, 99% { transform: translate(-200px, 0px); opacity: 0; }
+      }
+      @keyframes dash-flow {
+        from { stroke-dashoffset: 0; }
+        to { stroke-dashoffset: -16; }
+      }
+      .dot-upgrade { animation: seat-upgrade 8s linear infinite; }
+      .ring-worker { animation: worker-ring 8s ease-in-out infinite; }
+      .dot-route { animation: route-room 8s linear infinite; }
+      .dot-inputs { animation: ws-inputs 3.8s ease-in-out infinite; }
+      .dot-room { animation: do-to-room 3.8s ease-in-out infinite; }
+      .dot-bullet { animation: room-to-bullet 3.8s ease-in-out infinite; }
+      .dot-patches { animation: ws-patches 3.8s ease-in-out infinite; }
+      .wasm-dash { animation: dash-flow 4s linear infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .anim-dot, .anim-ring { display: none; }
+      }
     </style>
   </defs>
 
@@ -33,11 +92,14 @@
 
   <!-- HTTP reaches the owning Object through the application Worker. -->
   <rect x="272" y="67" width="256" height="63" rx="13" fill="#30271f" stroke="#8a663d"/>
+  <rect x="272" y="67" width="256" height="63" rx="13" fill="none" stroke="#ffcd80" stroke-width="2" class="anim-ring ring-worker"/>
   <text x="400" y="93" text-anchor="middle" class="heading">Application Worker</text>
   <text x="400" y="115" text-anchor="middle" class="body">Authenticate and route</text>
   <path d="M132 173V99H264" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+  <circle cx="132" cy="173" r="3.2" fill="#ffcd80" class="anim-dot dot-upgrade"/>
   <text x="146" y="89" class="label amber">Seat and upgrade</text>
   <path d="M536 99H602V166" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+  <circle cx="536" cy="99" r="3.2" fill="#ffcd80" class="anim-dot dot-route"/>
   <text x="615" y="135" class="label amber">Find room by ID</text>
 
   <!-- The live socket terminates at CloudflareClient. -->
@@ -46,7 +108,7 @@
   <rect x="45" y="218" width="191" height="76" rx="9" fill="#0f1b2b" stroke="#3d526b"/>
   <text x="61" y="247" class="heading">Colyseus SDK</text>
   <text x="61" y="272" class="body">Send input, apply patches</text>
-  <rect x="45" y="319" width="191" height="56" rx="9" fill="#211e35" stroke="#635688" stroke-dasharray="4 4"/>
+  <rect x="45" y="319" width="191" height="56" rx="9" fill="#211e35" stroke="#635688" stroke-dasharray="4 4" class="wasm-dash"/>
   <text x="61" y="342" class="label violet">Client prediction</text>
   <text x="61" y="361" class="body">Shared Ammo Wasm</text>
 
@@ -56,17 +118,21 @@
   <text x="477" y="247" class="heading">CloudflareClient</text>
   <text x="477" y="272" class="body">Adapt the socket to Colyseus</text>
   <path d="M245 240H449" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+  <circle cx="245" cy="240" r="3.2" fill="#72ead1" class="anim-dot dot-inputs"/>
   <text x="347" y="230" text-anchor="middle" class="label mint">Inputs</text>
   <path d="M449 278H245" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+  <circle cx="449" cy="278" r="3.2" fill="#72ead1" class="anim-dot dot-patches"/>
   <text x="347" y="269" text-anchor="middle" class="label mint">State patches</text>
   <text x="347" y="303" text-anchor="middle" class="body">WebSocket after upgrade</text>
 
   <path d="M524 294V318" class="line" stroke="#72ead1" marker-start="url(#mint)" marker-end="url(#mint)"/>
+  <circle cx="524" cy="296" r="3" fill="#72ead1" class="anim-dot dot-room"/>
   <rect x="458" y="319" width="132" height="56" rx="9" fill="#0c2025" stroke="#3b716d"/>
   <text x="471" y="342" class="label mint">Colyseus room</text>
   <text x="471" y="361" class="body">Rules and state</text>
   <path d="M594 348H612" class="line" stroke="#c4b5fd" marker-end="url(#violet)"/>
-  <rect x="617" y="319" width="138" height="56" rx="9" fill="#211e35" stroke="#635688" stroke-dasharray="4 4"/>
+  <circle cx="594" cy="348" r="3" fill="#c4b5fd" class="anim-dot dot-bullet"/>
+  <rect x="617" y="319" width="138" height="56" rx="9" fill="#211e35" stroke="#635688" stroke-dasharray="4 4" class="wasm-dash"/>
   <text x="629" y="342" class="label violet">Bullet world</text>
   <text x="627" y="361" class="body" style="font-size:13px">PlayCanvas + Ammo</text>
 </svg>

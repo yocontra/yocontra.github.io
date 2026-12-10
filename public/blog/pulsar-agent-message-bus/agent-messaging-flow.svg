@@ -23,6 +23,58 @@
       .mint { fill: #72ead1; }
       .amber { fill: #ffcd80; }
       .violet { fill: #c4b5fd; }
+      .anim-dot, .anim-ring { pointer-events: none; opacity: 0; }
+      @keyframes step-1-ring {
+        0%, 22%, 100% { opacity: 0; }
+        5%, 17% { opacity: 0.85; }
+      }
+      @keyframes wait-sleep {
+        0%, 22%, 74%, 100% { opacity: 0; }
+        34%, 62% { opacity: 0.55; }
+        48% { opacity: 0.2; }
+      }
+      @keyframes step-1-2-dot {
+        0%, 15%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        17% { transform: translate(0px, 0px); opacity: 1; }
+        25% { transform: translate(20px, 0px); opacity: 1; }
+        27%, 99% { transform: translate(20px, 0px); opacity: 0; }
+      }
+      @keyframes step-2-ring {
+        0%, 22%, 46%, 100% { opacity: 0; }
+        28%, 40% { opacity: 0.85; }
+      }
+      @keyframes step-2-3-dot {
+        0%, 39%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        41% { transform: translate(0px, 0px); opacity: 1; }
+        49% { transform: translate(20px, 0px); opacity: 1; }
+        51%, 99% { transform: translate(20px, 0px); opacity: 0; }
+      }
+      @keyframes step-3-ring {
+        0%, 46%, 70%, 100% { opacity: 0; }
+        52%, 64% { opacity: 0.85; }
+      }
+      @keyframes step-3-4-dot {
+        0%, 63%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        65% { transform: translate(0px, 0px); opacity: 1; }
+        73% { transform: translate(20px, 0px); opacity: 1; }
+        75%, 99% { transform: translate(20px, 0px); opacity: 0; }
+      }
+      @keyframes step-4-ring {
+        0%, 70%, 95%, 100% { opacity: 0; }
+        76%, 89% { opacity: 0.85; }
+      }
+      .ring-s1 { animation: step-1-ring 8s ease-in-out infinite; }
+      .ring-wait { animation: wait-sleep 8s ease-in-out infinite; }
+      .dot-1-2 { animation: step-1-2-dot 8s ease-in-out infinite; }
+      .ring-s2 { animation: step-2-ring 8s ease-in-out infinite; }
+      .dot-2-3 { animation: step-2-3-dot 8s ease-in-out infinite; }
+      .ring-s3 { animation: step-3-ring 8s ease-in-out infinite; }
+      .dot-3-4 { animation: step-3-4-dot 8s ease-in-out infinite; }
+      .ring-s4 { animation: step-4-ring 8s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .anim-dot, .anim-ring { display: none; }
+      }
     </style>
   </defs>
 
@@ -32,20 +84,24 @@
 
   <!-- Step 1 -->
   <rect x="24" y="96" width="166" height="262" rx="15" fill="#172437" stroke="#414f67"/>
+  <rect x="24" y="96" width="166" height="262" rx="15" fill="none" stroke="#72ead1" stroke-width="2" class="anim-ring ring-s1"/>
   <text x="40" y="126" class="heading mint">1. Agent A sends</text>
   <rect x="38" y="144" width="138" height="58" rx="9" fill="#0f1b2b" stroke="#3d526b"/>
   <text x="48" y="167" class="label">send / @mention</text>
   <text x="48" y="187" class="body">Question or handoff</text>
   <rect x="38" y="214" width="138" height="62" rx="9" fill="#0f2523" stroke="#3b716d"/>
+  <rect x="38" y="214" width="138" height="62" rx="9" fill="none" stroke="#72ead1" stroke-width="1.8" class="anim-ring ring-wait"/>
   <text x="48" y="238" class="label mint">Calls wait()</text>
   <text x="48" y="258" class="body">Sleeps at 0 tokens</text>
   <text x="40" y="308" class="body">No polling bash</text>
   <text x="40" y="326" class="body">or timer loops</text>
 
   <path d="M190 226H212" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+  <circle cx="190" cy="226" r="3" fill="#ffcd80" class="anim-dot dot-1-2"/>
 
   <!-- Step 2 -->
   <rect x="218" y="96" width="166" height="262" rx="15" fill="#14292d" stroke="#386663"/>
+  <rect x="218" y="96" width="166" height="262" rx="15" fill="none" stroke="#ffcd80" stroke-width="2" class="anim-ring ring-s2"/>
   <text x="234" y="126" class="heading amber">2. SQLite stores</text>
   <rect x="232" y="144" width="138" height="62" rx="9" fill="#0c2025" stroke="#3b716d"/>
   <text x="242" y="167" class="label">Atomic insert</text>
@@ -57,9 +113,11 @@
   <text x="234" y="326" class="body">and full reboots</text>
 
   <path d="M384 226H406" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+  <circle cx="384" cy="226" r="3" fill="#72ead1" class="anim-dot dot-2-3"/>
 
   <!-- Step 3 -->
   <rect x="412" y="96" width="166" height="262" rx="15" fill="#172437" stroke="#414f67"/>
+  <rect x="412" y="96" width="166" height="262" rx="15" fill="none" stroke="#c4b5fd" stroke-width="2" class="anim-ring ring-s3"/>
   <text x="428" y="126" class="heading violet">3. Agent B acts</text>
   <rect x="426" y="144" width="138" height="62" rx="9" fill="#211e35" stroke="#635688"/>
   <text x="436" y="167" class="label violet">Steer or wake</text>
@@ -71,11 +129,14 @@
   <text x="428" y="326" class="body">Updates receipt</text>
 
   <path d="M578 226H600" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+  <circle cx="578" cy="226" r="3" fill="#72ead1" class="anim-dot dot-3-4"/>
 
   <!-- Step 4 -->
   <rect x="606" y="96" width="170" height="262" rx="15" fill="#0f2523" stroke="#3b716d"/>
+  <rect x="606" y="96" width="170" height="262" rx="15" fill="none" stroke="#72ead1" stroke-width="2" class="anim-ring ring-s4"/>
   <text x="622" y="126" class="heading mint">4. A wakes up</text>
   <rect x="620" y="144" width="142" height="62" rx="9" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="620" y="144" width="142" height="62" rx="9" fill="none" stroke="#72ead1" stroke-width="1.8" class="anim-ring ring-s4"/>
   <text x="630" y="167" class="label mint">Receipt: Replied</text>
   <text x="630" y="187" class="body">Instant resume</text>
   <rect x="620" y="218" width="142" height="64" rx="9" fill="#0c2025" stroke="#3b716d"/>

@@ -27,6 +27,59 @@
       .mint { fill: #72ead1; }
       .violet { fill: #c4b5fd; }
       .rose { fill: #fda4af; }
+      .anim-dot, .anim-ring { pointer-events: none; opacity: 0; }
+      @keyframes exfil-in {
+        0%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        2% { transform: translate(0px, 0px); opacity: 1; }
+        10% { transform: translate(32px, 0px); opacity: 1; }
+        13%, 99% { transform: translate(32px, 0px); opacity: 0; }
+      }
+      @keyframes exfil-check {
+        0%, 10%, 30%, 100% { opacity: 0; }
+        16%, 24% { opacity: 0.85; }
+      }
+      @keyframes exfil-out {
+        0%, 24%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        27% { transform: translate(0px, 0px); opacity: 1; }
+        36% { transform: translate(32px, 0px); opacity: 1; }
+        39%, 99% { transform: translate(32px, 0px); opacity: 0; }
+      }
+      @keyframes blocked-ring {
+        0%, 34%, 50%, 100% { opacity: 0; }
+        39%, 45% { opacity: 0.85; }
+      }
+      @keyframes ok-in {
+        0%, 50%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        53% { transform: translate(0px, 0px); opacity: 1; }
+        62% { transform: translate(32px, 0px); opacity: 1; }
+        65%, 99% { transform: translate(32px, 0px); opacity: 0; }
+      }
+      @keyframes profile-ring {
+        0%, 62%, 80%, 100% { opacity: 0; }
+        67%, 75% { opacity: 0.85; }
+      }
+      @keyframes ok-out {
+        0%, 74%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        77% { transform: translate(0px, 0px); opacity: 1; }
+        86% { transform: translate(32px, 0px); opacity: 1; }
+        89%, 99% { transform: translate(32px, 0px); opacity: 0; }
+      }
+      @keyframes approved-ring {
+        0%, 84%, 99%, 100% { opacity: 0; }
+        89%, 95% { opacity: 0.85; }
+      }
+      .dot-exfil-in { animation: exfil-in 7s ease-in-out infinite; }
+      .ring-l4-l7 { animation: exfil-check 7s ease-in-out infinite; }
+      .dot-exfil-out { animation: exfil-out 7s ease-in-out infinite; }
+      .ring-blocked { animation: blocked-ring 7s ease-in-out infinite; }
+      .dot-ok-in { animation: ok-in 7s ease-in-out infinite; }
+      .ring-profile { animation: profile-ring 7s ease-in-out infinite; }
+      .dot-ok-out { animation: ok-out 7s ease-in-out infinite; }
+      .ring-approved { animation: approved-ring 7s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .anim-dot, .anim-ring { display: none; }
+      }
     </style>
   </defs>
 
@@ -53,21 +106,26 @@
   <!-- Egress arrows into policy gate -->
   <path d="M220 172H256" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
   <path d="M220 264H256" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+  <circle cx="220" cy="172" r="3.2" fill="#ffcd80" class="anim-dot dot-exfil-in"/>
+  <circle cx="220" cy="264" r="3.2" fill="#72ead1" class="anim-dot dot-ok-in"/>
 
   <!-- Three-layer network gate -->
   <rect x="264" y="92" width="280" height="296" rx="15" fill="#14292d" stroke="#386663"/>
   <text x="282" y="120" class="heading">Outbound Policy Gate</text>
 
   <rect x="280" y="134" width="248" height="68" rx="10" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="280" y="134" width="248" height="68" rx="10" fill="none" stroke="#ffcd80" stroke-width="2" class="anim-ring ring-l4-l7"/>
   <text x="294" y="159" class="label mint">1. L4 Hostname Allowlist</text>
   <text x="294" y="180" class="body">Drop evil.com, raw IPs, DNS bypass</text>
 
   <rect x="280" y="214" width="248" height="76" rx="10" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="280" y="214" width="248" height="76" rx="10" fill="none" stroke="#fda4af" stroke-width="2" class="anim-ring ring-l4-l7"/>
   <text x="294" y="239" class="label mint">2. L7 Verbs, Paths &amp; Payloads</text>
   <text x="294" y="259" class="body">Enforce method and path scope;</text>
   <text x="294" y="277" class="body">scan inbound and outbound bytes</text>
 
   <rect x="280" y="302" width="248" height="72" rx="10" fill="#211e35" stroke="#635688"/>
+  <rect x="280" y="302" width="248" height="72" rx="10" fill="none" stroke="#c4b5fd" stroke-width="2" class="anim-ring ring-profile"/>
   <text x="294" y="327" class="label violet">3. Behavioral Profile</text>
   <text x="294" y="347" class="body">Auto mode for network traffic:</text>
   <text x="294" y="364" class="body">baseline passes, anomalies prompt</text>
@@ -75,15 +133,19 @@
   <!-- Decision arrows -->
   <path d="M544 166H580" class="line" stroke="#fda4af" marker-end="url(#rose)"/>
   <path d="M544 316H580" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+  <circle cx="544" cy="166" r="3.2" fill="#fda4af" class="anim-dot dot-exfil-out"/>
+  <circle cx="544" cy="316" r="3.2" fill="#72ead1" class="anim-dot dot-ok-out"/>
 
   <!-- Outcomes -->
   <rect x="588" y="98" width="188" height="130" rx="15" fill="#2c161b" stroke="#99434d"/>
+  <rect x="588" y="98" width="188" height="130" rx="15" fill="none" stroke="#fda4af" stroke-width="2" class="anim-ring ring-blocked"/>
   <text x="606" y="128" class="heading rose">Blocked Exfil</text>
   <text x="606" y="154" class="body">evil.com (L4 drop)</text>
   <text x="606" y="176" class="body">POST /gists (L7 deny)</text>
   <text x="606" y="198" class="body">Token leak (scrub / halt)</text>
 
   <rect x="588" y="252" width="188" height="136" rx="15" fill="#0f2523" stroke="#3b716d"/>
+  <rect x="588" y="252" width="188" height="136" rx="15" fill="none" stroke="#72ead1" stroke-width="2" class="anim-ring ring-approved"/>
   <text x="606" y="282" class="heading mint">Approved Traffic</text>
   <text x="606" y="308" class="body">Model inference APIs</text>
   <text x="606" y="330" class="body">Scoped repo reads/PRs</text>
