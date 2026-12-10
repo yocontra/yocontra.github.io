@@ -93,9 +93,18 @@ If you explicitly installed and approved an MCP or a skill, talking to its decla
 
 Everyone is doing networking last because it is honestly the hardest part, even though it has the most impact. Filesystem sandboxes are easy to ship. Enforcing network policy properly is not.
 
-On macOS, clean network interception requires a system or kernel-adjacent extension: either the **Endpoint Security** framework or a **Network Extension transparent proxy** (`NETransparentProxyProvider`, the same family Tailscale uses). Both require bespoke entitlements approved directly by Apple, and only a handful of companies have ever been granted them.
+On macOS, serious containment splits into two separate privileges. Steering or inspecting network flows cleanly requires a **Network Extension transparent proxy** (`NETransparentProxyProvider`, the same family as Tailscale's packet tunnel), which cannot ship in a plain unprivileged CLI: it requires an Organization Developer account, a signed and notarized System Extension bundle, and explicit user approval in System Settings. Meanwhile, blocking process execution or kernel events reliably alongside it requires the [**Endpoint Security** library](<https://developer.apple.com/documentation/endpointsecurity/es_new_client(_:_:)>) (`es_new_client`), which does not intercept packet payloads and demands a manually vetted Apple entitlement granted only to a narrow slice of security vendors plus Full Disk Access.
 
-On Linux, **Landlock** is the only unprivileged way to attach kernel syscall policies without elevated rights, and its network surface is minimal: coarse TCP and UDP allow-or-deny toggles (`connect` and `bind` rules), with no hostname checks, no packet inspection, and no L7 enforcement. Full network enforcement on Linux pushes you toward **eBPF** or **network namespaces**, both of which require extra privileges. Running production agent pods with elevated privileges introduces its own set of risks.
+On Linux, **Landlock** and `seccomp-bpf` are the main unprivileged syscall policy tools, and Landlock's network surface stops at port numbers: TCP `bind` and `connect` rules arrived first, UDP port rules landed only in recent kernels (ABI v10), and neither supports hostnames, CIDR matching, or packet inspection. Unprivileged user plus network namespaces (`slirp4netns` or `pasta`) can bridge local traffic without root where user namespaces are permitted, though hardened cluster pods often disable them, while kernel-level eBPF routing and inspection demand elevated capabilities (`CAP_BPF`, `CAP_NET_ADMIN`) you do not want inside agent pods.
+
+On Windows, **AppContainers** look promising on paper: they attach LowBox capability tokens with ACL-based isolation across files and the registry, and **Job Objects** beat POSIX PID groups for tearing down child processes. Even so, AppContainer network controls are just coarse capability switches (`internetClient`, `privateNetworkClientServer`). User-mode WFP rules (requiring Administrator) can filter IPs and ports per AppContainer, while transparent socket redirection and deep stream inspection require a signed, kernel-mode **Windows Filtering Platform (WFP)** callout driver or pushing the workload inside a Hyper-V / WSL2 boundary. On top of that, classic Win32 developer toolchains fight strict AppContainers over shared tool paths, named pipes, and COM/RPC brokers.
+
+### "I will just refuse to use macOS"
+
+Whenever macOS sandboxing limits come up, someone always proposes skipping macOS completely. Cool in theory, useless in practice:
+
+- Anyone building iOS, iPadOS, watchOS, or Mac software eventually needs their agent to run `xcodebuild`, talk to Simulator, or touch Apple SDKs, bringing every macOS sandboxing headache straight back.
+- More broadly, most software developers write code on Macs. I enjoy Linux too, yet pretending developer workstations do not run macOS does not fix real developer workflows. We need containment that works across macOS, Linux, and Windows.
 
 ## Case study: nono.sh
 
@@ -116,7 +125,7 @@ If you want complete network capture without trusting the agent's local runtime,
 
 Even Cilium hits a wall on agent workflows. Cilium's eBPF datapath is L4-only, so it cannot express rules like "let this agent, or anything in its process tree, read freely from `github.com`, while pausing for human approval if it sends a `PUT`, `PATCH`, or `DELETE`." Cilium's L7 path delegates HTTP parsing to **Envoy**.
 
-That exposes an awkward gap in the proxy market: there is not a single dominant, memory-safe reverse proxy built for this layer. Envoy, Nginx, and the usual C/C++ workhorses sit directly on an untrusted parsing boundary. As agents get better at hunting parser bugs, memory-unsafe reverse proxies are prime targets until they get rewritten in Rust or replaced.
+That exposes an uncomfortable gap in the proxy market: while Go has Caddy and Rust is getting libraries like Pingora and Rama, the production workhorses powering ingress and service meshes (Envoy, Nginx, HAProxy) are still memory-unsafe C and C++ codebases sitting right on an untrusted parsing boundary. Agents are going to spend the next few years poking holes in memory-unsafe parsers until memory-safe multi-protocol proxies replace them.
 
 What agent security needs is a dedicated, memory-safe **L7 egress proxy** designed to sit around agents. Properly supporting ~40 protocols (DNS, ICMP, FTP, Postgres, MySQL, HTTP/1.1, HTTP/2, HTTP/3, WebSockets, gRPC, Redis, SSH, SMTP, and the rest of a standard developer stack) is a large amount of code, though none of it is conceptually tricky. Once that proxy exists, the entire problem becomes steering.
 
@@ -126,7 +135,9 @@ Setting `HTTP_PROXY` and `HTTPS_PROXY` environment variables, which most wrapper
 
 For hosted agents running inside Linux pods, steering is manageable. A custom Kubernetes operator or Cilium-style eBPF CNI can force every outbound packet from an agent pod into the off-host egress proxy outside anything the container can disable.
 
-On a macOS developer laptop, steering is brutal. Without eBPF, proper interception pushes you straight back into Apple's Endpoint Security or `NETransparentProxy` entitlements. You can half-steer with `sandbox-exec` (Seatbelt) by killing all outbound sockets except `localhost:<egress-proxy-port>`, yet software still has to route itself to that port. With signed binaries and Hardened Runtime on modern macOS, you cannot patch `getsockaddr` or interpose sockets with dynamic library injection, leaving most host tools hard to steer.
+On a macOS developer laptop, steering is brutal. Without eBPF, transparent redirection pushes you into a `NETransparentProxyProvider` System Extension with its notarized app bundle and System Settings consent requirements, plus Apple's bespoke Endpoint Security entitlement if you also want kernel process attribution. You can half-steer from a CLI with `sandbox-exec` (Seatbelt) by killing all outbound sockets except `localhost:<egress-proxy-port>`, yet software still has to route itself to that port. With signed binaries and Hardened Runtime on modern macOS, you cannot interpose `connect()` or `getaddrinfo()` with `DYLD_INSERT_LIBRARIES`, leaving most host tools hard to steer.
+
+Windows lands in a similar spot locally. You can strip direct internet capability from an AppContainer and permit loopback to your local proxy port, yet transparent connection redirection (`FWPS_LAYER_ALE_CONNECT_REDIRECT`) still takes a kernel-mode WFP callout driver, and standard Win32 compilers, package managers, and CLIs ignore `HTTP_PROXY` variables just as often as macOS binaries do.
 
 ## Why process-tree tracing breaks on macOS
 
@@ -139,11 +150,15 @@ Many sandboxes also assume they can trace "the agent and everything it launches"
 - **AppleEvents, `osascript`, Shortcuts, and Automator:** Driving already-running GUI apps like Terminal, Safari, or Finder executes actions inside long-lived processes owned by `launchd`.
 - **Daemonization (`setsid` and double-fork), `cron`/`at`, and local IPC servers:** Writing to a domain socket for Docker Desktop, an editor daemon, or a local build server moves execution out of the traced PID tree immediately.
 
+Windows **Job Objects** handle direct `CreateProcess` descendants much better than POSIX PID tracking when you forbid `BREAKAWAY_OK` flags. Even there, COM and DCOM activation, WinRT app brokers, Windows Services, and Task Scheduler still let a process trigger out-of-tree execution with the broker's own network access.
+
 ## Better OS primitives on the horizon
 
 The primitives do not have to stay stuck here. On Linux, **Landlock** adding real network inspection hooks beyond coarse on/off port toggles would make unprivileged agent containment practical without privileged eBPF sidecars. Because Landlock avoids upcalls to userspace by design, that means shipping a richer in-kernel policy language, which is tricky engineering though completely achievable.
 
 On macOS, the missing piece is developer access. Exposing a usable network steering primitive without gating it behind bespoke Apple entitlement approvals would let every local macOS sandbox enforce egress cleanly.
+
+On Windows, all the building blocks already sit inside the same kernel: AppContainers, Job Objects, and WFP. Exposing unprivileged per-AppContainer egress rules or local proxy redirection without forcing developers to write and sign a custom kernel WFP callout driver would close the Windows gap fast.
 
 <Compare leftTitle="Filesystem-first sandboxing" rightTitle="Network-first containment" caption="Defense in depth keeps local blast radius small while network egress policy removes the attacker's payoff.">
   <div slot="left">
