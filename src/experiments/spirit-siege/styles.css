@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 
 @source "./**/*.{ts,tsx}";
+@source "../shared/**/*.{ts,tsx}";
 
 @layer base {
   html,

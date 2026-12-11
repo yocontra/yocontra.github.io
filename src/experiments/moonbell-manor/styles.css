@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 
 @source "./**/*.{ts,tsx}";
+@source "../shared/**/*.{ts,tsx}";
 
 @layer base {
   html,
@@ -95,10 +96,12 @@
   background: linear-gradient(180deg, #271e3d 0%, #1b142c 100%);
   color: #f4ecff;
 }
-.mb-display-text,
-.mb-body-inline {
-  display: inline-block;
-  line-height: 1.1;
+@layer components {
+  .mb-display-text,
+  .mb-body-inline {
+    display: inline-block;
+    line-height: 1.1;
+  }
 }
 .mb-scroll {
   scrollbar-width: thin;

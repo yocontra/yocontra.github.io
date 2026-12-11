@@ -192,7 +192,7 @@ function ManorLedgerModal({
                       {done ? (
                         <CheckSealIcon size={18} className="block" />
                       ) : (
-                        <Dt c="inline-flex items-center justify-center h-[24px] px-2 rounded-[7px] bg-[#211738] border border-[#d4a24c]/50 text-[10.5px] font-bold text-[#fae4a4] tabular-nums">
+                        <Dt c="inline-flex items-center justify-center h-[24px] px-2 rounded-[7px] bg-[#211738] border border-[#d4a24c]/50 text-[10.5px] leading-none font-bold text-[#fae4a4] tabular-nums">
                           {tr.progressText(career, upgrades, moonCycle)}
                         </Dt>
                       )}

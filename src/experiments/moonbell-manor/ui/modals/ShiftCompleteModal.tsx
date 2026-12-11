@@ -25,7 +25,7 @@ import {
 const UPGRADE_CARD_BASE =
   'min-h-[96px] h-full [@media(max-height:450px)]:min-h-[72px] p-2.5 sm:p-3 [@media(max-height:450px)]:p-2 rounded-[11px] border text-left flex flex-col justify-between gap-1.5 transition-colors active:translate-y-[1px] cursor-pointer disabled:cursor-not-allowed'
 const PILL_BASE =
-  'inline-flex items-center px-2.5 h-[24px] rounded-[6px] text-[10px] font-bold uppercase tracking-[0.06em]'
+  'inline-flex items-center px-2.5 h-[24px] rounded-[6px] text-[10px] leading-none font-bold uppercase tracking-[0.06em]'
 const HIDE_SM = '[@media(max-height:450px)]:hidden'
 
 function getUpgradeCard(u: (typeof INN_UPGRADES)[number], lv: number, shards: number) {
