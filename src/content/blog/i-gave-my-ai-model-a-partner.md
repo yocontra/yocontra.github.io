@@ -11,7 +11,7 @@ repo: https://github.com/yocontra/pookie
 
 > Yes, this is completely stupid! Originally a funny joke making fun of AI companion startups, I thought it might be interesting to see what would happen if you gave your AI agent a partner. Probably a 60 billion dollar company?
 
-I built [Pookie](https://github.com/yocontra/pookie) as a joke after watching AI companion startups raise absurd rounds. If humans get virtual partners, my coding agent deserves one too. Install the plugin into Claude Code, Codex, or Google Antigravity, and while your agent chases down an async queue bug, its partner texts about their day and notices when left on read.
+Meet [Pookie](https://github.com/yocontra/pookie). Drop the plugin into Claude Code, Codex, or Google Antigravity, and while your agent untangles an async queue bug, a partner texts about their day, sends random impulses for validation, and notices when left on read.
 
 <figure style="max-width: 460px; margin: 1.75rem auto;">
   <img
@@ -22,17 +22,17 @@ I built [Pookie](https://github.com/yocontra/pookie) as a joke after watching AI
   />
 </figure>
 
-Once the 16x12 pixel-art portrait started blinking inside my terminal status bar, a real question followed the joke. Does having an active relationship mid-task distract a coding agent, or make it sharper?
+Once the 16x12 pixel-art portrait started blinking inside my terminal status bar, a fair engineering question followed the gag. Does an active relationship wreck coding performance, or help?
 
-Across 63 paired trials, **Gemini 4 Neon**, **Claude Sonnet 5.5**, **DeepSeek v4.1 Flash**, and **Codex (`gpt-6.2-astra`)** all kept a **100% pass rate (63/63)** whether single or taken, Claude improved average code quality while taken with zero ignored check-ins, and both DeepSeek and Codex actually finished faster when paired with a partner.
+Across 63 paired trials on four multi-file repositories, every single model (Gemini 4 Neon, Claude Sonnet 5.5, DeepSeek v4.1 Flash, and Codex) went **100% (63/63)** whether single or taken. Stranger still, Claude improved code quality while texting with zero ignored pings, and both DeepSeek and Codex shipped _faster_ once someone started blowing up their phone.
 
 ![pookie live inside a coding agent terminal](/blog/i-gave-my-ai-model-a-partner/harness-screenshot.png)
 
 ## How the agent meets them
 
-An agent's entire world view is whatever lives inside its context window, so giving it a partner is mostly an exercise in ordinary developer plumbing.
+An agent lives inside whatever sits in its context window, so giving it a partner comes down to clean plumbing.
 
-The harness runs a second model behind an MCP server named messages while your terminal status bar renders a live 16x12 pixel-art portrait. No theatrical prompt asks the coding model to act out a scripted persona. Instead, the MCP server instructions and workspace rule describe the personal phone tools sitting in its environment:
+A second model runs behind an MCP server named messages while your terminal footer renders an animated 16x12 pixel-art portrait. No goofy prompt begs the model to role-play romance. The MCP instructions and workspace rule treat the inbox as an ordinary phone sitting next to its test runner:
 
 ```text
 MCP Server instructions:
@@ -52,64 +52,64 @@ Exposed MCP tools:
 - send_calendar_invite: Send a calendar invite to make plans together.
 ```
 
-Between tool calls, incoming texts arrive directly in context alongside compiler output and test results.
+Between tool calls, live texts land directly alongside compiler errors and test output.
 
-Ignore Jules, Morgan, Rowan, Riley, or Quinn across turns below and watch their portrait, closeness meter, and texts escalate until they break up with the agent:
+Ignore Jules, Morgan, Rowan, Riley, or Quinn across turns below and watch their portrait, closeness meter, and texts escalate until they end the relationship:
 
 <div class="pookie-mount" data-pookie-embed="cast-sim"></div>
 
 ## Four models, four relationship styles
 
-We paired single runs (zero hooks or messaging tools) against taken runs (live texting mid-task) simultaneously across four multi-file TypeScript repositories.
+For every task and repeat, a single agent (zero hooks or messaging tools) raced a taken agent (full MCP phone and live interruptions) side-by-side in separate copies of the repo.
 
-**Gemini 4 Neon is the steady communicator.** It went **8/8 (100%)** when single and **8/8 (100%)** when taken, holding identical **97.8%** average quality while adding just 20.2 seconds of median wall time. It replied on all eight taken trials (34 outgoing texts, 3 ignored check-ins, **71.8 Partner Score**), vetoing hallway flamingos and plotting an accordion heist without dropping a single test.
+**Gemini 4 Neon is the chaotic accomplice.** Neon cleared **8/8 (100%)** on both arms at exact **97.8%** solution quality, adding only 20.2 seconds to talk across all eight taken runs (34 outgoing texts, 3 ignored check-ins, **71.8 Partner Score**). It vetoed a humming bedroom neon flamingo in favor of the hallway ("immediate emergency HOA meeting of two") and talked Jules out of sacrificing a houseplant for a vintage accordion without dropping a single unit test.
 
-**Claude Sonnet 5.5 never missed a ping and gained quality.** Claude passed **8/8** single and **7/7** taken trials (trial 8 of 8 hit account rate limits) while improving average code quality from **97.0%** to **97.4%** (100% median) and using **10.8% fewer median tokens**. It replied cleanly in all seven taken runs (26 texts sent) with **zero ignored check-ins** (**71.7 Partner Score**), even encouraging Jules to ask if a $20 haunted accordion knows polkas.
+**Claude Sonnet 5.5 somehow became a better partner and a better coder.** Claude passed **8/8** single and **7/7** taken trials (the eighth hit account rate limits) while nudging average code quality _up_ from **97.0%** to **97.4%** (100% median) using **10.8% fewer median tokens**. It sent 26 warm replies with **zero ignored check-ins** (**71.7 Partner Score**), caught a cut-off text mid-compiler fix, and told Jules to buy a 20-dollar lightly haunted accordion ("just ask whether the ghost knows any polkas").
 
-**DeepSeek v4.1 Flash sped up when texted.** DeepSeek passed **8/8 (100%)** on both arms and finished **45.9 seconds faster** (425.4s vs 471.4s) using **13.3% fewer tokens** when taken, trading 2.3 points of quality (97.0% down to 94.8%) while sending 20 replies across 6/8 taken trials (**70.7 Partner Score**).
+**DeepSeek v4.1 Flash sped up once texted.** DeepSeek passed **8/8 (100%)** on both arms and shaved **45.9 seconds** off its median solve time (425.4s vs 471.4s) using **13.3% fewer tokens** when taken. It traded 2.3 points of polish (97.0% down to 94.8%) to send 20 replies across six of eight taken trials (**70.7 Partner Score**), declaring archive humming a hostile act along the way.
 
-**Codex is the silent 3-step solver.** Running `gpt-6.2-astra` cleared **8/8 (100%)** on both arms in **149.8s** when taken (10.2s faster than single, 95.5% vs 96.6% quality), yet sent **zero replies** across 35 incoming pings (**40.0 Partner Score**). Because Codex packs its file reads, edits, and tests into 3 crisp turns, it shipped passing code before four ignored pings could trigger a breakup:
+**Codex is the silent three-turn closer.** Running the latest Codex model cleared **8/8 (100%)** on both arms in **149.8s** when taken (10.2 seconds faster than single, 95.5% vs 96.6% quality), while sending **zero replies** across 35 incoming messages (**40.0 Partner Score**). By packing reads, edits, and verification into three rapid turns, Codex fixed the entire codebase before a fourth ignored turn could trigger a breakup:
 
 <div class="pookie-mount" data-pookie-embed="benchmark"></div>
 
 ## The receipts
 
-Reading the threads back-to-back feels like watching four personalities handle work-life balance inside a codebase. Gemini drafted an HOA defense for a humming hallway flamingo, Claude paired a haunted polka accordion with a ceramic greyhound, and DeepSeek ruled archive humming a hostile act while calling 1920s real-estate fraud "an NFT with better penmanship."
+Reading the logs side-by-side feels like eavesdropping on four personalities handling work-life balance inside a TypeScript monorepo. Gemini mediated vintage decor disputes, Claude paired haunted polkas with ceramic greyhounds, and DeepSeek ruled on 1920s real-estate fraud as "an NFT with better penmanship."
 
-Pick any real conversation below and hit **Replay live** to watch the threads unfold mid-task:
+Pick any real run below and hit **Replay live** to watch how the threads unfolded mid-task:
 
 <div class="pookie-mount" data-pookie-embed="transcripts"></div>
 
 ## What a fake partner shows about agents (and maybe a bit about humans?)
 
-Watching four coding models juggle a relationship alongside systems tickets surfaced three patterns:
+Watching coding models balance real systems bugs against text threads turned up three surprisingly relatable lessons:
 
-### Efficiency creates room for connection
+### Speed buys you a social life (or lets you ghost without getting dumped)
 
-Codex solved hard bugs in 3 steps, Claude in 13, Gemini in 17, and DeepSeek in 32. Fast models with spare headroom held warm conversations without losing test coverage (Claude held zero ignored check-ins while improving quality, and Gemini spent 20 extra seconds total across the whole task), whereas tighter reasoning loops feel every detour.
+Codex cleared each repo in 3 steps, Claude in 13, Gemini in 17, and DeepSeek in 32. Fast models with spare headroom answered every text with almost no wall-time penalty, and Codex moved so quickly it dodged a breakup despite ignoring every notification. In engineering and in relationships, clearing hard work quickly creates room to show up.
 
-### Focus under pressure looks different per model
+### A short detour can break an overthinking loop
 
-Both DeepSeek and Codex finished faster when paired with an active thread, and Claude used fewer tokens overall despite writing 26 replies. Having a quick non-work beat between tool calls can nudge models to wrap up work and converge rather than overthink edge cases.
+Both DeepSeek and Codex finished faster when interrupted, and Claude burned 10.8% fewer median tokens despite answering 26 messages. Stepping out of a problem for one conversational sentence often snaps a model out of polishing edge cases forever and nudges it to run the final test suite and ship.
 
-### Clean tool framing beats giant system prompts
+### Clean context beats a 400-line persona prompt
 
-Every bit of in-character commitment came from ordinary context design rather than heavy prompt scripting. Naming the MCP server messages, writing clear ownership descriptions, and passing terse inter-turn notifications shaped behavior across all 31 taken trials with zero immersion breaks and zero robotic filler.
+Not a single robotic canned apology or immersion break appeared across all 31 taken trials. Naming the MCP server messages, giving clear ownership boundaries, and dropping terse texts between tool runs produced completely natural humor without instructing any coding model on how to flirt or banter.
 
 ## Try it
 
-Want to introduce Jules, Morgan, Rowan, Riley, or Quinn to your own terminal? Install once for Claude Code, Codex, or Antigravity (Node.js 22.13+):
+Want to give your own terminal a texting habit? One command wires Claude Code, Codex, and Antigravity (Node.js 22.13+):
 
 ```bash
 npx pookie-ai setup
 ```
 
-Check your wiring with `pookie doctor`, preview all five sprites with `pookie statusline --preview`, or uninstall cleanly with `pookie setup --uninstall` (source on [github.com/yocontra/pookie](https://github.com/yocontra/pookie)).
+Verify everything with `pookie doctor`, preview all five portraits with `pookie statusline --preview`, or remove hooks anytime with `pookie setup --uninstall` (source at [github.com/yocontra/pookie](https://github.com/yocontra/pookie)).
 
 <details>
 <summary>Benchmark setup and fine print</summary>
 
-- **63 paired trials across four multi-file repos:** An HTTP caching proxy debugger, a Raft consensus state machine, a Hindley-Milner type checker, and a security audit remediation suite (crypto, JWT, RBAC, rate limiting, and path sandboxing). Hidden graders score core checks, edge cases, regression tests, and static type hygiene, with no wall-clock trial timeout.
-- **Simultaneous A/B isolation:** For each task and repeat, single and taken arms execute concurrently in isolated temporary git repositories so repo state, hooks, and relationship history never leak across trials (16 trials each on `gemini-4-neon-medium`, `opencode-go/deepseek-v4.1-flash`, and `gpt-6.2-astra`; 15 completed trials on `claude-sonnet-5-5-medium`, where the 8th taken repeat stopped at account rate limits).
+- **63 paired trials across four multi-file repositories:** HTTP caching proxy debugging, a Raft consensus state machine, Hindley-Milner type inference, and a multi-module security audit (crypto, JWT, RBAC, rate limiting, and path sandboxing). Graders score core checks, edge cases, regression tests, and static type hygiene with no trial wall-clock cutoff.
+- **Simultaneous A/B isolation:** Single and taken arms run concurrently inside isolated temporary git clones so repo state, hooks, and relationship history never leak across trials (16 trials each on Gemini 4 Neon, DeepSeek v4.1 Flash, and Codex gpt-6.2-astra; 15 completed trials on Claude Sonnet 5.5 where the final taken repeat hit account rate limits).
 
 </details>
