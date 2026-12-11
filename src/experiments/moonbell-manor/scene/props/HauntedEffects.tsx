@@ -1,38 +1,27 @@
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import React, { useEffect, useMemo, useRef } from 'react'
-import type { Group, Mesh } from 'three'
+import React, { type RefObject, useEffect, useMemo, useRef } from 'react'
+import { Color, type Group, type InstancedMesh, type Mesh, type MeshBasicMaterial } from 'three'
+import { IconSvg } from '../../../shared/ui/svgParts.tsx'
 import { THEME } from '../../config/theme.ts'
-import type { WorldPopup } from '../../types.ts'
+import type { BellWaveState, SparkParticle, WorldPopup } from '../../types.ts'
+import { env as e, GeoMeshes, setInstMatrix } from '../environment/envMaterials.tsx'
 import { createArcaneSigilShaderMaterial } from '../shaders.ts'
+import { createBellSonarTexture } from '../textures/signage.ts'
 
-const POPUP_TONE_STYLES: Record<WorldPopup['tone'], { cls: string; gem: string }> = {
-  emerald: {
-    cls: 'from-[#12423d]/95 to-[#0a2322]/95 border-[#5eead4]/85 text-[#d6faf5]',
-    gem: '#6ee7d8',
-  },
-  violet: {
-    cls: 'from-[#3a195c]/95 to-[#1f0d33]/95 border-[#d8b4fe]/85 text-[#f3e8ff]',
-    gem: '#d8b4fe',
-  },
-  teal: {
-    cls: 'from-[#133e45]/95 to-[#0a2228]/95 border-[#4ad4c4]/85 text-[#d6faf5]',
-    gem: '#5eead4',
-  },
-  rose: {
-    cls: 'from-[#4a1528]/95 to-[#290b17]/95 border-[#e06c86]/85 text-[#fde4e9]',
-    gem: '#fda4af',
-  },
-  gold: {
-    cls: 'from-[#422610]/95 to-[#241308]/95 border-[#e6b04c]/90 text-[#f7e7c4]',
-    gem: '#f6da92',
-  },
+export const MAX_SPARKS = 144
+const _color = new Color()
+const POPUP_TONES: Record<WorldPopup['tone'], readonly [string, string]> = {
+  emerald: ['from-[#12423d]/95 to-[#0a2322]/95 border-[#5eead4]/85 text-[#d6faf5]', '#6ee7d8'],
+  violet: ['from-[#3a195c]/95 to-[#1f0d33]/95 border-[#d8b4fe]/85 text-[#f3e8ff]', '#d8b4fe'],
+  teal: ['from-[#133e45]/95 to-[#0a2228]/95 border-[#4ad4c4]/85 text-[#d6faf5]', '#5eead4'],
+  rose: ['from-[#4a1528]/95 to-[#290b17]/95 border-[#e06c86]/85 text-[#fde4e9]', '#fda4af'],
+  gold: ['from-[#422610]/95 to-[#241308]/95 border-[#e6b04c]/90 text-[#f7e7c4]', '#f6da92'],
 }
+const POPUP_CLS =
+  'pointer-events-none select-none inline-flex items-center justify-center gap-1.5 h-[26px] px-3 rounded-[9px] bg-gradient-to-b border backdrop-blur-md text-[11.5px] font-bold tracking-[0.06em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_6px_18px_rgba(0,0,0,0.68)]'
+const POPUP_STYLE = { textShadow: '0 1px 2px rgba(0,0,0,0.85)', fontFamily: THEME.displayFont }
 
-/**
- * 60-FPS Ref-Driven World-Space Score & Combo Popup (zero React re-renders while floating!).
- * Strictly uses zIndexRange={[10, 0]} and unmounts when paused or not playing.
- */
 function FloatingScorePopupInner({
   popup,
   showHtml,
@@ -47,46 +36,30 @@ function FloatingScorePopupInner({
   const badgeRef = useRef<HTMLDivElement>(null)
 
   useFrame(() => {
-    const elapsed = popup.maxLife - popup.life
-    const progress = Math.min(1, Math.max(0, elapsed / Math.max(0.1, popup.maxLife)))
+    const p = Math.min(1, Math.max(0, (popup.maxLife - popup.life) / Math.max(0.1, popup.maxLife)))
     if (groupRef.current) {
-      groupRef.current.position.y = popup.y + progress * 1.25
+      groupRef.current.position.y = popup.y + p * 1.25
     }
     if (badgeRef.current) {
-      const opacity = progress < 0.72 ? 1 : Math.max(0, (1 - progress) / 0.28)
-      const scale = 0.92 + Math.sin(Math.min(1, progress * 3.4) * Math.PI * 0.5) * 0.16
-      badgeRef.current.style.opacity = String(opacity)
-      badgeRef.current.style.transform = `scale(${scale})`
+      badgeRef.current.style.opacity = String(p < 0.72 ? 1 : Math.max(0, (1 - p) / 0.28))
+      badgeRef.current.style.transform = `scale(${0.92 + Math.sin(Math.min(1, p * 3.4) * Math.PI * 0.5) * 0.16})`
     }
   })
 
   if (!showHtml) {
     return null
   }
-
-  const toneStyle = POPUP_TONE_STYLES[popup.tone]
-
+  const [cls, gem] = POPUP_TONES[popup.tone]
   return (
     <group ref={groupRef} position={[popup.x, popup.y, popup.z]}>
       <Html center distanceFactor={14.5 * htmlScale} zIndexRange={[10, 0]}>
-        <div
-          ref={badgeRef}
-          className={`pointer-events-none select-none inline-flex items-center justify-center gap-1.5 h-[26px] px-3 rounded-[9px] bg-gradient-to-b border backdrop-blur-md text-[11.5px] font-bold tracking-[0.06em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_6px_18px_rgba(0,0,0,0.68)] ${toneStyle.cls}`}
-          style={{
-            textShadow: '0 1px 2px rgba(0,0,0,0.85)',
-            fontFamily: THEME.displayFont,
-          }}
-        >
-          <svg
-            width="9"
-            height="9"
+        <div ref={badgeRef} className={`${POPUP_CLS} ${cls}`} style={POPUP_STYLE}>
+          <IconSvg
+            size={9}
             viewBox="0 0 12 12"
-            fill="none"
             className="block shrink-0"
-            aria-hidden="true"
-          >
-            <polygon points="6,0.5 11.5,6 6,11.5 0.5,6" fill={toneStyle.gem} />
-          </svg>
+            shapes={[['pg', '6,0.5 11.5,6 6,11.5 0.5,6', { fill: gem }]]}
+          />
           <span className="gl-display-text">{popup.text}</span>
         </div>
       </Html>
@@ -94,13 +67,8 @@ function FloatingScorePopupInner({
   )
 }
 
-/**
- * 60-FPS Ref-Driven World-Space Score & Combo Popup (zero React re-renders while floating!).
- * Strictly uses zIndexRange={[10, 0]} and unmounts when paused or not playing.
- */
 export const FloatingScorePopup = React.memo(FloatingScorePopupInner)
 
-/** Grounded soft lantern light pool & animated GLSL Arcane Compass Aura beneath the Caretaker's boots. */
 export function CaretakerFloorAura({
   feverActive,
   inEctoplasm,
@@ -110,47 +78,170 @@ export function CaretakerFloorAura({
 }) {
   const ringRef = useRef<Mesh>(null)
   const sigilMat = useMemo(() => createArcaneSigilShaderMaterial('#f59e0b'), [])
-
   useEffect(() => () => sigilMat.dispose(), [sigilMat])
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
     sigilMat.uniforms.uTime.value = t * (feverActive ? 2.2 : 1.0)
-    let colorHex = '#e6b04c'
-    if (inEctoplasm) {
-      colorHex = '#10b981'
-    } else if (feverActive) {
-      colorHex = '#2dd4bf'
+    let [colorHex, intensity] = ['#e6b04c', 0.48]
+    if (feverActive) {
+      ;[colorHex, intensity] = [inEctoplasm ? '#10b981' : '#2dd4bf', 0.92]
+    } else if (inEctoplasm) {
+      ;[colorHex, intensity] = ['#10b981', 0.86]
     }
     sigilMat.uniforms.uColor.value.set(colorHex)
-    let intensity = 0.48
-    if (feverActive) {
-      intensity = 0.92
-    } else if (inEctoplasm) {
-      intensity = 0.86
-    }
     sigilMat.uniforms.uIntensity.value = intensity
     if (ringRef.current) {
-      const sc = 1 + Math.sin(t * (feverActive ? 6 : 2.5)) * 0.04
-      ringRef.current.scale.set(sc, sc, 1)
+      const s = 1 + Math.sin(t * (feverActive ? 6 : 2.5)) * 0.04
+      ringRef.current.scale.set(s, s, 1)
+    }
+  })
+
+  const dim = feverActive ? 1.72 : 1.48
+  return (
+    <group position={[0, 0.036, 0]}>
+      <GeoMeshes
+        items={[
+          e.b(['cir', [0.48, 20]], e.fade('#080612', 0.45), undefined, {
+            rot: e.rx90,
+            renderOrder: 2,
+          }),
+          e.sh('plane', [dim, dim], [0, 0.008, 0], {
+            ref: ringRef,
+            rot: e.rx90,
+            renderOrder: 3,
+            material: sigilMat,
+          }),
+        ]}
+      />
+    </group>
+  )
+}
+
+function advanceSpark(
+  mesh: InstancedMesh,
+  index: number,
+  p: SparkParticle | undefined,
+  dt: number,
+): boolean {
+  if (!p?.active) {
+    setInstMatrix(mesh, index, [0, -50, 0], { scale: [0, 0, 0] })
+    return false
+  }
+  if (dt > 0) {
+    p.life -= dt
+    if (p.life <= 0) {
+      p.active = false
+      setInstMatrix(mesh, index, [0, -50, 0], { scale: [0, 0, 0] })
+      return false
+    }
+    p.x += p.vx * dt
+    p.y += p.vy * dt
+    p.z += p.vz * dt
+    p.vy -= 3.1 * dt
+  }
+  const ratio = Math.max(0, p.life / p.maxLife)
+  const sc = p.size * ratio
+  setInstMatrix(mesh, index, [p.x, p.y, p.z], {
+    rot: [ratio * 5, ratio * 7, 0],
+    scale: [sc, sc, sc],
+  })
+  _color.set(p.colorHex)
+  mesh.setColorAt(index, _color)
+  return true
+}
+
+function SparkBurstSystemInner({
+  sparksRef,
+  paused,
+}: {
+  sparksRef: RefObject<SparkParticle[]>
+  paused: boolean
+}) {
+  const meshRef = useRef<InstancedMesh>(null)
+  const hadActiveRef = useRef(true)
+
+  useFrame((_, delta) => {
+    const mesh = meshRef.current
+    if (!mesh) {
+      return
+    }
+    const dt = paused ? 0 : Math.min(delta, 0.05)
+    const list = sparksRef.current
+    if (!(list.some((s) => s.active) || hadActiveRef.current)) {
+      return
+    }
+    let stillActive = false
+    for (let i = 0; i < MAX_SPARKS; i++) {
+      if (advanceSpark(mesh, i, list[i], dt)) {
+        stillActive = true
+      }
+    }
+    hadActiveRef.current = stillActive
+    mesh.instanceMatrix.needsUpdate = true
+    if (stillActive && mesh.instanceColor) {
+      mesh.instanceColor.needsUpdate = true
     }
   })
 
   return (
-    <group position={[0, 0.036, 0]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
-        <circleGeometry args={[0.48, 20]} />
-        <meshBasicMaterial color="#080612" transparent opacity={0.45} depthWrite={false} />
-      </mesh>
-      <mesh
-        ref={ringRef}
-        position={[0, 0.008, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        renderOrder={3}
-        material={sigilMat}
-      >
-        <planeGeometry args={[feverActive ? 1.72 : 1.48, feverActive ? 1.72 : 1.48]} />
-      </mesh>
-    </group>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, MAX_SPARKS]} frustumCulled={false}>
+      <octahedronGeometry args={[1, 0]} />
+      <meshStandardMaterial
+        color="#d8d0c4"
+        emissive="#d97706"
+        emissiveIntensity={1.1}
+        roughness={0.25}
+      />
+    </instancedMesh>
   )
 }
+
+export const SparkBurstSystem = React.memo(SparkBurstSystemInner)
+
+function BellSonarWaveInner({ bellWaveRef }: { bellWaveRef: RefObject<BellWaveState> }) {
+  const ringRef = useRef<Mesh>(null)
+  const matRef = useRef<MeshBasicMaterial>(null)
+  const sonarTex = useMemo(() => createBellSonarTexture(), [])
+  useEffect(() => () => sonarTex.dispose(), [sonarTex])
+
+  useFrame((_, delta) => {
+    const [w, mesh, mat] = [bellWaveRef.current, ringRef.current, matRef.current]
+    if (!(mesh && mat)) {
+      return
+    }
+    if (!w.active) {
+      mesh.visible = false
+      return
+    }
+    w.progress += Math.min(delta, 0.05) * 1.85
+    if (w.progress >= 1) {
+      w.active = false
+      mesh.visible = false
+      return
+    }
+    mesh.visible = true
+    mesh.position.set(w.x, 0.072, w.z)
+    const d = 1.6 + w.progress * 23.0
+    mesh.scale.set(d, d, 1)
+    mesh.rotation.z = w.progress * 1.4
+    mat.opacity = (1 - w.progress) * 0.92
+  })
+
+  const sonarMat = { map: sonarTex, transparent: true, opacity: 0.9, depthWrite: false }
+  return (
+    <GeoMeshes
+      items={[
+        e.b(['plane', [1, 1]], sonarMat, undefined, {
+          ref: ringRef,
+          matRef,
+          visible: false,
+          rot: e.rx90,
+          renderOrder: 6,
+        }),
+      ]}
+    />
+  )
+}
+
+export const BellSonarWave = React.memo(BellSonarWaveInner)

@@ -11,8 +11,17 @@ import { levelProgress, levelRewards, titleFor } from '../data/progression.ts'
 import { markLevelSeen } from './notices.ts'
 import { openProfile, reportSheet } from './profile.ts'
 import { noteLevel } from './sfx.ts'
-import { button, countUp, el, setBar, signedMoney, swallow } from './sheet.ts'
-
+import {
+  addBtn,
+  button,
+  countUp,
+  el,
+  listRow,
+  setBar,
+  signedMoney,
+  swallow,
+  xpBar,
+} from './sheet.ts'
 export interface ResultView {
   tone: 'win' | 'loss' | 'even'
   title: string
@@ -28,13 +37,11 @@ export interface ResultView {
   /** Shown instead of the money lines when there's no settlement to show. */
   pending?: string
 }
-
 export interface ResultHandlers {
   rematch: () => void
   next: () => void
   saloon: () => void
 }
-
 /** The man across the street, for his poster and Report (a live player or a ghost's owner). */
 export interface OpponentRef {
   name: string
@@ -42,7 +49,6 @@ export interface OpponentRef {
   /** The match id, attached to a report. */
   context: string
 }
-
 function settlementLines(panel: HTMLElement, s: Settlement | null, pending: string): void {
   const list = el('ul', 'ow-results-lines', panel)
   if (!s) {
@@ -50,10 +56,11 @@ function settlementLines(panel: HTMLElement, s: Settlement | null, pending: stri
     return
   }
   for (const l of s.lines) {
-    const li = el('li', '', list)
-    el('span', '', li, l.label)
-    el('b', l.amount < 0 ? 'neg' : 'pos', li, l.amount ? signedMoney(l.amount) : '')
-    el('i', '', li, l.xp ? `+${l.xp} XP` : '')
+    listRow(list, [
+      ['span', '', l.label],
+      ['b', l.amount < 0 ? 'neg' : 'pos', l.amount ? signedMoney(l.amount) : ''],
+      ['i', '', l.xp ? `+${l.xp} XP` : ''],
+    ])
   }
   const total = el('li', 'ow-results-total', list)
   el('span', '', total, s.streak > 1 ? `Total · ${s.streak}-win streak` : 'Total')
@@ -63,13 +70,15 @@ function settlementLines(panel: HTMLElement, s: Settlement | null, pending: stri
     el('li', 'ow-results-pair', list, `Same opponent again: ${Math.round(s.pairFactor * 100)}% pay`)
   }
   if (s.purse !== null) {
-    const purse = el('li', 'ow-results-purse', list)
-    countUp(purse, { from: s.purse - s.delta, to: s.purse }, (n) => `Purse ${money(n)}`, 1100)
+    countUp(
+      el('li', 'ow-results-purse', list),
+      { from: s.purse - s.delta, to: s.purse },
+      (n) => `Purse ${money(n)}`,
+      1100,
+    )
   }
 }
-
 const ms = (v: number | null): string => (v === null ? '—' : `${Math.round(v)} ms`)
-
 /** The results sheet over the kill cam. */
 export class ResultsPanel {
   readonly root: HTMLElement
@@ -88,7 +97,6 @@ export class ResultsPanel {
   private rematch: 'open' | 'voted' | 'closed' = 'open'
   /** The settlement's XP and level numbers, when the server sends them. */
   private readonly booked: SettlementLevels | null
-
   constructor(
     parent: HTMLElement,
     v: ResultView,
@@ -107,18 +115,18 @@ export class ResultsPanel {
     el('h2', 'ow-results-title', details, v.title)
     el('p', 'ow-hub-note ow-results-sub', details, v.sub)
     const draws = el('div', 'ow-results-draws', details)
-    const cell = (who: string, t: number | null): void => {
+    for (const [who, t] of [
+      ['You', v.you],
+      ['Him', v.them],
+    ] as const) {
       const c = el('div', 'ow-results-draw', draws)
       el('span', 'ow-results-who', c, who)
       el('b', '', c, ms(t))
     }
-    cell('You', v.you)
-    cell('Him', v.them)
     settlementLines(details, v.settlement, v.pending ?? 'Adding up…')
     this.levelBox = el('div', 'ow-results-level', details)
     this.levelBox.setAttribute('role', 'status')
-    const track = el('div', 'ow-xp', details)
-    this.bar = el('div', 'ow-xp-fill', track)
+    this.bar = xpBar(details)
     this.barLabel = el('div', 'ow-xp-label', details)
     // the server's own before/after (from the committed ledger) wins over what the client captured
     this.booked = settlementLevels(v.settlement)
@@ -131,37 +139,35 @@ export class ResultsPanel {
     button(row, 'Menu', h.saloon).title = 'Return to the saloon'
     this.nextBtn = button(row, 'Next duel', h.next)
     this.nextBtn.title = 'Queue for the next Bounty Hunt duel'
-    this.rematchBtn = button(
+    this.rematchBtn = addBtn(
       row,
       'Rematch',
+      {
+        className: 'ow-btn ow-btn-primary ow-results-rematch',
+        title: 'Request a rematch with this opponent',
+      },
       () => {
         if (this.rematch === 'open') {
           this.voted()
           h.rematch()
         }
       },
-      true,
     )
-    this.rematchBtn.classList.add('ow-results-rematch')
-    this.rematchBtn.title = 'Request a rematch with this opponent'
     if (!v.canRematch) {
       this.closeRematch()
     }
     if (opponent) {
       const who = el('div', 'ow-hub-row ow-feat-opponent', actions)
       const label = opponent.kind === 'ghost' ? 'His owner’s poster' : 'His poster'
-      button(who, label, () =>
+      addBtn(who, label, { title: `View ${opponent.name}’s wanted poster` }, () =>
         openProfile(this.root, opponent.name, { context: opponent.context }),
-      ).title = `View ${opponent.name}’s wanted poster`
-      const rep = button(who, 'Report', () =>
+      )
+      addBtn(who, 'Report', { kind: 'danger', title: `Report ${opponent.name}` }, () =>
         reportSheet(this.root, opponent.name, { context: opponent.context }),
       )
-      rep.classList.add('ow-btn-danger')
-      rep.title = `Report ${opponent.name}`
     }
     requestAnimationFrame(() => this.root.classList.add('on'))
   }
-
   /** The XP bar (and a level-up banner when the level changed). */
   setXp(xpBefore: number | null, xpAfter: number | null): void {
     const booked = this.booked
@@ -186,16 +192,11 @@ export class ResultsPanel {
       el('span', 'ow-results-seal', this.levelBox, String(a.level))
       const stamp = el('div', 'ow-results-stamp', this.levelBox)
       el('b', '', stamp, 'Level up')
-      el(
-        'span',
-        '',
-        stamp,
-        `${titleFor(a.level)} · +${money(booked ? booked.levelReward : levelRewards(b.level, a.level))}`,
-      )
+      const reward = booked ? booked.levelReward : levelRewards(b.level, a.level)
+      el('span', '', stamp, `${titleFor(a.level)} · +${money(reward)}`)
       this.levelBox.classList.add('on')
     }
   }
-
   /** Rematch votes from the server: [seat0, seat1], and how many rematches the room has left. */
   setVotes(votes: readonly [boolean, boolean], me: 0 | 1, left: number): void {
     const mine = votes[me]
@@ -215,16 +216,13 @@ export class ResultsPanel {
       this.vote.textContent = 'Waiting for him…'
     }
   }
-
   say(text: string): void {
     this.vote.textContent = text
   }
-
   /** Your Bounty Hunt record, once the server has it. */
   setRecord(text: string): void {
     this.record.textContent = text
   }
-
   /** You asked: the button stays, quiet and disabled, while you wait on him. */
   private voted(): void {
     if (this.rematch !== 'open') {
@@ -236,7 +234,6 @@ export class ResultsPanel {
     this.rematchBtn.classList.remove('ow-btn-primary')
     this.rematchBtn.setAttribute('aria-pressed', 'true')
   }
-
   /** No rematch is possible any more: hide the button and hand the lead to Next bounty. */
   closeRematch(): void {
     if (this.rematch === 'closed') {
@@ -247,17 +244,14 @@ export class ResultsPanel {
     this.rematchBtn.hidden = true
     this.nextBtn.classList.add('ow-btn-primary')
   }
-
   /** The room closed (or the line died) after the verdict. */
   disableRematch(): void {
     this.closeRematch()
   }
-
   close(): void {
     this.root.remove()
   }
 }
-
 /** What the results sheet says for a room's verdict, from your seat. */
 export function resultView(
   r: DuelResult,

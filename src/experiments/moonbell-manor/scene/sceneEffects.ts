@@ -1,22 +1,29 @@
+import { type Camera, PerspectiveCamera, Vector3 } from 'three'
+import { approach } from '../../shared/input/touch.ts'
 import { formatSignedNumber } from '../../shared/utils/format.ts'
+import { getConfig } from '../config/rules.ts'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics } from '../platform/haptics.ts'
 import { clampHarmony } from '../simulation/shiftState.ts'
 import type {
   CaretakerActionAnim,
-  ServedCupEffect,
   SparkParticle,
-  SpectralRiftEffect,
   TeaType,
   ToastTone,
   WorldPopup,
 } from '../types.ts'
-import { MAX_SPARKS } from './props/BellAndSparks.tsx'
-import type { SceneActionContext, SceneRefs, SceneSetters, SceneSimState } from './sceneTypes.ts'
+import { MAX_SPARKS } from './props/HauntedEffects.tsx'
+import type { SceneActionContext, SceneRenderState, SceneSimState } from './SceneWorld.tsx'
+
+export function addScore(ctx: SceneActionContext, pts: number): void {
+  if (pts) {
+    ctx.setGameState((prev) => ({ ...prev, score: prev.score + pts }))
+  }
+}
 
 /** Allocates the fixed-size reusable spark particle pool. */
-export function createInitialSparkPool(): SparkParticle[] {
-  return Array.from({ length: MAX_SPARKS }, () => ({
+export const createInitialSparkPool = (): SparkParticle[] =>
+  Array.from({ length: MAX_SPARKS }, () => ({
     active: false,
     x: 0,
     y: -50,
@@ -29,95 +36,133 @@ export function createInitialSparkPool(): SparkParticle[] {
     colorHex: '#f59e0b',
     size: 0.12,
   }))
+
+type Pt = readonly [number, number, number]
+const _camDesired = new Vector3()
+const _camLookAt = new Vector3()
+
+export const INITIAL_CAMERA = {
+  fov: getConfig('fov'),
+  near: 0.4,
+  far: 140,
+  position: [getConfig('cameraX'), getConfig('cameraY'), getConfig('cameraZ')] as [
+    number,
+    number,
+    number,
+  ],
 }
 
-export interface SparkBurstParams {
-  x: number
-  y: number
-  z: number
-  colorHex: string
-  count?: number
+/** Computes responsive pullback, FOV, and horizontal follow weights for portrait & wide screens. */
+export function computeCameraRig(width: number, height: number) {
+  const aspect = width / Math.max(1, height)
+  const clampedAspect = Math.max(aspect, 0.32)
+  const baseFov = getConfig('fov')
+  let pullback = aspect < 1.35 ? 1.08 : 1
+  let fov = aspect < 1.35 ? baseFov + 3 : baseFov
+  if (aspect < 1) {
+    pullback = Math.min(1.88, 1.04 / clampedAspect ** 0.56)
+    fov = Math.min(78, baseFov / clampedAspect ** 0.36)
+  }
+  let [followX, lookX] = [0.38, 0.3]
+  if (aspect < 0.55) {
+    ;[followX, lookX] = [0.72, 0.62]
+  } else if (aspect < 0.85) {
+    ;[followX, lookX] = [0.55, 0.45]
+  }
+  return { aspect, pullback, fov, followX, lookX }
 }
 
-/** Activates up to `count` pooled sparks around `(x, y, z)` with upward burst velocity. */
-export function spawnSparks(list: SparkParticle[], params: SparkBurstParams): void {
-  const count = params.count ?? 16
+/** Smoothly frames the Caretaker during launch countdown or active follow tracking. */
+export function updateSceneCamera(
+  camera: Camera,
+  viewport: readonly [number, number],
+  playerPos: Vector3,
+  opts: { dt: number; sim?: SceneSimState },
+): void {
+  const { pullback, followX, lookX } = computeCameraRig(viewport[0], viewport[1])
+  const { dt, sim } = opts
+  const shake = sim && sim.shakeTimer > 0 ? sim.shakeMag * Math.min(1, sim.shakeTimer * 4) : 0
+  const jitter = (s: number) => (shake > 0 ? (Math.random() - 0.5) * shake * s : 0)
+
+  _camDesired.set(
+    playerPos.x * followX + getConfig('cameraX') + jitter(1),
+    getConfig('cameraY') * pullback + jitter(0.65),
+    playerPos.z * (sim ? 0.38 : 0.42) + getConfig('cameraZ') * pullback,
+  )
+  camera.position.lerp(_camDesired, Math.min(1, (sim ? 5.2 : 5) * dt))
+  _camLookAt.set(playerPos.x * lookX, sim ? 0.55 : 0.4, sim ? playerPos.z * 0.3 - 0.5 : -0.4)
+  camera.lookAt(_camLookAt)
+
+  if (sim && camera instanceof PerspectiveCamera) {
+    const targetFov = sim.baseFov + (sim.dashTimer > 0 ? 4.2 : 0)
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov = approach(camera.fov, targetFov, 14, dt)
+      camera.updateProjectionMatrix()
+    }
+  }
+}
+
+/** Activates up to `count` pooled sparks around `pos` with upward burst velocity. */
+export function spawnSparks(ctx: SceneActionContext, pos: Pt, colorHex: string, count = 16): void {
+  const list = ctx.refs.sparksRef.current
   let spawned = 0
   for (let i = 0; i < MAX_SPARKS && spawned < count; i++) {
     const p = list[i]
     if (p && !p.active) {
       const angle = Math.random() * Math.PI * 2
       const speed = 1.6 + Math.random() * 2.9
-      p.active = true
-      p.x = params.x
-      p.y = params.y
-      p.z = params.z
-      p.vx = Math.cos(angle) * speed
-      p.vy = 2.0 + Math.random() * 2.6
-      p.vz = Math.sin(angle) * speed
-      p.life = 0.52 + Math.random() * 0.45
-      p.maxLife = p.life
-      p.colorHex = params.colorHex
-      p.size = 0.08 + Math.random() * 0.11
+      const life = 0.52 + Math.random() * 0.45
+      Object.assign(p, {
+        active: true,
+        x: pos[0],
+        y: pos[1],
+        z: pos[2],
+        vx: Math.cos(angle) * speed,
+        vy: 2.0 + Math.random() * 2.6,
+        vz: Math.sin(angle) * speed,
+        life,
+        maxLife: life,
+        colorHex,
+        size: 0.08 + Math.random() * 0.11,
+      })
       spawned++
     }
   }
 }
 
-export interface PopupParams {
-  x: number
-  y: number
-  z: number
-  text: string
-  tone?: WorldPopup['tone']
+export function spawnPopup(
+  ctx: SceneActionContext,
+  [x, y, z]: Pt,
+  text: string,
+  tone: WorldPopup['tone'] = 'gold',
+) {
+  const r = ctx.refs
+  r.popupsRef.current = [
+    ...r.popupsRef.current.slice(-5),
+    { id: r.simRef.current.nextFxId++, x, y, z, text, tone, life: 1.15, maxLife: 1.15 },
+  ]
+  ctx.patch({ popups: r.popupsRef.current })
 }
 
-export function spawnPopup(ctx: SceneActionContext, params: PopupParams): void {
-  const popup: WorldPopup = {
-    id: ctx.refs.simRef.current.nextFxId++,
-    x: params.x,
-    y: params.y,
-    z: params.z,
-    text: params.text,
-    tone: params.tone ?? 'gold',
-    life: 1.15,
-    maxLife: 1.15,
-  }
-  ctx.refs.popupsRef.current = [...ctx.refs.popupsRef.current.slice(-5), popup]
-  ctx.setters.setPopups(ctx.refs.popupsRef.current)
+export function spawnRift(
+  ctx: SceneActionContext,
+  [x, y, z]: Pt,
+  color: string,
+  [kind, duration, yaw = 0]: readonly ['rift' | 'doorway' | 'ascend' | 'depart', number, number?],
+) {
+  const r = ctx.refs
+  r.riftsRef.current = [
+    ...r.riftsRef.current.slice(-7),
+    { id: r.simRef.current.nextFxId++, x, y, z, yaw, color, kind, age: 0, duration },
+  ]
+  ctx.patch({ rifts: r.riftsRef.current })
 }
 
-export interface RiftEffectParams {
-  x: number
-  y: number
-  z: number
-  yaw: number
-  color: string
-  kind: SpectralRiftEffect['kind']
-  duration: number
-}
-
-export function spawnRift(ctx: SceneActionContext, params: RiftEffectParams): void {
-  const rift: SpectralRiftEffect = {
-    id: ctx.refs.simRef.current.nextFxId++,
-    x: params.x,
-    y: params.y,
-    z: params.z,
-    yaw: params.yaw,
-    color: params.color,
-    kind: params.kind,
-    age: 0,
-    duration: params.duration,
-  }
-  ctx.refs.riftsRef.current = [...ctx.refs.riftsRef.current.slice(-7), rift]
-  ctx.setters.setRifts(ctx.refs.riftsRef.current)
-}
-
-export function triggerCaretakerAnim(
+export const triggerCaretakerAnim = (
   ctx: SceneActionContext,
   kind: CaretakerActionAnim['kind'],
   duration: number,
-): void {
+) => {
   ctx.refs.actionAnimRef.current = { kind, time: 0, duration }
 }
 
@@ -126,21 +171,24 @@ export function spawnServedCup(
   tableId: number,
   tea: TeaType,
   blessed = false,
-): void {
-  const cup: ServedCupEffect = {
-    id: ctx.refs.simRef.current.nextFxId++,
+) {
+  const r = ctx.refs
+  const fromPos: [number, number, number] = [
+    r.playerPosRef.current.x,
+    1.15,
+    r.playerPosRef.current.z,
+  ]
+  const cup = {
+    id: r.simRef.current.nextFxId++,
     tableId,
     tea,
     blessed,
     life: 1.55,
     maxLife: 1.55,
-    fromPos: [ctx.refs.playerPosRef.current.x, 1.15, ctx.refs.playerPosRef.current.z],
+    fromPos,
   }
-  ctx.refs.servedCupsRef.current = [
-    ...ctx.refs.servedCupsRef.current.filter((item) => item.tableId !== tableId),
-    cup,
-  ]
-  ctx.setters.setServedCups(ctx.refs.servedCupsRef.current)
+  r.servedCupsRef.current = [...r.servedCupsRef.current.filter((i) => i.tableId !== tableId), cup]
+  ctx.patch({ servedCups: r.servedCupsRef.current })
 }
 
 export function kickCamera(sim: SceneSimState, duration = 0.14, magnitude = 0.18): void {
@@ -161,13 +209,12 @@ export function cleanseSpill(ctx: SceneActionContext, spillId: number, refundDas
     return
   }
   ctx.refs.spillsRef.current = ctx.refs.spillsRef.current.filter((sp) => sp.id !== spillId)
-  ctx.setters.setSpills(ctx.refs.spillsRef.current)
+  ctx.patch({ spills: ctx.refs.spillsRef.current })
 
   const s = ctx.refs.simRef.current
-  const witchMult = s.witchingTriggered ? 2 : 1
   const relicMult = ctx.config.activeRelic === 'quicksilverVelvet' ? 2 : 1
   const cycleMult = 1 + (ctx.config.moonCycle - 1) * 0.2
-  const pts = Math.round(60 * witchMult * relicMult * cycleMult)
+  const pts = Math.round(60 * (s.witchingTriggered ? 2 : 1) * relicMult * cycleMult)
   s.harmony = clampHarmony(s.harmony + 4, s.maxHarmony)
   s.shardsEarned += Math.round(5 * relicMult * ctx.config.dailyProfile.shardMultiplier * cycleMult)
   if (refundDash) {
@@ -177,64 +224,44 @@ export function cleanseSpill(ctx: SceneActionContext, spillId: number, refundDas
   gameAudio.playEctoCleanse()
   haptics.trigger('cleanse')
   ctx.callbacks.onContractEvent('cleanse_ecto')
-  spawnSparks(ctx.refs.sparksRef.current, {
-    x: target.x,
-    y: 0.35,
-    z: target.z,
-    colorHex: '#34d399',
-    count: 20,
-  })
-  spawnPopup(ctx, {
-    x: target.x,
-    y: 1.0,
-    z: target.z,
-    text: refundDash ? `Cleansed ${formatSignedNumber(pts)}` : formatSignedNumber(pts),
-    tone: 'emerald',
-  })
-  ctx.setters.setGameState((prev) => ({ ...prev, score: prev.score + pts }))
+  spawnSparks(ctx, [target.x, 0.35, target.z], '#34d399', 20)
+  const signed = formatSignedNumber(pts)
+  spawnPopup(ctx, [target.x, 1.0, target.z], refundDash ? `Cleansed ${signed}` : signed, 'emerald')
+  addScore(ctx, pts)
 }
 
 /** Advances floating popups, served cup props, and spectral rifts, syncing React state only on expiry. */
-export function tickTransientEffects(dt: number, refs: SceneRefs, setters: SceneSetters): void {
-  if (refs.popupsRef.current.length > 0) {
+export function tickTransientEffects(dt: number, ctx: SceneActionContext): void {
+  const dirty: Partial<SceneRenderState> = {}
+  const step = <T extends { life?: number; age?: number; duration?: number }>(
+    ref: { current: T[] },
+    key: 'popups' | 'servedCups' | 'rifts',
+    isAge = false,
+  ) => {
+    if (ref.current.length === 0) {
+      return
+    }
+    const alive = (it: T) => (isAge ? (it.age ?? 0) < (it.duration ?? 0) : (it.life ?? 0) > 0)
     let expired = false
-    for (const popup of refs.popupsRef.current) {
-      popup.life -= dt
-      if (popup.life <= 0) {
+    for (const item of ref.current) {
+      if (isAge && item.age !== undefined) {
+        item.age += dt
+      } else if (item.life !== undefined) {
+        item.life -= dt
+      }
+      if (!alive(item)) {
         expired = true
       }
     }
     if (expired) {
-      refs.popupsRef.current = refs.popupsRef.current.filter((p) => p.life > 0)
-      setters.setPopups(refs.popupsRef.current)
+      ref.current = ref.current.filter(alive)
+      ;(dirty as Record<string, unknown>)[key] = ref.current
     }
   }
-
-  if (refs.servedCupsRef.current.length > 0) {
-    let expired = false
-    for (const cup of refs.servedCupsRef.current) {
-      cup.life -= dt
-      if (cup.life <= 0) {
-        expired = true
-      }
-    }
-    if (expired) {
-      refs.servedCupsRef.current = refs.servedCupsRef.current.filter((c) => c.life > 0)
-      setters.setServedCups(refs.servedCupsRef.current)
-    }
-  }
-
-  if (refs.riftsRef.current.length > 0) {
-    let expired = false
-    for (const rift of refs.riftsRef.current) {
-      rift.age += dt
-      if (rift.age >= rift.duration) {
-        expired = true
-      }
-    }
-    if (expired) {
-      refs.riftsRef.current = refs.riftsRef.current.filter((r) => r.age < r.duration)
-      setters.setRifts(refs.riftsRef.current)
-    }
+  step(ctx.refs.popupsRef, 'popups')
+  step(ctx.refs.servedCupsRef, 'servedCups')
+  step(ctx.refs.riftsRef, 'rifts', true)
+  if (Object.keys(dirty).length > 0) {
+    ctx.patch(dirty)
   }
 }

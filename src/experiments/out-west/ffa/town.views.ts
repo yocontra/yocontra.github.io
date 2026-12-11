@@ -12,23 +12,18 @@ export interface TownView {
   /** The hollow building this view stands in; street views stand outside every building. */
   inside?: string
 }
-
 /** A third-person camera's height over the ground (a rider's eyes are ~1.6 m). */
 const EYE = 1.7
-
 type GroundPoint = readonly [number, number]
-
 const eye = (name: string, from: GroundPoint, to: GroundPoint): TownView => ({
   name,
   from: [from[0], EYE, from[1]],
   to: [to[0], EYE * 0.85, to[1]],
 })
-
 const room = (name: string, inside: string, from: GroundPoint, to: GroundPoint): TownView => ({
   ...eye(name, from, to),
   inside,
 })
-
 export const FRONTIER_VIEWS: TownView[] = [
   { name: 'over-top', from: [52, 48, 53], to: [52, 0, 52], fov: 55 },
   { name: 'over-nw', from: [8, 30, 8], to: [52, 0, 52], fov: 55 },

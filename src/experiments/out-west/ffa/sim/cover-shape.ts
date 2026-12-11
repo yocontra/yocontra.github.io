@@ -1,6 +1,5 @@
 /** Shared deterministic profiles for drawn cover and physical contact. */
 import type { Cover, Rect } from './layout.ts'
-
 export const CANOPY_SEGMENTS = 18
 export const CANOPY_SPANS = 12
 export const WAGON_BED = 0.85
@@ -8,7 +7,6 @@ export const WAGON_WHEEL = 0.6
 export const WELL_EAVE = 2.17
 export const WELL_RISE = 0.4
 export const WELL_CAP = 2.6
-
 export interface ShapedCover extends Rect {
   heightAt: (x: number, z: number) => number
   /** The centre is on the continuous roof, rather than a separate low tongue or coping. */
@@ -16,7 +14,6 @@ export interface ShapedCover extends Rect {
   /** Conservative horizontal section of the drawn solid above this world height. */
   boundsAbove: (height: number) => Rect | null
 }
-
 /** Root-local canvas point; vertical folds keep its contact profile single-valued. */
 export function canopyPoint(
   c: Rect,
@@ -35,7 +32,6 @@ export function canopyPoint(
     y: eave + Math.sin(theta) * (top - eave - sag + seam) + fold,
   }
 }
-
 /** Height on the authored diagonal of one canvas panel's two triangles. */
 function panelHeight(heights: Float64Array, row: number, u: number, v: number) {
   const next = row + CANOPY_SEGMENTS + 1
@@ -45,7 +41,6 @@ function panelHeight(heights: Float64Array, row: number, u: number, v: number) {
   const y01 = heights[row + 1] ?? 0
   return v <= u ? y00 + u * (y10 - y00) + v * (y11 - y10) : y00 + u * (y11 - y01) + v * (y01 - y00)
 }
-
 function wagonHardwareTop(
   a: number,
   b: number,
@@ -78,7 +73,6 @@ function wagonHardwareTop(
   }
   return y
 }
-
 function wagonShape(c: Cover): ShapedCover {
   const alongX = c.w >= c.d
   const length = Math.max(c.w, c.d)
@@ -172,7 +166,6 @@ function wagonShape(c: Cover): ShapedCover {
     },
   }
 }
-
 function wellShape(c: Cover): ShapedCover {
   const base = c.y0 ?? 0
   const size = Math.min(c.w, c.d) - 0.1
@@ -216,7 +209,6 @@ function wellShape(c: Cover): ShapedCover {
     },
   }
 }
-
 export function shapedCover(c: Cover): ShapedCover | null {
   if (c.kind === 'covered_wagon') {
     return wagonShape(c)

@@ -1,14 +1,18 @@
 import type { RankedResumed } from '../contract/ranked.ts'
 import type { RankedSession, ServerMessage } from '../net/ranked.ts'
-import type { ClockEvents, DuelClock, StandoffSpec } from './clock.ts'
-import { callLead, PendingCall } from './pending-call.ts'
+import {
+  type ClockEvents,
+  callLead,
+  createPendingCall,
+  type DuelClock,
+  type StandoffSpec,
+} from './clock.ts'
 
 interface Queued {
   duel: number
   standoff: boolean
   send: () => void
 }
-
 /**
  * How long the server may take to send the call once it has a standoff. The
  * longest wait is the boss's clock: seven strikes at up to 1.6 s each.
@@ -16,9 +20,7 @@ interface Queued {
 const CALL_DEADLINE_MS = 16_000
 /** How long a verdict may take after the call (the outlaw's draw plus a round trip). */
 const VERDICT_DEADLINE_MS = 4000
-
 const noop = (): void => undefined
-
 /**
  * Ranked: the server owns the wait, the cues, the call and the verdict. This
  * clock sends `standoff` and `shot`, and turns server messages into the same
@@ -50,8 +52,7 @@ export class RankedDuelClock implements DuelClock {
   /** The link is down and being resumed: nothing is sent, nothing times out. */
   private reconnecting = false as boolean
   /** The call, sent ahead of itself: presented on its own frame (and its bell scheduled for it). */
-  private readonly pending = new PendingCall()
-
+  private readonly pending = createPendingCall()
   constructor(session: RankedSession, events: ClockEvents) {
     this.session = session
     this.events = events
@@ -62,7 +63,6 @@ export class RankedDuelClock implements DuelClock {
       resumed: (r) => this.onResumed(r),
     })
   }
-
   private onReconnecting(): void {
     if (this.over) {
       return
@@ -72,7 +72,6 @@ export class RankedDuelClock implements DuelClock {
     this.pending.clear()
     this.events.reconnecting(true)
   }
-
   /**
    * Back on the run. The server voided any standoff in flight: forget it and anything queued for
    * it, so the director can stage it again. If the server expects a different outlaw than the
@@ -99,12 +98,10 @@ export class RankedDuelClock implements DuelClock {
     this.events.reconnecting(false)
     this.events.resumed(r.purse)
   }
-
   /** The server's payout for each outlaw beaten this run (for the ledger). */
   paidFor(level: number): number | null {
     return this.paid.get(level) ?? null
   }
-
   /** Bank the run under `name`. On success the session is over (the server closes it). */
   async bank(name: string): ReturnType<RankedSession['finish']> {
     this.banking = true
@@ -117,7 +114,6 @@ export class RankedDuelClock implements DuelClock {
     }
     return r
   }
-
   private drop(reason: string): void {
     if (this.over) {
       return
@@ -128,7 +124,6 @@ export class RankedDuelClock implements DuelClock {
     this.pending.clear()
     this.events.dropped(reason)
   }
-
   private onMessage(m: ServerMessage): void {
     switch (m.type) {
       case 'cue':
@@ -156,7 +151,6 @@ export class RankedDuelClock implements DuelClock {
         break
     }
   }
-
   private onResult(m: Extract<ServerMessage, { type: 'result' }>): void {
     if (this.unresolved === m.duel) {
       this.unresolved = null
@@ -170,7 +164,6 @@ export class RankedDuelClock implements DuelClock {
     this.events.verdict(m)
     this.flush()
   }
-
   private flush(): void {
     while (!(this.over || this.reconnecting) && this.queue.length > 0) {
       const q = this.queue[0]
@@ -185,7 +178,6 @@ export class RankedDuelClock implements DuelClock {
       q.send()
     }
   }
-
   standoff(spec: StandoffSpec): number {
     this.duel++
     const duel = this.duel
@@ -198,12 +190,10 @@ export class RankedDuelClock implements DuelClock {
     this.flush()
     return duel
   }
-
   /** The call's time once the server has sent it ahead (a moment before it), else null. */
   callAt(): number | null {
     return this.pending.time
   }
-
   /** Presents a call sent ahead on its frame, and checks that the server is still talking. */
   tick(now: number): void {
     const due = this.pending.due(now)
@@ -214,7 +204,6 @@ export class RankedDuelClock implements DuelClock {
       this.drop('The server stopped responding.')
     }
   }
-
   shot(target: number, localMs: number | null): void {
     const duel = this.duel
     this.queue.push({
@@ -224,10 +213,8 @@ export class RankedDuelClock implements DuelClock {
     })
     this.flush()
   }
-
   /** The server's clock can't be paused or voided: its verdict stands. */
   readonly cancel: DuelClock['cancel'] = noop
-
   dispose(): void {
     this.over = true
     this.pending.clear()

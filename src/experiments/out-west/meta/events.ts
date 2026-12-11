@@ -6,11 +6,8 @@
  * Call sites (duel-core): `duel/outcome.ts` `win()` (for the boss, only the phase-two kill),
  * `duel/defeat.ts` on a loss or a coward. Never called for Bounty Hunt.
  */
-
 import type { DuelOutcome } from '../data/economy.ts'
-
 export type DuelReportOutcome = DuelOutcome
-
 export interface DuelReport {
   /** Outlaw index into OUTLAWS (0-based). For a daily duel, the outlaw it borrowed. */
   level: number
@@ -34,11 +31,8 @@ export interface DuelReport {
   /** The Daily Outlaw duel. */
   daily: boolean
 }
-
 type Listener = (r: DuelReport) => void
-
 const listeners = new Set<Listener>()
-
 /** Listen for decided attempts. Returns the unsubscribe. */
 export function onDuelReport(fn: Listener): () => void {
   listeners.add(fn)
@@ -46,7 +40,6 @@ export function onDuelReport(fn: Listener): () => void {
     listeners.delete(fn)
   }
 }
-
 /** Called by the duel once per decided attempt. Listener errors never reach the duel. */
 export function reportDuel(r: DuelReport): void {
   for (const fn of listeners) {
@@ -57,21 +50,17 @@ export function reportDuel(r: DuelReport): void {
     }
   }
 }
-
 /**
  * A page the meta-game shows between duels: the Perdition Gazette before the next outlaw's poster,
  * or the boss epilogue and credits before the end ledger. The duel awaits it with input held, then
  * carries on. Null when there is nothing to show (or no handler is set).
  */
 export type Interlude = { kind: 'next'; level: number } | { kind: 'end'; legend: boolean }
-
 let interludeFn: ((i: Interlude) => Promise<void> | null) | null = null
-
 /** The meta-game's single interlude handler (the Gazette). */
 export function setInterlude(fn: ((i: Interlude) => Promise<void> | null) | null): void {
   interludeFn = fn
 }
-
 /**
  * Called by the duel at `nextLevel()` (kind 'next', the outlaw about to be faced) and at `toEnd()`
  * before the ledger (kind 'end'). Await the promise if one comes back; never throws or rejects.

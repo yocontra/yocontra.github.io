@@ -37,10 +37,8 @@
  * - A signed-in run whose window passes is recorded on the leaderboard as it stood.
  */
 import { reopensOn } from '../data/sinks.ts'
-
 /** How long after a drop the run can be resumed (§11.1: resume tickets live 30 s). */
 export const RANKED_RESUME_WINDOW_MS = 30_000
-
 /** `POST /sessions` 201. */
 export interface RankedSessionResponse {
   sessionId: string
@@ -48,14 +46,12 @@ export interface RankedSessionResponse {
   /** Bearer secret for resuming this run. Keep it in memory for the life of the run. */
   resumeToken: string
 }
-
 /** `POST /sessions` refusal (503 when over budget). */
 export interface RankedRefusal {
   ok: false
   error: string
   reason: 'over_budget'
 }
-
 /** Sent in `hello` when the socket resumed an existing run. */
 export interface RankedResumed {
   /** The outlaw to face next (0-based). */
@@ -73,9 +69,7 @@ export interface RankedResumed {
   /** Duels decided so far (paid or lost). */
   duels: number
 }
-
 export type RankedOutcome = 'win' | 'loss' | 'coward'
-
 export type RankedServerMessage =
   | {
       type: 'hello'
@@ -103,14 +97,12 @@ export type RankedServerMessage =
     }
   | { type: 'final'; total: number; rank: number }
   | { type: 'error'; message: string; fatal: boolean }
-
 /** The run's socket URL with the resume token. */
 export function resumeUrl(wsUrl: string, token: string): string {
   const u = new URL(wsUrl)
   u.searchParams.set('resume', token)
   return u.toString()
 }
-
 /** What ranked says when the month's budget is spent (the server's `error` wins when it sends one). */
 export function rankedClosedCopy(now = new Date()): string {
   return `Ranked is closed until ${reopensOn(now)} (UTC). Practice is still open.`

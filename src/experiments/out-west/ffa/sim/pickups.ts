@@ -15,6 +15,8 @@ import {
   WEAPON_SHOTGUN,
 } from '../../contract/town.ts'
 import {
+  commitShot,
+  DEG,
   pressed,
   rayEnd,
   recordShot,
@@ -41,7 +43,6 @@ import {
   SHOTGUN_PELLETS,
   SHOTGUN_RANGE,
   SHOTGUN_SHELLS,
-  TICK_MS,
 } from './constants.ts'
 import { applyDamage } from './death.ts'
 import { applyPropStrikes, type PropStrike, traceEnvironment } from './environment-response.ts'
@@ -53,8 +54,6 @@ import { activePlayers, dist2, isProtected, type World } from './state.ts'
 import { strikeTumbleweeds } from './tumbleweed-hits.ts'
 import type { Player } from './types.ts'
 import { shatterGlass } from './windows.ts'
-
-const DEG = Math.PI / 180
 
 /** Give `p` what's at a spot. False if they can't take it (already holding dynamite). */
 function take(p: Player, kind: string): boolean {
@@ -71,7 +70,6 @@ function take(p: Player, kind: string): boolean {
   p.deadEyeStart = -1
   return true
 }
-
 /** The first eligible player standing on a spot takes it. */
 function claim(
   w: World,
@@ -87,7 +85,6 @@ function claim(
   }
   return -1
 }
-
 /** Walk over an available spot to take it. Spawn-protected players can take weapons. */
 export function updatePickups(w: World): void {
   for (const pk of w.pickups) {
@@ -105,25 +102,49 @@ export function updatePickups(w: World): void {
     }
   }
 }
-
-/** Lose pickup weapons and dynamite (death, respawn). */
-export function clearPickups(p: Player): void {
-  p.weapon = WEAPON_REVOLVER
-  p.weaponRounds = 0
-  p.dynamite = 0
-}
-
 function spend(w: World, p: Player, intervalMs: number): void {
   p.weaponRounds--
-  p.fireCooldownMs = (p.fireCooldownMs > -TICK_MS ? p.fireCooldownMs : 0) + intervalMs
-  p.lastFireTick = w.tick
-  p.protectUntil = Math.min(p.protectUntil, w.tick)
-  p.stats.shots++
+  commitShot(w, p, intervalMs)
   if (p.weaponRounds <= 0) {
     p.weapon = WEAPON_REVOLVER
   }
 }
-
+function traceWeaponRays(
+  w: World,
+  p: Player,
+  rays: readonly ShotRay[],
+  opts: { time: number; damagePerHit: number },
+) {
+  const { time, damagePerHit } = opts
+  const hits = new Map<number, number>()
+  const propStrikes: PropStrike[] = []
+  const traces: {
+    ray: ShotRay
+    range: number
+    target: number
+    wall: boolean
+    sceneryHit: ReturnType<typeof traceEnvironment>['hit']
+  }[] = []
+  for (const ray of rays) {
+    const scenery = traceEnvironment(w, ray)
+    const wall = scenery.range
+    shatterGlass(w, ray, wall)
+    const hit = traceTargets(w, p, { ...ray, maxT: wall }, time)
+    if (hit) {
+      hits.set(hit.id, (hits.get(hit.id) ?? 0) + damagePerHit)
+    } else {
+      propStrikes.push({ hit: scenery.hit, ray, damage: damagePerHit })
+    }
+    traces.push({
+      ray,
+      range: hit?.t ?? wall,
+      target: hit?.id ?? NONE,
+      wall: wall < ray.maxT,
+      sceneryHit: scenery.hit,
+    })
+  }
+  return { hits, propStrikes, traces }
+}
 function fireRifle(w: World, p: Player, aim: number, viewTime: number): void {
   const spread = spreadFor(p)
   p.bloom = bloomAfterShot(WEAPON_RIFLE, p.bloom)
@@ -133,73 +154,55 @@ function fireRifle(w: World, p: Player, aim: number, viewTime: number): void {
     ...shotRay(p, aim, jitter * spread * DEG, jitter * spread * DEG * 0.6),
     maxT: RIFLE_RANGE,
   }
-  const scenery = traceEnvironment(w, ray)
-  const wall = scenery.range
-  shatterGlass(w, ray, wall)
   const time = rewindTime(w, viewTime)
-  const hit = traceTargets(w, p, { ...ray, maxT: wall }, time)
-  let flags = SHOT_RIFLE
-  if (hit) {
-    flags |= SHOT_HIT
-    strike(w, p, { targetId: hit.id, time, damage: RIFLE_DAMAGE, deadEye: false, aim })
-  } else if (wall < RIFLE_RANGE) {
-    flags |= SHOT_WALL
+  const { traces, propStrikes } = traceWeaponRays(w, p, [ray], {
+    time,
+    damagePerHit: RIFLE_DAMAGE,
+  })
+  const t = traces[0]
+  if (!t) {
+    return
   }
-  const range = hit?.t ?? wall
-  strikeTumbleweeds(w, [{ ray, range }], time)
-  recordShot(w, p, ray, { range, target: hit?.id ?? NONE, flags })
+  const hit = t.target !== NONE
+  if (hit) {
+    strike(w, p, { targetId: t.target, time, damage: RIFLE_DAMAGE, deadEye: false, aim })
+  }
+  const missFlag = t.wall ? SHOT_WALL : 0
+  const flags = SHOT_RIFLE | (hit ? SHOT_HIT : missFlag)
+  strikeTumbleweeds(w, [{ ray, range: t.range }], time)
+  recordShot(w, p, ray, { range: t.range, target: t.target, flags })
   if (!hit) {
-    applyPropStrikes(w, [{ hit: scenery.hit, ray, damage: RIFLE_DAMAGE }])
+    applyPropStrikes(w, propStrikes)
   }
 }
-
 function fireShotgun(w: World, p: Player, aim: number, viewTime: number): void {
-  // Capture the current weapon's cone before spending the last shell switches it.
   const cone = spreadFor(p)
   spend(w, p, SHOTGUN_FIRE_MS)
   const time = rewindTime(w, viewTime)
-  const damage = new Map<number, number>()
-  const propStrikes: PropStrike[] = []
-  const traces: { ray: ShotRay; range: number; target: number; wall: boolean }[] = []
-  for (let i = 0; i < SHOTGUN_PELLETS; i++) {
-    // An even fan with a little jitter, so the pattern is fair but not a fixed comb.
+  const rays = Array.from({ length: SHOTGUN_PELLETS }, (_, i) => {
     const lane = (i / (SHOTGUN_PELLETS - 1) - 0.5) * cone
     const jitter = hashSigned(w.seed, p.id, w.tick, i) * (cone / SHOTGUN_PELLETS / 2)
-    const ray = {
-      ...shotRay(p, aim, (lane + jitter) * DEG, jitter * DEG * 0.4),
-      maxT: SHOTGUN_RANGE,
-    }
-    const scenery = traceEnvironment(w, ray)
-    const wall = scenery.range
-    shatterGlass(w, ray, wall)
-    const hit = traceTargets(w, p, { ...ray, maxT: wall }, time)
-    if (hit) {
-      damage.set(hit.id, (damage.get(hit.id) ?? 0) + SHOTGUN_PELLET_DAMAGE)
-    }
-    if (!hit) {
-      propStrikes.push({ hit: scenery.hit, ray, damage: SHOTGUN_PELLET_DAMAGE })
-    }
-    traces.push({ ray, range: hit?.t ?? wall, target: hit?.id ?? NONE, wall: wall < SHOTGUN_RANGE })
-  }
+    return { ...shotRay(p, aim, (lane + jitter) * DEG, jitter * DEG * 0.4), maxT: SHOTGUN_RANGE }
+  })
+  const { hits, propStrikes, traces } = traceWeaponRays(w, p, rays, {
+    time,
+    damagePerHit: SHOTGUN_PELLET_DAMAGE,
+  })
   let target = NONE
   let most = 0
-  for (const [id, dmg] of damage) {
-    // One hit per target per shell, so stats count shells, not pellets.
+  for (const [id, dmg] of hits) {
     strike(w, p, { targetId: id, time, damage: dmg, deadEye: false, aim })
     if (dmg > most) {
       most = dmg
       target = id
     }
   }
-  // Pick a real pellet for the shell's representative hit, while retaining every pellet ray.
-  const representative = traces.find((t) => t.target === target) ?? traces[0]
-  if (representative) {
-    const flags =
-      SHOT_SHOTGUN |
-      (target === NONE ? 0 : SHOT_HIT) |
-      (target === NONE && representative.wall ? SHOT_WALL : 0)
-    recordShot(w, p, representative.ray, {
-      range: representative.range,
+  const rep = traces.find((t) => t.target === target) ?? traces[0]
+  if (rep) {
+    const missFlag = rep.wall ? SHOT_WALL : 0
+    const flags = SHOT_SHOTGUN | (target === NONE ? missFlag : SHOT_HIT)
+    recordShot(w, p, rep.ray, {
+      range: rep.range,
       target,
       flags,
       pellets: traces.map((t) => rayEnd(t.ray, t.range)),
@@ -208,7 +211,6 @@ function fireShotgun(w: World, p: Player, aim: number, viewTime: number): void {
   strikeTumbleweeds(w, traces, time)
   applyPropStrikes(w, propStrikes)
 }
-
 /** Fire the pickup weapon in hand. Assumes `canFire` passed and `p.weapon` isn't the revolver. */
 export function firePickupWeapon(w: World, p: Player, aim: number, viewTime: number): void {
   if (p.weapon === WEAPON_RIFLE) {
@@ -217,7 +219,6 @@ export function firePickupWeapon(w: World, p: Player, aim: number, viewTime: num
     fireShotgun(w, p, aim, viewTime)
   }
 }
-
 /** `BTN_THROW`: lob the stick along your aim, stopping short of walls. */
 export function maybeThrow(w: World, p: Player, buttons: number, aim: number): void {
   const free =
@@ -244,7 +245,6 @@ export function maybeThrow(w: World, p: Player, buttons: number, aim: number): v
   w.fuses.push({ by: p.id, x, z, explodeAt: w.tick + DYNAMITE_FUSE_TICKS })
   w.events.push({ type: 'dynamite_thrown', player: p.id, x, z, fuseTicks: DYNAMITE_FUSE_TICKS })
 }
-
 /** Blow lit fuses: 80 damage within 4 m behind no wall. Showdown rings and i-frames are immune. */
 export function updateFuses(w: World): void {
   const due = w.fuses.filter((f) => w.tick >= f.explodeAt)

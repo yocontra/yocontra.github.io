@@ -29,7 +29,6 @@ import { cancelChannel, spillCarry } from './death.ts'
 import { inRect, zoneAt } from './layout.ts'
 import { activePlayers, dist2, humanCount, isProtected, type World } from './state.ts'
 import type { Player } from './types.ts'
-
 /** Bank the whole carry. Banked money goes to the wallet via the lobby's ledger flush. */
 export function deposit(w: World, p: Player): void {
   const amount = p.carried
@@ -57,7 +56,6 @@ export function deposit(w: World, p: Player): void {
   })
   w.events.push({ type: 'deposit', player: p.id, amount, commission })
 }
-
 function strongboxDistance(w: World, p: Player): boolean {
   const box = w.strongbox
   const spot = box ? w.layout.strongboxes[box.spot] : undefined
@@ -68,15 +66,12 @@ function strongboxDistance(w: World, p: Player): boolean {
     dist2(p.x, p.z, spot.x, spot.z) <= STRONGBOX_RADIUS ** 2
   )
 }
-
 function strongboxInReach(w: World, p: Player): boolean {
   return w.strongbox !== null && w.strongbox.openedBy < 0 && strongboxDistance(w, p)
 }
-
 export function canStartChannel(p: Player): boolean {
   return p.alive && !p.channel && p.showdown < 0 && p.lingerUntil < 0
 }
-
 /** Start a channel from a fresh press. Accepting a call-out is handled before this, by the showdown. */
 export function startChannel(w: World, p: Player, buttons: number): void {
   if (!canStartChannel(p)) {
@@ -109,7 +104,6 @@ export function startChannel(w: World, p: Player, buttons: number): void {
     p.channel = { kind: CHANNEL_STRONGBOX, ticks: 0, total: STRONGBOX_CHANNEL_TICKS }
   }
 }
-
 function finishChannel(w: World, p: Player, kind: number): void {
   if (kind === CHANNEL_BANK || kind === CHANNEL_STAGE) {
     deposit(w, p)
@@ -125,7 +119,6 @@ function finishChannel(w: World, p: Player, kind: number): void {
     leaveTown(w, p)
   }
 }
-
 /** The end of the 5 s "Leave town" channel: banked inside the bank, dropped anywhere else. */
 function leaveTown(w: World, p: Player): void {
   if (inRect(w.grid.bankArea, p.x, p.z)) {
@@ -136,7 +129,6 @@ function leaveTown(w: World, p: Player): void {
   p.gone = true
   w.events.push({ type: 'left', player: p.id })
 }
-
 /**
  * Advance a channel. Damage (and death) always cancels it; a zone channel only cancels when the
  * rider leaves its zone, and the strongbox channel only when the rider leaves its circle. The
@@ -176,7 +168,6 @@ export function progressChannel(w: World, p: Player): void {
     finishChannel(w, p, ch.kind)
   }
 }
-
 /** Automatic pickup within 1.2 m (2.5 m in practice); the killer's 2 s exclusivity; burn after 45 s. */
 export function updateBags(w: World): void {
   const r2 = (w.practice ? PRACTICE_BAG_RADIUS : BAG_PICKUP_RADIUS) ** 2
@@ -199,7 +190,6 @@ export function updateBags(w: World): void {
     return true
   })
 }
-
 /** Spawn a strongbox at a random landmark every 3 minutes (the first a minute in). */
 export function updateStrongbox(w: World): void {
   if (w.nextStrongboxTick === 0) {
@@ -214,7 +204,6 @@ export function updateStrongbox(w: World): void {
   w.strongbox = { spot, value, openedBy: -1, progress: 0 }
   w.events.push({ type: 'strongbox_spawn', spot, value })
 }
-
 /** The player carrying the most (at least $300), refreshed every 2 s. Ties go to the lower id. */
 export function refreshMostWanted(w: World): void {
   let best: Player | null = null

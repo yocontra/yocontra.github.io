@@ -21,9 +21,7 @@
  */
 import type { ItemId, Loadout } from '../data/catalog.ts'
 import type { DyeId } from '../data/dye.ts'
-
 // --- public poster -------------------------------------------------------------------------------
-
 export interface PlayerPoster {
   name: string
   level: number
@@ -53,9 +51,7 @@ export interface PlayerPoster {
   /** When signed in: whether you block this player (null when signed out or it's you). */
   blockedByYou: boolean | null
 }
-
 // --- name change ---------------------------------------------------------------------------------
-
 /**
  * `POST /me/name`: costs NAME_CHANGE_PRICE ($5,000, data/sinks.ts), at most once per 30 days. The
  * new name follows the sign-up rules (names.ts) and must be free: not another account's, not held
@@ -69,7 +65,6 @@ export interface PlayerPoster {
 export interface NameChangeRequest {
   name: string
 }
-
 export interface NameChangeResponse {
   ok: true
   name: string
@@ -77,44 +72,35 @@ export interface NameChangeResponse {
   /** Epoch ms when the next change is allowed. */
   nextChangeAt: number
 }
-
 // --- a round for the house -----------------------------------------------------------------------
-
 export interface ChalkboardLine {
   name: string
   /** Epoch ms. */
   at: number
 }
-
 /** `GET /saloon/chalkboard`: the most recent rounds, newest first. */
 export interface ChalkboardResponse {
   rounds: ChalkboardLine[]
 }
-
 /** `POST /saloon/round`: HOUSE_ROUND_PRICE ($1,000) puts your name on the chalkboard. */
 export interface RoundRequest {
   /** Optional client nonce (8–64 chars) so a retried tap can't buy twice. */
   requestId?: string
 }
-
 export interface RoundResponse {
   ok: true
   purse: number
   rounds: ChalkboardLine[]
 }
-
 // --- reports and blocks --------------------------------------------------------------------------
-
 export const REPORT_REASONS = ['name', 'cheating', 'abuse'] as const
 export type ReportReason = (typeof REPORT_REASONS)[number]
-
 /** How the poster's Report sheet words each reason. */
 export const REPORT_LABELS: Readonly<Record<ReportReason, string>> = {
   name: 'An offensive name',
   cheating: 'Cheating',
   abuse: 'Abuse or harassment',
 }
-
 /**
  * `POST /reports`. One report per target per day counts (a repeat is accepted and ignored). Only
  * licensed players' reports count toward moderation. 404 unknown player, 400 bad reason or self.
@@ -127,17 +113,14 @@ export interface ReportRequest {
   /** Also block them (the poster's "Report and block"). */
   block?: boolean
 }
-
 export interface ReportResponse {
   ok: true
   /** True when this player now blocks the target. */
   blocked: boolean
 }
-
 export interface BlockRequest {
   name: string
 }
-
 export interface BlocksResponse {
   ok: true
   /** Names you block, newest first (max MAX_BLOCKS = 200). */

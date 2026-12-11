@@ -16,9 +16,7 @@ interface Bucket {
   from: Quat
   strength: number
 }
-
 const SETTLE_SECONDS = 0.8
-
 /** Transient native movement about the existing base. Cover never leaves the physics world. */
 export class BucketResponse {
   private readonly buckets = new Map<number, Bucket>()
@@ -28,7 +26,6 @@ export class BucketResponse {
   private seed: number | undefined
   private firstTick = -1
   private closed = false as boolean
-
   constructor(town: Entity) {
     for (const node of town.find((candidate) => candidate.name.startsWith(BUCKET_NODE_PREFIX))) {
       if (!(node instanceof Entity)) {
@@ -50,7 +47,6 @@ export class BucketResponse {
       })
     }
   }
-
   private finish(bucket: Bucket): void {
     bucket.root.setLocalRotation(bucket.rotation)
     for (const { component, group } of bucket.staticRenders) {
@@ -58,7 +54,6 @@ export class BucketResponse {
     }
     this.active.delete(bucket)
   }
-
   update(world: Session, now = performance.now()): void {
     if (this.closed) {
       return
@@ -91,7 +86,6 @@ export class BucketResponse {
       )
     }
   }
-
   event(event: BucketHit, now = performance.now()): boolean {
     const bucket = this.buckets.get(event.cover)
     if (
@@ -123,7 +117,6 @@ export class BucketResponse {
     this.active.add(bucket)
     return true
   }
-
   destroy(): void {
     this.closed = true
     for (const bucket of this.active) {

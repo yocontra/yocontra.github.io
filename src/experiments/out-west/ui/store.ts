@@ -13,6 +13,7 @@ import {
   type ItemId,
   type Loadout,
   normalizeLoadout,
+  type Slot,
   STARTER_ITEMS,
 } from '../data/catalog.ts'
 import { DYES, type DyeId, type Dyes } from '../data/dye.ts'
@@ -21,8 +22,7 @@ import { buyItem, fetchStore, saveLoadout } from '../net/api.ts'
 import { dyeItem } from '../net/social.ts'
 import { uiSound } from './sfx.ts'
 import { closeButton, confirmSheet, el, swallow } from './sheet.ts'
-import { Shelf } from './store-kit.ts'
-import { keptLoadout, recallOne, remember, TAB_KEY } from './store-memory.ts'
+import { keptLoadout, recallOne, remember, Shelf, TAB_KEY } from './store-kit.ts'
 import { StorePreview } from './store-preview.ts'
 import {
   buildTabs,
@@ -37,6 +37,7 @@ import {
   type Tab,
 } from './store-shelf.ts'
 
+const isOverlaySlot = (s: Slot): boolean => s === 'frame' || s === 'drawSound' || s === 'saddlebag'
 export interface StoreDeps {
   me: () => MeResponse | null
   /** Dress your character in this loadout (preview or equipped), with these dyes (yours if omitted). */
@@ -74,12 +75,12 @@ export class Outfitter {
   private readonly lifecycle = new AbortController()
   private readonly preview: StorePreview
   private readonly thumbs = createThumbQueue()
-
   constructor(parent: HTMLElement, deps: StoreDeps) {
     this.deps = deps
-    this.dialog = el('div', 'ow-store-dialog', parent)
-    this.dialog.setAttribute('role', 'dialog')
-    this.dialog.setAttribute('aria-label', 'The Outfitter')
+    this.dialog = el('div', 'ow-store-dialog', parent, {
+      role: 'dialog',
+      ariaLabel: 'The Outfitter',
+    })
     swallow(this.dialog)
     this.preview = new StorePreview(this.dialog, {
       me: deps.me,
@@ -93,8 +94,7 @@ export class Outfitter {
     el('h2', 'ow-hub-h', head, 'Outfitter')
     this.purseEl = el('div', 'ow-store-purse', head)
     closeButton(head, () => this.close())
-    const tabs = el('div', 'ow-store-tabs', this.root)
-    tabs.setAttribute('role', 'tablist')
+    const tabs = el('div', 'ow-store-tabs', this.root, { role: 'tablist' })
     this.tabs = buildTabs(tabs, (t) => this.show(t))
     this.list = el('div', 'ow-store-list', this.root)
     this.detail = el('div', 'ow-store-detail', this.root)
@@ -112,7 +112,6 @@ export class Outfitter {
     })
     this.load().catch(() => undefined)
   }
-
   private async load(): Promise<void> {
     const r = await fetchStore()
     if (!r.ok || this.closed) {
@@ -129,15 +128,12 @@ export class Outfitter {
     }
     this.show(this.tab)
   }
-
   private get equipped(): Loadout {
     return normalizeLoadout(this.deps.me()?.loadout ?? DEFAULT_LOADOUT)
   }
-
   private get dyes(): Dyes {
     return this.deps.me()?.dyes ?? {}
   }
-
   private tryOn(l: Loadout, dyes?: Dyes): void {
     if (this.closed) {
       return
@@ -146,14 +142,12 @@ export class Outfitter {
     this.preview.show(null, l)
     this.deps.preview(l, dyes)
   }
-
   private show(tab: Tab): void {
     if (this.closed) {
       return
     }
-    const selected = this.picked?.slot === tab ? this.picked : null
-    const preview =
-      selected && ['frame', 'drawSound', 'saddlebag'].includes(selected.slot) ? selected : null
+    const sel = this.picked?.slot === tab ? this.picked : null
+    const preview = sel && isOverlaySlot(sel.slot) ? sel : null
     const loadout = preview
       ? { ...this.equipped, [preview.slot]: preview.id }
       : (this.wearing ?? this.equipped)
@@ -189,42 +183,35 @@ export class Outfitter {
           this.tryOn(l)
         },
       })
-      this.renderDetail()
-      this.drawThumbs()
-      return
+    } else {
+      const eq = this.equipped
+      const here = this.items.filter((i) => i.slot === tab)
+      for (const item of here) {
+        renderItemCard({
+          list: this.list,
+          item,
+          eq,
+          me,
+          owned: this.owned,
+          pickedId: this.picked?.id ?? null,
+          shelf: this.shelf,
+          art: (card, i) => this.thumbs.art(card, i, canRender),
+          onPick: (i) => this.pick(i),
+        })
+      }
+      if (tab === 'extra') {
+        renderNoneCard(this.list, eq, () => {
+          this.picked = null
+          this.deps.preview({ ...this.equipped, extra: null })
+          this.equip({ ...this.equipped, extra: null }).catch(() => undefined)
+        })
+      }
+      // the badges have been seen: they go quiet next visit
+      this.shelf?.look(here)
     }
-    const eq = this.equipped
-    const here = this.items.filter((i) => i.slot === tab)
-    for (const item of here) {
-      renderItemCard({
-        list: this.list,
-        item,
-        eq,
-        me,
-        owned: this.owned,
-        pickedId: this.picked?.id ?? null,
-        shelf: this.shelf,
-        art: (card, i) => this.thumbs.art(card, i, canRender),
-        onPick: (i) => this.pick(i),
-      })
-    }
-    if (tab === 'extra') {
-      renderNoneCard(this.list, eq, () => {
-        this.picked = null
-        this.deps.preview({ ...this.equipped, extra: null })
-        this.equip({ ...this.equipped, extra: null }).catch(() => undefined)
-      })
-    }
-    // the badges have been seen: they go quiet next visit
-    this.shelf?.look(here)
     this.renderDetail()
-    this.drawThumbs()
-  }
-
-  private drawThumbs(): void {
     this.thumbs.draw(() => !this.closed && this.root.isConnected, this.deps.thumb)
   }
-
   private pick(item: CatalogItem): void {
     if (this.closed) {
       return
@@ -232,7 +219,7 @@ export class Outfitter {
     this.picked = item
     this.tryDye = null
     const loadout = { ...this.equipped, [item.slot]: item.id }
-    if (['frame', 'drawSound', 'saddlebag'].includes(item.slot)) {
+    if (isOverlaySlot(item.slot)) {
       this.wearing = loadout
       this.preview.show(item, loadout, true)
     } else {
@@ -240,7 +227,6 @@ export class Outfitter {
     }
     this.show(item.slot)
   }
-
   private renderDetail(): void {
     renderDetailPanel({
       detail: this.detail,
@@ -256,103 +242,110 @@ export class Outfitter {
         this.picked = null
         this.show('sets')
       },
-      onEquip: (item) => {
-        this.equip({ ...this.equipped, [item.slot]: item.id }).catch(() => undefined)
-      },
-      onBuy: (item) => {
-        this.buy(item).catch(() => undefined)
-      },
+      onEquip: (item) =>
+        this.equip({ ...this.equipped, [item.slot]: item.id }).catch(() => undefined),
+      onBuy: (item) => this.buy(item).catch(() => undefined),
       onTryDye: (item, id) => {
         this.tryDye = id
         this.tryOn({ ...this.equipped, [item.slot]: item.id }, { ...this.dyes, [item.id]: id })
         this.renderDetail()
       },
-      onApplyDye: (item, want, price) => {
-        this.dye(item, want, price).catch(() => undefined)
-      },
+      onApplyDye: (item, want, price) => this.dye(item, want, price).catch(() => undefined),
     })
   }
-
-  private async dye(item: CatalogItem, dye: DyeId, price: number): Promise<void> {
-    const me = this.deps.me()
-    if (this.closed || !me || this.busy) {
-      return
+  private async askRun(
+    title: string,
+    body: string,
+    yes: string,
+    task: () => Promise<boolean>,
+  ): Promise<boolean> {
+    if (this.closed || !this.deps.me() || this.busy) {
+      return false
     }
-    const colour = DYES.find((d) => d.id === dye)?.name ?? dye
-    const yes = await confirmSheet(this.root.parentElement ?? this.root, {
+    const ok = await confirmSheet(this.root.parentElement ?? this.root, {
       signal: this.lifecycle.signal,
-      title: dye === 'natural' ? `Remove dye from ${item.name}?` : `Dye ${item.name} ${colour}?`,
-      body:
-        dye === 'natural'
-          ? 'Back to its natural colour. Free.'
-          : `Costs ${money(price)}. You have ${money(me.purse)}.`,
-      yes: dye === 'natural' ? 'Remove dye' : `Dye · ${money(price)}`,
+      title,
+      body,
+      yes,
     })
-    if (!yes || this.closed) {
-      return
+    if (!ok || this.closed) {
+      return false
     }
     this.busy = true
-    const r = await dyeItem(item.id, dye)
-    this.busy = false
-    if (!r.ok) {
-      this.flash(r.error)
-      return
-    }
-    this.deps.changed({ purse: r.value.purse, dyes: r.value.dyes })
-    if (this.closed) {
-      return
-    }
-    uiSound('uiBuy')
-    this.tryDye = null
-    this.tryOn({ ...this.equipped, [item.slot]: item.id }, r.value.dyes)
-    this.show(this.tab)
+    const done = await task().finally(() => {
+      this.busy = false
+    })
+    return done && !this.closed
   }
-
+  private async dye(item: CatalogItem, dye: DyeId, price: number): Promise<void> {
+    const me = this.deps.me()
+    if (!me) {
+      return
+    }
+    const nat = dye === 'natural'
+    await this.askRun(
+      nat
+        ? `Remove dye from ${item.name}?`
+        : `Dye ${item.name} ${DYES.find((d) => d.id === dye)?.name ?? dye}?`,
+      nat
+        ? 'Back to its natural colour. Free.'
+        : `Costs ${money(price)}. You have ${money(me.purse)}.`,
+      nat ? 'Remove dye' : `Dye · ${money(price)}`,
+      async () => {
+        const r = await dyeItem(item.id, dye)
+        if (!r.ok) {
+          this.flash(r.error)
+          return false
+        }
+        this.deps.changed({ purse: r.value.purse, dyes: r.value.dyes })
+        if (!this.closed) {
+          uiSound('uiBuy')
+          this.tryDye = null
+          this.tryOn({ ...this.equipped, [item.slot]: item.id }, r.value.dyes)
+          this.show(this.tab)
+        }
+        return true
+      },
+    )
+  }
   private async buy(item: CatalogItem): Promise<void> {
     const me = this.deps.me()
-    if (this.closed || !me || this.busy) {
+    if (!me) {
       return
     }
     const extra = dyeExtraFor(item, this.tryDye)
     const total = item.price + (extra?.price ?? 0)
-    const yes = await confirmSheet(this.root.parentElement ?? this.root, {
-      signal: this.lifecycle.signal,
-      title: `Buy ${item.name}?`,
-      body: extra
+    await this.askRun(
+      `Buy ${item.name}?`,
+      extra
         ? `${item.name} ${money(item.price)} + dye ${money(extra.price)} = ${money(total)}. You have ${money(me.purse)}. No refunds.`
         : `Costs ${money(item.price)}. You have ${money(me.purse)}. No refunds.`,
-      yes: extra ? `Buy + dye · ${money(total)}` : `Buy · ${money(item.price)}`,
-    })
-    if (!yes || this.closed) {
-      return
-    }
-    this.busy = true
-    const r = await buyItem(item.id)
-    if (!r.ok) {
-      this.busy = false
-      this.flash(r.error)
-      return
-    }
-    this.owned = new Set(r.value.owned)
-    this.deps.changed({ purse: r.value.purse, owned: r.value.owned })
-    if (extra && !this.closed) {
-      // the dye is the extra on the same purchase; the server owns the final price
-      const d = await dyeItem(item.id, extra.dye)
-      if (d.ok) {
-        this.tryDye = null
-        this.deps.changed({ purse: d.value.purse, dyes: d.value.dyes })
-      } else {
-        this.flash(d.error)
-      }
-    }
-    this.busy = false
-    if (this.closed) {
-      return
-    }
-    uiSound('uiBuy')
-    await this.equip({ ...this.equipped, [item.slot]: item.id })
+      extra ? `Buy + dye · ${money(total)}` : `Buy · ${money(item.price)}`,
+      async () => {
+        const r = await buyItem(item.id)
+        if (!r.ok) {
+          this.flash(r.error)
+          return false
+        }
+        this.owned = new Set(r.value.owned)
+        this.deps.changed({ purse: r.value.purse, owned: r.value.owned })
+        if (extra && !this.closed) {
+          const d = await dyeItem(item.id, extra.dye)
+          if (d.ok) {
+            this.tryDye = null
+            this.deps.changed({ purse: d.value.purse, dyes: d.value.dyes })
+          } else {
+            this.flash(d.error)
+          }
+        }
+        if (!this.closed) {
+          uiSound('uiBuy')
+          await this.equip({ ...this.equipped, [item.slot]: item.id })
+        }
+        return true
+      },
+    )
   }
-
   private async equip(l: Loadout, finalizing = false): Promise<void> {
     if ((!finalizing && this.closed) || !this.deps.me()) {
       return
@@ -363,21 +356,17 @@ export class Outfitter {
       return
     }
     this.deps.changed({ loadout: r.value.loadout })
-    if (this.closed) {
-      return
+    if (!this.closed) {
+      this.deps.preview(r.value.loadout)
+      this.show(this.tab)
     }
-    this.deps.preview(r.value.loadout)
-    this.show(this.tab)
   }
-
   private flash(msg: string): void {
-    if (this.closed) {
-      return
+    if (!this.closed) {
+      this.detail.replaceChildren()
+      el('p', 'ow-hub-note ow-store-error', this.detail, msg)
     }
-    this.detail.replaceChildren()
-    el('p', 'ow-hub-note ow-store-error', this.detail, msg)
   }
-
   /** Done: owned pieces you're trying on stay on (`keptLoadout`); the rest come off. */
   close(): void {
     if (this.closed) {

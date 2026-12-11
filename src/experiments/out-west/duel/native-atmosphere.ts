@@ -1,5 +1,6 @@
-import { Mat4, Vec3 } from 'playcanvas'
+import { Mat4, math, Vec3 } from 'playcanvas'
 import type { GameApplication } from '../client/application.ts'
+import { clamp, destroyAll } from '../client/pc-utils.ts'
 import { NativeWilds } from '../client/wilds.ts'
 import { AMBIENT_ASSETS } from '../content/ambient.ts'
 import { ASSETS, DYNAMIC_ASSETS } from '../content/manifest.ts'
@@ -9,7 +10,6 @@ import { DuelActor } from './native-actor.ts'
 import type { ArenaLife, Stand } from './native-arenas.ts'
 
 type CueProp = 'coin' | 'card' | 'crow' | 'tumbleweed' | 'door' | 'dog' | 'horse'
-/** Settled animals drift between their authored idles; plain Idle recurs so the swaps stay rare. */
 const IDLE_VARIANTS = [
   'Idle',
   'Idle_2',
@@ -20,7 +20,6 @@ const IDLE_VARIANTS = [
   'Eating',
   'Idle_2_HeadLow',
 ]
-/** A tied horse steps its forehand around every few idle spells, swinging back the other way next time. */
 const SHIFT_EVERY = 3
 const IDLE_SPELL = 9
 const CROW_FLIGHT_SECONDS = 8
@@ -31,27 +30,16 @@ interface Spectator {
   home: Stand & { habit?: string; door?: readonly number[] | null; floor?: number; seatY?: number }
   hipsHeight: number
 }
-function clip(actor: DuelActor, requested: string, fallback = 'Idle'): void {
-  const name = actor.model.anim?.baseLayer?.states.includes(requested) ? requested : fallback
-  actor.play(name, 0.18)
+const clip = (actor: DuelActor, requested: string, fallback = 'Idle'): void =>
+  actor.play(actor.hasAnimation(requested) ? requested : fallback, 0.18)
+const placeStand = (actor: DuelActor, s: { x: number; y: number; z: number; yaw: number }) => {
+  actor.place(s.x, s.y, s.z)
+  actor.face(s.yaw * math.RAD_TO_DEG)
 }
-
-function habit(spectator: Spectator): void {
-  const habits: Readonly<Record<string, string>> = {
-    sit: 'Town_Sit',
-    whittle: 'Town_Sit',
-    rail: 'Town_Rail',
-    lean: 'Town_Lean',
-  }
-  clip(spectator.actor, habits[spectator.home.habit ?? 'stand'] ?? 'Idle')
-}
-
 function placeSpectator(spectator: Spectator, home: Spectator['home']) {
   spectator.home = home
   const seated = home.habit === 'sit' || home.habit === 'whittle'
-  const height = home.y - (seated ? spectator.hipsHeight - 0.1 : 0)
-  spectator.actor.place(home.x, height, home.z)
-  spectator.actor.face((home.yaw * 180) / Math.PI)
+  placeStand(spectator.actor, { ...home, y: home.y - (seated ? spectator.hipsHeight - 0.1 : 0) })
   if (seated && home.seatY !== undefined) {
     spectator.actor.play('Town_Sit', 0)
     spectator.actor.model.anim?.update(0)
@@ -65,11 +53,16 @@ function placeSpectator(spectator: Spectator, home: Spectator['home']) {
       )
     }
   } else {
-    habit(spectator)
+    const habits: Readonly<Record<string, string>> = {
+      sit: 'Town_Sit',
+      whittle: 'Town_Sit',
+      rail: 'Town_Rail',
+      lean: 'Town_Lean',
+    }
+    clip(spectator.actor, habits[home.habit ?? 'stand'] ?? 'Idle')
   }
 }
 
-/** Native authored life shared by every act: nine spectators, two horses, a dog and birds. */
 export class NativeAtmosphere {
   private readonly props = new Map<CueProp, DuelActor>()
   private readonly transients = new Set<DuelActor>()
@@ -78,7 +71,6 @@ export class NativeAtmosphere {
   private readonly crows: DuelActor[] = []
   private readonly hens: DuelActor[] = []
   private readonly shifts = new Map<DuelActor, { clip: string; left: number }>()
-  /** Tied horses' authored heading and how far their shifts have swung them off it, in degrees. */
   private readonly tethers = new Map<DuelActor, { heading: number; sway: number }>()
   private readonly idlers = new Map<
     DuelActor,
@@ -107,49 +99,47 @@ export class NativeAtmosphere {
       actor.root.enabled = false
       return actor
     }
+    const spawnSet = (n: number, url: string, out: DuelActor[], prop?: CueProp) =>
+      Array.from({ length: n }, async (_, i) => {
+        const actor = await create(url, `town-${prop ?? 'hen'}-${i}`)
+        out[i] = actor
+        if (i === 0 && prop) {
+          this.props.set(prop, actor)
+        }
+      })
     await Promise.all([
       ...(['coin', 'card', 'tumbleweed', 'door', 'dog'] as const)
         .filter((name) => (name === 'dog' ? allocation?.dog !== false : fakeouts))
         .map(async (name) => {
           this.props.set(name, await create(DYNAMIC_ASSETS[name].url, `fakeout-${name}`))
         }),
-      ...Array.from({ length: allocation?.horses ?? 2 }, async (_, index) => {
-        const horse = await create(DYNAMIC_ASSETS.horse.url, `town-horse-${index}`)
-        this.horses[index] = horse
-        if (index === 0) {
-          this.props.set('horse', horse)
+      ...spawnSet(allocation?.horses ?? 2, DYNAMIC_ASSETS.horse.url, this.horses, 'horse'),
+      ...spawnSet(allocation?.crows ?? 7, AMBIENT_ASSETS.crow.url, this.crows, 'crow'),
+      ...spawnSet(allocation?.hens ?? 3, AMBIENT_ASSETS.hen.url, this.hens),
+      ...authored.folk.slice(0, allocation?.folk ?? authored.folk.length).map(async (spot, i) => {
+        const variant = Math.max(
+          0,
+          OUTLAWS.findIndex((o) => o.look.base === spot.base),
+        )
+        const actor = await create(
+          ASSETS[`outlaw-${variant}` as keyof typeof ASSETS].url,
+          `townsfolk-${i}`,
+        )
+        const hips = actor.model.findByName('Hips')
+        actor.weaponsVisible(false)
+        this.folk[i] = {
+          actor,
+          home: spot,
+          hipsHeight: hips ? hips.getPosition().y - actor.root.getPosition().y : 0.95,
         }
       }),
-      ...Array.from({ length: allocation?.crows ?? 7 }, async (_, index) => {
-        const crow = await create(AMBIENT_ASSETS.crow.url, `town-crow-${index}`)
-        this.crows[index] = crow
-        if (index === 0) {
-          this.props.set('crow', crow)
-        }
-      }),
-      ...Array.from({ length: allocation?.hens ?? 3 }, async (_, index) => {
-        this.hens[index] = await create(AMBIENT_ASSETS.hen.url, `town-hen-${index}`)
-      }),
-      ...authored.folk
-        .slice(0, allocation?.folk ?? authored.folk.length)
-        .map(async (spot, index) => {
-          const variant = Math.max(
-            0,
-            OUTLAWS.findIndex((outlaw) => outlaw.look.base === spot.base),
-          )
-          const source = ASSETS[`outlaw-${variant}` as keyof typeof ASSETS]
-          const actor = await create(source.url, `townsfolk-${index}`)
-          const hips = actor.model.findByName('Hips')
-          const hipsHeight = hips ? hips.getPosition().y - actor.root.getPosition().y : 0.95
-          actor.weaponsVisible(false)
-          this.folk[index] = { actor, home: spot, hipsHeight }
-        }),
-      (async () => {
-        if (!fakeouts) {
-          return
-        }
-        this.signs = await create(AMBIENT_ASSETS.shingles.url, 'town-shingles')
-      })(),
+      ...(fakeouts
+        ? [
+            create(AMBIENT_ASSETS.shingles.url, 'town-shingles').then((s) => {
+              this.signs = s
+            }),
+          ]
+        : []),
       (fakeouts ? NativeWilds.create(this.game, 'duel') : Promise.resolve(undefined)).then(
         (wilds) => {
           if (this.disposed) {
@@ -162,37 +152,35 @@ export class NativeAtmosphere {
     ])
   }
   arrange(life: ArenaLife): void {
-    for (const [index, spectator] of this.folk.entries()) {
-      const home = life.folk[index]
+    for (const [i, spectator] of this.folk.entries()) {
+      const home = life.folk[i]
       spectator.actor.root.enabled = Boolean(home)
-      if (!home) {
-        continue
+      if (home) {
+        placeSpectator(spectator, home)
       }
-      placeSpectator(spectator, home)
     }
-    for (const [index, horse] of this.horses.entries()) {
-      const stand = life.horses[index]
+    for (const [i, horse] of this.horses.entries()) {
+      const stand = life.horses[i]
       horse.root.enabled = Boolean(stand)
       this.shifts.delete(horse)
       this.tethers.delete(horse)
       if (stand) {
-        horse.place(stand.x, stand.y, stand.z)
-        horse.face((stand.yaw * 180) / Math.PI)
-        this.tethers.set(horse, { heading: (stand.yaw * 180) / Math.PI, sway: 0 })
-        this.settle(horse, index * 4.3)
+        placeStand(horse, stand)
+        this.tethers.set(horse, { heading: stand.yaw * math.RAD_TO_DEG, sway: 0 })
+        this.settle(horse, i * 4.3)
       }
     }
     this.resetBirds(life)
     const dog = this.props.get('dog')
-    dog?.place(life.dog.x, life.dog.y, life.dog.z)
-    dog?.face((life.dog.yaw * 180) / Math.PI)
     if (dog) {
+      placeStand(dog, life.dog)
       dog.root.enabled = true
       this.settle(dog, 2.1)
     }
     const door = this.props.get('door')
-    door?.place(life.door.x, life.door.y, life.door.z)
-    door?.face((life.door.yaw * 180) / Math.PI)
+    if (door) {
+      placeStand(door, life.door)
+    }
     if (this.signs) {
       this.signs.root.enabled = life === streetLife || life.folk[0]?.x === streetLife.folk[0]?.x
       clip(this.signs, 'Wind')
@@ -205,27 +193,26 @@ export class NativeAtmosphere {
       }
     }
   }
-  /** Return the flock to its perches before the next attempt, including in-place retries. */
   resetBirds(life: ArenaLife): void {
     this.flight = -1
     this.scatter = -1
-    for (const [index, crow] of this.crows.entries()) {
-      const offset = -1.5 + (index / 6) * 3
-      const perch = life.crowPerches?.[index]
+    for (const [i, crow] of this.crows.entries()) {
+      const offset = -1.5 + (i / 6) * 3
+      const perch = life.crowPerches?.[i]
       crow.root.enabled = !life.crowPerches || Boolean(perch)
       crow.place(
         perch?.x ?? life.crows.x + (life.crows.along === 'x' ? offset : 0),
         perch?.y ?? life.crows.y,
         perch?.z ?? life.crows.z + (life.crows.along === 'x' ? 0 : offset),
       )
-      crow.face((life.crows.face * 180) / Math.PI + index * 7)
+      crow.face(life.crows.face * math.RAD_TO_DEG + i * 7)
       clip(crow, 'Idle')
     }
-    for (const [index, hen] of this.hens.entries()) {
+    for (const [i, hen] of this.hens.entries()) {
       hen.root.enabled = Boolean(life.hens)
       if (life.hens) {
-        hen.place(life.hens.x + Math.sin(index * 2.4) * 0.45, 0, life.hens.z + index * 0.7)
-        hen.face(index * 120)
+        hen.place(life.hens.x + Math.sin(i * 2.4) * 0.45, 0, life.hens.z + i * 0.7)
+        hen.face(i * 120)
         clip(hen, 'Idle')
       }
     }
@@ -255,7 +242,6 @@ export class NativeAtmosphere {
       actor.play('Idle', 0.6)
     }
   }
-  /** Turn in place toward the tether line: Turn_L/Turn_R with the root yawed at the clip's authored rate. */
   private startShift(actor: DuelActor): boolean {
     const tether = this.tethers.get(actor)
     if (!tether || this.shifts.has(actor)) {
@@ -301,37 +287,28 @@ export class NativeAtmosphere {
     }
     this.flight = 0
     this.scatter = 0
-    // Birds are modelled facing +Z; turn each one onto the path it is about to travel.
-    for (const [index, crow] of this.crows.entries()) {
-      if (!crow.root.enabled) {
-        continue
+    for (const [i, crow] of this.crows.entries()) {
+      if (crow.root.enabled) {
+        crow.face(Math.atan2(3.4, 0.4 + i * 0.12) * math.RAD_TO_DEG)
+        clip(crow, 'Fly')
       }
-      crow.face((Math.atan2(3.4, 0.4 + index * 0.12) * 180) / Math.PI)
-      clip(crow, 'Fly')
     }
-    for (const [index, hen] of this.hens.entries()) {
-      if (!hen.root.enabled) {
-        continue
+    for (const [i, hen] of this.hens.entries()) {
+      if (hen.root.enabled) {
+        hen.face(Math.atan2(HEN_RUN[0], HEN_RUN[1]) * math.RAD_TO_DEG + (i - 1) * 12)
+        clip(hen, 'Scatter')
       }
-      hen.face((Math.atan2(HEN_RUN[0], HEN_RUN[1]) * 180) / Math.PI + (index - 1) * 12)
-      clip(hen, 'Scatter')
     }
   }
   cue(name: string, enemy: DuelActor | null): void {
-    const kinds: Readonly<Record<string, CueProp>> = {
-      dog: 'dog',
-      horse: 'horse',
-      crow: 'crow',
-      door: 'door',
+    const alias: Readonly<Record<string, CueProp>> = {
       creak: 'door',
-      coin: 'coin',
       cards: 'card',
       gust: 'tumbleweed',
-      tumbleweed: 'tumbleweed',
     }
-    const kind = kinds[name]
-    const actor = kind ? this.props.get(kind) : undefined
-    if (!(actor && kind)) {
+    const kind = alias[name] ?? (name as CueProp)
+    const actor = this.props.get(kind)
+    if (!actor) {
       return
     }
     if (kind === 'crow') {
@@ -341,38 +318,27 @@ export class NativeAtmosphere {
     const at = enemy?.root.getPosition()
     if (kind === 'coin') {
       actor.place((at?.x ?? 0) - 0.25, 1.2, (at?.z ?? 0) - 0.2)
-    }
-    if (kind === 'card' || kind === 'tumbleweed') {
+    } else if (kind === 'card' || kind === 'tumbleweed') {
       actor.place(0, 0, at?.z ?? 0)
     }
     actor.root.enabled = true
-    const clips: Partial<Record<CueProp, string>> = { dog: 'Attack', horse: 'Idle_HitReact_Left' }
-    clip(actor, clips[kind] ?? 'Gun_Shoot')
+    const clipName = (
+      { dog: 'Attack', horse: 'Idle_HitReact_Left' } as Partial<Record<CueProp, string>>
+    )[kind]
+    clip(actor, clipName ?? 'Gun_Shoot')
     this.transients.add(actor)
-  }
-  private changePhase(phase: string): void {
-    if (phase && phase !== this.phase) {
-      this.phase = phase
-      if (phase === 'win' || phase === 'lose' || phase === 'coward') {
-        this.takeOff()
-        for (const horse of this.horses) {
-          clip(horse, 'Idle_HitReact_Left')
-          this.transients.add(horse)
-        }
-      }
-    }
   }
   private moveBirds(step: number): void {
     if (this.flight >= 0 && this.flight < CROW_FLIGHT_SECONDS) {
       const previous = this.flight
       this.flight = Math.min(this.flight + step, CROW_FLIGHT_SECONDS)
-      for (const [index, crow] of this.crows.entries()) {
+      for (const [i, crow] of this.crows.entries()) {
         if (!crow.root.enabled) {
           continue
         }
-        const airborne = this.flight - Math.max(previous, index * 0.06)
+        const airborne = this.flight - Math.max(previous, i * 0.06)
         if (airborne > 0) {
-          crow.root.translate(airborne * 3.4, airborne * 1.7, airborne * (0.4 + index * 0.12))
+          crow.root.translate(airborne * 3.4, airborne * 1.7, airborne * (0.4 + i * 0.12))
         }
         if (this.flight >= CROW_FLIGHT_SECONDS) {
           crow.root.enabled = false
@@ -389,7 +355,21 @@ export class NativeAtmosphere {
       }
     }
   }
-  private finishCues(): void {
+  update(dt = 0, phase = ''): void {
+    if (phase && phase !== this.phase) {
+      this.phase = phase
+      if (phase === 'win' || phase === 'lose' || phase === 'coward') {
+        this.takeOff()
+        for (const horse of this.horses) {
+          clip(horse, 'Idle_HitReact_Left')
+          this.transients.add(horse)
+        }
+      }
+    }
+    const step = clamp(dt, 0, 0.1)
+    this.moveBirds(step)
+    this.stepShifts(step)
+    this.driftIdles(step)
     for (const actor of this.transients) {
       if ((actor.model.anim?.baseLayer?.activeStateProgress ?? 0) < 0.98) {
         continue
@@ -402,31 +382,25 @@ export class NativeAtmosphere {
       this.transients.delete(actor)
     }
   }
-  update(dt = 0, phase = ''): void {
-    this.changePhase(phase)
-    const step = Math.max(0, Math.min(0.1, dt))
-    this.moveBirds(step)
-    this.stepShifts(step)
-    this.driftIdles(step)
-    this.finishCues()
-  }
-  /** Compile the native material variants behind loading before admitting an online player. */
-  warm(x: number, y: number, z: number): () => void {
-    const actors = new Set([
+  private allActors(): Set<DuelActor> {
+    return new Set([
       ...this.props.values(),
       ...this.folk.map((p) => p.actor),
       ...this.horses,
       ...this.crows,
       ...this.hens,
+      ...(this.signs ? [this.signs] : []),
     ])
-    const original = [...actors].map((actor) => ({
+  }
+  warm(x: number, y: number, z: number): () => void {
+    const original = [...this.allActors()].map((actor) => ({
       actor,
       position: actor.root.getLocalPosition().clone(),
       enabled: actor.root.enabled,
     }))
-    for (const [index, { actor }] of original.entries()) {
+    for (const [i, { actor }] of original.entries()) {
       actor.root.enabled = true
-      actor.place(x + (index % 3) * 0.4, y, z + Math.floor(index / 3) * 0.4)
+      actor.place(x + (i % 3) * 0.4, y, z + Math.floor(i / 3) * 0.4)
     }
     return () => {
       for (const { actor, position, enabled } of original) {
@@ -451,28 +425,13 @@ export class NativeAtmosphere {
     }
     this.disposed = true
     this.wilds?.destroy()
-    const actors = new Set([
-      ...this.props.values(),
-      ...this.folk.map((spectator) => spectator.actor),
-      ...this.horses,
-      ...this.crows,
-      ...this.hens,
-    ])
-    if (this.signs) {
-      actors.add(this.signs)
+    destroyAll([...this.allActors()])
+    for (const c of [this.props, this.transients, this.idlers, this.shifts, this.tethers]) {
+      c.clear()
     }
-    for (const actor of actors) {
-      actor.destroy()
+    for (const a of [this.folk, this.horses, this.crows, this.hens]) {
+      a.length = 0
     }
-    this.props.clear()
-    this.transients.clear()
-    this.folk.length = 0
-    this.horses.length = 0
-    this.crows.length = 0
-    this.hens.length = 0
-    this.idlers.clear()
-    this.shifts.clear()
-    this.tethers.clear()
   }
 }
 const PIVOT = new Vec3()

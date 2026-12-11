@@ -22,63 +22,18 @@ export interface TeaOfferingMeta {
 
 export const TEA_KEYS: readonly TeaType[] = ['amber', 'moonmint', 'starberry']
 
-export const TEA_META: Record<TeaType, TeaOfferingMeta> = {
-  amber: {
-    label: 'Soulflame Jar',
-    shortLabel: 'Soulflame',
-    verb: 'Bottle',
-    color: '#f59e0b',
-    emissive: '#fbbf24',
-    badgeBg: '#b45309',
-  },
-  moonmint: {
-    label: 'Ecto Elixir',
-    shortLabel: 'Ecto',
-    verb: 'Distill',
-    color: '#2dd4bf',
-    emissive: '#5eead4',
-    badgeBg: '#0f766e',
-  },
-  starberry: {
-    label: 'Séance Incense',
-    shortLabel: 'Incense',
-    verb: 'Kindle',
-    color: '#fb7185',
-    emissive: '#fda4af',
-    badgeBg: '#be123c',
-  },
-}
+export const TEA_META = Object.fromEntries(
+  [
+    'amber|Soulflame Jar|Soulflame|Bottle|#f59e0b|#fbbf24|#b45309',
+    'moonmint|Ecto Elixir|Ecto|Distill|#2dd4bf|#5eead4|#0f766e',
+    'starberry|Séance Incense|Incense|Kindle|#fb7185|#fda4af|#be123c',
+  ].map((s) => {
+    const [k, label, shortLabel, verb, color, emissive, badgeBg] = s.split('|')
+    return [k, { label, shortLabel, verb, color, emissive, badgeBg }]
+  }),
+) as Record<TeaType, TeaOfferingMeta>
 
-export const ALL_GHOST_ARCHETYPES: readonly GhostArchetypeId[] = [
-  'gentleman',
-  'countess',
-  'sailor',
-  'bookworm',
-  'automaton',
-  'botanist',
-  'musician',
-  'chef',
-  'vip',
-]
-
-export const STANDARD_GHOST_ARCHETYPES: readonly GhostArchetypeId[] = [
-  'gentleman',
-  'countess',
-  'sailor',
-  'bookworm',
-  'automaton',
-  'botanist',
-  'musician',
-  'chef',
-]
-
-export const KEEPSAKE_META: Record<
-  KeepsakeType,
-  {
-    label: string
-    color: string
-  }
-> = {
+export const KEEPSAKE_META: Record<KeepsakeType, { label: string; color: string }> = {
   compass: { label: 'Brass Compass', color: '#fbbf24' },
   musicbox: { label: 'Music Box', color: '#f472b6' },
   locket: { label: 'Moon Locket', color: '#60a5fa' },
@@ -98,116 +53,42 @@ export interface GhostMeta {
   tipMultiplier: number
 }
 
-export const GHOST_CATALOG: Record<GhostArchetypeId, GhostMeta> = {
-  gentleman: {
-    id: 'gentleman',
-    name: 'Lord Hollow',
-    title: 'Parlor Phantom',
-    favoriteTea: 'amber',
-    keepsake: 'watch',
-    bodyColor: '#251b38',
-    accentColor: '#d97706',
-    bio: 'Prefers bottled Soulflame; levitates his armchair if kept waiting.',
-    secretLore: 'Built Moonbell Manor in 1884 to host travelers lost in the moor fog.',
-    tipMultiplier: 1.0,
-  },
-  countess: {
-    id: 'countess',
-    name: 'Lady Mourning',
-    title: 'Veiled Banshee',
-    favoriteTea: 'starberry',
-    keepsake: 'musicbox',
-    bodyColor: '#471836',
-    accentColor: '#e11d48',
-    bio: 'Calmed by Séance Incense; stirs furniture whenever her patience wanes.',
-    secretLore: 'Still remembers every midnight aria she sang beneath the conservatory glass.',
-    tipMultiplier: 1.15,
-  },
-  sailor: {
-    id: 'sailor',
-    name: 'Cap’n Barnacle',
-    title: 'Deepwater Wraith',
-    favoriteTea: 'moonmint',
-    keepsake: 'compass',
-    bodyColor: '#143a40',
-    accentColor: '#0d9488',
-    bio: 'Seeks distilled Ecto Elixir; leaks ectoplasm across the floor when restless.',
-    secretLore: 'Follows the manor’s stained-glass rose window like a lighthouse beam.',
-    tipMultiplier: 1.2,
-  },
-  bookworm: {
-    id: 'bookworm',
-    name: 'Archivist Vex',
-    title: 'Night Scholar',
-    favoriteTea: 'moonmint',
-    keepsake: 'locket',
-    bodyColor: '#231445',
-    accentColor: '#7c3aed',
-    bio: 'Reads silently by grimoire light; rattles nearby chairs if disturbed.',
-    secretLore: 'Catalogues every guest’s unfinished business in the ink of falling stars.',
-    tipMultiplier: 1.15,
-  },
-  automaton: {
-    id: 'automaton',
-    name: 'Baron Clockwork',
-    title: 'Brass Automaton',
-    favoriteTea: 'amber',
-    keepsake: 'watch',
-    bodyColor: '#452b16',
-    accentColor: '#f59e0b',
-    bio: 'Runs on bottled Soulflame; his brass gears spin faster when delighted.',
-    secretLore: 'Built by the manor’s original clockmaker to keep midnight forever on time.',
-    tipMultiplier: 1.15,
-  },
-  botanist: {
-    id: 'botanist',
-    name: 'Madame Belladonna',
-    title: 'Conservatory Spirit',
-    favoriteTea: 'moonmint',
-    keepsake: 'locket',
-    bodyColor: '#123b32',
-    accentColor: '#34d399',
-    bio: 'Tends moon-ferns with Ecto Elixir; trails glowing dew when impatient.',
-    secretLore: 'Planted the first silver fern beneath the conservatory glass in 1891.',
-    tipMultiplier: 1.2,
-  },
-  musician: {
-    id: 'musician',
-    name: 'Maestro Nocturne',
-    title: 'Phantom Violinist',
-    favoriteTea: 'starberry',
-    keepsake: 'musicbox',
-    bodyColor: '#1c1d45',
-    accentColor: '#60a5fa',
-    bio: 'Plays midnight waltzes amid Séance Incense; sets parlor chairs dancing.',
-    secretLore: 'Composed Moonbell Manor’s signature waltz on a violin strung with starlight.',
-    tipMultiplier: 1.15,
-  },
-  chef: {
-    id: 'chef',
-    name: 'Chef Potage',
-    title: 'Spectral Patissier',
-    favoriteTea: 'amber',
-    keepsake: 'compass',
-    bodyColor: '#4a2029',
-    accentColor: '#fbbf24',
-    bio: 'Craves Soulflame to glaze his floating soufflé; jovial but impatient.',
-    secretLore: 'Perfected a zero-gravity midnight soufflé that never falls before dawn.',
-    tipMultiplier: 1.1,
-  },
-  vip: {
-    id: 'vip',
-    name: 'Eclipse Sovereign',
-    title: 'Midnight Patron',
-    favoriteTea: 'starberry',
-    keepsake: 'locket',
-    bodyColor: '#1b1230',
-    accentColor: '#ca8a04',
-    bio: 'A rare masked patron whose gratitude grants generous Moon-Shards.',
-    secretLore: 'Blesses caretakers who carry the lantern across endless Moon Cycles.',
-    tipMultiplier: 2.0,
-  },
-}
+const GHOST_ROWS = [
+  'gentleman|Lord Hollow|Parlor Phantom|amber|watch|1|#251b38|#d97706|Prefers bottled Soulflame; levitates his armchair if kept waiting.|Built Moonbell Manor in 1884 to host travelers lost in the moor fog.',
+  'countess|Lady Mourning|Veiled Banshee|starberry|musicbox|1.15|#471836|#e11d48|Calmed by Séance Incense; stirs furniture whenever her patience wanes.|Still remembers every midnight aria she sang beneath the conservatory glass.',
+  'sailor|Cap’n Barnacle|Deepwater Wraith|moonmint|compass|1.2|#143a40|#0d9488|Seeks distilled Ecto Elixir; leaks ectoplasm across the floor when restless.|Follows the manor’s stained-glass rose window like a lighthouse beam.',
+  'bookworm|Archivist Vex|Night Scholar|moonmint|locket|1.15|#231445|#7c3aed|Reads silently by grimoire light; rattles nearby chairs if disturbed.|Catalogues every guest’s unfinished business in the ink of falling stars.',
+  'automaton|Baron Clockwork|Brass Automaton|amber|watch|1.15|#452b16|#f59e0b|Runs on bottled Soulflame; his brass gears spin faster when delighted.|Built by the manor’s original clockmaker to keep midnight forever on time.',
+  'botanist|Madame Belladonna|Conservatory Spirit|moonmint|locket|1.2|#123b32|#34d399|Tends moon-ferns with Ecto Elixir; trails glowing dew when impatient.|Planted the first silver fern beneath the conservatory glass in 1891.',
+  'musician|Maestro Nocturne|Phantom Violinist|starberry|musicbox|1.15|#1c1d45|#60a5fa|Plays midnight waltzes amid Séance Incense; sets parlor chairs dancing.|Composed Moonbell Manor’s signature waltz on a violin strung with starlight.',
+  'chef|Chef Potage|Spectral Patissier|amber|compass|1.1|#4a2029|#fbbf24|Craves Soulflame to glaze his floating soufflé; jovial but impatient.|Perfected a zero-gravity midnight soufflé that never falls before dawn.',
+  'vip|Eclipse Sovereign|Midnight Patron|starberry|locket|2|#1b1230|#ca8a04|A rare masked patron whose gratitude grants generous Moon-Shards.|Blesses caretakers who carry the lantern across endless Moon Cycles.',
+]
+
+export const GHOST_CATALOG = Object.fromEntries(
+  GHOST_ROWS.map((row) => {
+    const [id, name, title, favoriteTea, keepsake, tip, bodyColor, accentColor, bio, secretLore] =
+      row.split('|')
+    return [
+      id,
+      {
+        id: id as GhostArchetypeId,
+        name,
+        title,
+        favoriteTea: favoriteTea as TeaType,
+        keepsake: keepsake as KeepsakeType,
+        bodyColor,
+        accentColor,
+        tipMultiplier: Number(tip),
+        bio,
+        secretLore,
+      },
+    ]
+  }),
+) as Record<GhostArchetypeId, GhostMeta>
+
+export const ALL_GHOST_ARCHETYPES = Object.keys(GHOST_CATALOG) as GhostArchetypeId[]
+export const STANDARD_GHOST_ARCHETYPES = ALL_GHOST_ARCHETYPES.filter((id) => id !== 'vip')
 
 export interface UpgradeDef {
   id: InnUpgradeId
@@ -217,59 +98,47 @@ export interface UpgradeDef {
   detail: string
 }
 
-export const INN_UPGRADES: readonly UpgradeDef[] = [
-  {
-    id: 'copperKettle',
-    name: 'Alchemical Coils',
-    tierCosts: [60, 110, 175, 260, 375],
-    shortEffect: (lv) => {
-      const nextLv = lv + 1
-      return `+${nextLv * 12}% Shards & +${nextLv * 8}% Score`
-    },
-    detail: 'Gilded coils boost both Moon-Shard tips and offering scores.',
-  },
-  {
-    id: 'gramophone',
-    name: 'Gramophone',
-    tierCosts: [75, 130, 200, 290, 410],
-    shortEffect: (lv) => {
-      const nextPct = Math.min(50, (lv + 1) * 10)
-      return `-${nextPct}% Guest Patience Drain`
-    },
-    detail: 'Plays an eerie waltz that keeps impatient apparitions serene longer.',
-  },
-  {
-    id: 'spiritCat',
-    name: 'Mochi Familiar',
-    tierCosts: [95, 155, 230, 325, 450],
-    shortEffect: (lv) => {
-      const nextShards = 6 + (lv + 1) * 3
-      return lv === 0
-        ? `Auto-calms chairs (+${nextShards} Shards)`
-        : `Faster pounce (+${nextShards} Shards)`
-    },
-    detail: 'Patrols the manor, pouncing on floating chairs for bonus Shards.',
-  },
-  {
-    id: 'chandelier',
-    name: 'Chandelier',
-    tierCosts: [110, 175, 255, 360, 490],
-    shortEffect: (lv) => {
-      const nextPct = Math.min(40, (lv + 1) * 8)
-      return `+${nextPct}% Move Speed & -${nextPct}% Dash CD`
-    },
-    detail: 'Suspends a crystal chandelier and accelerates your stride & Dash.',
-  },
+const UPGRADE_ROWS: readonly (readonly [
+  string,
+  readonly number[],
+  (lv: number) => string,
+  string,
+])[] = [
+  [
+    'copperKettle|Alchemical Coils',
+    [60, 110, 175, 260, 375],
+    (lv) => `+${(lv + 1) * 12}% Shards & +${(lv + 1) * 8}% Score`,
+    'Gilded coils boost both Moon-Shard tips and offering scores.',
+  ],
+  [
+    'gramophone|Gramophone',
+    [75, 130, 200, 290, 410],
+    (lv) => `-${Math.min(50, (lv + 1) * 10)}% Guest Patience Drain`,
+    'Plays an eerie waltz that keeps impatient apparitions serene longer.',
+  ],
+  [
+    'spiritCat|Mochi Familiar',
+    [95, 155, 230, 325, 450],
+    (lv) => `${lv === 0 ? 'Auto-calms chairs' : 'Faster pounce'} (+${6 + (lv + 1) * 3} Shards)`,
+    'Patrols the manor, pouncing on floating chairs for bonus Shards.',
+  ],
+  [
+    'chandelier|Chandelier',
+    [110, 175, 255, 360, 490],
+    (lv) => `+${Math.min(40, (lv + 1) * 8)}% Move Speed & -${Math.min(40, (lv + 1) * 8)}% Dash CD`,
+    'Suspends a crystal chandelier and accelerates your stride & Dash.',
+  ],
 ]
 
-export function getUpgradeCost(def: UpgradeDef, currentLevel: number): number {
-  const idx = Math.max(0, Math.min(def.tierCosts.length - 1, currentLevel))
-  return def.tierCosts[idx] ?? 0
-}
+export const INN_UPGRADES: readonly UpgradeDef[] = UPGRADE_ROWS.map(
+  ([meta, tierCosts, shortEffect, detail]) => {
+    const [id = '', name = ''] = meta.split('|')
+    return { id: id as InnUpgradeId, name, tierCosts, shortEffect, detail }
+  },
+)
 
-// ============================================================================
-// EQUIPABLE HAUNT RELICS (BALANCED PLAYSTYLE BUILD VARIETY)
-// ============================================================================
+export const getUpgradeCost = (def: UpgradeDef, currentLevel: number): number =>
+  def.tierCosts[Math.max(0, Math.min(def.tierCosts.length - 1, currentLevel))] ?? 0
 
 export interface RelicDef {
   id: RelicId
@@ -279,80 +148,45 @@ export interface RelicDef {
   accent: string
 }
 
-export const MANOR_RELICS: readonly [RelicDef, ...RelicDef[]] = [
-  {
-    id: 'hearthTongs',
-    name: 'Hearthfire Tongs',
-    tagline: 'Master of Sacred Blessings',
-    effect: '+40% Blessed Shards & +10 Harmony on serve.',
-    accent: '#f59e0b',
-  },
-  {
-    id: 'silverClapper',
-    name: 'Silver Bell Clapper',
-    tagline: 'Resonant Medium',
-    effect: '+35% Bell reach, -30% CD, +6s Keepsake reveal.',
-    accent: '#2dd4bf',
-  },
-  {
-    id: 'quicksilverVelvet',
-    name: 'Quicksilver Slippers',
-    tagline: 'Phantom Sprinter',
-    effect: '-30% Dash cooldown & 2× Ectoplasm cleanse rewards.',
-    accent: '#fb7185',
-  },
-  {
-    id: 'soulSiphon',
-    name: 'Soul-Siphon Locket',
-    tagline: 'Fever Weaver',
-    effect: 'Fever ignites at 2× Streak (+20% speed, +4 Shards).',
-    accent: '#34d399',
-  },
-  {
-    id: 'gildedLedger',
-    name: 'Gilded Guest Ledger',
-    tagline: 'Hospitality Magnate',
-    effect: '+25% Moon-Shards from all served spirits & Duos.',
-    accent: '#fbbf24',
-  },
-  {
-    id: 'wardAmulet',
-    name: 'Amethyst Ward Amulet',
-    tagline: 'Serene Sanctuary',
-    effect: '-50% chair Harmony drain & +50% Calm rewards.',
-    accent: '#c084fc',
-  },
+export const MANOR_RELICS = [
+  'hearthTongs|#f59e0b|Hearthfire Tongs|Master of Sacred Blessings|+40% Blessed Shards & +10 Harmony on serve.',
+  'silverClapper|#2dd4bf|Silver Bell Clapper|Resonant Medium|+35% Bell reach, -30% CD, +6s Keepsake reveal.',
+  'quicksilverVelvet|#fb7185|Quicksilver Slippers|Phantom Sprinter|-30% Dash cooldown & 2× Ectoplasm cleanse rewards.',
+  'soulSiphon|#34d399|Soul-Siphon Locket|Fever Weaver|Fever ignites at 2× Streak (+20% speed, +4 Shards).',
+  'gildedLedger|#fbbf24|Gilded Guest Ledger|Hospitality Magnate|+25% Moon-Shards from all served spirits & Duos.',
+  'wardAmulet|#c084fc|Amethyst Ward Amulet|Serene Sanctuary|-50% chair Harmony drain & +50% Calm rewards.',
+].map((row) => {
+  const [id, accent, name, tagline, effect] = row.split('|')
+  return { id: id as RelicId, name, tagline, effect, accent }
+}) as unknown as readonly [RelicDef, ...RelicDef[]]
+
+export const getRelicById = (id: RelicId): RelicDef =>
+  MANOR_RELICS.find((r) => r.id === id) ?? MANOR_RELICS[0]
+
+const RANKS = [
+  'Lantern Apprentice|0',
+  'Candlebearer|250',
+  'Parlor Host|650',
+  'Ritual Alchemist|1200',
+  'Spirit Confidant|2000',
+  'Manor Steward|3100',
+  'Midnight Archivist|4500',
+  'Grand Medium|6400',
+  'Eclipse Warden|8800',
+  'Eternal Host|12000',
 ]
-
-export function getRelicById(id: RelicId): RelicDef {
-  return MANOR_RELICS.find((r) => r.id === id) ?? MANOR_RELICS[0]
-}
-
-// ============================================================================
-// CAREER CARETAKER RANKS (10 LONG-TERM TIERS) & MANOR TROPHIES
-// ============================================================================
-
-export const CAREER_RANKS: readonly [CareerRankTier, ...CareerRankTier[]] = [
-  { rank: 1, title: 'Lantern Apprentice', minXp: 0 },
-  { rank: 2, title: 'Candlebearer', minXp: 250 },
-  { rank: 3, title: 'Parlor Host', minXp: 650 },
-  { rank: 4, title: 'Ritual Alchemist', minXp: 1200 },
-  { rank: 5, title: 'Spirit Confidant', minXp: 2000 },
-  { rank: 6, title: 'Manor Steward', minXp: 3100 },
-  { rank: 7, title: 'Midnight Archivist', minXp: 4500 },
-  { rank: 8, title: 'Grand Medium', minXp: 6400 },
-  { rank: 9, title: 'Eclipse Warden', minXp: 8800 },
-  { rank: 10, title: 'Eternal Host', minXp: 12_000 },
-]
+export const CAREER_RANKS = RANKS.map((s, i) => {
+  const [title, minXp] = s.split('|')
+  return { rank: i + 1, title, minXp: Number(minXp) }
+}) as unknown as readonly [CareerRankTier, ...CareerRankTier[]]
 
 export function getCareerRankInfo(xp: number): CareerRankInfo {
   let current = CAREER_RANKS[0]
   let next: CareerRankTier | null = CAREER_RANKS[1] ?? null
-  for (const tier of CAREER_RANKS) {
+  for (const [idx, tier] of CAREER_RANKS.entries()) {
     if (xp >= tier.minXp) {
       current = tier
-      const tierIdx = CAREER_RANKS.indexOf(tier)
-      next = CAREER_RANKS[tierIdx + 1] ?? null
+      next = CAREER_RANKS[idx + 1] ?? null
     }
   }
   const pct = next
@@ -372,62 +206,52 @@ export interface TrophyDef {
   progressText: (stats: CareerStats, upgrades: InnUpgrades, moonCycle: number) => string
 }
 
+const statTrophy = (row: string): TrophyDef => {
+  const [id = '', key = '', maxStr = '0', name = '', goal = ''] = row.split('|')
+  const [k, max] = [key as keyof CareerStats, Number(maxStr)]
+  return {
+    id,
+    name,
+    goal,
+    check: (s) => s[k] >= max,
+    progressText: (s) => formatRatio(Math.min(max, s[k]), max),
+  }
+}
+
+const customTrophy = (
+  id: string,
+  name: string,
+  goal: string,
+  fn: (u: InnUpgrades, cycle: number) => readonly [number, number, string?],
+): TrophyDef => ({
+  id,
+  name,
+  goal,
+  check: (_s, u, c) => fn(u, c)[0] >= fn(u, c)[1],
+  progressText: (_s, u, c) => {
+    const [val, max, pre = ''] = fn(u, c)
+    return `${pre}${formatRatio(Math.min(max, val), max)}`
+  },
+})
+
 export const MANOR_TROPHIES: readonly TrophyDef[] = [
-  {
-    id: 'sacred_hearth',
-    name: 'Keeper of the Sacred Flame',
-    goal: 'Deliver 3 Hearth-Blessed Offerings',
-    check: (s) => s.totalBlessed >= 3,
-    progressText: (s) => formatRatio(Math.min(3, s.totalBlessed), 3),
-  },
-  {
-    id: 'double_courtesy',
-    name: 'Two-Course Virtuoso',
-    goal: 'Complete 3 Two-Course Duo Rituals',
-    check: (s) => s.totalDuos >= 3,
-    progressText: (s) => formatRatio(Math.min(3, s.totalDuos), 3),
-  },
-  {
-    id: 'heirloom_finder',
-    name: 'Memory Restorer',
-    goal: 'Reunite 4 Lost Keepsakes',
-    check: (s) => s.totalKeepsakes >= 4,
-    progressText: (s) => formatRatio(Math.min(4, s.totalKeepsakes), 4),
-  },
-  {
-    id: 'fever_weaver',
-    name: 'Moonbell Virtuoso',
-    goal: 'Reach a 5× Service Streak',
-    check: (s) => s.bestStreak >= 5,
-    progressText: (s) => formatRatio(Math.min(5, s.bestStreak), 5),
-  },
-  {
-    id: 'clean_sweep',
-    name: 'Ectoplasm Sweeper',
-    goal: 'Vaporize 4 Ectoplasm Spills',
-    check: (s) => s.totalCleansed >= 4,
-    progressText: (s) => formatRatio(Math.min(4, s.totalCleansed), 4),
-  },
-  {
-    id: 'master_restorer',
-    name: 'Manor Architect',
-    goal: 'Reach 6 Total Upgrade Levels',
-    check: (_, u) => u.copperKettle + u.gramophone + u.spiritCat + u.chandelier >= 6,
-    progressText: (_, u) =>
-      formatRatio(Math.min(6, u.copperKettle + u.gramophone + u.spiritCat + u.chandelier), 6),
-  },
-  {
-    id: 'starlight_host',
-    name: 'Three-Star Luminary',
-    goal: 'Earn 3 Stars on 2 Midnight Shifts',
-    check: (s) => s.threeStarShifts >= 2,
-    progressText: (s) => formatRatio(Math.min(2, s.threeStarShifts), 2),
-  },
-  {
-    id: 'endless_moon',
-    name: 'Eternal Caretaker',
-    goal: 'Enter Moon Cycle 2+',
-    check: (_s, _u, cycle) => cycle >= 2,
-    progressText: (_s, _u, cycle) => `Cycle ${formatRatio(Math.min(2, cycle), 2)}`,
-  },
+  statTrophy(
+    'sacred_hearth|totalBlessed|3|Keeper of the Sacred Flame|Deliver 3 Hearth-Blessed Offerings',
+  ),
+  statTrophy('double_courtesy|totalDuos|3|Two-Course Virtuoso|Complete 3 Two-Course Duo Rituals'),
+  statTrophy('heirloom_finder|totalKeepsakes|4|Memory Restorer|Reunite 4 Lost Keepsakes'),
+  statTrophy('fever_weaver|bestStreak|5|Moonbell Virtuoso|Reach a 5× Service Streak'),
+  statTrophy('clean_sweep|totalCleansed|4|Ectoplasm Sweeper|Vaporize 4 Ectoplasm Spills'),
+  customTrophy('master_restorer', 'Manor Architect', 'Reach 6 Total Upgrade Levels', (u) => [
+    u.copperKettle + u.gramophone + u.spiritCat + u.chandelier,
+    6,
+  ]),
+  statTrophy(
+    'starlight_host|threeStarShifts|2|Three-Star Luminary|Earn 3 Stars on 2 Midnight Shifts',
+  ),
+  customTrophy('endless_moon', 'Eternal Caretaker', 'Enter Moon Cycle 2+', (_u, c) => [
+    c,
+    2,
+    'Cycle ',
+  ]),
 ]

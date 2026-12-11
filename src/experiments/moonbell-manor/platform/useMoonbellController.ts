@@ -7,251 +7,326 @@ import {
 import { blurActiveElement } from '../../shared/input/touch.ts'
 import { useAppLifecycle, useIsMobile } from '../../shared/platform/device.ts'
 import { useGameSave } from '../../shared/platform/storage.ts'
+import { getUpgradeCost, INN_UPGRADES, MANOR_RELICS } from '../config/catalog.ts'
 import { getDailyHauntProfile } from '../config/daily.ts'
 import { getMapLayout, MAP_LAYOUTS } from '../config/maps.ts'
-import { getConfig, SHIFT_CONFIGS, TOTAL_SHIFTS } from '../config/rules.ts'
+import {
+  getConfig,
+  MAX_BOND_LEVEL,
+  MAX_UPGRADE_LEVEL,
+  SHIFT_CONFIGS,
+  TOTAL_SHIFTS,
+} from '../config/rules.ts'
 import { createInitialHud } from '../simulation/shiftState.ts'
-import type {
-  GameState,
-  HudTelemetry,
-  LedgerTab,
-  MoonbellOnboardingStep,
-  ShiftSummary,
-} from '../types.ts'
+import type * as T from '../types.ts'
 import { createTouchState, useTouchMode, useTouchReset } from '../ui/TouchControls.tsx'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
 import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
 import { buildMoonbellOnboardingMeta, resolveMoonbellOnboardingStep } from './onboarding.ts'
 import { DEFAULT_UPGRADES, type MoonbellSaveData, moonbellSaveStore } from './save.ts'
-import { useMoonbellMetaActions } from './useMoonbellMeta.ts'
 
-interface RunFlags {
+export type ModalKind = 'none' | 'menu' | 'guide' | 'ledger'
+type UpdateSave = ReturnType<typeof useGameSave<MoonbellSaveData>>[1]
+interface RunState {
   won: boolean
   pickedRoom: boolean
   autoplayed: boolean
+  prevLevel: number
+  startScore: number
 }
 
-function getShiftTotalDuration(level: number): number {
-  const shiftIndex = Math.max(0, Math.min(SHIFT_CONFIGS.length - 1, (level || 1) - 1))
-  return getConfig('shiftDuration') + (SHIFT_CONFIGS[shiftIndex]?.durationBonus ?? 0)
+const tapUi = (haptic: 'tap' | 'detent' = 'tap') => {
+  gameAudio.playCrispClick()
+  haptics.trigger(haptic)
 }
 
-function stepWingLevel(current: number, dir: 1 | -1): number {
-  if (dir < 0) {
-    return current <= 1 ? MAP_LAYOUTS.length : current - 1
-  }
-  return current >= MAP_LAYOUTS.length ? 1 : current + 1
+const CONTRACT_CAREER_KEY: Record<T.ContractKind, keyof T.CareerStats> = {
+  serve_teas: 'totalServed',
+  bless_offerings: 'totalBlessed',
+  complete_duos: 'totalDuos',
+  reunite_keepsakes: 'totalKeepsakes',
+  calm_props: 'totalCalmed',
+  cleanse_ecto: 'totalCleansed',
 }
 
-function useMoonbellBackPress(params: {
-  readonly isHowToPlayOpen: boolean
-  readonly isGuestbookOpen: boolean
-  readonly isGameMenuOpen: boolean
-  readonly gameStateRef: React.RefObject<GameState>
-  readonly setIsHowToPlayOpen: (open: boolean) => void
-  readonly setIsGuestbookOpen: (open: boolean) => void
-  readonly setIsGameMenuOpen: (open: boolean) => void
-}): void {
-  const latestRef = useRef(params)
-  latestRef.current = params
-
-  useEffect(
-    () =>
-      subscribeBackPress(() => {
-        const {
-          isHowToPlayOpen,
-          isGuestbookOpen,
-          isGameMenuOpen,
-          gameStateRef,
-          setIsHowToPlayOpen,
-          setIsGuestbookOpen,
-          setIsGameMenuOpen,
-        } = latestRef.current
-        if (isHowToPlayOpen) {
-          setIsHowToPlayOpen(false)
-          return true
-        }
-        if (isGuestbookOpen) {
-          setIsGuestbookOpen(false)
-          return true
-        }
-        if (isGameMenuOpen) {
-          setIsGameMenuOpen(false)
-          return true
-        }
-        if (gameStateRef.current.status === 'PLAYING') {
-          setIsGameMenuOpen(true)
-          return true
-        }
-        return false
-      }),
-    [],
-  )
+const STATUS_AUDIO: Partial<Record<T.GameState['status'], () => void>> = {
+  GAME_OVER: () => gameAudio.playDefeatMotif(),
+  VICTORY: () => gameAudio.playVictoryFanfare(),
+  LEVEL_COMPLETE: () => gameAudio.playLevelUpStinger(),
 }
 
-function useMoonbellLifecycleSync(params: {
-  readonly gameState: GameState
-  readonly gameStateRef: React.RefObject<GameState>
-  readonly levelStartScoreRef: React.RefObject<number>
-  readonly prevLevelRef: React.RefObject<number>
-  readonly runFlagsRef: React.RefObject<RunFlags>
-  readonly sfxMuted: boolean
-  readonly hapticsOn: boolean
-  readonly updateSave: (updater: (prev: MoonbellSaveData) => MoonbellSaveData) => void
-  readonly onPauseInBackground: () => void
-  readonly onAutoplay: () => void
-}): void {
-  const {
-    gameState,
-    gameStateRef,
-    levelStartScoreRef,
-    prevLevelRef,
-    runFlagsRef,
-    sfxMuted,
-    hapticsOn,
-    updateSave,
-    onPauseInBackground,
-    onAutoplay,
-  } = params
+const patchMeta = (
+  updateSave: UpdateSave,
+  fn: (m: MoonbellSaveData['meta']) => Partial<MoonbellSaveData['meta']>,
+) => updateSave((prev) => ({ ...prev, meta: { ...prev.meta, ...fn(prev.meta) } }))
 
-  useEffect(() => {
-    gameAudio.setVolume(getConfig('defaultSfxVolume'))
-    gameAudio.setMuted(sfxMuted)
-    haptics.setEnabled(hapticsOn)
-  }, [sfxMuted, hapticsOn])
-
-  useEffect(
-    () =>
-      subscribeHostSettings((next) => {
-        updateSave((prev) => ({ ...prev, settings: { ...prev.settings, ...next } }))
-      }),
-    [updateSave],
-  )
-
-  useAppLifecycle(() => {
-    if (gameStateRef.current.status === 'PLAYING') {
-      onPauseInBackground()
-    }
-  })
-
-  useEffect(() => {
-    if (gameState.level !== prevLevelRef.current) {
-      prevLevelRef.current = gameState.level
-      levelStartScoreRef.current = gameStateRef.current.score
-    }
-    if (gameState.status === 'VICTORY') {
-      runFlagsRef.current.won = true
-    }
-    if (gameState.status === 'GAME_OVER') {
-      gameAudio.playDefeatMotif()
-    } else if (gameState.status === 'VICTORY') {
-      gameAudio.playVictoryFanfare()
-    } else if (gameState.status === 'LEVEL_COMPLETE') {
-      gameAudio.playLevelUpStinger()
-    }
-    getHostBridge().postEvent('game:state', gameState)
-  }, [gameState, gameStateRef, levelStartScoreRef, prevLevelRef, runFlagsRef])
-
-  useEffect(() => {
-    if (gameState.status === 'PLAYING' || gameState.status === 'LEVEL_COMPLETE') {
-      updateSave((prev) => {
-        if (prev.run.level === gameState.level && prev.run.score === gameState.score) {
-          return prev
-        }
-        return { ...prev, run: { level: gameState.level, score: gameState.score } }
-      })
-    }
-  }, [gameState.status, gameState.level, gameState.score, updateSave])
-
-  useEffect(() => {
-    if (
-      !runFlagsRef.current.autoplayed &&
-      new URLSearchParams(globalThis.location.search).has('autoplay')
-    ) {
-      runFlagsRef.current.autoplayed = true
-      onAutoplay()
-    }
-  }, [runFlagsRef, onAutoplay])
-}
-
-function useMoonbellOnboarding(params: {
-  readonly initialComplete: boolean
-  readonly gameStatus: GameState['status']
-  readonly hud: HudTelemetry
-  readonly showTouchControls: boolean
-  readonly updateSave: (updater: (prev: MoonbellSaveData) => MoonbellSaveData) => void
-}) {
-  const { initialComplete, gameStatus, hud, showTouchControls, updateSave } = params
-  const [onboardingStep, setOnboardingStep] = useState<MoonbellOnboardingStep>(() =>
+function useMoonbellOnboarding(
+  initialComplete: boolean,
+  gameStatus: T.GameState['status'],
+  hud: T.HudTelemetry,
+  updateSave: UpdateSave,
+) {
+  const [step, setStep] = useState<T.MoonbellOnboardingStep>(() =>
     initialComplete ? 'complete' : 'move_brew',
   )
   const [onboardingDoneToast, setOnboardingDoneToast] = useState(false)
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(
-    () => () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current)
-        toastTimerRef.current = null
-      }
-    },
-    [],
-  )
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearToast = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
+  useEffect(() => clearToast, [clearToast])
 
   const completeOnboarding = useCallback(
     (showToast: boolean) => {
-      setOnboardingStep('complete')
-      updateSave((prev) =>
-        prev.meta.onboardingComplete
-          ? prev
-          : { ...prev, meta: { ...prev.meta, onboardingComplete: true } },
+      setStep('complete')
+      updateSave((p) =>
+        p.meta.onboardingComplete ? p : { ...p, meta: { ...p.meta, onboardingComplete: true } },
       )
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current)
-        toastTimerRef.current = null
-      }
+      clearToast()
+      setOnboardingDoneToast(showToast)
       if (showToast) {
-        setOnboardingDoneToast(true)
-        toastTimerRef.current = setTimeout(() => {
+        timerRef.current = setTimeout(() => {
           setOnboardingDoneToast(false)
-          toastTimerRef.current = null
+          timerRef.current = null
         }, 3200)
-      } else {
-        setOnboardingDoneToast(false)
       }
     },
-    [updateSave],
+    [clearToast, updateSave],
   )
 
-  const skipOnboarding = useCallback(() => {
-    gameAudio.playCrispClick()
-    haptics.trigger('tap')
-    completeOnboarding(false)
-  }, [completeOnboarding])
-
   useEffect(() => {
-    if (gameStatus !== 'PLAYING' || onboardingStep === 'complete') {
+    if (gameStatus !== 'PLAYING' || step === 'complete') {
       return
     }
-    const nextStep = resolveMoonbellOnboardingStep(onboardingStep, hud)
-    if (nextStep === onboardingStep) {
+    const nextStep = resolveMoonbellOnboardingStep(step, hud)
+    if (nextStep === step) {
       return
     }
     gameAudio.playCrispClick()
     if (nextStep === 'complete') {
       completeOnboarding(true)
     } else {
-      setOnboardingStep(nextStep)
+      setStep(nextStep)
     }
-  }, [gameStatus, hud, onboardingStep, completeOnboarding])
+  }, [gameStatus, hud, step, completeOnboarding])
 
-  const onboardingMeta = useMemo(
-    () => buildMoonbellOnboardingMeta(onboardingStep, showTouchControls),
-    [onboardingStep, showTouchControls],
+  const skipOnboarding = useCallback(() => {
+    tapUi()
+    completeOnboarding(false)
+  }, [completeOnboarding])
+  return { step, onboardingDoneToast, skipOnboarding }
+}
+
+function useMetaActions(p: {
+  save: MoonbellSaveData
+  updateSave: UpdateSave
+  setGameState: React.Dispatch<React.SetStateAction<T.GameState>>
+  setShiftSummary: React.Dispatch<React.SetStateAction<T.ShiftSummary | null>>
+  setOpenModal: React.Dispatch<React.SetStateAction<ModalKind>>
+  runRef: React.RefObject<RunState>
+}) {
+  const { save, updateSave, setGameState, setShiftSummary, setOpenModal, runRef } = p
+  const handleToggleMenu = useCallback(() => {
+    tapUi()
+    setOpenModal((cur) => {
+      if (cur === 'menu') {
+        blurActiveElement()
+      }
+      return cur === 'none' ? 'menu' : 'none'
+    })
+  }, [setOpenModal])
+
+  const stepManorWing = useCallback(
+    (dir: 1 | -1) => {
+      tapUi('detent')
+      runRef.current.pickedRoom = true
+      setGameState((prev) => ({
+        ...prev,
+        level: ((prev.level - 1 + dir + MAP_LAYOUTS.length) % MAP_LAYOUTS.length) + 1,
+      }))
+    },
+    [runRef, setGameState],
   )
 
-  return { onboardingMeta, onboardingDoneToast, skipOnboarding }
+  const handleContractEvent = useCallback(
+    (kind: T.ContractKind, archetype?: T.GhostArchetypeId, streak?: number) =>
+      patchMeta(updateSave, (m) => {
+        const c = m.career
+        const f = CONTRACT_CAREER_KEY[kind]
+        return {
+          bonds: archetype
+            ? { ...m.bonds, [archetype]: Math.min(MAX_BOND_LEVEL, (m.bonds[archetype] ?? 0) + 1) }
+            : m.bonds,
+          career: {
+            ...c,
+            [f]: c[f] + 1,
+            bestStreak: Math.max(c.bestStreak, streak ?? 0),
+            ...(kind === 'reunite_keepsakes' ? { totalServed: c.totalServed + 1 } : {}),
+          },
+          dailyContracts: m.dailyContracts.map((e) =>
+            e.id === kind ? { ...e, progress: Math.min(e.target, e.progress + 1) } : e,
+          ),
+        }
+      }),
+    [updateSave],
+  )
+
+  const handleShiftComplete = useCallback(
+    (summary: T.ShiftSummary) => {
+      setShiftSummary(summary)
+      patchMeta(updateSave, (m) => ({
+        moonShards: m.moonShards + summary.shardsEarned,
+        career: {
+          ...m.career,
+          xp: m.career.xp + summary.xpEarned,
+          threeStarShifts: m.career.threeStarShifts + (summary.stars >= 3 ? 1 : 0),
+          bestStreak: Math.max(m.career.bestStreak, summary.bestStreak),
+        },
+      }))
+    },
+    [updateSave, setShiftSummary],
+  )
+
+  const claimContract = useCallback(
+    (contractId: T.DailyContract['id']) => {
+      const target = save.meta.dailyContracts.find((c) => c.id === contractId)
+      if (!target || target.claimed || target.progress < target.target) {
+        return
+      }
+      gameAudio.playKeepsakeAscend()
+      haptics.trigger('upgrade')
+      patchMeta(updateSave, (m) => ({
+        moonShards: m.moonShards + target.rewardShards,
+        career: { ...m.career, xp: m.career.xp + 120 },
+        dailyContracts: m.dailyContracts.map((c) =>
+          c.id === contractId ? { ...c, claimed: true } : c,
+        ),
+      }))
+      setGameState((gs) => ({ ...gs, score: gs.score + target.rewardScore }))
+    },
+    [save.meta.dailyContracts, updateSave, setGameState],
+  )
+
+  const buyUpgrade = useCallback(
+    (id: T.InnUpgradeId) => {
+      const def = INN_UPGRADES.find((u) => u.id === id)
+      if (!def) {
+        return
+      }
+      const curLv = save.meta.upgrades[id] ?? 0
+      const cost = getUpgradeCost(def, curLv)
+      if (curLv >= MAX_UPGRADE_LEVEL || save.meta.moonShards < cost) {
+        gameAudio.playErrorBuzz()
+        haptics.trigger('error')
+        return
+      }
+      gameAudio.playUpgradeBuild()
+      haptics.trigger('upgrade')
+      patchMeta(updateSave, (m) => ({
+        moonShards: m.moonShards - cost,
+        upgrades: { ...m.upgrades, [id]: Math.min(MAX_UPGRADE_LEVEL, curLv + 1) },
+      }))
+    },
+    [save.meta.moonShards, save.meta.upgrades, updateSave],
+  )
+
+  const cycleRelic = useCallback(
+    (dir: 1 | -1) => {
+      tapUi('detent')
+      patchMeta(updateSave, (m) => {
+        const idx = MANOR_RELICS.findIndex((r) => r.id === m.activeRelic)
+        const next = MANOR_RELICS[(idx + dir + MANOR_RELICS.length) % MANOR_RELICS.length]
+        return { activeRelic: next?.id ?? m.activeRelic }
+      })
+    },
+    [updateSave],
+  )
+
+  return {
+    handleContractEvent,
+    handleShiftComplete,
+    claimContract,
+    buyUpgrade,
+    cycleRelic,
+    handleToggleMenu,
+    stepManorWing,
+  }
+}
+
+function useMoonbellSync(p: {
+  gameState: T.GameState
+  sfxMuted: boolean
+  hapticsOn: boolean
+  updateSave: UpdateSave
+  setOpenModal: React.Dispatch<React.SetStateAction<ModalKind>>
+  initGame: () => void
+  modalRef: React.RefObject<ModalKind>
+  gameStateRef: React.RefObject<T.GameState>
+  runRef: React.RefObject<RunState>
+}) {
+  const { gameState, sfxMuted, hapticsOn, updateSave, setOpenModal, initGame, modalRef } = p
+  const { gameStateRef, runRef } = p
+  useEffect(() => {
+    const u1 = subscribeBackPress(() => {
+      if (modalRef.current !== 'none') {
+        setOpenModal('none')
+        return true
+      }
+      if (gameStateRef.current.status === 'PLAYING') {
+        setOpenModal('menu')
+        return true
+      }
+      return false
+    })
+    const u2 = subscribeHostSettings((next) =>
+      updateSave((prev) => ({ ...prev, settings: { ...prev.settings, ...next } })),
+    )
+    return () => {
+      u1()
+      u2()
+    }
+  }, [gameStateRef, modalRef, setOpenModal, updateSave])
+  useEffect(() => {
+    gameAudio.setVolume(getConfig('defaultSfxVolume'))
+    gameAudio.setMuted(sfxMuted)
+    haptics.setEnabled(hapticsOn)
+  }, [sfxMuted, hapticsOn])
+  useAppLifecycle(() => {
+    if (gameStateRef.current.status === 'PLAYING') {
+      setOpenModal('menu')
+    }
+  })
+  useEffect(() => {
+    if (gameState.level !== runRef.current.prevLevel) {
+      runRef.current.prevLevel = gameState.level
+      runRef.current.startScore = gameStateRef.current.score
+    }
+    if (gameState.status === 'VICTORY') {
+      runRef.current.won = true
+    }
+    STATUS_AUDIO[gameState.status]?.()
+    getHostBridge().postEvent('game:state', gameState)
+    if (gameState.status === 'PLAYING' || gameState.status === 'LEVEL_COMPLETE') {
+      updateSave((prev) =>
+        prev.run.level === gameState.level && prev.run.score === gameState.score
+          ? prev
+          : { ...prev, run: { level: gameState.level, score: gameState.score } },
+      )
+    }
+  }, [gameState, gameStateRef, runRef, updateSave])
+  useEffect(() => {
+    if (
+      !runRef.current.autoplayed &&
+      new URLSearchParams(globalThis.location.search).has('autoplay')
+    ) {
+      runRef.current.autoplayed = true
+      initGame()
+    }
+  }, [initGame, runRef])
 }
 
 export function useMoonbellController() {
@@ -261,47 +336,43 @@ export function useMoonbellController() {
   const showTouchControls = useTouchMode(touchRef)
   const [save, updateSave] = useGameSave(moonbellSaveStore)
   const dailyProfile = useMemo(() => getDailyHauntProfile(), [])
+  const assistOnRef = useRef(save.settings.assistOn)
+  assistOnRef.current = save.settings.assistOn
 
-  const { sfxMuted, hapticsOn, assistOn } = save.settings
-  const assistOnRef = useRef(assistOn)
-  assistOnRef.current = assistOn
-
-  const [shiftSummary, setShiftSummary] = useState<ShiftSummary | null>(null)
-  const [isGameMenuOpen, setIsGameMenuOpen] = useState(false)
-  const [isHowToPlayOpen, setIsHowToPlayOpen] = useState(false)
-  const [isGuestbookOpen, setIsGuestbookOpen] = useState(false)
-  const [ledgerTab, setLedgerTab] = useState<LedgerTab>('guests')
+  const [shiftSummary, setShiftSummary] = useState<T.ShiftSummary | null>(null)
+  const [openModal, setOpenModal] = useState<ModalKind>('none')
+  const [ledgerTab, setLedgerTab] = useState<T.LedgerTab>('guests')
   const [launchBadge, setLaunchBadge] = useState<string | null>(null)
 
   const initialHasRun = save.run.level > 1 || save.run.score > 0
   const startLevel = Math.min(save.run.level, TOTAL_SHIFTS)
-  const startScore = save.run.score
-  const levelStartScoreRef = useRef(startScore)
-  const prevLevelRef = useRef(startLevel)
-  const runFlagsRef = useRef<RunFlags>({ won: false, pickedRoom: false, autoplayed: false })
-
-  const [gameState, setGameState] = useState<GameState>({
+  const runRef = useRef<RunState>({
+    won: false,
+    pickedRoom: false,
+    autoplayed: false,
+    prevLevel: startLevel,
+    startScore: save.run.score,
+  })
+  const [gameState, setGameState] = useState<T.GameState>({
     status: 'START',
-    score: startScore,
+    score: save.run.score,
     level: startLevel,
   })
   const gameStateRef = useRef(gameState)
   gameStateRef.current = gameState
+  const modalRef = useRef(openModal)
+  modalRef.current = openModal
   const [gameKey, setGameKey] = useState(0)
-  const [hud, setHud] = useState<HudTelemetry>(() => createInitialHud(startLevel))
+  const [hud, setHud] = useState<T.HudTelemetry>(() => createInitialHud(startLevel))
 
-  useTouchReset(touchRef, gameState.status, showTouchControls, isGameMenuOpen)
+  useTouchReset(touchRef, gameState.status, showTouchControls, openModal === 'menu')
 
   const startRun = useCallback(
     (level: number, score: number, freshMeta = false) => {
       const clampedLevel = Math.max(1, Math.min(TOTAL_SHIFTS, level))
-      levelStartScoreRef.current = score
-      prevLevelRef.current = clampedLevel
-      runFlagsRef.current.won = false
+      Object.assign(runRef.current, { startScore: score, prevLevel: clampedLevel, won: false })
       Object.assign(sharedInputRef.current, createInitialInputSnapshot())
-      setIsGameMenuOpen(false)
-      setIsHowToPlayOpen(false)
-      setIsGuestbookOpen(false)
+      setOpenModal('none')
       setShiftSummary(null)
       setLaunchBadge(null)
       blurActiveElement()
@@ -326,79 +397,51 @@ export function useMoonbellController() {
   )
 
   const initGame = useCallback(() => {
-    gameAudio.playCrispClick()
-    haptics.trigger('tap')
-    if (initialHasRun && !runFlagsRef.current.won && !runFlagsRef.current.pickedRoom) {
-      startRun(gameStateRef.current.level, levelStartScoreRef.current, false)
-    } else if (runFlagsRef.current.pickedRoom) {
-      runFlagsRef.current.pickedRoom = false
+    tapUi()
+    if (initialHasRun && !runRef.current.won && !runRef.current.pickedRoom) {
+      startRun(gameStateRef.current.level, runRef.current.startScore, false)
+    } else if (runRef.current.pickedRoom) {
+      runRef.current.pickedRoom = false
       startRun(gameStateRef.current.level, 0, true)
     } else {
       startRun(1, 0, true)
     }
   }, [startRun, initialHasRun])
 
-  useMoonbellLifecycleSync({
+  useMoonbellSync({
     gameState,
-    gameStateRef,
-    levelStartScoreRef,
-    prevLevelRef,
-    runFlagsRef,
-    sfxMuted,
-    hapticsOn,
+    sfxMuted: save.settings.sfxMuted,
+    hapticsOn: save.settings.hapticsOn,
     updateSave,
-    onPauseInBackground: () => setIsGameMenuOpen(true),
-    onAutoplay: initGame,
-  })
-
-  useMoonbellBackPress({
-    isHowToPlayOpen,
-    isGuestbookOpen,
-    isGameMenuOpen,
+    setOpenModal,
+    initGame,
+    modalRef,
     gameStateRef,
-    setIsHowToPlayOpen,
-    setIsGuestbookOpen,
-    setIsGameMenuOpen,
+    runRef,
   })
 
-  const handleToggleMenu = useCallback(() => {
-    gameAudio.playCrispClick()
-    haptics.trigger('tap')
-    if (isHowToPlayOpen) {
-      setIsHowToPlayOpen(false)
-    } else if (isGuestbookOpen) {
-      setIsGuestbookOpen(false)
-    } else {
-      setIsGameMenuOpen((open) => {
-        const next = !open
-        if (!next) {
-          blurActiveElement()
-        }
-        return next
-      })
-    }
-  }, [isGuestbookOpen, isHowToPlayOpen])
-
-  const stepManorWing = useCallback((dir: 1 | -1) => {
-    gameAudio.playCrispClick()
-    haptics.trigger('detent')
-    runFlagsRef.current.pickedRoom = true
-    setGameState((prev) => ({ ...prev, level: stepWingLevel(prev.level, dir) }))
-  }, [])
-
-  const meta = useMoonbellMetaActions({ save, updateSave, setGameState, setShiftSummary })
-  const onboarding = useMoonbellOnboarding({
-    initialComplete: save.meta.onboardingComplete,
-    gameStatus: gameState.status,
-    hud,
-    showTouchControls,
+  const meta = useMetaActions({
+    save,
     updateSave,
+    setGameState,
+    setShiftSummary,
+    setOpenModal,
+    runRef,
   })
-  const isOverlayPaused = isGameMenuOpen || isHowToPlayOpen || isGuestbookOpen
-  const isMusicPlaying =
-    (gameState.status === 'PLAYING' || gameState.status === 'LEVEL_COMPLETE') && !isGameMenuOpen
-  const shiftTotalDuration = getShiftTotalDuration(gameState.level)
-  const activeRoom = getMapLayout(gameState.level || 1)
+  const ob = useMoonbellOnboarding(save.meta.onboardingComplete, gameState.status, hud, updateSave)
+  const onboardingMeta = useMemo(
+    () => buildMoonbellOnboardingMeta(ob.step, showTouchControls),
+    [ob.step, showTouchControls],
+  )
+  const levelStartScoreRef = useMemo(
+    () => ({
+      get current() {
+        return runRef.current.startScore
+      },
+    }),
+    [],
+  )
+  const shiftIdx = Math.max(0, Math.min(SHIFT_CONFIGS.length - 1, (gameState.level || 1) - 1))
 
   return {
     isMobile,
@@ -410,12 +453,8 @@ export function useMoonbellController() {
     dailyProfile,
     assistOnRef,
     shiftSummary,
-    isGameMenuOpen,
-    setIsGameMenuOpen,
-    isHowToPlayOpen,
-    setIsHowToPlayOpen,
-    isGuestbookOpen,
-    setIsGuestbookOpen,
+    openModal,
+    setOpenModal,
     ledgerTab,
     setLedgerTab,
     launchBadge,
@@ -429,13 +468,15 @@ export function useMoonbellController() {
     setHud,
     startRun,
     initGame,
-    handleToggleMenu,
-    stepManorWing,
-    isOverlayPaused,
-    isMusicPlaying,
-    shiftTotalDuration,
-    activeRoom,
-    ...onboarding,
+    isOverlayPaused: openModal !== 'none',
+    isMusicPlaying:
+      (gameState.status === 'PLAYING' || gameState.status === 'LEVEL_COMPLETE') &&
+      openModal !== 'menu',
+    shiftTotalDuration: getConfig('shiftDuration') + (SHIFT_CONFIGS[shiftIdx]?.durationBonus ?? 0),
+    activeRoom: getMapLayout(gameState.level || 1),
+    onboardingMeta,
+    onboardingDoneToast: ob.onboardingDoneToast,
+    skipOnboarding: ob.skipOnboarding,
     ...meta,
   }
 }

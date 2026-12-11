@@ -1,23 +1,18 @@
 @import "./store-preview.css";
 /* out west: the Outfitter, a leather sample case beside your gunslinger. Tokens: tokens.css. */
+:is(.ow-store-tab, .ow-store-link) {
+  cursor: pointer;
+}
 .ow-store {
-  position: absolute;
   z-index: 30;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0 0 0 auto;
   width: min(30rem, 46vw);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: max(var(--ow-s3), var(--ow-sai-t)) max(var(--ow-s3), var(--ow-sai-r))
-    max(var(--ow-s3), var(--ow-sai-b)) var(--ow-s4);
-  color: var(--ow-bone);
-  background-color: #23150c;
-  background-image:
+  padding: var(--ow-pad-safe);
+  padding-left: var(--ow-s4);
+  background:
     linear-gradient(90deg, rgb(10 6 4 / 0.5), transparent 12%),
     radial-gradient(120% 80% at 30% 0%, rgb(255 210 160 / 0.1), transparent 55%),
-    var(--ow-tex-leather);
+    var(--ow-tex-leather) #23150c;
   background-size:
     100% 100%,
     100% 100%,
@@ -27,202 +22,154 @@
     -16px 0 40px rgb(0 0 0 / 0.5);
   transform: translateX(105%);
   transition: transform var(--ow-t-mid) var(--ow-ease-out);
-  touch-action: pan-y;
-}
-.ow-store.on {
-  transform: none;
+  &.on {
+    transform: none;
+  }
 }
 /*
  * Title and Done on the first line, the purse (or the signed-out note) on its own line under the
  * title: nothing in the head ever has to share a line with text of unknown length.
  */
 .ow-store-head {
-  container-type: inline-size;
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "title done"
-    "purse done";
-  align-items: center;
+  grid-template-areas: "title done" "purse done";
   gap: 2px var(--ow-s3);
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--ow-rule);
-}
-.ow-store-head .ow-hub-h {
-  grid-area: title;
-  min-width: 0;
-  /* one wood-type word: shrinks with the case rather than running under the purse */
-  font-size: clamp(var(--ow-fs-h4), 9cqi, var(--ow-fs-h2));
-  overflow-wrap: anywhere;
-}
-.ow-store-head .ow-btn {
-  grid-area: done;
+  & .ow-hub-h {
+    grid-area: title;
+    min-width: 0;
+    /* one wood-type word: shrinks with the case rather than running under the purse */
+    font-size: clamp(var(--ow-fs-h4), 9cqi, var(--ow-fs-h2));
+    overflow-wrap: anywhere;
+  }
+  & .ow-btn {
+    grid-area: done;
+  }
 }
 .ow-store-purse {
   grid-area: purse;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-family: var(--ow-font-num);
-  font-weight: 500;
-  font-size: var(--ow-fs-lead);
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--ow-brass-hi);
-}
-.ow-store-purse:empty {
-  display: none;
-}
-.ow-store-purse.guest {
-  font-family: var(--ow-font-text);
-  font-style: italic;
-  font-size: var(--ow-fs-small);
-  color: var(--ow-bone-2);
+  font: 500 var(--ow-fs-lead) var(--ow-font-num);
+  &.guest {
+    font: italic var(--ow-fs-small) var(--ow-font-text);
+    color: var(--ow-bone-2);
+  }
 }
 .ow-store-tabs {
-  display: flex;
-  gap: 2px;
-  flex: none;
   overflow-x: auto;
   scrollbar-width: none;
   touch-action: pan-x;
-  border-bottom: 1px solid var(--ow-rule);
   mask-image: linear-gradient(90deg, #000 88%, transparent);
-}
-.ow-store-tabs::-webkit-scrollbar {
-  display: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 .ow-store-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: var(--ow-tap);
   padding: 0 12px var(--ow-lift-sc);
-  font-family: var(--ow-font-text);
-  font-weight: 600;
-  font-size: var(--ow-fs-lead);
-  font-variant-caps: all-small-caps;
-  letter-spacing: var(--ow-track-label);
+  font: 600 var(--ow-fs-lead) var(--ow-font-text);
   white-space: nowrap;
-  color: var(--ow-bone-2);
-  background: transparent;
   border: 0;
   border-bottom: 3px solid transparent;
-  cursor: pointer;
   transition:
     color var(--ow-t-fast),
     border-color var(--ow-t-fast);
-}
-.ow-store-tab .ow-icon {
-  width: 18px;
-  height: 18px;
-  opacity: 0.8;
-}
-.ow-store-tab:hover {
-  color: var(--ow-bone);
-}
-.ow-store-tab.on {
-  color: var(--ow-bone);
-  border-bottom-color: var(--ow-red-hi);
+  & .ow-icon {
+    width: 18px;
+    height: 18px;
+    opacity: 0.8;
+  }
+  &:hover {
+    color: var(--ow-bone);
+  }
+  &.on {
+    color: var(--ow-bone);
+    border-bottom-color: var(--ow-red-hi);
+  }
+  &.fresh::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin: 10px 0 0 2px;
+    border-radius: 50%;
+    background: var(--ow-red-hi);
+    align-self: flex-start;
+  }
 }
 .ow-store-list {
   flex: 1 1 0;
   min-height: 7rem;
-  overflow-y: auto;
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   /* rows as tall as their cards: a flex button's content isn't counted otherwise, and the
      thumbnail band pushed the name, rarity and price under the next row */
   grid-auto-rows: max-content;
   align-content: start;
-  gap: var(--ow-s2);
   padding: 2px;
 }
-.ow-item {
-  --rar: var(--ow-r-starter);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 6rem;
-  padding: 12px 12px 10px 14px;
-  font: inherit;
-  text-align: left;
-  color: var(--ow-bone);
+:is(.ow-item, .ow-set-card) {
   background: linear-gradient(180deg, rgb(239 228 204 / 0.08), rgb(0 0 0 / 0.25));
   border: 1px solid rgb(239 228 204 / 0.16);
   border-radius: var(--ow-radius);
+}
+.ow-item {
+  --rar: var(--ow-r-starter);
+  min-height: 6rem;
+  padding: 12px 12px 10px 14px;
   box-shadow: inset 3px 0 0 var(--rar);
-  cursor: pointer;
   transition:
     transform var(--ow-t-fast) var(--ow-ease-out),
     border-color var(--ow-t-fast),
     background-color var(--ow-t-fast);
-}
-.ow-item:hover {
-  transform: translateY(-2px);
-  border-color: rgb(239 228 204 / 0.4);
-}
-.ow-item.r-common {
-  --rar: var(--ow-r-common);
-}
-.ow-item.r-uncommon {
-  --rar: var(--ow-r-uncommon);
-}
-.ow-item.r-rare {
-  --rar: var(--ow-r-rare);
-}
-.ow-item.r-legendary {
-  --rar: var(--ow-r-legendary);
-  background:
-    linear-gradient(135deg, rgb(232 180 67 / 0.14), transparent 50%),
-    linear-gradient(180deg, rgb(239 228 204 / 0.08), rgb(0 0 0 / 0.25));
-}
-.ow-item.r-reward {
-  --rar: var(--ow-r-reward);
-}
-.ow-item.picked {
-  border-color: var(--ow-brass-hi);
-  background-color: rgb(210 173 92 / 0.12);
-  box-shadow:
-    inset 3px 0 0 var(--rar),
-    0 0 0 1px var(--ow-brass-hi);
-}
-.ow-item .ow-icon {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 22px;
-  height: 22px;
-  color: var(--ow-brass);
-  opacity: 0.75;
-  filter: drop-shadow(1px 1px 0 rgb(0 0 0 / 0.8));
+  &:hover {
+    transform: translateY(-2px);
+    border-color: rgb(239 228 204 / 0.4);
+  }
+  &.r-common {
+    --rar: var(--ow-r-common);
+  }
+  &.r-uncommon {
+    --rar: var(--ow-r-uncommon);
+  }
+  &.r-rare {
+    --rar: var(--ow-r-rare);
+  }
+  &.r-legendary {
+    --rar: var(--ow-r-legendary);
+    background:
+      linear-gradient(135deg, rgb(232 180 67 / 0.14), transparent 50%),
+      linear-gradient(180deg, rgb(239 228 204 / 0.08), rgb(0 0 0 / 0.25));
+  }
+  &.r-reward {
+    --rar: var(--ow-r-reward);
+  }
+  &.picked {
+    border-color: var(--ow-brass-hi);
+    background-color: rgb(210 173 92 / 0.12);
+    box-shadow:
+      inset 3px 0 0 var(--rar),
+      0 0 0 1px var(--ow-brass-hi);
+  }
+  & .ow-icon {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 22px;
+    height: 22px;
+    color: var(--ow-brass);
+    opacity: 0.75;
+    filter: drop-shadow(1px 1px 0 rgb(0 0 0 / 0.8));
+  }
 }
 .ow-item-rarity {
   padding-right: 0;
-  font-weight: 700;
-  font-size: var(--ow-fs-body);
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
+  font: 700 var(--ow-fs-body) / 1.2 var(--ow-font-text);
   color: var(--rar);
 }
 .ow-item-name {
-  font-weight: 600;
-  font-size: var(--ow-fs-lead);
   line-height: 1.15;
 }
 .ow-item-tag {
   margin-top: auto;
   padding-top: 6px;
-  font-family: var(--ow-font-num);
-  font-weight: 500;
-  font-size: var(--ow-fs-body);
-  font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: 0.03em;
-  color: var(--ow-brass-hi);
+  font: 500 var(--ow-fs-body) var(--ow-font-num);
 }
 .ow-item:is(.locked, .unaffordable) .ow-item-tag {
   color: var(--ow-bone-2);
@@ -230,30 +177,21 @@
 /* the picked piece: scrolls on its own when its dye job and buttons don't fit the case */
 .ow-store-detail {
   flex: 0 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ow-s2);
   min-height: 6rem;
   max-height: 55%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   padding-top: 12px;
-  border-top: 1px solid var(--ow-rule);
-}
-.ow-store-detail > * {
-  flex: none;
+  & > * {
+    flex: none;
+  }
+  & .ow-btn:disabled {
+    opacity: 0.45;
+    filter: grayscale(0.6);
+    cursor: not-allowed;
+  }
 }
 .ow-store-name {
-  font-family: var(--ow-font-display);
-  font-weight: 400;
-  font-size: var(--ow-fs-h4);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font: 400 var(--ow-fs-h4) var(--ow-font-display);
 }
-.ow-store-error {
-  color: var(--ow-bad);
-}
-
 /* landscape: every slot visible at once, no hidden tabs */
 @media (min-aspect-ratio: 1 / 1) and (min-height: 481px) {
   .ow-store-tabs {
@@ -282,12 +220,10 @@
 /* ---------------------------------------------------------- portrait phones */
 @media (max-aspect-ratio: 1 / 1) {
   .ow-store {
-    top: auto;
-    left: 0;
+    inset: auto 0 0;
     width: 100%;
     height: 58dvh;
-    padding: var(--ow-s3) max(var(--ow-s3), var(--ow-sai-r)) max(var(--ow-s3), var(--ow-sai-b))
-      max(var(--ow-s3), var(--ow-sai-l));
+    padding: var(--ow-pad-safe);
     border-radius: 10px 10px 0 0;
     box-shadow:
       inset 0 3px 0 var(--ow-brass-lo),
@@ -307,21 +243,16 @@
 
 /* ------------------------------------------- the piece itself, badges and sets */
 .ow-item-art {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   height: 120px;
   margin: -12px -12px 8px -14px;
-  overflow: hidden;
   /* the thumbnails' own backdrop, so a contained square runs edge to edge */
   background: #50463c;
   border-bottom: 1px solid rgb(239 228 204 / 0.12);
-}
-.ow-item-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
 }
 .ow-item .ow-item-art .ow-icon {
   position: static;
@@ -333,115 +264,61 @@
   filter: saturate(0.78) brightness(0.94);
 }
 .ow-item-badges {
-  position: absolute;
   top: 6px;
   left: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  pointer-events: none;
-}
-.ow-item-badges:empty {
-  display: none;
 }
 .ow-item-badge {
   padding: 2px 6px calc(2px + var(--ow-lift-sc));
-  font-family: var(--ow-font-text);
-  font-weight: 700;
-  font-size: var(--ow-fs-small);
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  border-radius: var(--ow-radius);
+  font: 700 var(--ow-fs-small) / 1 var(--ow-font-text);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
-}
-.ow-item-badge.new {
-  color: var(--ow-bone);
-  background: var(--ow-red);
-}
-.ow-item-badge.afford {
-  color: var(--ow-ink);
-  background: var(--ow-brass-hi);
-}
-.ow-store-tab.fresh::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  margin-left: 2px;
-  border-radius: 50%;
-  background: var(--ow-red-hi);
-  align-self: flex-start;
-  margin-top: 10px;
+  &.new {
+    color: var(--ow-bone);
+    background: var(--ow-red);
+  }
+  &.afford {
+    color: var(--ow-ink);
+    background: var(--ow-brass-hi);
+  }
 }
 .ow-store-set {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
   gap: 0 4px;
 }
 .ow-store-link {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
   padding: 0 4px;
-  font: inherit;
-  color: var(--ow-brass-hi);
   text-decoration: underline;
   text-underline-offset: 3px;
-  background: none;
-  border: 0;
-  cursor: pointer;
 }
 .ow-set-card {
   grid-column: 1 / -1;
-  display: grid;
-  gap: var(--ow-s2);
   padding: 12px 14px;
-  background: linear-gradient(180deg, rgb(239 228 204 / 0.08), rgb(0 0 0 / 0.25));
-  border: 1px solid rgb(239 228 204 / 0.16);
-  border-radius: var(--ow-radius);
-}
-.ow-set-card .ow-hub-note {
-  margin: 0;
+  & .ow-hub-note {
+    margin: 0;
+  }
 }
 .ow-set-pieces {
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: var(--ow-s2);
+  & .ow-set-piece .ow-item-art {
+    height: 64px;
+    margin: 0;
+    & .ow-icon {
+      width: 26px;
+      height: 26px;
+      color: var(--ow-brass);
+      opacity: 0.55;
+    }
+  }
 }
 .ow-set-piece {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 0 6px;
-  font: inherit;
-  font-size: var(--ow-fs-small);
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-  color: var(--ow-bone-2);
+  padding-bottom: 6px;
+  font: 600 var(--ow-fs-small) / 1.2 var(--ow-font-text);
   background: rgb(0 0 0 / 0.25);
   border: 1px solid rgb(239 228 204 / 0.16);
-  border-radius: var(--ow-radius);
-  cursor: pointer;
+  &.owned {
+    color: var(--ow-bone);
+    border-color: var(--ow-brass);
+  }
 }
-.ow-set-pieces .ow-set-piece .ow-item-art {
-  height: 64px;
-  margin: 0;
-}
-.ow-set-pieces .ow-set-piece .ow-item-art .ow-icon {
-  width: 26px;
-  height: 26px;
-  color: var(--ow-brass);
-  opacity: 0.55;
-}
-.ow-set-piece.owned {
-  color: var(--ow-bone);
-  border-color: var(--ow-brass);
-}
-
 /* portrait and short landscape phones: the picture beside the words, so a short shelf still shows
    every card's name, rarity and price */
 @media (max-aspect-ratio: 1 / 1), (max-height: 480px) {
@@ -455,33 +332,28 @@
     column-gap: 12px;
     min-height: 84px;
     padding: 8px 12px 8px 0;
-  }
-  .ow-item .ow-item-art {
-    grid-row: 1 / 4;
-    height: auto;
-    min-height: 76px;
-    margin: -8px 0 -8px 3px;
-    border-bottom: 0;
-    border-right: 1px solid rgb(239 228 204 / 0.12);
+    & .ow-item-art {
+      grid-row: 1 / 4;
+      height: auto;
+      min-height: 76px;
+      margin: -8px 0 -8px 3px;
+      border-bottom: 0;
+      border-right: 1px solid rgb(239 228 204 / 0.12);
+    }
   }
   .ow-item-tag {
     padding-top: 2px;
   }
   .ow-item-badges {
-    top: auto;
-    bottom: 6px;
-    left: auto;
-    right: 8px;
+    inset: auto 8px 6px auto;
   }
 }
-
-.ow-store-detail .ow-btn:disabled {
-  opacity: 0.45;
-  filter: grayscale(0.6);
+:is(.ow-item, .ow-set-piece, .ow-store-link):disabled {
   cursor: not-allowed;
 }
-.ow-item:disabled,
-.ow-set-piece:disabled,
-.ow-store-link:disabled {
-  cursor: not-allowed;
+:is(.ow-store-tab, .ow-item-rarity, .ow-item-badge) {
+  font-variant-caps: all-small-caps;
+}
+:is(.ow-store-purse, .ow-item-tag) {
+  font-variant-numeric: var(--ow-figs-hud);
 }

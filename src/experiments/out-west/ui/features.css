@@ -6,12 +6,6 @@
  */
 
 /* ---------------------------------------------------------------- status lines */
-.ow-feat-status:empty {
-  display: none;
-}
-.ow-feat-status[data-kind="error"] {
-  color: var(--ow-bad);
-}
 .ow-feat-status[data-kind="ok"] {
   color: var(--ow-good);
 }
@@ -20,34 +14,27 @@
 }
 
 /* ----------------------------------------- two-column lists (label, then value) */
-.ow-feat-news li,
-.ow-feat-record li,
-.ow-feat-chalk li,
-.ow-feat-blocks li {
+:is(.ow-feat-news, .ow-feat-record, .ow-feat-chalk, .ow-feat-blocks) li {
   grid-template-columns: 1fr auto;
 }
 
 /* -------------------------------------------------------------- public posters */
 .ow-feat-profile .ow-sheet-body {
-  display: flex;
-  flex-direction: column;
   gap: var(--ow-s3);
 }
 .ow-feat-poster {
   align-self: center;
   width: min(100%, 300px);
 }
-.ow-feat-title {
-  text-align: center;
+:is(.ow-feat-title, .ow-feat-mw-step, .ow-feat-dye-h) {
   font-variant-caps: all-small-caps;
   letter-spacing: var(--ow-track-label);
 }
 .ow-feat-record b {
   font-family: var(--ow-font-num);
-  font-variant-numeric: lining-nums tabular-nums;
+  font-variant-numeric: var(--ow-figs-hud);
 }
-.ow-feat-actions,
-.ow-feat-opponent {
+:is(.ow-feat-actions, .ow-feat-opponent) {
   justify-content: flex-end;
 }
 
@@ -58,18 +45,18 @@
   border-bottom-color: var(--ow-rule-ink);
   overflow-x: visible;
   mask-image: none;
-}
-.ow-feat-board-tabs .ow-store-tab {
-  flex: 1 1 0;
-  justify-content: center;
-  min-width: 0;
-  padding-block: 6px calc(6px + var(--ow-lift-sc));
-  /* the body size: "Gauntlet runs" holds one line on a 375 px phone */
-  font-size: var(--ow-fs-body);
-  white-space: normal;
-  text-align: center;
-  text-wrap: balance;
-  line-height: 1.1;
+  & .ow-store-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding-block: 6px calc(6px + var(--ow-lift-sc));
+    /* the body size: "Gauntlet runs" holds one line on a 375 px phone */
+    font-size: var(--ow-fs-body);
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+    line-height: 1.1;
+  }
 }
 /* a phone's board: the tabs step down a size so "Gauntlet runs" holds one line */
 @container (max-width: 22rem) {
@@ -79,122 +66,65 @@
   }
 }
 /* the board is printed on paper: tabs and notes in ink */
-.ow-board-panel .ow-feat-board-tabs .ow-store-tab {
-  color: var(--ow-ink-3);
-}
-.ow-board-panel .ow-feat-board-tabs .ow-store-tab.on {
-  color: var(--ow-ink);
-}
-.ow-board-panel .ow-hub-note,
-.ow-board-panel .ow-standing-h {
-  color: var(--ow-ink-2);
-}
-.ow-feat-mw {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ow-s2);
+.ow-board-panel {
+  & .ow-feat-board-tabs .ow-store-tab {
+    color: var(--ow-ink-3);
+    &.on {
+      color: var(--ow-ink);
+    }
+  }
+  & :is(.ow-hub-note, .ow-standing-h) {
+    color: var(--ow-ink-2);
+  }
 }
 /* the month steps: a running head with arrows either side, in the label face */
-.ow-feat-mw-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--ow-rule-ink);
-}
 .ow-feat-mw-step {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ow-s1);
-  min-height: var(--ow-tap);
   padding: 0 var(--ow-s1) var(--ow-lift-sc);
-  font-family: var(--ow-font-text);
-  font-weight: 600;
-  font-size: var(--ow-fs-body);
-  font-variant-caps: all-small-caps;
-  letter-spacing: var(--ow-track-label);
-  color: var(--ow-ink-2);
-  background: none;
-  border: 0;
-  cursor: pointer;
+  font: 600 var(--ow-fs-body) var(--ow-font-text);
+  &.next {
+    margin-left: auto;
+  }
+  &:hover {
+    color: var(--ow-red);
+  }
 }
-.ow-feat-mw-step.next {
-  margin-left: auto;
-}
-.ow-feat-mw-step:hover {
-  color: var(--ow-red);
-}
-.ow-feat-mw-step:focus-visible {
-  outline: 2px solid var(--ow-brass-hi);
+:is(.ow-feat-mw-step, .ow-feat-name):focus-visible {
+  outline: var(--ow-focus);
   outline-offset: 2px;
 }
 .ow-feat-mw-arrow {
-  font-family: var(--ow-font-display);
-  font-size: var(--ow-fs-h4);
-  line-height: 1;
-}
-.ow-feat-mw-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ow-s1);
+  font: var(--ow-fs-h4) / 1 var(--ow-font-display);
 }
 .ow-feat-mw-month {
-  font-family: var(--ow-font-display);
-  font-size: var(--ow-fs-h3);
-  letter-spacing: var(--ow-track-display);
-  line-height: 1.1;
-}
-.ow-feat-mw-you {
-  font-weight: 600;
-}
-.ow-feat-mw-prev {
-  margin-top: var(--ow-s3);
+  font: var(--ow-fs-h3) / 1.1 var(--ow-font-display);
 }
 .ow-feat-name {
   /* a button: take the row's type (the board row sets its own size and weight) */
   font-family: inherit;
   letter-spacing: inherit;
   line-height: inherit;
-  min-height: var(--ow-tap);
-  padding: 0;
-  text-align: left;
   color: inherit;
-  background: none;
-  border: 0;
-  cursor: pointer;
   text-decoration: underline dotted var(--ow-rule-ink);
   text-underline-offset: 3px;
+  &:disabled {
+    font-style: italic;
+    text-decoration: none;
+    cursor: not-allowed;
+  }
 }
 .ow-feat-record .ow-feat-name {
   font: inherit;
   font-weight: 600;
 }
-.ow-feat-name:disabled {
-  font-style: italic;
-  text-decoration: none;
-  cursor: not-allowed;
-}
-.ow-feat-name:focus-visible {
-  outline: 2px solid var(--ow-brass-hi);
-  outline-offset: 2px;
-}
 
 /* -------------------------------------------------------------- the saloon's news */
-.ow-feat-news li {
-  align-items: start;
-}
-.ow-feat-news li > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.ow-feat-news .ow-feat-news-title {
-  font-family: var(--ow-font-text);
-  text-align: left;
-  font-variant-caps: all-small-caps;
-  letter-spacing: var(--ow-track-label);
-}
-.ow-feat-news-line {
-  font-size: var(--ow-fs-body);
+.ow-feat-news {
+  & li {
+    align-items: start;
+    & > span {
+      gap: 2px;
+    }
+  }
 }
 
 /* -------------------------------------------------------------------- the chalkboard */
@@ -202,85 +132,47 @@
   padding: var(--ow-s3);
   background: var(--ow-night);
   border: 3px solid var(--ow-brass-lo);
-  border-radius: var(--ow-radius);
   box-shadow: var(--ow-shadow-1);
-}
-.ow-feat-chalk li {
-  color: var(--ow-bone);
+  & li {
+    color: var(--ow-bone);
+  }
+  & time {
+    color: var(--ow-bone-3);
+  }
 }
 .ow-feat-chalk-name {
-  font-family: var(--ow-font-ornate);
-  font-size: var(--ow-fs-lead);
-  letter-spacing: var(--ow-track-display);
+  font: var(--ow-fs-lead) var(--ow-font-ornate);
 }
 
 /* --------------------------------------------------------------------- dye jobs */
 .ow-feat-dye {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ow-s2);
-  margin-top: var(--ow-s3);
   padding-top: var(--ow-s3);
-  border-top: 1px solid var(--ow-rule);
-}
-.ow-feat-dye-h {
-  font-variant-caps: all-small-caps;
-  letter-spacing: var(--ow-track-label);
-}
-.ow-feat-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ow-s2);
 }
 .ow-feat-swatch {
   --swatch: var(--ow-paper-2);
-  font: inherit;
   width: var(--ow-tap);
   height: var(--ow-tap);
-  padding: 0;
   border: 2px solid var(--ow-rule);
-  border-radius: 50%;
   background:
     linear-gradient(135deg, transparent 46%, var(--ow-red) 47% 53%, transparent 54%), var(--swatch);
-  cursor: pointer;
   transition:
     transform var(--ow-t-fast) var(--ow-ease-out),
     border-color var(--ow-t-fast);
-}
-.ow-feat-swatch[style] {
-  background: var(--swatch);
-}
-.ow-feat-swatch.current {
-  border-color: var(--ow-bone-2);
-}
-.ow-feat-swatch.on {
-  border-color: var(--ow-brass-hi);
-  transform: scale(1.08);
-}
-.ow-feat-swatch:focus-visible {
-  outline: 2px solid var(--ow-brass-hi);
-  outline-offset: 3px;
+  &[style] {
+    background: var(--swatch);
+  }
+  &.current {
+    border-color: var(--ow-bone-2);
+  }
+  &.on {
+    border-color: var(--ow-brass-hi);
+    transform: scale(1.08);
+  }
 }
 
 /* ------------------------------------------------- Frontier: riders, killer poster */
 .fr-root .ow-sheet {
   pointer-events: auto;
-}
-.fr-players {
-  min-height: 32px;
-  padding: 2px 6px;
-  font: inherit;
-  color: inherit;
-  text-shadow: inherit;
-  background: none;
-  border: 0;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.fr-poster-link {
-  margin-top: var(--ow-s3);
-  width: 100%;
 }
 /* a phone on its side: the top-right column runs into ROLL and RELOAD, so the kill feed moves
    under the health bar (left), two lines at most */
@@ -292,37 +184,21 @@
     align-items: flex-start;
     max-width: 38vw;
     font-size: 12px;
-  }
-  .fr-root .fr-feed > :nth-child(n + 3) {
-    display: none;
+    & > :nth-child(n + 3) {
+      display: none;
+    }
   }
 }
 
 /* ---------------------------------------------------------- prestige and the gates */
-.ow-feat-prestige {
-  margin-top: var(--ow-s2);
-}
 .ow-feat-gate .ow-hub-row {
   justify-content: flex-end;
 }
 
 /* -------------------------------------------------------- name change and blocks */
-.ow-feat-rename .ow-acct-form,
-.ow-feat-blocks .ow-ledger-list {
+:is(.ow-feat-rename .ow-acct-form, .ow-feat-blocks .ow-ledger-list) {
   margin-top: var(--ow-s2);
 }
 .ow-feat-blocks li {
   align-items: center;
-}
-.ow-feat-chalk time {
-  color: var(--ow-bone-3);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ow-feat-swatch {
-    transition: none;
-  }
-  .ow-feat-swatch.on {
-    transform: none;
-  }
 }

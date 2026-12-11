@@ -7,7 +7,6 @@ export interface VoicePeer {
   y: number
   z: number
 }
-
 /** Pure proximity ranking: nearest `max`, with a short keep-alive past the inner radius. */
 export function rankVoicePeers(
   peers: ReadonlyMap<number, VoicePeer>,

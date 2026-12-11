@@ -22,7 +22,6 @@ import {
   SPREAD_MOVING_K,
   SPREAD_SLIDE_K,
 } from './constants.ts'
-
 export interface SpreadInput {
   weapon: number
   ads: boolean
@@ -33,7 +32,6 @@ export interface SpreadInput {
   /** Degrees of bloom from recent shots. */
   bloom: number
 }
-
 /** Spread in degrees for a shot right now. */
 export function spreadDeg(s: SpreadInput): number {
   if (s.weapon === WEAPON_SHOTGUN) {
@@ -60,7 +58,6 @@ export function spreadDeg(s: SpreadInput): number {
   }
   return base * k + (s.airborne ? SPREAD_AIR_DEG : 0) + s.bloom * (s.ads ? 0.5 : 1)
 }
-
 /** Bloom after one more shot of this weapon. */
 export function bloomAfterShot(weapon: number, bloom: number): number {
   if (weapon === WEAPON_SHOTGUN) {
@@ -71,6 +68,5 @@ export function bloomAfterShot(weapon: number, bloom: number): number {
     bloom + (weapon === WEAPON_RIFLE ? RIFLE_BLOOM_DEG : REVOLVER_BLOOM_DEG),
   )
 }
-
 /** Bloom one tick later. */
 export const settleBloom = (bloom: number): number => Math.max(0, bloom - BLOOM_DECAY_DEG)

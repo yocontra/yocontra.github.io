@@ -1,16 +1,8 @@
-/**
- * The minimap: the whole of Perdition (north up, like the camera), baked once from the layout,
- * with live dots drawn over it at 10 Hz: you (an arrow), other players in interest, money bags,
- * the strongbox, and the Most Wanted gold star (which rides the town section, so it shows from
- * anywhere in town).
- */
 import type { TownLayout } from '../sim/layout.ts'
-
 export interface MapDot {
   x: number
   z: number
 }
-
 export interface MapFrame {
   self: (MapDot & { aim: number }) | null
   others: readonly MapDot[]
@@ -18,18 +10,9 @@ export interface MapFrame {
   strongbox: MapDot | null
   mostWanted: (MapDot & { you: boolean }) | null
   callout: MapDot | null
-  /**
-   * Shooter views: the view yaw. The map turns so your heading is up and zooms in around you
-   * (a 64 m window). Null: the whole town, north up (top-down).
-   */
   heading?: number | null
-  /** The way to the bank while you carry (the guide's next point), or null. */
   bank?: MapDot | null
 }
-
-/** Metres across the rotated (shooter) map. */
-const ZOOM_SPAN = 64
-
 const PAD = 4
 const BUILDING_FILL: Record<string, string> = { bank: '#edc46a', stage_line: '#87a995' }
 
@@ -39,11 +22,13 @@ export class Minimap {
   private readonly base: HTMLCanvasElement
   private readonly size: number
   private readonly px: number
+  private readonly half: number
   private readonly scale: number
-
+  private northGlyph: HTMLCanvasElement | null = null
   constructor(layout: TownLayout, cssSize: number) {
     this.size = cssSize
     this.px = Math.round(cssSize * Math.min(2, window.devicePixelRatio || 1))
+    this.half = this.px / 2
     this.scale = (this.px - PAD * 2) / layout.size
     this.el = document.createElement('canvas')
     this.el.className = 'fr-map'
@@ -55,7 +40,6 @@ export class Minimap {
     this.ctx = this.el.getContext('2d')
     this.base = this.bake(layout)
   }
-
   private bake(layout: TownLayout): HTMLCanvasElement {
     const c = document.createElement('canvas')
     c.width = this.px
@@ -64,14 +48,13 @@ export class Minimap {
     if (!ctx) {
       return c
     }
-    const k = this.scale
     ctx.fillStyle = 'rgba(35, 29, 23, 0.88)'
     ctx.beginPath()
     ctx.roundRect(0, 0, this.px, this.px, this.px * 0.08)
     ctx.fill()
     ctx.save()
     ctx.translate(PAD, PAD)
-    ctx.scale(k, k)
+    ctx.scale(this.scale, this.scale)
     ctx.fillStyle = '#cbb188'
     ctx.fillRect(
       0,
@@ -92,7 +75,6 @@ export class Minimap {
       ctx.fillStyle = BUILDING_FILL[b.kind] ?? '#4b3c30'
       ctx.fillRect(b.x, b.z, b.w, b.d)
     }
-    // the railroad between its buffer stops
     const buffers = layout.cover.filter((c2) => c2.kind === 'buffer')
     if (buffers.length >= 2) {
       const xs = buffers.map((c2) => c2.x + c2.w / 2)
@@ -100,24 +82,18 @@ export class Minimap {
       ctx.fillStyle = '#5a4a3a'
       ctx.fillRect(Math.min(...xs), tz - 1.1, Math.max(...xs) - Math.min(...xs), 2.2)
     }
-    // tall cover (coaches, wagons, boxcars) dark; low cover lighter; porch posts left out
     for (const c2 of layout.cover) {
-      if (c2.kind === 'post') {
-        continue
+      if (c2.kind !== 'post') {
+        ctx.fillStyle = c2.low ? '#8a6e50' : '#4a3424'
+        ctx.fillRect(c2.x, c2.z, Math.max(0.8, c2.w), Math.max(0.8, c2.d))
       }
-      ctx.fillStyle = c2.low ? '#8a6e50' : '#4a3424'
-      ctx.fillRect(c2.x, c2.z, Math.max(0.8, c2.w), Math.max(0.8, c2.d))
     }
-    // the bank's deposit windows
     ctx.fillStyle = '#ffd860'
     for (const z of layout.zones) {
       if (z.kind === 'bank') {
-        ctx.beginPath()
-        ctx.arc(z.x, z.z, 1.1, 0, Math.PI * 2)
-        ctx.fill()
+        circle(ctx, [z.x, z.z], 1.1)
       }
     }
-    // Bank: a $ on the roof.
     const bank = layout.buildings.find((b) => b.kind === 'bank')
     if (bank) {
       ctx.fillStyle = '#3a2810'
@@ -129,11 +105,10 @@ export class Minimap {
     ctx.restore()
     return c
   }
-
-  private at(d: MapDot): [number, number] {
-    return [PAD + d.x * this.scale, PAD + d.z * this.scale]
-  }
-
+  private readonly at = (d: MapDot): [number, number] => [
+    PAD + d.x * this.scale,
+    PAD + d.z * this.scale,
+  ]
   draw(f: MapFrame, nowS: number): void {
     const ctx = this.ctx
     if (!ctx) {
@@ -142,18 +117,16 @@ export class Minimap {
     const r = this.px / this.size
     ctx.clearRect(0, 0, this.px, this.px)
     const heading = f.heading ?? null
-    const turned = heading !== null && f.self !== null
-    if (turned && f.self) {
-      // heading up: rotate the town about you, zoomed in
+    if (heading !== null && f.self) {
       const [sx, sy] = this.at(f.self)
-      const zoom = (this.px - PAD * 2) / (ZOOM_SPAN * this.scale)
+      const zoom = (this.px - PAD * 2) / (64 * this.scale)
       ctx.save()
       ctx.beginPath()
       ctx.roundRect(0, 0, this.px, this.px, this.px * 0.08)
       ctx.fillStyle = 'rgba(35, 29, 23, 0.88)'
       ctx.fill()
       ctx.clip()
-      ctx.translate(this.px / 2, this.px / 2)
+      ctx.translate(this.half, this.half)
       ctx.rotate(-Math.PI / 2 - heading)
       ctx.scale(zoom, zoom)
       ctx.translate(-sx, -sy)
@@ -161,9 +134,8 @@ export class Minimap {
       this.dots(f, nowS, r / zoom)
       ctx.restore()
       this.north(heading, r)
-      // you: an arrow at the centre, always pointing up
       ctx.save()
-      ctx.translate(this.px / 2, this.px / 2)
+      ctx.translate(this.half, this.half)
       ctx.rotate(-Math.PI / 2)
       arrow(ctx, r)
       ctx.restore()
@@ -180,11 +152,6 @@ export class Minimap {
       ctx.restore()
     }
   }
-
-  /** The rim's N, rasterised once: text is the turned map's dearest call on a phone. */
-  private northGlyph: HTMLCanvasElement | null = null
-
-  /** The N on the rim of the turned map. */
   private north(heading: number, r: number): void {
     const ctx = this.ctx
     if (!ctx) {
@@ -209,14 +176,14 @@ export class Minimap {
       }
       this.northGlyph = g
     }
-    // north (−z) relative to a heading-up map
-    const a = -Math.PI / 2 - heading - Math.PI / 2
-    const rad = this.px / 2 - 9 * r
-    const x = this.px / 2 + Math.cos(a) * rad
-    const y = this.px / 2 + Math.sin(a) * rad
-    ctx.drawImage(g, x - g.width / 2, y - g.height / 2)
+    const a = -Math.PI - heading
+    const rad = this.half - 9 * r
+    ctx.drawImage(
+      g,
+      this.half + Math.cos(a) * rad - g.width / 2,
+      this.half + Math.sin(a) * rad - g.height / 2,
+    )
   }
-
   private dots(f: MapFrame, nowS: number, r: number): void {
     const ctx = this.ctx
     if (!ctx) {
@@ -229,10 +196,7 @@ export class Minimap {
     }
     ctx.fillStyle = '#e04a32'
     for (const o of f.others) {
-      const [x, y] = this.at(o)
-      ctx.beginPath()
-      ctx.arc(x, y, 2.2 * r, 0, Math.PI * 2)
-      ctx.fill()
+      circle(ctx, this.at(o), 2.2 * r)
     }
     if (f.strongbox) {
       const [x, y] = this.at(f.strongbox)
@@ -240,42 +204,50 @@ export class Minimap {
       ctx.fillStyle = '#ffcf4a'
       ctx.strokeStyle = '#2a1a08'
       ctx.lineWidth = r
-      ctx.fillRect(x - 3.5 * r * p, y - 2.5 * r * p, 7 * r * p, 5 * r * p)
-      ctx.strokeRect(x - 3.5 * r * p, y - 2.5 * r * p, 7 * r * p, 5 * r * p)
+      const [rx, ry, rw, rh] = [x - 3.5 * r * p, y - 2.5 * r * p, 7 * r * p, 5 * r * p]
+      ctx.fillRect(rx, ry, rw, rh)
+      ctx.strokeRect(rx, ry, rw, rh)
     }
     if (f.callout) {
-      const [x, y] = this.at(f.callout)
       ctx.strokeStyle = '#ff5a3a'
       ctx.lineWidth = 1.5 * r
-      ctx.beginPath()
-      ctx.arc(x, y, (5 + Math.sin(nowS * 8)) * r, 0, Math.PI * 2)
-      ctx.stroke()
+      circle(ctx, this.at(f.callout), (5 + Math.sin(nowS * 8)) * r, true)
     }
     if (f.mostWanted) {
       const [x, y] = this.at(f.mostWanted)
-      star(ctx, { x, z: y }, (f.mostWanted.you ? 6 : 5.5) * r, nowS)
+      star(ctx, { x, y }, (f.mostWanted.you ? 6 : 5.5) * r, nowS)
     }
     if (f.bank && f.self) {
-      // a gold line from you toward the bank, with a pulsing $ ring at its end
       const [sx, sy] = this.at(f.self)
-      const [bx, by] = this.at(f.bank)
+      const bank = this.at(f.bank)
       ctx.save()
       ctx.strokeStyle = 'rgba(255, 216, 96, 0.85)'
       ctx.lineWidth = 1.5 * r
       ctx.setLineDash([3 * r, 3 * r])
       ctx.beginPath()
       ctx.moveTo(sx, sy)
-      ctx.lineTo(bx, by)
+      ctx.lineTo(bank[0], bank[1])
       ctx.stroke()
       ctx.setLineDash([])
-      ctx.beginPath()
-      ctx.arc(bx, by, (4 + Math.sin(nowS * 6)) * r, 0, Math.PI * 2)
-      ctx.stroke()
+      circle(ctx, bank, (4 + Math.sin(nowS * 6)) * r, true)
       ctx.restore()
     }
   }
 }
-
+function circle(
+  ctx: CanvasRenderingContext2D,
+  [x, y]: readonly [number, number],
+  rad: number,
+  stroke = false,
+): void {
+  ctx.beginPath()
+  ctx.arc(x, y, rad, 0, Math.PI * 2)
+  if (stroke) {
+    ctx.stroke()
+  } else {
+    ctx.fill()
+  }
+}
 function arrow(ctx: CanvasRenderingContext2D, r: number): void {
   ctx.fillStyle = '#ffffff'
   ctx.strokeStyle = '#1a120a'
@@ -289,10 +261,14 @@ function arrow(ctx: CanvasRenderingContext2D, r: number): void {
   ctx.fill()
   ctx.stroke()
 }
-
-function star(ctx: CanvasRenderingContext2D, pos: MapDot, rad: number, t: number): void {
+function star(
+  ctx: CanvasRenderingContext2D,
+  pos: { x: number; y: number },
+  rad: number,
+  t: number,
+): void {
   ctx.save()
-  ctx.translate(pos.x, pos.z)
+  ctx.translate(pos.x, pos.y)
   ctx.rotate(Math.sin(t * 2) * 0.15)
   ctx.beginPath()
   for (let i = 0; i < 10; i++) {

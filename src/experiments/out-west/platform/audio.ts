@@ -21,18 +21,15 @@ import { onPause, onResume } from './lifecycle.ts'
 export type { AudioSessionMode } from '../../shared/platform/audioSession.ts'
 
 const GESTURES = ['pointerup', 'touchend', 'keydown', 'click'] as const
-
 /** Applies the iOS audio session type where supported (Safari 17.4+). No-op elsewhere. */
 export function setAudioSessionMode(mode: AudioSessionMode): void {
   setSharedAudioSessionMode(mode)
 }
-
 export interface AudioUnlock {
   /** True once a gesture has resumed the context at least once. */
   readonly unlocked: boolean
   dispose: () => void
 }
-
 /**
  * Keeps `ctx` running whenever the page is visible and the player has touched it. Call once at
  * boot with the game's single AudioContext.
@@ -44,10 +41,11 @@ export function unlockAudio(
   setAudioSessionMode(opts.mode ?? 'playback')
   let unlocked = false
   let hidden = document.visibilityState === 'hidden'
-  let armed = false
-
-  const needsGesture = (): boolean => ctx.state !== 'running' && !hidden
-
+  let gestureAc: AbortController | null = null
+  const disarm = (): void => {
+    gestureAc?.abort()
+    gestureAc = null
+  }
   const onGesture = (): void => {
     if (hidden) {
       return
@@ -64,32 +62,25 @@ export function unlockAudio(
       disarm()
     })
   }
-
   const arm = (): void => {
-    if (armed) {
+    if (gestureAc) {
       return
     }
-    armed = true
+    gestureAc = new AbortController()
     for (const ev of GESTURES) {
-      globalThis.addEventListener(ev, onGesture, { capture: true, passive: true })
+      globalThis.addEventListener(ev, onGesture, {
+        capture: true,
+        passive: true,
+        signal: gestureAc.signal,
+      })
     }
   }
-
-  function disarm(): void {
-    armed = false
-    for (const ev of GESTURES) {
-      globalThis.removeEventListener(ev, onGesture, { capture: true })
-    }
-  }
-
-  // 'interrupted' (iOS) and 'suspended' both mean: wait for the next gesture.
   const onStateChange = (): void => {
-    if (needsGesture()) {
+    if (ctx.state !== 'running' && !hidden) {
       arm()
     }
   }
   ctx.addEventListener('statechange', onStateChange)
-
   const offPause = onPause(() => {
     hidden = true
     if (ctx.state === 'running') {
@@ -107,13 +98,11 @@ export function unlockAudio(
       .catch(() => undefined)
       .then(onStateChange)
   })
-
-  if (needsGesture() || ctx.state !== 'running') {
+  if (ctx.state !== 'running' && !hidden) {
     arm()
-  } else {
+  } else if (ctx.state === 'running') {
     unlocked = true
   }
-
   return {
     get unlocked() {
       return unlocked

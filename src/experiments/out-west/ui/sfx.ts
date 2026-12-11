@@ -23,7 +23,6 @@ let knownLevel: number | null = null
 /** Animation cues of one kind closer together than this are one sound, ms. */
 const BURST = 120
 const lastAt = new Map<UiName, number>()
-
 /** Which sound a starting animation makes. Posters slam in but sound like paper, not a stamp. */
 function animationSound(e: AnimationEvent): UiName | null {
   const t = e.target
@@ -41,7 +40,6 @@ function animationSound(e: AnimationEvent): UiName | null {
   }
   return null
 }
-
 /** Bind the page's engine and listen for presses and slides (idempotent). */
 export function installUiSounds(audio: AudioEngine): void {
   const first = engine === null
@@ -73,17 +71,14 @@ export function installUiSounds(audio: AudioEngine): void {
     { capture: true, passive: true },
   )
 }
-
 /** Play a menu cue (no-op before `installUiSounds`, and hushed through a standoff). */
 export function uiSound(name: UiName): void {
   engine?.ui(name)
 }
-
 /** A level the player has been shown (the results sheet's seal plays its own fanfare). */
 export function noteLevel(level: number): void {
   knownLevel = Math.max(level, knownLevel ?? level)
 }
-
 /**
  * The saloon shows your level: plays `levelUp` once per level gained since it was last shown. The
  * first level seen is the baseline and never plays.

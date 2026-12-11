@@ -4,19 +4,15 @@
  * The Durable Game Runtime batches two unmodified SDK inputs per outgoing WebSocket message.
  * ClientControl/ServerControl remain game-specific messages inside Colyseus ROOM_DATA.
  */
-
 import { reopensOn } from '../data/sinks.ts'
 import type { VoiceClientControl, VoiceServerControl } from './voice.ts'
-
 /** Public product contract version. Colyseus handles binary schema evolution. */
 export const CONTRACT_VERSION = 10
 /** HTTP admission compatibility value (`TownJoinRequest.wire`). */
 export const TOWN_WIRE_VERSION = 10
 /** The account's rider was taken over by another connection. */
 export const TOWN_CLOSE_REPLACED = 4000
-
 // --- saddlebags ----------------------------------------------------------------------------------
-
 /**
  * The saddlebag cosmetics (§7: "the bag you drop in Frontier FFA"), by wire index. A player's
  * equipped saddlebag (validated against their inventory at join) sets the look of every bag they
@@ -30,15 +26,12 @@ export const BAG_STYLES = [
   'bag.gold-thread',
   'bag.medal-satchel',
 ] as const
-
 /** The wire index of a saddlebag item id (0, the Plain Sack, for anything else). */
 export function bagStyleIndex(itemId: string | null | undefined): number {
   const i = (BAG_STYLES as readonly string[]).indexOf(itemId ?? '')
   return Math.max(0, i)
 }
-
 // --- HTTP ---------------------------------------------------------------------------------------
-
 /** `POST /town/join` with `Authorization: Bearer <access token>`. Body optional. */
 export interface TownJoinRequest {
   /** Ask for a specific lobby (e.g. "Ride to a busier town" or a rejoin). The directory may refuse. */
@@ -50,7 +43,6 @@ export interface TownJoinRequest {
   /** `TOWN_WIRE_VERSION` of the client; missing or older is refused with `outdated`. */
   wire?: number
 }
-
 export interface TownJoinResponse {
   lobbyId: string
   /** WebSocket URL with the single-use ticket already in the query string. */
@@ -58,7 +50,6 @@ export interface TownJoinResponse {
   /** Players in the lobby at assignment, including reserved rejoin slots. */
   players: number
 }
-
 /**
  * Refusals carry `{ ok: false, error, reason }` ({@link TownJoinError}): HTTP 503 (full or over
  * budget), 401 (signed out) or 403 `unlicensed` (Frontier needs the Bounty Hunt licence: the first
@@ -72,7 +63,6 @@ export type TownJoinRefusal =
   | 'unlicensed'
   | 'turnstile'
   | 'outdated'
-
 export interface TownJoinError {
   ok: false
   error: string
@@ -80,15 +70,12 @@ export interface TownJoinError {
   /** With `unlicensed`: licence outlaws cleared so far and still to clear (of 3). */
   licence?: { cleared: number; remaining: number }
 }
-
 /** `GET /town/lobbies`: public directory for the hub tile ("12 in Perdition"). */
 export interface TownDirectoryView {
   lobbies: { lobbyId: string; players: number; state: 'open' | 'draining' }[]
   open: boolean
 }
-
 // --- JSON control messages ----------------------------------------------------------------------
-
 export interface RosterEntry {
   id: number
   name: string
@@ -98,7 +85,6 @@ export interface RosterEntry {
   /** Cosmetic loadout item ids (validated server-side). */
   loadout: readonly string[]
 }
-
 /** Persistent world presentation, outside the capped transient-event list. Positions are metres. */
 export interface TownPersistentState {
   /** Last completed simulation tick. Deadlines below use the same absolute tick clock. */
@@ -127,7 +113,6 @@ export interface TownPersistentState {
   }[]
   fuses: { player: number; x: number; z: number; explodeAt: number }[]
 }
-
 export type ServerControl =
   | {
       type: 'welcome'
@@ -156,25 +141,20 @@ export type ServerControl =
   | { type: 'notice'; text: string }
   | { type: 'error'; message: string; fatal: boolean }
   | VoiceServerControl
-
 export type ClientControl =
   /** Showdown draw. `localMs` is the reaction measured on the client from the call it heard. */
   | { type: 'showdown_shot'; showdownId: number; localMs: number | null }
   /** Graceful leave without the 5 s channel (counts as a disconnect: carry drops). */
   | { type: 'bye' }
   | VoiceClientControl
-
 // --- Quantisation & rewind constants ------------------------------------------------------------
-
 /** Position quantisation: units per metre. 144 m × 450 = 64800 fits a u16. */
 export const POS_SCALE = 450
 /** u16 angle units per full turn. */
 export const ANGLE_SCALE = 65_536
 /** Largest rewind the server applies to a shot, whatever the client claims. */
 export const MAX_REWIND_MS = 200
-
 // --- Buttons (held state in each input frame) ---------------------------------------------------
-
 export const BTN_FIRE = 1
 /** Hold to aim from the holster (Dead-Eye). */
 export const BTN_AIM = 2
@@ -197,21 +177,16 @@ export const BTN_JUMP = 256
 export const BTN_SPRINT = 512
 /** Crouch (held; the client makes it a toggle): slower, steadier. Pressed mid-sprint: a slide. */
 export const BTN_CROUCH = 1024
-
 export const WEAPON_REVOLVER = 0
 export const WEAPON_SHOTGUN = 1
 export const WEAPON_RIFLE = 2
-
 // --- Channels -----------------------------------------------------------------------------------
-
 export const CHANNEL_NONE = 0
 export const CHANNEL_BANK = 1
 export const CHANNEL_STAGE = 2
 export const CHANNEL_STRONGBOX = 3
 export const CHANNEL_LEAVE = 4
-
 // --- Events -------------------------------------------------------------------------------------
-
 /**
  * `u8 shooter, u16 aim, u8 rangeQ, u8 target, u8 flags, u8 y` (legacy range metadata),
  * six `u16` coordinates (`ox,oy,oz,ex,ey,ez`, biased centimetres), `u8 pelletCount`, then
@@ -253,7 +228,6 @@ export const EV_CHANNEL_CANCEL = 15
 export const EV_HAT_OFF = 16
 /** `u8 player` (the leave channel finished; the socket closes next) */
 export const EV_LEFT = 17
-
 /** `u8 spot, u8 player` (255: replayed on a full snapshot, taken earlier) */
 export const EV_PICKUP_TAKEN = 18
 /** `u8 spot` (respawned) */
@@ -264,36 +238,29 @@ export const EV_DYNAMITE_THROWN = 20
 export const EV_EXPLOSION = 21
 /** `u16 window` (index into the shared town window order) */
 export const EV_GLASS_BREAK = 22
-
 /** Shot coordinate metres = (wire - SHOT_COORD_BIAS) / SHOT_COORD_SCALE. */
 export const SHOT_COORD_SCALE = 100
 export const SHOT_COORD_BIAS = 32_768
-
 /** Shot range units: metres = rangeQ × SHOT_RANGE_UNIT. */
 export const SHOT_RANGE_UNIT = 0.25
-
 export const SHOT_HIT = 1
 export const SHOT_DEAD_EYE = 2
 export const SHOT_WALL = 4
 export const SHOT_SHOTGUN = 8
 export const SHOT_RIFLE = 16
-
 export const KILL_DEAD_EYE = 1
 export const KILL_PARDON = 2
 export const KILL_SHOWDOWN = 4
 export const KILL_MOST_WANTED = 8
 /** Repeat victim (4th+ kill within 10 min): no bounty, no XP. */
 export const KILL_FARMED = 16
-
 export const SD_WIN = 1
 export const SD_DEAD_HEAT = 2
 export const SD_FROZE = 3
 export const SD_COWARD = 4
 export const SD_ABORTED = 5
-
 /** No-one / nothing, for u8 ids. */
 export const NONE = 255
-
 /** Frontier's "closed for the month" line (the join route's `over_budget` refusal says the same). */
 export function townClosedCopy(now = new Date()): string {
   return `Frontier is closed until ${reopensOn(now)} (UTC). Quick Draw is still open.`

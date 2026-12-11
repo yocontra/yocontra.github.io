@@ -2,26 +2,24 @@
 import {
   AnimCurve,
   AnimData,
-  AnimEvents,
   AnimSnapshot,
   AnimTrack,
   INTERPOLATION_LINEAR,
   Quat,
   Vec3,
 } from 'playcanvas'
+import { cloneAnimEvents } from './pc-helpers.ts'
 
 const READY =
   /^(?:Idle_Gun(?:_Pointing)?(?:_Pair)?|Draw(?:_Pair)?|Gun_Shoot(?:_Pair)?|Reload|(?:Hold|Shoot)_(?:rifle|shotgun))$/u
 const STANDING =
   /^(?:Idle|Idle_Character|Idle_Neutral|Walk|Run|Sprint|Stride_(?:Walk|Run|Sprint)_[0-7])$/u
 const corrected = new WeakMap<AnimTrack, AnimTrack>()
-
 const target = (path: AnimCurve['paths'][number], bone: string, property: string): boolean =>
   path.component === 'graph' &&
   path.entityPath.at(-1) === bone &&
   path.propertyPath.length === 1 &&
   path.propertyPath[0] === property
-
 function settleHead(track: AnimTrack, degrees: number): AnimTrack {
   const head = (path: AnimCurve['paths'][number]) => target(path, 'Head', 'localPosition')
   const headIndex = track.curves.findIndex((curve) => curve.paths.some(head))
@@ -35,7 +33,6 @@ function settleHead(track: AnimTrack, degrees: number): AnimTrack {
   if (!(position && positionTimes && rotationTimes)) {
     return track
   }
-
   const frames = [
     ...new Set([0, ...positionTimes.data, ...rotationTimes.data, track.duration]),
   ].sort((left, right) => left - right)
@@ -57,7 +54,6 @@ function settleHead(track: AnimTrack, degrees: number): AnimTrack {
     inverse.transformVector(local, local)
     values.set([local.x, local.y, local.z], frame * 3)
   }
-
   const curves = [...track.curves]
   const otherPaths = position.paths.filter((path) => !head(path))
   if (otherPaths.length > 0) {
@@ -110,10 +106,9 @@ function settleHead(track: AnimTrack, degrees: number): AnimTrack {
     [...track.inputs, new AnimData(1, Float32Array.from(frames))],
     outputs,
     result,
-    new AnimEvents(Array.isArray(track.events) ? track.events : track.events.events),
+    cloneAnimEvents(track),
   )
 }
-
 export function visibleRiderPosture(track: AnimTrack): AnimTrack {
   const ready = READY.test(track.name)
   if (!(ready || STANDING.test(track.name))) {

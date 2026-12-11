@@ -26,56 +26,53 @@ const PATHS = {
   shotgun:
     'M2285 2430 c-39 -27 -100 -71 -137 -97 -37 -26 -99 -71 -137 -99 -39 -28 -101 -72 -138 -98 -82 -57 -126 -88 -302 -214 -74 -53 -145 -104 -157 -112 -46 -31 -262 -185 -331 -237 -84 -61 -87 -72 -45 -148 51 -93 87 -95 200 -13 39 29 128 94 198 143 70 50 181 130 248 179 66 48 199 143 294 210 465 327 502 355 502 380 0 39 -89 156 -119 156 -4 0 -38 -22 -76 -50z m92 -27 c2 -6 -29 -34 -69 -62 -40 -29 -181 -129 -313 -223 -132 -94 -262 -187 -290 -206 -27 -20 -117 -84 -200 -142 -82 -59 -169 -120 -191 -136 -23 -16 -81 -57 -129 -92 -52 -38 -93 -61 -102 -58 -12 5 -13 9 -3 21 10 12 537 390 1223 877 52 37 67 42 74 21z M2000 1912 c-91 -64 -175 -124 -187 -132 -12 -8 -83 -59 -158 -114 l-137 -98 26 -27 c14 -14 31 -41 39 -60 l14 -33 39 34 c22 18 55 46 74 60 19 15 80 63 135 108 55 45 129 106 165 134 144 117 180 158 180 204 0 27 -4 42 -13 42 -7 0 -87 -53 -177 -118z M1424 1497 c-250 -179 -263 -187 -299 -187 -50 0 -95 37 -130 109 l-32 63 -21 -27 c-12 -15 -27 -45 -33 -67 -5 -22 -29 -70 -51 -106 -23 -37 -72 -131 -109 -208 -69 -145 -77 -154 -133 -154 -20 0 -50 -12 -76 -29 -58 -39 -448 -410 -456 -434 -18 -57 213 -367 273 -367 33 0 51 24 196 265 36 61 86 139 109 175 l43 64 68 14 c38 7 83 21 100 31 35 20 33 6 27 172 -2 60 22 132 54 158 15 12 21 11 49 -16 62 -59 113 -60 199 -7 62 39 91 86 91 149 0 37 -6 61 -17 73 -25 29 -22 33 92 116 59 44 122 90 139 103 41 30 49 61 29 102 -29 54 -46 56 -112 8z m-190 -408 c-2 -56 -80 -129 -138 -129 -22 0 -76 50 -76 70 0 31 19 33 51 6 30 -26 73 -34 84 -17 3 5 -8 19 -25 31 -43 31 -39 55 17 90 l47 30 20 -20 c15 -14 20 -32 20 -61z M721 1316 c-33 -36 -15 -65 39 -64 41 0 65 22 83 71 11 30 -93 24 -122 -7z',
 } as const
-
 export type IconName = keyof typeof PATHS
-
-/** potrace emits y-up coordinates at 10× scale; this flips them into the 256 box. */
-const FLIP = 'translate(0 256) scale(0.1 -0.1)'
 const NS = 'http://www.w3.org/2000/svg'
-
-/** An inline, decorative icon (aria-hidden). Size it with CSS (`width`/`height` or `font-size` on .ow-icon). */
-export function icon(name: IconName, cls = ''): SVGSVGElement {
-  const svg = document.createElementNS(NS, 'svg')
-  svg.setAttribute('viewBox', '0 0 256 256')
-  svg.setAttribute('class', `ow-icon ow-icon-${name}${cls ? ` ${cls}` : ''}`)
-  svg.setAttribute('aria-hidden', 'true')
-  svg.setAttribute('focusable', 'false')
-  const g = document.createElementNS(NS, 'g')
-  g.setAttribute('transform', FLIP)
-  const p = document.createElementNS(NS, 'path')
-  p.setAttribute('d', PATHS[name])
-  p.setAttribute('fill', 'currentColor')
-  g.append(p)
-  svg.append(g)
-  return svg
-}
-
-/** Eight squared teeth around a hub with a hole: the settings cog, drawn as one even-odd path. */
-function cogPath(): string {
-  const teeth = 8
-  const outer = 11
-  const inner = 8.4
-  const pts: string[] = []
-  for (let i = 0; i < teeth * 4; i++) {
-    // each tooth: two corners at the tip, two at the root
-    const r = i % 4 < 2 ? outer : inner
-    const a = ((i + 0.5 - 1) / (teeth * 4)) * Math.PI * 2
-    pts.push(`${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`)
+function svgEl<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string>,
+  ...children: SVGElement[]
+): SVGElementTagNameMap[K] {
+  const e = document.createElementNS(NS, tag)
+  for (const [k, v] of Object.entries(attrs)) {
+    e.setAttribute(k, v)
   }
-  return `M${pts.join(' L')} Z M15.2 12 A3.2 3.2 0 1 0 8.8 12 A3.2 3.2 0 1 0 15.2 12 Z`
+  e.append(...children)
+  return e
 }
-
+/** An inline, decorative icon (aria-hidden). Size it with CSS (`width`/`height` or `font-size` on .ow-icon). */
+export const icon = (name: IconName, cls = ''): SVGSVGElement =>
+  svgEl(
+    'svg',
+    {
+      viewBox: '0 0 256 256',
+      class: `ow-icon ow-icon-${name}${cls ? ` ${cls}` : ''}`,
+      'aria-hidden': 'true',
+      focusable: 'false',
+    },
+    svgEl(
+      'g',
+      { transform: 'translate(0 256) scale(0.1 -0.1)' },
+      svgEl('path', { d: PATHS[name], fill: 'currentColor' }),
+    ),
+  )
 /** The settings cog (not in the engraved set: a plain filled shape in the same ink). */
 export function cog(): SVGSVGElement {
-  const svg = document.createElementNS(NS, 'svg')
-  svg.setAttribute('viewBox', '0 0 24 24')
-  svg.setAttribute('class', 'ow-icon ow-icon-cog')
-  svg.setAttribute('aria-hidden', 'true')
-  svg.setAttribute('focusable', 'false')
-  const p = document.createElementNS(NS, 'path')
-  p.setAttribute('d', cogPath())
-  p.setAttribute('fill', 'currentColor')
-  p.setAttribute('fill-rule', 'evenodd')
-  svg.append(p)
-  return svg
+  const pts: string[] = []
+  for (let i = 0; i < 32; i++) {
+    const r = i % 4 < 2 ? 11 : 8.4
+    const a = ((i - 0.5) / 32) * Math.PI * 2
+    pts.push(`${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`)
+  }
+  const d = `M${pts.join(' L')} Z M15.2 12 A3.2 3.2 0 1 0 8.8 12 A3.2 3.2 0 1 0 15.2 12 Z`
+  return svgEl(
+    'svg',
+    {
+      viewBox: '0 0 24 24',
+      class: 'ow-icon ow-icon-cog',
+      'aria-hidden': 'true',
+      focusable: 'false',
+    },
+    svgEl('path', { d, fill: 'currentColor', 'fill-rule': 'evenodd' }),
+  )
 }

@@ -24,82 +24,64 @@ export type HapticPattern =
   | 'upgrade'
   | 'victory'
 
-const PATTERN_SPECS: Record<HapticPattern, HapticPatternSpec> = {
-  // Subtle micro-detents (Apple Taptic Engine selection style)
-  detent: { vibe: 6, priority: 1, holdMs: 45, nativeSelection: true },
-  stickGrab: { vibe: 8, priority: 1, holdMs: 45, nativeImpact: 'light' },
-  stickEdge: { vibe: 5, priority: 1, holdMs: 90, nativeSelection: true },
-  dashReady: { vibe: 7, priority: 1, holdMs: 50, nativeSelection: true },
-  ectoSquelch: { vibe: [10, 22, 8], priority: 1, holdMs: 80, nativeImpact: 'light' },
-  tap: { vibe: 10, priority: 1, holdMs: 36, nativeImpact: 'light' },
+type SpecRow = readonly [
+  vibe: number | readonly number[],
+  priority: 1 | 2 | 3,
+  holdMs: number,
+  mode: 's' | 'l' | 'm' | 'h' | 'ok' | 'warn' | 'err',
+]
 
-  // Tactile core gameplay actions
-  brew: { vibe: [9, 18, 11, 18, 22], priority: 2, holdMs: 110, nativeImpact: 'medium' },
-  serve: { vibe: [12, 20, 20], priority: 2, holdMs: 110, nativeImpact: 'medium' },
-  dash: { vibe: [18, 14, 10], priority: 2, holdMs: 90, nativeImpact: 'medium' },
-  bell: { vibe: [22, 26, 13, 28, 8, 30, 5], priority: 2, holdMs: 160, nativeImpact: 'heavy' },
-  hauntAlert: { vibe: [14, 34, 18], priority: 2, holdMs: 100, nativeNotification: 'warning' },
-  keepsakeReveal: {
-    vibe: [10, 18, 14, 18, 26],
-    priority: 2,
-    holdMs: 130,
-    nativeNotification: 'success',
-  },
-  keepsakePickup: {
-    vibe: [12, 16, 20, 14, 10],
-    priority: 2,
-    holdMs: 120,
-    nativeImpact: 'medium',
-  },
-  cleanse: { vibe: [10, 14, 13, 14, 28], priority: 3, holdMs: 140, nativeImpact: 'medium' },
-  error: { vibe: [28, 30, 28], priority: 2, holdMs: 110, nativeNotification: 'error' },
+const IMPACT = { l: 'light', m: 'medium', h: 'heavy' } as const
+const NOTIF = { ok: 'success', warn: 'warning', err: 'error' } as const
 
-  // High-gratification physical impacts & payoffs
-  calmProp: {
-    vibe: [34, 72, 16, 52, 9],
-    priority: 3,
-    holdMs: 210,
-    nativeImpact: 'heavy',
-  },
-  keepsakeReunite: {
-    vibe: [16, 20, 22, 20, 28, 22, 46],
-    priority: 3,
-    holdMs: 240,
-    nativeNotification: 'success',
-  },
-  fever: {
-    vibe: [14, 16, 18, 16, 24, 16, 36],
-    priority: 3,
-    holdMs: 220,
-    nativeNotification: 'success',
-  },
-  witchingHour: { vibe: [36, 70, 36], priority: 3, holdMs: 220, nativeNotification: 'warning' },
-  harmonyHit: { vibe: [48, 32, 34], priority: 3, holdMs: 180, nativeNotification: 'error' },
-  upgrade: {
-    vibe: [14, 18, 18, 18, 24, 18, 38],
-    priority: 3,
-    holdMs: 220,
-    nativeNotification: 'success',
-  },
-  victory: {
-    vibe: [18, 24, 22, 24, 28, 24, 52],
-    priority: 3,
-    holdMs: 280,
-    nativeNotification: 'success',
-  },
+function toSpec([vibe, priority, holdMs, mode]: SpecRow): HapticPatternSpec {
+  const base = { vibe: Array.isArray(vibe) ? [...vibe] : (vibe as number), priority, holdMs }
+  if (mode === 's') {
+    return { ...base, nativeSelection: true }
+  }
+  if (mode === 'l' || mode === 'm' || mode === 'h') {
+    return { ...base, nativeImpact: IMPACT[mode] }
+  }
+  return { ...base, nativeNotification: NOTIF[mode] }
 }
 
-const SERVE_TIER_SPECS: readonly HapticPatternSpec[] = [
-  { vibe: [12, 20, 20], priority: 3, holdMs: 110, nativeImpact: 'medium' },
-  { vibe: [10, 16, 16, 16, 26], priority: 3, holdMs: 140, nativeImpact: 'medium' },
-  { vibe: [12, 15, 16, 15, 22, 16, 36], priority: 3, holdMs: 190, nativeImpact: 'heavy' },
-  {
-    vibe: [12, 14, 16, 14, 22, 14, 28, 16, 42],
-    priority: 3,
-    holdMs: 230,
-    nativeNotification: 'success',
-  },
-]
+const RAW_PATTERNS: Record<HapticPattern, SpecRow> = {
+  detent: [6, 1, 45, 's'],
+  stickGrab: [8, 1, 45, 'l'],
+  stickEdge: [5, 1, 90, 's'],
+  dashReady: [7, 1, 50, 's'],
+  ectoSquelch: [[10, 22, 8], 1, 80, 'l'],
+  tap: [10, 1, 36, 'l'],
+  brew: [[9, 18, 11, 18, 22], 2, 110, 'm'],
+  serve: [[12, 20, 20], 2, 110, 'm'],
+  dash: [[18, 14, 10], 2, 90, 'm'],
+  bell: [[22, 26, 13, 28, 8, 30, 5], 2, 160, 'h'],
+  hauntAlert: [[14, 34, 18], 2, 100, 'warn'],
+  keepsakeReveal: [[10, 18, 14, 18, 26], 2, 130, 'ok'],
+  keepsakePickup: [[12, 16, 20, 14, 10], 2, 120, 'm'],
+  cleanse: [[10, 14, 13, 14, 28], 3, 140, 'm'],
+  error: [[28, 30, 28], 2, 110, 'err'],
+  calmProp: [[34, 72, 16, 52, 9], 3, 210, 'h'],
+  keepsakeReunite: [[16, 20, 22, 20, 28, 22, 46], 3, 240, 'ok'],
+  fever: [[14, 16, 18, 16, 24, 16, 36], 3, 220, 'ok'],
+  witchingHour: [[36, 70, 36], 3, 220, 'warn'],
+  harmonyHit: [[48, 32, 34], 3, 180, 'err'],
+  upgrade: [[14, 18, 18, 18, 24, 18, 38], 3, 220, 'ok'],
+  victory: [[18, 24, 22, 24, 28, 24, 52], 3, 280, 'ok'],
+}
+
+const PATTERN_SPECS = Object.fromEntries(
+  Object.entries(RAW_PATTERNS).map(([k, v]) => [k, toSpec(v)]),
+) as Record<HapticPattern, HapticPatternSpec>
+
+const SERVE_TIER_SPECS = (
+  [
+    [[12, 20, 20], 3, 110, 'm'],
+    [[10, 16, 16, 16, 26], 3, 140, 'm'],
+    [[12, 15, 16, 15, 22, 16, 36], 3, 190, 'h'],
+    [[12, 14, 16, 14, 22, 14, 28, 16, 42], 3, 230, 'ok'],
+  ] as const
+).map(toSpec)
 
 class ManorHapticsEngine extends HapticsBaseEngine {
   trigger(pattern: HapticPattern): void {
@@ -114,3 +96,19 @@ class ManorHapticsEngine extends HapticsBaseEngine {
 }
 
 export const haptics = new ManorHapticsEngine()
+
+const finite = (n: number): number => (Number.isFinite(n) ? n : 0)
+
+export const toVec3 = (v: { x: number; y: number; z: number }) => ({
+  x: finite(v.x),
+  y: finite(v.y),
+  z: finite(v.z),
+})
+
+export function isBodyAlive(body: { isValid: () => boolean } | null | undefined): boolean {
+  try {
+    return Boolean(body?.isValid())
+  } catch {
+    return false
+  }
+}

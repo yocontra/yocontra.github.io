@@ -6,6 +6,42 @@ export interface MoonbellOnboardingMeta {
   readonly body: string
 }
 
+const ONBOARDING_COPY: Record<
+  Exclude<MoonbellOnboardingStep, 'complete'>,
+  readonly [index: number, title: string, touchBody: string, desktopBody: string]
+> = {
+  move_brew: [
+    1,
+    'Conjure an Offering',
+    'Use the left compass stick to reach a glowing cauldron, then tap Act to pick up tea.',
+    'Move with WASD or Arrows to a glowing cauldron, then press Space to pick up tea.',
+  ],
+  serve_guest: [
+    2,
+    'Serve a Spirit Guest',
+    'Walk to the table matching your tea and tap Act to deliver the order.',
+    'Walk to the table matching your tea and press Space to deliver the order.',
+  ],
+  dash_move: [
+    3,
+    'Dash Across the Hall',
+    'Tap Dash while moving to zip between tables or cleanse Ectoplasm puddles.',
+    'Press Shift while moving to zip between tables or cleanse Ectoplasm puddles.',
+  ],
+  ring_bell: [
+    4,
+    'Ring the Spectral Bell',
+    'Tap Bell to soothe impatient guests, clear puddles, and reveal keepsakes.',
+    'Press F to ring the Bell—soothing guests, clearing puddles, and revealing keepsakes.',
+  ],
+  serve_streak: [
+    5,
+    'Keep Guests Calm',
+    'Serve another guest to build a streak, and tap Act near floating chairs to calm them.',
+    'Serve another guest to build a streak, and press Space near floating chairs to calm them.',
+  ],
+}
+
 /**
  * Greedily resolves the current onboarding step against live HUD telemetry,
  * advancing across as many milestones as are already satisfied.
@@ -38,48 +74,9 @@ export function buildMoonbellOnboardingMeta(
   step: MoonbellOnboardingStep,
   showTouchControls: boolean,
 ): MoonbellOnboardingMeta | null {
-  switch (step) {
-    case 'move_brew':
-      return {
-        index: 1,
-        title: 'Conjure an Offering',
-        body: showTouchControls
-          ? 'Use the left compass stick to reach a glowing cauldron, then tap Act to pick up tea.'
-          : 'Move with WASD or Arrows to a glowing cauldron, then press Space to pick up tea.',
-      }
-    case 'serve_guest':
-      return {
-        index: 2,
-        title: 'Serve a Spirit Guest',
-        body: showTouchControls
-          ? 'Walk to the table matching your tea and tap Act to deliver the order.'
-          : 'Walk to the table matching your tea and press Space to deliver the order.',
-      }
-    case 'dash_move':
-      return {
-        index: 3,
-        title: 'Dash Across the Hall',
-        body: showTouchControls
-          ? 'Tap Dash while moving to zip between tables or cleanse Ectoplasm puddles.'
-          : 'Press Shift while moving to zip between tables or cleanse Ectoplasm puddles.',
-      }
-    case 'ring_bell':
-      return {
-        index: 4,
-        title: 'Ring the Spectral Bell',
-        body: showTouchControls
-          ? 'Tap Bell to soothe impatient guests, clear puddles, and reveal keepsakes.'
-          : 'Press F to ring the Bell—soothing guests, clearing puddles, and revealing keepsakes.',
-      }
-    case 'serve_streak':
-      return {
-        index: 5,
-        title: 'Keep Guests Calm',
-        body: showTouchControls
-          ? 'Serve another guest to build a streak, and tap Act near floating chairs to calm them.'
-          : 'Serve another guest to build a streak, and press Space near floating chairs to calm them.',
-      }
-    default:
-      return null
+  if (step === 'complete') {
+    return null
   }
+  const [index, title, touchBody, desktopBody] = ONBOARDING_COPY[step]
+  return { index, title, body: showTouchControls ? touchBody : desktopBody }
 }

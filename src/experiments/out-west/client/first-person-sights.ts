@@ -2,7 +2,6 @@
 import { math, Quat, Vec3 } from 'playcanvas'
 import type { Player } from '../ffa/sim/types.ts'
 import { Buttons, type PlayerInput } from '../runtime/protocol.ts'
-
 export type HeldWeapon = 'revolver' | 'rifle' | 'shotgun'
 // Bring the authored hip poses in toward the view axis and lift the revolver's low bore.
 const REVOLVER_HIP = new Quat().setFromEulerAngles(-8, 184, 0)
@@ -61,7 +60,6 @@ export const SIGHTS: ReadonlyMap<HeldWeapon, SightProfile> = new Map([
     },
   ],
 ])
-
 /** The held weapon and its eased sight amount for this frame. */
 export interface Sight {
   held: HeldWeapon
@@ -83,7 +81,6 @@ interface SightInput {
   held: HeldWeapon
   player: Pick<Player, 'alive' | 'spawnTick' | 'reloadTicks' | 'sprinting'> | null | undefined
 }
-
 /** Steps the eased sight amount from the viewport's existing engine update. */
 export function advanceSights(state: SightState, input: SightInput, dt: number): number {
   const { player } = input
@@ -101,17 +98,14 @@ export function advanceSights(state: SightState, input: SightInput, dt: number):
   state.progress = math.clamp(state.progress + (aiming ? step : -step), 0, 1)
   return math.smoothstep(0, 1, state.progress)
 }
-
 /** The world lens narrows while aimed; the default first-person lens is unchanged otherwise. */
 export function sightFov(fov: number, sight: Sight): number {
   return math.lerp(fov, fov * (SIGHTS.get(sight.held)?.zoom ?? 1), sight.amount)
 }
-
 // Project the arms on the shorter screen axis. Portrait needs more room for the sleeves.
 const HIP_FOV = { landscape: 58, portrait: 68 }
 const REVOLVER_FOV = { landscape: 50, portrait: 58 }
 const LONG_GUN_FOV = { landscape: 56, portrait: 64 }
-
 export function viewmodelScale(
   worldFov: number,
   aspect: number,

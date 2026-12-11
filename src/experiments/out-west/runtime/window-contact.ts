@@ -3,7 +3,6 @@ import { Entity, Vec3 } from 'playcanvas'
 import type { World } from '../ffa/sim/state.ts'
 import { breakGlass } from '../ffa/sim/windows.ts'
 import type { Simulation } from './world.ts'
-
 export function bindWindowContacts(options: {
   world: World
   physics: Simulation

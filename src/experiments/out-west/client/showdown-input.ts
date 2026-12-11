@@ -1,7 +1,6 @@
 import type { ServerControl } from '../contract/town.ts'
 import type { World } from '../ffa/sim/state.ts'
 import { Buttons, type PlayerInput } from '../runtime/protocol.ts'
-
 /** Preserve wall-clock quick-draw timing independently of render and simulation tick rates. */
 export class ShowdownInput {
   private readonly world: World

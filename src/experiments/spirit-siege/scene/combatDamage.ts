@@ -3,15 +3,24 @@ import { gameAudio } from '../platform/audio.ts'
 import { haptics } from '../platform/haptics.ts'
 import { type DamageEvalOpts, evaluateGhostDamage } from '../simulation/combat.ts'
 import { computeKillCoins } from '../simulation/economy.ts'
-import type { SimulationState } from '../simulation/types.ts'
-import type { GhostInstance, GhostType } from '../types.ts'
 import {
-  emitBurstParticles,
-  emitShockRing,
-  pushCombatCallout,
-  triggerCombatLightFlash,
-} from './combatEffects.ts'
+  spawnBeamInPool,
+  spawnBurstInPool,
+  spawnMuzzleInPool,
+  spawnPoolInPool,
+  spawnRingInPool,
+} from '../simulation/engine.ts'
+import type { SimulationState } from '../simulation/types.ts'
+import type {
+  ComboCallout,
+  GameState,
+  GhostInstance,
+  GhostMetaItem,
+  GhostType,
+  TowerBranch,
+} from '../types.ts'
 import type { SceneRuntimeRefs, SceneStateSetters } from './sceneTypes.ts'
+import type { WaveControlEnv } from './waveControl.ts'
 
 export interface SpawnGhostParams {
   type: GhostType
@@ -19,13 +28,11 @@ export interface SpawnGhostParams {
   overridePos?: { x: number; z: number; waypointIndex: number; progress?: number }
   mods?: { armored?: boolean; cloaked?: boolean; isChildSpawn?: boolean }
 }
-
 export interface GhostDamageContext {
   runtime: SceneRuntimeRefs
   setters: SceneStateSetters
   spawnGhost: (params: SpawnGhostParams) => void
 }
-
 export interface ApplyGhostDamageOpts extends DamageEvalOpts {
   fromIceBreak?: boolean
   fromCoinFlame?: boolean
@@ -34,171 +41,181 @@ export interface ApplyGhostDamageOpts extends DamageEvalOpts {
   sourceTowerId?: string
 }
 
-function handleBlockedGhostHit(
-  ghost: GhostInstance,
-  reason: 'fire_immune' | 'ice_immune' | 'iron_immune',
+const BLOCKED_MSGS = {
+  fire_immune: ['FIRE IMMUNE!', '#fb923c'],
+  ice_immune: ['ICE IMMUNE!', '#7dd3fc'],
+  iron_immune: ['IRON! USE LANTERN/ALCH', '#cbd5e1'],
+} as const
+
+export function pushCombatCallout(
   sim: SimulationState,
-  setComboCallouts: SceneStateSetters['setComboCallouts'],
+  setCallouts: SceneStateSetters['setComboCallouts'],
+  [text, color, x, y, z]: readonly [string, string, number, number, number],
 ): void {
-  gameAudio.playHitImpact(reason === 'ice_immune' ? 'ice' : 'fire', true)
-  if (ghost.hitFlash > 0) {
-    return
-  }
-  ghost.hitFlash = 0.18
-  const labelMap = {
-    fire_immune: { text: 'FIRE IMMUNE!', color: '#fb923c' },
-    ice_immune: { text: 'ICE IMMUNE!', color: '#7dd3fc' },
-    iron_immune: { text: 'IRON! USE LANTERN/ALCH', color: '#cbd5e1' },
-  } as const
-  const msg = labelMap[reason]
-  pushCombatCallout(sim, setComboCallouts, {
-    text: msg.text,
-    color: msg.color,
-    x: ghost.x,
-    y: ghost.y + 2.1,
-    z: ghost.z,
-  })
+  const item: ComboCallout = { id: sim.nextCalloutId++, text, color, x, y, z, life: 1.05 }
+  sim.callouts = [...sim.callouts.slice(-5), item]
+  setCallouts([...sim.callouts])
 }
 
-function spawnGiantDeathChildren(
-  ghost: GhostInstance,
+export function triggerCombatLightFlash(
+  runtime: Pick<SceneRuntimeRefs, 'combatFlashRef' | 'camShakeRef'>,
+  [x, y, z, color, intensity = 14, shake = 0]: readonly [
+    number,
+    number,
+    number,
+    string,
+    number?,
+    number?,
+  ],
+): void {
+  runtime.combatFlashRef.current = {
+    intensity: Math.min(18, Math.max(0, intensity * 0.32)),
+    x,
+    y,
+    z,
+    color,
+  }
+  if (shake > 0) {
+    runtime.camShakeRef.current = Math.min(1.4, Math.max(runtime.camShakeRef.current, shake))
+  }
+}
+
+export const buildGhostMetaSnapshot = (sim: SimulationState): GhostMetaItem[] =>
+  sim.ghosts.map((g) => ({
+    id: g.id,
+    type: g.type,
+    isChilled: g.chillTimer > 0,
+    isFrozen: g.freezeTimer > 0,
+    isBurning: g.burnTimer > 0,
+    isAcid: g.acidTimer > 0,
+    isWeak: g.weakTimer > 0,
+    isHidden: g.isHidden,
+    isArmored: g.isArmored && g.armorIntact,
+    isHitFlash: false,
+    hpBucket: Math.max(0, Math.min(10, Math.ceil((g.hp / g.maxHp) * 10))),
+  }))
+
+export function registerComboStreakInSim(
+  sim: SimulationState,
+  setGameState: (updater: (prev: GameState) => GameState) => void,
+): void {
+  sim.totalCombosTriggered += 1
+  sim.comboStreak = Math.min(5, sim.comboStreak + 1)
+  sim.comboStreakTimer = 7
+  if (sim.comboStreak >= 2) {
+    sim.coins += sim.comboStreak * 2
+    setGameState((prev) => ({ ...prev, score: prev.score + sim.comboStreak * 30 }))
+  }
+}
+
+export function triggerElementalCombo(
+  env: WaveControlEnv,
+  o: {
+    label: string
+    discover: string
+    color: string
+    calloutColor?: string
+    x: number
+    y?: number
+    z: number
+    intensity: number
+    shake: number
+    playAudio: (streak: number) => void
+  },
+): void {
+  const [sim, cb] = [env.runtime.simRef.current, env.runtime.callbacksRef.current]
+  registerComboStreakInSim(sim, env.setGameState)
+  o.playAudio(sim.comboStreak)
+  haptics.combo(sim.comboStreak)
+  triggerCombatLightFlash(env.runtime, [o.x, 1.8, o.z, o.color, o.intensity, o.shake])
+  cb.onScreenFlash?.('combo')
+  cb.onGoalProgress('trigger_combos', 1)
+  cb.onDiscoverCombo(o.discover)
+  const suffix = sim.comboStreak >= 2 ? ` x${sim.comboStreak}` : ''
+  pushCombatCallout(sim, env.setters.setComboCallouts, [
+    `${o.label}${suffix}`,
+    o.calloutColor ?? o.color,
+    o.x,
+    o.y ?? 2.35,
+    o.z,
+  ])
+}
+
+export const emitBurstParticles = (
+  sim: SimulationState,
+  a: readonly [number, number, number, string, number?, number?],
+) => spawnBurstInPool(sim.particles, a)
+export const emitMuzzleVec = (
+  sim: SimulationState,
+  p: readonly [number, number, number],
+  d: readonly [number, number, number],
+  c: readonly [string, number, number],
+) => spawnMuzzleInPool(sim.particles, p, d, c)
+export const emitBeam = (
+  sim: SimulationState,
+  a: readonly [number, number, number, number, number, number, string],
+) => spawnBeamInPool(sim.beams, a)
+export const emitShockRing = (sim: SimulationState, a: readonly [number, number, number, string]) =>
+  spawnRingInPool(sim.rings, a)
+export const emitAcidPool = (
+  sim: SimulationState,
+  a: readonly [number, number, number, number, number, string, TowerBranch, number, string],
+) => spawnPoolInPool(sim.pools, a)
+
+export function spliceGhostById(sim: SimulationState, id: number): void {
+  const idx = sim.ghosts.findIndex((gg) => gg.id === id)
+  if (idx !== -1) {
+    sim.ghosts.splice(idx, 1)
+  }
+}
+
+function spawnTwinPair(
+  ctx: GhostDamageContext,
+  parent: GhostInstance,
+  type: GhostType,
+  offsets: readonly [number, number][],
+): void {
+  const base = { waypointIndex: parent.waypointIndex, progress: parent.progress }
+  for (const [dx, dz] of offsets) {
+    ctx.spawnGhost({
+      type,
+      pathIndex: parent.pathIndex,
+      overridePos: { ...base, x: parent.x + dx, z: parent.z + dz },
+      mods: { isChildSpawn: true },
+    })
+  }
+}
+
+function spawnDeathChildren(
+  g: GhostInstance,
   fromIceBreak: boolean | undefined,
   sim: SimulationState,
   ctx: GhostDamageContext,
 ): void {
-  const { setComboCallouts } = ctx.setters
-  const basePos = {
-    x: ghost.x,
-    z: ghost.z,
-    waypointIndex: ghost.waypointIndex,
-    progress: ghost.progress,
-  }
-
-  if (ghost.type === 'dreadnought') {
-    pushCombatCallout(sim, setComboCallouts, {
-      text: 'DREADNOUGHT CRACKED! 2 SHIPS!',
-      color: '#fb7185',
-      x: ghost.x,
-      y: ghost.y + 3.1,
-      z: ghost.z,
-    })
-    for (let sh = 0; sh < 2; sh++) {
-      ctx.spawnGhost({
-        type: 'ship',
-        pathIndex: ghost.pathIndex,
-        overridePos: {
-          ...basePos,
-          x: ghost.x + (sh === 0 ? -0.55 : 0.55),
-          z: ghost.z + (sh === 0 ? 0.45 : -0.45),
-        },
-        mods: { isChildSpawn: true },
-      })
+  const note = (text: string, col: string, dy: number) =>
+    pushCombatCallout(sim, ctx.setters.setComboCallouts, [text, col, g.x, g.y + dy, g.z])
+  const pair = (t: GhostType, a: number, b: number) =>
+    spawnTwinPair(ctx, g, t, [
+      [-a, b],
+      [a, -b],
+    ])
+  if (g.type === 'dreadnought') {
+    note('DREADNOUGHT CRACKED! 2 SHIPS!', '#fb7185', 3.1)
+    pair('ship', 0.55, 0.45)
+  } else if (g.type === 'ship') {
+    note('SHIP SUNK! CREW ESCAPED!', '#2dd4bf', 2.9)
+    spawnTwinPair(ctx, g, 'heavy', [[0, 0]])
+    pair('fast', Math.cos(0.5) * 0.6, -Math.sin(0.5) * 0.6)
+  } else if (!fromIceBreak) {
+    if (g.type === 'boss' && sim.wave >= 20) {
+      spawnTwinPair(ctx, g, 'ship', [[0, 0]])
+      pair('wraith_knight', 0.5, 0.35)
+    } else if (g.type === 'porcelain') {
+      note('SHELL SHATTERED!', '#e7d7c1', 2.3)
+      pair('split', 0.42, 0.3)
+    } else if (g.type === 'split') {
+      pair('fast', 0.35, 0.25)
     }
-    return
-  }
-
-  if (ghost.type === 'ship') {
-    pushCombatCallout(sim, setComboCallouts, {
-      text: 'SHIP SUNK! CREW ESCAPED!',
-      color: '#2dd4bf',
-      x: ghost.x,
-      y: ghost.y + 2.9,
-      z: ghost.z,
-    })
-    ctx.spawnGhost({
-      type: 'heavy',
-      pathIndex: ghost.pathIndex,
-      overridePos: basePos,
-      mods: { isChildSpawn: true },
-    })
-    for (let f = 0; f < 2; f++) {
-      const ang = f * Math.PI + 0.5
-      ctx.spawnGhost({
-        type: 'fast',
-        pathIndex: ghost.pathIndex,
-        overridePos: {
-          ...basePos,
-          x: ghost.x + Math.cos(ang) * 0.6,
-          z: ghost.z + Math.sin(ang) * 0.6,
-        },
-        mods: { isChildSpawn: true },
-      })
-    }
-    return
-  }
-
-  if (ghost.type === 'boss' && sim.wave >= 20 && !fromIceBreak) {
-    ctx.spawnGhost({
-      type: 'ship',
-      pathIndex: ghost.pathIndex,
-      overridePos: basePos,
-      mods: { isChildSpawn: true },
-    })
-    for (let wk = 0; wk < 2; wk++) {
-      ctx.spawnGhost({
-        type: 'wraith_knight',
-        pathIndex: ghost.pathIndex,
-        overridePos: {
-          ...basePos,
-          x: ghost.x + (wk === 0 ? -0.5 : 0.5),
-          z: ghost.z + (wk === 0 ? 0.35 : -0.35),
-        },
-        mods: { isChildSpawn: true },
-      })
-    }
-  }
-}
-
-function spawnStandardDeathChildren(
-  ghost: GhostInstance,
-  fromIceBreak: boolean | undefined,
-  sim: SimulationState,
-  ctx: GhostDamageContext,
-): void {
-  if (fromIceBreak) {
-    return
-  }
-  const basePos = {
-    x: ghost.x,
-    z: ghost.z,
-    waypointIndex: ghost.waypointIndex,
-    progress: ghost.progress,
-  }
-  if (ghost.type === 'porcelain') {
-    pushCombatCallout(sim, ctx.setters.setComboCallouts, {
-      text: 'SHELL SHATTERED!',
-      color: '#e7d7c1',
-      x: ghost.x,
-      y: ghost.y + 2.3,
-      z: ghost.z,
-    })
-    for (let sp = 0; sp < 2; sp++) {
-      ctx.spawnGhost({
-        type: 'split',
-        pathIndex: ghost.pathIndex,
-        overridePos: {
-          ...basePos,
-          x: ghost.x + (sp === 0 ? -0.42 : 0.42),
-          z: ghost.z + (sp === 0 ? 0.3 : -0.3),
-        },
-        mods: { isChildSpawn: true },
-      })
-    }
-    return
-  }
-  if (ghost.type === 'split') {
-    ctx.spawnGhost({
-      type: 'fast',
-      pathIndex: ghost.pathIndex,
-      overridePos: { ...basePos, x: ghost.x - 0.35, z: ghost.z + 0.25 },
-      mods: { isChildSpawn: true },
-    })
-    ctx.spawnGhost({
-      type: 'fast',
-      pathIndex: ghost.pathIndex,
-      overridePos: { ...basePos, x: ghost.x + 0.35, z: ghost.z - 0.25 },
-      mods: { isChildSpawn: true },
-    })
   }
 }
 
@@ -208,45 +225,41 @@ function handleGhostBanished(
   ctx: GhostDamageContext,
 ): void {
   const { runtime, setters } = ctx
-  const sim = runtime.simRef.current
-  const cb = runtime.callbacksRef.current
-
+  const [sim, cb] = [runtime.simRef.current, runtime.callbacksRef.current]
   sim.totalGhostsStopped += 1
-  if (opts?.sourceTowerId) {
-    const srcTower = sim.towers.find((t) => t.id === opts.sourceTowerId)
-    if (srcTower) {
-      srcTower.pops += 1
-    }
+  const srcTower = opts?.sourceTowerId
+    ? sim.towers.find((t) => t.id === opts.sourceTowerId)
+    : undefined
+  if (srcTower) {
+    srcTower.pops += 1
   }
-  const earnedCoins = computeKillCoins({
+  sim.coins += computeKillCoins({
     baseReward: ghost.reward,
     isBurning: ghost.burnTimer > 0,
     isChildSpawn: ghost.isChildSpawn,
     fromCoinFlame: opts?.fromCoinFlame,
     coinFlameLevel: opts?.coinFlameLevel,
   })
-  sim.coins += earnedCoins
   sim.pendingScore += ghost.scoreValue
   cb.onGoalProgress('stop_ghosts', 1)
-
   if (ghost.burnTimer > 0) {
     cb.onDiscoverCombo('Coin Burn')
   }
-
-  const isBoss = ghost.type === 'boss'
-  const isShip = ghost.type === 'ship'
-  const isDread = ghost.type === 'dreadnought'
+  const [isBoss, isShip, isDread] = [
+    ghost.type === 'boss',
+    ghost.type === 'ship',
+    ghost.type === 'dreadnought',
+  ]
   const isGiant = isBoss || isShip || isDread
-  emitBurstParticles(sim, {
-    x: ghost.x,
-    y: ghost.y + 1.1,
-    z: ghost.z,
-    color: opts?.sourceColor ?? GHOST_SPECS[ghost.type].color,
-    count: isGiant ? 36 : 12,
-    speed: isGiant ? 6.2 : 3.4,
-  })
+  emitBurstParticles(sim, [
+    ghost.x,
+    ghost.y + 1.1,
+    ghost.z,
+    opts?.sourceColor ?? GHOST_SPECS[ghost.type].color,
+    isGiant ? 36 : 12,
+    isGiant ? 6.2 : 3.4,
+  ])
   gameAudio.playGhostBanish(isGiant, ghost.type)
-
   if (isGiant) {
     haptics.bossKill()
     sim.hitStopTimer = isDread || isBoss ? 0.06 : 0.045
@@ -256,32 +269,23 @@ function handleGhostBanished(
     } else if (isShip) {
       ringColor = '#2dd4bf'
     }
-    emitShockRing(sim, { x: ghost.x, z: ghost.z, maxRadius: isDread ? 5.2 : 4.2, color: ringColor })
-    triggerCombatLightFlash(runtime, {
-      x: ghost.x,
-      y: 2.2,
-      z: ghost.z,
-      color: ringColor,
-      intensity: 56,
-      shake: 1.1,
-    })
+    emitShockRing(sim, [ghost.x, ghost.z, isDread ? 5.2 : 4.2, ringColor])
+    triggerCombatLightFlash(runtime, [ghost.x, 2.2, ghost.z, ringColor, 56, 1.1])
     cb.onScreenFlash?.('power')
     if (sim.isEndless && (isBoss || isDread)) {
       cb.onBonusGems?.(5)
-      pushCombatCallout(sim, setters.setComboCallouts, {
-        text: '+5 GEMS!',
-        color: '#fde047',
-        x: ghost.x,
-        y: 2.7,
-        z: ghost.z,
-      })
+      pushCombatCallout(sim, setters.setComboCallouts, [
+        '+5 GEMS!',
+        '#fde047',
+        ghost.x,
+        2.7,
+        ghost.z,
+      ])
     }
   } else {
     haptics.pop(sim.comboStreak)
   }
-
-  spawnGiantDeathChildren(ghost, opts?.fromIceBreak, sim, ctx)
-  spawnStandardDeathChildren(ghost, opts?.fromIceBreak, sim, ctx)
+  spawnDeathChildren(ghost, opts?.fromIceBreak, sim, ctx)
 }
 
 export function applyGhostDamage(
@@ -293,36 +297,65 @@ export function applyGhostDamage(
   if (ghost.hp <= 0) {
     return false
   }
-  const sim = ctx.runtime.simRef.current
-  const res = evaluateGhostDamage(ghost, rawDamage, opts)
+  const [sim, res] = [ctx.runtime.simRef.current, evaluateGhostDamage(ghost, rawDamage, opts)]
   if (res.blockedReason) {
-    handleBlockedGhostHit(ghost, res.blockedReason, sim, ctx.setters.setComboCallouts)
+    gameAudio.playHitImpact(res.blockedReason === 'ice_immune' ? 'ice' : 'fire', true)
+    if (ghost.hitFlash <= 0) {
+      ghost.hitFlash = 0.18
+      const [text, color] = BLOCKED_MSGS[res.blockedReason]
+      pushCombatCallout(sim, ctx.setters.setComboCallouts, [
+        text,
+        color,
+        ghost.x,
+        ghost.y + 2.1,
+        ghost.z,
+      ])
+    }
     return false
   }
   if (res.armorBlocked) {
     gameAudio.playHitImpact('fire', true)
   }
   if (res.armorCracked) {
-    emitBurstParticles(sim, {
-      x: ghost.x,
-      y: ghost.y + 1.1,
-      z: ghost.z,
-      color: '#cbd5e1',
-      count: 12,
-      speed: 4.0,
-    })
+    emitBurstParticles(sim, [ghost.x, ghost.y + 1.1, ghost.z, '#cbd5e1', 12, 4])
     gameAudio.playSwordClash()
-    pushCombatCallout(sim, ctx.setters.setComboCallouts, {
-      text: 'ARMOR CRACKED!',
-      color: '#fde047',
-      x: ghost.x,
-      y: ghost.y + 2.2,
-      z: ghost.z,
-    })
+    pushCombatCallout(sim, ctx.setters.setComboCallouts, [
+      'ARMOR CRACKED!',
+      '#fde047',
+      ghost.x,
+      ghost.y + 2.2,
+      ghost.z,
+    ])
   }
   if (!res.killed) {
     return false
   }
   handleGhostBanished(ghost, opts, ctx)
   return true
+}
+
+export function damageGhostsInRadius(
+  sim: SimulationState,
+  zone: { x: number; z: number; radius: number },
+  dmgCtx: GhostDamageContext,
+  onHit: (g: GhostInstance) => { damage: number; opts: ApplyGhostDamageOpts } | null,
+): { structuralDirty: boolean; statusDirty: boolean } {
+  let [structuralDirty, statusDirty] = [false, false]
+  for (let i = sim.ghosts.length - 1; i >= 0; i--) {
+    const g = sim.ghosts[i]
+    if (!g || Math.hypot(g.x - zone.x, g.z - zone.z) > zone.radius) {
+      continue
+    }
+    const hit = onHit(g)
+    if (!hit) {
+      continue
+    }
+    if (applyGhostDamage(g, hit.damage, dmgCtx, hit.opts)) {
+      sim.ghosts.splice(i, 1)
+      structuralDirty = true
+    } else {
+      statusDirty = true
+    }
+  }
+  return { structuralDirty, statusDirty }
 }

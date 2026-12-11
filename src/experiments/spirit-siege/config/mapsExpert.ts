@@ -1,341 +1,42 @@
-import type { HouseMapDef } from '../types.ts'
-import { makeStoryWaves } from './storyWaves.ts'
+import { buildMapsFromText } from './mapBuilders.ts'
 
-export const EXPERT_MAPS: HouseMapDef[] = [
-  {
-    level: 19,
-    name: 'Three-Gate Siege',
-    subtitle: 'Three cursed portals strike from west, north, and south at once.',
-    tacticalNote: 'Three gates! Lock down the east choke point before expanding outward.',
-    biome: 'crypt',
-    tier: 'expert',
-    seed: 410,
-    housePos: [14, 0, 0],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'courtyard',
-    paths: [
-      [
-        [-16, 0],
-        [-8, 0],
-        [-8, -2],
-        [4, -2],
-        [4, 0],
-        [12, 0],
-      ],
-      [
-        [-10, -8],
-        [-2, -8],
-        [-2, -6],
-        [8, -6],
-        [8, 0],
-        [12, 0],
-      ],
-      [
-        [-10, 8],
-        [-2, 8],
-        [-2, 6],
-        [8, 6],
-        [8, 0],
-        [12, 0],
-      ],
-    ],
-    landmarks: [
-      { col: -7, row: -3, kind: 'crypt' },
-      { col: -7, row: 3, kind: 'crypt' },
-      { col: 2, row: -2, kind: 'lamp' },
-      { col: 2, row: 2, kind: 'lamp' },
-      { col: -1, row: 1, kind: 'fountain' },
-      { col: 6, row: -4, kind: 'tree' },
-      { col: 6, row: 4, kind: 'tree' },
-      { col: 6, row: -5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('expert', 3),
-  },
-  {
-    level: 20,
-    name: 'Blood-Moon Gauntlet',
-    subtitle: 'A crimson river splits two fast, relentless sprint lanes.',
-    tacticalNote: 'Short sprint lanes! Chilling Belfries + Shock Bell are essential on both banks.',
-    biome: 'crimson',
-    tier: 'expert',
-    seed: 411,
-    housePos: [14, 0, 0],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'twin',
-    waterRects: [{ c1: -8, r1: 0, c2: 4, r2: 0 }],
-    paths: [
-      [
-        [-16, -6],
-        [-6, -6],
-        [-6, -4],
-        [4, -4],
-        [4, -6],
-        [10, -6],
-        [10, 0],
-        [12, 0],
-      ],
-      [
-        [-16, 6],
-        [-6, 6],
-        [-6, 4],
-        [4, 4],
-        [4, 6],
-        [10, 6],
-        [10, 0],
-        [12, 0],
-      ],
-    ],
-    landmarks: [
-      { col: 7, row: -4, kind: 'tree' },
-      { col: 7, row: 4, kind: 'tree' },
-      { col: -1, row: -4, kind: 'crypt' },
-      { col: -1, row: 4, kind: 'crypt' },
-      { col: 3, row: -1, kind: 'lamp' },
-      { col: 3, row: 1, kind: 'lamp' },
-      { col: -7, row: -5, kind: 'grave' },
-      { col: -7, row: 5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('expert', 2),
-  },
-  {
-    level: 21,
-    name: 'Catacomb Citadel',
-    subtitle: 'Four corner gates assault your central fortress across a spectral moat.',
-    tacticalNote: 'Ultimate 4-way siege! Build a Seance Shrine core to supercharge all 4 bridges.',
-    biome: 'crypt',
-    tier: 'expert',
-    seed: 412,
-    housePos: [0, 0, 0],
-    houseRotY: 0,
-    houseStyle: 'courtyard',
-    waterRects: [
-      { c1: -3, r1: -4, c2: -3, r2: 4 },
-      { c1: 3, r1: -4, c2: 3, r2: 4 },
-    ],
-    paths: [
-      [
-        [-16, -8],
-        [-12, -8],
-        [-12, -2],
-        [-8, -2],
-        [-8, -6],
-        [-4, -6],
-        [-4, 4],
-        [0, 4],
-        [0, 2],
-      ],
-      [
-        [16, -8],
-        [12, -8],
-        [12, -2],
-        [8, -2],
-        [8, -6],
-        [4, -6],
-        [4, 4],
-        [0, 4],
-        [0, 2],
-      ],
-      [
-        [-16, 8],
-        [-12, 8],
-        [-12, 2],
-        [-8, 2],
-        [-8, 6],
-        [-4, 6],
-        [-4, 4],
-        [0, 4],
-        [0, 2],
-      ],
-      [
-        [16, 8],
-        [12, 8],
-        [12, 2],
-        [8, 2],
-        [8, 6],
-        [4, 6],
-        [4, 4],
-        [0, 4],
-        [0, 2],
-      ],
-    ],
-    landmarks: [
-      { col: -7, row: 0, kind: 'crypt' },
-      { col: 7, row: 0, kind: 'crypt' },
-      { col: 0, row: -4, kind: 'fountain' },
-      { col: 0, row: 4, kind: 'fountain' },
-      { col: -5, row: -5, kind: 'lamp' },
-      { col: 5, row: -5, kind: 'lamp' },
-      { col: -5, row: 5, kind: 'lamp' },
-      { col: 5, row: 5, kind: 'lamp' },
-    ],
-    waves: makeStoryWaves('expert', 4),
-  },
-  {
-    level: 22,
-    name: 'Mire Convergence',
-    subtitle:
-      'Three fast swamp lanes race across glowing marsh canals straight for the east sanctuary.',
-    tacticalNote:
-      'The center lane sprints straight across! Hold the east canal & central merge immediately.',
-    biome: 'marsh',
-    tier: 'expert',
-    seed: 422,
-    housePos: [14, 0, 0],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'twin',
-    waterRects: [
-      { c1: -3, r1: -5, c2: -3, r2: -1 },
-      { c1: -3, r1: 1, c2: -3, r2: 5 },
-      { c1: 2, r1: -2, c2: 2, r2: 2 },
-    ],
-    paths: [
-      [
-        [-16, -8],
-        [-10, -8],
-        [-10, -6],
-        [8, -6],
-        [8, 0],
-        [12, 0],
-      ],
-      [
-        [-16, 0],
-        [12, 0],
-      ],
-      [
-        [-16, 8],
-        [-10, 8],
-        [-10, 6],
-        [8, 6],
-        [8, 0],
-        [12, 0],
-      ],
-    ],
-    landmarks: [
-      { col: -1, row: -2, kind: 'crypt' },
-      { col: -1, row: 2, kind: 'fountain' },
-      { col: 6, row: -4, kind: 'tree' },
-      { col: 6, row: 4, kind: 'tree' },
-      { col: -6, row: -2, kind: 'lamp' },
-      { col: -6, row: 2, kind: 'lamp' },
-      { col: 0, row: -5, kind: 'grave' },
-      { col: 0, row: 5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('expert', 3),
-  },
-  {
-    level: 23,
-    name: 'Eclipse Overpass',
-    subtitle:
-      'Three ruthless crimson portals storm the northern sanctuary—one charging straight over a stone viaduct.',
-    tacticalNote:
-      'Watch the south sprint lane racing straight over the viaduct—freeze & burst early!',
-    biome: 'crimson',
-    tier: 'expert',
-    seed: 423,
-    housePos: [0, 0, -8],
-    houseRotY: 0,
-    houseStyle: 'courtyard',
-    paths: [
-      [
-        [-16, 2],
-        [8, 2],
-        [8, -4],
-        [0, -4],
-        [0, -6],
-      ],
-      [
-        [16, -6],
-        [10, -6],
-        [10, 6],
-        [4, 6],
-        [4, -4],
-        [0, -4],
-        [0, -6],
-      ],
-      [
-        [0, 10],
-        [0, -6],
-      ],
-    ],
-    overpasses: [
-      {
-        x: 0,
-        z: 2,
-        axis: 'ns',
-        height: 2.15,
-        upperPathIndex: 2,
-        upperSegmentIndex: 0,
-      },
-    ],
-    landmarks: [
-      { col: -5, row: -3, kind: 'crypt' },
-      { col: -5, row: 3, kind: 'fountain' },
-      { col: 7, row: 4, kind: 'tree' },
-      { col: -7, row: -4, kind: 'tree' },
-      { col: -2, row: -1, kind: 'lamp' },
-      { col: 3, row: -1, kind: 'lamp' },
-      { col: 7, row: 1, kind: 'grave' },
-      { col: -3, row: 4, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('expert', 3),
-  },
-  {
-    level: 24,
-    name: 'Grand Obsidian Keep',
-    subtitle:
-      'Four cardinal gates assault a central moated island keep across four wooden drawbridges.',
-    tacticalNote:
-      'The ultimate 4-bridge fortress! Pack the inner moat island with Seance Shrine & Elixir Brewer auras.',
-    biome: 'moonlit',
-    tier: 'expert',
-    seed: 424,
-    housePos: [0, 0, 0],
-    houseRotY: 0,
-    houseStyle: 'courtyard',
-    waterRects: [
-      { c1: -5, r1: -3, c2: -5, r2: 3 },
-      { c1: 5, r1: -3, c2: 5, r2: 3 },
-      { c1: -4, r1: -3, c2: 4, r2: -3 },
-      { c1: -4, r1: 3, c2: 4, r2: 3 },
-    ],
-    paths: [
-      [
-        [-16, 0],
-        [-4, 0],
-        [-4, 4],
-        [0, 4],
-        [0, 2],
-      ],
-      [
-        [16, 0],
-        [4, 0],
-        [4, 4],
-        [0, 4],
-        [0, 2],
-      ],
-      [
-        [0, -10],
-        [0, -4],
-        [-4, -4],
-        [-4, 4],
-        [0, 4],
-        [0, 2],
-      ],
-      [
-        [0, 10],
-        [0, 2],
-      ],
-    ],
-    landmarks: [
-      { col: -7, row: -3, kind: 'crypt' },
-      { col: 7, row: -3, kind: 'crypt' },
-      { col: -7, row: 3, kind: 'fountain' },
-      { col: 7, row: 3, kind: 'fountain' },
-      { col: -3, row: -1, kind: 'lamp' },
-      { col: 3, row: -1, kind: 'lamp' },
-      { col: -3, row: 4, kind: 'grave' },
-      { col: 3, row: 4, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('expert', 4),
-  },
-]
+export const EXPERT_MAPS = buildMapsFromText(
+  'expert',
+  `
+19|Three-Gate Siege|crypt|410|14,0,0|-h|courtyard|3
+-16,0 -8,0 -8,-2 4,-2 4,0 12,0 ; -10,-8 -2,-8 -2,-6 8,-6 8,0 12,0 ; -10,8 -2,8 -2,6 8,6 8,0 12,0
+-7,-3:crypt -7,3:crypt 2,-2:lamp 2,2:lamp -1,1:fountain 6,-4:tree 6,4:tree 6,-5:grave
+Three cursed portals strike from west, north, and south at once.
+Three gates! Lock down the east choke point before expanding outward.
+===
+20|Blood-Moon Gauntlet|crimson|411|14,0,0|-h|twin|2|-8,0,4,0
+-16,-6 -6,-6 -6,-4 4,-4 4,-6 10,-6 10,0 12,0 ; -16,6 -6,6 -6,4 4,4 4,6 10,6 10,0 12,0
+7,-4:tree 7,4:tree -1,-4:crypt -1,4:crypt 3,-1:lamp 3,1:lamp -7,-5:grave -7,5:grave
+A crimson river splits two fast, relentless sprint lanes.
+Short sprint lanes! Chilling Belfries + Shock Bell are essential on both banks.
+===
+21|Catacomb Citadel|crypt|412|0,0,0|0|courtyard|4|-3,-4,-3,4 3,-4,3,4
+-16,-8 -12,-8 -12,-2 -8,-2 -8,-6 -4,-6 -4,4 0,4 0,2 ; 16,-8 12,-8 12,-2 8,-2 8,-6 4,-6 4,4 0,4 0,2 ; -16,8 -12,8 -12,2 -8,2 -8,6 -4,6 -4,4 0,4 0,2 ; 16,8 12,8 12,2 8,2 8,6 4,6 4,4 0,4 0,2
+-7,0:crypt 7,0:crypt 0,-4:fountain 0,4:fountain -5,-5:lamp 5,-5:lamp -5,5:lamp 5,5:lamp
+Four corner gates assault your central fortress across a spectral moat.
+Ultimate 4-way siege! Build a Seance Shrine core to supercharge all 4 bridges.
+===
+22|Mire Convergence|marsh|422|14,0,0|-h|twin|3|-3,-5,-3,-1 -3,1,-3,5 2,-2,2,2
+-16,-8 -10,-8 -10,-6 8,-6 8,0 12,0 ; -16,0 12,0 ; -16,8 -10,8 -10,6 8,6 8,0 12,0
+-1,-2:crypt -1,2:fountain 6,-4:tree 6,4:tree -6,-2:lamp -6,2:lamp 0,-5:grave 0,5:grave
+Three fast swamp lanes race across glowing marsh canals straight for the east sanctuary.
+The center lane sprints straight across! Hold the east canal & central merge immediately.
+===
+23|Eclipse Overpass|crimson|423|0,0,-8|0|courtyard|3|-|0,2:ns:2,0
+-16,2 8,2 8,-4 0,-4 0,-6 ; 16,-6 10,-6 10,6 4,6 4,-4 0,-4 0,-6 ; 0,10 0,-6
+-5,-3:crypt -5,3:fountain 7,4:tree -7,-4:tree -2,-1:lamp 3,-1:lamp 7,1:grave -3,4:grave
+Three ruthless crimson portals storm the northern sanctuary—one charging straight over a stone viaduct.
+Watch the south sprint lane racing straight over the viaduct—freeze & burst early!
+===
+24|Grand Obsidian Keep|moonlit|424|0,0,0|0|courtyard|4|-5,-3,-5,3 5,-3,5,3 -4,-3,4,-3 -4,3,4,3
+-16,0 -4,0 -4,4 0,4 0,2 ; 16,0 4,0 4,4 0,4 0,2 ; 0,-10 0,-4 -4,-4 -4,4 0,4 0,2 ; 0,10 0,2
+-7,-3:crypt 7,-3:crypt -7,3:fountain 7,3:fountain -3,-1:lamp 3,-1:lamp -3,4:grave 3,4:grave
+Four cardinal gates assault a central moated island keep across four wooden drawbridges.
+The ultimate 4-bridge fortress! Pack the inner moat island with Seance Shrine & Elixir Brewer auras.
+`,
+)

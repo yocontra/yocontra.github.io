@@ -12,7 +12,6 @@ import { Input } from './engine/input.ts'
 import { resetRun, type SaveData, save } from './save.ts'
 import { Hud } from './ui/hud.ts'
 import type { GauntletChoice } from './ui/mode-select.ts'
-
 export interface Game {
   destroy: () => void
   begin: (skipIntro: boolean) => void
@@ -39,7 +38,6 @@ export interface GameOpts {
   connectRanked: NativeRankedConnect | null
   onSaloon: (() => void) | null
 }
-
 /** One native engine application owns the hub, every solo duel and server-driven matches. */
 export async function createGame(opts: GameOpts): Promise<Game> {
   const game = await GameApplication.create({

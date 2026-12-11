@@ -31,6 +31,11 @@ import {
 import { useSpiritSiegeMetaHandlers } from './useSpiritSiegeMeta.ts'
 
 export const INITIAL_HUD: HudSnapshot = {
+  ...Object.fromEntries(
+    'ghostsRemaining shockCooldown boostCooldown boostActiveTimer earlyWaveBonus waveCountdown comboStreak towerCount maxTowerLevel powersUsedCount wavesCleared'
+      .split(' ')
+      .map((k) => [k, 0]),
+  ),
   coins: getConfig('startingCoins'),
   houseHealth: getConfig('startingHouseHealth'),
   maxHouseHealth: getConfig('startingHouseHealth'),
@@ -39,35 +44,26 @@ export const INITIAL_HUD: HudSnapshot = {
   isEndless: false,
   autoNextWave: false,
   waveActive: false,
-  ghostsRemaining: 0,
   speedMult: 1,
-  shockCooldown: 0,
   shockMaxCooldown: getConfig('shockBellCooldown'),
-  boostCooldown: 0,
   boostMaxCooldown: getConfig('speedBoostCooldown'),
-  boostActiveTimer: 0,
   selectedPadId: null,
   selectedTower: null,
   activePowerMode: 'none',
   nextWavePreview: [],
   canCallWaveEarly: true,
-  earlyWaveBonus: 0,
   activePerks: [],
-  waveCountdown: 0,
-  comboStreak: 0,
   goldenWispActive: false,
   difficulty: 'normal',
   waveTotalGhosts: 1,
   bossHud: null,
   selectedTowerStats: null,
   runStats: { ghostsStopped: 0, combosTriggered: 0, mvpTower: null },
-  towerCount: 0,
-  maxTowerLevel: 0,
-  powersUsedCount: 0,
-  wavesCleared: 0,
-}
+} as unknown as HudSnapshot
 
 const createTouchResetState = (usingTouch: boolean): TouchState => createBaseTouchState(usingTouch)
+
+export type SiegeStateHooks = ReturnType<typeof useSiegeStateHooks>
 
 function useSiegeStateHooks(startLevel: number, startScore: number, onboardingComplete: boolean) {
   const [gameState, setGameState] = useState<GameState>({
@@ -94,7 +90,7 @@ function useSiegeStateHooks(startLevel: number, startScore: number, onboardingCo
   const [isDailyMode, setIsDailyMode] = useState(false)
   const [startEndlessMode, setStartEndlessMode] = useState(false)
   const [dailyTwist, setDailyTwist] = useState<DailyTwistId>('none')
-  const [selectedStartLevel, setSelectedStartLevel] = useState<number>(startLevel)
+  const [selectedStartLevel, setSelectedStartLevel] = useState(startLevel)
   const [lastStageReward, setLastStageReward] = useState<StageWinReward | null>(null)
 
   return {
@@ -138,6 +134,8 @@ function useSiegeStateHooks(startLevel: number, startScore: number, onboardingCo
   }
 }
 
+export type SiegeController = ReturnType<typeof useSpiritSiegeController>
+
 export function useSpiritSiegeController() {
   const isMobile = useIsMobile()
   const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot())
@@ -145,8 +143,10 @@ export function useSpiritSiegeController() {
   const showTouchControls = useTouchMode(touchRef)
   const gameApiRef = useRef<GameControlApi | null>(null)
   const [save, updateSave] = useGameSave(spiritSiegeSaveStore)
-  const dailyInfo = useMemo(() => getDailyChallengeInfo(), [])
-  const todayKey = useMemo(() => getTodayDateKey(), [])
+  const [dailyInfo, todayKey] = [
+    useMemo(() => getDailyChallengeInfo(), []),
+    useMemo(() => getTodayDateKey(), []),
+  ]
   const assistOnRef = useRef(save.settings.assistOn)
   assistOnRef.current = save.settings.assistOn
 
@@ -159,11 +159,12 @@ export function useSpiritSiegeController() {
     autoplayed: false,
     upgradeHoldTriggered: false,
   })
-  const toastTimerRef = useRef<number>(0)
+  const toastTimerRef = useRef(0)
   useEffect(() => () => globalThis.clearTimeout(toastTimerRef.current), [])
 
   const st = useSiegeStateHooks(startLevel, save.run.score, save.meta.onboardingComplete)
   const actions = useSiegeRunActions({
+    st,
     dailyTwistInfo: dailyInfo.twist,
     initialHasRun,
     sharedInputRef,
@@ -173,9 +174,7 @@ export function useSpiritSiegeController() {
     gameApiRef,
     toastTimerRef,
     updateSave,
-    ...st,
   })
-
   const feedback = useSiegeTransientFeedback({
     hud: st.hud,
     onboardingStep: st.onboardingStep,
@@ -213,11 +212,7 @@ export function useSpiritSiegeController() {
   const backHandlerRef = useRef<() => boolean>(() => false)
   backHandlerRef.current = () => {
     if (
-      st.activeSubModal !== 'none' ||
-      st.isHowToPlayOpen ||
-      st.isGameMenuOpen ||
-      st.perkChoices.length > 0 ||
-      st.centuryModalOpen ||
+      isSimPaused ||
       st.hud.selectedTower ||
       st.hud.activePowerMode !== 'none' ||
       st.quickBuildType !== null ||
@@ -268,14 +263,9 @@ export function useSpiritSiegeController() {
     ...feedback,
     ...metaHandlers,
     ...deriveSiegeViewState({
-      gameState: st.gameState,
-      hud: st.hud,
-      isGameMenuOpen: st.isGameMenuOpen,
+      st,
       dailyGoals: save.meta.dailyGoals,
-      onboardingStep: st.onboardingStep,
       showTouchControls,
-      selectedStartLevel: st.selectedStartLevel,
-      mapFilterTier: st.mapFilterTier,
     }),
   }
 }

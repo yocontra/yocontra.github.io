@@ -50,15 +50,12 @@ import type { Player, ShotPoint } from './types.ts'
 import { shatterGlass } from './windows.ts'
 
 const REWIND_TICKS = MAX_REWIND_MS / TICK_MS
-const DEG = Math.PI / 180
+export const DEG = Math.PI / 180
 const AIM_SNAP_UNITS = 16_384
-
 export const isHolstered = (w: World, p: Player): boolean =>
   w.tick - p.lastFireTick >= HOLSTER_TICKS && p.reloadTicks === 0
-
 export const pressed = (buttons: number, prev: number, bit: number): boolean =>
   (buttons & bit) !== 0 && (prev & bit) === 0
-
 /** Dead-Eye reticle: started by aiming from the holster, ready in the 150 ms window after it closes. */
 export function deadEyeReady(w: World, p: Player): boolean {
   if (p.deadEyeStart < 0) {
@@ -67,7 +64,6 @@ export function deadEyeReady(w: World, p: Player): boolean {
   const held = w.tick - p.deadEyeStart
   return held >= DEAD_EYE_CLOSE_TICKS && held < DEAD_EYE_CLOSE_TICKS + DEAD_EYE_WINDOW_TICKS
 }
-
 /** Reload and reticle bookkeeping that runs every tick before firing. */
 export function updateWeapon(w: World, p: Player, buttons: number): void {
   p.fireCooldownMs -= TICK_MS
@@ -91,20 +87,17 @@ export function updateWeapon(w: World, p: Player, buttons: number): void {
     p.deadEyeStart = w.tick
   }
 }
-
 export interface ShotResult {
   target: number
   range: number
   deadEye: boolean
   killed: boolean
 }
-
 /** Clamp the client's claimed view time to the rewind window and the recorded history. */
 export function rewindTime(w: World, viewTime: number): number {
   const latest = w.tick - 1
   return Math.max(latest - REWIND_TICKS, Math.min(latest, viewTime))
 }
-
 /** One landed shot: who, at which rewound `time`, for how much, and the shooter's `aim`. */
 export interface Strike {
   targetId: number
@@ -113,11 +106,9 @@ export interface Strike {
   deadEye: boolean
   aim: number
 }
-
 /** The shooter's eye height, metres above the feet. */
 export const eyeHeight = (p: Pick<Player, 'crouched'>): number =>
   (p.crouched ? CROUCH_HEIGHT : BODY_HEIGHT) - 0.18
-
 export interface ShotRay {
   ox: number
   oy: number
@@ -127,10 +118,8 @@ export interface ShotRay {
   dz: number
   maxT: number
 }
-
 /** A pitch in wire units (±127 = ±90°) as radians. */
 export const pitchRadians = (pitch: number): number => (pitch / 127) * (Math.PI / 2)
-
 /** A shot ray from the shooter's eye along `aim` and their pitch, with a yaw/pitch spread. */
 export function shotRay(p: Player, aim: number, yawSpread = 0, pitchSpread = 0): ShotRay {
   const yaw = aimRadians(aim) + yawSpread
@@ -146,7 +135,6 @@ export function shotRay(p: Player, aim: number, yawSpread = 0, pitchSpread = 0):
     maxT: MAX_RANGE,
   }
 }
-
 /** Ray against every other player's rewound capsule. Returns the nearest hit before `maxT`. */
 export function traceTargets(
   w: World,
@@ -198,11 +186,9 @@ export function traceTargets(
   }
   return best
 }
-
 export const damageAt = (range: number, deadEye: boolean): number =>
   (deadEye ? REVOLVER_DAMAGE * DEAD_EYE_MULTIPLIER : REVOLVER_DAMAGE) *
   (range > FALLOFF_RANGE ? FALLOFF_FACTOR : 1)
-
 /**
  * Land a hit on `targetId` as seen at rewound `time`: spawn-protected targets absorb it, and the
  * shooter's hit stats (and the aim-snap heuristic) update. Returns true if it killed.
@@ -224,18 +210,20 @@ export function strike(
   }
   return applyDamage(w, target, p, { amount: damage, deadEye })
 }
-
+/** Advance shot cooldown/tick bookkeeping and drop spawn protection (shared with pickups). */
+export function commitShot(w: World, p: Player, intervalMs: number): void {
+  // Carry fractional cooldown credit across ticks to maintain the authored fire interval.
+  p.fireCooldownMs = (p.fireCooldownMs > -TICK_MS ? p.fireCooldownMs : 0) + intervalMs
+  p.lastFireTick = w.tick
+  p.protectUntil = Math.min(p.protectUntil, w.tick)
+  p.stats.shots++
+}
 /** Fire one revolver round. Assumes `canFire` passed. */
 export function fire(w: World, p: Player, aim: number, viewTime: number): ShotResult {
   const deadEye = deadEyeReady(w, p)
   p.ammo--
-  // Carry fractional cooldown credit across ticks to maintain the authored fire interval.
-  p.fireCooldownMs = (p.fireCooldownMs > -TICK_MS ? p.fireCooldownMs : 0) + REVOLVER_FIRE_MS
-  p.lastFireTick = w.tick
+  commitShot(w, p, REVOLVER_FIRE_MS)
   p.deadEyeStart = -1
-  // Firing ends spawn protection.
-  p.protectUntil = Math.min(p.protectUntil, w.tick)
-  p.stats.shots++
   const spread = deadEye ? 0 : spreadFor(p)
   p.bloom = bloomAfterShot(p.weapon, p.bloom)
   const jitter = hashSigned(w.seed, p.id, w.tick, p.stats.shots)
@@ -265,10 +253,8 @@ export function fire(w: World, p: Player, aim: number, viewTime: number): ShotRe
   if (!hit) {
     applyPropStrikes(w, [{ hit: scenery.hit, ray, damage: damageAt(wall, deadEye) }])
   }
-
   return { target: hit ? hit.id : NONE, range, deadEye, killed }
 }
-
 /** Emit the exact ray the sim used; presentation must never reconstruct it from current poses. */
 export function recordShot(
   w: World,
@@ -295,11 +281,9 @@ export function recordShot(
     pellets,
   })
 }
-
 export function rayEnd(ray: ShotRay, range: number): ShotPoint {
   return { x: ray.ox + ray.dx * range, y: ray.oy + ray.dy * range, z: ray.oz + ray.dz * range }
 }
-
 /** This player's spread right now (degrees; the shotgun's is its cone). */
 export function spreadFor(p: Player): number {
   return spreadDeg({
@@ -312,7 +296,6 @@ export function spreadFor(p: Player): number {
     bloom: p.bloom,
   })
 }
-
 /**
  * This tick's trigger: a fresh `BTN_FIRE` press, or one held back while the gun came up out of a
  * sprint. A pull during the sprint-to-fire delay is queued (`fireQueued`) and fires when it ends.
@@ -322,7 +305,6 @@ export function trigger(p: Player, buttons: number, aliveAtTickStart: boolean): 
   p.fireQueued = pull && aliveAtTickStart && p.sprintOut > 0
   return pull && !p.fireQueued
 }
-
 /** Fire-rate, ammo and state checks: the server-side limits a client can't bypass. */
 export function canFire(p: Player, pulled: boolean, aliveAtTickStart: boolean): boolean {
   return (

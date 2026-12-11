@@ -7,15 +7,9 @@ import { type Insets, nativeSafeArea } from './bridge.ts'
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const
 const SHORT = { top: 't', right: 'r', bottom: 'b', left: 'l' } as const
-
 function measureEnvInsets(): Insets {
   const probe = document.createElement('div')
-  probe.style.cssText = [
-    'position:fixed',
-    'visibility:hidden',
-    'pointer-events:none',
-    ...SIDES.map((s) => `padding-${s}:env(safe-area-inset-${s},0px)`),
-  ].join(';')
+  probe.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;${SIDES.map((s) => `padding-${s}:env(safe-area-inset-${s},0px)`).join(';')}`
   document.body.appendChild(probe)
   const cs = getComputedStyle(probe)
   const insets: Insets = {
@@ -27,17 +21,14 @@ function measureEnvInsets(): Insets {
   probe.remove()
   return insets
 }
-
 function heightValue(): string {
-  if (CSS.supports('height', '100dvh')) {
-    return '100dvh'
-  }
-  if (CSS.supports('height', '100svh')) {
-    return '100svh'
+  for (const unit of ['100dvh', '100svh']) {
+    if (CSS.supports('height', unit)) {
+      return unit
+    }
   }
   return `${Math.round(globalThis.visualViewport?.height ?? globalThis.innerHeight)}px`
 }
-
 /** Writes the CSS safe-area and app-height variables once. */
 function applyViewportVars(root: HTMLElement = document.documentElement): Insets {
   const native = nativeSafeArea()
@@ -55,7 +46,6 @@ function applyViewportVars(root: HTMLElement = document.documentElement): Insets
   root.style.setProperty('--app-h', heightValue())
   return insets
 }
-
 /**
  * Keeps the variables current across rotation, keyboard and toolbar changes, and host pushes.
  * Returns a dispose function.
@@ -68,20 +58,15 @@ export function installViewportVars(root: HTMLElement = document.documentElement
   }
   applyViewportVars(root)
   const offHostViewport = getHostBridge().viewport.subscribe(update)
-  const targets: [EventTarget | undefined, string][] = [
-    [globalThis, 'resize'],
-    [globalThis, 'orientationchange'],
-    [globalThis, 'ow-safe-area'],
-    [globalThis.visualViewport ?? undefined, 'resize'],
-  ]
-  for (const [t, ev] of targets) {
-    t?.addEventListener(ev, update)
-  }
+  const ac = new AbortController()
+  const opt = { signal: ac.signal }
+  globalThis.addEventListener('resize', update, opt)
+  globalThis.addEventListener('orientationchange', update, opt)
+  globalThis.addEventListener('ow-safe-area', update, opt)
+  globalThis.visualViewport?.addEventListener('resize', update, opt)
   return () => {
     cancelAnimationFrame(frame)
     offHostViewport()
-    for (const [t, ev] of targets) {
-      t?.removeEventListener(ev, update)
-    }
+    ac.abort()
   }
 }

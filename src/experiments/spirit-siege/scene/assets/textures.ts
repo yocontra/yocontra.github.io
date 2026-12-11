@@ -1,435 +1,391 @@
-import {
-  CanvasTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  RepeatWrapping,
-  SRGBColorSpace,
-} from 'three'
+import { type CanvasTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three'
+import { createCanvasTexture } from '../../../shared/scene/meshParts.tsx'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 
+export type Ctx2D = CanvasRenderingContext2D
+type R2 = readonly [number, number]
+type R4 = readonly [number, number, number, number]
+type R5 = readonly [number, number, number, number, number]
+
 export function makeCanvasTex(
-  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  draw: (ctx: Ctx2D, w: number, h: number) => void,
   size = 256,
   repeat: [number, number] = [1, 1],
   isColor = true,
 ): CanvasTexture {
-  const c = document.createElement('canvas')
-  c.width = size
-  c.height = size
-  const ctx = c.getContext('2d')
-  if (ctx) {
-    draw(ctx, size, size)
-  }
-  const tex = new CanvasTexture(c)
-  tex.wrapS = RepeatWrapping
-  tex.wrapT = RepeatWrapping
-  tex.repeat.set(repeat[0], repeat[1])
+  const tex = createCanvasTexture(size, size, draw, { wrap: RepeatWrapping, repeat, srgb: isColor })
   tex.anisotropy = 8
   tex.generateMipmaps = true
   tex.minFilter = LinearMipmapLinearFilter
   tex.magFilter = LinearFilter
-  if (isColor) {
-    tex.colorSpace = SRGBColorSpace
-  }
   return tex
 }
 
-function buildWoodPair(): { woodTex: CanvasTexture; woodBump: CanvasTexture } {
-  const rng = mulberry32(1201)
-  const woodTex = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#6b4226'
-    ctx.fillRect(0, 0, w, h)
-    const planks = 6
-    const ph = h / planks
-    for (let p = 0; p < planks; p++) {
-      const y0 = p * ph
-      const shade = 88 + Math.floor(rng() * 34)
+export const bumpTex = (
+  draw: (ctx: Ctx2D, w: number, h: number) => void,
+  size = 256,
+  repeat: [number, number] = [1, 1],
+) => makeCanvasTex(draw, size, repeat, false)
+
+export const fillBg = (ctx: Ctx2D, w: number, h: number, color: string): void => {
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, w, h)
+}
+
+export const fillDot = (ctx: Ctx2D, x: number, y: number, r: number): void => {
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+export const strokeBox = (ctx: Ctx2D, dims: R2, pad: number, stroke: readonly [string, number]) => {
+  ctx.strokeStyle = stroke[0]
+  ctx.lineWidth = stroke[1]
+  ctx.strokeRect(pad, pad, dims[0] - pad * 2, dims[1] - pad * 2)
+}
+
+const setStroke = (ctx: Ctx2D, style?: string, lw?: number) => {
+  if (style) {
+    ctx.strokeStyle = style
+  }
+  if (lw !== undefined) {
+    ctx.lineWidth = lw
+  }
+  ctx.beginPath()
+}
+
+export const strokeArc = (
+  ctx: Ctx2D,
+  spec: readonly [number, number, number, number?, number?],
+  style?: string,
+  lw?: number,
+) => {
+  setStroke(ctx, style, lw)
+  ctx.arc(spec[0], spec[1], spec[2], spec[3] ?? 0, spec[4] ?? Math.PI * 2)
+  ctx.stroke()
+}
+
+export const strokeSeg = (ctx: Ctx2D, pts: R4, style?: string, lw?: number) => {
+  setStroke(ctx, style, lw)
+  ctx.moveTo(pts[0], pts[1])
+  ctx.lineTo(pts[2], pts[3])
+  ctx.stroke()
+}
+
+const applyGrad = (ctx: Ctx2D, g: CanvasGradient, spec: string) => {
+  for (const s of spec.split('|')) {
+    const i = s.indexOf(':')
+    g.addColorStop(Number(s.slice(0, i)), s.slice(i + 1))
+  }
+  ctx.fillStyle = g
+}
+
+export const linGrad = (ctx: Ctx2D, c: R4, spec: string, rect?: R4) => {
+  applyGrad(ctx, ctx.createLinearGradient(c[0], c[1], c[2], c[3]), spec)
+  const r = rect ?? [0, 0, ctx.canvas.width, ctx.canvas.height]
+  ctx.fillRect(r[0], r[1], r[2], r[3])
+}
+
+export const radGrad = (ctx: Ctx2D, c: R5, spec: string, fillCircle = true) => {
+  applyGrad(ctx, ctx.createRadialGradient(c[0], c[1], c[2], c[0], c[1], c[3]), spec)
+  if (fillCircle) {
+    fillDot(ctx, c[0], c[1], c[4])
+  }
+}
+
+export const speckle = (n: number, fn: (i: number) => void): void => {
+  for (let i = 0; i < n; i++) {
+    fn(i)
+  }
+}
+
+export const dots = (
+  ctx: Ctx2D,
+  n: number,
+  step: (i: number) => R5 | readonly [string, number, number, number],
+) => {
+  for (let i = 0; i < n; i++) {
+    const [fill, x, y, r] = step(i) as readonly [string, number, number, number]
+    ctx.fillStyle = fill
+    fillDot(ctx, x, y, r)
+  }
+}
+
+export const rects = (
+  ctx: Ctx2D,
+  n: number,
+  step: (i: number) => readonly [string, number, number, number, number],
+) => {
+  for (let i = 0; i < n; i++) {
+    const [fill, x, y, w, h] = step(i)
+    ctx.fillStyle = fill
+    ctx.fillRect(x, y, w, h)
+  }
+}
+
+const [mk, bp, bg, dot, sp, seg, arc, lg, rg] = [
+  makeCanvasTex,
+  bumpTex,
+  fillBg,
+  fillDot,
+  speckle,
+  strokeSeg,
+  strokeArc,
+  linGrad,
+  radGrad,
+]
+
+function drawStrands(
+  ctx: Ctx2D,
+  [w, h]: R2,
+  rng: () => number,
+  [count, pick]: readonly [number, (i: number) => [string, number]],
+) {
+  sp(count, (i) => {
+    const [x, [col, lw]] = [rng() * w, pick(i)]
+    ctx.strokeStyle = col
+    ctx.lineWidth = lw
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.bezierCurveTo(x + (rng() - 0.5) * 14, h * 0.33, x + (rng() - 0.5) * 14, h * 0.66, x, h)
+    ctx.stroke()
+  })
+}
+
+function grid(
+  [rows, cols, inclusive = true]: readonly [number, number, boolean?],
+  dims: R2,
+  fn: (cell: R4, idx: number) => void,
+) {
+  const [rh, rw] = [dims[1] / rows, dims[0] / cols]
+  const [endR, endC] = inclusive ? [rows, cols + 1] : [rows - 1, cols]
+  for (let r = 0; r <= endR; r++) {
+    const off = (r % 2) * (rw * 0.5)
+    for (let c = -1; c <= endC; c++) {
+      fn([c * rw + off, r * rh, rw, rh], r + c)
+    }
+  }
+}
+
+function buildWoodAndStone() {
+  const [woodRng, stoneRng] = [mulberry32(1201), mulberry32(1202)]
+  const woodTex = mk((ctx, w, h) => {
+    bg(ctx, w, h, '#6b4226')
+    const ph = h / 6
+    sp(6, (p) => {
+      const [y0, shade] = [p * ph, 88 + Math.floor(woodRng() * 34)]
       ctx.fillStyle = `rgb(${shade + 22}, ${Math.floor(shade * 0.72)}, ${Math.floor(shade * 0.44)})`
       ctx.fillRect(0, y0 + 2, w, ph - 4)
-      for (let g = 0; g < 24; g++) {
-        ctx.fillStyle = g % 2 === 0 ? 'rgba(38, 19, 8, 0.22)' : 'rgba(180, 128, 76, 0.14)'
-        ctx.fillRect(0, y0 + 3 + rng() * (ph - 6), w, 1 + rng() * 2)
-      }
+      rects(ctx, 24, (g) => [
+        g % 2 === 0 ? 'rgba(38, 19, 8, 0.22)' : 'rgba(180, 128, 76, 0.14)',
+        0,
+        y0 + 3 + woodRng() * (ph - 6),
+        w,
+        1 + woodRng() * 2,
+      ])
       ctx.fillStyle = '#291509'
       ctx.fillRect(0, y0, w, 3)
       ctx.fillStyle = '#1e293b'
-      ctx.beginPath()
-      ctx.arc(16, y0 + ph * 0.5, 3, 0, Math.PI * 2)
-      ctx.arc(w - 16, y0 + ph * 0.5, 3, 0, Math.PI * 2)
-      ctx.fill()
-    }
+      dot(ctx, 16, y0 + ph * 0.5, 3)
+      dot(ctx, w - 16, y0 + ph * 0.5, 3)
+    })
   })
-
-  const woodBump = makeCanvasTex(
-    (ctx, w, h) => {
-      ctx.fillStyle = '#909090'
-      ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 6; i++) {
-        ctx.fillStyle = '#202020'
-        ctx.fillRect(0, (i * h) / 6, w, 4)
-      }
-      for (let i = 0; i < 160; i++) {
-        const v = 100 + Math.floor(rng() * 70)
-        ctx.fillStyle = `rgb(${v},${v},${v})`
-        ctx.fillRect(0, rng() * h, w, 1.5)
-      }
-    },
-    256,
-    [1, 1],
-    false,
-  )
-  return { woodTex, woodBump }
+  const woodBump = bp((ctx, w, h) => {
+    bg(ctx, w, h, '#909090')
+    ctx.fillStyle = '#202020'
+    sp(6, (i) => ctx.fillRect(0, (i * h) / 6, w, 4))
+    rects(ctx, 160, () => {
+      const v = 100 + Math.floor(woodRng() * 70)
+      return [`rgb(${v},${v},${v})`, 0, woodRng() * h, w, 1.5]
+    })
+  })
+  const stoneTex = mk((ctx, w, h) => {
+    bg(ctx, w, h, '#283245')
+    grid([8, 4, false], [w, h], ([x, y, rw, rh]) => {
+      const base = 78 + Math.floor(stoneRng() * 34)
+      ctx.fillStyle = `rgb(${base}, ${base + 9}, ${base + 22})`
+      ctx.fillRect(x + 2, y + 2, rw - 4, rh - 4)
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.22)'
+      ctx.fillRect(x + 3, y + 2, rw - 6, 3)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)'
+      ctx.fillRect(x + 3, y + rh - 5, rw - 6, 3)
+    })
+    rects(ctx, 550, (s) => [
+      s % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.12)',
+      stoneRng() * w,
+      stoneRng() * h,
+      2,
+      2,
+    ])
+  })
+  const stoneBump = bp((ctx, w, h) => {
+    bg(ctx, w, h, '#252525')
+    ctx.fillStyle = '#d4d4d4'
+    grid([8, 4, false], [w, h], ([x, y, rw, rh]) => ctx.fillRect(x + 3, y + 3, rw - 6, rh - 6))
+  })
+  return { woodTex, woodBump, stoneTex, stoneBump }
 }
 
-function buildStonePair(): { stoneTex: CanvasTexture; stoneBump: CanvasTexture } {
-  const rng = mulberry32(1202)
-  const stoneTex = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#283245'
-    ctx.fillRect(0, 0, w, h)
-    const rows = 8
-    const cols = 4
-    const rh = h / rows
-    const rw = w / cols
-    for (let r = 0; r < rows; r++) {
-      const off = (r % 2) * (rw * 0.5)
-      for (let c = -1; c <= cols; c++) {
-        const x = c * rw + off
-        const y = r * rh
-        const base = 78 + Math.floor(rng() * 34)
-        ctx.fillStyle = `rgb(${base}, ${base + 9}, ${base + 22})`
-        ctx.fillRect(x + 2, y + 2, rw - 4, rh - 4)
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.22)'
-        ctx.fillRect(x + 3, y + 2, rw - 6, 3)
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)'
-        ctx.fillRect(x + 3, y + rh - 5, rw - 6, 3)
-      }
-    }
-    for (let s = 0; s < 550; s++) {
-      ctx.fillStyle = s % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.12)'
-      ctx.fillRect(rng() * w, rng() * h, 2, 2)
-    }
-  })
-
-  const stoneBump = makeCanvasTex(
-    (ctx, w, h) => {
-      ctx.fillStyle = '#252525'
-      ctx.fillRect(0, 0, w, h)
-      const rows = 8
-      const cols = 4
-      const rh = h / rows
-      const rw = w / cols
-      for (let r = 0; r < rows; r++) {
-        const off = (r % 2) * (rw * 0.5)
-        for (let c = -1; c <= cols; c++) {
-          ctx.fillStyle = '#d4d4d4'
-          ctx.fillRect(c * rw + off + 3, r * rh + 3, rw - 6, rh - 6)
-        }
-      }
-    },
-    256,
-    [1, 1],
-    false,
-  )
-  return { stoneTex, stoneBump }
-}
-
-function buildMetalTex(): CanvasTexture {
-  const rng = mulberry32(1203)
-  return makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#2a3444'
-    ctx.fillRect(0, 0, w, h)
-    for (let i = 0; i < 420; i++) {
-      const v = 35 + Math.floor(rng() * 48)
-      ctx.fillStyle = `rgba(${v + 8}, ${v + 14}, ${v + 24}, 0.4)`
-      ctx.beginPath()
-      ctx.arc(rng() * w, rng() * h, 2 + rng() * 5, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)'
-    ctx.lineWidth = 2
-    ctx.strokeRect(4, 4, w - 8, h - 8)
+function buildNatureTextures() {
+  const [metalRng, barkRng, bRng, leafRng, pineRng] = [1203, 1204, 1205, 1206, 1207].map(mulberry32)
+  const metalTex = mk((ctx, w, h) => {
+    bg(ctx, w, h, '#2a3444')
+    dots(ctx, 420, () => {
+      const v = 35 + Math.floor(metalRng() * 48)
+      return [
+        `rgba(${v + 8}, ${v + 14}, ${v + 24}, 0.4)`,
+        metalRng() * w,
+        metalRng() * h,
+        2 + metalRng() * 5,
+      ]
+    })
+    strokeBox(ctx, [w, h], 4, ['rgba(15, 23, 42, 0.55)', 2])
     ctx.fillStyle = '#64748b'
     for (let i = 16; i < w; i += 32) {
-      ctx.beginPath()
-      ctx.arc(i, 12, 3, 0, Math.PI * 2)
-      ctx.arc(i, h - 12, 3, 0, Math.PI * 2)
-      ctx.fill()
+      dot(ctx, i, 12, 3)
+      dot(ctx, i, h - 12, 3)
     }
   })
-}
-
-function buildBarkPair(): { barkTex: CanvasTexture; barkBump: CanvasTexture } {
-  const barkRng = mulberry32(1204)
-  const barkColors = ['#1c120f', '#584036', '#2c1e19', '#4a352c']
-  const barkTex = makeCanvasTex(
+  const barkCols = ['#1c120f', '#584036', '#2c1e19', '#4a352c']
+  const barkTex = mk(
     (ctx, w, h) => {
-      ctx.fillStyle = '#382721'
-      ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 145; i++) {
-        const x = barkRng() * w
-        ctx.strokeStyle = barkColors[i % 4]
-        ctx.lineWidth = 2 + barkRng() * 6.5
-        ctx.beginPath()
-        ctx.moveTo(x, 0)
-        ctx.bezierCurveTo(
-          x + (barkRng() - 0.5) * 14,
-          h * 0.33,
-          x + (barkRng() - 0.5) * 14,
-          h * 0.66,
-          x,
-          h,
+      bg(ctx, w, h, '#382721')
+      drawStrands(ctx, [w, h], barkRng, [145, (i) => [barkCols[i % 4], 2 + barkRng() * 6.5]])
+      sp(28, (m) => {
+        const [mx, my, mr] = [barkRng() * w, barkRng() * h, 5 + barkRng() * 14]
+        rg(
+          ctx,
+          [mx, my, 1, mr, mr],
+          `0:${m % 2 === 0 ? 'rgba(68, 108, 78, 0.38)' : 'rgba(116, 134, 104, 0.24)'}|1:rgba(68, 108, 78, 0)`,
         )
-        ctx.stroke()
-      }
-      for (let m = 0; m < 28; m++) {
-        const mx = barkRng() * w
-        const my = barkRng() * h
-        const mr = 5 + barkRng() * 14
-        const mg = ctx.createRadialGradient(mx, my, 1, mx, my, mr)
-        mg.addColorStop(0, m % 2 === 0 ? 'rgba(68, 108, 78, 0.38)' : 'rgba(116, 134, 104, 0.24)')
-        mg.addColorStop(1, 'rgba(68, 108, 78, 0)')
-        ctx.fillStyle = mg
-        ctx.beginPath()
-        ctx.arc(mx, my, mr, 0, Math.PI * 2)
-        ctx.fill()
-      }
+      })
     },
     256,
     [2, 2],
   )
-
-  const bRng = mulberry32(1205)
-  const barkBump = makeCanvasTex(
+  const barkBump = bp(
     (ctx, w, h) => {
-      ctx.fillStyle = '#707070'
-      ctx.fillRect(0, 0, w, h)
+      bg(ctx, w, h, '#707070')
       const vals = [30, 210, 120]
-      for (let i = 0; i < 130; i++) {
-        const x = bRng() * w
-        const val = vals[i % 3]
-        ctx.strokeStyle = `rgb(${val},${val},${val})`
-        ctx.lineWidth = 2 + bRng() * 5
-        ctx.beginPath()
-        ctx.moveTo(x, 0)
-        ctx.bezierCurveTo(
-          x + (bRng() - 0.5) * 12,
-          h * 0.33,
-          x + (bRng() - 0.5) * 12,
-          h * 0.66,
-          x,
-          h,
-        )
-        ctx.stroke()
-      }
+      drawStrands(ctx, [w, h], bRng, [
+        130,
+        (i) => [`rgb(${vals[i % 3]},${vals[i % 3]},${vals[i % 3]})`, 2 + bRng() * 5],
+      ])
     },
     256,
     [2, 2],
-    false,
   )
-  return { barkTex, barkBump }
-}
-
-function buildFoliageTextures(): {
-  leafClusterTex: CanvasTexture
-  pineNeedleTex: CanvasTexture
-} {
-  const leafRng = mulberry32(1206)
-  const leafClusterTex = makeCanvasTex(
+  const leafClusterTex = mk(
     (ctx, w, h) => {
-      ctx.fillStyle = '#5c7066'
-      ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 360; i++) {
-        const lx = leafRng() * w
-        const ly = leafRng() * h
-        const rx = 7 + leafRng() * 11
-        const ry = 4 + leafRng() * 6
-        const ang = leafRng() * Math.PI * 2
-        const tone = 115 + Math.floor(leafRng() * 120)
+      bg(ctx, w, h, '#5c7066')
+      sp(360, () => {
+        const [lx, ly, rx, ry, ang] = [
+          leafRng() * w,
+          leafRng() * h,
+          7 + leafRng() * 11,
+          4 + leafRng() * 6,
+          leafRng() * Math.PI * 2,
+        ]
+        const t = 115 + Math.floor(leafRng() * 120)
         ctx.save()
         ctx.translate(lx, ly)
         ctx.rotate(ang)
-        ctx.fillStyle = `rgb(${Math.round(tone * 0.88)}, ${tone}, ${Math.round(tone * 0.92)})`
+        ctx.fillStyle = `rgb(${Math.round(t * 0.88)}, ${t}, ${Math.round(t * 0.92)})`
         ctx.beginPath()
         ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2)
         ctx.fill()
         ctx.strokeStyle = 'rgba(20, 32, 28, 0.42)'
         ctx.lineWidth = 1.1
         ctx.stroke()
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
-        ctx.beginPath()
-        ctx.moveTo(-rx * 0.7, 0)
-        ctx.lineTo(rx * 0.7, 0)
-        ctx.stroke()
+        seg(ctx, [-rx * 0.7, 0, rx * 0.7, 0], 'rgba(255, 255, 255, 0.22)')
         ctx.restore()
-      }
+      })
     },
     256,
     [2, 2],
   )
-
-  const pineRng = mulberry32(1207)
-  const pineNeedleTex = makeCanvasTex(
+  const pineNeedleTex = mk(
     (ctx, w, h) => {
-      ctx.fillStyle = '#475955'
-      ctx.fillRect(0, 0, w, h)
-      for (let row = 0; row < 12; row++) {
+      bg(ctx, w, h, '#475955')
+      ctx.lineWidth = 2.2
+      sp(12, (row) => {
         const y0 = (row / 12) * h
-        for (let col = 0; col < 10; col++) {
-          const x0 = ((col + (row % 2) * 0.5) / 10) * w
-          const boughTone = 120 + Math.floor(pineRng() * 105)
-          ctx.strokeStyle = `rgb(${Math.round(boughTone * 0.85)}, ${boughTone}, ${Math.round(boughTone * 0.94)})`
-          ctx.lineWidth = 2.2
+        sp(10, (col) => {
+          const [x0, t] = [((col + (row % 2) * 0.5) / 10) * w, 120 + Math.floor(pineRng() * 105)]
+          ctx.strokeStyle = `rgb(${Math.round(t * 0.85)}, ${t}, ${Math.round(t * 0.94)})`
           for (let n = -5; n <= 5; n++) {
-            const a = Math.PI * 0.5 + n * 0.16 + (pineRng() - 0.5) * 0.08
-            const len = 14 + (5 - Math.abs(n)) * 2.4
-            ctx.beginPath()
-            ctx.moveTo(x0, y0)
-            ctx.lineTo(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len)
-            ctx.stroke()
+            const [a, len] = [
+              Math.PI * 0.5 + n * 0.16 + (pineRng() - 0.5) * 0.08,
+              14 + (5 - Math.abs(n)) * 2.4,
+            ]
+            seg(ctx, [x0, y0, x0 + Math.cos(a) * len, y0 + Math.sin(a) * len])
           }
-        }
-      }
+        })
+      })
     },
     256,
     [3, 2],
   )
-  return { leafClusterTex, pineNeedleTex }
+  return { metalTex, barkTex, barkBump, leafClusterTex, pineNeedleTex }
 }
 
-function buildSlateRoofPair(): { slateRoofTex: CanvasTexture; slateRoofBump: CanvasTexture } {
-  const slateRoofTex = makeCanvasTex(
+const SLATE_SHADES = ['#323052', '#201e38', '#272542', '#323052', '#272542', '#201e38'] as const
+
+function buildSlateAndPumpkin() {
+  const slateRoofTex = mk(
     (ctx, w, h) => {
-      ctx.fillStyle = '#1d1c33'
-      ctx.fillRect(0, 0, w, h)
-      const rows = 10
-      const cols = 8
-      const rh = h / rows
-      const rw = w / cols
-      for (let r = 0; r <= rows; r++) {
-        const off = (r % 2) * (rw * 0.5)
-        for (let c = -1; c <= cols + 1; c++) {
-          const cx = c * rw + off
-          const cy = r * rh
-          let fill = '#201e38'
-          if ((r + c) % 3 === 0) {
-            fill = '#323052'
-          } else if ((r + c) % 2 === 0) {
-            fill = '#272542'
-          }
-          ctx.fillStyle = fill
-          ctx.beginPath()
-          ctx.arc(cx, cy, rw * 0.54, 0, Math.PI)
-          ctx.lineTo(cx - rw * 0.54, cy - rh * 0.52)
-          ctx.lineTo(cx + rw * 0.54, cy - rh * 0.52)
-          ctx.closePath()
-          ctx.fill()
-          ctx.strokeStyle = 'rgba(186, 198, 240, 0.22)'
-          ctx.lineWidth = 1.4
-          ctx.beginPath()
-          ctx.arc(cx, cy, rw * 0.51, 0.15, Math.PI - 0.15)
-          ctx.stroke()
-        }
-      }
+      bg(ctx, w, h, '#1d1c33')
+      grid([10, 8], [w, h], ([cx, cy, rw, rh], rc) => {
+        ctx.fillStyle = SLATE_SHADES[((rc % 6) + 6) % 6]
+        ctx.beginPath()
+        ctx.arc(cx, cy, rw * 0.54, 0, Math.PI)
+        ctx.lineTo(cx - rw * 0.54, cy - rh * 0.52)
+        ctx.lineTo(cx + rw * 0.54, cy - rh * 0.52)
+        ctx.closePath()
+        ctx.fill()
+        arc(ctx, [cx, cy, rw * 0.51, 0.15, Math.PI - 0.15], 'rgba(186, 198, 240, 0.22)', 1.4)
+      })
     },
     256,
     [2, 2],
   )
-
-  const slateRoofBump = makeCanvasTex(
+  const slateRoofBump = bp(
     (ctx, w, h) => {
-      ctx.fillStyle = '#303030'
-      ctx.fillRect(0, 0, w, h)
-      const rows = 10
-      const cols = 8
-      const rh = h / rows
-      const rw = w / cols
-      for (let r = 0; r <= rows; r++) {
-        const off = (r % 2) * (rw * 0.5)
-        for (let c = -1; c <= cols + 1; c++) {
-          ctx.fillStyle = '#cccccc'
-          ctx.beginPath()
-          ctx.arc(c * rw + off, r * rh, rw * 0.46, 0, Math.PI)
-          ctx.fill()
-        }
-      }
+      bg(ctx, w, h, '#303030')
+      ctx.fillStyle = '#cccccc'
+      grid([10, 8], [w, h], ([cx, cy, rw]) => {
+        ctx.beginPath()
+        ctx.arc(cx, cy, rw * 0.46, 0, Math.PI)
+        ctx.fill()
+      })
     },
     256,
     [2, 2],
-    false,
   )
-  return { slateRoofTex, slateRoofBump }
-}
-
-function buildPumpkinPair(): { pumpkinTex: CanvasTexture; pumpkinBump: CanvasTexture } {
   const rng = mulberry32(1212)
-  const pumpkinTex = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#ea580c'
-    ctx.fillRect(0, 0, w, h)
-    const rw = w / 10
-    for (let i = 0; i < 10; i++) {
-      const x = i * rw
-      const g = ctx.createLinearGradient(x, 0, x + rw, 0)
-      g.addColorStop(0, '#9a3412')
-      g.addColorStop(0.25, '#ea580c')
-      g.addColorStop(0.55, '#fb923c')
-      g.addColorStop(1, '#9a3412')
-      ctx.fillStyle = g
-      ctx.fillRect(x, 0, rw, h)
-    }
-    for (let i = 0; i < 260; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(124, 45, 18, 0.24)' : 'rgba(254, 215, 170, 0.16)'
-      ctx.beginPath()
-      ctx.arc(rng() * w, rng() * h, 1 + rng() * 3, 0, Math.PI * 2)
-      ctx.fill()
-    }
+  const ribFill = (ctx: Ctx2D, w: number, h: number, spec: string) =>
+    sp(10, (i) =>
+      lg(ctx, [(i * w) / 10, 0, ((i + 1) * w) / 10, 0], spec, [(i * w) / 10, 0, w / 10, h]),
+    )
+  const pumpkinTex = mk((ctx, w, h) => {
+    bg(ctx, w, h, '#ea580c')
+    ribFill(ctx, w, h, '0:#9a3412|0.25:#ea580c|0.55:#fb923c|1:#9a3412')
+    dots(ctx, 260, (i) => [
+      i % 2 === 0 ? 'rgba(124, 45, 18, 0.24)' : 'rgba(254, 215, 170, 0.16)',
+      rng() * w,
+      rng() * h,
+      1 + rng() * 3,
+    ])
   })
-
-  const pumpkinBump = makeCanvasTex(
-    (ctx, w, h) => {
-      ctx.fillStyle = '#808080'
-      ctx.fillRect(0, 0, w, h)
-      const rw = w / 10
-      for (let i = 0; i < 10; i++) {
-        const x = i * rw
-        const g = ctx.createLinearGradient(x, 0, x + rw, 0)
-        g.addColorStop(0, '#303030')
-        g.addColorStop(0.5, '#e0e0e0')
-        g.addColorStop(1, '#303030')
-        ctx.fillStyle = g
-        ctx.fillRect(x, 0, rw, h)
-      }
-    },
-    128,
-    [1, 1],
-    false,
-  )
-  return { pumpkinTex, pumpkinBump }
+  const pumpkinBump = bp((ctx, w, h) => {
+    bg(ctx, w, h, '#808080')
+    ribFill(ctx, w, h, '0:#303030|0.5:#e0e0e0|1:#303030')
+  }, 128)
+  return { slateRoofTex, slateRoofBump, pumpkinTex, pumpkinBump }
 }
 
-export interface SurfaceTextures {
-  woodTex: CanvasTexture
-  woodBump: CanvasTexture
-  stoneTex: CanvasTexture
-  stoneBump: CanvasTexture
-  metalTex: CanvasTexture
-  barkTex: CanvasTexture
-  barkBump: CanvasTexture
-  leafClusterTex: CanvasTexture
-  pineNeedleTex: CanvasTexture
-  slateRoofTex: CanvasTexture
-  slateRoofBump: CanvasTexture
-  pumpkinTex: CanvasTexture
-  pumpkinBump: CanvasTexture
-}
+export type SurfaceTextures = ReturnType<typeof createSurfaceTextures>
 
-export function createSurfaceTextures(): SurfaceTextures {
-  return {
-    ...buildWoodPair(),
-    ...buildStonePair(),
-    metalTex: buildMetalTex(),
-    ...buildBarkPair(),
-    ...buildFoliageTextures(),
-    ...buildSlateRoofPair(),
-    ...buildPumpkinPair(),
-  }
+export function createSurfaceTextures() {
+  return { ...buildWoodAndStone(), ...buildNatureTextures(), ...buildSlateAndPumpkin() }
 }

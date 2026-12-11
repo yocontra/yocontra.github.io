@@ -12,48 +12,24 @@ export interface GameplayShortcutsOptions {
   readonly onToggleQuickBuild: (type: TowerType) => void
 }
 
-function handleTowerHotkey(
-  key: string,
-  selectedPadId: string | null,
-  gameApi: GameControlApi | null,
-  onToggleQuickBuild: (type: TowerType) => void,
-): boolean {
-  const idx = Number(key) - 1
-  const type = TOWER_ORDER[idx]
-  if (!type) {
-    return false
-  }
-  if (selectedPadId && gameApi) {
-    gameApi.buildTower(selectedPadId, type)
-  } else {
-    onToggleQuickBuild(type)
-    gameAudio.playCrispClick()
-  }
-  return true
-}
-
-function dispatchActionHotkey(key: string, hud: HudSnapshot, gameApi: GameControlApi | null): void {
-  if (!gameApi) {
-    return
-  }
+function dispatchActionHotkey(key: string, hud: HudSnapshot, api: GameControlApi): void {
   if (key === 'q') {
-    gameApi.activateShockBellMode()
+    api.activateShockBellMode()
   } else if (key === 'e') {
-    gameApi.castSpeedBoost()
+    api.castSpeedBoost()
   } else if (key === 'x') {
-    gameApi.toggleSpeed()
+    api.toggleSpeed()
   } else if (key === '=' || key === '+') {
-    gameApi.adjustZoom(-0.12)
+    api.adjustZoom(-0.12)
   } else if (key === '-' || key === '_') {
-    gameApi.adjustZoom(0.12)
+    api.adjustZoom(0.12)
   } else if (key === 'u' && hud.selectedTower && hud.selectedTower.level !== 2) {
-    gameApi.upgradeTower(hud.selectedTower.id)
+    api.upgradeTower(hud.selectedTower.id)
   } else if ((key === 'backspace' || key === 'delete') && hud.selectedTower) {
-    gameApi.sellTower(hud.selectedTower.id)
+    api.sellTower(hud.selectedTower.id)
   }
 }
 
-/** Registers desktop tactical keyboard shortcuts (1-6 towers, Q/E powers, X speed, +/- zoom, Space wave). */
 export function useGameplayShortcuts({
   gameStateRef,
   gameApiRef,
@@ -66,25 +42,31 @@ export function useGameplayShortcuts({
       if (gameStateRef.current.status !== 'PLAYING' || isSimPaused) {
         return
       }
+      const api = gameApiRef.current
       if (e.key === ' ') {
         e.preventDefault()
-        gameApiRef.current?.sendNextWave()
+        api?.sendNextWave()
         return
       }
       const key = e.key.toLowerCase()
-      if (handleTowerHotkey(key, hud.selectedPadId, gameApiRef.current, onToggleQuickBuild)) {
-        return
+      const type = TOWER_ORDER[Number(key) - 1]
+      if (type) {
+        if (hud.selectedPadId && api) {
+          api.buildTower(hud.selectedPadId, type)
+        } else {
+          onToggleQuickBuild(type)
+          gameAudio.playCrispClick()
+        }
+      } else if (api) {
+        dispatchActionHotkey(key, hud, api)
       }
-      dispatchActionHotkey(key, hud, gameApiRef.current)
     }
     globalThis.addEventListener('keydown', onKeyDown)
-    return () => {
-      globalThis.removeEventListener('keydown', onKeyDown)
-    }
+    return () => globalThis.removeEventListener('keydown', onKeyDown)
   }, [gameStateRef, gameApiRef, isSimPaused, hud, onToggleQuickBuild])
 }
 
-export function isModalBlocking(options: {
+export function isModalBlocking(o: {
   readonly isGameMenuOpen: boolean
   readonly isHowToPlayOpen: boolean
   readonly centuryModalOpen: boolean
@@ -92,10 +74,10 @@ export function isModalBlocking(options: {
   readonly perkChoices: PerkId[]
 }): boolean {
   return (
-    options.isGameMenuOpen ||
-    options.isHowToPlayOpen ||
-    options.centuryModalOpen ||
-    options.activeSubModal !== 'none' ||
-    options.perkChoices.length > 0
+    o.isGameMenuOpen ||
+    o.isHowToPlayOpen ||
+    o.centuryModalOpen ||
+    o.activeSubModal !== 'none' ||
+    o.perkChoices.length > 0
   )
 }

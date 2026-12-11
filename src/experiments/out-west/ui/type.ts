@@ -28,7 +28,6 @@ export const FONT = {
   text: '"EB Garamond Variable", "EB Garamond Fallback", Georgia, serif',
   num: '"Oswald Variable", "Oswald Fallback", "Arial Narrow", sans-serif',
 } as const
-
 /** Pixel sizes of the scale (1rem = 16 px). */
 export const TYPE_SCALE = {
   micro: 13,
@@ -42,7 +41,6 @@ export const TYPE_SCALE = {
   display: 64,
   hero: 96,
 } as const
-
 /** A canvas `font` shorthand for a role at a pixel size (posters and painted signs). */
 export function canvasFont(
   role: keyof typeof FONT,
@@ -53,7 +51,6 @@ export function canvasFont(
   const weight = o.weight ?? (role === 'text' ? 500 : 400)
   return `${style}${weight} ${Math.round(px)}px ${FONT[role]}`
 }
-
 /** One probe per face and style the canvas painters need before they draw. */
 const PROBES = [
   '400 32px "Ultra"',
@@ -63,9 +60,7 @@ const PROBES = [
   '600 32px "EB Garamond Variable"',
   '500 32px "Oswald Variable"',
 ] as const
-
 let loading: Promise<void> | null = null
-
 /**
  * Resolves when every face is loaded (or after `timeoutMs`, so a broken font never blocks the
  * game). Canvas text (wanted posters, signs) must wait for this: canvas never swaps fonts later.

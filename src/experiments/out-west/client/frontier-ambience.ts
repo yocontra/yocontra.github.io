@@ -1,29 +1,14 @@
 /**
- * The town's own sound: a wind bed that thins indoors and fills out in the open, the saloon's
- * murmur from its doors, the idling locomotive in the rail yard, and the life on its authored
- * spots (crows on their perches, the dog, the tethered horse, signs creaking on the storefronts, a
- * hawk overhead, a whistle down the line). All of it leans back under a showdown.
+ * The town's ambient beds and authored life spots, leaning back under showdowns.
  */
+import { db } from '../audio/math.ts'
 import { TOWN } from '../ffa/sim/layout.ts'
 import type { Emitter, FrontierAudio, Point } from './frontier-audio.ts'
-import { clamp01, db, RANGES, SOUNDS, slider } from './frontier-sounds.ts'
+import { applyRange, clamp01, RANGES, SOUNDS, slider } from './frontier-sounds.ts'
 
 type BedName = 'wind' | 'murmur' | 'loco'
-interface Bed {
-  emitter: Emitter
-  level: number
-}
-interface Event {
-  due: number
-  lo: number
-  hi: number
-  run: () => void
-}
-
-/** The wind bed's level per space. */
 const WIND = { open: 0.8, street: 0.6, interior: 0.25 } as const
 const SIGN_FRONTS: ReadonlySet<string> = new Set(['saloon', 'hotel', 'general_store', 'stage_line'])
-
 const centre = (r: { x: number; z: number; w: number; d: number }, y: number): Point => ({
   x: r.x + r.w / 2,
   y,
@@ -33,26 +18,22 @@ const pick = <T>(list: readonly T[]): T | undefined => list[Math.floor(Math.rand
 
 export class FrontierAmbience {
   private readonly audio: FrontierAudio
-  private readonly beds = new Map<BedName, Bed>()
-  private readonly events: Event[] = []
-  private readonly saloonBuilding = TOWN.buildings.find((building) => building.kind === 'saloon')
+  private readonly beds = new Map<BedName, { emitter: Emitter; level: number }>()
+  private readonly events: { due: number; lo: number; hi: number; run: () => void }[] = []
+  private readonly saloonBuilding = TOWN.buildings.find((b) => b.kind === 'saloon')
   private shelter = 0
   private wind: number = WIND.street
   private readonly saloon: Point | null
   private readonly yard: Point | null
-
   constructor(audio: FrontierAudio) {
     this.audio = audio
-    const saloon = this.saloonBuilding
     const car = TOWN.cover.find((c) => c.kind === 'boxcar')
-    this.saloon = saloon ? centre(saloon, 1.4) : null
+    this.saloon = this.saloonBuilding ? centre(this.saloonBuilding, 1.4) : null
     this.yard = car ? centre(car, 1.5) : null
   }
-
   update(dt: number): void {
     const duck = this.audio.duck
     const { kind, building } = this.audio.space
-    // Crossing a doorway changes the direct sound over several footsteps.
     const blend = 1 - Math.exp(-dt / 0.35)
     this.wind += (WIND[kind] - this.wind) * blend
     const behindWalls = kind === 'interior' && building !== this.saloonBuilding?.id ? 1 : 0
@@ -75,7 +56,6 @@ export class FrontierAmbience {
       }
     }
   }
-
   private bed(name: BedName, at: Point | null, wanted: number): void {
     const level = wanted * slider(name)
     const have = this.beds.get(name)
@@ -96,11 +76,7 @@ export class FrontierAmbience {
     const emitter = this.audio.emitter(`bed-${name}`, at !== null)
     if (at) {
       emitter.entity.setPosition(at.x, at.y, at.z)
-      const r = RANGES.amb
-      emitter.sound.distanceModel = r.model
-      emitter.sound.refDistance = r.ref
-      emitter.sound.maxDistance = r.max
-      emitter.sound.rollOffFactor = r.rolloff
+      applyRange(emitter.sound, RANGES.amb)
     }
     const loop = SOUNDS[name].loop
     const instance = emitter.sound
@@ -117,11 +93,9 @@ export class FrontierAmbience {
     }
     this.beds.set(name, { emitter, level })
   }
-
   private every(lo: number, hi: number, run: () => void): void {
     this.events.push({ due: this.audio.clock + lo + Math.random() * (hi - lo), lo, hi, run })
   }
-
   private schedule(): void {
     const life = TOWN.ambient
     const audio = this.audio
@@ -159,15 +133,15 @@ export class FrontierAmbience {
         })
       }
     })
-    const dog = life?.dog
-    if (dog) {
+    if (life?.dog) {
+      const dog = { ...life.dog, y: 0.5 }
       this.every(18, 40, () =>
-        audio.play('dog', { ...dog, y: 0.5 }, { range: 'amb', pitch: 0.95 + Math.random() * 0.1 }),
+        audio.play('dog', dog, { range: 'amb', pitch: 0.95 + Math.random() * 0.1 }),
       )
     }
-    const horse = life?.horses?.[0]
-    if (horse) {
-      this.every(14, 30, () => audio.play('horse', { ...horse, y: 1.5 }, { range: 'amb' }))
+    if (life?.horses?.[0]) {
+      const horse = { ...life.horses[0], y: 1.5 }
+      this.every(14, 30, () => audio.play('horse', horse, { range: 'amb' }))
     }
     this.every(35, 70, () => {
       const ear = audio.listener
@@ -184,18 +158,13 @@ export class FrontierAmbience {
         )
       }
     })
-    const yard = this.yard
-    if (yard) {
+    if (this.yard) {
+      const whistleAt = { ...this.yard, x: this.yard.x - 30, y: 4 }
       this.every(50, 110, () =>
-        audio.play(
-          'whistle',
-          { ...yard, x: yard.x - 30, y: 4 },
-          { range: 'far', volume: 0.8 * audio.duck },
-        ),
+        audio.play('whistle', whistleAt, { range: 'far', volume: 0.8 * audio.duck }),
       )
     }
   }
-
   destroy(): void {
     for (const b of this.beds.values()) {
       b.emitter.entity.destroy()

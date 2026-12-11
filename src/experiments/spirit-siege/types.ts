@@ -3,9 +3,7 @@ import type { Position3D as SharedPosition3D } from '../shared/types.ts'
 export type { GamePhase, GameState, Position3D } from '../shared/types.ts'
 
 export type TowerType = 'fire' | 'ice' | 'zap' | 'sun' | 'sniper' | 'alch'
-
 export type TowerLevel = 1 | 2 | 3 | 4 | 5
-
 export type TowerBranch =
   | 'none'
   | 'big_flame'
@@ -20,9 +18,7 @@ export type TowerBranch =
   | 'heavy_cripple'
   | 'acid_melt'
   | 'war_brew'
-
 export type TargetRule = 'first' | 'last' | 'close' | 'strong'
-
 export type GhostType =
   | 'fast'
   | 'lantern'
@@ -38,9 +34,7 @@ export type GhostType =
   | 'ship'
   | 'dreadnought'
   | 'boss'
-
 export type DifficultyId = 'normal' | 'hard' | 'nightmare'
-
 export type OnboardingStep =
   | 'pick_tower'
   | 'place_tower'
@@ -48,24 +42,11 @@ export type OnboardingStep =
   | 'combat_tip'
   | 'upgrade_tower'
   | 'complete'
-
 export type MapBiome = 'moonlit' | 'autumn' | 'winter' | 'marsh' | 'crimson' | 'crypt'
-
 export type MapTier = 'beginner' | 'intermediate' | 'advanced' | 'expert'
-
 export type ActiveSubModal = 'none' | 'maps' | 'upgrades' | 'goals' | 'guide'
-
 export type ScreenFlashKind = 'damage' | 'power' | 'combo'
-
-export interface WaterRect {
-  c1: number
-  r1: number
-  c2: number
-  r2: number
-}
-
 export type DailyTwistId = 'none' | 'fast_ghosts' | 'foggy_night' | 'double_boss'
-
 export type PerkId =
   | 'longer_range'
   | 'wave_coins'
@@ -73,16 +54,22 @@ export type PerkId =
   | 'hot_sparks'
   | 'fast_recharge'
   | 'house_repair'
-
 export type HomeUpgradeId = 'porch_lamps' | 'sturdy_roof' | 'bright_windows' | 'lucky_bells'
-
 export type DailyGoalKind =
   | 'stop_ghosts'
   | 'trigger_combos'
   | 'upgrade_l3'
   | 'use_powers'
   | 'early_wave'
+export type TileKind = 'open' | 'path' | 'house' | 'gate' | 'prop' | 'water'
+export type MapLandmarkKind = 'fountain' | 'crypt' | 'tree' | 'grave' | 'rock' | 'lamp' | 'hedge'
 
+export interface WaterRect {
+  c1: number
+  r1: number
+  c2: number
+  r2: number
+}
 export interface DailyGoal {
   id: string
   kind: DailyGoalKind
@@ -92,14 +79,12 @@ export interface DailyGoal {
   rewardGems: number
   claimed: boolean
 }
-
 export interface HomeUpgradesState {
   porch_lamps: number
   sturdy_roof: number
   bright_windows: number
   lucky_bells: number
 }
-
 export interface PlacedTower {
   id: string
   padId: string
@@ -114,7 +99,6 @@ export interface PlacedTower {
   recoil: number
   aimYaw: number
 }
-
 export interface TowerEffectiveStats {
   dmg: number
   range: number
@@ -124,7 +108,6 @@ export interface TowerEffectiveStats {
   alchCoated: boolean
   alchArmorPierce: boolean
 }
-
 export interface TowerUpgradePreview {
   key: string
   towerId: string
@@ -136,21 +119,18 @@ export interface TowerUpgradePreview {
   cost: number
   accentColor: string
 }
-
 export interface RoundBannerInfo {
   title: string
   subtitle: string
   isBoss: boolean
   bossType?: 'boss' | 'ship' | 'dreadnought'
 }
-
 export interface StageWinReward {
   stars: number
   gemsEarned: number
   isDaily: boolean
   level: number
 }
-
 export interface GhostMetaItem {
   id: number
   type: GhostType
@@ -164,7 +144,6 @@ export interface GhostMetaItem {
   isHitFlash: boolean
   hpBucket: number
 }
-
 export interface GhostInstance {
   id: number
   type: GhostType
@@ -203,11 +182,6 @@ export interface GhostInstance {
   bossRallyTimer: number
   scale: number
 }
-
-export type TileKind = 'open' | 'path' | 'house' | 'gate' | 'prop' | 'water'
-
-export type MapLandmarkKind = 'fountain' | 'crypt' | 'tree' | 'grave' | 'rock' | 'lamp' | 'hedge'
-
 export interface MapPropPlacement {
   col: number
   row: number
@@ -218,31 +192,20 @@ export interface MapPropPlacement {
   scale: number
   variant: number
 }
-
 export interface MapBridgeDef {
   x: number
   z: number
   rotY: number
 }
-
-/**
- * Elevated 3D Overpass Viaduct Bridge where an upper path segment cleanly crosses
- * OVER a lower ground-level path segment (with stone arch + ramps + ghosts climbing up/over).
- */
+/** Elevated 3D Overpass Viaduct Bridge where an upper path crosses over a lower ground path. */
 export interface OverpassDef {
-  /** World center [x, z] of the bridge deck tile (must sit on grid center). */
   x: number
   z: number
-  /** Direction of the UPPER bridge deck: 'ns' runs along Z (north-south), 'ew' runs along X (east-west). */
   axis: 'ns' | 'ew'
-  /** Deck height above ground (default 2.15 units so lower ghosts pass cleanly underneath). */
   height: number
-  /** Which pathIndex uses the upper deck (all other segments at [x,z] stay on ground y=0). */
   upperPathIndex: number
-  /** Which segment index (i -> i+1) of upperPathIndex is elevated over the bridge. */
   upperSegmentIndex: number
 }
-
 export interface MapTileLayout {
   tileSize: number
   minCol: number
@@ -256,7 +219,6 @@ export interface MapTileLayout {
   bridges: MapBridgeDef[]
   overpasses: OverpassDef[]
 }
-
 export interface WaveSpawnGroup {
   type: GhostType
   count: number
@@ -265,12 +227,10 @@ export interface WaveSpawnGroup {
   armored?: boolean
   cloaked?: boolean
 }
-
 export interface WaveDef {
   groups: WaveSpawnGroup[]
   clearBonus: number
 }
-
 export interface HouseMapDef {
   level: number
   name: string
@@ -288,7 +248,6 @@ export interface HouseMapDef {
   waterRects?: WaterRect[]
   waves: WaveDef[]
 }
-
 export interface ComboCallout {
   id: number
   text: string
@@ -298,13 +257,11 @@ export interface ComboCallout {
   z: number
   life: number
 }
-
 export interface RunStatsSummary {
   ghostsStopped: number
   combosTriggered: number
   mvpTower: { type: TowerType; name: string; pops: number } | null
 }
-
 export interface HudSnapshot {
   coins: number
   houseHealth: number
@@ -341,7 +298,6 @@ export interface HudSnapshot {
   powersUsedCount: number
   wavesCleared: number
 }
-
 export interface TouchState {
   usingTouch: boolean
 }

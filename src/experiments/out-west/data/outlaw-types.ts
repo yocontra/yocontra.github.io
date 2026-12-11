@@ -2,13 +2,11 @@
  * The shapes of an outlaw's tuning and look (design doc §3.4), shared by the roster files and
  * everything that reads them. The roster itself is `outlaws.ts`.
  */
-
 /**
  * Whole base characters. All but the woman share the player's rig (identical
  * skeleton, so the player's clips drive them); the woman has her own.
  */
 export type BodyKey = 'suit' | 'rugged' | 'casual' | 'worker' | 'king' | 'punk' | 'woman'
-
 /** Skin tone: a multiplier on the atlas skin (scene/person.ts). `tan` is the atlas as painted. */
 export type SkinKey = 'pale' | 'fair' | 'ruddy' | 'tan' | 'olive' | 'brown' | 'dark'
 /**
@@ -19,7 +17,6 @@ export type HairKey = 'short' | 'crop' | 'long' | 'bald'
 export type MoustacheKey = 'handlebar' | 'walrus' | 'pencil' | 'horseshoe' | 'chevron'
 /** `sculpted`: the base's own beard mesh; the others are fitted shells (scene/face.ts). */
 export type BeardKey = 'sculpted' | 'full' | 'goatee'
-
 /** Proportions as bone scales and offsets, 1 = the base as built. Baked before he is measured. */
 export interface Build {
   /** Head size (uniform). */
@@ -33,13 +30,11 @@ export interface Build {
   /** Belly girth. */
   belly?: number
 }
-
 /** The lower face, reshaped on the bind mesh: + wider jaw / longer face, − narrower / shorter. */
 export interface FaceShape {
   jaw?: number
   long?: number
 }
-
 /** A standing habit, radians, layered on every clip: head tilt, chin up (+), lean forward (+). */
 export interface Stance {
   tilt?: number
@@ -48,13 +43,11 @@ export interface Stance {
   /** Weight on one hip: the upper body leans over it (+ his left). */
   hip?: number
 }
-
 /**
  * A long coat's cut: the duster to the calf, loose from the chest; the frock coat to the knee,
  * fitted at the waist. Both open at the front and vented at the back.
  */
 export type CoatCut = 'duster' | 'frock'
-
 export interface Look {
   /** Which whole character he is: never mixed with parts of another. */
   base: BodyKey
@@ -85,15 +78,15 @@ export interface Look {
   mask?: boolean
   skin?: SkinKey
   hair?: HairKey
-  build?: Build
-  face?: FaceShape
+  build?: Build | undefined
+  face?: FaceShape | undefined
   /** Patch over his left eye. */
   eyepatch?: boolean
   /** A knife scar across his right cheek. */
   scar?: boolean
   /** Leather gloves (colour). */
   gloves?: number
-  stance?: Stance
+  stance?: Stance | undefined
 }
 export type HatKey = 'cowboy' | 'bowler' | 'sombrero' | 'tophat' | 'flat' | 'tall'
 export type FakeKey =
@@ -107,7 +100,6 @@ export type FakeKey =
   | 'piano'
   | 'gunshot'
   | 'dog'
-
 export type Gimmick =
   | 'shaky'
   | 'talker'
@@ -126,7 +118,6 @@ export type Gimmick =
   | 'cards'
   | 'underboss'
   | 'boss'
-
 export interface Outlaw {
   readonly name: string
   readonly epithet: string
@@ -153,8 +144,47 @@ export interface Outlaw {
   /** Lines he heckles with (captioned). */
   readonly lines: readonly string[]
 }
-
-/** Holster and belt leather. */
-export const LEATHER = 0x5a_3a_22
 /** Coal black for hats and kit. */
 export const BLACK = 0x15_12_0f
+export type TintTuple = readonly [number, number, number, number, number]
+export type TintExtra = Partial<Record<'Belt' | 'Bracer' | 'Pauldron', number>>
+export const tint = (
+  [Shirt, Sleeves, Pants, Boots, Hair]: TintTuple,
+  extra?: TintExtra,
+): Readonly<Record<string, number>> => ({ Shirt, Sleeves, Pants, Boots, Hair, ...extra })
+export type LookRest = Omit<
+  Look,
+  'base' | 'scale' | 'skin' | 'tint' | 'build' | 'face' | 'stance'
+> & {
+  b?: readonly (number | undefined)[]
+  f?: readonly (number | undefined)[]
+  s?: readonly (number | undefined)[]
+}
+const keys = <T extends object>(
+  names: readonly (keyof T)[],
+  vals?: readonly (number | undefined)[],
+): T | undefined => {
+  if (!vals) {
+    return undefined
+  }
+  const out: Partial<Record<keyof T, number>> = {}
+  names.forEach((k, i) => {
+    if (vals[i] !== undefined) {
+      out[k] = vals[i]
+    }
+  })
+  return out as T
+}
+export const lk = (
+  [base, scale, skin, tt, extra]: readonly [BodyKey, number, SkinKey, TintTuple, TintExtra?],
+  { b, f, s, ...rest }: LookRest = {},
+): Look => ({
+  base,
+  scale,
+  skin,
+  tint: tint(tt, extra),
+  ...(b ? { build: keys<Build>(['head', 'neck', 'shoulders', 'chest', 'belly'], b) } : {}),
+  ...(f ? { face: keys<FaceShape>(['jaw', 'long'], f) } : {}),
+  ...(s ? { stance: keys<Stance>(['tilt', 'chin', 'lean', 'hip'], s) } : {}),
+  ...rest,
+})

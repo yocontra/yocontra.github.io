@@ -11,12 +11,14 @@ import {
   beginDynamiteThrow,
   beginRecoil,
   displayedWeapon,
+  playShotPose,
 } from './actor-animation.ts'
-import { commonCharacters, loadCharacterTracks } from './actor-assets.ts'
 import {
+  commonCharacters,
   createAssignedRider,
   createFallbackActor,
   createRiderActor,
+  loadCharacterTracks,
   prepareCharacters,
   type Rider,
   requestRiderHeldWeapon,
@@ -25,7 +27,6 @@ import type { GameApplication } from './application.ts'
 import { FirstPersonModel } from './first-person-model.ts'
 import type { HeldWeapon } from './first-person-sights.ts'
 import type { NativeRagdolls } from './ragdolls.ts'
-
 export interface Appearance {
   loadout: Loadout
   dyes: Dyes
@@ -44,7 +45,6 @@ export interface PreparedCharacters {
   dispose: () => void
   take: () => { actor: DuelActor; key: string; release: () => void }
 }
-
 /** Every mode uses the same authored rigs, native animation, equipment and dye pipeline. */
 export class Actors {
   private readonly game: GameApplication
@@ -62,7 +62,6 @@ export class Actors {
   private releaseCommon: (() => void) | undefined
   private readonly lifecycle = new AbortController()
   private readonly showFailure: (visible: boolean) => void
-
   constructor(
     game: GameApplication,
     ragdolls: NativeRagdolls,
@@ -79,7 +78,6 @@ export class Actors {
     this.world = options.world
     this.showFailure = options.showFailure
   }
-
   retry(): void {
     this.failures.clear()
     this.firstPerson.retry()
@@ -88,11 +86,9 @@ export class Actors {
     }
     this.showFailure(false)
   }
-
   static prepare(game: GameApplication, appearance?: Appearance): Promise<PreparedCharacters> {
     return prepareCharacters(game, appearance)
   }
-
   async initialize(
     players: ReadonlyMap<string, PlayerState>,
     ownId?: string,
@@ -126,7 +122,6 @@ export class Actors {
           throw new Error('Own rider assets unavailable')
         }
       }
-      // Only cached coherent fallback clones are awaited after join. Cosmetics upgrade in background.
       await Promise.all(
         [...players.keys()]
           .filter((id) => id !== own)
@@ -154,14 +149,12 @@ export class Actors {
       throw new Error('Could not load the riders. Check your connection and try again.', { cause })
     }
   }
-
   private syncPlayers(players: ReadonlyMap<string, PlayerState>): void {
     this.players = players
     const domainPlayers = this.world()?.players
     for (const id of players.keys()) {
       const spawn = domainPlayers?.[Number(id)]?.spawnTick
-      const previous = this.incarnations.get(id)
-      if (!previous || previous.spawn !== spawn) {
+      if (this.incarnations.get(id)?.spawn !== spawn) {
         this.incarnations.set(id, { spawn })
       }
     }
@@ -171,7 +164,6 @@ export class Actors {
       }
     }
   }
-
   private assign(id: string, actor: DuelActor, key: string): void {
     this.actors.set(
       id,
@@ -187,7 +179,6 @@ export class Actors {
       }),
     )
   }
-
   private ensure(id: string, initial = false): Promise<void> | undefined {
     const incarnation = this.incarnations.get(id)
     if (!incarnation || (this.players.get(id)?.hp ?? 0) <= 0) {
@@ -195,16 +186,12 @@ export class Actors {
     }
     const appearance = this.appearance(id)
     const key = appearance?.key ?? 'default'
-    if (this.actors.get(id)?.key === key) {
+    if (this.actors.get(id)?.key === key || this.failures.get(id) === key) {
       return
     }
     const pending = this.pending.get(id)
     if (pending) {
       return pending
-    }
-    // PlayCanvas owns its bounded exponential HTTP retry policy; exhausted assets wait for Retry.
-    if (this.failures.get(id) === key) {
-      return
     }
     const current = () =>
       !this.lifecycle.signal.aborted &&
@@ -240,7 +227,6 @@ export class Actors {
     this.pending.set(id, promise)
     return promise
   }
-
   private setOwnRider(ownId: string | undefined): void {
     if (ownId === this.ownId) {
       return
@@ -252,7 +238,6 @@ export class Actors {
     }
     this.ownId = ownId
   }
-
   update(
     players: ReadonlyMap<string, PlayerState>,
     ownId: string | undefined,
@@ -279,10 +264,6 @@ export class Actors {
       rider.pose.enabled(player.hp > 0)
       const domain = domainPlayers?.[Number(id)] ?? undefined
       actor.root.enabled = id !== firstPersonId || player.hp > 0
-      // The physical rider keeps its gameplay pose (and shadow) in every view; only the
-      // separate local arms actor is placed relative to the first-person camera.
-      // The SDK interpolates remote state; the local state already contains native prediction.
-      // Another interpolation here delays the body behind its capsule and makes feet skate.
       actor.place(player.x, player.y - 0.9, player.z)
       actor.face((player.yaw * 180) / Math.PI + 180)
       if (player.hp <= 0 && !rider.dead) {
@@ -305,9 +286,14 @@ export class Actors {
       actor.weaponsVisible(performance.now() >= rider.throwingUntil)
     }
     this.firstPerson.update(firstPersonId ? this.firstPersonRequest(firstPersonId) : undefined)
-    this.removeDeparted(players)
+    for (const [id, rider] of this.actors) {
+      if (!players.has(id)) {
+        this.ragdolls.release(id)
+        rider.actor.destroy()
+        this.actors.delete(id)
+      }
+    }
   }
-
   private healthy(): boolean {
     for (const rider of this.actors.values()) {
       if (rider.heldFailures.size > 0) {
@@ -316,7 +302,6 @@ export class Actors {
     }
     return !this.firstPerson.failed && this.failures.size === 0
   }
-
   private firstPersonRequest(id: string) {
     const rider = this.actors.get(id)
     const player = this.players.get(id)
@@ -331,42 +316,21 @@ export class Actors {
         }
       : undefined
   }
-
-  /** Narrows the aimed lens and places the local arms; the shot ray never reads them. */
   presentFirstPerson(camera: Entity, dt: number): void {
     this.firstPerson.present(camera, dt)
   }
-
-  /** Eased sights for the local arms; zero until they show the held weapon's landmarks. */
   aim(intent: Pick<PlayerInput, 'buttons'>, active: boolean, dt: number): void {
     this.firstPerson.aim(intent, active, dt)
   }
-
-  private removeDeparted(players: ReadonlyMap<string, PlayerState>): void {
-    for (const [id, rider] of this.actors) {
-      if (!players.has(id)) {
-        this.ragdolls.release(id)
-        rider.actor.destroy()
-        this.actors.delete(id)
-      }
-    }
-  }
-
   fire(id: string, weapon?: HeldWeapon): void {
     const rider = this.actors.get(id)
     if (rider && !rider.dead) {
       beginRecoil(rider, weapon)
       const crouched = this.players.get(id)?.crouched ?? false
       this.firstPerson.fire(id, crouched, weapon)
-      const clip = rider.actor.shotClip(crouched)
-      if (rider.weaponLayer?.states.includes(clip)) {
-        rider.weaponLayer.transition(clip, 0)
-        rider.pose.root.anim?.update(0)
-      }
+      playShotPose(rider, crouched)
     }
   }
-
-  /** Accepted events start one native toss; rejected input cannot animate a throw. */
   throwDynamite(id: string): () => GraphNode | null {
     const rider = this.actors.get(id)
     const player = this.players.get(id)
@@ -380,7 +344,6 @@ export class Actors {
         ? (this.firstPerson.wrist(id) ?? rider.actor.model.findByName('WristR'))
         : null
   }
-
   cancelThrow(id: string): void {
     const rider = this.actors.get(id)
     if (rider) {
@@ -388,11 +351,9 @@ export class Actors {
       rider.actor.weaponsVisible(true)
     }
   }
-
   muzzle(id: string): { position: Vec3; direction: Vec3 } | null {
     return this.firstPerson.muzzle(id) ?? this.actors.get(id)?.actor.muzzle() ?? null
   }
-
   stats(): ActorStats {
     const riders = [...this.actors.values()]
     return {
@@ -400,11 +361,10 @@ export class Actors {
       loaded: riders.length,
       loading: this.pending.size,
       failed: this.failures.size,
-      fallbacks: riders.filter((rider) => rider.key === 'loading').length,
-      visible: riders.filter((rider) => rider.actor.root.enabled).length,
+      fallbacks: riders.filter((r) => r.key === 'loading').length,
+      visible: riders.filter((r) => r.actor.root.enabled).length,
     }
   }
-
   destroy(): void {
     this.lifecycle.abort()
     this.firstPerson.destroy()

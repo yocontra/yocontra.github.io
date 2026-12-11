@@ -1,34 +1,116 @@
 /**
  * Streamed audio: music and ambience beds play from `<audio>` elements routed into the Web Audio
- * graph (MediaElementAudioSourceNode), so they are never decoded into memory (spec §9.3: a minute
- * of decoded stereo is ~23 MB).
- *
- * Gapless looping without decoding: each looped file is [lead-in | body | the body's first seconds
- * again] (`tools/audio/build.ts`). A stream owns two decks. About a second before the playing deck
- * reaches the loop end, the other deck starts, silent, at the matching spot just before the loop
- * start; its playbackRate is nudged (±5%, inaudible while silent) until both decks are at the same
- * musical position, then a 60 ms equal-power crossfade on the AudioContext clock hands over at the
- * loop point. Both decks play identical audio there, so the seam is inaudible.
- *
+ * graph, avoiding full-track decode memory. Two decks per stream crossfade at loop points.
  */
-
-import type { Deck, DeckPool } from './deck-pool.ts'
-
+import { glide } from './math.ts'
+export interface Deck {
+  el: HTMLAudioElement
+  gain: GainNode
+  free: boolean
+}
+let silentUrl: string | null = null
+function silence(): string {
+  if (silentUrl) {
+    return silentUrl
+  }
+  const n = 400
+  const buf = new DataView(new ArrayBuffer(44 + n * 2))
+  const w = (o: number, s: string) => {
+    for (let i = 0; i < s.length; i++) {
+      buf.setUint8(o + i, s.charCodeAt(i))
+    }
+  }
+  w(0, 'RIFF')
+  buf.setUint32(4, 36 + n * 2, true)
+  w(8, 'WAVEfmt ')
+  buf.setUint32(16, 16, true)
+  buf.setUint16(20, 1, true)
+  buf.setUint16(22, 1, true)
+  buf.setUint32(24, 8000, true)
+  buf.setUint32(28, 16_000, true)
+  buf.setUint16(32, 2, true)
+  buf.setUint16(34, 16, true)
+  w(36, 'data')
+  buf.setUint32(40, n * 2, true)
+  silentUrl = `data:audio/wav;base64,${btoa(String.fromCharCode(...new Uint8Array(buf.buffer)))}`
+  return silentUrl
+}
+export interface DeckPool {
+  bless: (n: number) => void
+  take: () => Deck
+  give: (d: Deck) => void
+  readonly size: number
+  readonly busy: number
+}
+export function createDeckPool(ctx: AudioContext): DeckPool {
+  const decks: Deck[] = []
+  const make = (): Deck => {
+    const el = new Audio()
+    el.preload = 'auto'
+    el.crossOrigin = 'anonymous'
+    el.setAttribute('playsinline', '')
+    el.setAttribute('aria-hidden', 'true')
+    el.style.display = 'none'
+    document.body.append(el)
+    el.preservesPitch = false
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    ctx.createMediaElementSource(el).connect(gain)
+    const d: Deck = { el, gain, free: true }
+    decks.push(d)
+    return d
+  }
+  return {
+    bless(n) {
+      while (decks.length < n) {
+        make()
+      }
+      for (const d of decks) {
+        if (d.free && !d.el.src) {
+          d.el.src = silence()
+          d.el.play().then(
+            () => d.el.pause(),
+            () => undefined,
+          )
+        }
+      }
+    },
+    take() {
+      const d = decks.find((x) => x.free) ?? make()
+      d.free = false
+      return d
+    },
+    give(d) {
+      if (!decks.includes(d)) {
+        return
+      }
+      d.el.pause()
+      d.el.playbackRate = 1
+      d.gain.disconnect()
+      d.gain.gain.cancelScheduledValues(0)
+      d.gain.gain.value = 0
+      d.free = true
+    },
+    get size() {
+      return decks.length
+    },
+    get busy() {
+      return decks.filter((d) => !d.free).length
+    },
+  }
+}
 export interface StreamSpec {
   url: string
   points?: { start: number; end: number } | undefined
 }
-
-/** How early the next deck starts before the loop end, seconds. */
+export interface StreamDebug {
+  log: (name: string, ...args: unknown[]) => void
+}
 const LEAD = 1.2
-/** Crossfade at the loop point, seconds. */
 const XF = 0.06
-/** Hand over once the loop end is this close. */
 const SCHEDULE = 0.12
 const RATE_NUDGE = 0.05
-/** Each looped file carries this much audio past its loop end (`tools/audio/build.ts`). */
 const POST_ROLL = 1.5
-
 function load(d: Deck, url: string, at: number): void {
   if (d.el.dataset.url !== url) {
     d.el.dataset.url = url
@@ -36,55 +118,35 @@ function load(d: Deck, url: string, at: number): void {
   }
   d.el.currentTime = Math.max(0, at)
 }
+const CURVES = [true, false].map((up) =>
+  Float32Array.from({ length: 32 }, (_, i) => (up ? Math.sin : Math.cos)(((i / 31) * Math.PI) / 2)),
+)
 
-function curve(up: boolean): Float32Array<ArrayBuffer> {
-  const n = 32
-  const c = new Float32Array(n)
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1)
-    c[i] = up ? Math.sin((t * Math.PI) / 2) : Math.cos((t * Math.PI) / 2)
-  }
-  return c
-}
-
-export interface StreamDebug {
-  log: (name: string, ...args: unknown[]) => void
-}
-
-/** One streamed sound: a looping bed or song, or a one-shot sting. */
 export class Stream {
-  /** Stream level; connect this to a bus (or a panner). */
   readonly out: GainNode
   readonly spec: StreamSpec
   private readonly ctx: AudioContext
   private readonly pool: DeckPool
+  private readonly dbg: StreamDebug | null
   private a: Deck | null = null
   private b: Deck | null = null
   private handoverAt = 0
-  private dead: boolean
-  private wasPlaying: boolean
-  private readonly dbg: StreamDebug | null
-
+  private dead = false as boolean
+  private wasPlaying = false as boolean
   constructor(ctx: AudioContext, pool: DeckPool, spec: StreamSpec, dbg: StreamDebug | null) {
     this.ctx = ctx
     this.pool = pool
     this.spec = spec
     this.dbg = dbg
-    this.dead = false
-    this.wasPlaying = false
     this.out = ctx.createGain()
     this.out.gain.value = 0
   }
-
   get alive(): boolean {
     return !this.dead
   }
-
-  /** Seconds into the file of the deck you hear. */
   get position(): number {
     return this.a?.el.currentTime ?? 0
   }
-
   start(level: number, offset = 0, fadeIn = 0.4): void {
     const d = this.pool.take()
     d.gain.connect(this.out)
@@ -97,23 +159,12 @@ export class Stream {
     this.out.gain.setValueAtTime(0, t)
     this.out.gain.linearRampToValueAtTime(level, t + Math.max(0.01, fadeIn))
   }
-
   private play(d: Deck): void {
     d.el.play().catch((e: unknown) => this.dbg?.log('streamBlocked', this.spec.url, String(e)))
   }
-
   level(v: number, ramp = 0.3): void {
-    const t = this.ctx.currentTime
-    const p = this.out.gain as AudioParam & { cancelAndHoldAtTime?: (t: number) => AudioParam }
-    if (p.cancelAndHoldAtTime) {
-      p.cancelAndHoldAtTime(t)
-    } else {
-      p.cancelScheduledValues(t)
-      p.setValueAtTime(p.value, t)
-    }
-    p.setTargetAtTime(v, t, Math.max(0.01, ramp / 4))
+    glide(this.out.gain, v, this.ctx.currentTime, ramp)
   }
-
   stop(fade = 1): void {
     if (this.dead) {
       return
@@ -135,8 +186,6 @@ export class Stream {
       (fade + 0.3) * 1000,
     )
   }
-
-  /** Page hidden: pause without losing place. */
   pause(): void {
     this.wasPlaying = this.a !== null && !this.a.el.paused
     this.a?.el.pause()
@@ -146,21 +195,16 @@ export class Stream {
       this.handoverAt = 0
     }
   }
-
   resume(): void {
     if (this.wasPlaying && this.a && !this.dead) {
       this.play(this.a)
     }
   }
-
-  /** A gesture arrived: start a deck the browser refused to start earlier. */
   retry(): void {
     if (this.a?.el.paused && !this.dead && !this.a.el.ended) {
       this.play(this.a)
     }
   }
-
-  /** Called every ~30 ms by the engine's scheduler. */
   tick(): void {
     const a = this.a
     if (this.dead || !a) {
@@ -174,19 +218,23 @@ export class Stream {
       return
     }
     if (a.el.ended) {
-      // Missed the handover entirely (a long stall): restart at the loop.
       load(a, this.spec.url, pts.start)
       this.play(a)
       return
     }
     if (this.handoverAt > 0) {
       if (this.ctx.currentTime > this.handoverAt + 0.05) {
-        this.finishHandover()
+        const old = this.a
+        this.a = this.b
+        this.b = null
+        this.handoverAt = 0
+        if (old) {
+          this.pool.give(old)
+        }
       }
       return
     }
-    const t = a.el.currentTime
-    const remaining = pts.end - t
+    const remaining = pts.end - a.el.currentTime
     if (!this.b && remaining <= LEAD && remaining > -0.5) {
       const b = this.pool.take()
       b.gain.connect(this.out)
@@ -194,14 +242,10 @@ export class Stream {
       load(b, this.spec.url, pts.start - remaining)
       this.play(b)
       this.b = b
-      return
-    }
-    if (this.b) {
+    } else if (this.b) {
       this.steer(this.b, a, remaining)
     }
   }
-
-  /** Keep the incoming deck at the same musical position, then cross over at the loop point. */
   private steer(b: Deck, a: Deck, remaining: number): void {
     const pts = this.spec.points
     if (!pts) {
@@ -210,7 +254,6 @@ export class Stream {
     const ready = !b.el.paused && b.el.readyState >= 3
     const err = b.el.currentTime - pts.start - (a.el.currentTime - pts.end)
     if (!ready) {
-      // The outgoing deck runs on into its post-roll (identical to the loop start), so wait.
       if (remaining > -POST_ROLL) {
         return
       }
@@ -222,23 +265,15 @@ export class Stream {
     }
     b.el.playbackRate = 1
     const now = this.ctx.currentTime
-    // Centre the crossfade just after the loop end: from there on both decks play identical audio.
     const start = Math.max(now, now + remaining + 0.02 - XF / 2)
-    a.gain.gain.cancelScheduledValues(now)
-    a.gain.gain.setValueCurveAtTime(curve(false), start, XF)
-    b.gain.gain.cancelScheduledValues(now)
-    b.gain.gain.setValueCurveAtTime(curve(true), start, XF)
+    for (const [d, up] of [
+      [a, 1],
+      [b, 0],
+    ] as const) {
+      d.gain.gain.cancelScheduledValues(now)
+      d.gain.gain.setValueCurveAtTime(CURVES[up] as Float32Array<ArrayBuffer>, start, XF)
+    }
     this.handoverAt = start + XF
     this.dbg?.log('loopSeam', this.spec.url.split('/').pop(), Math.round(err * 1000), ready)
-  }
-
-  private finishHandover(): void {
-    const old = this.a
-    this.a = this.b
-    this.b = null
-    this.handoverAt = 0
-    if (old) {
-      this.pool.give(old)
-    }
   }
 }

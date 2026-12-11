@@ -14,13 +14,11 @@ import {
   WebglGraphicsDevice,
 } from 'playcanvas'
 
-// A matrix uses three adjacent RGBA texels, so neither a row nor a rig may split one.
 const ATLAS_WIDTH = 192
 const MATRIX_FLOATS = 12
 const BONE_BASE = 'owBoneStart'
 const SAMPLER = 'uniform highp sampler2D texture_poseMap;'
 const INDEX = 'ivec4(indicesFloat + 0.5) * 3'
-
 function nativePalette(rig: SkinInstance, device: WebglGraphicsDevice): boolean {
   const { boneTexture, matrixPalette } = rig
   return (
@@ -43,68 +41,50 @@ function nativePalette(rig: SkinInstance, device: WebglGraphicsDevice): boolean 
     Object.isExtensible(rig)
   )
 }
-
-function standardSkin(draw: MeshInstance): boolean {
-  const { material } = draw
-  return (
-    material instanceof StandardMaterial &&
-    !material.shaderChunks.glsl.has('skinVS') &&
-    !draw.morphInstance
-  )
-}
-
-/** A packed rig can leave the camera cull set while still casting a shadow. */
-class StockPoseUploads {
-  private readonly stale = new WeakSet<Texture>()
-  private readonly refreshing = new Set<Texture>()
-
-  skip(texture: Texture): void {
-    this.stale.add(texture)
-  }
-
-  expectNative(rig: SkinInstance | null): void {
-    const texture = rig?.boneTexture
-    if (rig?._dirty && texture && this.stale.has(texture)) {
-      this.refreshing.add(texture)
-    }
-  }
-
-  finishNative(): void {
-    for (const texture of this.refreshing) {
-      this.stale.delete(texture)
-    }
-  }
-
-  clearNative(): void {
-    this.refreshing.clear()
-  }
-
-  restore(rig: SkinInstance, device: WebglGraphicsDevice): void {
-    const texture = rig.boneTexture
-    if (texture && this.stale.has(texture)) {
-      if (!texture._needsUpload) {
-        rig.uploadBones(device)
+const standardSkin = (draw: MeshInstance) =>
+  draw.material instanceof StandardMaterial &&
+  !draw.material.shaderChunks.glsl.has('skinVS') &&
+  !draw.morphInstance
+function stockUploads() {
+  const stale = new WeakSet<Texture>()
+  const refreshing = new Set<Texture>()
+  return {
+    skip: (texture: Texture) => stale.add(texture),
+    expectNative(rig: SkinInstance | null) {
+      const texture = rig?.boneTexture
+      if (rig?._dirty && texture && stale.has(texture)) {
+        refreshing.add(texture)
       }
-      this.stale.delete(texture)
-    }
-  }
-
-  dispose(device: WebglGraphicsDevice): void {
-    this.clearNative()
-    // Queue existing stock rows before taking the hooks away. This never uploads on quit.
-    for (const texture of device.textures) {
-      if (this.stale.delete(texture) && !texture._needsUpload) {
-        texture.markForUpload()
+    },
+    finishNative() {
+      for (const t of refreshing) {
+        stale.delete(t)
       }
-    }
+    },
+    clearNative: () => refreshing.clear(),
+    restore(rig: SkinInstance, device: WebglGraphicsDevice) {
+      const texture = rig.boneTexture
+      if (texture && stale.has(texture)) {
+        if (!texture._needsUpload) {
+          rig.uploadBones(device)
+        }
+        stale.delete(texture)
+      }
+    },
+    dispose(device: WebglGraphicsDevice) {
+      refreshing.clear()
+      for (const texture of device.textures) {
+        if (stale.delete(texture) && !texture._needsUpload) {
+          texture.markForUpload()
+        }
+      }
+    },
   }
 }
-
 interface Atlas {
   texture: Texture
   data: Float32Array
 }
-
 function createAtlas(device: WebglGraphicsDevice, height: number): Atlas {
   const texture = new Texture(device, {
     name: 'Frontier remote rider poses',
@@ -116,7 +96,6 @@ function createAtlas(device: WebglGraphicsDevice, height: number): Atlas {
     magFilter: FILTER_NEAREST,
   })
   try {
-    // Setting levels in the constructor would immediately upload the empty atlas.
     const data = texture.lock({ mode: TEXTURELOCK_READ })
     texture.unlock()
     if (!(data instanceof Float32Array) || data.length !== ATLAS_WIDTH * height * 4) {
@@ -128,7 +107,6 @@ function createAtlas(device: WebglGraphicsDevice, height: number): Atlas {
     throw error
   }
 }
-
 /** Keep the native matrices and draw path. Replace only the texture upload and pose address. */
 export function installRiderPalette(
   app: AppBase,
@@ -156,7 +134,7 @@ export function installRiderPalette(
   const packedSource = nativeSource
     .replace(SAMPLER, `${SAMPLER}\nuniform int ${BONE_BASE};`)
     .replace(INDEX, `${INDEX} + ivec4(${BONE_BASE})`)
-  const renderer = app.renderer
+  const { renderer } = app
   const nativeUpdate = renderer.gpuUpdate
   const nativeSkinning = renderer.setSkinning
   const base = device.scope.resolve(BONE_BASE)
@@ -167,9 +145,9 @@ export function installRiderPalette(
   const participating = new Set<MeshInstance>()
   const stock = new Set<SkinInstance>()
   const suppressed = new Set<SkinInstance>()
-  const stockUploads = new StockPoseUploads()
+  const uploads = stockUploads()
   const skipUpload = function (this: SkinInstance): void {
-    stockUploads.skip(this.boneTexture)
+    uploads.skip(this.boneTexture)
   }
   const restoreUploads = () => {
     for (const rig of suppressed) {
@@ -177,7 +155,6 @@ export function installRiderPalette(
     }
     suppressed.clear()
   }
-
   const clearFrame = () => {
     offsets.clear()
     owners.clear()
@@ -196,7 +173,6 @@ export function installRiderPalette(
         !(owner && standardSkin(draw)) ||
         (preparedOwner ? preparedOwner !== owner : !nativePalette(rig, device))
       ) {
-        // Preserve the native texture for every draw if a rig crosses the boundary.
         offsets.delete(rig)
         owners.delete(rig)
         stock.add(rig)
@@ -233,36 +209,31 @@ export function installRiderPalette(
       return undefined
     }
   }
-
-  function updateNative(draws: MeshInstance[] | Set<MeshInstance>): void {
-    try {
-      for (const rig of offsets.keys()) {
-        rig.uploadBones = skipUpload
-        suppressed.add(rig)
-      }
-      nativeUpdate.call(renderer, draws)
-      stockUploads.finishNative()
-    } finally {
-      stockUploads.clearNative()
-      restoreUploads()
-    }
-  }
-
   function update(draws: MeshInstance[] | Set<MeshInstance>): void {
     clearFrame()
     const floats = !(disabled || device.contextLost) && crowded() ? chooseRigs(draws) : 0
     const frame = offsets.size >= 2 ? sizeAtlas(floats) : undefined
     if (frame) {
       for (const rig of stock) {
-        stockUploads.expectNative(rig)
+        uploads.expectNative(rig)
       }
     } else {
       clearFrame()
       for (const draw of draws) {
-        stockUploads.expectNative(draw.skinInstance)
+        uploads.expectNative(draw.skinInstance)
       }
     }
-    updateNative(draws)
+    try {
+      for (const rig of offsets.keys()) {
+        rig.uploadBones = skipUpload
+        suppressed.add(rig)
+      }
+      nativeUpdate.call(renderer, draws)
+      uploads.finishNative()
+    } finally {
+      uploads.clearNative()
+      restoreUploads()
+    }
     if (frame && !disabled) {
       for (const [rig, offset] of offsets) {
         frame.data.set(rig.matrixPalette, offset)
@@ -270,15 +241,6 @@ export function installRiderPalette(
       frame.texture.upload()
     }
   }
-
-  const matchesPreparedOwner = (draw: MeshInstance, rig: SkinInstance): boolean => {
-    const owner = owners.get(rig)
-    return (
-      participating.has(draw) ||
-      (owner !== undefined && standardSkin(draw) && remoteOwner(draw) === owner)
-    )
-  }
-
   const skin: typeof nativeSkinning = (graphics, draw) => {
     nativeSkinning.call(renderer, graphics, draw)
     const rig = draw.skinInstance
@@ -286,21 +248,23 @@ export function installRiderPalette(
       return
     }
     const offset = offsets.get(rig)
-    // Native shadow casters are submitted separately from the camera's GPU update list.
-    if (atlas && offset !== undefined && matchesPreparedOwner(draw, rig)) {
+    const owner = owners.get(rig)
+    const matched =
+      participating.has(draw) ||
+      (owner !== undefined && standardSkin(draw) && remoteOwner(draw) === owner)
+    if (atlas && offset !== undefined && matched) {
       base.setValue(offset / 4)
       renderer.boneTextureId.setValue(atlas.texture)
     } else {
       base.setValue(0)
-      stockUploads.restore(rig, device)
+      uploads.restore(rig, device)
     }
   }
-
   const dispose = () => {
     disabled = true
     restoreUploads()
     clearFrame()
-    stockUploads.dispose(device)
+    uploads.dispose(device)
     app.off('destroy', dispose)
     device.off('devicelost', dispose)
     if (renderer.gpuUpdate === update) {

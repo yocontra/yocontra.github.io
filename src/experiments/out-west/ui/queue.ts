@@ -6,8 +6,7 @@ import { GHOST_FALLBACK_MS } from '../contract/duel.ts'
 import { type QueueMatch, QueueSearch, type QueueStatus } from '../net/queue.ts'
 import { icon } from './icons.ts'
 import { uiSound } from './sfx.ts'
-import { button, closeButton, el, onSwipeDown, setBar, swallow } from './sheet.ts'
-
+import { addBtn, closeButton, el, onSwipeDown, setBar, swallow, xpBar } from './sheet.ts'
 export interface QueueSheetOpts {
   /** A fresh Turnstile token, or null when the check failed. */
   token: () => Promise<string | null>
@@ -28,46 +27,53 @@ export class QueueSheet {
   private search: QueueSearch
   private readonly o: QueueSheetOpts
   private done = false as boolean
-
   constructor(parent: HTMLElement, o: QueueSheetOpts) {
     this.o = o
-    this.root = el('div', 'ow-sheet on ow-queue', parent)
-    this.root.setAttribute('role', 'dialog')
-    this.root.setAttribute('aria-label', 'Bounty Hunt queue')
+    this.root = el('div', 'ow-sheet on ow-queue', parent, {
+      role: 'dialog',
+      ariaLabel: 'Bounty Hunt queue',
+    })
     swallow(this.root)
     const panel = el('div', 'ow-hub-panel ow-sheet-panel', this.root)
     const head = el('div', 'ow-hub-row ow-sheet-head', panel)
     el('h2', 'ow-hub-h', head).append(icon('bounty'), 'Bounty Hunt')
     closeButton(head, () => this.cancel()).focus({ preventScroll: true })
     onSwipeDown(this.root, () => this.cancel())
-    this.line = el('p', 'ow-queue-line', panel, 'Checking this device…')
-    this.line.setAttribute('aria-live', 'polite')
-    const track = el('div', 'ow-xp ow-queue-track', panel)
-    this.bar = el('div', 'ow-xp-fill', track)
+    this.line = el('p', 'ow-queue-line', panel, {
+      text: 'Checking this device…',
+      attrs: { 'aria-live': 'polite' },
+    })
+    this.bar = xpBar(panel, 'ow-queue-track')
     this.detail = el('p', 'ow-hub-note', panel, '')
     const row = el('div', 'ow-hub-row', panel)
-    this.ghostBtn = button(row, 'Duel a ghost now', () => this.search.ghost(), true)
-    this.ghostBtn.hidden = true
-    this.ghostBtn.title = 'Duel a ghost opponent immediately'
-    this.rankedBtn = button(
+    this.ghostBtn = addBtn(
+      row,
+      'Duel a ghost now',
+      { primary: true, title: 'Duel a ghost opponent immediately' },
+      () => this.search.ghost(),
+    )
+    this.rankedBtn = addBtn(
       row,
       'Play ranked',
+      { primary: true, title: 'Play a ranked Gauntlet run to earn your licence' },
       () => {
         this.cancel()
         o.rideRanked()
       },
-      true,
     )
-    this.rankedBtn.hidden = true
-    this.rankedBtn.title = 'Play a ranked Gauntlet run to earn your licence'
     // a dropped line or a failed bot check: search again in place, never back to the saloon first
-    this.retryBtn = button(row, 'Try again', () => this.retry(), true)
-    this.retryBtn.hidden = true
-    this.retryBtn.title = 'Try joining the queue again'
+    this.retryBtn = addBtn(
+      row,
+      'Try again',
+      { primary: true, title: 'Try joining the queue again' },
+      () => this.retry(),
+    )
+    for (const b of [this.ghostBtn, this.rankedBtn, this.retryBtn]) {
+      b.hidden = true
+    }
     this.search = this.newSearch()
     this.begin().catch(() => undefined)
   }
-
   private newSearch(): QueueSearch {
     return new QueueSearch({
       queued: (m) => {
@@ -80,7 +86,6 @@ export class QueueSheet {
       failed: (msg, reason) => this.failed(msg, reason),
     })
   }
-
   private retry(): void {
     this.search.leave()
     this.done = false
@@ -91,7 +96,6 @@ export class QueueSheet {
     this.search = this.newSearch()
     this.begin().catch(() => undefined)
   }
-
   private async begin(): Promise<void> {
     const token = await this.o.token()
     if (this.done) {
@@ -104,7 +108,6 @@ export class QueueSheet {
     this.line.textContent = 'Joining the queue…'
     await this.search.start(token)
   }
-
   private status(s: QueueStatus): void {
     const secs = Math.floor(s.waitedMs / 1000)
     this.line.textContent = s.ghostsOnly
@@ -117,7 +120,6 @@ export class QueueSheet {
     setBar(this.bar, s.waitedMs / GHOST_FALLBACK_MS)
     this.ghostBtn.hidden = !s.ghostButton
   }
-
   private matched(m: QueueMatch): void {
     this.done = true
     this.ghostBtn.hidden = true
@@ -134,7 +136,6 @@ export class QueueSheet {
       this.o.matched(m)
     }, 900)
   }
-
   private failed(msg: string, reason?: string): void {
     this.done = true
     this.line.textContent = msg
@@ -153,7 +154,6 @@ export class QueueSheet {
       this.retryBtn.focus()
     }
   }
-
   cancel(): void {
     this.done = true
     this.search.leave()

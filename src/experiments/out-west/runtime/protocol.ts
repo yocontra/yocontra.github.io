@@ -30,7 +30,6 @@ export interface PlayerState {
   motion?: MoveState
   /** Button state at this pose, restored together with authority before input replay. */
   lastButtons?: number
-
   id: string
   x: number
   y: number

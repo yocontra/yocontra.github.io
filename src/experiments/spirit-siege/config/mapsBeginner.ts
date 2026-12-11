@@ -1,249 +1,42 @@
-import type { HouseMapDef } from '../types.ts'
-import { makeStoryWaves } from './storyWaves.ts'
+import { buildMapsFromText } from './mapBuilders.ts'
 
-export const BEGINNER_MAPS: HouseMapDef[] = [
-  {
-    level: 1,
-    name: 'Lantern Bridge',
-    subtitle: 'A grand figure-8 estate with a stone arch overpass crossing the main road.',
-    tacticalNote: 'Build around the stone bridge to strike ghosts going both over and under!',
-    biome: 'moonlit',
-    tier: 'beginner',
-    seed: 101,
-    housePos: [14, 0, -6],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'hill',
-    paths: [
-      [
-        [-16, 4],
-        [-12, 4],
-        [-12, -6],
-        [0, -6],
-        [0, 6],
-        [-8, 6],
-        [-8, 0],
-        [8, 0],
-        [8, -6],
-        [12, -6],
-      ],
-    ],
-    overpasses: [
-      {
-        x: 0,
-        z: 0,
-        axis: 'ns',
-        height: 2.15,
-        upperPathIndex: 0,
-        upperSegmentIndex: 3,
-      },
-    ],
-    landmarks: [
-      { col: 3, row: 3, kind: 'fountain' },
-      { col: 6, row: 3, kind: 'crypt' },
-      { col: -7, row: -4, kind: 'tree' },
-      { col: 7, row: 1, kind: 'tree' },
-      { col: -7, row: 4, kind: 'grave' },
-      { col: 2, row: -4, kind: 'lamp' },
-      { col: -3, row: -2, kind: 'lamp' },
-      { col: -4, row: -5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('beginner', 1),
-  },
-  {
-    level: 2,
-    name: 'Pumpkin Switchback',
-    subtitle: 'Four long harvest hairpins winding past glowing autumn orchards.',
-    tacticalNote: 'Build inside the hairpin pockets so towers cover 3 parallel lanes.',
-    biome: 'autumn',
-    tier: 'beginner',
-    seed: 102,
-    housePos: [14, 0, -8],
-    houseRotY: 0,
-    houseStyle: 'hill',
-    paths: [
-      [
-        [-16, 8],
-        [-12, 8],
-        [-12, -8],
-        [-4, -8],
-        [-4, 8],
-        [4, 8],
-        [4, -8],
-        [10, -8],
-        [10, 6],
-        [14, 6],
-        [14, -6],
-      ],
-    ],
-    landmarks: [
-      { col: 0, row: 0, kind: 'fountain' },
-      { col: -4, row: 0, kind: 'crypt' },
-      { col: -4, row: -2, kind: 'tree' },
-      { col: -4, row: 2, kind: 'tree' },
-      { col: -8, row: 1, kind: 'grave' },
-      { col: 0, row: -3, kind: 'lamp' },
-      { col: 0, row: 3, kind: 'lamp' },
-      { col: 3, row: 5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('beginner', 1),
-  },
-  {
-    level: 3,
-    name: 'Frozen Spiral',
-    subtitle: 'An inward snowy snail spiral circling your central frost-covered home.',
-    tacticalNote: 'Place towers on the inner ring to fire outward across every turn.',
-    biome: 'winter',
-    tier: 'beginner',
-    seed: 103,
-    housePos: [0, 0, 0],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'courtyard',
-    paths: [
-      [
-        [-16, -8],
-        [14, -8],
-        [14, 8],
-        [-12, 8],
-        [-12, -4],
-        [8, -4],
-        [8, 4],
-        [-6, 4],
-        [-6, 0],
-        [-2, 0],
-      ],
-    ],
-    landmarks: [
-      { col: -8, row: 2, kind: 'crypt' },
-      { col: -7, row: 4, kind: 'grave' },
-      { col: 8, row: -5, kind: 'grave' },
-      { col: 8, row: 5, kind: 'grave' },
-      { col: -8, row: -1, kind: 'lamp' },
-      { col: 5, row: 0, kind: 'grave' },
-      { col: 0, row: -3, kind: 'lamp' },
-      { col: 0, row: 3, kind: 'lamp' },
-    ],
-    waves: makeStoryWaves('beginner', 1),
-  },
-  {
-    level: 4,
-    name: 'Willow Pond Loop',
-    subtitle:
-      'A winding marshland lane circles a glowing lily pond and crosses a timber creek bridge.',
-    tacticalNote: 'Line the pond banks with Belfries & Lanterns to cover both sides of the loop!',
-    biome: 'marsh',
-    tier: 'beginner',
-    seed: 104,
-    housePos: [14, 0, -6],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'hill',
-    waterRects: [
-      { c1: -2, r1: -1, c2: 1, r2: 1 },
-      { c1: 0, r1: 2, c2: 0, r2: 5 },
-    ],
-    paths: [
-      [
-        [-16, 8],
-        [-12, 8],
-        [-12, -8],
-        [-6, -8],
-        [-6, 6],
-        [8, 6],
-        [8, -6],
-        [12, -6],
-      ],
-    ],
-    landmarks: [
-      { col: -5, row: -1, kind: 'crypt' },
-      { col: 2, row: -4, kind: 'fountain' },
-      { col: -7, row: -4, kind: 'tree' },
-      { col: 6, row: 4, kind: 'tree' },
-      { col: -5, row: 3, kind: 'lamp' },
-      { col: 2, row: 1, kind: 'lamp' },
-      { col: 6, row: 1, kind: 'grave' },
-      { col: -2, row: -4, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('beginner', 1),
-  },
-  {
-    level: 5,
-    name: 'Crimson Promenade',
-    subtitle:
-      'Three sweeping grand avenues under a blood moon with wide straightaways and sharp turns.',
-    tacticalNote:
-      'Aim Soul Culverins straight down the three long avenues to pierce entire columns!',
-    biome: 'crimson',
-    tier: 'beginner',
-    seed: 105,
-    housePos: [14, 0, 6],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'twin',
-    paths: [
-      [
-        [-16, -8],
-        [12, -8],
-        [12, -2],
-        [-12, -2],
-        [-12, 6],
-        [12, 6],
-      ],
-    ],
-    landmarks: [
-      { col: 0, row: -3, kind: 'fountain' },
-      { col: 0, row: 1, kind: 'crypt' },
-      { col: -7, row: 1, kind: 'tree' },
-      { col: 7, row: -3, kind: 'tree' },
-      { col: -4, row: -3, kind: 'lamp' },
-      { col: 4, row: 1, kind: 'lamp' },
-      { col: -4, row: 5, kind: 'grave' },
-      { col: 4, row: 5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('beginner', 1),
-  },
-  {
-    level: 6,
-    name: 'Crypt Cloister',
-    subtitle:
-      'An ancient ashen cloister where an east-west stone viaduct arches over the courtyard lane.',
-    tacticalNote:
-      'Tuck Spirit Lanterns & Alchemists beside the central viaduct to strike both decks!',
-    biome: 'crypt',
-    tier: 'beginner',
-    seed: 106,
-    housePos: [14, 0, -8],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'courtyard',
-    paths: [
-      [
-        [-16, -6],
-        [0, -6],
-        [0, 8],
-        [-10, 8],
-        [-10, 0],
-        [10, 0],
-        [10, -8],
-        [12, -8],
-      ],
-    ],
-    overpasses: [
-      {
-        x: 0,
-        z: 0,
-        axis: 'ew',
-        height: 2.15,
-        upperPathIndex: 0,
-        upperSegmentIndex: 4,
-      },
-    ],
-    landmarks: [
-      { col: -3, row: 2, kind: 'fountain' },
-      { col: 3, row: 3, kind: 'crypt' },
-      { col: 7, row: 3, kind: 'tree' },
-      { col: -7, row: 3, kind: 'tree' },
-      { col: 3, row: -2, kind: 'lamp' },
-      { col: -3, row: -2, kind: 'lamp' },
-      { col: 7, row: 1, kind: 'grave' },
-      { col: -7, row: -5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('beginner', 1),
-  },
-]
+export const BEGINNER_MAPS = buildMapsFromText(
+  'beginner',
+  `
+1|Lantern Bridge|moonlit|101|14,0,-6|-h|hill|1|-|0,0:ns:0,3
+-16,4 -12,4 -12,-6 0,-6 0,6 -8,6 -8,0 8,0 8,-6 12,-6
+3,3:fountain 6,3:crypt -7,-4:tree 7,1:tree -7,4:grave 2,-4:lamp -3,-2:lamp -4,-5:grave
+A grand figure-8 estate with a stone arch overpass crossing the main road.
+Build around the stone bridge to strike ghosts going both over and under!
+===
+2|Pumpkin Switchback|autumn|102|14,0,-8|0|hill|1
+-16,8 -12,8 -12,-8 -4,-8 -4,8 4,8 4,-8 10,-8 10,6 14,6 14,-6
+0,0:fountain -4,0:crypt -4,-2:tree -4,2:tree -8,1:grave 0,-3:lamp 0,3:lamp 3,5:grave
+Four long harvest hairpins winding past glowing autumn orchards.
+Build inside the hairpin pockets so towers cover 3 parallel lanes.
+===
+3|Frozen Spiral|winter|103|0,0,0|-h|courtyard|1
+-16,-8 14,-8 14,8 -12,8 -12,-4 8,-4 8,4 -6,4 -6,0 -2,0
+-8,2:crypt -7,4:grave 8,-5:grave 8,5:grave -8,-1:lamp 5,0:grave 0,-3:lamp 0,3:lamp
+An inward snowy snail spiral circling your central frost-covered home.
+Place towers on the inner ring to fire outward across every turn.
+===
+4|Willow Pond Loop|marsh|104|14,0,-6|-h|hill|1|-2,-1,1,1 0,2,0,5
+-16,8 -12,8 -12,-8 -6,-8 -6,6 8,6 8,-6 12,-6
+-5,-1:crypt 2,-4:fountain -7,-4:tree 6,4:tree -5,3:lamp 2,1:lamp 6,1:grave -2,-4:grave
+A winding marshland lane circles a glowing lily pond and crosses a timber creek bridge.
+Line the pond banks with Belfries & Lanterns to cover both sides of the loop!
+===
+5|Crimson Promenade|crimson|105|14,0,6|-h|twin|1
+-16,-8 12,-8 12,-2 -12,-2 -12,6 12,6
+0,-3:fountain 0,1:crypt -7,1:tree 7,-3:tree -4,-3:lamp 4,1:lamp -4,5:grave 4,5:grave
+Three sweeping grand avenues under a blood moon with wide straightaways and sharp turns.
+Aim Soul Culverins straight down the three long avenues to pierce entire columns!
+===
+6|Crypt Cloister|crypt|106|14,0,-8|-h|courtyard|1|-|0,0:ew:0,4
+-16,-6 0,-6 0,8 -10,8 -10,0 10,0 10,-8 12,-8
+-3,2:fountain 3,3:crypt 7,3:tree -7,3:tree 3,-2:lamp -3,-2:lamp 7,1:grave -7,-5:grave
+An ancient ashen cloister where an east-west stone viaduct arches over the courtyard lane.
+Tuck Spirit Lanterns & Alchemists beside the central viaduct to strike both decks!
+`,
+)

@@ -19,9 +19,7 @@
  */
 import type { CatalogItem, ItemId, Loadout } from '../data/catalog.ts'
 import type { DyeId } from '../data/dye.ts'
-
 export const CONTRACT_VERSION = 1
-
 /** Every reason money or XP moves. Mirrors the CHECK on `ledger.kind` in migration 0004. */
 export const LEDGER_KINDS = [
   'start_grant',
@@ -56,7 +54,6 @@ export const LEDGER_KINDS = [
   /** A guest's device purse migrated into the account (once, capped). Never Most Wanted earnings. */
   'guest_migration',
 ] as const
-
 /**
  * Kinds whose XP is single-player XP (`profiles.solo_xp`), which lowers the Outfitter's level gates
  * (`storeLevel` in data/progression.ts). Level rewards follow the XP that caused them, so aren't here.
@@ -69,7 +66,6 @@ export const SOLO_KINDS = [
   'guest_migration',
 ] as const satisfies readonly LedgerKind[]
 export type LedgerKind = (typeof LEDGER_KINDS)[number]
-
 /**
  * The ledger kinds that count as *earnings* on the monthly Most Wanted board. Only credits
  * (positive amounts) of these kinds count; purchases, penalties, sinks, the start grant and admin
@@ -88,7 +84,6 @@ export const EARNING_KINDS = [
   'challenge',
   'daily_outlaw',
 ] as const satisfies readonly LedgerKind[]
-
 /** The wallet and progression for one account. */
 export interface Profile {
   accountId: string
@@ -99,7 +94,6 @@ export interface Profile {
   prestige: number
   loadout: Loadout
 }
-
 export interface MeResponse extends Profile {
   title: string
   /** Live bounty at streak 0. */
@@ -120,7 +114,6 @@ export interface MeResponse extends Profile {
   /** Passive earnings since your last visit, for the hub notice. See {@link AwayReport}. */
   away: AwayReport
 }
-
 /**
  * "While you were away" (§6): money that came in without you playing since you last dismissed the
  * hub notice. Show the notice when `total > 0`, e.g. "Your ghost gunned down 3 greenhorns while you
@@ -139,12 +132,10 @@ export interface AwayReport {
   /** Sum of all passive dollars in this report. */
   total: number
 }
-
 /** `POST /me/away/ack` (Bearer) → 204. `asOf` is clamped to now and never moves backwards. */
 export interface AwayAckRequest {
   asOf: number
 }
-
 export interface LedgerRow {
   id: number
   kind: LedgerKind
@@ -156,19 +147,15 @@ export interface LedgerRow {
   /** Unix ms. */
   createdAt: number
 }
-
 export interface LedgerResponse {
   entries: LedgerRow[]
 }
-
 export interface LoadoutRequest {
   loadout: Loadout
 }
-
 export interface LoadoutResponse {
   loadout: Loadout
 }
-
 export interface StoreResponse {
   catalogVersion: number
   items: readonly CatalogItem[]
@@ -177,25 +164,20 @@ export interface StoreResponse {
   purse: number | null
   level: number | null
 }
-
 export interface BuyRequest {
   itemId: ItemId
 }
-
 export interface BuyResponse {
   ok: true
   itemId: ItemId
   purse: number
   owned: ItemId[]
 }
-
 export interface ApiError {
   ok: false
   error: string
 }
-
 // --- dye jobs --------------------------------------------------------------------------------------
-
 /** `POST /store/dye` (Bearer). `dye: 'natural'` washes a dye out for free. */
 export interface DyeRequest {
   itemId: ItemId
@@ -203,7 +185,6 @@ export interface DyeRequest {
   /** Optional client nonce (8–64 chars) so a retried request can't charge twice. */
   requestId?: string
 }
-
 /**
  * 200 on success. Errors: 400 unknown item or dye / not dyeable, 403 not owned, 409 already that
  * colour, 402 can't afford.
@@ -217,9 +198,7 @@ export interface DyeResponse {
   purse: number
   dyes: Partial<Record<ItemId, DyeId>>
 }
-
 // --- the monthly Most Wanted board -------------------------------------------------------------
-
 export interface MostWantedRow {
   rank: number
   name: string
@@ -228,7 +207,6 @@ export interface MostWantedRow {
   level: number
   prestige: number
 }
-
 /**
  * `GET /board/most-wanted?month=YYYY-MM&limit=10`. `month` defaults to the current UTC month and
  * `limit` to 10 (1–50). Accounts in the Badlands or banned are left out and don't take a rank.

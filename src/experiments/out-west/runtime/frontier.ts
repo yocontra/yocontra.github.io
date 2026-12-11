@@ -6,7 +6,6 @@ import { newMotion } from './abilities.ts'
 import type { CollisionData, PlayerInput } from './protocol.ts'
 import { bindWindowContacts } from './window-contact.ts'
 import { createSimulation, type Simulation } from './world.ts'
-
 /** Frontier product rules over native PlayCanvas movement. No renderer dependency. */
 export function createFrontierSimulation(
   options: WorldOptions & { ammo: unknown; collision: CollisionData },
@@ -75,7 +74,6 @@ export function createFrontierSimulation(
     },
   }
 }
-
 function syncBody(physics: Simulation, player: Player, generationChanged: boolean) {
   const id = String(player.id)
   const body =
@@ -121,14 +119,13 @@ function toInput(player: Player, frame: InputFrame | null | undefined): PlayerIn
   }
 }
 function applyPose(player: Player, pose: import('./protocol.ts').PlayerState) {
-  if (pose.motion) {
-    Object.assign(player, pose.motion)
-  }
-  player.x = pose.x
-  player.y = pose.y - 0.9
-  player.z = pose.z
-  player.vy = pose.vy
-  player.grounded = pose.grounded
-  player.crouched = pose.crouched ?? player.crouched
-  player.moving = Math.hypot(pose.vx, pose.vz) > 0.1
+  Object.assign(player, pose.motion ?? {}, {
+    x: pose.x,
+    y: pose.y - 0.9,
+    z: pose.z,
+    vy: pose.vy,
+    grounded: pose.grounded,
+    crouched: pose.crouched ?? player.crouched,
+    moving: Math.hypot(pose.vx, pose.vz) > 0.1,
+  })
 }

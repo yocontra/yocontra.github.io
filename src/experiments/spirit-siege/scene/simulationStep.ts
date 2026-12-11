@@ -3,8 +3,12 @@ import { haptics } from '../platform/haptics.ts'
 import { computeSlowFactor } from '../simulation/combat.ts'
 import { advanceGhostAlongPath } from '../simulation/waves.ts'
 import type { GhostInstance, GhostType } from '../types.ts'
-import { applyGhostDamage, type GhostDamageContext } from './combatDamage.ts'
-import { emitShockRing, pushCombatCallout } from './combatEffects.ts'
+import {
+  applyGhostDamage,
+  emitShockRing,
+  type GhostDamageContext,
+  pushCombatCallout,
+} from './combatDamage.ts'
 import { syncActiveBeams, syncActiveParticles, syncActiveRings } from './poolSync.ts'
 import { stepAcidPools, stepProjectiles } from './projectileStep.ts'
 import { stepTowersAndFire } from './towerFiring.ts'
@@ -19,59 +23,62 @@ import {
   type WaveControlEnv,
 } from './waveControl.ts'
 
+const decay = (v: number, dt: number): number => (v > 0 ? Math.max(0, v - dt) : 0)
+const ghostStatusKey = (g: GhostInstance): string =>
+  `${Number(g.chillTimer > 0)}${Number(g.freezeTimer > 0)}${Number(g.burnTimer > 0)}${Number(g.acidTimer > 0)}${Number(g.weakTimer > 0)}${Number(g.isHidden)}${Number(g.armorIntact)}:${Math.ceil((g.hp / g.maxHp) * 10)}`
+
 function stepGoldenWisp(env: WaveControlEnv, rawDt: number, elapsed: number): void {
-  const sim = env.runtime.simRef.current
+  const [sim, gw] = [env.runtime.simRef.current, env.runtime.simRef.current.goldenWisp]
   if (
     sim.waveActive &&
     sim.wave >= 4 &&
     sim.wave % 4 === 0 &&
-    sim.goldenWisp.lastSpawnWave !== sim.wave &&
-    !sim.goldenWisp.active &&
+    gw.lastSpawnWave !== sim.wave &&
+    !gw.active &&
     sim.spawnQueue.length <= 4
   ) {
-    sim.goldenWisp.lastSpawnWave = sim.wave
-    sim.goldenWisp.active = true
     const fromLeft = sim.wave % 8 === 4
-    sim.goldenWisp.x = fromLeft ? -15 : 15
-    sim.goldenWisp.z = (Math.random() - 0.5) * 10
-    sim.goldenWisp.vx = fromLeft ? 3.1 : -3.1
-    sim.goldenWisp.phase = Math.random() * Math.PI * 2
-    sim.goldenWisp.life = 11.5
-    env.setters.setGoldenWispVisible(true)
-    pushCombatCallout(sim, env.setters.setComboCallouts, {
-      text: 'GOLDEN WISP! TAP IT!',
-      color: '#fde047',
-      x: sim.goldenWisp.x * 0.5,
-      y: 2.8,
-      z: sim.goldenWisp.z,
+    Object.assign(gw, {
+      lastSpawnWave: sim.wave,
+      active: true,
+      x: fromLeft ? -15 : 15,
+      z: (Math.random() - 0.5) * 10,
+      vx: fromLeft ? 3.1 : -3.1,
+      phase: Math.random() * Math.PI * 2,
+      life: 11.5,
     })
+    env.setters.setGoldenWispVisible(true)
+    pushCombatCallout(sim, env.setters.setComboCallouts, [
+      'GOLDEN WISP! TAP IT!',
+      '#fde047',
+      gw.x * 0.5,
+      2.8,
+      gw.z,
+    ])
   }
-  if (!sim.goldenWisp.active) {
+  if (!gw.active) {
     return
   }
-  sim.goldenWisp.life -= rawDt
-  sim.goldenWisp.x += sim.goldenWisp.vx * rawDt
-  sim.goldenWisp.z += Math.sin(elapsed * 2.2 + sim.goldenWisp.phase) * 2.4 * rawDt
-  const wispGrp = env.runtime.poolRefs.goldenWispGroupRef.current
-  if (wispGrp) {
-    wispGrp.position.set(sim.goldenWisp.x, 0, sim.goldenWisp.z)
-  }
-  if (sim.goldenWisp.life <= 0 || Math.abs(sim.goldenWisp.x) > 17) {
-    sim.goldenWisp.active = false
+  gw.life -= rawDt
+  gw.x += gw.vx * rawDt
+  gw.z += Math.sin(elapsed * 2.2 + gw.phase) * 2.4 * rawDt
+  env.runtime.poolRefs.goldenWispGroupRef.current?.position.set(gw.x, 0, gw.z)
+  if (gw.life <= 0 || Math.abs(gw.x) > 17) {
+    gw.active = false
     env.setters.setGoldenWispVisible(false)
   }
 }
 
 function getBossBoostNearGhost(ghost: GhostInstance, ghosts: readonly GhostInstance[]): number {
   if (ghost.type === 'boss') {
-    return 1.0
+    return 1
   }
   for (const other of ghosts) {
     if (other.type === 'boss' && Math.hypot(other.x - ghost.x, other.z - ghost.z) < 4.8) {
       return 1.2
     }
   }
-  return 1.0
+  return 1
 }
 
 function stepSingleGhostBossRally(ghost: GhostInstance, env: WaveControlEnv, dt: number): boolean {
@@ -86,38 +93,31 @@ function stepSingleGhostBossRally(ghost: GhostInstance, env: WaveControlEnv, dt:
   ghost.bossRallyTimer = 0
   gameAudio.playBossRoar()
   haptics.bossSpawn()
-  emitShockRing(sim, { x: ghost.x, z: ghost.z, maxRadius: 3.8, color: '#f43f5e' })
-  pushCombatCallout(sim, env.setters.setComboCallouts, {
-    text: 'BOSS SUMMON!',
-    color: '#fb7185',
-    x: ghost.x,
-    y: 2.9,
-    z: ghost.z,
-  })
-  const escortType: GhostType = sim.wave >= 15 ? 'sneaky' : 'fast'
-  const armored = sim.wave >= 18
-  spawnGhostInSim(env, {
-    type: escortType,
-    pathIndex: ghost.pathIndex,
-    overridePos: {
-      x: ghost.x - 0.45,
-      z: ghost.z + 0.32,
-      waypointIndex: ghost.waypointIndex,
-      progress: ghost.progress,
-    },
-    mods: { isChildSpawn: true, armored },
-  })
-  spawnGhostInSim(env, {
-    type: escortType,
-    pathIndex: ghost.pathIndex,
-    overridePos: {
-      x: ghost.x + 0.45,
-      z: ghost.z - 0.32,
-      waypointIndex: ghost.waypointIndex,
-      progress: ghost.progress,
-    },
-    mods: { isChildSpawn: true, armored },
-  })
+  emitShockRing(sim, [ghost.x, ghost.z, 3.8, '#f43f5e'])
+  pushCombatCallout(sim, env.setters.setComboCallouts, [
+    'BOSS SUMMON!',
+    '#fb7185',
+    ghost.x,
+    2.9,
+    ghost.z,
+  ])
+  const [escortType, armored]: [GhostType, boolean] = [
+    sim.wave >= 15 ? 'sneaky' : 'fast',
+    sim.wave >= 18,
+  ]
+  for (const s of [-1, 1]) {
+    spawnGhostInSim(env, {
+      type: escortType,
+      pathIndex: ghost.pathIndex,
+      overridePos: {
+        x: ghost.x + s * 0.45,
+        z: ghost.z - s * 0.32,
+        waypointIndex: ghost.waypointIndex,
+        progress: ghost.progress,
+      },
+      mods: { isChildSpawn: true, armored },
+    })
+  }
   return true
 }
 
@@ -128,12 +128,14 @@ function updateGhostVisualGroup(g: GhostInstance, env: WaveControlEnv, elapsed: 
   }
   const isGiant = g.type === 'boss' || g.type === 'ship' || g.type === 'dreadnought'
   const laneStagger = isGiant ? 0 : ((g.id % 5) - 2) * 0.16
-  const offX = Math.cos(g.yaw) * laneStagger
-  const offZ = -Math.sin(g.yaw) * laneStagger
   const bob = Math.sin(elapsed * 4.2 + g.id) * 0.11
-  grp.position.set(g.x + offX, g.y + 0.03 + Math.max(0, bob), g.z + offZ)
+  grp.position.set(
+    g.x + Math.cos(g.yaw) * laneStagger,
+    g.y + 0.03 + Math.max(0, bob),
+    g.z - Math.sin(g.yaw) * laneStagger,
+  )
   grp.rotation.y = g.yaw
-  grp.scale.setScalar(g.hitFlash > 0 ? 1.07 : 1.0)
+  grp.scale.setScalar(g.hitFlash > 0 ? 1.07 : 1)
 }
 
 function tickGhostTimersAndDoTs(
@@ -142,22 +144,11 @@ function tickGhostTimersAndDoTs(
   dmgCtx: GhostDamageContext,
   dt: number,
 ): { died: boolean; rallied: boolean } {
-  if (g.chillTimer > 0) {
-    g.chillTimer = Math.max(0, g.chillTimer - dt)
-  }
-  if (g.freezeTimer > 0) {
-    g.freezeTimer = Math.max(0, g.freezeTimer - dt)
-  }
-  if (g.weakTimer > 0) {
-    g.weakTimer = Math.max(0, g.weakTimer - dt)
-  }
-  if (g.hitFlash > 0) {
-    g.hitFlash = Math.max(0, g.hitFlash - dt)
-  }
-  if (g.regenDelayTimer > 0) {
-    g.regenDelayTimer = Math.max(0, g.regenDelayTimer - dt)
-  }
-
+  g.chillTimer = decay(g.chillTimer, dt)
+  g.freezeTimer = decay(g.freezeTimer, dt)
+  g.weakTimer = decay(g.weakTimer, dt)
+  g.hitFlash = decay(g.hitFlash, dt)
+  g.regenDelayTimer = decay(g.regenDelayTimer, dt)
   if (
     g.type === 'regen' &&
     g.freezeTimer <= 0 &&
@@ -165,46 +156,37 @@ function tickGhostTimersAndDoTs(
     g.hp < g.maxHp &&
     g.regenDelayTimer <= 0
   ) {
-    const burnPenalty = g.burnTimer > 0 ? 0.45 : 1.0
-    g.hp = Math.min(g.maxHp, g.hp + g.maxHp * 0.085 * burnPenalty * dt)
+    g.hp = Math.min(g.maxHp, g.hp + g.maxHp * 0.085 * (g.burnTimer > 0 ? 0.45 : 1) * dt)
   }
-
   if (g.type === 'sneaky') {
     g.sneakPhase += dt * 1.25
     g.isHidden = g.chillTimer <= 0 && g.freezeTimer <= 0 && Math.sin(g.sneakPhase) > 0.25
   } else {
     g.isHidden = g.isCloaked
   }
-
   const rallied = stepSingleGhostBossRally(g, env, dt)
-
+  const tickDot = (timer: number, dps: number, opts: Parameters<typeof applyGhostDamage>[3]) =>
+    timer > 0 && applyGhostDamage(g, dps * dt, dmgCtx, opts)
+  let died = false
   if (g.burnTimer > 0) {
     g.burnTimer = Math.max(0, g.burnTimer - dt)
-    const died = applyGhostDamage(g, g.burnDps * dt, dmgCtx, {
+    died = tickDot(1, g.burnDps, {
       fromFire: true,
       fromCoinFlame: g.burnFromCoinFlame,
       coinFlameLevel: g.burnCoinFlameLevel,
       sourceTowerId: g.burnSourceTowerId,
       sourceColor: '#fb923c',
     })
-    if (died) {
-      return { died: true, rallied }
-    }
   }
-
-  if (g.acidTimer > 0) {
+  if (!died && g.acidTimer > 0) {
     g.acidTimer = Math.max(0, g.acidTimer - dt)
-    const died = applyGhostDamage(g, g.acidDps * dt, dmgCtx, {
+    died = tickDot(1, g.acidDps, {
       fromAlch: true,
       sourceTowerId: g.acidSourceTowerId,
       sourceColor: '#34d399',
     })
-    if (died) {
-      return { died: true, rallied }
-    }
   }
-
-  return { died: false, rallied }
+  return { died, rallied }
 }
 
 function stepGhostsMovementAndEffects(
@@ -212,40 +194,25 @@ function stepGhostsMovementAndEffects(
   dmgCtx: GhostDamageContext,
   dt: number,
   elapsed: number,
-): { structuralDirty: boolean; statusDirty: boolean; stageLost: boolean } {
+) {
   const sim = env.runtime.simRef.current
-  let structuralDirty = false
-  let statusDirty = false
-
+  let [structuralDirty, statusDirty] = [false, false]
   for (let i = sim.ghosts.length - 1; i >= 0; i--) {
     const g = sim.ghosts[i]
     if (!g) {
       continue
     }
-    const prevChilled = g.chillTimer > 0
-    const prevFrozen = g.freezeTimer > 0
-    const prevBurn = g.burnTimer > 0
-    const prevAcid = g.acidTimer > 0
-    const prevWeak = g.weakTimer > 0
-    const prevHidden = g.isHidden
-    const prevArmor = g.armorIntact
-    const prevBucket = Math.ceil((g.hp / g.maxHp) * 10)
-
+    const prevKey = ghostStatusKey(g)
     const tickRes = tickGhostTimersAndDoTs(g, env, dmgCtx, dt)
-    if (tickRes.rallied) {
-      structuralDirty = true
-    }
+    structuralDirty ||= tickRes.rallied
     if (tickRes.died) {
       sim.ghosts.splice(i, 1)
       structuralDirty = true
       continue
     }
-
-    const slowFactor = computeSlowFactor(g)
-    const bossBoost = getBossBoostNearGhost(g, sim.ghosts)
-    const stealthBurst = g.type === 'sneaky' && g.isHidden ? 1.18 : 1.0
-    const moveDist = g.speed * slowFactor * bossBoost * stealthBurst * dt
-
+    const stealthBurst = g.type === 'sneaky' && g.isHidden ? 1.18 : 1
+    const moveDist =
+      g.speed * computeSlowFactor(g) * getBossBoostNearGhost(g, sim.ghosts) * stealthBurst * dt
     if (advanceGhostAlongPath(g, env.mapDef, moveDist, dt)) {
       const lost = handleHouseBreachInSim(env, g.damageToHouse)
       sim.ghosts.splice(i, 1)
@@ -255,35 +222,18 @@ function stepGhostsMovementAndEffects(
       }
       continue
     }
-
     updateGhostVisualGroup(g, env, elapsed)
-
-    const nowBucket = Math.ceil((g.hp / g.maxHp) * 10)
-    if (
-      prevChilled !== g.chillTimer > 0 ||
-      prevFrozen !== g.freezeTimer > 0 ||
-      prevBurn !== g.burnTimer > 0 ||
-      prevAcid !== g.acidTimer > 0 ||
-      prevWeak !== g.weakTimer > 0 ||
-      prevHidden !== g.isHidden ||
-      prevArmor !== g.armorIntact ||
-      prevBucket !== nowBucket
-    ) {
+    if (prevKey !== ghostStatusKey(g)) {
       statusDirty = true
     }
   }
-
   return { structuralDirty, statusDirty, stageLost: false }
 }
 
 function tickCooldownsAndSpawnQueue(env: WaveControlEnv, dt: number, rawDt: number): void {
   const sim = env.runtime.simRef.current
-  if (sim.shockCooldown > 0) {
-    sim.shockCooldown = Math.max(0, sim.shockCooldown - rawDt)
-  }
-  if (sim.boostCooldown > 0) {
-    sim.boostCooldown = Math.max(0, sim.boostCooldown - rawDt)
-  }
+  sim.shockCooldown = decay(sim.shockCooldown, rawDt)
+  sim.boostCooldown = decay(sim.boostCooldown, rawDt)
   if (sim.boostActiveTimer > 0) {
     sim.boostActiveTimer = Math.max(0, sim.boostActiveTimer - dt)
     if (sim.boostActiveTimer <= 0) {
@@ -296,7 +246,6 @@ function tickCooldownsAndSpawnQueue(env: WaveControlEnv, dt: number, rawDt: numb
       sim.comboStreak = 0
     }
   }
-
   if (
     !sim.waveActive &&
     sim.wave > 0 &&
@@ -308,7 +257,6 @@ function tickCooldownsAndSpawnQueue(env: WaveControlEnv, dt: number, rawDt: numb
       startNextWaveInSim(env)
     }
   }
-
   if (sim.spawnQueue.length > 0) {
     sim.spawnTimer -= dt
     if (sim.spawnTimer <= 0) {
@@ -348,11 +296,9 @@ function syncCalloutsAndPeriodicHud(
       env.setters.setComboCallouts([...sim.callouts])
     }
   }
-
   if (sim.waveActive && sim.spawnQueue.length === 0 && sim.ghosts.length === 0) {
     handleWaveClearedInSim(env)
   }
-
   if (statusDirty) {
     sim.metaPending = true
   }
@@ -362,7 +308,6 @@ function syncCalloutsAndPeriodicHud(
     sim.metaSyncTimer = 0
     syncGhostMetaFromSim(sim, env.setters.setGhostMetaList)
   }
-
   sim.hudSyncTimer += rawDt
   if (sim.hudSyncTimer >= 0.25) {
     sim.hudSyncTimer = 0
@@ -380,33 +325,28 @@ export function stepSimulationFrame(env: WaveControlEnv, delta: number, elapsed:
   if (sim.stageEnded) {
     return
   }
-
   const rawDt = Math.min(delta, 0.08)
-  if (sim.hitStopTimer > 0) {
-    sim.hitStopTimer = Math.max(0, sim.hitStopTimer - rawDt)
-  }
-  const dt = rawDt * sim.speedMult * (sim.hitStopTimer > 0 ? 0.15 : 1.0)
-
+  sim.hitStopTimer = decay(sim.hitStopTimer, rawDt)
+  const dt = rawDt * sim.speedMult * (sim.hitStopTimer > 0 ? 0.15 : 1)
   stepGoldenWisp(env, rawDt, elapsed)
   tickCooldownsAndSpawnQueue(env, dt, rawDt)
-
   const dmgCtx = makeDamageContext(env)
   const ghostStep = stepGhostsMovementAndEffects(env, dmgCtx, dt, elapsed)
   if (ghostStep.stageLost) {
     return
   }
-
   const towerStep = stepTowersAndFire(env, dmgCtx, dt)
-  const projDirty = stepProjectiles(env, dmgCtx, dt, rawDt)
-  const poolDirty = stepAcidPools(env, dmgCtx, dt, elapsed)
-
-  const structuralDirty =
-    ghostStep.structuralDirty || towerStep.structuralDirty || projDirty || poolDirty
-  const statusDirty = ghostStep.statusDirty || towerStep.statusDirty
-
+  const [projDirty, poolDirty] = [
+    stepProjectiles(env, dmgCtx, dt, rawDt),
+    stepAcidPools(env, dmgCtx, dt, elapsed),
+  ]
   syncActiveParticles(sim.particles, env.runtime.poolRefs.particleMeshRef.current, rawDt)
   syncActiveBeams(sim.beams, env.runtime.poolRefs.beamMeshRefs.current, rawDt)
   syncActiveRings(sim.rings, env.runtime.poolRefs.ringMeshRefs.current, rawDt)
-
-  syncCalloutsAndPeriodicHud(env, structuralDirty, statusDirty, rawDt)
+  syncCalloutsAndPeriodicHud(
+    env,
+    ghostStep.structuralDirty || towerStep.structuralDirty || projDirty || poolDirty,
+    ghostStep.statusDirty || towerStep.statusDirty,
+    rawDt,
+  )
 }

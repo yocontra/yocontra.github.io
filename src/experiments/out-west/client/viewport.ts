@@ -1,4 +1,5 @@
 import { type Entity, Vec3 } from 'playcanvas'
+import { isCoarsePointer } from '../../shared/platform/device.ts'
 import { type FrontierSettings, loadSettings } from '../ffa/client/settings.ts'
 import { viewport as browserViewport } from '../ffa/client/viewport.ts'
 import { BankGuide } from '../ffa/client/wayfinding.ts'
@@ -8,17 +9,21 @@ import type { SimEvent } from '../ffa/sim/types.ts'
 import type { CollisionData, PlayerInput, PlayerState } from '../runtime/protocol.ts'
 import { Buttons } from '../runtime/protocol.ts'
 import { reducedMotion } from '../settings.ts'
-import type { Appearance } from './actors.ts'
+import { btn, h } from '../ui/sheet.ts'
+import type { Actors, Appearance } from './actors.ts'
 import { GameApplication } from './application.ts'
 import { GameEffects } from './effects.ts'
+import type { BreakableProps } from './environment-response.ts'
 import { FrontierScene, type FrontierSceneState, firstFrame } from './frontier-scene.ts'
 import { GameInput } from './input.ts'
+import type { FrontierItems } from './items.ts'
+import { nativeFrameStats } from './native-frame-stats.ts'
+import { ownAfterLoad } from './pc-utils.ts'
 import { FollowCamera } from './player-camera.ts'
+import type { NativeRagdolls } from './ragdolls.ts'
 import { aimedTarget, controllerAimScale } from './targeting.ts'
 import { touchActions } from './touch-actions.ts'
-import { viewportDebug } from './viewport-debug.ts'
-import { createEffects } from './viewport-effects.ts'
-
+import type { BreakableWindows } from './windows.ts'
 export interface GameSession extends FrontierSceneState {
   update: (dt: number, input: PlayerInput, frameTime?: number) => void
   /** Raycasts the authoritative collision scene to keep the follow camera out of walls. */
@@ -38,9 +43,7 @@ export interface ViewportOptions {
   onError?: (error: unknown) => void
 }
 type InputBlock = 'connection' | 'menu' | 'summary'
-
 export interface GameViewport {
-  /** The engine owns the context and camera listener, including manual suspension. */
   audioContext: () => AudioContext | null
   ready: Promise<void>
   destroy: () => void
@@ -51,12 +54,11 @@ export interface GameViewport {
   tap: (bit: number) => void
   event: (event: SimEvent) => void
   aimPoint: () => { x: number; y: number; shooter: boolean; focalPixels: number }
-  debug: () => ReturnType<typeof viewportDebug>
+  debug: () => ReturnType<typeof buildDebug>
 }
-
 const target = new Vec3()
 function sampleInput(
-  options: {
+  opts: {
     session: GameSession
     input: GameInput
     settings: FrontierSettings
@@ -66,16 +68,19 @@ function sampleInput(
   camera: Entity,
   sequence: number,
 ): PlayerInput {
-  const { session, input, settings, touch, dt } = options
-  const intent = input.sample(sequence, dt, () => {
-    const { world, cameraTrace } = session
-    return world
+  const { session, input, settings, touch, dt } = opts
+  const intent = input.sample(sequence, dt, () =>
+    session.world
       ? controllerAimScale(
-          { world, selfSlot: Number(session.selfId), cameraTrace },
+          {
+            world: session.world,
+            selfSlot: Number(session.selfId),
+            cameraTrace: session.cameraTrace,
+          },
           { seq: sequence, yaw: input.yaw, pitch: input.pitch, moveX: 0, moveZ: 0, buttons: 0 },
         )
-      : 1
-  })
+      : 1,
+  )
   if (!input.enabled) {
     return intent
   }
@@ -100,11 +105,7 @@ function sampleInput(
     combat &&
     canFire(combat, true, combat.alive) &&
     aimedTarget(
-      {
-        world: session.world,
-        selfSlot: Number(session.selfId),
-        cameraTrace: session.cameraTrace,
-      },
+      { world: session.world, selfSlot: Number(session.selfId), cameraTrace: session.cameraTrace },
       intent,
     ) !== null
   ) {
@@ -112,23 +113,114 @@ function sampleInput(
   }
   return intent
 }
-
-function createInput(
-  canvas: HTMLCanvasElement,
-  root: HTMLElement,
-  settings: FrontierSettings,
-  initial: PlayerState | undefined,
-): GameInput {
-  const input = new GameInput(canvas, root)
-  if (initial) {
-    input.yaw = initial.yaw
-    input.pitch = initial.pitch
-  }
-  input.configure(settings)
-  input.setEnabled(false)
-  return input
+function buildEffects(
+  app: GameApplication,
+  actors: Actors,
+  session: GameSession,
+  scenery: { windows: BreakableWindows; items: FrontierItems; props: BreakableProps },
+): GameEffects {
+  const { windows, items, props } = scenery
+  return new GameEffects(app, {
+    event: (event) => {
+      windows.event(event)
+      if (event.type === 'prop_break' || event.type === 'prop_rattle') {
+        return props.event(event)
+      }
+      if (event.type === 'dynamite_thrown') {
+        const id = String(event.player)
+        const player = session.players.get(id)
+        const hand = actors.throwDynamite(id)
+        if (player) {
+          items.throwDynamite(event, new Vec3(player.x, player.y + 0.45, player.z), {
+            hand,
+            world: session.world,
+          })
+        }
+      } else if (event.type === 'respawn') {
+        actors.cancelThrow(String(event.player))
+      }
+      return false
+    },
+    fire: (id, weapon) => actors.fire(id, weapon),
+    muzzle: (id) => actors.muzzle(id),
+    trace: (from, to) => session.cameraTrace?.(from, to),
+    riders: () => session.players,
+    selfId: () => session.selfId,
+    world: () => session.world,
+    spurs: (id) => session.appearance?.(id)?.loadout.spurs,
+  })
+}
+interface PerfDebugExtra {
+  nativeAppStats?: ReturnType<typeof nativeFrameStats>
+  camera?: {
+    position: number[]
+    forward: number[]
+    fov: number
+    horizontalFov: boolean
+  } | null
+  renderer?: {
+    tier: GameApplication['tier']
+    backBufferSamples: number | null
+    nativePost: ReturnType<NonNullable<GameApplication['post']>['diagnostics']> | null
+  } | null
 }
 
+function buildDebug(state: {
+  application: GameApplication | undefined
+  session: GameSession | undefined
+  windows: BreakableWindows | undefined
+  actors: Actors | undefined
+  ragdolls: NativeRagdolls | undefined
+  props: BreakableProps | undefined
+}) {
+  const { application, session, windows, actors, ragdolls, props } = state
+  const extra: PerfDebugExtra =
+    import.meta.env.PUBLIC_OW_PERF_HARNESS === '1'
+      ? {
+          nativeAppStats: nativeFrameStats(application?.app),
+          camera: application?.camera.camera
+            ? {
+                position: application.camera.getPosition().toArray(),
+                forward: application.camera.forward.toArray(),
+                fov: application.camera.camera.fov,
+                horizontalFov: application.camera.camera.horizontalFov,
+              }
+            : null,
+          renderer: application
+            ? {
+                tier: application.tier,
+                backBufferSamples: application.app.graphicsDevice.backBuffer?.samples ?? null,
+                nativePost: application.post?.diagnostics() ?? null,
+              }
+            : null,
+        }
+      : {}
+  return {
+    fps: application?.quality.fps ?? 0,
+    worstFps: application?.quality.worstFps ?? 0,
+    pixelRatio: application?.quality.pixelRatio ?? 0,
+    players: session?.players.size ?? 0,
+    props: props?.stats() ?? { broken: 0, pieces: 0, bodies: 0 },
+    windows: windows?.stats() ?? { total: 0, intact: 0, shards: 0 },
+    actors: actors?.stats() ?? { loaded: 0, loading: 0, failed: 0, fallbacks: 0, visible: 0 },
+    drawCalls: application?.app.stats.drawCalls.total ?? 0,
+    ragdolls: ragdolls?.stats() ?? { active: 0, frozen: 0, bodies: 0 },
+    ...extra,
+  }
+}
+function createNotice(root: HTMLElement, signal: AbortSignal, retry: () => void): HTMLElement {
+  const notice = h(
+    'div',
+    { className: 'pc-game-status', role: 'status' },
+    h('span', {}, 'Some riders are still loading.'),
+    btn('Retry loading riders', {}, retry),
+  )
+  notice.hidden = true
+  notice.style.cssText = 'top:auto;bottom:20px;left:50%;transform:translateX(-50%)'
+  root.append(notice)
+  signal.addEventListener('abort', () => notice.remove(), { once: true })
+  return notice
+}
 function updateGuide(
   guide: BankGuide | undefined,
   camera: Entity,
@@ -151,69 +243,11 @@ function updateGuide(
     )
   }
 }
-
-function createCanvas(root: HTMLElement): HTMLCanvasElement {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'pc-game-canvas'
-  canvas.setAttribute('aria-label', 'Out West game')
-  root.append(canvas)
-  return canvas
-}
-
-function nativeAudioContext(
-  application: GameApplication | undefined,
-  signal: AbortSignal,
-): AudioContext | null {
-  const manager = application?.app.soundManager
-  return !signal.aborted && manager && !manager.suspended ? manager.context : null
-}
-
-function screenAim(
-  settings: FrontierSettings,
-  input: GameInput | undefined,
-  application: GameApplication | undefined,
-) {
-  const { view } = settings
-  const cursor = view === 'top' ? input?.cursor : undefined
-  const fov =
-    application?.camera.camera?.fov ?? (view === 'first' ? settings.fovFirst : settings.fovThird)
-  const height = application?.app.graphicsDevice.clientRect.height || browserViewport.h
-  return {
-    x: cursor?.x ?? browserViewport.w / 2,
-    y: cursor?.y ?? browserViewport.h / 2,
-    shooter: view !== 'top',
-    focalPixels: height / (2 * Math.tan((fov * Math.PI) / 360)),
-  }
-}
-
-function createRiderNotice(root: HTMLElement, signal: AbortSignal, retryRiders: () => void) {
-  const notice = document.createElement('div')
-  notice.className = 'pc-game-status'
-  notice.setAttribute('role', 'status')
-  notice.style.cssText = 'top:auto;bottom:20px;left:50%;transform:translateX(-50%)'
-  notice.hidden = true
-  const message = document.createElement('span')
-  message.textContent = 'Some riders are still loading.'
-  const retry = document.createElement('button')
-  retry.type = 'button'
-  retry.textContent = 'Retry loading riders'
-  retry.addEventListener('click', retryRiders, { signal })
-  notice.append(message, retry)
-  root.append(notice)
-  return notice
-}
-
-function ownAfterLoad<T>(signal: AbortSignal, value: T, dispose: (value: T) => void): T {
-  if (signal.aborted) {
-    dispose(value)
-    signal.throwIfAborted()
-  }
-  return value
-}
-
 /** The viewport consumes either a Colyseus session or a local native-physics session. */
 export function mountGameViewport(root: HTMLElement, options: ViewportOptions): GameViewport {
-  const canvas = createCanvas(root)
+  const canvas = h('canvas', { className: 'pc-game-canvas' })
+  canvas.setAttribute('aria-label', 'Out West game')
+  root.append(canvas)
   let application: GameApplication | undefined
   let session: GameSession | undefined
   let scene: FrontierScene | undefined
@@ -222,13 +256,13 @@ export function mountGameViewport(root: HTMLElement, options: ViewportOptions): 
   let guide: BankGuide | undefined
   let riderNotice: HTMLElement | undefined
   const lifecycle = new AbortController()
-  const signal = lifecycle.signal
+  const { signal } = lifecycle
   let settings = loadSettings()
   const cameraRig = new FollowCamera()
   let first = options.firstPerson ?? settings.view === 'first'
   let seq = 0
   let frameTime: number | undefined
-  const touch = matchMedia('(pointer: coarse)').matches
+  const touch = isCoarsePointer()
   let playing = false
   const inputBlocks = new Set<InputBlock>()
   const update = (dt: number): void => {
@@ -265,9 +299,7 @@ export function mountGameViewport(root: HTMLElement, options: ViewportOptions): 
     options.onStage?.('Preparing the trail…')
     try {
       const created = await GameApplication.create({ canvas, viewport: root, frontier: true })
-      application = ownAfterLoad(signal, created, (value) => value.destroy())
-      // The SDK needs the browser's vsync-aligned time rather than a reading
-      // taken after other JavaScript work in the update callback.
+      application = ownAfterLoad(signal, created, (v) => v.destroy())
       const tick = created.app.tick
       created.app.tick = (time, xrFrame) => {
         frameTime = time
@@ -281,26 +313,31 @@ export function mountGameViewport(root: HTMLElement, options: ViewportOptions): 
       })
       signal.throwIfAborted()
       options.onStage?.('Finding your place in town…')
-      const createdSession = ownAfterLoad(signal, await options.createSession(), (value) =>
-        value.dispose(),
-      )
+      const createdSession = ownAfterLoad(signal, await options.createSession(), (v) => v.dispose())
       session = createdSession
-      const notice = createRiderNotice(root, signal, () => presentation.actors?.retry())
+      const notice = createNotice(root, signal, () => presentation.actors?.retry())
       riderNotice = notice
       const scenery = await presentation.bind(createdSession, (visible) => {
         if (notice.hidden === visible) {
           notice.hidden = !visible
         }
       })
-      input = createInput(canvas, root, settings, createdSession.players.get(createdSession.selfId))
-      effects = createEffects(created, scenery.actors, createdSession, scenery)
+      const gi = new GameInput(canvas, root)
+      const initial = createdSession.players.get(createdSession.selfId)
+      if (initial) {
+        gi.yaw = initial.yaw
+        gi.pitch = initial.pitch
+      }
+      gi.configure(settings)
+      gi.setEnabled(false)
+      input = gi
+      effects = buildEffects(created, scenery.actors, createdSession, scenery)
       await effects.ready
       signal.throwIfAborted()
-      const world = createdSession.world
-      if (world) {
-        guide = new BankGuide(root, world.grid)
+      if (createdSession.world) {
+        guide = new BankGuide(root, createdSession.world.grid)
       }
-      presentation.discardItemsWithoutWorld(world)
+      presentation.discardItemsWithoutWorld(createdSession.world)
       created.app.on('update', update)
       await firstFrame(created, signal)
       signal.throwIfAborted()
@@ -317,22 +354,25 @@ export function mountGameViewport(root: HTMLElement, options: ViewportOptions): 
     }
   })()
   function destroy(): void {
-    if (!signal.aborted) {
-      lifecycle.abort()
-      application?.app.off('update', update)
-      input?.destroy()
-      guide?.destroy()
-      effects?.destroy()
-      riderNotice?.remove()
-      scene?.destroy()
-      session?.dispose()
-      application?.destroy()
-      canvas.remove()
+    if (signal.aborted) {
+      return
     }
+    lifecycle.abort()
+    application?.app.off('update', update)
+    input?.destroy()
+    guide?.destroy()
+    effects?.destroy()
+    riderNotice?.remove()
+    scene?.destroy()
+    session?.dispose()
+    application?.destroy()
+    canvas.remove()
   }
-
   return {
-    audioContext: () => nativeAudioContext(application, signal),
+    audioContext: () => {
+      const manager = application?.app.soundManager
+      return !signal.aborted && manager && !manager.suspended ? manager.context : null
+    },
     ready,
     destroy,
     event: (event) => effects?.event(event),
@@ -359,9 +399,22 @@ export function mountGameViewport(root: HTMLElement, options: ViewportOptions): 
       first = value
       settings = { ...settings, view: value ? 'first' : 'third' }
     },
-    aimPoint: () => screenAim(settings, input, application),
+    aimPoint() {
+      const { view } = settings
+      const cursor = view === 'top' ? input?.cursor : undefined
+      const fov =
+        application?.camera.camera?.fov ??
+        (view === 'first' ? settings.fovFirst : settings.fovThird)
+      const height = application?.app.graphicsDevice.clientRect.height || browserViewport.h
+      return {
+        x: cursor?.x ?? browserViewport.w / 2,
+        y: cursor?.y ?? browserViewport.h / 2,
+        shooter: view !== 'top',
+        focalPixels: height / (2 * Math.tan((fov * Math.PI) / 360)),
+      }
+    },
     debug: () =>
-      viewportDebug({
+      buildDebug({
         application,
         session,
         windows: scene?.windows,

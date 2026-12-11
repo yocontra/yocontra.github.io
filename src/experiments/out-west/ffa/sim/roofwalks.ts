@@ -1,11 +1,9 @@
 /** Native porch decks share the authored town rectangles. Their real access is the building
  * stairs; only ladders present on native vehicle models expose the ladder ability. */
 import { type Side, TOWN } from './layout.ts'
-
 export const ROOF_DECK_Y = 3.18
 export const LADDER_REACH = 1.1
 export const CLIMB_TICKS = 16
-
 export interface RoofWalk {
   index: number
   id: string
@@ -18,7 +16,6 @@ export interface RoofWalk {
   height: number
   floors: number
 }
-
 const PORCH_BUILDINGS = ['saloon', 'hotel', 'general_store', 'jail'] as const
 /** The canonical decks are baked and collided directly from these same layout entries. */
 export const ROOF_WALKS: readonly RoofWalk[] = (TOWN.catwalks ?? []).map((deck, index) => {
@@ -36,11 +33,9 @@ export const ROOF_WALKS: readonly RoofWalk[] = (TOWN.catwalks ?? []).map((deck, 
     floors: building.floors,
   }
 })
-
 /** The walk for a 1-based level (0 = street), or null. */
 export const roofWalkAt = (level: number): RoofWalk | null =>
   level > 0 ? (ROOF_WALKS[level - 1] ?? null) : null
-
 /**
  * One climbable ladder. Native boxcars carry end ladders
  * on their models, so those are real too. `landing` is the walkable top surface the ladder reaches.
@@ -63,7 +58,6 @@ export interface Climb {
   /** The porch catwalk this ladder belongs to, if any. */
   walk: RoofWalk | null
 }
-
 /** Boxcar end ladders, built from the cover entries the scene draws. */
 function boxcarClimbs(start: number): Climb[] {
   const out: Climb[] = []
@@ -94,14 +88,11 @@ function boxcarClimbs(start: number): Climb[] {
   }
   return out
 }
-
 /** Native boxcars carry end ladders. Porch decks use actual stairs, never invisible ladders. */
 export const CLIMBS: readonly Climb[] = boxcarClimbs(ROOF_WALKS.length + 1)
-
 /** The climb for a 1-based id, or null. */
 export const climbAt = (index: number): Climb | null =>
   index > 0 ? (CLIMBS.find((c) => c.index === index) ?? null) : null
-
 /**
  * A ladder you can use from here: `dir` 1 climbs up, -1 climbs down. A rider can be near either
  * end, so the height decides the direction; a catwalk's `roof` hint still wins when set.

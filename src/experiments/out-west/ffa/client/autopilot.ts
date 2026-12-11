@@ -6,7 +6,6 @@
  */
 import { buildNav, findPath, type NavGrid, nextWaypoint } from '../../../../../api/src/town/nav.ts'
 import type { Grid } from '../sim/layout.ts'
-
 export interface Steer {
   mx: number
   mz: number
@@ -27,11 +26,9 @@ export class Autopilot {
   private stickX = 0
   private stickZ = 0
   active = false
-
   constructor(grid: Grid) {
     this.grid = grid
   }
-
   go(fromX: number, fromZ: number, x: number, z: number): boolean {
     this.nav ??= buildNav(this.grid)
     const p = findPath(this.nav, { x: fromX, z: fromZ }, { x, z })
@@ -39,43 +36,35 @@ export class Autopilot {
     this.active = true
     return p !== null
   }
-
   stop(): void {
     this.path = []
   }
-
   get walking(): boolean {
     return this.path.length > 0
   }
-
   aimAt(id: number): void {
     this.aimId = id
     this.aimPt = null
     this.active = true
   }
-
   aimPoint(x: number, z: number): void {
     this.aimPt = { x, z }
     this.aimId = -1
     this.active = true
   }
-
   tap(bit: number): void {
     this.taps |= bit
     this.active = true
   }
-
   hold(bit: number, on: boolean): void {
     this.held = on ? this.held | bit : this.held & ~bit
     this.active = true
   }
-
   stick(mx: number, mz: number): void {
     this.stickX = mx
     this.stickZ = mz
     this.active = true
   }
-
   release(): void {
     this.stickX = 0
     this.stickZ = 0
@@ -85,7 +74,6 @@ export class Autopilot {
     this.aimPt = null
     this.held = 0
   }
-
   steer(x: number, z: number, posOf: (id: number) => { x: number; z: number } | null): Steer {
     const next = nextWaypoint(this.grid, this.path, { x, z, arrivalSquared: 0.5 })
     let mx = this.stickX

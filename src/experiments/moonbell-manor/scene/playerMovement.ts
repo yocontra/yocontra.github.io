@@ -3,24 +3,16 @@ import { type Group, MathUtils, Vector3 } from 'three'
 import { approach, shapeStick } from '../../shared/input/touch.ts'
 import { getConfig } from '../config/rules.ts'
 import { gameAudio } from '../platform/audio.ts'
-import { haptics } from '../platform/haptics.ts'
+import { haptics, isBodyAlive, toVec3 } from '../platform/haptics.ts'
 import type { InputSnapshot } from '../platform/input.ts'
-import { isBodyAlive, toVec3 } from '../platform/physics.ts'
 import { computeFeverState } from '../simulation/orders.ts'
 import type { TouchState } from '../ui/TouchControls.tsx'
+import type { SceneActionContext, SceneRenderState } from './SceneWorld.tsx'
 import { cleanseSpill, kickCamera, spawnSparks } from './sceneEffects.ts'
-import type { SceneActionContext } from './sceneTypes.ts'
 
 const _moveDir = new Vector3()
 const _cleanseIds: number[] = []
-const _sweptIds: number[] = []
-
-export interface DashEctoStepResult {
-  steppingInEcto: boolean
-  canDashCleanse: boolean
-  prevPlayerX: number
-  prevPlayerZ: number
-}
+type DashEctoStepResult = ReturnType<typeof stepPlayerDashAndEcto>
 
 function processDashTrigger(
   ctx: SceneActionContext,
@@ -28,8 +20,7 @@ function processDashTrigger(
   input: InputSnapshot,
   touch: TouchState,
 ): boolean {
-  const s = ctx.refs.simRef.current
-  const trackers = ctx.refs.trackersRef.current
+  const [s, trackers] = [ctx.refs.simRef.current, ctx.refs.trackersRef.current]
   const dashTap = touch.taps.dash > 0
   if (dashTap) {
     touch.taps.dash = 0
@@ -38,40 +29,30 @@ function processDashTrigger(
   const dashPressed = dashTap || (dashKey && !trackers.lastDashKey)
   trackers.lastDashKey = dashKey
 
-  if (s.dashCooldown > 0) {
-    s.dashCooldown = Math.max(0, s.dashCooldown - dt)
-  }
+  s.dashCooldown = Math.max(0, s.dashCooldown - dt)
   const dashReadyNow = s.dashCooldown <= 0
   if (dashReadyNow && !trackers.prevDashReady) {
     gameAudio.playDashReady()
     haptics.trigger('dashReady')
   }
   trackers.prevDashReady = dashReadyNow
-  if (s.dashTimer > 0) {
-    s.dashTimer = Math.max(0, s.dashTimer - dt)
-  }
-  if (s.dashCleanseGrace > 0) {
-    s.dashCleanseGrace = Math.max(0, s.dashCleanseGrace - dt)
-  }
+  s.dashTimer = Math.max(0, s.dashTimer - dt)
+  s.dashCleanseGrace = Math.max(0, s.dashCleanseGrace - dt)
 
   if (!dashPressed || s.dashCooldown > 0) {
     return false
   }
   s.dashTimer = getConfig('dashDuration')
   s.dashCleanseGrace = getConfig('dashDuration') + 0.16
-  const chandelierCd = Math.max(0.6, 1 - ctx.config.upgrades.chandelier * 0.08)
-  const relicCd = ctx.config.activeRelic === 'quicksilverVelvet' ? 0.7 : 1.0
-  s.dashCooldown = getConfig('dashCooldown') * chandelierCd * relicCd
+  const cdMult =
+    Math.max(0.6, 1 - ctx.config.upgrades.chandelier * 0.08) *
+    (ctx.config.activeRelic === 'quicksilverVelvet' ? 0.7 : 1)
+  s.dashCooldown = getConfig('dashCooldown') * cdMult
   gameAudio.playDashWhoosh()
   haptics.trigger('dash')
   kickCamera(s, 0.12, 0.14)
-  spawnSparks(ctx.refs.sparksRef.current, {
-    x: ctx.refs.playerPosRef.current.x,
-    y: 0.45,
-    z: ctx.refs.playerPosRef.current.z,
-    colorHex: s.feverActive ? '#2dd4bf' : '#e11d48',
-    count: 14,
-  })
+  const p = ctx.refs.playerPosRef.current
+  spawnSparks(ctx, [p.x, 0.45, p.z], s.feverActive ? '#2dd4bf' : '#e11d48', 14)
   return true
 }
 
@@ -81,25 +62,23 @@ export function stepPlayerDashAndEcto(
   dt: number,
   input: InputSnapshot,
   touch: TouchState,
-): DashEctoStepResult {
+) {
   const s = ctx.refs.simRef.current
   const justDashed = processDashTrigger(ctx, dt, input, touch)
-  const prevPlayerX = ctx.refs.playerPosRef.current.x
-  const prevPlayerZ = ctx.refs.playerPosRef.current.z
+  const { x: prevPlayerX, z: prevPlayerZ } = ctx.refs.playerPosRef.current
   const canDashCleanse = justDashed || s.dashTimer > 0 || s.dashCleanseGrace > 0
   let steppingInEcto = false
 
   _cleanseIds.length = 0
+  let extra = 0.45
+  if (justDashed) {
+    extra = 1.25
+  } else if (canDashCleanse) {
+    extra = 0.95
+  }
   for (const sp of ctx.refs.spillsRef.current) {
     sp.age += dt
-    const dist = Math.hypot(sp.x - prevPlayerX, sp.z - prevPlayerZ)
-    let cleanseDist = sp.radius + 0.45
-    if (justDashed) {
-      cleanseDist = sp.radius + 1.25
-    } else if (canDashCleanse) {
-      cleanseDist = sp.radius + 0.95
-    }
-    if (dist <= cleanseDist) {
+    if (Math.hypot(sp.x - prevPlayerX, sp.z - prevPlayerZ) <= sp.radius + extra) {
       if (canDashCleanse) {
         _cleanseIds.push(sp.id)
       } else {
@@ -107,30 +86,16 @@ export function stepPlayerDashAndEcto(
       }
     }
   }
-  if (_cleanseIds.length > 0) {
-    for (const id of _cleanseIds) {
-      cleanseSpill(ctx, id, true)
-    }
+  for (const id of _cleanseIds) {
+    cleanseSpill(ctx, id, true)
     steppingInEcto = false
   }
-
   return { steppingInEcto, canDashCleanse, prevPlayerX, prevPlayerZ }
 }
 
 function readMoveDirection(input: InputSnapshot, touch: TouchState): boolean {
-  _moveDir.set(0, 0, 0)
-  if (input.actions.left) {
-    _moveDir.x -= 1
-  }
-  if (input.actions.right) {
-    _moveDir.x += 1
-  }
-  if (input.actions.up) {
-    _moveDir.z -= 1
-  }
-  if (input.actions.down) {
-    _moveDir.z += 1
-  }
+  const a = input.actions
+  _moveDir.set((a.right ? 1 : 0) - (a.left ? 1 : 0), 0, (a.down ? 1 : 0) - (a.up ? 1 : 0))
   if (touch.stickActive) {
     const shaped = shapeStick(
       touch.stickX,
@@ -141,7 +106,6 @@ function readMoveDirection(input: InputSnapshot, touch: TouchState): boolean {
     _moveDir.x += shaped.x
     _moveDir.z += shaped.y
   }
-
   const lenSq = _moveDir.lengthSq()
   if (lenSq > 1) {
     _moveDir.normalize()
@@ -165,18 +129,17 @@ function advanceFootstepsAndTrail(
   } else {
     s.stepTimer = 0.08
   }
-
   if (s.dashTimer > 0 || (s.feverActive && isMoving)) {
     s.dashTrailTimer -= dt
     if (s.dashTrailTimer <= 0) {
       s.dashTrailTimer = s.dashTimer > 0 ? 0.04 : 0.15
-      spawnSparks(ctx.refs.sparksRef.current, {
-        x: ctx.refs.playerPosRef.current.x,
-        y: 0.6,
-        z: ctx.refs.playerPosRef.current.z,
-        colorHex: s.feverActive ? '#2dd4bf' : '#c084fc',
-        count: s.dashTimer > 0 ? 3 : 1,
-      })
+      const p = ctx.refs.playerPosRef.current
+      spawnSparks(
+        ctx,
+        [p.x, 0.6, p.z],
+        s.feverActive ? '#2dd4bf' : '#c084fc',
+        s.dashTimer > 0 ? 3 : 1,
+      )
     }
   }
 }
@@ -190,17 +153,17 @@ function sweepDashEctoCleanse(
   if (!ecto.canDashCleanse || ctx.refs.spillsRef.current.length === 0) {
     return
   }
-  const midX = (ecto.prevPlayerX + posX) * 0.5
-  const midZ = (ecto.prevPlayerZ + posZ) * 0.5
-  _sweptIds.length = 0
+  const [midX, midZ] = [(ecto.prevPlayerX + posX) * 0.5, (ecto.prevPlayerZ + posZ) * 0.5]
+  _cleanseIds.length = 0
   for (const sp of ctx.refs.spillsRef.current) {
-    const dEnd = Math.hypot(sp.x - posX, sp.z - posZ)
-    const dMid = Math.hypot(sp.x - midX, sp.z - midZ)
-    if (Math.min(dEnd, dMid) <= sp.radius + 0.95) {
-      _sweptIds.push(sp.id)
+    if (
+      Math.min(Math.hypot(sp.x - posX, sp.z - posZ), Math.hypot(sp.x - midX, sp.z - midZ)) <=
+      sp.radius + 0.95
+    ) {
+      _cleanseIds.push(sp.id)
     }
   }
-  for (const id of _sweptIds) {
+  for (const id of _cleanseIds) {
     cleanseSpill(ctx, id, true)
   }
 }
@@ -211,15 +174,13 @@ function updateCaretakerVisualAndAnim(
   dt: number,
   isMoving: boolean,
 ): void {
-  const s = ctx.refs.simRef.current
-  const trackers = ctx.refs.trackersRef.current
+  const [s, trackers] = [ctx.refs.simRef.current, ctx.refs.trackersRef.current]
   if (isMoving) {
     const targetRotY = Math.atan2(_moveDir.x, _moveDir.z) + Math.PI
     const turn =
       MathUtils.euclideanModulo(targetRotY - ctx.refs.playerRotRef.current + Math.PI, Math.PI * 2) -
       Math.PI
-    const maxTurn = 11 * dt
-    ctx.refs.playerRotRef.current += MathUtils.clamp(turn, -maxTurn, maxTurn)
+    ctx.refs.playerRotRef.current += MathUtils.clamp(turn, -11 * dt, 11 * dt)
   }
   visual.rotation.y = ctx.refs.playerRotRef.current
 
@@ -228,66 +189,74 @@ function updateCaretakerVisualAndAnim(
     nextAnim =
       s.dashTimer > 0 || ctx.config.upgrades.chandelier > 0 || s.feverActive ? 'run' : 'walk'
   }
+  const animPatch: Partial<SceneRenderState> = {}
   if (nextAnim !== trackers.prevAnim) {
     trackers.prevAnim = nextAnim
-    ctx.setters.setPlayerAnim(nextAnim)
+    animPatch.playerAnim = nextAnim
   }
   const dashingNow = s.dashTimer > 0
   if (dashingNow !== trackers.prevDashing) {
     trackers.prevDashing = dashingNow
-    ctx.setters.setIsDashingState(dashingNow)
+    animPatch.isDashingState = dashingNow
+  }
+  if (Object.keys(animPatch).length > 0) {
+    ctx.patch(animPatch)
   }
 }
 
-function stepPhysicsBody(params: {
-  ctx: SceneActionContext
-  body: RapierRigidBody
-  dt: number
-  isMoving: boolean
-  steppingInEcto: boolean
-}): { x: number; y: number; z: number } {
-  const { ctx, body, dt, isMoving, steppingInEcto } = params
+function stepPhysicsBody(
+  ctx: SceneActionContext,
+  body: RapierRigidBody,
+  dt: number,
+  [isMoving, steppingInEcto]: readonly [boolean, boolean],
+) {
   const s = ctx.refs.simRef.current
-  const upgradeSpeedMult = 1 + ctx.config.upgrades.chandelier * 0.08
-  const fever = computeFeverState(s.streak, s.feverActive, ctx.config.activeRelic)
-  const feverSpeedMult = s.feverActive ? fever.speedMultiplier : 1.0
-  const ectoSlowMult = steppingInEcto && s.dashTimer <= 0 ? 0.62 : 1.0
-  const dashMult = s.dashTimer > 0 ? getConfig('dashSpeedMultiplier') : 1.0
+  const feverSpeedMult = s.feverActive
+    ? computeFeverState(s.streak, s.feverActive, ctx.config.activeRelic).speedMultiplier
+    : 1
+  const ectoSlow = steppingInEcto && s.dashTimer <= 0 ? 0.62 : 1
+  const dashMult = s.dashTimer > 0 ? getConfig('dashSpeedMultiplier') : 1
   const targetSpeed =
-    getConfig('playerSpeed') * upgradeSpeedMult * feverSpeedMult * ectoSlowMult * dashMult
-
-  const targetVx = isMoving ? _moveDir.x * targetSpeed : 0
-  const targetVz = isMoving ? _moveDir.z * targetSpeed : 0
-  const rate = isMoving ? getConfig('steerRate') : getConfig('steerReturnRate')
-  ctx.refs.velRef.current.x = approach(ctx.refs.velRef.current.x, targetVx, rate, dt)
-  ctx.refs.velRef.current.z = approach(ctx.refs.velRef.current.z, targetVz, rate, dt)
-
-  const curVel = body.linvel()
+    getConfig('playerSpeed') *
+    (1 + ctx.config.upgrades.chandelier * 0.08) *
+    feverSpeedMult *
+    ectoSlow *
+    dashMult
+  const rate = getConfig(isMoving ? 'steerRate' : 'steerReturnRate')
+  ctx.refs.velRef.current.x = approach(
+    ctx.refs.velRef.current.x,
+    isMoving ? _moveDir.x * targetSpeed : 0,
+    rate,
+    dt,
+  )
+  ctx.refs.velRef.current.z = approach(
+    ctx.refs.velRef.current.z,
+    isMoving ? _moveDir.z * targetSpeed : 0,
+    rate,
+    dt,
+  )
   body.setLinvel(
-    toVec3({ x: ctx.refs.velRef.current.x, y: curVel.y, z: ctx.refs.velRef.current.z }),
+    toVec3({ x: ctx.refs.velRef.current.x, y: body.linvel().y, z: ctx.refs.velRef.current.z }),
     true,
   )
   return body.translation()
 }
 
-export interface PlayerMovementParams {
-  ctx: SceneActionContext
-  dt: number
-  input: InputSnapshot
-  touch: TouchState
-  ecto: DashEctoStepResult
-}
-
 /** Updates Caretaker Rapier rigidbody velocity, swept Ectoplasm cleanse, rotation, and anim state. */
-export function stepPlayerMovement({ ctx, dt, input, touch, ecto }: PlayerMovementParams): void {
+export function stepPlayerMovement(
+  ctx: SceneActionContext,
+  dt: number,
+  controls: { input: InputSnapshot; touch: TouchState },
+  ecto: DashEctoStepResult,
+): void {
   const trackers = ctx.refs.trackersRef.current
   const body = ctx.refs.bodyRef.current
   const visual = ctx.refs.playerVisualRef.current
 
   if (body && visual && isBodyAlive(body)) {
-    const isMoving = readMoveDirection(input, touch)
+    const isMoving = readMoveDirection(controls.input, controls.touch)
     advanceFootstepsAndTrail(ctx, dt, isMoving, ecto.steppingInEcto)
-    const pos = stepPhysicsBody({ ctx, body, dt, isMoving, steppingInEcto: ecto.steppingInEcto })
+    const pos = stepPhysicsBody(ctx, body, dt, [isMoving, ecto.steppingInEcto])
     ctx.refs.playerPosRef.current.set(pos.x, pos.y, pos.z)
     sweepDashEctoCleanse(ctx, ecto, pos.x, pos.z)
     updateCaretakerVisualAndAnim(ctx, visual, dt, isMoving)
@@ -295,7 +264,7 @@ export function stepPlayerMovement({ ctx, dt, input, touch, ecto }: PlayerMoveme
 
   if (ecto.steppingInEcto !== trackers.prevInEcto) {
     trackers.prevInEcto = ecto.steppingInEcto
-    ctx.setters.setInEctoState(ecto.steppingInEcto)
+    ctx.patch({ inEctoState: ecto.steppingInEcto })
     if (ecto.steppingInEcto) {
       haptics.trigger('ectoSquelch')
     }

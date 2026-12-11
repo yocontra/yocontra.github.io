@@ -1,6 +1,7 @@
 import { createGameSaveStore, type LegacyRunData } from '../../shared/platform/storage.ts'
 import type { GameSettings } from '../../shared/types.ts'
 import { getTodayDateKey } from '../../shared/utils/random.ts'
+import { asRecord, clampInt, readBool } from '../../shared/utils/validate.ts'
 import { ALL_GHOST_ARCHETYPES, MANOR_RELICS } from '../config/catalog.ts'
 import { getDailyHauntProfile } from '../config/daily.ts'
 import { MAX_BOND_LEVEL, MAX_UPGRADE_LEVEL, TOTAL_SHIFTS } from '../config/rules.ts'
@@ -13,65 +14,55 @@ import type {
   RelicId,
 } from '../types.ts'
 
-export interface MoonbellRunSave {
-  readonly level: number
-  readonly score: number
-}
-
-export interface MoonbellMetaSave {
-  readonly moonShards: number
-  readonly moonCycle: number
-  readonly activeRelic: RelicId
-  readonly upgrades: InnUpgrades
-  readonly bonds: GuestbookBonds
-  readonly career: CareerStats
-  readonly dailyDateKey: string
-  readonly dailyContracts: DailyContract[]
-  readonly onboardingComplete: boolean
-}
-
 export interface MoonbellSaveData {
   readonly version: number
-  readonly run: MoonbellRunSave
-  readonly meta: MoonbellMetaSave
+  readonly run: { readonly level: number; readonly score: number }
+  readonly meta: {
+    readonly moonShards: number
+    readonly moonCycle: number
+    readonly activeRelic: RelicId
+    readonly upgrades: InnUpgrades
+    readonly bonds: GuestbookBonds
+    readonly career: CareerStats
+    readonly dailyDateKey: string
+    readonly dailyContracts: DailyContract[]
+    readonly onboardingComplete: boolean
+  }
   readonly settings: GameSettings
 }
 
 const SAVE_VERSION = 2
 const STORAGE_KEY = 'contra.io/games/moonbell-manor/save:v2'
 const LEGACY_STORAGE_KEY = 'contra.io/experiments/ghostlight-inn/run:v1'
+const UPGRADE_KEYS: readonly InnUpgradeId[] = [
+  'copperKettle',
+  'gramophone',
+  'spiritCat',
+  'chandelier',
+]
+const CAREER_KEYS: readonly (keyof CareerStats)[] = [
+  'totalServed',
+  'totalBlessed',
+  'totalDuos',
+  'totalKeepsakes',
+  'totalCalmed',
+  'totalCleansed',
+  'bestStreak',
+  'threeStarShifts',
+  'xp',
+]
+const SETTINGS_KEYS: readonly (keyof GameSettings)[] = [
+  'sfxMuted',
+  'musicMuted',
+  'hapticsOn',
+  'assistOn',
+]
+const makeZeroRecord = <K extends string>(keys: readonly K[]) =>
+  Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>
 
-export const DEFAULT_UPGRADES: InnUpgrades = {
-  copperKettle: 0,
-  gramophone: 0,
-  spiritCat: 0,
-  chandelier: 0,
-}
-
-export const DEFAULT_BONDS: GuestbookBonds = {
-  gentleman: 0,
-  countess: 0,
-  sailor: 0,
-  bookworm: 0,
-  automaton: 0,
-  botanist: 0,
-  musician: 0,
-  chef: 0,
-  vip: 0,
-}
-
-export const DEFAULT_CAREER: CareerStats = {
-  totalServed: 0,
-  totalBlessed: 0,
-  totalDuos: 0,
-  totalKeepsakes: 0,
-  totalCalmed: 0,
-  totalCleansed: 0,
-  bestStreak: 0,
-  threeStarShifts: 0,
-  xp: 0,
-}
-
+export const DEFAULT_UPGRADES: InnUpgrades = makeZeroRecord(UPGRADE_KEYS)
+export const DEFAULT_BONDS: GuestbookBonds = makeZeroRecord(ALL_GHOST_ARCHETYPES)
+export const DEFAULT_CAREER: CareerStats = makeZeroRecord(CAREER_KEYS) as unknown as CareerStats
 export const DEFAULT_SETTINGS: GameSettings = {
   sfxMuted: false,
   musicMuted: false,
@@ -79,33 +70,22 @@ export const DEFAULT_SETTINGS: GameSettings = {
   assistOn: false,
 }
 
-const UPGRADE_KEYS: readonly InnUpgradeId[] = [
-  'copperKettle',
-  'gramophone',
-  'spiritCat',
-  'chandelier',
-]
-
 const VALID_RELIC_IDS = new Set<string>(MANOR_RELICS.map((r) => r.id))
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function clampInt(value: unknown, min: number, max: number, fallback: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return fallback
+function validateIntMap<K extends string>(
+  raw: unknown,
+  keys: readonly K[],
+  max: number,
+): Record<K, number> {
+  const rec = asRecord(raw)
+  const out = makeZeroRecord(keys)
+  for (const key of keys) {
+    out[key] = clampInt(rec?.[key], 0, max, 0)
   }
-  return Math.max(min, Math.min(max, Math.floor(value)))
+  return out
 }
 
-function readBool(value: unknown, fallback: boolean): boolean {
-  return typeof value === 'boolean' ? value : fallback
-}
-
-function validateRun(raw: unknown): MoonbellRunSave {
+function validateRun(raw: unknown) {
   const rec = asRecord(raw)
   return {
     level: clampInt(rec?.level, 1, TOTAL_SHIFTS, 1),
@@ -113,50 +93,14 @@ function validateRun(raw: unknown): MoonbellRunSave {
   }
 }
 
-function validateUpgrades(raw: unknown): InnUpgrades {
-  const rec = asRecord(raw)
-  const out: InnUpgrades = { ...DEFAULT_UPGRADES }
-  for (const key of UPGRADE_KEYS) {
-    out[key] = clampInt(rec?.[key], 0, MAX_UPGRADE_LEVEL, 0)
-  }
-  return out
-}
-
-function validateBonds(raw: unknown): GuestbookBonds {
-  const rec = asRecord(raw)
-  const out: GuestbookBonds = { ...DEFAULT_BONDS }
-  for (const key of ALL_GHOST_ARCHETYPES) {
-    out[key] = clampInt(rec?.[key], 0, MAX_BOND_LEVEL, 0)
-  }
-  return out
-}
-
-function validateCareer(raw: unknown): CareerStats {
-  const rec = asRecord(raw)
-  return {
-    totalServed: clampInt(rec?.totalServed, 0, Number.MAX_SAFE_INTEGER, 0),
-    totalBlessed: clampInt(rec?.totalBlessed, 0, Number.MAX_SAFE_INTEGER, 0),
-    totalDuos: clampInt(rec?.totalDuos, 0, Number.MAX_SAFE_INTEGER, 0),
-    totalKeepsakes: clampInt(rec?.totalKeepsakes, 0, Number.MAX_SAFE_INTEGER, 0),
-    totalCalmed: clampInt(rec?.totalCalmed, 0, Number.MAX_SAFE_INTEGER, 0),
-    totalCleansed: clampInt(rec?.totalCleansed, 0, Number.MAX_SAFE_INTEGER, 0),
-    bestStreak: clampInt(rec?.bestStreak, 0, Number.MAX_SAFE_INTEGER, 0),
-    threeStarShifts: clampInt(rec?.threeStarShifts, 0, Number.MAX_SAFE_INTEGER, 0),
-    xp: clampInt(rec?.xp, 0, Number.MAX_SAFE_INTEGER, 0),
-  }
-}
-
 function validateContracts(
   rawDateKey: unknown,
   rawContracts: unknown,
   todayKey: string,
-  templateContracts: readonly DailyContract[],
+  template: readonly DailyContract[],
 ): { dailyDateKey: string; dailyContracts: DailyContract[] } {
   if (rawDateKey !== todayKey || !Array.isArray(rawContracts)) {
-    return {
-      dailyDateKey: todayKey,
-      dailyContracts: templateContracts.map((c) => ({ ...c })),
-    }
+    return { dailyDateKey: todayKey, dailyContracts: template.map((c) => ({ ...c })) }
   }
   const byId = new Map<string, Record<string, unknown>>()
   for (const entry of rawContracts) {
@@ -165,32 +109,19 @@ function validateContracts(
       byId.set(rec.id, rec)
     }
   }
-  const merged = templateContracts.map((tpl) => {
-    const saved = byId.get(tpl.id)
-    if (!saved) {
-      return { ...tpl }
-    }
-    const progress = clampInt(saved.progress, 0, tpl.target, 0)
-    const claimed = progress >= tpl.target ? readBool(saved.claimed, false) : false
-    return { ...tpl, progress, claimed }
-  })
   return {
     dailyDateKey: todayKey,
-    dailyContracts: merged,
+    dailyContracts: template.map((tpl) => {
+      const saved = byId.get(tpl.id)
+      if (!saved) {
+        return { ...tpl }
+      }
+      const progress = clampInt(saved.progress, 0, tpl.target, 0)
+      return { ...tpl, progress, claimed: progress >= tpl.target && readBool(saved.claimed, false) }
+    }),
   }
 }
 
-function validateSettings(raw: unknown): GameSettings {
-  const rec = asRecord(raw)
-  return {
-    sfxMuted: readBool(rec?.sfxMuted, DEFAULT_SETTINGS.sfxMuted),
-    musicMuted: readBool(rec?.musicMuted, DEFAULT_SETTINGS.musicMuted),
-    hapticsOn: readBool(rec?.hapticsOn, DEFAULT_SETTINGS.hapticsOn),
-    assistOn: readBool(rec?.assistOn, DEFAULT_SETTINGS.assistOn),
-  }
-}
-
-/** Creates a fresh validated initial save state seeded for today's Moon Phase. */
 function createInitialMoonbellSave(date = new Date()): MoonbellSaveData {
   const profile = getDailyHauntProfile(date)
   return {
@@ -216,7 +147,6 @@ function validateMoonbellSave(raw: unknown): MoonbellSaveData {
   if (!root) {
     return createInitialMoonbellSave()
   }
-  const todayKey = getTodayDateKey()
   const profile = getDailyHauntProfile()
   const metaRec = asRecord(root.meta)
   const rawRelic = metaRec?.activeRelic
@@ -227,13 +157,19 @@ function validateMoonbellSave(raw: unknown): MoonbellSaveData {
   const { dailyDateKey, dailyContracts } = validateContracts(
     metaRec?.dailyDateKey,
     metaRec?.dailyContracts,
-    todayKey,
+    getTodayDateKey(),
     profile.contracts,
   )
-
-  const career = validateCareer(metaRec?.career)
-  const onboardingComplete = readBool(metaRec?.onboardingComplete, career.totalServed >= 3)
-
+  const career = validateIntMap(
+    metaRec?.career,
+    CAREER_KEYS,
+    Number.MAX_SAFE_INTEGER,
+  ) as unknown as CareerStats
+  const settingsRec = asRecord(root.settings)
+  const settings = { ...DEFAULT_SETTINGS }
+  for (const key of SETTINGS_KEYS) {
+    settings[key] = readBool(settingsRec?.[key], DEFAULT_SETTINGS[key])
+  }
   return {
     version: SAVE_VERSION,
     run: validateRun(root.run),
@@ -241,34 +177,25 @@ function validateMoonbellSave(raw: unknown): MoonbellSaveData {
       moonShards: clampInt(metaRec?.moonShards, 0, Number.MAX_SAFE_INTEGER, 0),
       moonCycle: clampInt(metaRec?.moonCycle, 1, Number.MAX_SAFE_INTEGER, 1),
       activeRelic,
-      upgrades: validateUpgrades(metaRec?.upgrades),
-      bonds: validateBonds(metaRec?.bonds),
+      upgrades: validateIntMap(metaRec?.upgrades, UPGRADE_KEYS, MAX_UPGRADE_LEVEL),
+      bonds: validateIntMap(metaRec?.bonds, ALL_GHOST_ARCHETYPES, MAX_BOND_LEVEL),
       career,
       dailyDateKey,
       dailyContracts,
-      onboardingComplete,
+      onboardingComplete: readBool(metaRec?.onboardingComplete, career.totalServed >= 3),
     },
-    settings: validateSettings(root.settings),
+    settings,
   }
 }
 
-function migrateLegacyRun(legacy: LegacyRunData): MoonbellSaveData {
-  const initial = createInitialMoonbellSave()
-  return {
-    ...initial,
-    run: {
-      level: clampInt(legacy.level, 1, TOTAL_SHIFTS, 1),
-      score: clampInt(legacy.score, 0, Number.MAX_SAFE_INTEGER, 0),
-    },
-  }
-}
-
-/** Validated, host-bridge-backed persistent save store for Moonbell Manor. */
 export const moonbellSaveStore = createGameSaveStore<MoonbellSaveData>({
   key: STORAGE_KEY,
   legacyKey: LEGACY_STORAGE_KEY,
   version: SAVE_VERSION,
   createDefault: () => createInitialMoonbellSave(),
   validate: validateMoonbellSave,
-  migrateLegacy: migrateLegacyRun,
+  migrateLegacy: (legacy: LegacyRunData): MoonbellSaveData => ({
+    ...createInitialMoonbellSave(),
+    run: validateRun(legacy),
+  }),
 })

@@ -22,7 +22,6 @@
  */
 import type { DailySpec } from '../data/daily.ts'
 import type { GuestClaim, OutlawMark } from '../data/medals.ts'
-
 /** The account's server-recorded medals and challenges, and what it earned with them. */
 export interface ProgressResponse {
   /** One per outlaw, by gauntlet slot. */
@@ -35,11 +34,9 @@ export interface ProgressResponse {
   migration: { xp: number; cash: number; at: number } | null
   storeLevel: number
 }
-
 export interface MigrateRequest {
   claim: GuestClaim
 }
-
 export interface MigrateResponse {
   ok: true
   /** What was granted (capped), and what the device claimed. */
@@ -49,13 +46,11 @@ export interface MigrateResponse {
   purse: number
   level: number
 }
-
 export interface ClaimRequest {
   challengeId: string
   /** The ranked run (session id) that won the duel. */
   runId: string
 }
-
 export interface ClaimResponse {
   ok: true
   challengeId: string
@@ -63,12 +58,10 @@ export interface ClaimResponse {
   /** Reward items newly earned with it. */
   granted: string[]
 }
-
 export interface LegendRequest {
   /** Most outlaws beaten in one Legend run on this device. */
   beaten: number
 }
-
 export interface DailyResponse {
   spec: DailySpec
   /** Attempts used today by you (signed in) or this network (guest). */
@@ -81,20 +74,17 @@ export interface DailyResponse {
   /** Epoch ms the day rolls over. */
   endsAt: number
 }
-
 export interface DailyBoardRow {
   rank: number
   name: string
   ms: number
 }
-
 export interface DailyBoardResponse {
   day: string
   rows: DailyBoardRow[]
   /** Your rank and time today (signed in and on the board), or null. */
   you: { rank: number; ms: number } | null
 }
-
 /** The `result` of a daily duel adds these (the ranked message's extra fields are ignored by old clients). */
 export interface DailyResultExtra {
   /** Your place on today's board after this attempt (win only). */

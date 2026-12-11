@@ -1,4 +1,4 @@
-import type { AnimTrack, Entity } from 'playcanvas'
+import type { AnimTrack, ContainerResource, Entity } from 'playcanvas'
 import { ASSETS, DYNAMIC_ASSETS } from '../content/manifest.ts'
 import { DEFAULT_LOADOUT, type Loadout } from '../data/catalog.ts'
 import type { Dyes } from '../data/dye.ts'
@@ -8,24 +8,21 @@ import {
   equippedActor,
   setRigidEquipmentBatching,
 } from '../scene/native-equipment.ts'
+import { prepareNativeMaterials } from '../scene/native-materials.ts'
 import type { AnimatedRider } from './actor-animation.ts'
-import { commonCharacters } from './actor-assets.ts'
 import { createRiderPose, type RiderPose } from './actor-pose.ts'
 import type { GameApplication } from './application.ts'
 import type { NativeRagdolls } from './ragdolls.ts'
-
 export interface RiderAppearance {
   loadout: Loadout
   dyes: Dyes
   key: string
 }
-
 export interface PreparedCharacterBundle {
   readonly root: Entity
   dispose: () => void
   take: () => { actor: DuelActor; key: string; release: () => void }
 }
-
 export interface Rider extends AnimatedRider {
   key: string
   throwingUntil: number
@@ -35,9 +32,19 @@ export interface Rider extends AnimatedRider {
   heldPending: Set<string>
   heldFailures: Set<string>
 }
-
-const heldUrl = (weapon: 'rifle' | 'shotgun'): string => DYNAMIC_ASSETS[`held-${weapon}`].url
-
+export async function commonCharacters(game: GameApplication): Promise<() => void> {
+  const [, fallback] = await Promise.all([
+    game.loadContainer(ASSETS.moves.url),
+    game.loadContainer(ASSETS['outlaw-0'].url),
+    game.loadContainer(DYNAMIC_ASSETS['held-rifle'].url),
+    game.loadContainer(DYNAMIC_ASSETS['held-shotgun'].url),
+  ])
+  return prepareNativeMaterials(game, fallback.resource as ContainerResource)
+}
+export async function loadCharacterTracks(game: GameApplication): Promise<AnimTrack[]> {
+  const moves = await game.loadContainer(ASSETS.moves.url)
+  return (moves.resource as ContainerResource).animations.map((clip) => clip.resource as AnimTrack)
+}
 export async function prepareCharacters(
   game: GameApplication,
   appearance?: RiderAppearance,
@@ -80,34 +87,21 @@ export async function prepareCharacters(
     },
   }
 }
-
-export function createFallbackActor(
-  game: GameApplication,
-  id: string,
-  suffix = 'loading',
-): Promise<DuelActor> {
-  return DuelActor.create(game, ASSETS['outlaw-0'].url, `rider-${id}-${suffix}`)
-}
-
-export function createRiderActor(
+export const createFallbackActor = (game: GameApplication, id: string, suffix = 'loading') =>
+  DuelActor.create(game, ASSETS['outlaw-0'].url, `rider-${id}-${suffix}`)
+export const createRiderActor = (
   game: GameApplication,
   id: string,
   isOwn: boolean,
   appearance: RiderAppearance | undefined,
-): Promise<DuelActor> {
-  if (appearance) {
-    return equippedActor(game, appearance.loadout, appearance.dyes, {
-      local: isOwn,
-      carryDrawn: true,
-    })
-  }
-  return DuelActor.create(
-    game,
-    ASSETS[`outlaw-${Math.abs(Number(id)) % 17}` as keyof typeof ASSETS].url,
-    `rider-${id}`,
-  )
-}
-
+): Promise<DuelActor> =>
+  appearance
+    ? equippedActor(game, appearance.loadout, appearance.dyes, { local: isOwn, carryDrawn: true })
+    : DuelActor.create(
+        game,
+        ASSETS[`outlaw-${Math.abs(Number(id)) % 17}` as keyof typeof ASSETS].url,
+        `rider-${id}`,
+      )
 export function createAssignedRider(ctx: {
   game: GameApplication
   ragdolls: NativeRagdolls
@@ -146,7 +140,6 @@ export function createAssignedRider(ctx: {
     heldFailures: new Set(),
   }
 }
-
 export function requestRiderHeldWeapon(
   game: GameApplication,
   rider: Rider,
@@ -157,7 +150,7 @@ export function requestRiderHeldWeapon(
     return
   }
   rider.heldPending.add(weapon)
-  void attachHeldWeapon(game, rider.actor, weapon, heldUrl(weapon))
+  void attachHeldWeapon(game, rider.actor, weapon, DYNAMIC_ASSETS[`held-${weapon}`].url)
     .then((model) => {
       if (ctx.aborted() || !rider.actor.root.parent) {
         model.destroy()

@@ -20,61 +20,55 @@ import {
 import { OUTLAWS } from '../data/outlaws.ts'
 import { challengePay, type Meta } from '../meta/progress.ts'
 import { currentPlayer } from '../net/auth.ts'
-import { button, el, panelSheet } from './sheet.ts'
-
+import { addBtn, el, panelSheet } from './sheet.ts'
 export interface MapLinks {
   gazette: () => void
   achievements: () => void
 }
-
 function medalRow(parent: HTMLElement, tier: number): void {
   const pips = el('span', 'ow-map-pips', parent)
   pips.setAttribute('aria-label', tier > 0 ? `${TIERS[tier - 1]} medal` : 'No medal yet')
   for (const [i, t] of TIERS.entries()) {
-    const pip = el('span', `ow-map-pip ow-map-pip-${t}${tier > i ? ' on' : ''}`, pips)
-    pip.setAttribute('aria-hidden', 'true')
+    el('span', `ow-map-pip ow-map-pip-${t}${tier > i ? ' on' : ''}`, pips).setAttribute(
+      'aria-hidden',
+      'true',
+    )
   }
 }
-
 function sets(parent: HTMLElement, meta: Meta): void {
   const t = tally(meta.marks())
   const row = el('div', 'ow-map-sets', parent)
-  const cell = (label: string, n: number, cls: string): void => {
+  const cells: [string, number, string][] = [
+    ['Bronze', t.bronze, 'ow-map-pip-bronze'],
+    ['Silver', t.silver, 'ow-map-pip-silver'],
+    ['Gold', t.gold, 'ow-map-pip-gold'],
+    ['Challenges', t.challenges, 'ow-map-set-ch'],
+  ]
+  for (const [label, n, cls] of cells) {
     const c = el('div', `ow-map-set ${cls}`, row)
     el('b', 'ow-t-num', c, `${n}/${OUTLAW_COUNT}`)
     el('span', '', c, label)
   }
-  cell('Bronze', t.bronze, 'ow-map-pip-bronze')
-  cell('Silver', t.silver, 'ow-map-pip-silver')
-  cell('Gold', t.gold, 'ow-map-pip-gold')
-  cell('Challenges', t.challenges, 'ow-map-set-ch')
 }
-
 function purse(parent: HTMLElement, meta: Meta): void {
-  const p = meta.guestPurse()
   if (currentPlayer()) {
-    el(
-      'p',
-      'ow-hub-note ow-map-purse',
-      parent,
-      meta.account
-        ? 'Medals and challenges pay once, on ranked runs. Practice wins show here but don’t pay.'
-        : 'Medals pay once each, on ranked runs.',
-    )
+    const msg = meta.account
+      ? 'Medals and challenges pay once, on ranked runs. Practice wins show here but don’t pay.'
+      : 'Medals pay once each, on ranked runs.'
+    el('p', 'ow-hub-note ow-map-purse', parent, msg)
     return
   }
+  const p = meta.guestPurse()
+  const fmt = (n: number) => n.toLocaleString('en-US')
   el(
     'p',
     'ow-hub-note ow-map-purse',
     parent,
-    `Guest earnings: ${money(p.cash)} and ${p.xp.toLocaleString('en-US')} XP. ` +
-      `Sign in to keep up to ${money(GUEST_CAP.cash)} and ${GUEST_CAP.xp.toLocaleString('en-US')} XP.`,
+    `Guest earnings: ${money(p.cash)} and ${fmt(p.xp)} XP. Sign in to keep up to ${money(GUEST_CAP.cash)} and ${fmt(GUEST_CAP.xp)} XP.`,
   )
 }
-
 /** A challenge's task loses its full stop when the pay follows it on the same line. */
 const END_STOP = /\.$/u
-
 function outlawRow(list: HTMLElement, meta: Meta, i: number): void {
   const o = OUTLAWS[i]
   const c = CHALLENGES[i]
@@ -91,11 +85,8 @@ function outlawRow(list: HTMLElement, meta: Meta, i: number): void {
   el('span', 'ow-map-epithet', who, o.epithet)
   const medal = el('div', 'ow-map-medal', li)
   medalRow(medal, m?.tier ?? 0)
-  let best = beaten ? 'no medal yet' : '—'
-  if (m?.bestMs) {
-    best = `${m.bestMs} ms`
-  }
-  el('span', 'ow-map-best ow-t-num', medal, best)
+  const fallback = beaten ? 'no medal yet' : '—'
+  el('span', 'ow-map-best ow-t-num', medal, m?.bestMs ? `${m.bestMs} ms` : fallback)
   el('span', 'ow-map-need ow-t-num', medal, `Silver ${ms[1]} · Gold ${ms[2]} ms`).title =
     'Any win earns bronze. Touchscreen practice subtracts 40 ms before awarding your medal.'
   const ch = el('div', `ow-map-ch${m?.challenge ? ' done' : ''}`, li)
@@ -108,7 +99,6 @@ function outlawRow(list: HTMLElement, meta: Meta, i: number): void {
     `${c.task.replace(END_STOP, '')} · ${pay.xp} XP${pay.cash ? ` + ${money(pay.cash)}` : ''}${isClaim(c) ? ' · Tap his hat' : ''}`,
   )
 }
-
 function rewards(parent: HTMLElement, meta: Meta): void {
   el('h3', 'ow-map-h', parent, 'Rewards')
   const owned = new Set(meta.account?.rewards ?? [])
@@ -138,7 +128,6 @@ function rewards(parent: HTMLElement, meta: Meta): void {
     el('i', '', li, status)
   }
 }
-
 /** Opens the map over `root`. */
 export function openGauntletMap(root: HTMLElement, meta: Meta, links: MapLinks): void {
   let off = (): void => undefined
@@ -160,9 +149,18 @@ export function openGauntletMap(root: HTMLElement, meta: Meta, links: MapLinks):
     }
     rewards(s.body, meta)
     const row = el('div', 'ow-hub-row', s.body)
-    button(row, 'Read the Gazette', () => links.gazette()).title =
-      'Open past issues of The Perdition Gazette'
-    button(row, 'Achievements', () => links.achievements()).title = 'View your achievements'
+    addBtn(
+      row,
+      'Read the Gazette',
+      { className: 'ow-btn', title: 'Open past issues of The Perdition Gazette' },
+      links.gazette,
+    )
+    addBtn(
+      row,
+      'Achievements',
+      { className: 'ow-btn', title: 'View your achievements' },
+      links.achievements,
+    )
   }
   paint()
   off = meta.onChange(paint)

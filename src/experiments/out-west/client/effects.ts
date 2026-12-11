@@ -37,7 +37,6 @@ interface EffectHooks {
   fire?: (id: string, weapon: Report['sound']) => void
   muzzle?: (id: string) => { position: Vec3; direction: Vec3 } | null
   trace?: (from: Vec3, to: Vec3) => Vec3 | null | undefined
-  /** The presented riders, the local rider's id, combat state and loadouts, for world audio. */
   riders?: () => ReadonlyMap<string, PlayerState>
   selfId?: () => string
   world?: () => { readonly players: readonly (Player | null)[]; readonly grid: Grid } | undefined
@@ -48,12 +47,7 @@ interface PendingShot {
   end?: Point
   pellets?: readonly Point[]
 }
-const REVOLVER = {
-  sound: 'revolver',
-  interval: REVOLVER_FIRE_MS,
-  kick: 0.02,
-  flash: 0.26,
-} as const
+const REVOLVER = { sound: 'revolver', interval: REVOLVER_FIRE_MS, kick: 0.02, flash: 0.26 } as const
 const RIFLE = { sound: 'rifle', interval: RIFLE_FIRE_MS, kick: 0.03, flash: 0.3 } as const
 const SHOTGUN = { sound: 'shotgun', interval: SHOTGUN_FIRE_MS, kick: 0.045, flash: 0.42 } as const
 const RECOIL_SETTLE_SECONDS = 0.08
@@ -62,27 +56,16 @@ const WEAPON_REPORTS = new Map<number, Report>([
   [WEAPON_RIFLE, RIFLE],
   [WEAPON_SHOTGUN, SHOTGUN],
 ])
-/** Pellet strikes heard per shotgun blast (the rest land under them). */
 const PELLET_SOUNDS = 3
-/** Poses carry the standing capsule's centre; the boots are half a body below it. */
 const sole = (pose: PlayerState): number => pose.y - BODY_HEIGHT / 2
-function reportForFlags(flags: number): Report {
-  if (flags & SHOT_RIFLE) {
-    return RIFLE
-  }
-  if (flags & SHOT_SHOTGUN) {
-    return SHOTGUN
-  }
-  return REVOLVER
-}
-
+const reportForFlags = (flags: number): Report =>
+  (flags & SHOT_RIFLE ? RIFLE : undefined) ?? (flags & SHOT_SHOTGUN ? SHOTGUN : REVOLVER)
 /** Native pooled presentation: input fires immediately; only authoritative events confirm impacts. */
 export class GameEffects {
   private readonly game: GameApplication
   private readonly hooks: EffectHooks
   private readonly visuals: ShotVisuals
   private readonly audio: FrontierAudio
-  /** Each rider's reload and weapon last frame, for the foley edges. */
   private readonly hands = new Map<number, { reload: number; weapon: number }>()
   private readonly abort = new AbortController()
   private readonly start = new Vec3()
@@ -122,22 +105,15 @@ export class GameEffects {
       Reflect.set(globalThis, '__frontierAudio', this.audio)
     }
     game.app.on('update', this.update)
-    globalThis.addEventListener('pointerup', this.resumeAudio, {
-      signal: this.abort.signal,
-    })
-    globalThis.addEventListener('keydown', this.resumeAudio, {
-      signal: this.abort.signal,
-    })
+    for (const type of ['pointerup', 'keydown'] as const) {
+      globalThis.addEventListener(type, this.resumeAudio, { signal: this.abort.signal })
+    }
   }
   event(event: SimEvent): void {
     const accepted = this.hooks.event?.(event)
-    if (event.type === 'prop_break') {
-      if (accepted === true) {
-        this.audio.impact('wood', event.point, 0.9)
-      }
-      return
-    }
-    if (event.type === 'shot') {
+    if (event.type === 'prop_break' && accepted === true) {
+      this.audio.impact('wood', event.point, 0.9)
+    } else if (event.type === 'shot') {
       this.confirmShot(event)
     } else if (event.type === 'showdown_call') {
       this.audio.play('bell', null)
@@ -149,23 +125,18 @@ export class GameEffects {
         { x: event.x, y: 0.5, z: event.z },
         { range: 'gun', air: true, space: 0.9 },
       )
-    } else if (event.type === 'damage') {
-      if (event.attacker === this.self()) {
-        this.audio.hitMarker(false)
-      }
+    } else if (event.type === 'damage' && event.attacker === this.self()) {
+      this.audio.hitMarker(false)
     } else if (event.type === 'kill') {
       this.killed(event.victim, event.killer)
     } else if (event.type === 'deposit') {
       this.audio.play('deposit', event.player === this.self() ? null : this.riderAt(event.player), {
         range: 'foley',
       })
-    } else if (event.type === 'respawn') {
-      if (event.player === this.self()) {
-        this.audio.play('respawn', null)
-      }
+    } else if (event.type === 'respawn' && event.player === this.self()) {
+      this.audio.play('respawn', null)
     } else if (event.type === 'showdown_start') {
-      const mine = [event.showdown.a, event.showdown.b].includes(this.self())
-      this.audio.tension(true, mine)
+      this.audio.tension(true, [event.showdown.a, event.showdown.b].includes(this.self()))
     } else if (event.type === 'showdown_end') {
       this.audio.tension(false, false)
     }
@@ -186,7 +157,6 @@ export class GameEffects {
       this.audio.play('fall', { ...at, y: at.y - 0.8 }, { range: 'impact', volume: 0.8 })
     }
   }
-  /** Bullet strikes for an authoritative shot: the main end, and a few of a blast's pellets. */
   private strikes(event: Extract<SimEvent, { type: 'shot' }>): void {
     if (event.flags & SHOT_HIT) {
       this.audio.impact('body', event.end)
@@ -330,17 +300,11 @@ export class GameEffects {
       return
     }
     const manager = this.game.app.soundManager
-    if (manager.suspended) {
-      return
-    }
-    // Browser interruption/autoplay state is distinct from native manual suspension.
-    const context = manager.context
-    if (context?.state !== 'running') {
-      void context?.resume().catch(() => undefined)
+    if (!manager.suspended && manager.context?.state !== 'running') {
+      void manager.context?.resume().catch(() => undefined)
     }
   }
   private readonly update = (dt: number): void => {
-    // Camera-only kick (shots keep the input pitch): a sharp rise that settles over ~0.25 s.
     this.kick *= Math.exp(-dt / RECOIL_SETTLE_SECONDS)
     const riders = this.hooks.riders?.()
     if (!riders) {
@@ -348,10 +312,6 @@ export class GameEffects {
     }
     const self = this.hooks.selfId?.() ?? ''
     this.audio.update(dt, riders, self, (id) => this.hooks.spurs?.(id))
-    this.handFoley(riders, Number(self))
-  }
-  /** Reload and weapon-change foley at each rider who just started one. */
-  private handFoley(riders: ReadonlyMap<string, PlayerState>, self: number): void {
     for (const p of this.hooks.world?.()?.players ?? []) {
       if (!p) {
         continue
@@ -367,12 +327,12 @@ export class GameEffects {
       }
       const at = { x: pose.x, y: sole(pose) + 1.1, z: pose.z }
       if (p.weapon !== was.weapon) {
-        this.audio.foley('holster', at, p.id === self)
+        this.audio.foley('holster', at, p.id === Number(self))
       } else if (p.reloadTicks > 0 && was.reload <= 0) {
         this.audio.foley(
           p.weapon === WEAPON_REVOLVER ? 'reload-revolver' : 'reload-shell',
           at,
-          p.id === self,
+          p.id === Number(self),
         )
       }
     }

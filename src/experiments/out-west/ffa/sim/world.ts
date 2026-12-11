@@ -3,7 +3,6 @@
  * for a given seed and input sequence. The lobby DO runs it authoritatively; the client may run it
  * for prediction of its own movement (`move.ts`) only.
  */
-
 import { BTN_AIM, BTN_CROUCH, NONE, WEAPON_REVOLVER } from '../../contract/town.ts'
 import { canFire, fire, trigger, updateWeapon } from './combat.ts'
 import {
@@ -19,7 +18,7 @@ import {
   SPAWN_MIN_ENEMY_DIST,
   SPAWN_PROTECT_TICKS,
 } from './constants.ts'
-import { applyFallDamage, spillCarry } from './death.ts'
+import { applyDamage, clearPickups, spillCarry } from './death.ts'
 import { hasLineOfSight, type SpawnPoint } from './layout.ts'
 import {
   progressChannel,
@@ -29,13 +28,7 @@ import {
   updateStrongbox,
 } from './money.ts'
 import { inIframes, resetVertical, stopMoves } from './move.ts'
-import {
-  clearPickups,
-  firePickupWeapon,
-  maybeThrow,
-  updateFuses,
-  updatePickups,
-} from './pickups.ts'
+import { firePickupWeapon, maybeThrow, updateFuses, updatePickups } from './pickups.ts'
 import { handleCallout, updateShowdowns } from './showdown.ts'
 import {
   activePlayers,
@@ -56,13 +49,11 @@ import { clearSettledTumbleweeds } from './tumbleweed-hits.ts'
 import type { InputFrame, Player } from './types.ts'
 
 const IDLE_FRAME: InputFrame = { seq: 0, moveX: 0, moveZ: 0, aim: 0, buttons: 0, viewTime: 0 }
-
 interface SpawnScore {
   index: number
   nearest: number
   seen: boolean
 }
-
 function scoreSpawn(w: World, sp: SpawnPoint, index: number, self: Player): SpawnScore {
   let nearest = Number.POSITIVE_INFINITY
   for (const q of activePlayers(w)) {
@@ -72,7 +63,6 @@ function scoreSpawn(w: World, sp: SpawnPoint, index: number, self: Player): Spaw
   }
   return { index, nearest, seen: false }
 }
-
 /** At most eight native rays per shortlisted spawn; excess nearby threats are conservative. */
 function spawnSeen(w: World, sp: SpawnPoint, self: Player): boolean {
   const threats = [...activePlayers(w)]
@@ -110,10 +100,8 @@ function spawnSeen(w: World, sp: SpawnPoint, self: Player): boolean {
   }
   return false
 }
-
 /** Never spawn this close (m) to a living rider: two riders on one point lock up. */
 const SPAWN_CLEAR_M = 4
-
 /**
  * The safest spawn: prefer points ≥25 m from every enemy with no enemy line of sight within 35 m;
  * pick at random among the best few so spawns don't become predictable. A point with a rider
@@ -133,39 +121,37 @@ export function chooseSpawn(w: World, self: Player): SpawnPoint {
     }
   }
   const safe = scored.filter((s) => s.nearest >= SPAWN_MIN_ENEMY_DIST && !s.seen)
-  const pool = (safe.length > 0 ? safe : scored).toSorted(
-    (a, b) => b.nearest - a.nearest || a.index - b.index,
-  )
+  const pool = safe.length > 0 ? safe : scored
   const pick = pool[w.rng.int(0, Math.min(3, pool.length) - 1)] ?? pool[0]
   return spawns[pick?.index ?? 0] ?? { x: w.layout.size / 2, z: w.layout.size / 2, interior: false }
 }
-
 export function spawnPlayer(w: World, p: Player): void {
   const sp = chooseSpawn(w, p)
-  p.x = sp.x
-  p.z = sp.z
-  p.alive = true
-  p.hp = MAX_HP
-  p.spawnTick = w.tick
-  p.protectUntil = w.tick + SPAWN_PROTECT_TICKS
-  p.ammo = REVOLVER_ROUNDS
-  p.reloadTicks = 0
   stopMoves(p)
   resetVertical(p)
-  p.jumpCooldown = 0
-  p.slideCooldown = 0
-  p.sprintLock = 0
-  p.bloom = 0
-  p.fireQueued = false
-  p.fireCooldownMs = 0
-  p.lastFireTick = w.tick - HOLSTER_TICKS
-  p.deadEyeStart = -1
-  p.hatless = false
+  Object.assign(p, {
+    x: sp.x,
+    z: sp.z,
+    alive: true,
+    hp: MAX_HP,
+    spawnTick: w.tick,
+    protectUntil: w.tick + SPAWN_PROTECT_TICKS,
+    ammo: REVOLVER_ROUNDS,
+    reloadTicks: 0,
+    jumpCooldown: 0,
+    slideCooldown: 0,
+    sprintLock: 0,
+    bloom: 0,
+    fireQueued: false,
+    fireCooldownMs: 0,
+    lastFireTick: w.tick - HOLSTER_TICKS,
+    deadEyeStart: -1,
+    hatless: false,
+    lastDamageTick: -1_000_000,
+  })
   clearPickups(p)
-  p.lastDamageTick = -1_000_000
   w.events.push({ type: 'respawn', player: p.id })
 }
-
 /** Add a player in the first free slot and spawn them. Returns the id, or −1 if full. */
 export function addPlayer(w: World, init: PlayerInit): number {
   const id = w.players.indexOf(null)
@@ -177,7 +163,6 @@ export function addPlayer(w: World, init: PlayerInit): number {
   spawnPlayer(w, p)
   return id
 }
-
 /** Free the slot of a player who has gone (after the lobby has settled them). */
 export function removePlayer(w: World, id: number): void {
   w.players[id] = null
@@ -185,7 +170,6 @@ export function removePlayer(w: World, id: number): void {
     w.mostWanted = NONE
   }
 }
-
 /** Socket dropped: the avatar stands still and vulnerable for 10 s, then its carry drops. */
 export function disconnectPlayer(w: World, p: Player): void {
   if (p.lingerUntil < 0) {
@@ -193,31 +177,22 @@ export function disconnectPlayer(w: World, p: Player): void {
     p.channel = null
   }
 }
-
 export function reconnectPlayer(p: Player): void {
   p.lingerUntil = -1
 }
-
 export function historyFlags(w: World, p: Player): number {
   if (!p.alive) {
     return HIST_PRESENT
   }
-  let f = HIST_PRESENT | HIST_ALIVE
-  if (inIframes(p)) {
-    f |= HIST_IFRAMES
-  }
-  if (isProtected(w, p)) {
-    f |= HIST_PROTECTED
-  }
-  if (p.showdown >= 0) {
-    f |= HIST_SHOWDOWN
-  }
-  if (p.crouched) {
-    f |= HIST_CROUCHED
-  }
-  return f
+  return (
+    HIST_PRESENT |
+    HIST_ALIVE |
+    (inIframes(p) ? HIST_IFRAMES : 0) |
+    (isProtected(w, p) ? HIST_PROTECTED : 0) |
+    (p.showdown >= 0 ? HIST_SHOWDOWN : 0) |
+    (p.crouched ? HIST_CROUCHED : 0)
+  )
 }
-
 function lifecycle(w: World, p: Player): void {
   if (p.lingerUntil >= 0 && w.tick >= p.lingerUntil) {
     spillCarry(w, p, NONE, false)
@@ -240,7 +215,6 @@ function lifecycle(w: World, p: Player): void {
     p.hp = Math.min(MAX_HP, p.hp + REGEN_PER_TICK)
   }
 }
-
 function act(w: World, p: Player, f: InputFrame, aliveAtStart: boolean): void {
   if (p.lingerUntil >= 0) {
     return
@@ -261,7 +235,6 @@ function act(w: World, p: Player, f: InputFrame, aliveAtStart: boolean): void {
     startChannel(w, p, f.buttons)
   }
 }
-
 /**
  * Advance one tick. `frames[id]` is that player's input for this tick (null: repeat nothing).
  * Events for the tick are in `w.events` afterwards.
@@ -288,7 +261,7 @@ export function step(w: World, frames: readonly (InputFrame | null | undefined)[
       p.moving = false
     }
     if (p.fallDamage > 0 && p.alive) {
-      applyFallDamage(w, p, p.fallDamage)
+      applyDamage(w, p, null, { amount: p.fallDamage })
       p.fallDamage = 0
     }
   }

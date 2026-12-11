@@ -30,7 +30,6 @@ import { currentPlayer, onAuthChange } from '../net/auth.ts'
 import { claimChallenge, claimLegend, fetchProgress, migrateGuest } from '../net/meta.ts'
 import { loadMeta, type MetaSave, type SaveData, saveMeta } from '../save.ts'
 import { type DuelReport, onDuelReport } from './events.ts'
-
 /** A line for the toast stack. */
 export interface Toast {
   kind: 'medal' | 'challenge' | 'achievement' | 'purse' | 'daily'
@@ -39,7 +38,6 @@ export interface Toast {
   line: string
   tier?: TierRank
 }
-
 export interface MetaDeps {
   /** The run save (cowardice and attempts this run). */
   save: () => SaveData
@@ -47,23 +45,22 @@ export interface MetaDeps {
   runId: () => string | null
   toast: (t: Toast) => void
 }
-
-/** Wait this long after a ranked win before claiming its hat (the credit job books the win first). */
 const CLAIM_DELAY_MS = 2500
 const CLAIM_TRIES = 4
-/** Legend items start at six outlaws beaten. */
 const LEGEND_CLAIM_AT = 6
 const BOSS = OUTLAW_COUNT - 1
-
 type Where = 'ledger' | 'practice' | 'guest'
-
 const WHERE: Readonly<Record<Where, string>> = {
   ledger: 'Added to your account.',
   practice: 'Practice only. Win it on a ranked run to get paid.',
   guest: 'Added to your guest purse.',
 }
-
 const shortName = (level: number): string => OUTLAWS[level]?.name ?? `Outlaw ${level + 1}`
+const pushUnique = <T>(arr: T[], v: T): void => {
+  if (!arr.includes(v)) {
+    arr.push(v)
+  }
+}
 
 export class Meta {
   readonly data: MetaSave
@@ -74,48 +71,36 @@ export class Meta {
   /** Outlaws you drew early on in the current run (Hardin's challenge needs a clean kill). */
   private readonly drewEarly = new Set<number>()
   private syncing = null as Promise<void> | null
-
+  private readonly pending: DuelReport[] = []
   constructor(deps: MetaDeps) {
     this.deps = deps
     this.data = loadMeta()
     onDuelReport((r) => this.later(r))
-    // a report still queued when the page goes away is booked then
     globalThis.addEventListener?.('pagehide', () => this.flush())
-    onAuthChange(() => {
-      this.sync().catch(() => undefined)
-    })
+    onAuthChange(() => void this.sync().catch(() => undefined))
   }
-
   /** Listen for any change (the map and the hub repaint). Returns the unsubscribe. */
   onChange(fn: () => void): () => void {
     this.changed.add(fn)
-    return () => {
-      this.changed.delete(fn)
-    }
+    return () => this.changed.delete(fn)
   }
-
   private commit(): void {
     saveMeta(this.data)
     for (const fn of this.changed) {
       fn()
     }
   }
-
-  // ─── what the map shows ──────────────────────────────────────────────────────────────────────
-
   /** Per outlaw: the better of this device's mark and the account's. */
   marks(): OutlawMark[] {
     return Array.from({ length: OUTLAW_COUNT }, (_, i) =>
       mergeMark(this.data.marks[i], this.account?.marks[i]),
     )
   }
-
   /** The device's guest purse (uncapped), and what would migrate (capped). */
   guestPurse(): { xp: number; cash: number; migrates: { xp: number; cash: number } } {
     const c = guestCredit({ marks: this.data.marks, clears: this.data.clears })
     return { ...c.raw, migrates: { xp: c.xp, cash: c.cash } }
   }
-
   achievementState(): AchievementState {
     const s = this.data.stats
     return {
@@ -132,23 +117,7 @@ export class Meta {
       moments: new Set(s.moments),
     }
   }
-
-  // ─── the duel's reports ──────────────────────────────────────────────────────────────────────
-
-  private moment(m: string): void {
-    if (!this.data.stats.moments.includes(m)) {
-      this.data.stats.moments.push(m)
-    }
-  }
-
-  /** Reports waiting for idle time, in order. */
-  private readonly pending: DuelReport[] = []
-
-  /**
-   * Book a duel's report in idle time, not on the frame of the shot that ended it (the stats,
-   * marks, achievements and the save were 2 ms of the winning frame at the floor proxy). Order is
-   * kept, so a drawn-early report still lands before the win that reads it.
-   */
+  /** Book a duel's report in idle time, not on the frame of the shot that ended it. */
   private later(r: DuelReport): void {
     this.pending.push(r)
     if (this.pending.length > 1) {
@@ -161,13 +130,11 @@ export class Meta {
       setTimeout(run, 400)
     }
   }
-
   private flush(): void {
     for (const r of this.pending.splice(0)) {
       this.onReport(r)
     }
   }
-
   private onReport(r: DuelReport): void {
     if (r.outcome === 'coward') {
       this.drewEarly.add(r.level)
@@ -181,26 +148,18 @@ export class Meta {
       s.fakesBeaten++
     }
     if (r.reactionMs !== null && r.reactionMs > 0 && r.reactionMs < 180) {
-      this.moment('lightning')
+      pushUnique(this.data.stats.moments, 'lightning')
     }
     if (r.daily) {
-      const day = dayKey()
-      if (!s.dailyDays.includes(day)) {
-        s.dailyDays.push(day)
-      }
-      this.finish()
-      return
-    }
-    if (r.legend) {
+      pushUnique(s.dailyDays, dayKey())
+    } else if (r.legend) {
       this.data.legendBest = Math.max(this.data.legendBest, r.level + 1)
       this.claimLegend()
-      this.finish()
-      return
+    } else {
+      this.onGauntletWin(r)
     }
-    this.onGauntletWin(r)
     this.finish()
   }
-
   private onGauntletWin(r: DuelReport): void {
     const save = this.deps.save()
     const level = r.level
@@ -208,7 +167,15 @@ export class Meta {
       return
     }
     this.data.clears |= 1 << level
-    this.gauntletMoments(r, save)
+    if (r.hatShot) {
+      this.data.stats.hats++
+    }
+    if ((save.attempts[level] ?? 1) >= 6) {
+      pushUnique(this.data.stats.moments, 'stubborn')
+    }
+    if (level === BOSS && save.cowardice === 0) {
+      pushUnique(this.data.stats.moments, 'clean-clear')
+    }
     const clean = !this.drewEarly.has(level)
     this.drewEarly.delete(level)
     const prev = this.data.marks[level] ?? emptyMark()
@@ -233,70 +200,48 @@ export class Meta {
     }
     this.announce(r, { prev, tier, met, challenge: c })
   }
-
   /** The toasts for a gauntlet win, and the hat claim on a ranked run. */
   private announce(
     r: DuelReport,
     w: { prev: OutlawMark; tier: TierRank; met: boolean; challenge: Challenge | undefined },
   ): void {
-    const account = this.account?.marks[r.level]
     const signedIn = currentPlayer() !== null
-    const paysAccount = r.ranked && signedIn
+    const pays = r.ranked && signedIn
     let where: Where = 'guest'
-    if (paysAccount) {
+    if (pays) {
       where = 'ledger'
     } else if (signedIn) {
       where = 'practice'
     }
-    if (w.tier > Math.max(w.prev.tier, paysAccount ? (account?.tier ?? 0) : 0)) {
-      this.medalToast(r.level, w.tier, r.reactionMs ?? 0, where)
+    const account = this.account?.marks[r.level]
+    if (w.tier > Math.max(w.prev.tier, pays ? (account?.tier ?? 0) : 0)) {
+      const name = tierName(w.tier) ?? 'bronze'
+      const pay = MEDAL_PAY[name]
+      this.deps.toast({
+        kind: 'medal',
+        tier: w.tier,
+        kicker: `${name} medal`,
+        title: shortName(r.level),
+        line: `${Math.round(r.reactionMs ?? 0)} ms · ${pay.xp} XP + $${pay.cash}. ${WHERE[where]}`.trimEnd(),
+      })
     }
     const c = w.challenge
     if (!(w.met && c)) {
       return
     }
     if (!w.prev.challenge) {
-      this.challengeToast(c, where)
+      const pay = challengePay(c)
+      this.deps.toast({
+        kind: 'challenge',
+        kicker: 'Challenge complete',
+        title: c.title,
+        line: `${pay.xp} XP${pay.cash ? ` + $${pay.cash}` : ''}. ${WHERE[where]}`,
+      })
     }
-    if (isClaim(c) && paysAccount && !account?.challenge) {
+    if (isClaim(c) && pays && !account?.challenge) {
       this.claimHat(c, this.deps.runId())
     }
   }
-
-  private gauntletMoments(r: DuelReport, save: SaveData): void {
-    if (r.hatShot) {
-      this.data.stats.hats++
-    }
-    if ((save.attempts[r.level] ?? 1) >= 6) {
-      this.moment('stubborn')
-    }
-    if (r.level === BOSS && save.cowardice === 0) {
-      this.moment('clean-clear')
-    }
-  }
-
-  private medalToast(level: number, tier: TierRank, ms: number, where: Where): void {
-    const name = tierName(tier) ?? 'bronze'
-    const pay = MEDAL_PAY[name]
-    this.deps.toast({
-      kind: 'medal',
-      tier,
-      kicker: `${name} medal`,
-      title: shortName(level),
-      line: `${Math.round(ms)} ms · ${pay.xp} XP + $${pay.cash}. ${WHERE[where]}`.trimEnd(),
-    })
-  }
-
-  private challengeToast(c: Challenge, where: Where): void {
-    const pay = isClaim(c) ? CLAIM_PAY : CHALLENGE_PAY
-    this.deps.toast({
-      kind: 'challenge',
-      kicker: 'Challenge complete',
-      title: c.title,
-      line: `${pay.xp} XP${pay.cash ? ` + $${pay.cash}` : ''}. ${WHERE[where]}`,
-    })
-  }
-
   /** A hat shot on a ranked run: claim it once the server has booked the win. */
   private claimHat(c: Challenge, runId: string | null): void {
     if (!runId) {
@@ -306,26 +251,16 @@ export class Meta {
       const r = await claimChallenge(c.id, runId)
       if (r.ok || r.status === 409) {
         await this.sync()
-        return
-      }
-      if (r.status === 403 && n + 1 < CLAIM_TRIES) {
+      } else if (r.status === 403 && n + 1 < CLAIM_TRIES) {
         // the credit job may not have booked the win yet
-        setTimeout(
-          () => {
-            attempt(n + 1).catch(() => undefined)
-          },
-          CLAIM_DELAY_MS * (n + 1),
-        )
+        setTimeout(() => void attempt(n + 1).catch(() => undefined), CLAIM_DELAY_MS * (n + 1))
       }
     }
-    setTimeout(() => {
-      attempt(0).catch(() => undefined)
-    }, CLAIM_DELAY_MS)
+    setTimeout(() => void attempt(0).catch(() => undefined), CLAIM_DELAY_MS)
   }
-
   private claimLegend(): void {
     if (currentPlayer() && this.data.legendBest >= LEGEND_CLAIM_AT) {
-      claimLegend(this.data.legendBest)
+      void claimLegend(this.data.legendBest)
         .then((r) => {
           if (r.ok) {
             this.account = r.value
@@ -335,37 +270,27 @@ export class Meta {
         .catch(() => undefined)
     }
   }
-
   /** Persist, announce new achievements, repaint. */
   private finish(): void {
-    for (const a of newlyEarned(this.achievementState(), this.data.achievements)) {
-      this.unlock(a)
+    for (const a of newlyEarned(this.achievementState(), this.data.achievements) as Achievement[]) {
+      this.data.achievements[a.id] = Date.now()
+      this.deps.toast({ kind: 'achievement', kicker: 'Achievement', title: a.title, line: a.line })
     }
     this.commit()
   }
-
-  private unlock(a: Achievement): void {
-    this.data.achievements[a.id] = Date.now()
-    this.deps.toast({ kind: 'achievement', kicker: 'Achievement', title: a.title, line: a.line })
-  }
-
   /** A Gazette page was read (the epilogue is slot 17). */
   readGazette(slot: number): void {
     const s = this.data.stats
     if (slot >= OUTLAW_COUNT) {
       s.epilogue = true
-    } else if (!s.gazette.includes(slot)) {
-      s.gazette.push(slot)
+    } else {
+      pushUnique(s.gazette, slot)
     }
     this.finish()
   }
-
   hasRead(slot: number): boolean {
     return slot >= OUTLAW_COUNT ? this.data.stats.epilogue : this.data.stats.gazette.includes(slot)
   }
-
-  // ─── the account ─────────────────────────────────────────────────────────────────────────────
-
   /** Load the account's progress, and migrate the guest purse into it once. */
   sync(): Promise<void> {
     this.syncing ??= this.doSync().finally(() => {
@@ -373,7 +298,6 @@ export class Meta {
     })
     return this.syncing
   }
-
   private async doSync(): Promise<void> {
     const player = currentPlayer()
     if (!player) {
@@ -381,40 +305,36 @@ export class Meta {
       this.commit()
       return
     }
-    // Only the first signed-in sync may announce a guest purse: later background syncs (a hat
-    // claim after a ranked win) must not tell an already signed-in player they were a guest.
+    // Only the first signed-in sync may announce a guest purse.
     const firstSignIn = this.data.stats.signedIn !== true
     this.data.stats.signedIn = true
     await this.migrate(player.accountId, firstSignIn)
     const r = await fetchProgress()
-    // an older server has no /progress: the device's marks carry on alone
     this.account = r.ok ? r.value : null
     this.claimLegend()
     this.finish()
   }
-
   private async migrate(accountId: string, announce: boolean): Promise<void> {
     if (this.data.migrated.includes(accountId)) {
       return
     }
     const purse = this.guestPurse()
     if (purse.xp === 0 && purse.cash === 0) {
-      // nothing to bring: leave the one migration for a device that has something
       return
     }
     const r = await migrateGuest({ marks: this.data.marks, clears: this.data.clears })
     if (r.ok) {
       this.data.migrated.push(accountId)
       if (announce) {
+        const cap =
+          r.value.claimed.xp > GUEST_CAP.xp || r.value.claimed.cash > GUEST_CAP.cash
+            ? ` Guests can keep up to $${GUEST_CAP.cash} + ${GUEST_CAP.xp} XP.`
+            : ''
         this.deps.toast({
           kind: 'purse',
           kicker: 'Guest purse',
           title: 'Guest earnings saved',
-          line: `$${r.value.cash} + ${r.value.xp} XP added to your account.${
-            r.value.claimed.xp > GUEST_CAP.xp || r.value.claimed.cash > GUEST_CAP.cash
-              ? ` Guests can keep up to $${GUEST_CAP.cash} + ${GUEST_CAP.xp} XP.`
-              : ''
-          }`,
+          line: `$${r.value.cash} + ${r.value.xp} XP added to your account.${cap}`,
         })
       }
     } else if (r.status === 409) {
@@ -423,7 +343,6 @@ export class Meta {
     this.commit()
   }
 }
-
 /** For the map's copy: what a challenge pays. */
 export const challengePay = (c: Challenge): { xp: number; cash: number } =>
   isClaim(c) ? CLAIM_PAY : CHALLENGE_PAY

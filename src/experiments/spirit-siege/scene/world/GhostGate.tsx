@@ -3,9 +3,9 @@ import { useMemo, useRef } from 'react'
 import type { Mesh } from 'three'
 import { MathUtils } from 'three'
 import { getSharedModelAssets } from '../assets/index.ts'
+import { P } from '../partBuilders.tsx'
 import { createSpectralPortalShaderMaterial } from '../shaders/ShaderMaterials.tsx'
 
-/** Grand Gothic Cemetery Gatehouse Portal with swung-open wrought-iron gates & lanterns. */
 export function GhostGate({
   position,
   rotY,
@@ -15,10 +15,12 @@ export function GhostGate({
   rotY: number
   waveActive: boolean
 }) {
-  const assets = useMemo(() => getSharedModelAssets(), [])
-  const portalRef = useRef<Mesh>(null)
-  const outerRingRef = useRef<Mesh>(null)
-  const innerRingRef = useRef<Mesh>(null)
+  const assets = getSharedModelAssets()
+  const [portalRef, outerRingRef, innerRingRef] = [
+    useRef<Mesh>(null),
+    useRef<Mesh>(null),
+    useRef<Mesh>(null),
+  ]
   const portalMat = useMemo(() => createSpectralPortalShaderMaterial(), [])
 
   useFrame(({ clock }) => {
@@ -41,111 +43,34 @@ export function GhostGate({
     }
   })
 
+  const m = P.mt('rl=ir:c=#232838,m=.75,r=.35 | br=ir:c=#2b3144,m=.78,r=.32')
+  const fl = `${waveActive ? '#67e8f9' : '#a5b4fc'},e=${waveActive ? '#06b6d4' : '#6366f1'},ei=2.2`
   return (
     <group position={position} rotation={[0, rotY, 0]}>
-      {[-1.48, 1.48].map((px) => (
-        <group key={`gp-${px}`} position={[px, 0, 0]}>
-          <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.96, 0.5, 0.96]} />
-            <meshStandardMaterial
-              map={assets.mossStoneTex}
-              bumpMap={assets.stoneBump}
-              bumpScale={0.05}
-              color="#7c8799"
-              roughness={0.88}
-            />
-          </mesh>
-          <mesh position={[0, 1.75, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.7, 2.6, 0.7]} />
-            <meshStandardMaterial
-              map={assets.stoneTex}
-              bumpMap={assets.stoneBump}
-              bumpScale={0.05}
-              color="#94a3b8"
-              roughness={0.84}
-            />
-          </mesh>
-          <mesh position={[0, 3.12, 0]} castShadow>
-            <boxGeometry args={[0.88, 0.22, 0.88]} />
-            <meshStandardMaterial map={assets.plasterTrimTex} color="#94a3b8" roughness={0.8} />
-          </mesh>
-          <mesh geometry={assets.cauldronGeom} position={[0, 3.22, 0]} scale={0.55} castShadow>
-            <meshStandardMaterial
-              map={assets.wroughtIronTex}
-              color="#2d3345"
-              metalness={0.64}
-              roughness={0.4}
-            />
-          </mesh>
-          <mesh geometry={assets.flameGeom} position={[0, 3.55, 0]} scale={0.95}>
-            <meshStandardMaterial
-              color={waveActive ? '#67e8f9' : '#a5b4fc'}
-              emissive={waveActive ? '#06b6d4' : '#6366f1'}
-              emissiveIntensity={2.2}
-            />
-          </mesh>
-        </group>
-      ))}
-
-      {[-1, 1].map((side) => (
+      {P.m(m)`
+        ${P.sF((s) => [
+          `b 0.96,0.5,0.96 | ${s * 1.48},0.25,0 | moss:c=#7c8799,r=.88 | - | 3`,
+          `b 0.7,2.6,0.7 | ${s * 1.48},1.75,0 | stB:c=#94a3b8,r=.84 | - | 3`,
+          `b 0.88,0.22,0.88 | ${s * 1.48},3.12,0 | pl:c=#94a3b8,r=.8 | - | 1`,
+          `g ${assets.cauldronGeom} | ${s * 1.48},3.22,0 | ir:c=#2d3345,m=.64,r=.4 | - | 1 | 0.55`,
+          `g ${assets.flameGeom} | ${s * 1.48},3.55,0 | ${fl} | - | - | 0.95`,
+        ])}
+        b 3.2,0.28,0.34 | 0,2.95,0 | ir:c=#2b3144,m=.7,r=.38 | - | 1
+        ${[-0.9, -0.45, 0, 0.45, 0.9].map((sx) => `n 0.075,0.46,4 | ${sx},${3.3 + (1 - Math.abs(sx)) * 0.24},0 | ir:c=#232838,m=.8,r=.3 | - | 1`)}
+      `}
+      {P.SIGNS.map((side) => (
         <group key={`gd-${side}`} position={[side * 1.12, 0, 0.22]} rotation={[0, side * -0.58, 0]}>
-          <mesh position={[-side * 0.45, 0.55, 0]}>
-            <boxGeometry args={[0.9, 0.08, 0.06]} />
-            <meshStandardMaterial
-              map={assets.wroughtIronTex}
-              color="#232838"
-              metalness={0.75}
-              roughness={0.35}
-            />
-          </mesh>
-          <mesh position={[-side * 0.45, 1.75, 0]}>
-            <boxGeometry args={[0.9, 0.08, 0.06]} />
-            <meshStandardMaterial
-              map={assets.wroughtIronTex}
-              color="#232838"
-              metalness={0.75}
-              roughness={0.35}
-            />
-          </mesh>
-          {[0.15, 0.42, 0.68].map((bar) => (
-            <mesh key={`gb-${side}-${bar}`} position={[-side * bar, 1.2, 0]} castShadow>
-              <cylinderGeometry args={[0.032, 0.036, 1.85, 6]} />
-              <meshStandardMaterial
-                map={assets.wroughtIronTex}
-                color="#2b3144"
-                metalness={0.78}
-                roughness={0.32}
-              />
-            </mesh>
-          ))}
+          {P.m(m)`
+            b 0.9,0.08,0.06 | ${-side * 0.45},0.55,0 | rl
+            b 0.9,0.08,0.06 | ${-side * 0.45},1.75,0 | rl
+            ${[0.15, 0.42, 0.68].map((bar) => `c 0.032,0.036,1.85,6 | ${-side * bar},1.2,0 | br | - | 1`)}
+          `}
         </group>
       ))}
-
-      <mesh position={[0, 2.95, 0]} castShadow>
-        <boxGeometry args={[3.2, 0.28, 0.34]} />
-        <meshStandardMaterial
-          map={assets.wroughtIronTex}
-          color="#2b3144"
-          metalness={0.7}
-          roughness={0.38}
-        />
-      </mesh>
       <mesh position={[0, 2.68, 0]}>
         <torusGeometry args={[1.38, 0.12, 8, 22, Math.PI]} />
         <meshStandardMaterial map={assets.stoneTex} color="#64748b" roughness={0.8} />
       </mesh>
-      {[-0.9, -0.45, 0, 0.45, 0.9].map((sx) => (
-        <mesh key={`sp-${sx}`} position={[sx, 3.3 + (1 - Math.abs(sx)) * 0.24, 0]} castShadow>
-          <coneGeometry args={[0.075, 0.46, 4]} />
-          <meshStandardMaterial
-            map={assets.wroughtIronTex}
-            color="#232838"
-            metalness={0.8}
-            roughness={0.3}
-          />
-        </mesh>
-      ))}
-
       <mesh ref={portalRef} position={[0, 1.55, 0]} material={portalMat}>
         <planeGeometry args={[2.5, 2.5]} />
       </mesh>
@@ -157,7 +82,6 @@ export function GhostGate({
         <torusGeometry args={[0.78, 0.055, 6, 6]} />
         <meshStandardMaterial color="#c4b5fd" emissive="#8b5cf6" emissiveIntensity={1.9} />
       </mesh>
-
       <pointLight
         position={[0, 1.8, 0.6]}
         color={waveActive ? '#38bdf8' : '#818cf8'}

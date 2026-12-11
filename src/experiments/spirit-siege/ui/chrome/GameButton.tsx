@@ -1,4 +1,6 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
+import { IconSvg } from '../../../shared/ui/svgParts.tsx'
+import { svg } from '../icons/svgHelpers.tsx'
 
 export type GameButtonVariant =
   | 'gold'
@@ -9,122 +11,66 @@ export type GameButtonVariant =
   | 'crimsonDark'
   | 'iron'
   | 'ironBrass'
-
 export type GameButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'tile'
 
 interface VariantPalette {
-  background: string
-  borderColor: string
-  lipColor: string
-  innerRim: string
+  bg: string
+  border: string
+  lip: string
+  rim: string
   glow: string
-  textColor: string
-  textShadow: string
-  filigreeColor: string
+  text: string
+  shadow: string
+  filigree: string
 }
 
-const VARIANT_PALETTES: Record<GameButtonVariant, VariantPalette> = {
-  gold: {
-    background: 'linear-gradient(180deg, #faeaaf 0%, #e5be58 52%, #c6962c 100%)',
-    borderColor: '#fff2c2',
-    lipColor: '#4a2e06',
-    innerRim: 'rgba(255, 250, 230, 0.66)',
-    glow: 'rgba(218, 172, 66, 0.42)',
-    textColor: '#140b02',
-    textShadow: '0 1px 0 rgba(255, 250, 230, 0.72)',
-    filigreeColor: '#5c3a0b',
-  },
-  emerald: {
-    background: 'linear-gradient(180deg, #1f7d67 0%, #145a4a 52%, #0b382d 100%)',
-    borderColor: '#7ee6cc',
-    lipColor: '#041c16',
-    innerRim: 'rgba(167, 243, 224, 0.34)',
-    glow: 'rgba(42, 168, 138, 0.38)',
-    textColor: '#f8fffd',
-    textShadow: '0 1px 2px rgba(2, 18, 14, 0.92)',
-    filigreeColor: '#99f0da',
-  },
-  sky: {
-    background: 'linear-gradient(180deg, #2e5d88 0%, #1e4063 54%, #122840 100%)',
-    borderColor: '#93c5fd',
-    lipColor: '#081320',
-    innerRim: 'rgba(191, 224, 252, 0.32)',
-    glow: 'rgba(56, 130, 196, 0.35)',
-    textColor: '#f7fbff',
-    textShadow: '0 1px 2px rgba(4, 10, 20, 0.92)',
-    filigreeColor: '#bae0ff',
-  },
-  amethyst: {
-    background: 'linear-gradient(180deg, #5f3482 0%, #3e1e59 54%, #240f36 100%)',
-    borderColor: '#d8b4fe',
-    lipColor: '#11061c',
-    innerRim: 'rgba(233, 213, 255, 0.32)',
-    glow: 'rgba(128, 72, 178, 0.36)',
-    textColor: '#fcf7ff',
-    textShadow: '0 1px 2px rgba(10, 4, 18, 0.94)',
-    filigreeColor: '#e9d5ff',
-  },
-  crimson: {
-    background: 'linear-gradient(180deg, #a62b42 0%, #7a182c 52%, #4a0c19 100%)',
-    borderColor: '#fda4af',
-    lipColor: '#22040b',
-    innerRim: 'rgba(255, 214, 222, 0.34)',
-    glow: 'rgba(176, 44, 68, 0.38)',
-    textColor: '#fff6f7',
-    textShadow: '0 1px 2px rgba(22, 3, 8, 0.92)',
-    filigreeColor: '#fecdd3',
-  },
-  crimsonDark: {
-    background: 'linear-gradient(180deg, #4d1424 0%, #2f0a15 55%, #1a040b 100%)',
-    borderColor: 'rgba(244, 114, 138, 0.68)',
-    lipColor: '#0d0205',
-    innerRim: 'rgba(253, 186, 198, 0.24)',
-    glow: 'rgba(143, 34, 56, 0.28)',
-    textColor: '#fff0f3',
-    textShadow: '0 1px 2px rgba(0, 0, 0, 0.95)',
-    filigreeColor: '#f5a3b3',
-  },
-  iron: {
-    background: 'linear-gradient(180deg, #272132 0%, #181322 55%, #0e0b14 100%)',
-    borderColor: 'rgba(196, 180, 148, 0.45)',
-    lipColor: '#060409',
-    innerRim: 'rgba(243, 231, 202, 0.16)',
-    glow: 'rgba(10, 7, 15, 0.5)',
-    textColor: '#f6edd8',
-    textShadow: '0 1px 2px rgba(0, 0, 0, 0.92)',
-    filigreeColor: '#c9ba9b',
-  },
-  ironBrass: {
-    background: 'linear-gradient(180deg, #2d2336 0%, #1c1524 55%, #100b17 100%)',
-    borderColor: 'rgba(218, 176, 82, 0.72)',
-    lipColor: '#060409',
-    innerRim: 'rgba(245, 224, 166, 0.26)',
-    glow: 'rgba(200, 155, 60, 0.22)',
-    textColor: '#fff4d8',
-    textShadow: '0 1px 2px rgba(0, 0, 0, 0.94)',
-    filigreeColor: '#e5c158',
-  },
+const mkPal = (s: string): VariantPalette => {
+  const [stops, border, lip, rim, glow, text, shadow, filigree] = s.split('|')
+  const [c0, c1, c2] = stops.split(',')
+  return {
+    bg: `linear-gradient(180deg, ${c0} 0%, ${c1} 52%, ${c2} 100%)`,
+    border,
+    lip,
+    rim,
+    glow,
+    text,
+    shadow,
+    filigree,
+  }
 }
 
-const BASE_HEIGHT_CLASS_RE = /(?:^|\s)h-(?:\[[^\]]+\]|full|auto|screen|fit|min|max|\d+)/u
+const PALETTES = Object.fromEntries(
+  `gold | #faeaaf,#e5be58,#c6962c|#fff2c2|#4a2e06|rgba(255, 250, 230, 0.66)|rgba(218, 172, 66, 0.42)|#140b02|0 1px 0 rgba(255, 250, 230, 0.72)|#5c3a0b
+emerald | #1f7d67,#145a4a,#0b382d|#7ee6cc|#041c16|rgba(167, 243, 224, 0.34)|rgba(42, 168, 138, 0.38)|#f8fffd|0 1px 2px rgba(2, 18, 14, 0.92)|#99f0da
+sky | #2e5d88,#1e4063,#122840|#93c5fd|#081320|rgba(191, 224, 252, 0.32)|rgba(56, 130, 196, 0.35)|#f7fbff|0 1px 2px rgba(4, 10, 20, 0.92)|#bae0ff
+amethyst | #5f3482,#3e1e59,#240f36|#d8b4fe|#11061c|rgba(233, 213, 255, 0.32)|rgba(128, 72, 178, 0.36)|#fcf7ff|0 1px 2px rgba(10, 4, 18, 0.94)|#e9d5ff
+crimson | #a62b42,#7a182c,#4a0c19|#fda4af|#22040b|rgba(255, 214, 222, 0.34)|rgba(176, 44, 68, 0.38)|#fff6f7|0 1px 2px rgba(22, 3, 8, 0.92)|#fecdd3
+crimsonDark | #4d1424,#2f0a15,#1a040b|rgba(244, 114, 138, 0.68)|#0d0205|rgba(253, 186, 198, 0.24)|rgba(143, 34, 56, 0.28)|#fff0f3|0 1px 2px rgba(0, 0, 0, 0.95)|#f5a3b3
+iron | #272132,#181322,#0e0b14|rgba(196, 180, 148, 0.45)|#060409|rgba(243, 231, 202, 0.16)|rgba(10, 7, 15, 0.5)|#f6edd8|0 1px 2px rgba(0, 0, 0, 0.92)|#c9ba9b
+ironBrass | #2d2336,#1c1524,#100b17|rgba(218, 176, 82, 0.72)|#060409|rgba(245, 224, 166, 0.26)|rgba(200, 155, 60, 0.22)|#fff4d8|0 1px 2px rgba(0, 0, 0, 0.94)|#e5c158`
+    .split('\n')
+    .map((line) => {
+      const [k, s] = line.split(' | ')
+      return [k, mkPal(s)]
+    }),
+) as Record<GameButtonVariant, VariantPalette>
 
-const SIZE_CLASSES: Record<GameButtonSize, string> = {
+const BASE_H_RE = /(?:^|\s)h-(?:\[[^\]]+\]|full|auto|screen|fit|min|max|\d+)/u
+const SIZE_CLS: Record<GameButtonSize, string> = {
   xs: 'px-2.5 py-0.5 rounded-[7px] text-[10px] font-bold tracking-[0.06em]',
   sm: 'px-3 py-0.5 rounded-[8px] text-[11px] font-bold tracking-[0.05em]',
   md: 'px-3.5 py-1 rounded-[9px] text-xs sm:text-[13px] font-bold tracking-[0.04em]',
   lg: 'px-5 py-1.5 rounded-[10px] text-sm sm:text-[15px] font-extrabold tracking-[0.08em]',
   tile: 'px-1.5 py-1 rounded-[9px] text-[11px] font-bold tracking-[0.04em]',
 }
-
-const SIZE_DEFAULT_HEIGHTS: Record<GameButtonSize, string> = {
+const SIZE_H: Record<GameButtonSize, string> = {
   xs: 'h-[28px]',
   sm: 'h-[34px]',
   md: 'h-[48px]',
   lg: 'h-[50px] [@media(max-height:450px)]:h-[44px]',
   tile: 'h-[62px]',
 }
-
-const FILIGREE_CORNER_POSITIONS = [
+const CORNERS = [
   'top-1 left-1',
   'top-1 right-1 -scale-x-100',
   'bottom-1 left-1 -scale-y-100',
@@ -135,13 +81,10 @@ export interface GameButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'style' | 'children'> {
   variant?: GameButtonVariant
   size?: GameButtonSize
-  /** Renders ornate Victorian brass corner filigree brackets instead of minimal pinheads. */
   rivets?: boolean
-  /** Optional custom border tint override (e.g., tier or perk accent). */
+  ui?: boolean
   accentBorder?: string
-  /** Optional full-button absolute overlay (e.g., CooldownRingOverlay) anchored cleanly to button bounds! */
   overlay?: ReactNode
-  /** Optional top-right corner badge (e.g., hotkey Q/E, bonus coins, count pill) anchored to button bounds without shifting content! */
   badge?: ReactNode
   className?: string
   style?: CSSProperties
@@ -152,35 +95,29 @@ export interface GameButtonProps
 type ButtonCssVars = CSSProperties & Record<`--${string}`, string>
 
 function ButtonCorners({
-  showFiligree,
+  filigree,
   color,
   size,
 }: {
-  showFiligree: boolean
+  filigree: boolean
   color: string
   size: GameButtonSize
 }) {
-  if (showFiligree) {
+  if (filigree) {
+    const shapes = svg`
+      ps | M1.5 9.5V3.5C1.5 2.4 2.4 1.5 3.5 1.5H9.5 | ${color} | 1.4
+      c | 3.8 3.8 1.15 | ${color}
+    `
     return (
       <>
-        {FILIGREE_CORNER_POSITIONS.map((pos) => (
-          <svg
+        {CORNERS.map((pos) => (
+          <IconSvg
             key={pos}
-            width="11"
-            height="11"
+            size={11}
             viewBox="0 0 12 12"
-            fill="none"
-            aria-hidden="true"
             className={`pointer-events-none absolute ${pos} opacity-80 z-10`}
-          >
-            <path
-              d="M1.5 9.5V3.5C1.5 2.4 2.4 1.5 3.5 1.5H9.5"
-              stroke={color}
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-            <circle cx="3.8" cy="3.8" r="1.15" fill={color} />
-          </svg>
+            shapes={shapes}
+          />
         ))}
       </>
     )
@@ -190,30 +127,42 @@ function ButtonCorners({
   }
   return (
     <>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1.5 left-1.5 w-1 h-1 rounded-full opacity-70 z-10"
-        style={{ backgroundColor: color }}
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1.5 right-1.5 w-1 h-1 rounded-full opacity-70 z-10"
-        style={{ backgroundColor: color }}
-      />
+      {(['left-1.5', 'right-1.5'] as const).map((side) => (
+        <span
+          key={side}
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-1.5 ${side} w-1 h-1 rounded-full opacity-70 z-10`}
+          style={{ backgroundColor: color }}
+        />
+      ))}
     </>
   )
 }
 
-/**
- * Paranormal Victorian Cast-Brass & Wrought-Iron Plaque Button.
- * Enforces pixel-accurate vertical centering of SVG icons and Cinzel serif labels,
- * while isolating full-bleed overlays (cooldown rings) and corner badges from flex layout
- * so dynamic states NEVER shift button content.
- */
+export function ButtonStack({
+  icon,
+  label,
+  iconClass = 'h-[18px]',
+  labelClass = 'text-[10.5px] font-bold leading-none whitespace-nowrap',
+}: {
+  readonly icon: ReactNode
+  readonly label: ReactNode
+  readonly iconClass?: string
+  readonly labelClass?: string
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-1 leading-none">
+      <span className={`${iconClass} flex items-center justify-center`}>{icon}</span>
+      <span className={labelClass}>{label}</span>
+    </div>
+  )
+}
+
 export function GameButton({
   variant = 'iron',
   size = 'md',
   rivets,
+  ui = false,
   accentBorder,
   overlay,
   badge,
@@ -223,38 +172,33 @@ export function GameButton({
   type = 'button',
   ...rest
 }: GameButtonProps) {
-  const pal = VARIANT_PALETTES[variant]
-  const showFiligree =
+  const pal = PALETTES[variant]
+  const filigree =
     rivets ??
     (size === 'lg' || variant === 'gold' || variant === 'emerald' || variant === 'crimson')
   const lipPx = size === 'xs' || size === 'sm' ? 2 : 3
   const { boxShadow: customShadow, ...restStyle } = style ?? {}
-  const defaultShadow = `inset 0 1.5px 0 rgba(255, 248, 224, 0.34), inset 0 -2px 5px rgba(0, 0, 0, 0.34), 0 ${lipPx}px 0 ${pal.lipColor}, 0 ${lipPx + 6}px 16px ${pal.glow}`
-
+  const shadow = `inset 0 1.5px 0 rgba(255, 248, 224, 0.34), inset 0 -2px 5px rgba(0, 0, 0, 0.34), 0 ${lipPx}px 0 ${pal.lip}, 0 ${lipPx + 6}px 16px ${pal.glow}`
   const computedStyle: ButtonCssVars = {
-    backgroundImage: pal.background,
+    backgroundImage: pal.bg,
     borderWidth: size === 'xs' ? '1.5px' : '2px',
     borderStyle: 'solid',
-    borderColor: accentBorder ?? pal.borderColor,
-    color: pal.textColor,
-    textShadow: pal.textShadow,
-    '--ss-lip': pal.lipColor,
-    '--ss-inner': pal.innerRim,
-    '--ss-shadow': customShadow ?? defaultShadow,
+    borderColor: accentBorder ?? pal.border,
+    color: pal.text,
+    textShadow: pal.shadow,
+    '--ss-lip': pal.lip,
+    '--ss-inner': pal.rim,
+    '--ss-shadow': customShadow ?? shadow,
     ...restStyle,
   }
-
-  const hasBaseHeightOverride = BASE_HEIGHT_CLASS_RE.test(className)
-  const heightClass = hasBaseHeightOverride ? '' : SIZE_DEFAULT_HEIGHTS[size]
-
+  const hCls = BASE_H_RE.test(className) ? '' : SIZE_H[size]
   return (
     <button
       type={type}
-      className={`ss-btn cursor-pointer disabled:cursor-not-allowed inline-flex items-center justify-center ${heightClass} ${SIZE_CLASSES[size]} ${className}`}
+      className={`ss-btn ${ui ? 'ss-ui' : ''} cursor-pointer disabled:cursor-not-allowed inline-flex items-center justify-center ${hCls} ${SIZE_CLS[size]} ${className}`}
       style={computedStyle}
       {...rest}
     >
-      {/* Subtle gaslamp top bevel patina */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-[44%] rounded-t-[inherit]"
@@ -263,27 +207,39 @@ export function GameButton({
             'linear-gradient(180deg, rgba(255,248,225,0.18) 0%, rgba(255,248,225,0) 100%)',
         }}
       />
-
-      {/* Full-button absolute overlay (e.g., radial cooldown ring) — zero impact on content centering */}
       {overlay ? (
         <span className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[inherit]">
           {overlay}
         </span>
       ) : null}
-
-      <ButtonCorners showFiligree={showFiligree} color={pal.filigreeColor} size={size} />
-
-      {/* Top-right corner badge (e.g. Q/E hotkey, +bonus, goal count) anchored cleanly to button bounds */}
+      <ButtonCorners filigree={filigree} color={pal.filigree} size={size} />
       {badge ? (
         <span className="pointer-events-none absolute top-1 right-1 z-20 flex items-center justify-center leading-none">
           {badge}
         </span>
       ) : null}
-
-      {/* Optically & Vertically Centered Plaque Content */}
       <span className="ss-btn-content relative z-10 flex items-center justify-center gap-1.5 w-full h-full leading-none">
         {children}
       </span>
     </button>
+  )
+}
+
+export function StackBtn({
+  icon,
+  label,
+  iconClass,
+  labelClass,
+  ...btnProps
+}: GameButtonProps & {
+  icon: ReactNode
+  label: ReactNode
+  iconClass?: string
+  labelClass?: string
+}) {
+  return (
+    <GameButton {...btnProps}>
+      <ButtonStack icon={icon} label={label} iconClass={iconClass} labelClass={labelClass} />
+    </GameButton>
   )
 }

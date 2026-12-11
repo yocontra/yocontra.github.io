@@ -1,73 +1,48 @@
 import type { CanvasTexture } from 'three'
-import { enhanceCanvasTexture, makeCanvas } from './canvasUtils.ts'
+import {
+  dashedRing,
+  dot,
+  dotFill,
+  drawTex,
+  fillBox,
+  fillLin,
+  fillRad,
+  lines,
+  oval,
+  paintLabel,
+  pen,
+  poly,
+  radEach,
+  ringPen,
+  star4,
+  strokeBox,
+} from './canvasUtils.ts'
 
-/**
- * Custom painted luminous Arcane Floor Sigil texture with concentric compass rings,
- * 8-point star geometry, and mystic tick marks for Ritual Altars, Hearth Pedestal & Caretaker aura.
- */
-export function createArcaneFloorSigilTexture(hexColor = '#fbbf24'): CanvasTexture {
-  const { canvas, ctx } = makeCanvas(256, 256)
-  if (ctx) {
+export const createArcaneFloorSigilTexture = (hexColor = '#fbbf24'): CanvasTexture =>
+  drawTex(256, 256, (ctx) => {
     ctx.clearRect(0, 0, 256, 256)
-    const cx = 128
-    const cy = 128
-
-    const wash = ctx.createRadialGradient(cx, cy, 40, cx, cy, 120)
-    wash.addColorStop(0, 'rgba(255,255,255,0)')
-    wash.addColorStop(0.75, 'rgba(255,255,255,0.12)')
-    wash.addColorStop(1, 'rgba(255,255,255,0)')
-    ctx.fillStyle = wash
-    ctx.beginPath()
-    ctx.arc(cx, cy, 120, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.strokeStyle = hexColor
+    const c = 128
+    fillRad(
+      ctx,
+      [c, c, 40, 120],
+      [0, 'rgba(255,255,255,0)', 0.75, 'rgba(255,255,255,0.12)', 1, 'rgba(255,255,255,0)'],
+    )
     ctx.fillStyle = hexColor
-
-    ctx.lineWidth = 4
-    ctx.beginPath()
-    ctx.arc(cx, cy, 114, 0, Math.PI * 2)
-    ctx.stroke()
-
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.arc(cx, cy, 98, 0, Math.PI * 2)
-    ctx.stroke()
-
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2
-      const major = i % 3 === 0
-      ctx.lineWidth = major ? 3.5 : 1.5
-      ctx.beginPath()
-      ctx.moveTo(cx + Math.cos(a) * (major ? 96 : 102), cy + Math.sin(a) * (major ? 96 : 102))
-      ctx.lineTo(cx + Math.cos(a) * 114, cy + Math.sin(a) * 114)
-      ctx.stroke()
-    }
-
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2
-      const px = cx + Math.cos(a) * 106
-      const py = cy + Math.sin(a) * 106
-      ctx.beginPath()
-      ctx.arc(px, py, 5.5, 0, Math.PI * 2)
-      ctx.fill()
-    }
-
+    ringPen(ctx, [c, c, 114], hexColor, 4)
+    ringPen(ctx, [c, c, 98], hexColor, 2)
+    radEach(24, (_, i, cos, sin) => {
+      const r0 = i % 3 === 0 ? 96 : 102
+      ctx.lineWidth = i % 3 === 0 ? 3.5 : 1.5
+      lines(ctx, [c + cos * r0, c + sin * r0, c + cos * 114, c + sin * 114])
+    })
+    radEach(4, (_, __, cos, sin) => dot(ctx, c + cos * 106, c + sin * 106, 5.5))
     ctx.lineWidth = 2.5
-    ctx.setLineDash([10, 8])
-    ctx.beginPath()
-    ctx.arc(cx, cy, 76, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.setLineDash([])
-  }
-  return enhanceCanvasTexture(canvas, true)
-}
+    dashedRing(ctx, [c, c, 76], [10, 8])
+  })
 
 function paintAmberAltarEmblem(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = '#92400e'
-  ctx.fillRect(102, 46, 52, 24)
-  ctx.strokeStyle = '#fbbf24'
-  ctx.lineWidth = 5
+  fillBox(ctx, [102, 46, 52, 24], '#92400e')
+  pen(ctx, '#fbbf24', 5)
   ctx.beginPath()
   ctx.roundRect(74, 72, 108, 126, 28)
   ctx.fillStyle = 'rgba(120, 53, 15, 0.55)'
@@ -82,16 +57,12 @@ function paintAmberAltarEmblem(ctx: CanvasRenderingContext2D): void {
   ctx.quadraticCurveTo(94, 128, 128, 88)
   ctx.fill()
   ctx.fillStyle = '#fef9c3'
-  ctx.beginPath()
-  ctx.ellipse(128, 152, 16, 22, 0, 0, Math.PI * 2)
-  ctx.fill()
+  oval(ctx, [128, 152], [16, 22])
 }
 
 function paintMoonmintAltarEmblem(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = '#d97706'
-  ctx.fillRect(108, 42, 40, 22)
-  ctx.strokeStyle = '#5eead4'
-  ctx.lineWidth = 5
+  fillBox(ctx, [108, 42, 40, 22], '#d97706')
+  pen(ctx, '#5eead4', 5)
   ctx.fillStyle = 'rgba(13, 148, 136, 0.45)'
   ctx.beginPath()
   ctx.moveTo(110, 66)
@@ -109,24 +80,22 @@ function paintMoonmintAltarEmblem(ctx: CanvasRenderingContext2D): void {
   ctx.arc(128, 154, 38, 0.15, Math.PI - 0.15)
   ctx.closePath()
   ctx.fill()
-  ctx.fillStyle = '#ccfbf1'
-  ctx.beginPath()
-  ctx.arc(114, 148, 8, 0, Math.PI * 2)
-  ctx.arc(140, 134, 6, 0, Math.PI * 2)
-  ctx.arc(128, 122, 4.5, 0, Math.PI * 2)
-  ctx.fill()
+  for (const b of [
+    [114, 148, 8],
+    [140, 134, 6],
+    [128, 122, 4.5],
+  ] as const) {
+    dotFill(ctx, b, '#ccfbf1')
+  }
 }
 
 function paintStarberryAltarEmblem(ctx: CanvasRenderingContext2D): void {
-  ctx.strokeStyle = '#fda4af'
-  ctx.lineWidth = 5
-  ctx.lineCap = 'round'
+  pen(ctx, '#fda4af', 5, 'round')
   ctx.beginPath()
   ctx.moveTo(128, 124)
   ctx.bezierCurveTo(98, 102, 158, 78, 126, 48)
   ctx.stroke()
-  ctx.strokeStyle = 'rgba(251, 113, 133, 0.65)'
-  ctx.lineWidth = 3.5
+  pen(ctx, 'rgba(251, 113, 133, 0.65)', 3.5)
   ctx.beginPath()
   ctx.moveTo(108, 128)
   ctx.bezierCurveTo(86, 108, 114, 86, 98, 62)
@@ -134,262 +103,101 @@ function paintStarberryAltarEmblem(ctx: CanvasRenderingContext2D): void {
   ctx.bezierCurveTo(170, 108, 142, 86, 158, 62)
   ctx.stroke()
   ctx.fillStyle = '#9f1239'
-  ctx.strokeStyle = '#fb7185'
-  ctx.lineWidth = 5
+  pen(ctx, '#fb7185', 5)
   ctx.beginPath()
   ctx.arc(128, 138, 48, 0, Math.PI)
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
-  ctx.fillStyle = '#fbbf24'
-  ctx.fillRect(114, 184, 28, 12)
-  ctx.fillRect(96, 194, 64, 10)
+  fillBox(ctx, [114, 184, 28, 12], '#fbbf24')
+  fillBox(ctx, [96, 194, 64, 10], '#fbbf24')
 }
 
-/**
- * Hand-painted illustrated apothecary hanging plaque texture for each of the 3 Ritual Altars
- * (Soulflame Jar, Ecto Elixir Flask, Séance Incense Censer).
- */
-const ALTAR_SIGN_STYLES: Record<
-  'amber' | 'moonmint' | 'starberry',
-  { accent: string; glow: string; label: string }
-> = {
-  amber: {
-    accent: '#fbbf24',
-    glow: 'rgba(251, 191, 36, 0.34)',
-    label: 'SOULFLAME',
-  },
-  moonmint: {
-    accent: '#2dd4bf',
-    glow: 'rgba(45, 212, 191, 0.34)',
-    label: 'ECTO ELIXIR',
-  },
-  starberry: {
-    accent: '#fb7185',
-    glow: 'rgba(251, 113, 133, 0.34)',
-    label: 'INCENSE',
-  },
-}
+const ALTAR_SIGN_STYLES = {
+  amber: ['#fbbf24', 'rgba(251, 191, 36, 0.34)', 'SOULFLAME', paintAmberAltarEmblem],
+  moonmint: ['#2dd4bf', 'rgba(45, 212, 191, 0.34)', 'ECTO ELIXIR', paintMoonmintAltarEmblem],
+  starberry: ['#fb7185', 'rgba(251, 113, 133, 0.34)', 'INCENSE', paintStarberryAltarEmblem],
+} as const
 
-/**
- * Hand-painted illustrated apothecary hanging plaque texture for each of the 3 Ritual Altars
- * (Soulflame Jar, Ecto Elixir Flask, Séance Incense Censer).
- */
-export function createAltarSignTexture(kind: 'amber' | 'moonmint' | 'starberry'): CanvasTexture {
-  const { canvas, ctx } = makeCanvas(256, 256)
-  if (ctx) {
-    const bg = ctx.createLinearGradient(0, 0, 0, 256)
-    bg.addColorStop(0, '#2a1a2e')
-    bg.addColorStop(1, '#160d1c')
-    ctx.fillStyle = bg
-    ctx.fillRect(0, 0, 256, 256)
-
-    const { accent, glow, label } = ALTAR_SIGN_STYLES[kind]
-
-    const rad = ctx.createRadialGradient(128, 120, 12, 128, 120, 92)
-    rad.addColorStop(0, glow)
-    rad.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = rad
-    ctx.fillRect(0, 0, 256, 256)
-
-    ctx.strokeStyle = accent
-    ctx.lineWidth = 7
-    ctx.strokeRect(12, 12, 232, 232)
-    ctx.strokeStyle = 'rgba(254, 243, 199, 0.35)'
-    ctx.lineWidth = 2.5
-    ctx.strokeRect(24, 24, 208, 208)
-
-    ctx.fillStyle = '#fde68a'
-    for (const [rx, ry] of [
-      [34, 34],
-      [222, 34],
-      [34, 222],
-      [222, 222],
-    ]) {
-      ctx.beginPath()
-      ctx.arc(rx, ry, 5, 0, Math.PI * 2)
-      ctx.fill()
+export const createAltarSignTexture = (kind: 'amber' | 'moonmint' | 'starberry'): CanvasTexture =>
+  drawTex(256, 256, (ctx) => {
+    fillLin(ctx, [0, 0, 256, 256], [0, '#2a1a2e', 1, '#160d1c'])
+    const [accent, glow, label, paint] = ALTAR_SIGN_STYLES[kind]
+    fillRad(ctx, [128, 120, 12, 92], [0, glow, 1, 'rgba(0,0,0,0)'], [0, 0, 256, 256])
+    strokeBox(ctx, [12, 12, 232, 232], accent, 7)
+    strokeBox(ctx, [24, 24, 208, 208], 'rgba(254, 243, 199, 0.35)', 2.5)
+    for (const rx of [34, 222]) {
+      for (const ry of [34, 222]) {
+        dotFill(ctx, [rx, ry, 5], '#fde68a')
+      }
     }
+    paint(ctx)
+    paintLabel(ctx, label, [128, 224], { font: 'bold 22px Georgia, serif', color: '#fef3c7' })
+  })
 
-    if (kind === 'amber') {
-      paintAmberAltarEmblem(ctx)
-    } else if (kind === 'moonmint') {
-      paintMoonmintAltarEmblem(ctx)
-    } else {
-      paintStarberryAltarEmblem(ctx)
-    }
-
-    ctx.fillStyle = '#fef3c7'
-    ctx.font = 'bold 22px Georgia, serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(label, 128, 224)
-  }
-  return enhanceCanvasTexture(canvas, true)
-}
-
-/** Hand-painted gilded manor signboard texture for the exterior "MOONBELL MANOR" swinging sign. */
-export function createTavernSignboardTexture(): CanvasTexture {
-  const { canvas, ctx } = makeCanvas(512, 256)
-  if (ctx) {
-    const bg = ctx.createLinearGradient(0, 0, 0, 256)
-    bg.addColorStop(0, '#2a1a35')
-    bg.addColorStop(0.5, '#1d1228')
-    bg.addColorStop(1, '#140c1d')
-    ctx.fillStyle = bg
-    ctx.fillRect(0, 0, 512, 256)
-
-    ctx.fillStyle = 'rgba(255,255,255,0.03)'
+export const createTavernSignboardTexture = (): CanvasTexture =>
+  drawTex(512, 256, (ctx) => {
+    fillLin(ctx, [0, 0, 512, 256], [0, '#2a1a35', 0.5, '#1d1228', 1, '#140c1d'])
     for (let y = 14; y < 248; y += 22) {
-      ctx.fillRect(14, y, 484, 3)
+      fillBox(ctx, [14, y, 484, 3], 'rgba(255,255,255,0.03)')
     }
-
-    ctx.strokeStyle = '#d97706'
-    ctx.lineWidth = 8
-    ctx.strokeRect(14, 14, 484, 228)
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)'
-    ctx.lineWidth = 2.5
-    ctx.strokeRect(26, 26, 460, 204)
-
-    const halo = ctx.createRadialGradient(92, 128, 8, 92, 128, 68)
-    halo.addColorStop(0, 'rgba(253, 224, 71, 0.52)')
-    halo.addColorStop(1, 'rgba(253, 224, 71, 0)')
-    ctx.fillStyle = halo
-    ctx.fillRect(24, 48, 136, 160)
-
-    ctx.fillStyle = '#fbbf24'
-    ctx.beginPath()
-    ctx.arc(92, 128, 36, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#1d1228'
-    ctx.beginPath()
-    ctx.arc(105, 120, 30, 0, Math.PI * 2)
-    ctx.fill()
+    strokeBox(ctx, [14, 14, 484, 228], '#d97706', 8)
+    strokeBox(ctx, [26, 26, 460, 204], 'rgba(253, 224, 71, 0.45)', 2.5)
+    fillRad(
+      ctx,
+      [92, 128, 8, 68],
+      [0, 'rgba(253,224,71,0.52)', 1, 'rgba(253,224,71,0)'],
+      [24, 48, 136, 160],
+    )
+    dotFill(ctx, [92, 128, 36], '#fbbf24')
+    dotFill(ctx, [105, 120, 30], '#1d1228')
     ctx.fillStyle = '#fef08a'
-    ctx.beginPath()
-    ctx.moveTo(86, 114)
-    ctx.lineTo(98, 130)
-    ctx.lineTo(86, 148)
-    ctx.lineTo(74, 130)
-    ctx.closePath()
-    ctx.fill()
+    poly(ctx, [86, 114, 98, 130, 86, 148, 74, 130])
+    paintLabel(ctx, 'MOONBELL', [312, 102], { font: 'bold 42px Georgia, serif', color: '#fde68a' })
+    paintLabel(ctx, '— MANOR —', [312, 158], { font: 'bold 28px Georgia, serif', color: '#5eead4' })
+    paintLabel(ctx, 'Open Midnight Till Dawn', [312, 200], {
+      font: 'italic 16px Georgia, serif',
+      color: 'rgba(254, 243, 199, 0.65)',
+    })
+  })
 
-    ctx.fillStyle = '#fde68a'
-    ctx.font = 'bold 42px Georgia, serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('MOONBELL', 312, 102)
-
-    ctx.fillStyle = '#5eead4'
-    ctx.font = 'bold 28px Georgia, serif'
-    ctx.fillText('— MANOR —', 312, 158)
-
-    ctx.fillStyle = 'rgba(254, 243, 199, 0.65)'
-    ctx.font = 'italic 16px Georgia, serif'
-    ctx.fillText('Open Midnight Till Dawn', 312, 200)
-  }
-  return enhanceCanvasTexture(canvas, true)
-}
-
-/** Hand-painted expanding Spectral Bell Sonar Rune-Wave texture with concentric sacred arcs & chime motes. */
-export function createBellSonarTexture(): CanvasTexture {
-  const { canvas, ctx } = makeCanvas(512, 512)
-  if (ctx) {
+export const createBellSonarTexture = (): CanvasTexture =>
+  drawTex(512, 512, (ctx) => {
     ctx.clearRect(0, 0, 512, 512)
-    const cx = 256
-    const cy = 256
-
-    const band = ctx.createRadialGradient(cx, cy, 160, cx, cy, 248)
-    band.addColorStop(0, 'rgba(45, 212, 191, 0)')
-    band.addColorStop(0.55, 'rgba(45, 212, 191, 0.34)')
-    band.addColorStop(0.82, 'rgba(153, 246, 228, 0.85)')
-    band.addColorStop(0.95, 'rgba(253, 224, 71, 0.45)')
-    band.addColorStop(1, 'rgba(45, 212, 191, 0)')
-    ctx.fillStyle = band
-    ctx.beginPath()
-    ctx.arc(cx, cy, 248, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.strokeStyle = '#99f6e4'
-    ctx.lineWidth = 5
-    ctx.beginPath()
-    ctx.arc(cx, cy, 232, 0, Math.PI * 2)
-    ctx.stroke()
-
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)'
-    ctx.lineWidth = 2.5
-    ctx.setLineDash([14, 12])
-    ctx.beginPath()
-    ctx.arc(cx, cy, 212, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.setLineDash([])
-
+    const c = 256
+    fillRad(
+      ctx,
+      [c, c, 160, 248],
+      [
+        0,
+        'rgba(45,212,191,0)',
+        0.55,
+        'rgba(45,212,191,0.34)',
+        0.82,
+        'rgba(153,246,228,0.85)',
+        0.95,
+        'rgba(253,224,71,0.45)',
+        1,
+        'rgba(45,212,191,0)',
+      ],
+    )
+    ringPen(ctx, [c, c, 232], '#99f6e4', 5)
+    pen(ctx, 'rgba(253, 224, 71, 0.72)', 2.5)
+    dashedRing(ctx, [c, c, 212], [14, 12])
     ctx.fillStyle = '#fef08a'
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2
-      const sx = cx + Math.cos(a) * 222
-      const sy = cy + Math.sin(a) * 222
-      ctx.beginPath()
-      ctx.arc(sx, sy, i % 3 === 0 ? 6 : 3.5, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-  return enhanceCanvasTexture(canvas, true)
-}
+    radEach(12, (_, i, cos, sin) => dot(ctx, c + cos * 222, c + sin * 222, i % 3 === 0 ? 6 : 3.5))
+  })
 
-/** Hand-painted Celestial Starlight Blessing Seal plaque for the front of the Blessing Shrine. */
-export function createShrineSealPlaqueTexture(): CanvasTexture {
-  const { canvas, ctx } = makeCanvas(256, 256)
-  if (ctx) {
-    const cx = 128
-    const cy = 128
-    const bg = ctx.createRadialGradient(cx, cy, 16, cx, cy, 124)
-    bg.addColorStop(0, '#2a2252')
-    bg.addColorStop(1, '#120d26')
-    ctx.fillStyle = bg
-    ctx.beginPath()
-    ctx.arc(cx, cy, 122, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.strokeStyle = '#fef08a'
-    ctx.lineWidth = 9
-    ctx.beginPath()
-    ctx.arc(cx, cy, 112, 0, Math.PI * 2)
-    ctx.stroke()
-
-    ctx.strokeStyle = '#93c5fd'
-    ctx.lineWidth = 4
-    ctx.setLineDash([12, 10])
-    ctx.beginPath()
-    ctx.arc(cx, cy, 86, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.setLineDash([])
-
-    ctx.strokeStyle = '#bae6fd'
-    ctx.lineWidth = 7
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(68, 68)
-    ctx.lineTo(188, 188)
-    ctx.moveTo(188, 68)
-    ctx.lineTo(68, 188)
-    ctx.stroke()
-
+export const createShrineSealPlaqueTexture = (): CanvasTexture =>
+  drawTex(256, 256, (ctx) => {
+    const c = 128
+    fillRad(ctx, [c, c, 16, 124], [0, '#2a2252', 1, '#120d26'], 122)
+    ringPen(ctx, [c, c, 112], '#fef08a', 9)
+    pen(ctx, '#93c5fd', 4)
+    dashedRing(ctx, [c, c, 86], [12, 10])
+    pen(ctx, '#bae6fd', 7, 'round')
+    lines(ctx, [68, 68, 188, 188, 188, 68, 68, 188])
     ctx.fillStyle = '#fefce8'
-    ctx.strokeStyle = '#fde047'
-    ctx.lineWidth = 5
-    ctx.beginPath()
-    ctx.moveTo(cx, 34)
-    ctx.lineTo(cx + 22, cy - 22)
-    ctx.lineTo(222, cy)
-    ctx.lineTo(cx + 22, cy + 22)
-    ctx.lineTo(cx, 222)
-    ctx.lineTo(cx - 22, cy + 22)
-    ctx.lineTo(34, cy)
-    ctx.lineTo(cx - 22, cy - 22)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-  }
-  return enhanceCanvasTexture(canvas, true)
-}
+    pen(ctx, '#fde047', 5)
+    star4(ctx, [c, c], [94, 22], 'both')
+  })

@@ -13,6 +13,7 @@ import { loadAmmo } from '../runtime/ammo.ts'
 import {
   Buttons,
   type CollisionData,
+  type PlayerInput,
   type PlayerState,
   PROTOCOL_VERSION,
 } from '../runtime/protocol.ts'
@@ -21,6 +22,7 @@ import { createSimulation } from '../runtime/world.ts'
 import type { Appearance } from './actors.ts'
 import { FrontierRoomClient, waitForPlayer } from './frontier-room-client.ts'
 import type { FrontierSession } from './frontier-session.ts'
+import { createEmitter } from './pc-utils.ts'
 import {
   authoritativePlayerState,
   predictionInput,
@@ -30,7 +32,11 @@ import {
 import { playerLifetimeSync, REMOTE_POSE, REMOTE_YAW } from './prediction-lifecycle.ts'
 import { type ConnectionNotice, reconnectableSession } from './reconnect-session.ts'
 import { ShowdownInput } from './showdown-input.ts'
-import { applyFrontierState, createEnvironmentSnapshotReader } from './state.ts'
+import {
+  applyFrontierState,
+  assertCompatibility,
+  createEnvironmentSnapshotReader,
+} from './state.ts'
 
 interface JoinResponse {
   reservation: SeatReservation
@@ -45,17 +51,20 @@ export interface RemoteSessionOptions {
   onState?: ConnectionNotice
   onControl?: (control: ServerControl) => void
 }
-
+async function requireToken(options: RemoteSessionOptions): Promise<string> {
+  const token = await (options.getToken ?? getAccessToken)()
+  if (!token) {
+    throw new Error('Sign in to play Frontier.')
+  }
+  return token
+}
 /** Read cosmetic assets before reserving a live seat; downloads must not consume spawn protection. */
 export async function loadRemoteAppearance(
   options: RemoteSessionOptions = {},
   signal?: AbortSignal,
 ): Promise<Appearance> {
-  const token = await (options.getToken ?? getAccessToken)()
+  const token = await requireToken(options)
   signal?.throwIfAborted()
-  if (!token) {
-    throw new Error('Sign in to play Frontier.')
-  }
   const request = new AbortController()
   const cancel = () => request.abort(signal?.reason)
   const timeout = setTimeout(
@@ -86,12 +95,8 @@ export async function loadRemoteAppearance(
     signal?.removeEventListener('abort', cancel)
   }
 }
-
 async function reserve(options: RemoteSessionOptions): Promise<JoinResponse> {
-  const token = await (options.getToken ?? getAccessToken)()
-  if (!token) {
-    throw new Error('Sign in to play Frontier.')
-  }
+  const token = await requireToken(options)
   const turnstileToken = await pageTurnstile().take()
   if (!turnstileToken) {
     throw new Error('Could not verify this device. Try again.')
@@ -117,18 +122,6 @@ async function reserve(options: RemoteSessionOptions): Promise<JoinResponse> {
   }
   return value
 }
-
-function deliverEvents(
-  events: readonly SimEvent[],
-  listeners: Set<(event: SimEvent) => void>,
-): void {
-  for (const event of events) {
-    for (const listener of listeners) {
-      listener(event)
-    }
-  }
-}
-
 /** Colyseus owns prediction/reconciliation; the adapter supplies the native motor and pose. */
 export function createRemoteFrontierSession(
   collision: CollisionData,
@@ -143,7 +136,6 @@ async function connectOnce(
   collision: CollisionData,
   options: RemoteSessionOptions,
 ): Promise<FrontierSession> {
-  // Load prediction physics before claiming a short-lived seat.
   const ammo = await loadAmmo()
   const reservation = await reserve(options)
   const query = new URL(reservation.wsUrl).searchParams.toString()
@@ -157,9 +149,7 @@ async function connectOnce(
   try {
     const self = await waitForPlayer(room, client.signal)
     client.signal.throwIfAborted()
-    if (room.state.protocol !== PROTOCOL_VERSION || room.state.content !== COLLISION_VERSION) {
-      throw new Error('The town was updated. Reload the page to play.')
-    }
+    assertCompatibility(room.state)
     prediction = createSimulation({ ammo, collision })
     return connectSession(room, self, prediction, {
       client,
@@ -173,7 +163,6 @@ async function connectOnce(
     throw error
   }
 }
-
 function connectSession(
   room: Room<unknown, FrontierState>,
   self: PlayerRecord,
@@ -186,8 +175,8 @@ function connectSession(
   const poses = new Map<string, PlayerState>()
   const appearances = new Map<string, Appearance>()
   const renderedVelocity = new RenderedVelocity()
-  const listeners = new Set<(event: SimEvent) => void>()
-  const controls = new Set<(control: ServerControl) => void>()
+  const listeners = createEmitter<SimEvent>()
+  const controls = createEmitter<ServerControl>()
   let disposed = false
   const packets = batchInputs(room.connection)
   let lastButtons = 0
@@ -252,28 +241,23 @@ function connectSession(
   room.onStateChange(sync)
   sync()
   options.client.attach({
-    events: (events) => deliverEvents(events, listeners),
+    events: (events) => {
+      for (const e of events) {
+        listeners.emit(e)
+      }
+    },
     control(control) {
       showdownInput.control(control)
       options.onControl?.(control)
-      for (const listener of controls) {
-        listener(control)
-      }
+      controls.emit(control)
     },
   })
   options.onState?.('open')
-  function renderPlayer(
-    record: PlayerRecord,
-    intent: import('../runtime/protocol.ts').PlayerInput,
-  ): PlayerState {
+  const renderPlayer = (record: PlayerRecord, intent: PlayerInput): PlayerState => {
     if (record.id === selfId) {
       return snapshotPresentation(
         record,
-        {
-          x: mine.value('x'),
-          y: mine.value('y') + 0.9,
-          z: mine.value('z'),
-        },
+        { x: mine.value('x'), y: mine.value('y') + 0.9, z: mine.value('z') },
         { predicted: physics.players.get(selfId), intent, yaw: intent.yaw },
       )
     }
@@ -291,26 +275,22 @@ function connectSession(
       performance.now(),
     )
   }
+  const flushMask =
+    Buttons.fire | Buttons.jump | Buttons.roll | Buttons.interact | Buttons.throw | Buttons.callout
   return {
     selfId,
     selfSlot,
     practice: false,
     lobbyId: options.lobbyId,
     control: (text) => room.send('control', JSON.parse(text)),
-    subscribeControl(listener) {
-      controls.add(listener)
-      return () => controls.delete(listener)
-    },
+    subscribeControl: controls.sub,
     world,
     players: poses,
     appearance: (id) => appearances.get(id),
     get banked() {
       return options.client.banked
     },
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe: listeners.sub,
     update(_dt, intent, frameTime = performance.now()) {
       if (disposed) {
         return
@@ -320,16 +300,7 @@ function connectSession(
       for (let i = 0; i < due; i++) {
         Object.assign(input.data, intent, { viewTime: world.tick - 2 })
         input.send()
-        const edge = intent.buttons & ~lastButtons
-        if (
-          edge &
-          (Buttons.fire |
-            Buttons.jump |
-            Buttons.roll |
-            Buttons.interact |
-            Buttons.throw |
-            Buttons.callout)
-        ) {
+        if (intent.buttons & ~lastButtons & flushMask) {
           packets.flush()
         }
         lastButtons = intent.buttons

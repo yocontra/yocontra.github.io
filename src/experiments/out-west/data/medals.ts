@@ -17,15 +17,11 @@
 import { BOUNTIES } from './economy.ts'
 import { TOUCH_ALLOWANCE_MS } from './outlaws.ts'
 import { gauntletFirstClearCash, gauntletFirstClearXp } from './progression.ts'
-
 export const MEDALS_VERSION = 2
-
 export const TIERS = ['bronze', 'silver', 'gold'] as const
 export type Tier = (typeof TIERS)[number]
-
 /** 0 = none, 1 = bronze, 2 = silver, 3 = gold. */
 export type TierRank = 0 | 1 | 2 | 3
-
 /**
  * Bronze, silver and gold thresholds per outlaw, ms (a win's first shot must be faster).
  * - Bronze is any win: it sits at his slowest possible draw (draw + jitter + the tie window).
@@ -54,7 +50,6 @@ export const MEDAL_MS: readonly (readonly [number, number, number])[] = [
   [328, 270, 245], // 16 Curly Bill and the rifleman (rifleman 300 ± 20)
   [335, 262, 238], // 17 John Wesley Hardin, the phase-two kill (292 ± 35)
 ]
-
 /**
  * The reaction a medal or a timed challenge is judged on: as measured, less the touch allowance
  * when the shot was a tap.
@@ -62,23 +57,19 @@ export const MEDAL_MS: readonly (readonly [number, number, number])[] = [
 function medalMs(reactionMs: number, touch: boolean): number {
   return touch ? reactionMs - TOUCH_ALLOWANCE_MS : reactionMs
 }
-
 export const OUTLAW_COUNT = MEDAL_MS.length
-
 /** One-time pay per tier, per outlaw, per account. */
 export const MEDAL_PAY: Readonly<Record<Tier, { xp: number; cash: number }>> = {
   bronze: { xp: 25, cash: 15 },
   silver: { xp: 40, cash: 30 },
   gold: { xp: 60, cash: 60 },
 }
-
 /** One-time pay for a server-judged challenge. */
 export const CHALLENGE_PAY = { xp: 50, cash: 40 } as const
 /** One-time pay for a claimed (client-aimed) challenge: XP only. */
 export const CLAIM_PAY = { xp: 50, cash: 0 } as const
 /** A claim must follow its server-recorded ranked win within this long. */
 export const CLAIM_WINDOW_MS = 15 * 60 * 1000
-
 /** The medal tier a winning first shot earns on outlaw `level` (0 when none). */
 export function tierFor(level: number, reactionMs: number | null, touch = false): TierRank {
   const t = MEDAL_MS[level]
@@ -86,18 +77,15 @@ export function tierFor(level: number, reactionMs: number | null, touch = false)
     return 0
   }
   const ms = medalMs(reactionMs, touch)
-  if (ms < t[2]) {
-    return 3
+  for (let r = 3; r >= 1; r--) {
+    if (ms < (t[r - 1] ?? 0)) {
+      return r as TierRank
+    }
   }
-  if (ms < t[1]) {
-    return 2
-  }
-  return ms < t[0] ? 1 : 0
+  return 0
 }
-
 export const tierName = (rank: TierRank): Tier | null =>
   rank === 0 ? null : (TIERS[rank - 1] ?? null)
-
 /** XP and dollars for going from tier `from` to tier `to` on one outlaw (each tier pays once). */
 export function medalPay(from: TierRank, to: TierRank): { xp: number; cash: number } {
   let xp = 0
@@ -111,7 +99,6 @@ export function medalPay(from: TierRank, to: TierRank): { xp: number; cash: numb
 }
 
 // ─── Challenges ────────────────────────────────────────────────────────────────────────────────
-
 /** What a judged win shows about itself. The ranked server can vouch for all of it but `hatShot`. */
 export interface ChallengeEvidence {
   reactionMs: number | null
@@ -124,7 +111,6 @@ export interface ChallengeEvidence {
   clean: boolean
   hatShot: boolean
 }
-
 type Rule =
   | { kind: 'firstTry' }
   | { kind: 'fakes'; min: number }
@@ -132,7 +118,6 @@ type Rule =
   | { kind: 'under'; ms: number }
   | { kind: 'hat' }
   | { kind: 'clean' }
-
 export interface Challenge {
   /** Stable id, `ch.<outlaw 1-based>.<slug>`. */
   readonly id: string
@@ -142,100 +127,57 @@ export interface Challenge {
   readonly task: string
   readonly rule: Rule
 }
-
-const ch = (
-  level: number,
-  slug: string,
-  [title, task]: readonly [string, string],
-  rule: Rule,
-): Challenge => ({
-  id: `ch.${level + 1}.${slug}`,
-  level,
-  title,
-  task,
-  rule,
-})
-
-/** One per outlaw, by gauntlet slot (OUTLAWS order). */
-export const CHALLENGES: readonly Challenge[] = [
-  ch(0, 'steady', ['Steady Hand', 'Beat him on your first try.'], { kind: 'firstTry' }),
-  ch(1, 'hat', ['Talk Through Your Hat', 'Shoot his hat off.'], { kind: 'hat' }),
-  ch(2, 'crow', ['Let the Crow Fly', 'Win after a fake-out without drawing early.'], {
-    kind: 'fakes',
-    min: 1,
-  }),
-  ch(3, 'hat', ['Hair of the Dog', 'Shoot his hat off.'], { kind: 'hat' }),
-  ch(4, 'coin', ['Heads or Tails', 'Don’t draw at the coin. Win after it lands.'], {
-    kind: 'fakes',
-    min: 1,
-  }),
-  ch(5, 'hat', ['Hats Off', 'Shoot his hat off, not his hands.'], { kind: 'hat' }),
-  ch(6, 'patience', ['Outwait Him', 'Beat him on your first try.'], { kind: 'firstTry' }),
-  ch(7, 'wind', ['Steady in the Wind', 'Ignore the fake-out. Win on your first try.'], {
-    kind: 'fakesFirstTry',
-    min: 1,
-  }),
-  ch(8, 'cold', ['Colder Than Laura', 'Win under 250 ms.'], { kind: 'under', ms: 250 }),
-  ch(9, 'whistle', ['False Alarm', 'Win after a fake-out without drawing early.'], {
-    kind: 'fakes',
-    min: 1,
-  }),
-  ch(10, 'deaf', ['Deaf to It', 'Win after one of her heckles.'], { kind: 'fakes', min: 1 }),
-  ch(11, 'piano', ['Play It Again', 'Ignore the piano. Win on your first try.'], {
-    kind: 'fakesFirstTry',
-    min: 1,
-  }),
-  ch(12, 'dark', ['In the Dark', 'Beat him on your first try.'], { kind: 'firstTry' }),
-  ch(13, 'king', ['Not Fooled', 'Ignore his twitch. Win on your first try.'], {
-    kind: 'fakesFirstTry',
-    min: 1,
-  }),
-  ch(14, 'hand', ['Dead Man’s Hand', 'Win under 240 ms.'], { kind: 'under', ms: 240 }),
-  ch(15, 'gunshot', ['Gunshot, No Flinch', 'Win after a fake-out without drawing early.'], {
-    kind: 'fakes',
-    min: 1,
-  }),
-  ch(16, 'midnight', ['No Flinch at Midnight', 'Beat Hardin without drawing early.'], {
-    kind: 'clean',
-  }),
+const FIRST: Rule = { kind: 'firstTry' }
+const HAT: Rule = { kind: 'hat' }
+const F1: Rule = { kind: 'fakes', min: 1 }
+const FF1: Rule = { kind: 'fakesFirstTry', min: 1 }
+const CHALLENGE_ROWS: readonly (readonly [string, string, string, Rule])[] = [
+  ['steady', 'Steady Hand', 'Beat him on your first try.', FIRST],
+  ['hat', 'Talk Through Your Hat', 'Shoot his hat off.', HAT],
+  ['crow', 'Let the Crow Fly', 'Win after a fake-out without drawing early.', F1],
+  ['hat', 'Hair of the Dog', 'Shoot his hat off.', HAT],
+  ['coin', 'Heads or Tails', 'Don’t draw at the coin. Win after it lands.', F1],
+  ['hat', 'Hats Off', 'Shoot his hat off, not his hands.', HAT],
+  ['patience', 'Outwait Him', 'Beat him on your first try.', FIRST],
+  ['wind', 'Steady in the Wind', 'Ignore the fake-out. Win on your first try.', FF1],
+  ['cold', 'Colder Than Laura', 'Win under 250 ms.', { kind: 'under', ms: 250 }],
+  ['whistle', 'False Alarm', 'Win after a fake-out without drawing early.', F1],
+  ['deaf', 'Deaf to It', 'Win after one of her heckles.', F1],
+  ['piano', 'Play It Again', 'Ignore the piano. Win on your first try.', FF1],
+  ['dark', 'In the Dark', 'Beat him on your first try.', FIRST],
+  ['king', 'Not Fooled', 'Ignore his twitch. Win on your first try.', FF1],
+  ['hand', 'Dead Man’s Hand', 'Win under 240 ms.', { kind: 'under', ms: 240 }],
+  ['gunshot', 'Gunshot, No Flinch', 'Win after a fake-out without drawing early.', F1],
+  ['midnight', 'No Flinch at Midnight', 'Beat Hardin without drawing early.', { kind: 'clean' }],
 ]
-
+/** One per outlaw, by gauntlet slot (OUTLAWS order). */
+export const CHALLENGES: readonly Challenge[] = CHALLENGE_ROWS.map(
+  ([slug, title, task, rule], level) => ({
+    id: `ch.${level + 1}.${slug}`,
+    level,
+    title,
+    task,
+    rule,
+  }),
+)
 /** Challenges the server can't judge: the client claims them after a recorded ranked win. */
 export const isClaim = (c: Challenge): boolean => c.rule.kind === 'hat'
-
-export function challengeFor(level: number): Challenge | undefined {
-  return CHALLENGES[level]
+export const challengeFor = (level: number): Challenge | undefined => CHALLENGES[level]
+const MEETS: Record<Rule['kind'], (c: Rule, e: ChallengeEvidence) => boolean> = {
+  firstTry: (_, e) => e.firstTry,
+  fakes: (r, e) => e.fakesSeen >= (r as { min: number }).min,
+  fakesFirstTry: (r, e) => e.fakesSeen >= (r as { min: number }).min && e.firstTry,
+  under: (r, e) =>
+    e.reactionMs !== null &&
+    e.reactionMs > 0 &&
+    medalMs(e.reactionMs, e.touch === true) < (r as { ms: number }).ms,
+  hat: (_, e) => e.hatShot,
+  clean: (_, e) => e.clean,
 }
-
-function challengeById(id: string): Challenge | undefined {
-  return CHALLENGES.find((c) => c.id === id)
-}
-
 /** Whether a won duel meets the challenge. */
-export function meets(c: Challenge, e: ChallengeEvidence): boolean {
-  const r = c.rule
-  switch (r.kind) {
-    case 'firstTry':
-      return e.firstTry
-    case 'fakes':
-      return e.fakesSeen >= r.min
-    case 'fakesFirstTry':
-      return e.fakesSeen >= r.min && e.firstTry
-    case 'under':
-      return (
-        e.reactionMs !== null && e.reactionMs > 0 && medalMs(e.reactionMs, e.touch === true) < r.ms
-      )
-    case 'hat':
-      return e.hatShot
-    case 'clean':
-      return e.clean
-    default:
-      return false
-  }
-}
+export const meets = (c: Challenge, e: ChallengeEvidence): boolean => MEETS[c.rule.kind](c.rule, e)
 
 // ─── Progress records ──────────────────────────────────────────────────────────────────────────
-
 /** One outlaw's medal and challenge, as the map shows it. */
 export interface OutlawMark {
   /** Best tier earned. */
@@ -244,9 +186,7 @@ export interface OutlawMark {
   bestMs: number | null
   challenge: boolean
 }
-
 export const emptyMark = (): OutlawMark => ({ tier: 0, bestMs: null, challenge: false })
-
 /** The better of two marks (device and account). */
 export function mergeMark(a: OutlawMark | undefined, b: OutlawMark | undefined): OutlawMark {
   const x = a ?? emptyMark()
@@ -258,7 +198,6 @@ export function mergeMark(a: OutlawMark | undefined, b: OutlawMark | undefined):
     challenge: x.challenge || y.challenge,
   }
 }
-
 /** Totals for sets: how many outlaws hold at least each tier, and challenges done. */
 export function tally(marks: readonly (OutlawMark | undefined)[]): {
   bronze: number
@@ -283,7 +222,6 @@ export function tally(marks: readonly (OutlawMark | undefined)[]): {
   }
   return { bronze, silver, gold, tiers: bronze + silver + gold, challenges }
 }
-
 /** Total one-time XP and dollars the medals and challenges can pay (for copy and tests). */
 export function maxSoloPay(): { xp: number; cash: number } {
   const per = medalPay(0, 3)
@@ -298,7 +236,6 @@ export function maxSoloPay(): { xp: number; cash: number } {
 }
 
 // ─── Gauntlet-earned cosmetics ─────────────────────────────────────────────────────────────────
-
 export type RewardRule =
   | { kind: 'tierSet'; tier: TierRank }
   | { kind: 'challenges' }
@@ -307,26 +244,26 @@ export type RewardRule =
   | { kind: 'challenge'; id: string }
   | { kind: 'daily'; wins: number }
   | { kind: 'legend'; beaten: number }
-
 /**
  * The ten gauntlet-earned cosmetics (catalog `reward` items) and what earns each. All but the
  * Legend pair are granted by the server from its own records; the Legend pair is claimed from the
  * device (Legend runs aren't server-judged) and only by an account that has cleared the full
  * gauntlet on ranked runs.
  */
-export const SOLO_REWARDS: readonly { readonly item: string; readonly rule: RewardRule }[] = [
-  { item: 'hat.bronze-band', rule: { kind: 'tierSet', tier: 1 } },
-  { item: 'holster.silver-conchos', rule: { kind: 'tierSet', tier: 2 } },
-  { item: 'gun.gold-medal', rule: { kind: 'tierSet', tier: 3 } },
-  { item: 'bag.medal-satchel', rule: { kind: 'tiers', count: 25 } },
-  { item: 'frame.tall-tales', rule: { kind: 'challenges' } },
-  { item: 'hat.holed-stetson', rule: { kind: 'hats' } },
-  { item: 'outfit.midnight-coat', rule: { kind: 'challenge', id: 'ch.17.midnight' } },
-  { item: 'extra.black-bandana', rule: { kind: 'daily', wins: 7 } },
-  { item: 'spurs.legend-rowels', rule: { kind: 'legend', beaten: 6 } },
-  { item: 'frame.legend', rule: { kind: 'legend', beaten: 9 } },
+const REWARD_ROWS: readonly (readonly [string, RewardRule])[] = [
+  ['hat.bronze-band', { kind: 'tierSet', tier: 1 }],
+  ['holster.silver-conchos', { kind: 'tierSet', tier: 2 }],
+  ['gun.gold-medal', { kind: 'tierSet', tier: 3 }],
+  ['bag.medal-satchel', { kind: 'tiers', count: 25 }],
+  ['frame.tall-tales', { kind: 'challenges' }],
+  ['hat.holed-stetson', { kind: 'hats' }],
+  ['outfit.midnight-coat', { kind: 'challenge', id: 'ch.17.midnight' }],
+  ['extra.black-bandana', { kind: 'daily', wins: 7 }],
+  ['spurs.legend-rowels', { kind: 'legend', beaten: 6 }],
+  ['frame.legend', { kind: 'legend', beaten: 9 }],
 ]
-
+export const SOLO_REWARDS: readonly { readonly item: string; readonly rule: RewardRule }[] =
+  REWARD_ROWS.map(([item, rule]) => ({ item, rule }))
 export interface RewardState {
   marks: readonly (OutlawMark | undefined)[]
   /** Days with a Daily Outlaw win. */
@@ -334,41 +271,32 @@ export interface RewardState {
   /** Most outlaws beaten in one Legend run. */
   legendBest: number
 }
-
-export function meetsReward(rule: RewardRule, s: RewardState): boolean {
-  const t = tally(s.marks)
-  switch (rule.kind) {
-    case 'tierSet':
-      return [0, t.bronze, t.silver, t.gold][rule.tier] === OUTLAW_COUNT
-    case 'challenges':
-      return t.challenges === OUTLAW_COUNT
-    case 'hats':
-      return CHALLENGES.filter(isClaim).every((c) => s.marks[c.level]?.challenge === true)
-    case 'tiers':
-      return t.tiers >= rule.count
-    case 'challenge': {
-      const c = challengeById(rule.id)
-      return c !== undefined && s.marks[c.level]?.challenge === true
-    }
-    case 'daily':
-      return s.dailyWins >= rule.wins
-    case 'legend':
-      return s.legendBest >= rule.beaten
-    default:
-      return false
-  }
+const REWARD_CHECKS: Record<
+  RewardRule['kind'],
+  (r: RewardRule, s: RewardState, t: ReturnType<typeof tally>) => boolean
+> = {
+  tierSet: (r, _, t) =>
+    [0, t.bronze, t.silver, t.gold][(r as { tier: TierRank }).tier] === OUTLAW_COUNT,
+  challenges: (_, __, t) => t.challenges === OUTLAW_COUNT,
+  hats: (_, s) => CHALLENGES.filter(isClaim).every((c) => s.marks[c.level]?.challenge === true),
+  tiers: (r, _, t) => t.tiers >= (r as { count: number }).count,
+  challenge: (r, s) => {
+    const c = CHALLENGES.find((x) => x.id === (r as { id: string }).id)
+    return c !== undefined && s.marks[c.level]?.challenge === true
+  },
+  daily: (r, s) => s.dailyWins >= (r as { wins: number }).wins,
+  legend: (r, s) => s.legendBest >= (r as { beaten: number }).beaten,
 }
-
+export const meetsReward = (rule: RewardRule, s: RewardState): boolean =>
+  REWARD_CHECKS[rule.kind](rule, s, tally(s.marks))
 /** Reward items `s` has earned (catalog ids). */
 export function earnedRewards(s: RewardState): string[] {
   return SOLO_REWARDS.filter((r) => meetsReward(r.rule, s)).map((r) => r.item)
 }
 
 // ─── The guest purse, and its migration into an account ────────────────────────────────────────
-
 /** A guest's purse and XP ride into a new account up to this much, once per account. */
 export const GUEST_CAP = { xp: 2000, cash: 750 } as const
-
 /** What a device says it earned as a guest. The server sanitises and re-prices it. */
 export interface GuestClaim {
   /** Per outlaw: best tier and whether the challenge is done. */
@@ -376,7 +304,6 @@ export interface GuestClaim {
   /** 17-bit mask of outlaws beaten. */
   clears: number
 }
-
 /**
  * The guest purse: first clears, medals and challenges, priced with the account's own one-time
  * rules. `raw` is the uncapped sum (the guest's own purse on the device), `xp`/`cash` what migrates.
@@ -415,7 +342,6 @@ export function guestCredit(claim: GuestClaim): {
     raw: { xp, cash },
   }
 }
-
 if (MEDAL_MS.length !== BOUNTIES.length || CHALLENGES.length !== BOUNTIES.length) {
   throw new Error('medals: one row per outlaw')
 }

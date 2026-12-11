@@ -3,7 +3,6 @@
  * here touches the DOM, three.js or audio, so it can be driven by an injected
  * clock and RNG.
  */
-
 export interface EnemyShot {
   /** Absolute time the shot goes off. */
   t: number
@@ -12,16 +11,13 @@ export interface EnemyShot {
   who: number
   done: boolean
 }
-
 export interface DrawPlan {
   callT: number
   shots: EnemyShot[]
   /** Base draw time used (for debug/ledger). */
   e: number
 }
-
 export type Rng = () => number
-
 export interface PlanSpec {
   draw: number
   jitter: number
@@ -33,7 +29,6 @@ export interface PlanSpec {
   secondShotMs: number
   delmerGapMs: number
 }
-
 /** Build the enemy's shots for a call that became visible at callT. */
 export function planShots(callT: number, s: PlanSpec, rng: Rng): DrawPlan {
   const jit = (j: number) => (rng() * 2 - 1) * j
@@ -66,12 +61,10 @@ export function planShots(callT: number, s: PlanSpec, rng: Rng): DrawPlan {
   shots.sort((a, b) => a.t - b.t)
   return { callT, shots, e }
 }
-
 /** Reaction time in ms for a press at event time `t`. */
 export function reaction(t: number, callT: number): number {
   return t - callT
 }
-
 /**
  * The next enemy shot that should resolve now. A shot only resolves once
  * `now` is past it by the tie window, so a press within 8 ms still wins.
@@ -86,14 +79,10 @@ export function dueShot(
     if (s.done || !alive(s.who)) {
       continue
     }
-    if (now >= s.t + tieMs) {
-      return s
-    }
-    return null
+    return now >= s.t + tieMs ? s : null
   }
   return null
 }
-
 /**
  * Any unresolved shot that went off before a press at time t (outside the tie
  * window). Lets a press that arrives late in a hitched frame still be judged
@@ -107,12 +96,10 @@ export function shotsBefore(
 ): EnemyShot[] {
   return plan.shots.filter((s) => !s.done && alive(s.who) && s.t + tieMs < t)
 }
-
 /** Uniform random in [a, b]. */
 export function between(rng: Rng, a: number, b: number): number {
   return a + (b - a) * rng()
 }
-
 /** Fake-out times inside a wait of W ms (35–80% of W), spaced apart. */
 export function planFakes(w: number, chance: number, max: number, rng: Rng): number[] {
   const out: number[] = []

@@ -1,4 +1,3 @@
-import { loadAudioPack } from './cache.ts'
 import {
   BUFFER_LOOPS,
   DUEL_CUE,
@@ -23,12 +22,10 @@ import {
   DECKS,
   GAIN_MAX,
   type Loop,
+  loadAudioPack,
   SONG_ENTRY,
   type Vec3,
 } from './types.ts'
-
-const isBufferLoop = (name: LoopName): name is keyof typeof BUFFER_LOOPS =>
-  Object.hasOwn(BUFFER_LOOPS, name)
 
 function openStream(
   rt: AudioRuntime,
@@ -39,25 +36,21 @@ function openStream(
   }
   const s = new Stream(rt.ctx, rt.pool, spec, rt.dbg)
   rt.streams.add(s)
-  rt.ticker ??= setInterval(() => tickStreams(rt), 30)
+  rt.ticker ??= setInterval(() => {
+    for (const st of rt.streams) {
+      if (st.alive) {
+        st.tick()
+      } else {
+        rt.streams.delete(st)
+      }
+    }
+    if (rt.streams.size === 0 && rt.ticker) {
+      clearInterval(rt.ticker)
+      rt.ticker = null
+    }
+  }, 30)
   return s
 }
-
-function tickStreams(rt: AudioRuntime): void {
-  for (const s of rt.streams) {
-    if (s.alive) {
-      s.tick()
-    } else {
-      rt.streams.delete(s)
-    }
-  }
-  if (rt.streams.size === 0 && rt.ticker) {
-    clearInterval(rt.ticker)
-    rt.ticker = null
-  }
-}
-
-/** Pause streams while hidden; re-bless and retry blocked streams on any later gesture (iOS). */
 export function watchPageVisibility(rt: AudioRuntime): void {
   if (typeof document === 'undefined') {
     return
@@ -84,14 +77,36 @@ export function watchPageVisibility(rt: AudioRuntime): void {
     globalThis.addEventListener(ev, retry, { capture: true, passive: true })
   }
 }
-
 export interface LoopOpts {
   name: LoopName
   gain: number
   bus: Bus
   pos?: Vec3 | undefined
 }
-
+const connectBus = (ctx: AudioContext, src: AudioNode, busNode: AudioNode, pos?: Vec3) =>
+  pos ? src.connect(createPanner(ctx, pos)).connect(busNode) : src.connect(busNode)
+function makeLoopHandle(
+  dbg: AudioRuntime['dbg'],
+  label: string,
+  initial: number,
+  hooks: { apply: (v: number, ramp: number) => void; onStop: () => void },
+): Loop {
+  let target = initial
+  return {
+    set: (v: number, ramp = 0.3) => {
+      const value = clampParam(dbg, 'loop gain', v, [target, 0, GAIN_MAX])
+      if (Math.abs(value - target) < 0.002) {
+        return
+      }
+      target = value
+      hooks.apply(value, clampParam(dbg, 'loop ramp', ramp, [0.3, 0, 30]))
+    },
+    stop: () => {
+      dbg?.log('loopStop', label)
+      hooks.onStop()
+    },
+  }
+}
 function createBufferLoop(
   rt: AudioRuntime,
   opts: { file: FileName; gain: number; bus: Bus; pos?: Vec3 | undefined },
@@ -113,87 +128,58 @@ function createBufferLoop(
   const trim = db(def.trim)
   g.gain.setValueAtTime(0, ctx.currentTime)
   g.gain.setTargetAtTime(
-    clampParam(dbg, 'loop gain', gain, { fallback: 0, lo: 0, hi: GAIN_MAX }) * trim,
+    clampParam(dbg, 'loop gain', gain, [0, 0, GAIN_MAX]) * trim,
     ctx.currentTime,
     0.05,
   )
   src.connect(g)
-  const out = pos ? createPanner(ctx, pos) : null
-  if (out) {
-    g.connect(out).connect(graph.buses[bus])
-  } else {
-    g.connect(graph.buses[bus])
-  }
+  connectBus(ctx, g, graph.buses[bus], pos)
   src.start(ctx.currentTime, src.loopStart + Math.random() * (src.loopEnd - src.loopStart))
-  let target = gain
-  return {
-    set: (v: number, ramp = 0.3) => {
-      const value = clampParam(dbg, 'loop gain', v, { fallback: target, lo: 0, hi: GAIN_MAX })
-      if (Math.abs(value - target) < 0.002) {
-        return
-      }
-      target = value
-      const r = clampParam(dbg, 'loop ramp', ramp, { fallback: 0.3, lo: 0, hi: 30 })
-      glide(g.gain, value * trim, ctx.currentTime, r)
+  return makeLoopHandle(dbg, file, gain, {
+    apply: (v, r) => glide(g.gain, v * trim, ctx.currentTime, r),
+    onStop: () => {
+      glide(g.gain, 0, ctx.currentTime, 0.15)
+      src.stop(ctx.currentTime + 0.3)
     },
-    stop: () => {
-      dbg?.log('loopStop', file)
-      const t = ctx.currentTime
-      glide(g.gain, 0, t, 0.15)
-      src.stop(t + 0.3)
-    },
-  }
+  })
 }
-
-/**
- * A looping bed. Ambience streams from a media element (never decoded); `fuse` loops from its
- * decoded buffer (short, positional, several at once).
- */
 export function createLoop(rt: AudioRuntime, opts: LoopOpts): Loop | null {
   const { name, gain, bus, pos } = opts
   const { ctx, graph, dbg } = rt
   dbg?.log('loop', name, gain, bus)
-  if (isBufferLoop(name)) {
-    return createBufferLoop(rt, { file: BUFFER_LOOPS[name], gain, bus, pos })
+  if (Object.hasOwn(BUFFER_LOOPS, name)) {
+    return createBufferLoop(rt, {
+      file: BUFFER_LOOPS[name as keyof typeof BUFFER_LOOPS],
+      gain,
+      bus,
+      pos,
+    })
   }
-  const def = LOOPS[name]
+  const def = LOOPS[name as keyof typeof LOOPS]
   const s = openStream(rt, def)
   if (!(s && ctx && graph)) {
     return null
   }
-  const out = pos ? createPanner(ctx, pos) : null
-  if (out) {
-    s.out.connect(out).connect(graph.buses[bus])
-  } else {
-    s.out.connect(graph.buses[bus])
-  }
+  connectBus(ctx, s.out, graph.buses[bus], pos)
   const trim = db(def.trim)
-  const len = def.points.end - def.points.start
-  let target = clampParam(dbg, 'loop gain', gain, { fallback: 0, lo: 0, hi: GAIN_MAX })
-  s.start(target * trim, def.points.start + Math.random() * len * 0.8, 1.2)
-  return {
-    set: (v: number, ramp = 0.3) => {
-      const value = clampParam(dbg, 'loop gain', v, { fallback: target, lo: 0, hi: GAIN_MAX })
-      if (Math.abs(value - target) < 0.002) {
-        return
-      }
-      target = value
-      s.level(value * trim, clampParam(dbg, 'loop ramp', ramp, { fallback: 0.3, lo: 0, hi: 30 }))
-    },
-    stop: () => {
-      dbg?.log('loopStop', name)
-      s.stop(1)
-    },
-  }
+  const target = clampParam(dbg, 'loop gain', gain, [0, 0, GAIN_MAX])
+  s.start(
+    target * trim,
+    def.points.start + Math.random() * (def.points.end - def.points.start) * 0.8,
+    1.2,
+  )
+  return makeLoopHandle(dbg, name, target, {
+    apply: (v, r) => s.level(v * trim, r),
+    onStop: () => s.stop(1),
+  })
 }
-
 export function updateTimeOfDay(
   rt: AudioRuntime,
   opts: { day: number; level: number; ramp: number },
 ): void {
-  const d = clampParam(rt.dbg, 'day', opts.day, { fallback: 0, lo: 0, hi: 1 })
-  const k = clampParam(rt.dbg, 'amb level', opts.level, { fallback: 1, lo: 0, hi: GAIN_MAX })
-  const r = clampParam(rt.dbg, 'amb ramp', opts.ramp, { fallback: 1.5, lo: 0, hi: 30 })
+  const d = clampParam(rt.dbg, 'day', opts.day, [0, 0, 1])
+  const k = clampParam(rt.dbg, 'amb level', opts.level, [1, 0, GAIN_MAX])
+  const r = clampParam(rt.dbg, 'amb ramp', opts.ramp, [1.5, 0, 30])
   const dayW = 1 - smooth((d - 0.42) / 0.22)
   const nightW = smooth((d - 0.7) / 0.18)
   const want: Record<BedName, number> = {
@@ -202,8 +188,7 @@ export function updateTimeOfDay(
     windNight: nightW * 0.4,
     crickets: smooth((d - 0.68) / 0.2) * 0.35,
   }
-  const keys: readonly BedName[] = ['wind', 'windDusk', 'windNight', 'crickets']
-  for (const key of keys) {
+  for (const key of ['wind', 'windDusk', 'windNight', 'crickets'] as const) {
     const v = want[key] * k
     const have = rt.beds[key]
     if (v > 0.002) {
@@ -221,14 +206,12 @@ export function updateTimeOfDay(
     }
   }
 }
-
 export function stopAllAmbience(rt: AudioRuntime): void {
   for (const l of Object.values(rt.beds)) {
     l?.stop()
   }
   rt.beds = {}
 }
-
 function startSongStream(rt: AudioRuntime, name: SongName): void {
   if (!(rt.ctx && rt.graph) || rt.song?.name === name) {
     return
@@ -249,7 +232,6 @@ function startSongStream(rt: AudioRuntime, name: SongName): void {
   rt.song = { name, stream: s }
   rt.dbg?.log('songStart', name, old?.name ?? null)
 }
-
 export function playMusicSong(rt: AudioRuntime, name: SongName): void {
   rt.dbg?.log('playSong', name, rt.song?.name ?? null)
   if (rt.wantSong !== name) {
@@ -264,7 +246,6 @@ export function playMusicSong(rt: AudioRuntime, name: SongName): void {
   rt.section = 'full'
   startSongStream(rt, rt.turnOf.get(name) ?? name)
 }
-
 export function setMusicSection(rt: AudioRuntime, section: 'full' | 'duel'): void {
   if (rt.section === section) {
     return
@@ -272,11 +253,12 @@ export function setMusicSection(rt: AudioRuntime, section: 'full' | 'duel'): voi
   rt.section = section
   const want = rt.wantSong
   if (want) {
-    const cue = section === 'duel' ? DUEL_CUE[want] : undefined
-    startSongStream(rt, cue ?? rt.turnOf.get(want) ?? want)
+    startSongStream(
+      rt,
+      (section === 'duel' ? DUEL_CUE[want] : undefined) ?? rt.turnOf.get(want) ?? want,
+    )
   }
 }
-
 export function playMusicSting(rt: AudioRuntime, name: StingName): void {
   rt.dbg?.log('sting', name)
   const def = STINGS[name]
@@ -299,7 +281,6 @@ export function playMusicSting(rt: AudioRuntime, name: StingName): void {
     }, 5000)
   }
 }
-
 export function setMusicLevel(rt: AudioRuntime, dB: number, ramp: number): void {
   rt.dbg?.log('musicLevel', dB, ramp)
   const { ctx, graph, dbg } = rt
@@ -307,36 +288,32 @@ export function setMusicLevel(rt: AudioRuntime, dB: number, ramp: number): void 
     return
   }
   const gain =
-    dB === Number.NEGATIVE_INFINITY
-      ? 0
-      : db(clampParam(dbg, 'musicLevel', dB, { fallback: 0, lo: -120, hi: 12 }))
+    dB === Number.NEGATIVE_INFINITY ? 0 : db(clampParam(dbg, 'musicLevel', dB, [0, -120, 12]))
   if (gain >= db(-1)) {
-    // the score back at full is the whole arrangement again (after the kill, on a new stage)
     setMusicSection(rt, 'full')
   }
   glide(
     graph.musicGain.gain,
     gain,
     ctx.currentTime,
-    clampParam(dbg, 'musicLevel ramp', ramp, { fallback: 0.4, lo: 0, hi: 30 }),
+    clampParam(dbg, 'musicLevel ramp', ramp, [0.4, 0, 30]),
   )
 }
-
 export function setMusicLowpass(rt: AudioRuntime, hz: number, ramp: number): void {
   rt.dbg?.log('musicLowpass', hz, ramp)
   const { ctx, graph, dbg } = rt
   if (!(ctx && graph)) {
     return
   }
-  const f = clampParam(dbg, 'musicLowpass', hz, {
-    fallback: 18_000,
-    lo: 40,
-    hi: Math.min(18_000, ctx.sampleRate * 0.45),
-  })
+  const f = clampParam(dbg, 'musicLowpass', hz, [
+    18_000,
+    40,
+    Math.min(18_000, ctx.sampleRate * 0.45),
+  ])
   glide(
     graph.musicFilter.frequency,
     f,
     ctx.currentTime,
-    clampParam(dbg, 'musicLowpass ramp', ramp, { fallback: 0.6, lo: 0, hi: 30 }),
+    clampParam(dbg, 'musicLowpass ramp', ramp, [0.6, 0, 30]),
   )
 }

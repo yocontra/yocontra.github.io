@@ -23,7 +23,7 @@ export interface SiegeFlags {
   upgradeHoldTriggered: boolean
 }
 
-export function useSiegeLifecycleSync(params: {
+export interface LifecycleSyncProps {
   readonly gameState: GameState
   readonly gameStateRef: RefObject<GameState>
   readonly levelStartScoreRef: RefObject<number>
@@ -37,7 +37,9 @@ export function useSiegeLifecycleSync(params: {
   readonly updateSave: (updater: (prev: SpiritSiegeSaveData) => SpiritSiegeSaveData) => void
   readonly onPauseInBackground: () => void
   readonly onAutoplay: () => void
-}): void {
+}
+
+export function useSiegeLifecycleSync(p: LifecycleSyncProps): void {
   const {
     gameState,
     gameStateRef,
@@ -52,8 +54,7 @@ export function useSiegeLifecycleSync(params: {
     updateSave,
     onPauseInBackground,
     onAutoplay,
-  } = params
-
+  } = p
   useEffect(() => {
     gameAudio.setVolume(getConfig('defaultSfxVolume'))
     gameAudio.setMuted(sfxMuted)
@@ -62,9 +63,9 @@ export function useSiegeLifecycleSync(params: {
 
   useEffect(
     () =>
-      subscribeHostSettings((next) => {
-        updateSave((prev) => ({ ...prev, settings: { ...prev.settings, ...next } }))
-      }),
+      subscribeHostSettings((next) =>
+        updateSave((prev) => ({ ...prev, settings: { ...prev.settings, ...next } })),
+      ),
     [updateSave],
   )
 
@@ -94,12 +95,11 @@ export function useSiegeLifecycleSync(params: {
 
   useEffect(() => {
     if (gameState.status === 'PLAYING' || gameState.status === 'LEVEL_COMPLETE') {
-      updateSave((prev) => {
-        if (prev.run.level === gameState.level && prev.run.score === gameState.score) {
-          return prev
-        }
-        return { ...prev, run: { level: gameState.level, score: gameState.score } }
-      })
+      updateSave((prev) =>
+        prev.run.level === gameState.level && prev.run.score === gameState.score
+          ? prev
+          : { ...prev, run: { level: gameState.level, score: gameState.score } },
+      )
     }
   }, [gameState.status, gameState.level, gameState.score, updateSave])
 
@@ -123,7 +123,17 @@ export function useSiegeLifecycleSync(params: {
   }, [flagsRef, onAutoplay])
 }
 
-export function useSiegeTransientFeedback(params: {
+export function useSiegeTransientFeedback({
+  hud,
+  onboardingStep,
+  setOnboardingStep,
+  gameStatus,
+  quickBuildType,
+  gameApiRef,
+  flagsRef,
+  initialCoins,
+  finishOnboarding,
+}: {
   readonly hud: HudSnapshot
   readonly onboardingStep: OnboardingStep
   readonly setOnboardingStep: (step: OnboardingStep) => void
@@ -134,34 +144,28 @@ export function useSiegeTransientFeedback(params: {
   readonly initialCoins: number
   readonly finishOnboarding: (showToast: boolean) => void
 }) {
-  const {
-    hud,
-    onboardingStep,
-    setOnboardingStep,
-    gameStatus,
-    quickBuildType,
-    gameApiRef,
-    flagsRef,
-    initialCoins,
-    finishOnboarding,
-  } = params
-
   const [screenFlash, setScreenFlash] = useState<'none' | ScreenFlashKind>('none')
   const [roundBanner, setRoundBanner] = useState<RoundBannerInfo | null>(null)
   const [coinPop, setCoinPop] = useState(false)
   const [inspectedUpgrade, setInspectedUpgrade] = useState<TowerUpgradePreview | null>(null)
-  const prevCoinsRef = useRef<number>(initialCoins)
-  const flashTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
-  const bannerTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
-  const coinTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
-  const holdTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
+  const prevCoinsRef = useRef(initialCoins)
+  const timers = useRef<{
+    [K in 'flash' | 'banner' | 'coin' | 'hold']?: ReturnType<typeof globalThis.setTimeout>
+  }>({})
+
+  const armTimer = useCallback(
+    (key: 'flash' | 'banner' | 'coin' | 'hold', ms: number, fn: () => void) => {
+      globalThis.clearTimeout(timers.current[key])
+      timers.current[key] = globalThis.setTimeout(fn, ms)
+    },
+    [],
+  )
 
   useEffect(
     () => () => {
-      globalThis.clearTimeout(flashTimerRef.current)
-      globalThis.clearTimeout(bannerTimerRef.current)
-      globalThis.clearTimeout(coinTimerRef.current)
-      globalThis.clearTimeout(holdTimerRef.current)
+      for (const id of Object.values(timers.current)) {
+        globalThis.clearTimeout(id)
+      }
     },
     [],
   )
@@ -176,11 +180,10 @@ export function useSiegeTransientFeedback(params: {
   useEffect(() => {
     if (hud.coins > prevCoinsRef.current) {
       setCoinPop(true)
-      globalThis.clearTimeout(coinTimerRef.current)
-      coinTimerRef.current = globalThis.setTimeout(() => setCoinPop(false), 180)
+      armTimer('coin', 180, () => setCoinPop(false))
     }
     prevCoinsRef.current = hud.coins
-  }, [hud.coins])
+  }, [hud.coins, armTimer])
 
   useEffect(() => {
     if (gameStatus !== 'PLAYING' || onboardingStep === 'complete') {
@@ -194,36 +197,39 @@ export function useSiegeTransientFeedback(params: {
     }
   }, [gameStatus, onboardingStep, setOnboardingStep, hud, quickBuildType, finishOnboarding])
 
-  const triggerScreenFlash = useCallback((kind: ScreenFlashKind) => {
-    setScreenFlash(kind)
-    globalThis.clearTimeout(flashTimerRef.current)
-    flashTimerRef.current = globalThis.setTimeout(() => setScreenFlash('none'), 240)
-  }, [])
+  const triggerScreenFlash = useCallback(
+    (kind: ScreenFlashKind) => {
+      setScreenFlash(kind)
+      armTimer('flash', 240, () => setScreenFlash('none'))
+    },
+    [armTimer],
+  )
 
-  const triggerRoundBanner = useCallback((info: RoundBannerInfo) => {
-    setRoundBanner(info)
-    globalThis.clearTimeout(bannerTimerRef.current)
-    bannerTimerRef.current = globalThis.setTimeout(() => setRoundBanner(null), 1750)
+  const triggerRoundBanner = useCallback(
+    (info: RoundBannerInfo) => {
+      setRoundBanner(info)
+      armTimer('banner', 1750, () => setRoundBanner(null))
+    },
+    [armTimer],
+  )
+
+  const cancelUpgradeHold = useCallback(() => {
+    globalThis.clearTimeout(timers.current.hold)
+    timers.current.hold = undefined
   }, [])
 
   const startUpgradeHold = useCallback(
     (payload: TowerUpgradePreview) => {
       flagsRef.current.upgradeHoldTriggered = false
-      globalThis.clearTimeout(holdTimerRef.current)
-      holdTimerRef.current = globalThis.setTimeout(() => {
+      armTimer('hold', 300, () => {
         flagsRef.current.upgradeHoldTriggered = true
         setInspectedUpgrade(payload)
         gameAudio.playCrispClick()
         haptics.tick()
-      }, 300)
+      })
     },
-    [flagsRef],
+    [flagsRef, armTimer],
   )
-
-  const cancelUpgradeHold = useCallback(() => {
-    globalThis.clearTimeout(holdTimerRef.current)
-    holdTimerRef.current = undefined
-  }, [])
 
   const handleUpgradeButtonClick = useCallback(
     (payload: TowerUpgradePreview) => {
@@ -233,8 +239,7 @@ export function useSiegeTransientFeedback(params: {
         return
       }
       if (inspectedUpgrade?.key === payload.key && hud.coins >= payload.cost) {
-        const ok = gameApiRef.current?.upgradeTower(payload.towerId, payload.branch)
-        if (ok) {
+        if (gameApiRef.current?.upgradeTower(payload.towerId, payload.branch)) {
           setInspectedUpgrade(null)
         }
         return

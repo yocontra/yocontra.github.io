@@ -14,12 +14,10 @@ interface TargetingSession {
   selfSlot: number
   cameraTrace: GameSession['cameraTrace']
 }
-
 /** Apply mild stick resistance while the current shot ray crosses a visible opponent. */
 export function controllerAimScale(session: TargetingSession, input: PlayerInput): number {
   return session.cameraTrace && aimedTarget(session, input) !== null ? CONTROLLER_ADS_SCALE : 1
 }
-
 /** Touch auto fire uses the actual domain capsules and native Ammo occlusion, without a second hit model. */
 export function aimedTarget(session: TargetingSession, input: PlayerInput): number | null {
   const { world, selfSlot } = session

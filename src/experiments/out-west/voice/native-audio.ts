@@ -1,21 +1,18 @@
 import type { VoiceChatNode } from '../audio/audio.ts'
-
+import { createPanner } from '../audio/graph.ts'
 export interface MicrophoneActivity {
   speaking: () => boolean
   dispose: () => void
 }
-
 export interface VoiceMicrophone {
   track: MediaStreamTrack
   setSending: (on: boolean) => void
   dispose: () => void
 }
-
 export interface VoiceAudio {
   attachVoiceChat: (id: number, track: MediaStreamTrack) => VoiceChatNode | null
   resume?: () => void
 }
-
 /** Borrow the game's native audio context and listener; the SFU retains track ownership. */
 export class NativeVoiceAudio implements VoiceAudio {
   private readonly nodes = new Map<number, VoiceChatNode>()
@@ -25,24 +22,20 @@ export class NativeVoiceAudio implements VoiceAudio {
     this.context = context
     this.volume = volume
   }
-
   resume(): void {
     const context = this.context()
     if (context && context.state !== 'running' && context.state !== 'closed') {
       void context.resume().catch(() => undefined)
     }
   }
-
   get running(): boolean {
     return this.context()?.state === 'running'
   }
-
   createMicrophone(track: MediaStreamTrack): VoiceMicrophone | null {
     const context = this.context()
     if (!context || context.state === 'closed') {
       return null
     }
-
     // RealtimeKit signals the producer as paused if its track starts disabled.
     // Keep the outbound track enabled and gate the microphone signal before it reaches WebRTC.
     const destination = context.createMediaStreamDestination()
@@ -68,7 +61,6 @@ export class NativeVoiceAudio implements VoiceAudio {
       },
     }
   }
-
   analyse(track: MediaStreamTrack, interrupted?: () => void): MicrophoneActivity | null {
     const context = this.context()
     if (!context || context.state === 'closed') {
@@ -110,7 +102,6 @@ export class NativeVoiceAudio implements VoiceAudio {
       },
     }
   }
-
   attachVoiceChat(id: number, track: MediaStreamTrack): VoiceChatNode | null {
     const context = this.context()
     if (!context || context.state === 'closed') {
@@ -118,12 +109,7 @@ export class NativeVoiceAudio implements VoiceAudio {
     }
     this.nodes.get(id)?.dispose()
     const source = context.createMediaStreamSource(new MediaStream([track]))
-    const panner = context.createPanner()
-    panner.panningModel = 'equalpower'
-    panner.distanceModel = 'inverse'
-    panner.refDistance = 5
-    panner.maxDistance = 28
-    panner.rolloffFactor = 0.8
+    const panner = createPanner(context, undefined, 28, 0.8)
     const gain = context.createGain()
     source.connect(panner).connect(gain).connect(context.destination)
     let previousGain = -1
@@ -151,7 +137,6 @@ export class NativeVoiceAudio implements VoiceAudio {
     node.setGain(1)
     return node
   }
-
   dispose(): void {
     for (const node of this.nodes.values()) {
       node.dispose()

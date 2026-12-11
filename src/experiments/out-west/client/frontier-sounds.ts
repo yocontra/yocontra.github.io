@@ -1,16 +1,10 @@
-/**
- * What Frontier's world sounds are made of and how far each family carries. Files are mastered by
- * `tools/audio/build.ts`; the gridded layouts match `tools/audio/frontier-recipes.ts`
- * (`FRONTIER_GRIDS`) and `recipes.ts`, and the loop points come from `audio/loop-points.ts`.
- */
+import type { SoundComponent } from 'playcanvas'
 import { LOOP_POINTS } from '../audio/loop-points.ts'
 import { itemById } from '../data/catalog.ts'
 import { getSettings } from '../settings.ts'
 import type { GameApplication } from './application.ts'
 import type { StepSurface } from './audio-surfaces.ts'
-
 export const SFX_DIR = '/experiments/out-west/3d/sfx'
-
 export interface SoundGrid {
   count: number
   step: number
@@ -18,13 +12,11 @@ export interface SoundGrid {
 }
 export interface SoundDef {
   file: string
-  /** Mix level, dB at or under 0 (a native slot's volume tops out at 1). */
   trim: number
   grid?: SoundGrid
   loop?: { start: number; end: number }
 }
 const g = (count: number, step: number, len: number): SoundGrid => ({ count, step, len })
-
 export const SOUNDS = {
   shot: { file: 'rev_close', trim: -3 },
   tail: { file: 'rev_tail', trim: -8 },
@@ -74,25 +66,18 @@ export const SOUNDS = {
   wind: { file: 'amb_frontier_wind', trim: -9, loop: LOOP_POINTS.amb_frontier_wind },
   murmur: { file: 'amb_murmur', trim: -8, loop: LOOP_POINTS.amb_murmur },
 } as const satisfies Record<string, SoundDef>
-
 export type FrontierSound = keyof typeof SOUNDS
-
-/** How a family falls off with distance: PlayCanvas positional settings, plus a hard cull. */
 export interface Range {
   model: 'linear' | 'inverse' | 'exponential'
   ref: number
   max: number
   rolloff: number
-  /** Not played at all beyond this many metres. */
   cull: number
 }
 export const RANGES = {
-  /** The close report: carries across the whole town. */
   gun: { model: 'inverse', ref: 6, max: 400, rolloff: 0.9, cull: 500 },
-  /** The town's answer: falls off far slower than the crack. */
   tail: { model: 'inverse', ref: 22, max: 600, rolloff: 0.45, cull: 600 },
   impact: { model: 'inverse', ref: 2.5, max: 50, rolloff: 1.1, cull: 55 },
-  /** Footsteps: readable to about 26 m and silent past it (competitive range, not the whole map). */
   step: { model: 'linear', ref: 1.5, max: 26, rolloff: 1, cull: 26 },
   foley: { model: 'linear', ref: 1.5, max: 18, rolloff: 1, cull: 18 },
   near: { model: 'inverse', ref: 1, max: 12, rolloff: 1.4, cull: 12 },
@@ -100,7 +85,6 @@ export const RANGES = {
   far: { model: 'inverse', ref: 30, max: 400, rolloff: 0.6, cull: 500 },
 } as const satisfies Record<string, Range>
 export type RangeName = keyof typeof RANGES
-
 export const STEP_SOUND: Readonly<Record<StepSurface, FrontierSound>> = {
   dirt: 'stepDirt',
   wood: 'stepWood',
@@ -109,28 +93,23 @@ export const STEP_SOUND: Readonly<Record<StepSurface, FrontierSound>> = {
   straw: 'stepStraw',
   water: 'stepWater',
 }
-
-export const db = (v: number) => 10 ** (v / 20)
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-
-/** The player's SFX slider; the showdown bell is the cue and answers to none. */
 export const slider = (name: FrontierSound) => (name === 'bell' ? 1 : getSettings().sfx)
-
-/** Steps per second at a horizontal speed (crouch 2.9 → 2.1/s, run 5.5 → 2.8/s, sprint 7.6 → 3.4/s). */
 export const stepRate = (speed: number) => 1.3 + speed * 0.27
-
-/** The rider's spur item's timbre (every loadout wears spurs; the starter rowels rattle). */
+export function applyRange(s: SoundComponent, r: Range): void {
+  s.distanceModel = r.model
+  s.refDistance = r.ref
+  s.maxDistance = r.max
+  s.rollOffFactor = r.rolloff
+}
 export function spurTimbre(spurs: string | undefined): 'jingle' | 'rattle' | null {
-  const sound = spurs ? itemById(spurs)?.sound : undefined
-  if (sound?.timbre === 'spur-jingle') {
+  const timbre = spurs ? itemById(spurs)?.sound?.timbre : undefined
+  if (timbre === 'spur-jingle') {
     return 'jingle'
   }
-  return sound?.timbre === 'spur-rattle' ? 'rattle' : null
+  return timbre === 'spur-rattle' ? 'rattle' : null
 }
-
 export const soundUrl = (def: SoundDef) => `${SFX_DIR}/${def.file}.m4a`
-
-/** Fetch and decode every Frontier sound ahead of joining (the engine reuses the same assets). */
 export function preloadFrontierAudio(game: GameApplication): Promise<void> {
   return Promise.all(
     Object.values(SOUNDS).map((def) => game.loadAudio(soundUrl(def)).catch(() => null)),

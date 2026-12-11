@@ -3,24 +3,20 @@
  * collision grid and the building audit all read. Pure constants and arithmetic, no renderer.
  */
 import type { Building, BuildingKind, Rect, Side, TownLayout } from './layout.ts'
-
 /** Wall thickness, metres (matches the collision grid). */
 export const WALL_T = 0.5
 /** Doorways wider than this get a taller lintel. */
 export const WIDE_DOOR = 3.2
 /** Top of a normal doorway, metres. */
 export const DOOR_TOP = 2.45
-
 /** Top of a doorway: wide barn/forge openings get a taller lintel. */
 export const doorTop = (width: number): number => DOOR_TOP + (width > WIDE_DOOR ? 0.5 : 0)
-
 export function buildingSideRect(b: Building, side: Side, from: number, to: number): Rect {
   if (side === 'n' || side === 's') {
     return { x: b.x + from, z: side === 'n' ? b.z : b.z + b.d - WALL_T, w: to - from, d: WALL_T }
   }
   return { x: side === 'w' ? b.x : b.x + b.w - WALL_T, z: b.z + from, w: WALL_T, d: to - from }
 }
-
 /** Window geometry, shared by the kit placement and the interior duplicates. */
 export const WINDOW_SILL = 0.85
 export const STOREY_H = 3.2
@@ -32,20 +28,16 @@ export const WINDOW_LIFT = 0.05
 export const WINDOW_KIT_TOP = 2.533
 /** The native kit's sash height above its origin, metres. */
 export const WINDOW_KIT_SASH = 0.975
-
 /** Visible bottom of a kit window placed at `sill` with scale `s`. */
 export const windowBottom = (sill: number, s: number): number =>
   sill - WINDOW_SASH * s + WINDOW_LIFT + WINDOW_KIT_SASH * s
-
 /** Visible top of a kit window placed at `sill` with scale `s`. */
 export const windowTop = (sill: number, s: number): number =>
   sill - WINDOW_SASH * s + WINDOW_LIFT + WINDOW_KIT_TOP * s
-
 /** Where a pane sits inside a real wall opening. */
 export const WINDOW_PANE_INSET = WALL_T / 2
 /** A solid building has no cut wall: its pane sits this far proud of the face (inside the float audit's 2 cm wall tolerance). */
 export const WINDOW_FACE_PROUD = 0.015
-
 /** Buildings whose ground floor gets display windows on the street face. */
 export const SHOPFRONT: ReadonlySet<BuildingKind> = new Set([
   'saloon',
@@ -57,7 +49,6 @@ export const SHOPFRONT: ReadonlySet<BuildingKind> = new Set([
   'bank',
   'jail',
 ])
-
 /** One real opening in a wall: the scene cuts the wall, the sim sees/fires through it. */
 export interface WindowOpening {
   id: string
@@ -76,7 +67,6 @@ export interface WindowOpening {
   /** Open stone arch or lookout with no breakable pane. */
   unglazed?: boolean
 }
-
 /** Where a window's glass sits: one axis-aligned plane shared by the scene and the sim. */
 export interface PanePlacement {
   /** 0 for a plane of constant x (east/west walls), 1 for constant z (north/south). */
@@ -90,58 +80,28 @@ export interface PanePlacement {
   y0: number
   y1: number
 }
-
 /** A pane plus its index into `World.glass`. */
 export interface GlassPlane extends PanePlacement {
   index: number
 }
-
 /** The glass plane for `w` on `b`: inside a real cut wall, proud of a solid block's face. */
 export function windowPane(b: Building, w: WindowOpening): PanePlacement {
-  const along0 = b.x + w.at
-  const along1 = along0 + w.width
-  const across0 = b.z + w.at
-  const across1 = across0 + w.width
-  switch (w.side) {
-    case 'e':
-      return {
-        axis: 0,
-        at: b.x + b.w + (b.hollow ? -WINDOW_PANE_INSET : WINDOW_FACE_PROUD),
-        a0: across0,
-        a1: across1,
-        y0: w.sill,
-        y1: w.top,
-      }
-    case 'w':
-      return {
-        axis: 0,
-        at: b.x + (b.hollow ? WINDOW_PANE_INSET : -WINDOW_FACE_PROUD),
-        a0: across0,
-        a1: across1,
-        y0: w.sill,
-        y1: w.top,
-      }
-    case 'n':
-      return {
-        axis: 1,
-        at: b.z + (b.hollow ? WINDOW_PANE_INSET : -WINDOW_FACE_PROUD),
-        a0: along0,
-        a1: along1,
-        y0: w.sill,
-        y1: w.top,
-      }
-    default:
-      return {
-        axis: 1,
-        at: b.z + b.d + (b.hollow ? -WINDOW_PANE_INSET : WINDOW_FACE_PROUD),
-        a0: along0,
-        a1: along1,
-        y0: w.sill,
-        y1: w.top,
-      }
+  const ew = w.side === 'e' || w.side === 'w'
+  const a0 = (ew ? b.z : b.x) + w.at
+  const positive = w.side === 'e' || w.side === 's'
+  const start = ew ? b.x : b.z
+  const span = ew ? b.w : b.d
+  const base = positive ? start + span : start
+  const off = b.hollow ? -WINDOW_PANE_INSET : WINDOW_FACE_PROUD
+  return {
+    axis: ew ? 0 : 1,
+    at: base + (positive ? off : -off),
+    a0,
+    a1: a0 + w.width,
+    y0: w.sill,
+    y1: w.top,
   }
 }
-
 /** Every breakable pane in town, in one stable order shared by the scene and simulation. */
 export function townWindows(
   layout: TownLayout,
@@ -156,7 +116,6 @@ export function townWindows(
   }
   return out
 }
-
 /** Every window slot on a building's four sides, exactly where the scene draws them. */
 export function windowSlots(b: Building, front: Side): WindowOpening[] {
   const out: WindowOpening[] = []

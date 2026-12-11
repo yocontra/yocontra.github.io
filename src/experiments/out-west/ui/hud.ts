@@ -3,23 +3,46 @@
  */
 import { money } from '../data/economy.ts'
 import type { Settings } from '../save.ts'
-import { hudEl as el, renderEndScreen, renderPauseMenu } from './hud-menus.ts'
-import { type CardTimes, type ConfirmSpec, renderConfirm, renderTimes } from './hud-parts.ts'
+import {
+  type EndRow,
+  type EndScreenSpec,
+  type PauseMenuHandlers,
+  renderEndScreen,
+  renderPauseMenu,
+} from './hud-menus.ts'
 import { icon } from './icons.ts'
 import { uiSound } from './sfx.ts'
+import { el } from './sheet.ts'
 
 /** The card's (and DRAW!'s) CSS fade, ms: their text is cleared once it's done. */
 const CARD_FADE_MS = 400
-
-export interface LedgerRow {
-  name: string
-  ms: number | null
-  grade: string
-  attempts: number
-  /** Bounty + bonus collected for him (null if not yet). */
-  paid: number | null
+export type LedgerRow = EndRow
+export type EndSpec = EndScreenSpec
+export interface CardTimes {
+  you: number | null
+  him: number | null
+  note: string
+  himOnly?: boolean
 }
-
+function renderTimes(box: HTMLElement, t: CardTimes | null): void {
+  box.innerHTML = ''
+  if (!t) {
+    return
+  }
+  if (t.you !== null || t.him !== null) {
+    const row = el('div', 'ow-card-times-row', box)
+    const cells = [
+      ['You', t.you],
+      ['Him', t.him],
+    ] as const
+    for (const [who, v] of t.himOnly ? cells.slice(1) : cells) {
+      const cell = el('div', `ow-card-time ow-card-time-${who.toLowerCase()}`, row)
+      el('span', 'ow-card-time-who', cell, who)
+      el('span', 'ow-card-time-ms', cell, v === null ? '—' : `${Math.round(v)} ms`)
+    }
+  }
+  el('div', 'ow-card-times-note', box, t.note)
+}
 export interface CardSpec {
   kind: 'win' | 'lose' | 'coward' | 'info'
   title: string
@@ -27,23 +50,15 @@ export interface CardSpec {
   sub: string
   hint: string
 }
-
-export interface EndSpec {
-  stats: {
-    cowardice: number
-    avg: number | null
-    assist: boolean
-    legend: boolean
-    legendUnlocked: boolean
-    total: number
-    best: number
-    ranked: boolean
+function tickTimer(timer: number, dtMs: number, cap: HTMLElement): number {
+  if (timer <= 0) {
+    return timer
   }
-  onAgain: () => void
-  onLegend: () => void
-  onBoard: () => void
-  /** Back to the hub (absent where there's no hub: debug and level-jump loads). */
-  onSaloon?: () => void
+  const next = timer - dtMs
+  if (next <= 0) {
+    cap.classList.remove('on')
+  }
+  return next
 }
 
 export class Hud {
@@ -75,7 +90,6 @@ export class Hud {
   readonly pauseBtn: HTMLButtonElement
   readonly menu: HTMLElement
   readonly end: HTMLElement
-  readonly debug: HTMLElement
   private readonly callIndicator: HTMLElement
   private cardClear: ReturnType<typeof setTimeout> | undefined = undefined
   private callCapClear: ReturnType<typeof setTimeout> | undefined = undefined
@@ -85,33 +99,29 @@ export class Hud {
   captions = true as boolean
   private readonly mode: HTMLElement
   private cancelRemap: (() => void) | undefined
-
   constructor(root: HTMLElement) {
     this.root = root
     const hud = el('div', 'ow-hud', root)
     this.counter = el('div', 'ow-counter', hud)
-    this.purse = el('div', 'ow-purse', hud)
-    this.purse.setAttribute('aria-label', 'Purse')
+    this.purse = el('div', 'ow-purse', hud, { ariaLabel: 'Purse' })
     this.purse.append(icon('money'))
     this.purseText = el('span', '', this.purse, money(0))
-    this.pauseBtn = el('button', 'ow-pause', hud)
-    this.pauseBtn.type = 'button'
-    this.pauseBtn.setAttribute('aria-label', 'Pause')
-    this.pauseBtn.title = 'Pause game'
-    this.pauseBtn.innerHTML = '<span></span><span></span>'
+    this.pauseBtn = el('button', 'ow-pause', hud, {
+      type: 'button',
+      title: 'Pause game',
+      ariaLabel: 'Pause',
+      props: { innerHTML: '<span></span><span></span>' },
+    })
     this.mode = el('div', 'ow-mode', hud)
     this.pips = el('div', 'ow-pips', hud)
     this.letterTop = el('div', 'ow-letter ow-letter-top', root)
     this.letterBot = el('div', 'ow-letter ow-letter-bot', root)
     this.callIndicator = el('div', 'ow-call-indicator', root)
-    this.glintMark = el('div', 'ow-glint-mark', root)
-    this.glintMark.setAttribute('aria-hidden', 'true')
-    this.callCap = el('div', 'ow-cap-call', root)
-    this.callCap.setAttribute('role', 'status')
+    this.glintMark = el('div', 'ow-glint-mark', root, { attrs: { 'aria-hidden': 'true' } })
+    this.callCap = el('div', 'ow-cap-call', root, { role: 'status' })
     const captions = el('div', 'ow-caption-stack', root)
     this.lineCap = el('div', 'ow-cap-line', captions)
-    this.fakeCap = el('div', 'ow-cap-fake', captions)
-    this.fakeCap.setAttribute('role', 'status')
+    this.fakeCap = el('div', 'ow-cap-fake', captions, { role: 'status' })
     this.card = el('div', 'ow-card', root)
     this.cardTitle = el('div', 'ow-card-title', this.card)
     this.cardBig = el('div', 'ow-card-big', this.card)
@@ -122,26 +132,20 @@ export class Hud {
     this.cardHint = el('div', 'ow-card-hint', this.card)
     this.whip = el('div', 'ow-whip', root)
     this.iris = el('div', 'ow-iris', root)
-    this.menu = el('div', 'ow-menu', root)
-    this.menu.setAttribute('role', 'dialog')
+    this.menu = el('div', 'ow-menu', root, { role: 'dialog' })
     this.end = el('div', 'ow-end', root)
-    this.debug = el('pre', 'ow-debug', root)
   }
-
   show(on: boolean): void {
     this.root.classList.toggle('ow-playing', on)
   }
-
   /** The Daily Outlaw: no gauntlet counter and no run purse (the mode badge says DAILY OUTLAW). */
   setDaily(on: boolean): void {
     this.counter.hidden = on
     this.purse.hidden = on
   }
-
   setCounter(i: number, total: number, legend: boolean): void {
     this.counter.textContent = `${legend ? 'LEGEND · ' : ''}${i + 1} / ${total}`
   }
-
   setPips(n: number, visible: boolean): void {
     this.pips.classList.toggle('on', visible)
     while (this.pips.children.length < n) {
@@ -152,7 +156,6 @@ export class Hud {
       this.pips.lastChild?.remove()
     }
   }
-
   call(text: string, ms: number): void {
     clearTimeout(this.callCapClear)
     this.callCap.textContent = text
@@ -165,7 +168,6 @@ export class Hud {
     this.callIndicator.classList.add('on')
     this.callTimer = ms
   }
-
   clearCall(): void {
     this.callCap.classList.remove('on')
     this.callCap.textContent = ''
@@ -173,7 +175,6 @@ export class Hud {
     this.callTimer = 0
     this.marker(null, null)
   }
-
   /**
    * The pulsing ring on the rifleman's scope glint, at screen pixels (null hides it). Shown only
    * after the call, so it is never a cue.
@@ -185,19 +186,16 @@ export class Hud {
       this.glintMark.style.translate = `${Math.round(x)}px ${Math.round(y)}px`
     }
   }
-
   fake(text: string, ms = 1800): void {
     if (this.captions) {
       this.hint(text, ms)
     }
   }
-
   hint(text: string, ms: number): void {
     this.fakeCap.textContent = text
     this.fakeCap.classList.add('on')
     this.fakeTimer = ms
   }
-
   line(who: string, text: string, ms = 2400): void {
     if (!this.captions) {
       return
@@ -208,14 +206,12 @@ export class Hud {
     this.lineCap.classList.add('on')
     this.lineTimer = ms
   }
-
   clearCaptions(): void {
     this.fakeCap.classList.remove('on')
     this.lineCap.classList.remove('on')
     this.fakeTimer = 0
     this.lineTimer = 0
   }
-
   showCard(card: CardSpec): void {
     clearTimeout(this.cardClear)
     if (!this.card.classList.contains('on')) {
@@ -230,12 +226,10 @@ export class Hud {
     this.cardTimes(null)
     this.cardStamp(null)
   }
-
   /** "YOU 412 ms · HIM 318 ms" and the verdict ("94 ms too slow", "You never drew."); null clears. */
   cardTimes(t: CardTimes | null): void {
     renderTimes(this.cardTimesEl, t)
   }
-
   /** A red stamp across the card (a trick shot: "HAT SHOT"); null clears. */
   cardStamp(text: string | null): void {
     this.cardStampEl.textContent = text ?? ''
@@ -243,23 +237,20 @@ export class Hud {
       uiSound('uiStamp')
     }
   }
-
   /** The stamped wanted poster on the coward card. */
   cardPoster(src: string): void {
     uiSound('uiStamp')
     this.cardBig.innerHTML = ''
-    const img = el('img', '', this.cardBig)
-    img.alt = 'Wanted poster stamped: drew early, no bounty'
-    img.src = src
+    el('img', '', this.cardBig, {
+      props: { alt: 'Wanted poster stamped: drew early, no bounty', src },
+    })
   }
-
   /** "RANKED", "Practice", "BOUNTY HUNT"; a line still connecting ("…") stays up through the duel. */
   setMode(text: string): void {
     this.mode.textContent = text
     this.mode.classList.toggle('ranked', text === 'RANKED')
     this.mode.classList.toggle('alert', text.endsWith('…'))
   }
-
   /**
    * The duel's phase, on the root: from the cocking to the kill the CSS clears the counter, purse
    * and mode badge off the street (out-west.css), so only the duel is on screen.
@@ -267,12 +258,10 @@ export class Hud {
   phase(p: string): void {
     this.root.dataset.duel = p
   }
-
   /** The payout line on the result card, e.g. "+$150 · 212 ms draw bonus +$37". */
   cardPayout(text: string): void {
     this.cardPay.textContent = text
   }
-
   /** Set the purse; `animate` counts up (or down) gently instead of snapping. */
   setPurse(total: number, animate: boolean): void {
     // an empty purse is nothing to show
@@ -293,7 +282,6 @@ export class Hud {
     void this.purse.offsetWidth
     this.purse.classList.add(cls)
   }
-
   hideCard(): void {
     this.card.classList.remove('on')
     // once it has faded, empty it: a hidden card's old verdict must not linger in the page (or be
@@ -309,22 +297,18 @@ export class Hud {
       }
     }, CARD_FADE_MS)
   }
-
   letterbox(on: boolean): void {
     this.letterTop.classList.toggle('on', on)
     this.letterBot.classList.toggle('on', on)
   }
-
   whipPan(): void {
     this.whip.classList.remove('on')
     void this.whip.offsetWidth
     this.whip.classList.add('on')
   }
-
   irisRed(on: boolean): void {
     this.iris.classList.toggle('on', on)
   }
-
   update(dtMs: number): void {
     if (this.purseT < 1) {
       this.purseT = Math.min(1, this.purseT + dtMs / 1100)
@@ -335,18 +319,8 @@ export class Hud {
         this.purse.classList.remove('gain', 'loss')
       }
     }
-    if (this.fakeTimer > 0) {
-      this.fakeTimer -= dtMs
-      if (this.fakeTimer <= 0) {
-        this.fakeCap.classList.remove('on')
-      }
-    }
-    if (this.lineTimer > 0) {
-      this.lineTimer -= dtMs
-      if (this.lineTimer <= 0) {
-        this.lineCap.classList.remove('on')
-      }
-    }
+    this.fakeTimer = tickTimer(this.fakeTimer, dtMs, this.fakeCap)
+    this.lineTimer = tickTimer(this.lineTimer, dtMs, this.lineCap)
     if (this.callTimer > 0) {
       // DRAW! fades after its hold; the red edge stays until a shot is fired
       this.callTimer -= dtMs
@@ -360,23 +334,12 @@ export class Hud {
       }
     }
   }
-
   // ---------------------------------------------------------------- menus
-
   /**
    * Paused: the ways out first, then the run's one rule (assist) and, with a keyboard, the keys.
    * Captions, toggle walk, sound and the rest live in the Settings sheet.
    */
-  openMenu(
-    s: Settings,
-    handlers: {
-      resume: () => void
-      change: (s: Settings) => void
-      restart: () => void
-      /** Back to the hub, keeping the run's save (absent where there's no hub). */
-      saloon?: () => void
-    },
-  ): void {
+  openMenu(s: Settings, handlers: PauseMenuHandlers): void {
     renderPauseMenu({
       menu: this.menu,
       root: this.root,
@@ -390,38 +353,18 @@ export class Hud {
       },
     })
   }
-
-  /**
-   * A yes/no sheet in place of the pause menu (e.g. abandoning a ranked run). `extra` is an
-   * optional third button (e.g. bank the run first).
-   */
-  menuConfirm(spec: ConfirmSpec): void {
-    this.cancelRemap?.()
-    renderConfirm(this.menu, spec)
-  }
-
   closeMenu(): void {
     this.cancelRemap?.()
     this.menu.classList.remove('on')
     this.menu.innerHTML = ''
   }
-
   get menuOpen(): boolean {
     return this.menu.classList.contains('on')
   }
-
   showEnd(rows: LedgerRow[], spec: EndSpec): void {
     renderEndScreen(this.end, rows, spec)
   }
-
   hideEnd(): void {
     this.end.classList.remove('on')
-  }
-
-  setDebug(text: string | null): void {
-    this.debug.classList.toggle('on', text !== null)
-    if (text !== null) {
-      this.debug.textContent = text
-    }
   }
 }

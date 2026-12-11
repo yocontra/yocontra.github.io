@@ -16,33 +16,56 @@ import {
 import { getConfig } from '../config/rules.ts'
 import type { InputSnapshot } from '../platform/input.ts'
 import type { Position3D } from '../types.ts'
-import { drawRangeRingCanvas, drawShockReticleCanvas } from './tacticalTextures.ts'
+import { drawSpokes } from './assets/overlays.ts'
+import { makeCanvasTex, radGrad, strokeArc } from './assets/textures.ts'
+import { P } from './partBuilders.tsx'
 
-// Pre-allocated GC-safe camera scratch vectors
-const _camTarget = new Vector3()
-const _camDesired = new Vector3()
+const [_camTarget, _camDesired] = [new Vector3(), new Vector3()]
+let _cachedTex: { rangeRingTex: CanvasTexture; shockReticleTex: CanvasTexture } | null = null
 
-/** Lazy-cached custom painted 3D tactical textures (Arcane Compass Range Ring + Shock Bell Reticle). */
-let _cachedTacticalTextures: {
-  rangeRingTex: CanvasTexture
-  shockReticleTex: CanvasTexture
-} | null = null
+const makeTex512 = (draw: (ctx: CanvasRenderingContext2D, cx: number, cy: number) => void) =>
+  makeCanvasTex((ctx) => draw(ctx, 256, 256), 512)
 
-export function getTacticalTextures(): {
-  rangeRingTex: CanvasTexture
-  shockReticleTex: CanvasTexture
-} {
-  if (_cachedTacticalTextures) {
-    return _cachedTacticalTextures
+export function getTacticalTextures() {
+  _cachedTex ??= {
+    rangeRingTex: makeTex512((ctx, cx, cy) => {
+      radGrad(
+        ctx,
+        [cx, cy, 48, 248, 248],
+        '0:rgba(255,255,255,0.02)|0.76:rgba(255,255,255,0.08)|0.94:rgba(255,255,255,0.24)|1:rgba(255,255,255,0)',
+      )
+      strokeArc(ctx, [cx, cy, 242], 'rgba(255,255,255,0.96)', 6)
+      ctx.setLineDash([14, 12])
+      strokeArc(ctx, [cx, cy, 224], 'rgba(255,255,255,0.52)', 2.5)
+      ctx.setLineDash([])
+      drawSpokes(ctx, [cx, cy, 24], [(i) => (i % 6 === 0 ? 212 : 228), () => 242], (i) => [
+        i % 6 === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.6)',
+        i % 6 === 0 ? 4 : 2,
+      ])
+    }),
+    shockReticleTex: makeTex512((ctx, cx, cy) => {
+      radGrad(
+        ctx,
+        [cx, cy, 12, 246, 246],
+        '0:rgba(254,240,138,0.36)|0.45:rgba(245,158,11,0.16)|0.88:rgba(253,224,71,0.28)|1:rgba(253,224,71,0)',
+      )
+      strokeArc(ctx, [cx, cy, 240], 'rgba(254,240,138,0.96)', 7)
+      ctx.setLineDash([18, 10])
+      strokeArc(ctx, [cx, cy, 212], 'rgba(251,191,36,0.72)', 3)
+      ctx.setLineDash([])
+      strokeArc(ctx, [cx, cy, 66], 'rgba(255,251,235,0.92)', 4)
+      drawSpokes(
+        ctx,
+        [cx, cy, 8],
+        [(i) => (i % 2 === 0 ? 40 : 184), (i) => (i % 2 === 0 ? 112 : 240)],
+        (i) => ['rgba(255,251,235,0.92)', i % 2 === 0 ? 4.5 : 3],
+      )
+    }),
   }
-  _cachedTacticalTextures = {
-    rangeRingTex: drawRangeRingCanvas(),
-    shockReticleTex: drawShockReticleCanvas(),
-  }
-  return _cachedTacticalTextures
+  return _cachedTex
 }
 
-function ArcaneRangeRingImpl({
+export const ArcaneRangeRing = memo(function ArcaneRangeRingImpl({
   position,
   range,
   color,
@@ -53,18 +76,16 @@ function ArcaneRangeRingImpl({
 }) {
   const meshRef = useRef<Mesh>(null)
   const { rangeRingTex } = useMemo(() => getTacticalTextures(), [])
-
   useFrame(({ clock }) => {
     if (meshRef.current) {
       meshRef.current.rotation.z = clock.getElapsedTime() * 0.24
     }
   })
-
   return (
     <mesh
       ref={meshRef}
       position={[position[0], 0.14, position[2]]}
-      rotation={[-Math.PI / 2, 0, 0]}
+      rotation={[-P.HPI, 0, 0]}
       raycast={() => null}
     >
       <planeGeometry args={[range * 2, range * 2]} />
@@ -78,12 +99,9 @@ function ArcaneRangeRingImpl({
       />
     </mesh>
   )
-}
+})
 
-/** Slowly rotating custom-painted Arcane Compass Range Indicator. */
-export const ArcaneRangeRing = memo(ArcaneRangeRingImpl)
-
-function SelectedTileMarkerImpl({
+export const SelectedTileMarker = memo(function SelectedTileMarkerImpl({
   position,
   color = '#fde047',
   range = 0,
@@ -93,34 +111,25 @@ function SelectedTileMarkerImpl({
   range?: number
 }) {
   const pulseRef = useRef<Mesh>(null)
-
   useFrame(({ clock }) => {
-    if (!pulseRef.current) {
-      return
+    if (pulseRef.current) {
+      const s = 1 + Math.sin(clock.getElapsedTime() * 4.5) * 0.04
+      pulseRef.current.scale.set(s, s, 1)
     }
-    const s = 1 + Math.sin(clock.getElapsedTime() * 4.5) * 0.04
-    pulseRef.current.scale.set(s, s, 1)
   })
-
   return (
     <group position={position}>
-      <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1.86, 1.86]} />
-        <meshBasicMaterial color={color} transparent opacity={0.28} depthWrite={false} />
-      </mesh>
-      <mesh ref={pulseRef} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+      {P.x`bp 1.86,1.86 | 0,.06,0 | ${{ color, transparent: true, opacity: 0.28, depthWrite: false }} | ${-P.HPI},0,0`}
+      <mesh ref={pulseRef} position={[0, 0.08, 0]} rotation={[-P.HPI, 0, Math.PI / 4]}>
         <ringGeometry args={[1.15, 1.32, 4]} />
         <meshBasicMaterial color={color} transparent opacity={0.95} side={DoubleSide} />
       </mesh>
-      {range > 0 && <ArcaneRangeRing position={[0, 0, 0]} range={range} color={color} />}
+      {range > 0 ? <ArcaneRangeRing position={[0, 0, 0]} range={range} color={color} /> : null}
     </group>
   )
-}
+})
 
-/** Crisp 3D Tile Selection Frame for any tapped open grass tile. */
-export const SelectedTileMarker = memo(SelectedTileMarkerImpl)
-
-function OnboardingBeaconImpl({
+export const OnboardingBeacon = memo(function OnboardingBeaconImpl({
   position,
   color = '#fbbf24',
   elevated = false,
@@ -129,9 +138,7 @@ function OnboardingBeaconImpl({
   color?: string
   elevated?: boolean
 }) {
-  const ringRef = useRef<Mesh>(null)
-  const arrowRef = useRef<Group>(null)
-
+  const [ringRef, arrowRef] = [useRef<Mesh>(null), useRef<Group>(null)]
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
     if (ringRef.current) {
@@ -139,96 +146,55 @@ function OnboardingBeaconImpl({
       ringRef.current.scale.set(s, s, 1)
     }
     if (arrowRef.current) {
-      const baseY = elevated ? 3.45 : 1.75
-      arrowRef.current.position.y = baseY + Math.sin(t * 5.0) * 0.28
+      arrowRef.current.position.y = (elevated ? 3.45 : 1.75) + Math.sin(t * 5) * 0.28
       arrowRef.current.rotation.y = t * 1.8
     }
   })
-
   return (
     <group position={position}>
-      <mesh
-        ref={ringRef}
-        position={[0, 0.12, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        raycast={() => null}
-      >
+      <mesh ref={ringRef} position={[0, 0.12, 0]} rotation={[-P.HPI, 0, 0]} raycast={() => null}>
         <ringGeometry args={[0.92, 1.18, 28]} />
         <meshBasicMaterial color={color} transparent opacity={0.92} side={DoubleSide} />
       </mesh>
       <group ref={arrowRef} position={[0, elevated ? 3.45 : 1.75, 0]}>
-        <mesh position={[0, 0.34, 0]} raycast={() => null}>
-          <cylinderGeometry args={[0.14, 0.14, 0.44, 12]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.6} />
-        </mesh>
-        <mesh position={[0, -0.05, 0]} rotation={[Math.PI, 0, 0]} raycast={() => null}>
-          <coneGeometry args={[0.34, 0.48, 12]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.8} />
-        </mesh>
+        {P.m([P.em(color, color, 1.6), P.em(color, color, 1.8)])`
+          c .14,.14,.44,12 | 0,.34,0 | #0
+          n .34,.48,12 | 0,-.05,0 | #1 | ${Math.PI},0,0
+        `}
       </group>
     </group>
   )
-}
+})
 
-/** Interactive 3D Onboarding Beacon (pulsing ring + gently bobbing pointer chevron, raycast-transparent). */
-export const OnboardingBeacon = memo(OnboardingBeaconImpl)
-
-function computeResponsiveFov(aspect: number, baseFov: number): number {
+const computeResponsiveFov = (aspect: number, baseFov: number) => {
   if (aspect < 1) {
     return Math.min(78, baseFov / Math.max(aspect, 0.45) ** 0.43)
   }
-  if (aspect < 1.45) {
-    return Math.min(52, baseFov + (1.45 - aspect) * 9)
-  }
-  return baseFov
+  return aspect < 1.45 ? Math.min(52, baseFov + (1.45 - aspect) * 9) : baseFov
 }
 
-function computeFogPull(aspect: number): number {
+const computeAspectPull = (aspect: number, maxP: number, slope: number, fallback = 1) => {
   if (aspect < 1) {
-    return Math.min(1.55, 1 / Math.sqrt(Math.max(aspect, 0.45)))
+    return Math.min(maxP, 1 / Math.sqrt(Math.max(aspect, 0.45)))
   }
-  if (aspect < 1.55) {
-    return 1.0 + (1.55 - aspect) * 0.22
-  }
-  return 1.0
+  return aspect < 1.55 ? 1 + (1.55 - aspect) * slope : fallback
 }
 
-function computeCameraPullback(aspect: number, isShortLandscape: boolean): number {
-  if (aspect < 1) {
-    return Math.min(1.52, 1 / Math.sqrt(Math.max(aspect, 0.45)))
-  }
-  if (aspect < 1.55) {
-    return 1.0 + (1.55 - aspect) * 0.24
-  }
-  return isShortLandscape ? 1.08 : 1.0
-}
-
-interface ShowcaseCameraParams {
-  camera: Camera
-  t: number
-  dt: number
-  aspect: number
-  housePos: Position3D
-  houseDoorYaw: number
-}
-
-function updateShowcaseCamera({
-  camera,
-  t,
-  dt,
-  aspect,
-  housePos,
-  houseDoorYaw,
-}: ShowcaseCameraParams): void {
-  const sway = Math.sin(t * 0.42) * 0.24
-  const viewYaw = houseDoorYaw + sway
-  const dist = aspect < 1 ? 13.8 : 11.4
-  const elev = aspect < 1 ? 6.6 : 5.7
-  const rightX = Math.cos(viewYaw)
-  const rightZ = -Math.sin(viewYaw)
-  const sideShift = aspect >= 1 ? 2.15 : 0
-  const lookY = aspect < 1 ? 1.55 : 2.95
-
+function updateShowcaseCam(
+  camera: Camera,
+  t: number,
+  dt: number,
+  opts: { aspect: number; housePos: Position3D; houseDoorYaw: number },
+): void {
+  const { aspect, housePos, houseDoorYaw } = opts
+  const viewYaw = houseDoorYaw + Math.sin(t * 0.42) * 0.24
+  const [dist, elev, rightX, rightZ] = [
+    aspect < 1 ? 13.8 : 11.4,
+    aspect < 1 ? 6.6 : 5.7,
+    Math.cos(viewYaw),
+    -Math.sin(viewYaw),
+  ]
+  const [sideShift, lookY] = [aspect >= 1 ? 2.15 : 0, aspect < 1 ? 1.55 : 2.95]
   _camDesired.set(
     housePos[0] + Math.sin(viewYaw) * dist + rightX * sideShift,
     housePos[1] + elev,
@@ -243,17 +209,7 @@ function updateShowcaseCamera({
   camera.lookAt(_camTarget)
 }
 
-function updateStartMenuCamera({
-  camera,
-  t,
-  dt,
-  aspect,
-}: {
-  camera: Camera
-  t: number
-  dt: number
-  aspect: number
-}): void {
+function stepStartCam(camera: Camera, t: number, dt: number, aspect: number): void {
   const orbitAngle = t * 0.14
   let radius = 29
   if (aspect < 1) {
@@ -261,68 +217,16 @@ function updateStartMenuCamera({
   } else if (aspect < 1.45) {
     radius = 31.2
   }
-  const elev = aspect < 1 ? 24.5 : 21.5
   _camDesired.set(
     Math.sin(orbitAngle) * radius * 0.85,
-    elev + Math.sin(t * 0.25) * 1.4,
+    (aspect < 1 ? 24.5 : 21.5) + Math.sin(t * 0.25) * 1.4,
     Math.cos(orbitAngle) * radius * 0.85,
   )
   camera.position.lerp(_camDesired, Math.min(1, 2.8 * dt))
-  _camTarget.set(0, 1.0, -0.5)
-  camera.lookAt(_camTarget)
+  camera.lookAt(_camTarget.set(0, 1, -0.5))
 }
 
-function applyCameraPan({
-  inputRef,
-  panOffsetRef,
-  isPaused,
-  dt,
-}: {
-  inputRef: RefObject<InputSnapshot>
-  panOffsetRef: RefObject<{ x: number; z: number }>
-  isPaused: boolean
-  dt: number
-}): void {
-  const actions = inputRef.current.actions
-  if (isPaused) {
-    return
-  }
-  const speed = getConfig('cameraPanSpeed')
-  if (actions.left) {
-    panOffsetRef.current.x -= speed * dt
-  }
-  if (actions.right) {
-    panOffsetRef.current.x += speed * dt
-  }
-  if (actions.up) {
-    panOffsetRef.current.z -= speed * dt
-  }
-  if (actions.down) {
-    panOffsetRef.current.z += speed * dt
-  }
-  panOffsetRef.current.x = MathUtils.clamp(panOffsetRef.current.x, -13, 13)
-  panOffsetRef.current.z = MathUtils.clamp(panOffsetRef.current.z, -8.5, 8.5)
-}
-
-/**
- * Tactical Camera Controller:
- * - Cinematic orbital flyover on the Start Screen showing each live 3D biome
- * - Hero close-up Sanctuary showcase during Sanctuary Upgrades
- * - Smooth spring-damped WASD/Arrows/drag pan + wheel/pinch zoom + portrait pullback & impact shake
- */
-export function TacticalCameraController({
-  inputRef,
-  panOffsetRef,
-  zoomRef,
-  camShakeRef,
-  isPaused,
-  isStartMenu,
-  houseShowcaseMode,
-  housePos,
-  houseDoorYaw,
-  baseFogNear,
-  baseFogFar,
-}: {
+export function TacticalCameraController(p: {
   inputRef: RefObject<InputSnapshot>
   panOffsetRef: RefObject<{ x: number; z: number }>
   zoomRef: RefObject<number>
@@ -337,7 +241,6 @@ export function TacticalCameraController({
 }) {
   const { camera, scene, size } = useThree()
   const baseFov = getConfig('fov')
-
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
     if (camera instanceof PerspectiveCamera) {
@@ -345,60 +248,60 @@ export function TacticalCameraController({
       camera.updateProjectionMatrix()
     }
     if (scene.fog instanceof Fog) {
-      const fogPull = computeFogPull(aspect)
-      scene.fog.near = baseFogNear * fogPull
-      scene.fog.far = baseFogFar * fogPull
+      const fogPull = computeAspectPull(aspect, 1.55, 0.22)
+      scene.fog.near = p.baseFogNear * fogPull
+      scene.fog.far = p.baseFogFar * fogPull
     }
-  }, [camera, scene, size.width, size.height, baseFov, baseFogNear, baseFogFar])
+  }, [camera, scene, size.width, size.height, baseFov, p.baseFogNear, p.baseFogFar])
 
   useFrame(({ clock }, delta) => {
-    const dt = Math.min(delta, 0.1)
-    const t = clock.getElapsedTime()
-    const aspect = size.width / Math.max(1, size.height)
-
-    if (houseShowcaseMode) {
-      updateShowcaseCamera({ camera, t, dt, aspect, housePos, houseDoorYaw })
-      return
+    const [dt, t, aspect] = [
+      Math.min(delta, 0.1),
+      clock.getElapsedTime(),
+      size.width / Math.max(1, size.height),
+    ]
+    if (p.houseShowcaseMode) {
+      return updateShowcaseCam(camera, t, dt, {
+        aspect,
+        housePos: p.housePos,
+        houseDoorYaw: p.houseDoorYaw,
+      })
     }
-    if (isStartMenu) {
-      updateStartMenuCamera({ camera, t, dt, aspect })
-      return
+    if (p.isStartMenu) {
+      return stepStartCam(camera, t, dt, aspect)
     }
-
-    applyCameraPan({ inputRef, panOffsetRef, isPaused, dt })
-
-    if (camShakeRef.current > 0) {
-      camShakeRef.current = Math.max(0, camShakeRef.current - dt * 3.8)
+    if (!p.isPaused) {
+      const [a, spd] = [p.inputRef.current.actions, getConfig('cameraPanSpeed') * dt]
+      p.panOffsetRef.current.x = MathUtils.clamp(
+        p.panOffsetRef.current.x + (Number(a.right) - Number(a.left)) * spd,
+        -13,
+        13,
+      )
+      p.panOffsetRef.current.z = MathUtils.clamp(
+        p.panOffsetRef.current.z + (Number(a.down) - Number(a.up)) * spd,
+        -8.5,
+        8.5,
+      )
     }
-    const shake = camShakeRef.current
-    const shakeX = shake > 0 ? Math.sin(t * 62) * 0.34 * shake : 0
-    const shakeY = shake > 0 ? Math.cos(t * 54) * 0.22 * shake : 0
-
-    const isShortLandscape = aspect > 1.85 && size.height < 460
-    const zScale = computeCameraPullback(aspect, isShortLandscape) * zoomRef.current
-    let dockBiasZ = 0
-    if (aspect < 1) {
-      dockBiasZ = 1.15
-    } else if (isShortLandscape) {
-      dockBiasZ = 0.75
-    }
-
-    const px = panOffsetRef.current.x
-    const pz = panOffsetRef.current.z
+    p.camShakeRef.current = Math.max(0, p.camShakeRef.current - dt * 3.8)
+    const shake = p.camShakeRef.current
+    const [shakeX, shakeY] =
+      shake > 0 ? [Math.sin(t * 62) * 0.34 * shake, Math.cos(t * 54) * 0.22 * shake] : [0, 0]
+    const isShort = aspect > 1.85 && size.height < 460
+    const zScale = computeAspectPull(aspect, 1.52, 0.24, isShort ? 1.08 : 1) * p.zoomRef.current
+    const dockBiasZ = aspect < 1 ? 1.15 : Number(isShort) * 0.75
+    const { x: px, z: pz } = p.panOffsetRef.current
     _camDesired.set(
       px + getConfig('cameraX') * zScale + shakeX,
       getConfig('cameraY') * zScale + shakeY,
       pz + dockBiasZ + getConfig('cameraZ') * zScale,
     )
     camera.position.lerp(_camDesired, Math.min(1, 8.5 * dt))
-    _camTarget.set(px + shakeX * 0.5, 0, pz + dockBiasZ - 0.6)
-    camera.lookAt(_camTarget)
+    camera.lookAt(_camTarget.set(px + shakeX * 0.5, 0, pz + dockBiasZ - 0.6))
   })
-
   return null
 }
 
-/** High-definition Biome Key Light + Contrasting Rim Back-Light for sculpted model definition. */
 export function MoonDirectionalLight({
   sunColor,
   rimColor,
@@ -409,14 +312,12 @@ export function MoonDirectionalLight({
   shadowMapSize: [number, number]
 }) {
   const lightRef = useRef<DirectionalLight>(null)
-
   useEffect(() => {
     if (lightRef.current) {
       lightRef.current.target.position.set(0, 0, 0)
       lightRef.current.target.updateMatrixWorld()
     }
   }, [])
-
   return (
     <group>
       <directionalLight

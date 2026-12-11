@@ -7,17 +7,23 @@ import type { ArenaLife } from '../../contract/ambient.ts'
 import townJson from '../town.layout.json' with { type: 'json' }
 import type { GlassPlane, WindowOpening } from './building-rules.ts'
 import type { ShapedCover } from './cover-shape.ts'
-import { buildGridFromLayout } from './layout-grid.ts'
 import {
-  cellAtImpl,
-  circleBlockedImpl,
-  hasLineOfSightImpl,
-  inRectImpl,
-  rayGridImpl,
-  zoneAtImpl,
-} from './layout-queries.ts'
-import { buildingSideBoxesImpl } from './layout-walls.ts'
-
+  buildGridFromLayout,
+  buildingSideBoxes as buildingSideBoxesImpl,
+  cellAt as cellAtImpl,
+  circleBlocked as circleBlockedImpl,
+  hasLineOfSight as hasLineOfSightImpl,
+  inRect as inRectImpl,
+  rayGrid as rayGridImpl,
+  zoneAt as zoneAtImpl,
+} from './layout-grid.ts'
+export const buildingSideBoxes = buildingSideBoxesImpl
+export const cellAt = cellAtImpl
+export const circleBlocked = circleBlockedImpl
+export const hasLineOfSight = hasLineOfSightImpl
+export const inRect = inRectImpl
+export const rayGrid = rayGridImpl
+export const zoneAt = zoneAtImpl
 export interface Rect {
   x: number
   z: number
@@ -25,7 +31,6 @@ export interface Rect {
   d: number
 }
 export type Side = 'n' | 's' | 'e' | 'w'
-
 /** Every building kind in `town.layout.json`. Closed: a new kind is a deliberate edit here. */
 export const BUILDING_KINDS = [
   'assay',
@@ -47,7 +52,6 @@ export const BUILDING_KINDS = [
   'water_tower',
 ] as const
 export type BuildingKind = (typeof BUILDING_KINDS)[number]
-
 /** Every cover kind in `town.layout.json` (fences, furniture, wagons, wrecks). */
 export const COVER_KINDS = [
   'anvil',
@@ -89,7 +93,6 @@ export const COVER_KINDS = [
   'wreck',
 ] as const
 export type CoverKind = (typeof COVER_KINDS)[number]
-
 export const ZONE_KINDS = ['bank', 'stage'] as const
 export type ZoneKind = (typeof ZONE_KINDS)[number]
 export interface Door {
@@ -169,7 +172,6 @@ export interface Cover extends Rect {
 export interface Zone {
   /** Authored service floor; old ground-only layouts default to zero. */
   y?: number
-
   id: string
   kind: ZoneKind
   x: number
@@ -194,7 +196,6 @@ export interface PickupSpot extends Spot {
 export interface TownLayout {
   /** Cosmetic native town life, authored with the same map coordinates and supports. */
   ambient?: ArenaLife
-
   version: number
   name: string
   size: number
@@ -210,41 +211,22 @@ export interface TownLayout {
   /** The porch catwalk decks (mirrors `ROOF_WALKS`, written by the town plan). */
   catwalks?: { x: number; z: number; w: number; d: number; height: number }[]
 }
-
 export const TOWN: TownLayout = townJson as TownLayout
-
 /**
  * The deposit windows at the teller grilles. Stand still in one while carrying cash to bank it.
  * For HUD arrows and onboarding.
  */
 export const BANK_WINDOWS: readonly Zone[] = TOWN.zones.filter((z) => z.kind === 'bank')
-
 export const BLOCK_MOVE = 1
 export const BLOCK_SHOT = 2
 export const BLOCK_SIGHT = 4
-/**
- * Low cover a rider can vault (`Cover.vaultHeight`): blocks movement like any cover, except to a
- * vault. Never set on a cell that anything solid also fills.
- */
-export const BLOCK_VAULT = 8
-
-/** A walkable or blocking surface in the 2.5D world. */
-export interface Surface {
-  x: number
-  z: number
-  w: number
-  d: number
-  /** Bottom of the solid span, metres. */
+export interface Surface extends Rect {
   bottom: number
-  /** Top of the solid span, metres. */
   top: number
   kind: 'solid' | 'overhead' | 'roof' | 'stair' | 'rail'
-  /** A pitched roof or stair: the top varies with (x, z). */
   heightAt?: ((x: number, z: number) => number) | undefined
-  /** The surface's slope as rise/run, for the walkable-slope check. */
   slope?: number | undefined
 }
-
 export interface Grid {
   /** Active authored surfaces for room-local sound and navigation queries. */
   layout?: TownLayout
@@ -257,11 +239,7 @@ export interface Grid {
   bankArea: Rect
   /** Top of the base solid per cell, metres (0 = open ground). */
   tops: Float32Array
-  /** Exact cover profiles, indexed only in the cells they overlap; flat solids stay in tops. */
-  shapeCells: (readonly ShapedCover[] | undefined)[]
   shaped: ShapedCover[]
-  /** 1 where the base top is wide enough to stand on (crates, wagons, boxcars). */
-  standable: Uint8Array
   /** Thin slabs you can walk under and stand on: porch roofs, catwalks, upper floors. */
   overheads: Surface[]
   /** Stairs and ramps. */
@@ -272,37 +250,21 @@ export interface Grid {
   decks: Surface[]
   /** Static glass panes, one per window opening, indexed like `World.glass`. */
   glass: GlassPlane[]
-  /** Real openings in hollow walls: 3D rays pass between `y0` and `y1`, movement still blocks. */
-  windowHoles: WindowHole[]
-  /** Per-cell bucket into `windowHoles`: `holeRefs[holeStarts[i]..holeStarts[i + 1]]`. */
-  holeStarts: Int32Array
-  holeRefs: Int32Array
 }
-
-/** A cut window opening, used only by 3D ray tests. */
-export interface WindowHole extends Rect {
-  /** Opening bottom/top, metres. */
-  y0: number
-  y1: number
-}
-
 /** One box of a building's wall: a rect plus its vertical span. */
 export interface WallBox extends Rect {
   y0: number
   y1: number
 }
-
 /** A point on the ground plane. */
 export interface Point {
   x: number
   z: number
 }
-
 /** A circle on the ground plane (a player's capsule seen from above). */
 export interface Circle extends Point {
   r: number
 }
-
 /** A ray from (`ox`, `oz`) along the unit direction (`dx`, `dz`), walked up to `maxDist`. */
 export interface Ray {
   ox: number
@@ -311,40 +273,6 @@ export interface Ray {
   dz: number
   maxDist: number
 }
-
-/** Visible walls and native collision use the same full three-dimensional opening subtraction. */
-export function buildingSideBoxes(b: Building, side: Side): WallBox[] {
-  return buildingSideBoxesImpl(b, side)
-}
-
 export function buildGrid(layout: TownLayout = TOWN): Grid {
   return buildGridFromLayout(layout)
-}
-
-export function cellAt(grid: Grid, x: number, z: number): number {
-  return cellAtImpl(grid, x, z)
-}
-
-export const inRect = (r: Rect, x: number, z: number): boolean => inRectImpl(r, x, z)
-
-/** Whether a circle overlaps a cell with any `mask` bit (cells with any `except` bit don't count). */
-export function circleBlocked(grid: Grid, circle: Circle, mask: number, except = 0): boolean {
-  return circleBlockedImpl(grid, circle, mask, except)
-}
-
-/**
- * Walk a ray through the grid (Amanatides–Woo DDA). Returns the distance to the first cell with
- * `mask`, or `maxDist` if none.
- */
-export function rayGrid(grid: Grid, ray: Ray, mask: number): number {
-  return rayGridImpl(grid, ray, mask)
-}
-
-/** Line of sight between two points (only sight-blocking cells count). */
-export function hasLineOfSight(grid: Grid, a: Point, b: Point): boolean {
-  return hasLineOfSightImpl(grid, a, b)
-}
-
-export function zoneAt(layout: TownLayout, x: number, z: number, y = 0): Zone | null {
-  return zoneAtImpl(layout, x, z, y)
 }

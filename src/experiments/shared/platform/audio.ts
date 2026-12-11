@@ -8,52 +8,35 @@ export interface AudioBusNodes {
   readonly compressor: DynamicsCompressorNode
 }
 
-function getWebkitAudioCtor(): typeof AudioContext | undefined {
-  return Reflect.get(globalThis, 'webkitAudioContext') as typeof AudioContext | undefined
-}
-
-function resumeAudioContext(ctx: AudioContext, muted: boolean): void {
+function resumeCtx(ctx: AudioContext, muted: boolean): void {
   void ctx
     .resume()
-    .then(() => {
-      reportAudioSessionState({ active: !muted && ctx.state === 'running', muted })
-    })
-    .catch(() => {
-      // Ignore resume rejections before user gesture.
-    })
+    .then(() => reportAudioSessionState({ active: !muted && ctx.state === 'running', muted }))
+    .catch(() => undefined)
 }
 
-function suspendAudioContext(ctx: AudioContext, muted: boolean): void {
+function suspendCtx(ctx: AudioContext, muted: boolean): void {
   void ctx
     .suspend()
-    .then(() => {
-      reportAudioSessionState({ active: false, muted })
-    })
-    .catch(() => {
-      // Ignore suspend rejections during teardown.
-    })
+    .then(() => reportAudioSessionState({ active: false, muted }))
+    .catch(() => undefined)
 }
 
-/**
- * Shared Web Audio foundation for procedural game sound engines:
- * - Lazy AudioContext creation
- * - Gesture unlock for iOS Safari / Android WebView
- * - Automatic suspend/resume on app background/foreground lifecycle events
- */
+/** Shared Web Audio foundation with iOS/Android gesture unlock and lifecycle pause/resume. */
 export abstract class WebAudioEngineBase {
   protected ctx: AudioContext | null = null
   protected master: GainNode | null = null
   protected sfxMaster: GainNode | null = null
-  private readonly flags: {
-    muted: boolean
-    volume: number
-    unlockAttached: boolean
-    lifecycleAttached: boolean
-  } = {
-    muted: false,
-    volume: 0.75,
-    unlockAttached: false,
-    lifecycleAttached: false,
+  private muted: boolean
+  private volume: number
+  private unlockAttached: boolean
+  private lifecycleAttached: boolean
+
+  constructor() {
+    this.muted = false
+    this.volume = 0.75
+    this.unlockAttached = false
+    this.lifecycleAttached = false
   }
 
   protected abstract configureChain(nodes: AudioBusNodes): void
@@ -64,7 +47,7 @@ export abstract class WebAudioEngineBase {
     }
     const Ctor =
       typeof globalThis.AudioContext === 'undefined'
-        ? getWebkitAudioCtor()
+        ? (Reflect.get(globalThis, 'webkitAudioContext') as typeof AudioContext | undefined)
         : globalThis.AudioContext
     if (!Ctor) {
       return null
@@ -74,14 +57,11 @@ export abstract class WebAudioEngineBase {
     const master = ctx.createGain()
     const sfxMaster = ctx.createGain()
     const compressor = ctx.createDynamicsCompressor()
-
-    master.gain.setValueAtTime(this.flags.volume, ctx.currentTime)
-    sfxMaster.gain.setValueAtTime(this.flags.muted ? 0 : 1, ctx.currentTime)
-
+    master.gain.setValueAtTime(this.volume, ctx.currentTime)
+    sfxMaster.gain.setValueAtTime(this.muted ? 0 : 1, ctx.currentTime)
     this.ctx = ctx
     this.master = master
     this.sfxMaster = sfxMaster
-
     this.configureChain({ ctx, master, sfxMaster, compressor })
     this.attachUnlock()
     this.attachLifecycle()
@@ -89,86 +69,78 @@ export abstract class WebAudioEngineBase {
   }
 
   private attachUnlock(): void {
-    if (this.flags.unlockAttached || typeof globalThis.addEventListener !== 'function') {
+    if (this.unlockAttached || typeof globalThis.addEventListener !== 'function') {
       return
     }
-    this.flags.unlockAttached = true
+    this.unlockAttached = true
     const unlock = (): void => {
       const st = this.ctx?.state as string | undefined
       if (this.ctx && (st === 'suspended' || st === 'interrupted')) {
-        resumeAudioContext(this.ctx, this.flags.muted)
+        resumeCtx(this.ctx, this.muted)
         playUnlockSilence(this.ctx)
       }
     }
-    globalThis.addEventListener('pointerdown', unlock, { passive: true })
-    globalThis.addEventListener('touchend', unlock, { passive: true })
-    globalThis.addEventListener('keydown', unlock, { passive: true })
-    globalThis.addEventListener('click', unlock, { passive: true })
+    for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) {
+      globalThis.addEventListener(ev, unlock, { passive: true })
+    }
   }
 
   private attachLifecycle(): void {
-    if (this.flags.lifecycleAttached) {
+    if (this.lifecycleAttached) {
       return
     }
-    this.flags.lifecycleAttached = true
+    this.lifecycleAttached = true
     getHostBridge().lifecycle.subscribe((state) => {
       if (!this.ctx) {
         return
       }
       if (state === 'background') {
         if (this.ctx.state === 'running') {
-          suspendAudioContext(this.ctx, this.flags.muted)
+          suspendCtx(this.ctx, this.muted)
         }
-      } else if (!this.flags.muted && this.ctx.state !== 'running') {
-        resumeAudioContext(this.ctx, this.flags.muted)
+      } else if (!this.muted && this.ctx.state !== 'running') {
+        resumeCtx(this.ctx, this.muted)
       }
     })
   }
 
   protected ready(): { ctx: AudioContext; out: GainNode; now: number } | null {
     const ctx = this.ensureContext()
-    if (!(ctx && this.sfxMaster) || this.flags.muted) {
+    if (!(ctx && this.sfxMaster) || this.muted) {
       return null
     }
     if (ctx.state === 'running') {
       reportAudioSessionState({ active: true, muted: false })
     } else {
-      resumeAudioContext(ctx, this.flags.muted)
+      resumeCtx(ctx, this.muted)
     }
     return { ctx, out: this.sfxMaster, now: ctx.currentTime }
   }
 
   setVolume(next: number): void {
-    this.flags.volume = Math.max(0, Math.min(1, next))
-    if (this.ctx && this.master) {
-      this.master.gain.setTargetAtTime(this.flags.volume, this.ctx.currentTime, 0.02)
-    }
+    this.volume = Math.max(0, Math.min(1, next))
+    this.master?.gain.setTargetAtTime(this.volume, this.master.context.currentTime, 0.02)
   }
 
   setMuted(muted: boolean): void {
-    this.flags.muted = muted
-    reportAudioSessionState({
-      active: !muted && this.ctx?.state === 'running',
-      muted,
-    })
-    if (this.ctx && this.sfxMaster) {
-      this.sfxMaster.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.02)
-    }
+    this.muted = muted
+    reportAudioSessionState({ active: !muted && this.ctx?.state === 'running', muted })
+    this.sfxMaster?.gain.setTargetAtTime(muted ? 0 : 1, this.sfxMaster.context.currentTime, 0.02)
   }
 
   isMuted(): boolean {
-    return this.flags.muted
+    return this.muted
   }
 
   toggleMute(): boolean {
-    this.setMuted(!this.flags.muted)
-    return this.flags.muted
+    this.setMuted(!this.muted)
+    return this.muted
   }
 
   unlock(): void {
     const ctx = this.ensureContext()
     if (ctx && ctx.state !== 'running') {
-      resumeAudioContext(ctx, this.flags.muted)
+      resumeCtx(ctx, this.muted)
     }
   }
 }

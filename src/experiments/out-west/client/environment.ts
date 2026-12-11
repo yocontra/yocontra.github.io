@@ -2,16 +2,22 @@ import {
   ADDRESS_CLAMP_TO_EDGE,
   type Asset,
   type BatchGroup,
+  type BatchManager,
   Color,
   type ContainerResource,
   DETAILMODE_MUL,
   type Entity,
+  type RenderComponent,
+  SEMANTIC_POSITION,
   StandardMaterial,
   type Texture,
+  TYPE_FLOAT32,
   Vec2,
   type Vec3,
 } from 'playcanvas'
 import { AMBIENT_ASSETS } from '../content/ambient.ts'
+import { propOwner } from '../content/environment-props.ts'
+import { bucketOwner } from '../content/metal-buckets.ts'
 import type { World } from '../ffa/sim/state.ts'
 import type { GameApplication } from './application.ts'
 import { NativeClockwork } from './clockwork.ts'
@@ -21,7 +27,6 @@ import {
   sharedCloudMotion,
   worldCloudMaterials,
 } from './environment-assets.ts'
-import { assignEnvironmentBatch } from './environment-detail-batches.ts'
 import {
   applyEnvironmentFog,
   applyLightingPreset,
@@ -30,15 +35,64 @@ import {
 import { EnvironmentPoster } from './environment-poster.ts'
 import { FrontierLamps, ownLampGlass } from './frontier-lamps.ts'
 import { NativeModelLods } from './model-lod.ts'
+import { destroyAll, loadTex } from './pc-utils.ts'
 import { NativeWilds } from './wilds.ts'
 
 const LAMP_GLOW = 6
-
-interface EnvironmentFlags {
-  disposed: boolean
-  streetVisible: boolean
+const REGION_SIZE = 32
+function regionGroup(
+  batcher: BatchManager,
+  regions: Map<string, BatchGroup>,
+  name: string,
+  pos: Vec3,
+): BatchGroup {
+  const key = `${Math.floor(pos.x / REGION_SIZE)}:${Math.floor(pos.z / REGION_SIZE)}`
+  let group = regions.get(key)
+  if (!group) {
+    group = batcher.addGroup(`${name}:${key}`, false, REGION_SIZE)
+    regions.set(key, group)
+  }
+  return group
 }
-
+function assignBatch(
+  component: RenderComponent,
+  ctx: {
+    ordinary: BatchGroup | undefined
+    buckets: BatchGroup | undefined
+    owner: Entity | undefined
+    panes: Map<string, BatchGroup>
+    regions: Map<string, BatchGroup>
+    batcher: BatchManager | undefined
+  },
+): void {
+  const pane = component.entity.name.startsWith('glass-')
+  if (pane) {
+    component.castShadows = false
+  }
+  const canBatch =
+    !(ctx.owner && !component.enabled) &&
+    component.meshInstances.every(
+      (i) =>
+        !(i.skinInstance || i.morphInstance) &&
+        i.mesh?.vertexBuffer.format.elements.find((e) => e.name === SEMANTIC_POSITION)?.dataType ===
+          TYPE_FLOAT32,
+    )
+  if (propOwner(component.entity) || !(ctx.batcher && canBatch)) {
+    return
+  }
+  let target = ctx.buckets && bucketOwner(component.entity) ? ctx.buckets : ctx.ordinary
+  if (pane) {
+    const center = component.meshInstances[0]?.aabb.center
+    if (center) {
+      target = regionGroup(ctx.batcher, ctx.panes, 'environment-panes', center)
+    }
+  } else if (ctx.owner) {
+    target = regionGroup(ctx.batcher, ctx.regions, 'environment-detail', ctx.owner.getPosition())
+  }
+  if (target) {
+    component.batchGroupId = target.id
+  }
+}
 /** Authored light/sky presets, native wind clips and spatial static batches for one scene. */
 export class NativeEnvironment {
   private readonly game: GameApplication
@@ -59,10 +113,8 @@ export class NativeEnvironment {
   private readonly cloudOffset = new Vec2()
   private readonly cloudMotion: ReturnType<typeof sharedCloudMotion>
   private sky = ''
-  private readonly flags: EnvironmentFlags = {
-    disposed: false,
-    streetVisible: true,
-  }
+  private disposed = false as boolean
+  private streetVisible = true as boolean
   private wilds: NativeWilds | undefined
   private clockwork: NativeClockwork | undefined
   private readonly fog: EnvironmentFogState = {
@@ -73,102 +125,88 @@ export class NativeEnvironment {
     haze: 0,
   }
   ready: Promise<void> = Promise.resolve()
-
   constructor(game: GameApplication, frontier = false) {
     this.game = game
     this.frontier = frontier
     this.frontierLamps = frontier ? new FrontierLamps(game) : undefined
     this.posterState = new EnvironmentPoster(game)
     this.cloudMotion = frontier ? sharedCloudMotion(game.app.graphicsDevice) : undefined
+    const isClosed = () => this.disposed
     this.ready = Promise.all([
       this.setTime(frontier ? 0.3 : 0),
-      game
-        .loadTexture(AMBIENT_ASSETS['cloud-shadow'].url, { srgb: true, flipY: false })
-        .then((asset) => {
-          if (!this.flags.disposed) {
-            this.cloudTexture = asset.resource as Texture
-            for (const material of this.cloudMaterials) {
-              this.applyClouds(material)
-            }
+      loadTex(
+        game,
+        AMBIENT_ASSETS['cloud-shadow'].url,
+        (tex) => {
+          this.cloudTexture = tex
+          for (const m of this.cloudMaterials) {
+            this.applyDetail(m, tex, true)
           }
-        }),
+        },
+        isClosed,
+      ),
       frontier
         ? Promise.resolve()
-        : game
-            .loadTexture(AMBIENT_ASSETS['ground-detail'].url, { srgb: true, flipY: false })
-            .then((asset) => {
-              if (!this.flags.disposed) {
-                this.groundTexture = asset.resource as Texture
-                this.groundTexture.addressU = ADDRESS_CLAMP_TO_EDGE
-                this.groundTexture.addressV = ADDRESS_CLAMP_TO_EDGE
-                for (const material of this.groundMaterials) {
-                  this.applyGround(material)
-                }
+        : loadTex(
+            game,
+            AMBIENT_ASSETS['ground-detail'].url,
+            (tex) => {
+              tex.addressU = ADDRESS_CLAMP_TO_EDGE
+              tex.addressV = ADDRESS_CLAMP_TO_EDGE
+              this.groundTexture = tex
+              for (const m of this.groundMaterials) {
+                this.applyDetail(m, tex, false)
               }
-            }),
-    ]).then(() => undefined)
-    this.ready = Promise.all([
-      this.ready,
+            },
+            isClosed,
+          ),
       frontier
-        ? NativeWilds.create(game, 'frontier').then((wilds) => {
-            if (this.flags.disposed) {
-              wilds.destroy()
+        ? NativeWilds.create(game, 'frontier').then((w) => {
+            if (this.disposed) {
+              w.destroy()
             } else {
-              this.wilds = wilds
+              this.wilds = w
             }
           })
-        : NativeClockwork.create(game).then((clockwork) => {
-            if (this.flags.disposed) {
-              clockwork.destroy()
+        : NativeClockwork.create(game).then((c) => {
+            if (this.disposed) {
+              c.destroy()
             } else {
-              clockwork.visible(this.flags.streetVisible)
-              this.clockwork = clockwork
+              c.visible(this.streetVisible)
+              this.clockwork = c
             }
           }),
     ]).then(() => undefined)
     game.app.once('destroy', () => this.destroy())
     game.app.on('update', this.updateClouds)
   }
-
   syncTumbleweeds(world: World | undefined, dt: number): void {
     if (world) {
       this.wilds?.sync(world, dt)
     }
   }
-
   street(value: boolean): void {
-    this.flags.streetVisible = value
+    this.streetVisible = value
     this.clockwork?.visible(value)
   }
-
   clock(day: number, boss: boolean): void {
     this.clockwork?.time(day, boss)
   }
-
   toll(): void {
     this.clockwork?.toll()
   }
-
-  /** The visible clock face's centre, for the duel's clock inserts. */
   clockFace(): Vec3 | null {
-    return this.flags.streetVisible ? (this.clockwork?.face() ?? null) : null
+    return this.streetVisible ? (this.clockwork?.face() ?? null) : null
   }
-
-  /** His mugshot for poster `index`; reprinted at once if that poster is up. */
   portrait(index: number, print: HTMLCanvasElement): void {
-    this.posterState.portrait(index, print, this.flags.disposed)
+    this.posterState.portrait(index, print, this.disposed)
   }
-
-  /** The poster as currently printed (stamps included), for the result card. */
   posterImage(): string | null {
     return this.posterState.image()
   }
-
-  /** The visible wanted paper's centre and the way it faces, for the poster shot. */
   posterAnchor(): { center: Vec3; normal: Vec3 } | null {
     return this.posterState.anchor()
   }
-
   private readonly updateClouds = (dt: number): void => {
     const camera = this.game.camera.getPosition()
     for (const lod of this.lods.values()) {
@@ -179,9 +217,9 @@ export class NativeEnvironment {
     if (this.cloudMotion) {
       this.cloudMotion.move(this.cloudOffset)
     } else {
-      for (const material of this.cloudMaterials) {
-        material.diffuseDetailMapOffset = this.cloudOffset
-        material.update()
+      for (const m of this.cloudMaterials) {
+        m.diffuseDetailMapOffset = this.cloudOffset
+        m.update()
       }
     }
     if (this.lanterns > 0) {
@@ -189,31 +227,27 @@ export class NativeEnvironment {
       this.applyLampGlass(1 + Math.sin(t * 6.1) * 0.03 + Math.sin(t * 11.7) * 0.02)
     }
   }
-
   private applyLampGlass(flicker = 1): void {
-    for (const material of this.lampGlass) {
-      material.emissiveIntensity = this.lanterns * LAMP_GLOW * flicker
-      material.update()
+    for (const m of this.lampGlass) {
+      m.emissiveIntensity = this.lanterns * LAMP_GLOW * flicker
+      m.update()
     }
   }
-
-  private applyClouds(material: StandardMaterial): void {
-    material.diffuseDetailMap = this.cloudTexture ?? null
+  private applyDetail(
+    material: StandardMaterial,
+    texture: Texture | undefined,
+    clouds: boolean,
+  ): void {
+    material.diffuseDetailMap = texture ?? null
     material.diffuseDetailMapUv = 1
     material.diffuseDetailMode = DETAILMODE_MUL
-    this.cloudMotion?.prepare(material)
+    if (clouds) {
+      this.cloudMotion?.prepare(material)
+    }
     material.update()
   }
-
-  private applyGround(material: StandardMaterial): void {
-    material.diffuseDetailMap = this.groundTexture ?? null
-    material.diffuseDetailMapUv = 1
-    material.diffuseDetailMode = DETAILMODE_MUL
-    material.update()
-  }
-
   setTime(day: number): Promise<void> {
-    if (this.flags.disposed) {
+    if (this.disposed) {
       return Promise.resolve()
     }
     const result = applyLightingPreset({
@@ -236,20 +270,17 @@ export class NativeEnvironment {
     }
     return this.ready
   }
-
   dailyFog(enabled: boolean): void {
-    if (this.flags.disposed) {
+    if (this.disposed) {
       return
     }
     this.fog.denseFog = enabled
     applyEnvironmentFog(this.game, this.frontier, this.fog)
     this.game.post?.dailyFog(enabled)
   }
-
   poster(index: number, stamp: 'coward' | 'dead' | null = null): void {
-    this.posterState.draw(index, stamp, this.flags.disposed)
+    this.posterState.draw(index, stamp, this.disposed)
   }
-
   private ownMaterial(
     original: StandardMaterial,
     clones: Map<StandardMaterial, StandardMaterial>,
@@ -278,35 +309,30 @@ export class NativeEnvironment {
     }
     if (!this.frontier && node.name.startsWith('ground-')) {
       this.groundMaterials.add(material)
-      this.applyGround(material)
+      this.applyDetail(material, this.groundTexture, false)
     } else if (material.opacity === 1 && !material.emissiveMap && material.name !== 'WantedPaper') {
       this.cloudMaterials.add(material)
-      this.applyClouds(material)
+      this.applyDetail(material, this.cloudTexture, true)
     }
     return material
   }
-
   attach(root: Entity, asset: Asset): void {
-    if (this.flags.disposed || this.groups.has(root)) {
+    if (this.disposed || this.groups.has(root)) {
       return
     }
     animateWind(root, asset, this.frontier)
     this.frontierLamps?.attach(root)
     const lod = new NativeModelLods(root)
     this.lods.set(root, lod)
-    // Low-tier Frontier benefits from fewer static submissions in wide street views.
     const staticBatchSize = this.frontier && this.game.tier === 'low' ? 64 : 32
     const { batcher } = this.game.app
     const group = batcher?.addGroup('environment', false, staticBatchSize)
-    // A strike rebuilds the small bucket group and leaves the static town batches intact.
     const buckets = this.frontier ? batcher?.addGroup('environment-buckets', false, 104) : undefined
-    // Disabling an intact pane dirties only its street cell, including on Low quality.
     const panes = new Map<string, BatchGroup>()
     const details = new Map<string, BatchGroup>()
     const clones = new Map<StandardMaterial, StandardMaterial>()
     const worldClouds = worldCloudMaterials(asset.resource as ContainerResource)
     for (const component of root.findComponents('render')) {
-      // Authored additive light shafts are illumination, never opaque shadow casters.
       if (component.entity.name.startsWith('shaft-')) {
         component.castShadows = false
       }
@@ -328,7 +354,7 @@ export class NativeEnvironment {
           instance.castShadow = false
         }
       }
-      assignEnvironmentBatch(component, {
+      assignBatch(component, {
         ordinary: group,
         buckets,
         owner: lod.owner(component),
@@ -338,8 +364,8 @@ export class NativeEnvironment {
       })
     }
     lod.update(this.game.camera.getPosition())
-    const ids = [group, buckets, ...panes.values(), ...details.values()].flatMap((batch) =>
-      batch ? [batch.id] : [],
+    const ids = [group, buckets, ...panes.values(), ...details.values()].flatMap((b) =>
+      b ? [b.id] : [],
     )
     this.groups.set(root, ids)
     const posterLight = this.posterState.attachLight(root)
@@ -356,22 +382,25 @@ export class NativeEnvironment {
       }
       this.groups.delete(root)
       this.frontierLamps?.release(root)
-      for (const material of clones.values()) {
-        this.windows.delete(material)
-        this.lampGlass.delete(material)
-        this.cloudMaterials.delete(material)
-        this.groundMaterials.delete(material)
-        this.materials.delete(material)
-        material.destroy()
+      for (const m of clones.values()) {
+        for (const set of [
+          this.windows,
+          this.lampGlass,
+          this.cloudMaterials,
+          this.groundMaterials,
+          this.materials,
+        ]) {
+          set.delete(m)
+        }
+        m.destroy()
       }
     })
   }
-
   destroy(): void {
-    if (this.flags.disposed) {
+    if (this.disposed) {
       return
     }
-    this.flags.disposed = true
+    this.disposed = true
     this.game.app.off('update', this.updateClouds)
     this.wilds?.destroy()
     this.clockwork?.destroy()
@@ -386,14 +415,16 @@ export class NativeEnvironment {
       lod.destroy()
     }
     this.lods.clear()
-    for (const material of this.materials) {
-      material.destroy()
+    destroyAll([...this.materials])
+    for (const set of [
+      this.materials,
+      this.windows,
+      this.lampGlass,
+      this.cloudMaterials,
+      this.groundMaterials,
+    ]) {
+      set.clear()
     }
-    this.materials.clear()
-    this.windows.clear()
-    this.lampGlass.clear()
     this.posterState.destroy()
-    this.cloudMaterials.clear()
-    this.groundMaterials.clear()
   }
 }

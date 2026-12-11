@@ -3,7 +3,6 @@
  * (wall clock), takes `showdown_shot` messages, and runs the pure PvP judge until it has a verdict.
  * Bots draw with a sampled reaction.
  */
-
 import {
   type FixedDraw,
   judgePvp,
@@ -25,10 +24,8 @@ export interface ShowdownHost {
       }
     | undefined
 }
-
 const BOT_DRAW_MIN_MS = 190
 const BOT_DRAW_MAX_MS = 340
-
 interface Pending {
   id: number
   seats: [number, number]
@@ -41,11 +38,9 @@ interface Pending {
 export class ShowdownJudge {
   private readonly pending = new Map<number, Pending>()
   private readonly rng: Rng
-
   constructor(seed: number) {
     this.rng = new Rng(seed ^ 0xd1_ce)
   }
-
   /** A participant's draw. Before the bell (no pending record yet) the sim catches it as cowardice. */
   shot(showdownId: number, playerId: number, localMs: number | null, now: number): void {
     const p = this.pending.get(showdownId)
@@ -58,7 +53,6 @@ export class ShowdownJudge {
       p.localMs[seat] = localMs
     }
   }
-
   private open(
     core: ShowdownHost,
     { id, a, b }: { id: number; a: number; b: number },
@@ -79,7 +73,6 @@ export class ShowdownJudge {
     core.sessionOf(a)?.peer?.send(call)
     core.sessionOf(b)?.peer?.send(call)
   }
-
   /** After each sim step: open records for new bells, close finished ones, judge the rest. */
   update(core: ShowdownHost, now: number): void {
     const w = core.world
@@ -116,12 +109,10 @@ export class ShowdownJudge {
     }
   }
 }
-
 function linkOf(core: ShowdownHost, playerId: number): PvpLink {
   const s = core.sessionOf(playerId)
   return { ...rttStats(s?.rtt ?? []), tcp: s?.tcpRtt ?? null }
 }
-
 function toVerdict(p: Pending, v: PvpVerdict): ShowdownVerdict | null {
   switch (v.kind) {
     case 'pending':

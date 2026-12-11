@@ -45,50 +45,42 @@ export interface IncomingHostMessage {
   readonly payload?: unknown
 }
 
+type OutMsg<T extends string, P = undefined> = P extends undefined
+  ? HostEnvelope<T>
+  : HostEnvelope<T, P>
+
 export type GameToHostMessage =
-  | HostEnvelope<
-      'game:ready',
-      { readonly gameId: string; readonly orientation: PreferredOrientation }
-    >
-  | HostEnvelope<'game:firstFrame', { readonly gameId: string }>
-  | HostEnvelope<'game:state', unknown>
-  | HostEnvelope<'game:error', GameErrorPayload>
-  | HostEnvelope<'game:webglRestored', { readonly gameId: string }>
-  | HostEnvelope<'storage:set', { readonly key: string; readonly value: string }>
-  | HostEnvelope<'storage:remove', { readonly key: string }>
-  | HostEnvelope<'haptics:impact', { readonly style: 'light' | 'medium' | 'heavy' }>
-  | HostEnvelope<'haptics:notification', { readonly style: 'success' | 'warning' | 'error' }>
-  | HostEnvelope<'haptics:selection'>
-  | HostEnvelope<'haptics:vibrate', { readonly pattern: number | number[] }>
-  | HostEnvelope<'audio:state', AudioSessionState>
-  | HostEnvelope<'navigation:openExternal', { readonly url: string }>
-  | HostEnvelope<'navigation:exit', { readonly reason?: string; readonly target?: string }>
-  | HostEnvelope<'share', { readonly title: string; readonly url: string; readonly image?: string }>
-  | HostEnvelope<'auth:accessToken'>
-  | HostEnvelope<'auth:signIn', { readonly purpose: 'login' | 'register' | 'reauth' }>
+  | OutMsg<'game:ready', { readonly gameId: string; readonly orientation: PreferredOrientation }>
+  | OutMsg<'game:firstFrame', { readonly gameId: string }>
+  | OutMsg<'game:state', unknown>
+  | OutMsg<'game:error', GameErrorPayload>
+  | OutMsg<'game:webglRestored', { readonly gameId: string }>
+  | OutMsg<'storage:set', { readonly key: string; readonly value: string }>
+  | OutMsg<'storage:remove', { readonly key: string }>
+  | OutMsg<'haptics:impact', { readonly style: 'light' | 'medium' | 'heavy' }>
+  | OutMsg<'haptics:notification', { readonly style: 'success' | 'warning' | 'error' }>
+  | OutMsg<'haptics:selection'>
+  | OutMsg<'haptics:vibrate', { readonly pattern: number | number[] }>
+  | OutMsg<'audio:state', AudioSessionState>
+  | OutMsg<'navigation:openExternal', { readonly url: string }>
+  | OutMsg<'navigation:exit', { readonly reason?: string; readonly target?: string }>
+  | OutMsg<'share', { readonly title: string; readonly url: string; readonly image?: string }>
+  | OutMsg<'auth:accessToken'>
+  | OutMsg<'auth:signIn', { readonly purpose: 'login' | 'register' | 'reauth' }>
+
+type InMsg<T extends string, P = undefined> = {
+  readonly source?: 'contra-expo-host'
+  readonly v?: 1
+  readonly type: T
+} & (P extends undefined ? unknown : { readonly payload: P })
 
 export type HostToGameMessage =
-  | { readonly source?: 'contra-expo-host'; readonly v?: 1; readonly type: 'lifecycle:pause' }
-  | { readonly source?: 'contra-expo-host'; readonly v?: 1; readonly type: 'lifecycle:resume' }
-  | {
-      readonly source?: 'contra-expo-host'
-      readonly v?: 1
-      readonly type: 'safeArea:update'
-      readonly payload: SafeAreaInsets
-    }
-  | {
-      readonly source?: 'contra-expo-host'
-      readonly v?: 1
-      readonly type: 'storage:hydrate'
-      readonly payload: Record<string, string>
-    }
-  | {
-      readonly source?: 'contra-expo-host'
-      readonly v?: 1
-      readonly type: 'settings:update'
-      readonly payload: Partial<GameSettings>
-    }
-  | { readonly source?: 'contra-expo-host'; readonly v?: 1; readonly type: 'back:pressed' }
+  | InMsg<'lifecycle:pause'>
+  | InMsg<'lifecycle:resume'>
+  | InMsg<'safeArea:update', SafeAreaInsets>
+  | InMsg<'storage:hydrate', Record<string, string>>
+  | InMsg<'settings:update', Partial<GameSettings>>
+  | InMsg<'back:pressed'>
   | {
       readonly source?: 'contra-expo-host'
       readonly v?: 1

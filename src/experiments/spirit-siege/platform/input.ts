@@ -1,94 +1,47 @@
 import { type RefObject, useEffect, useRef } from 'react'
 
-/** Actions that can be triggered by the user. */
 type InputAction = 'left' | 'right' | 'up' | 'down' | 'confirm' | 'cancel'
-
-/** Represents the state of the pointer (mouse/touch). */
-interface PointerState {
-  /** Pointer position in NDC (-1..1) for raycasting. */
+interface PointerPos {
   nx: number
   ny: number
-  /** Pointer position in client pixels (relative to container). */
   clientX: number
   clientY: number
-  down: boolean
 }
-
-/** Snapshot of the input state at a given frame. */
 export interface InputSnapshot {
   actions: Record<InputAction, boolean>
-  pointer: PointerState
-  /** Normalized analog movement vector (-1..1 on x and y; +y is down/backward). */
+  pointer: PointerPos & { down: boolean }
   analogMove?: { x: number; y: number }
 }
 
-const ACTION_KEYS: Record<string, InputAction> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  a: 'left',
-  A: 'left',
-  KeyA: 'left',
-  d: 'right',
-  D: 'right',
-  KeyD: 'right',
-  w: 'up',
-  W: 'up',
-  KeyW: 'up',
-  s: 'down',
-  S: 'down',
-  KeyS: 'down',
-  Enter: 'confirm',
-  ' ': 'confirm',
-  Space: 'confirm',
-  Escape: 'cancel',
-}
+const ACTION_KEYS: Record<string, InputAction> = Object.fromEntries(
+  'ArrowLeft,a,A,KeyA:left|ArrowRight,d,D,KeyD:right|ArrowUp,w,W,KeyW:up|ArrowDown,s,S,KeyS:down|Enter, ,Space:confirm|Escape:cancel'
+    .split('|')
+    .flatMap((row) => {
+      const [keys, act] = row.split(':')
+      return keys.split(',').map((k) => [k, act])
+    }),
+) as Record<string, InputAction>
 
-function createEmptyActions(): Record<InputAction, boolean> {
-  return {
-    left: false,
-    right: false,
-    up: false,
-    down: false,
-    confirm: false,
-    cancel: false,
-  }
-}
+export const createInitialInputSnapshot = (): InputSnapshot => ({
+  actions: { left: false, right: false, up: false, down: false, confirm: false, cancel: false },
+  pointer: { nx: 0, ny: 0, clientX: 0, clientY: 0, down: false },
+  analogMove: { x: 0, y: 0 },
+})
 
-/** Creates a fresh, zeroed InputSnapshot for 3D games and mobile overlays. */
-export function createInitialInputSnapshot(): InputSnapshot {
-  return {
-    actions: createEmptyActions(),
-    pointer: { nx: 0, ny: 0, clientX: 0, clientY: 0, down: false },
-    analogMove: { x: 0, y: 0 },
-  }
-}
-
-function getPointerNDC(
-  event: PointerEvent,
-  container: HTMLElement,
-): { nx: number; ny: number; clientX: number; clientY: number } {
+function getPointerNDC(event: PointerEvent, container: HTMLElement): PointerPos {
   const rect = container.getBoundingClientRect()
-  const width = rect.width || 1
-  const height = rect.height || 1
-  const clientX = event.clientX - rect.left
-  const clientY = event.clientY - rect.top
-  const nx = (clientX / width) * 2 - 1
-  const ny = -(clientY / height) * 2 + 1
-  return { nx, ny, clientX, clientY }
+  const [clientX, clientY] = [event.clientX - rect.left, event.clientY - rect.top]
+  return {
+    nx: (clientX / (rect.width || 1)) * 2 - 1,
+    ny: -(clientY / (rect.height || 1)) * 2 + 1,
+    clientX,
+    clientY,
+  }
 }
 
-/**
- * Unified input hook for 3D games.
- * pointer.nx / pointer.ny are in NDC (-1..1) ready for raycasting.
- */
 export function useInput(
   containerRef: RefObject<HTMLDivElement | null>,
-  options: {
-    enabled?: boolean
-    externalInputRef?: RefObject<InputSnapshot>
-  } = {},
+  options: { enabled?: boolean; externalInputRef?: RefObject<InputSnapshot> } = {},
 ): RefObject<InputSnapshot> {
   const { enabled = true, externalInputRef } = options
   const internalInputRef = useRef<InputSnapshot>(createInitialInputSnapshot())
@@ -99,101 +52,68 @@ export function useInput(
       Object.assign(inputRef.current, createInitialInputSnapshot())
       return
     }
-
-    const activePointers = new Map<
-      number,
-      { nx: number; ny: number; clientX: number; clientY: number }
-    >()
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      const action = ACTION_KEYS[event.key] ?? ACTION_KEYS[event.code]
+    const [activePointers, container] = [new Map<number, PointerPos>(), containerRef.current]
+    const setKey = (down: boolean) => (e: KeyboardEvent) => {
+      const action = ACTION_KEYS[e.key] ?? ACTION_KEYS[e.code]
       if (action) {
-        inputRef.current.actions[action] = true
+        inputRef.current.actions[action] = down
       }
     }
-
-    const handleKeyUp = (event: KeyboardEvent): void => {
-      const action = ACTION_KEYS[event.key] ?? ACTION_KEYS[event.code]
-      if (action) {
-        inputRef.current.actions[action] = false
-      }
-    }
-
-    const container = containerRef.current
-    const handlePointerDown = (event: PointerEvent): void => {
+    const onPointer = (kind: 'down' | 'move' | 'up') => (e: PointerEvent) => {
       if (!container) {
         return
       }
-      const pos = getPointerNDC(event, container)
-      activePointers.set(event.pointerId, pos)
-      inputRef.current.pointer = { ...pos, down: true }
-    }
-
-    const handlePointerMove = (event: PointerEvent): void => {
-      if (!container) {
+      const pos = getPointerNDC(e, container)
+      if (kind === 'up') {
+        activePointers.delete(e.pointerId)
+        const latest =
+          activePointers.size > 0 ? Array.from(activePointers.values()).pop() : undefined
+        inputRef.current.pointer = latest ? { ...latest, down: true } : { ...pos, down: false }
         return
       }
-      const pos = getPointerNDC(event, container)
-      if (activePointers.has(event.pointerId)) {
-        activePointers.set(event.pointerId, pos)
+      if (kind === 'down' || activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, pos)
       }
-      inputRef.current.pointer = { ...pos, down: activePointers.size > 0 }
+      inputRef.current.pointer = { ...pos, down: kind === 'down' || activePointers.size > 0 }
     }
-
-    const handlePointerUp = (event: PointerEvent): void => {
-      if (!container) {
-        return
-      }
-      activePointers.delete(event.pointerId)
-      if (activePointers.size > 0) {
-        const latestPos = Array.from(activePointers.values()).pop()
-        if (latestPos) {
-          inputRef.current.pointer = { ...latestPos, down: true }
-        }
-      } else {
-        const pos = getPointerNDC(event, container)
-        inputRef.current.pointer = { ...pos, down: false }
-      }
-    }
-
-    const handleBlur = (): void => {
+    const onBlur = () => {
       activePointers.clear()
       Object.assign(inputRef.current, createInitialInputSnapshot())
     }
-
-    const handleVisibilityChange = (): void => {
+    const onVis = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        handleBlur()
+        onBlur()
       }
     }
-
-    globalThis.addEventListener('keydown', handleKeyDown)
-    globalThis.addEventListener('keyup', handleKeyUp)
-    globalThis.addEventListener('blur', handleBlur)
+    const gEvs: [string, EventListener][] = [
+      ['keydown', setKey(true) as EventListener],
+      ['keyup', setKey(false) as EventListener],
+      ['blur', onBlur],
+    ]
+    const cEvs: [string, EventListener][] = [
+      ['pointerdown', onPointer('down') as EventListener],
+      ['pointermove', onPointer('move') as EventListener],
+      ['pointerup', onPointer('up') as EventListener],
+      ['pointercancel', onPointer('up') as EventListener],
+    ]
+    for (const [k, fn] of gEvs) {
+      globalThis.addEventListener(k, fn)
+    }
     if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibilityChange)
+      document.addEventListener('visibilitychange', onVis)
     }
-
-    if (container) {
-      container.addEventListener('pointerdown', handlePointerDown)
-      container.addEventListener('pointermove', handlePointerMove)
-      container.addEventListener('pointerup', handlePointerUp)
-      container.addEventListener('pointercancel', handlePointerUp)
+    for (const [k, fn] of cEvs) {
+      container?.addEventListener(k, fn)
     }
-
     return () => {
-      globalThis.removeEventListener('keydown', handleKeyDown)
-      globalThis.removeEventListener('keyup', handleKeyUp)
-      globalThis.removeEventListener('blur', handleBlur)
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibilityChange)
+      for (const [k, fn] of gEvs) {
+        globalThis.removeEventListener(k, fn)
       }
-
-      if (container) {
-        container.removeEventListener('pointerdown', handlePointerDown)
-        container.removeEventListener('pointermove', handlePointerMove)
-        container.removeEventListener('pointerup', handlePointerUp)
-        container.removeEventListener('pointercancel', handlePointerUp)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVis)
+      }
+      for (const [k, fn] of cEvs) {
+        container?.removeEventListener(k, fn)
       }
     }
   }, [containerRef, enabled, inputRef])

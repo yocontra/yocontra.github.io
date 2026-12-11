@@ -14,187 +14,27 @@ export interface GhostSpec {
   tip: string
 }
 
-export const GHOST_SPECS: Record<GhostType, GhostSpec> = {
-  fast: {
-    type: 'fast',
-    name: 'Fast Ghost',
-    hp: 54,
-    speed: 3.75,
-    reward: 8,
-    score: 30,
-    damage: 1,
-    color: '#38bdf8',
-    glow: '#7dd3fc',
-    scale: 0.85,
-    tip: 'Sprints past weak defenses! Slow it with a Chilling Belfry.',
-  },
-  lantern: {
-    type: 'lantern',
-    name: 'Lantern Ghost',
-    hp: 94,
-    speed: 2.48,
-    reward: 10,
-    score: 45,
-    damage: 1,
-    color: '#34d399',
-    glow: '#6ee7b7',
-    scale: 1.0,
-    tip: 'Marches in tight lines—line up a Soul Culverin or Aether Coil!',
-  },
-  ember: {
-    type: 'ember',
-    name: 'Ember Wraith',
-    hp: 126,
-    speed: 2.62,
-    reward: 13,
-    score: 65,
-    damage: 2,
-    color: '#f97316',
-    glow: '#fde047',
-    scale: 1.02,
-    tip: 'IMMUNE to Soul Culverin! Stop it with Belfry, Aether Coil, Marksman, or Alchemist.',
-  },
-  frost: {
-    type: 'frost',
-    name: 'Frost Banshee',
-    hp: 132,
-    speed: 2.58,
-    reward: 13,
-    score: 65,
-    damage: 2,
-    color: '#bae6fd',
-    glow: '#0ea5e9',
-    scale: 1.02,
-    tip: 'IMMUNE to Chilling Belfry slows! Melt it with Soul Culverin, Spirit Lantern, Aether, or Marksman.',
-  },
-  iron: {
-    type: 'iron',
-    name: 'Iron Ghost',
-    hp: 155,
-    speed: 1.98,
-    reward: 15,
-    score: 75,
-    damage: 2,
-    color: '#94a3b8',
-    glow: '#f97316',
-    scale: 1.08,
-    tip: 'IMMUNE to Belfry & Aether! Crack its iron shell with Soul Culverin, Spirit Lantern, Alchemist, or Shock Bell.',
-  },
-  regen: {
-    type: 'regen',
-    name: 'Heart Ghost',
-    hp: 148,
-    speed: 2.38,
-    reward: 15,
-    score: 75,
-    damage: 2,
-    color: '#f472b6',
-    glow: '#4ade80',
-    scale: 1.04,
-    tip: 'Regrows lost HP rapidly when left alone! Scorch it with a Soul Culverin or focus fire.',
-  },
-  sneaky: {
-    type: 'sneaky',
-    name: 'Sneaky Ghost',
-    hp: 114,
-    speed: 2.95,
-    reward: 14,
-    score: 80,
-    damage: 2,
-    color: '#a78bfa',
-    glow: '#c4b5fd',
-    scale: 0.98,
-    tip: 'Turns invisible & surges faster! Reveal with Chilling Belfry, Seance Shrine, Relic Rifle, or Shock Bell.',
-  },
-  split: {
-    type: 'split',
-    name: 'Split Ghost',
-    hp: 165,
-    speed: 2.28,
-    reward: 16,
-    score: 90,
-    damage: 2,
-    color: '#a3e635',
-    glow: '#bef264',
-    scale: 1.12,
-    tip: 'Splits into 2 Fast Ghosts unless shattered with a Belfry + Spirit Lantern Ice Break!',
-  },
-  heavy: {
-    type: 'heavy',
-    name: 'Heavy Ghost',
-    hp: 295,
-    speed: 1.74,
-    reward: 20,
-    score: 105,
-    damage: 3,
-    color: '#f87171',
-    glow: '#fb7185',
-    scale: 1.32,
-    tip: 'Tough armored Dread Knight. Dissolve its shell with Alchemist, Banshee Chime, Spirit Lantern, or Spectrometer.',
-  },
-  porcelain: {
-    type: 'porcelain',
-    name: 'Porcelain Golem',
-    hp: 420,
-    speed: 2.16,
-    reward: 25,
-    score: 145,
-    damage: 3,
-    color: '#e7d7c1',
-    glow: '#c084fc',
-    scale: 1.24,
-    tip: 'Hard glazed armor shell that bursts into 2 Split Ghosts! Melt with Alchemist, Spirit Lantern, or Marksman.',
-  },
-  wraith_knight: {
-    type: 'wraith_knight',
-    name: 'Phantom Steed',
-    hp: 520,
-    speed: 3.45,
-    reward: 40,
-    score: 260,
-    damage: 5,
-    color: '#312e81',
-    glow: '#38bdf8',
-    scale: 1.28,
-    tip: 'CLOAKED & ARMORED nightmare charger! Reveal with Seance Shrine or Relic Rifle, then melt with Alch/Aether!',
-  },
-  ship: {
-    type: 'ship',
-    name: 'Ghost Ship',
-    hp: 1080,
-    speed: 1.26,
-    reward: 60,
-    score: 420,
-    damage: 6,
-    color: '#2dd4bf',
-    glow: '#0ea5e9',
-    scale: 1.25,
-    tip: 'Floating spectral galleon! Resists slows & bursts into 1 Heavy + 2 Fast Ghosts when sunk.',
-  },
-  dreadnought: {
-    type: 'dreadnought',
-    name: 'Crimson Dreadnought',
-    hp: 2700,
-    speed: 1.0,
-    reward: 130,
-    score: 880,
-    damage: 10,
-    color: '#b91c1c',
-    glow: '#fbbf24',
-    scale: 1.48,
-    tip: 'Colossal ironclad war-dirigible! Resists stuns & releases 2 Ghost Ships when destroyed.',
-  },
-  boss: {
-    type: 'boss',
-    name: 'Ghost King',
-    hp: 2100,
-    speed: 1.22,
-    reward: 105,
-    score: 680,
-    damage: 8,
-    color: '#fbbf24',
-    glow: '#f43f5e',
-    scale: 1.75,
-    tip: 'Phantom Sovereign! Rallies allies, summons escorts, & unleashes elites in late rounds.',
-  },
-}
+const GHOST_RAW = `fast|Fast Ghost|54|3.75|8|30|1|#38bdf8|#7dd3fc|0.85|Sprints past weak defenses! Slow it with a Chilling Belfry.
+lantern|Lantern Ghost|94|2.48|10|45|1|#34d399|#6ee7b7|1.0|Marches in tight lines—line up a Soul Culverin or Aether Coil!
+ember|Ember Wraith|126|2.62|13|65|2|#f97316|#fde047|1.02|IMMUNE to Soul Culverin! Stop it with Belfry, Aether Coil, Marksman, or Alchemist.
+frost|Frost Banshee|132|2.58|13|65|2|#bae6fd|#0ea5e9|1.02|IMMUNE to Chilling Belfry slows! Melt it with Soul Culverin, Spirit Lantern, Aether, or Marksman.
+iron|Iron Ghost|155|1.98|15|75|2|#94a3b8|#f97316|1.08|IMMUNE to Belfry & Aether! Crack its iron shell with Soul Culverin, Spirit Lantern, Alchemist, or Shock Bell.
+regen|Heart Ghost|148|2.38|15|75|2|#f472b6|#4ade80|1.04|Regrows lost HP rapidly when left alone! Scorch it with a Soul Culverin or focus fire.
+sneaky|Sneaky Ghost|114|2.95|14|80|2|#a78bfa|#c4b5fd|0.98|Turns invisible & surges faster! Reveal with Chilling Belfry, Seance Shrine, Relic Rifle, or Shock Bell.
+split|Split Ghost|165|2.28|16|90|2|#a3e635|#bef264|1.12|Splits into 2 Fast Ghosts unless shattered with a Belfry + Spirit Lantern Ice Break!
+heavy|Heavy Ghost|295|1.74|20|105|3|#f87171|#fb7185|1.32|Tough armored Dread Knight. Dissolve its shell with Alchemist, Banshee Chime, Spirit Lantern, or Spectrometer.
+porcelain|Porcelain Golem|420|2.16|25|145|3|#e7d7c1|#c084fc|1.24|Hard glazed armor shell that bursts into 2 Split Ghosts! Melt with Alchemist, Spirit Lantern, or Marksman.
+wraith_knight|Phantom Steed|520|3.45|40|260|5|#312e81|#38bdf8|1.28|CLOAKED & ARMORED nightmare charger! Reveal with Seance Shrine or Relic Rifle, then melt with Alch/Aether!
+ship|Ghost Ship|1080|1.26|60|420|6|#2dd4bf|#0ea5e9|1.25|Floating spectral galleon! Resists slows & bursts into 1 Heavy + 2 Fast Ghosts when sunk.
+dreadnought|Crimson Dreadnought|2700|1.0|130|880|10|#b91c1c|#fbbf24|1.48|Colossal ironclad war-dirigible! Resists stuns & releases 2 Ghost Ships when destroyed.
+boss|Ghost King|2100|1.22|105|680|8|#fbbf24|#f43f5e|1.75|Phantom Sovereign! Rallies allies, summons escorts, & unleashes elites in late rounds.`
+
+export const GHOST_SPECS = Object.fromEntries(
+  GHOST_RAW.split('\n').map((row) => {
+    const [type, name, sHp, sSpd, sRew, sScr, sDmg, color, glow, sScl, tip] = row.split('|')
+    const [hp, speed, reward, score, damage, scale] = [sHp, sSpd, sRew, sScr, sDmg, sScl].map(
+      Number,
+    )
+    return [type, { type, name, hp, speed, reward, score, damage, color, glow, scale, tip }]
+  }),
+) as Record<GhostType, GhostSpec>

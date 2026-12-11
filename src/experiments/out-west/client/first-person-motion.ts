@@ -31,7 +31,6 @@ function spring(stiffness: number, damping: number): Spring {
   }
   return state
 }
-
 const KICK: Record<HeldWeapon, { back: number; pitch: number; roll: number }> = {
   revolver: { back: 0.035, pitch: 5, roll: 1 },
   rifle: { back: 0.045, pitch: 3, roll: 0.6 },
@@ -40,11 +39,9 @@ const KICK: Record<HeldWeapon, { back: number; pitch: number; roll: number }> = 
 const PIVOT = new Vec3(0.05, -0.12, -0.35)
 const motion = new Quat()
 const pivoted = new Vec3()
-
 function wrap(angle: number): number {
   return Math.atan2(Math.sin(angle), Math.cos(angle))
 }
-
 export interface MotionFrame {
   player: PlayerState
   domain: Player | undefined
@@ -72,7 +69,7 @@ export class ViewmodelMotion {
     this.lastPitch = 0
     this.bobPhase = 0
     this.fallSpeed = 0
-    for (const settled of [
+    for (const s of [
       this.bob,
       this.sprint,
       this.swayYaw,
@@ -82,7 +79,7 @@ export class ViewmodelMotion {
       this.kickPitch,
       this.kickRoll,
     ]) {
-      settled.reset()
+      s.reset()
     }
   }
   kick(held: HeldWeapon): void {

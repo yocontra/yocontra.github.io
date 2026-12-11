@@ -1,380 +1,68 @@
-import type { MapTier, WaveDef } from '../types.ts'
+import type { GhostType, MapTier, WaveDef } from '../types.ts'
 
-interface StoryWaveCtx {
-  tier: MapTier
-  isAdv: boolean
-  p: (i: number) => number
-  c: (n: number) => number
-  iv: (base: number) => number
+const TIER_SCALE: Record<MapTier, number> = {
+  beginner: 1.0,
+  intermediate: 1.07,
+  advanced: 1.14,
+  expert: 1.22,
 }
 
-function buildActOneWaves({ p, c, iv }: StoryWaveCtx): WaveDef[] {
-  return [
-    {
-      clearBonus: 28,
-      groups: [
-        { type: 'lantern', count: c(7), interval: iv(0.92), pathIndex: p(0) },
-        { type: 'fast', count: c(4), interval: iv(0.76), pathIndex: p(1) },
-      ],
-    },
-    {
-      clearBonus: 32,
-      groups: [
-        { type: 'lantern', count: c(9), interval: iv(0.76), pathIndex: p(0) },
-        { type: 'fast', count: c(7), interval: iv(0.62), pathIndex: p(1) },
-      ],
-    },
-    {
-      clearBonus: 36,
-      groups: [
-        { type: 'lantern', count: c(9), interval: iv(0.7), pathIndex: p(0) },
-        { type: 'iron', count: c(5), interval: iv(0.95), pathIndex: p(1) },
-        { type: 'fast', count: c(6), interval: iv(0.56), pathIndex: p(0) },
-      ],
-    },
-    {
-      clearBonus: 40,
-      groups: [
-        { type: 'sneaky', count: c(7), interval: iv(0.72), pathIndex: p(0) },
-        { type: 'fast', count: c(9), interval: iv(0.5), pathIndex: p(1) },
-        { type: 'lantern', count: c(7), interval: iv(0.64), pathIndex: p(2) },
-      ],
-    },
-    {
-      clearBonus: 48,
-      groups: [
-        { type: 'ember', count: c(6), interval: iv(0.76), pathIndex: p(0) },
-        { type: 'frost', count: c(6), interval: iv(0.76), pathIndex: p(1) },
-        { type: 'heavy', count: c(3), interval: iv(1.15), pathIndex: p(0) },
-      ],
-    },
-  ]
-}
-
-function buildActTwoWaves({ tier, isAdv, p, c, iv }: StoryWaveCtx): WaveDef[] {
-  const nonBeg = tier !== 'beginner'
-  return [
-    {
-      clearBonus: 50,
-      groups: [
-        { type: 'regen', count: c(7), interval: iv(0.7), pathIndex: p(0) },
-        { type: 'iron', count: c(6), interval: iv(0.74), pathIndex: p(1), armored: true },
-        { type: 'fast', count: c(12), interval: iv(0.42), pathIndex: p(2) },
-        { type: 'heavy', count: c(2), interval: iv(1.05), pathIndex: p(0) },
-      ],
-    },
-    {
-      clearBonus: 54,
-      groups: [
-        { type: 'split', count: c(7), interval: iv(0.72), pathIndex: p(0) },
-        { type: 'sneaky', count: c(8), interval: iv(0.54), pathIndex: p(1), cloaked: true },
-        { type: 'fast', count: c(12), interval: iv(0.38), pathIndex: p(2), cloaked: isAdv },
-        { type: 'ember', count: c(6), interval: iv(0.62), pathIndex: p(0) },
-      ],
-    },
-    {
-      clearBonus: 58,
-      groups: [
-        { type: 'heavy', count: c(4), interval: iv(0.95), pathIndex: p(0), armored: true },
-        { type: 'ember', count: c(8), interval: iv(0.58), pathIndex: p(1), armored: nonBeg },
-        { type: 'frost', count: c(8), interval: iv(0.58), pathIndex: p(2), cloaked: true },
-        { type: 'iron', count: c(7), interval: iv(0.64), pathIndex: p(0), armored: true },
-        { type: 'regen', count: c(6), interval: iv(0.68), pathIndex: p(1) },
-      ],
-    },
-    {
-      clearBonus: 62,
-      groups: [
-        { type: 'heavy', count: c(6), interval: iv(0.88), pathIndex: p(0), armored: true },
-        { type: 'split', count: c(8), interval: iv(0.64), pathIndex: p(1), armored: true },
-        {
-          type: 'regen',
-          count: c(7),
-          interval: iv(0.6),
-          pathIndex: p(2),
-          armored: true,
-          cloaked: nonBeg,
-        },
-        { type: 'sneaky', count: c(9), interval: iv(0.46), pathIndex: p(0) },
-      ],
-    },
-    {
-      clearBonus: 76,
-      groups: [
-        {
-          type: 'ship',
-          count: tier === 'expert' ? 2 : 1,
-          interval: 2.6,
-          pathIndex: p(0),
-          armored: isAdv,
-        },
-        { type: 'heavy', count: c(5), interval: iv(0.86), pathIndex: p(1), armored: true },
-        { type: 'ember', count: c(7), interval: iv(0.56), pathIndex: p(2), armored: true },
-        { type: 'fast', count: c(12), interval: iv(0.36), pathIndex: p(0), cloaked: true },
-      ],
-    },
-  ]
-}
-
-function buildActThreeWaves({ tier, isAdv, p, c, iv }: StoryWaveCtx, pathCount: number): WaveDef[] {
-  const nonBeg = tier !== 'beginner'
-  return [
-    {
-      clearBonus: 74,
-      groups: [
-        { type: 'fast', count: c(14), interval: iv(0.34), pathIndex: p(0), cloaked: true },
-        { type: 'sneaky', count: c(11), interval: iv(0.44), pathIndex: p(1), armored: true },
-        {
-          type: 'iron',
-          count: c(8),
-          interval: iv(0.6),
-          pathIndex: p(2),
-          cloaked: true,
-          armored: nonBeg,
-        },
-        { type: 'frost', count: c(8), interval: iv(0.54), pathIndex: p(0), armored: true },
-      ],
-    },
-    {
-      clearBonus: 80,
-      groups: [
-        { type: 'porcelain', count: c(6), interval: iv(1.02), pathIndex: p(0), armored: nonBeg },
-        { type: 'regen', count: c(8), interval: iv(0.56), pathIndex: p(1), armored: true },
-        { type: 'ember', count: c(8), interval: iv(0.54), pathIndex: p(2), armored: true },
-        { type: 'heavy', count: c(5), interval: iv(0.84), pathIndex: p(0), armored: true },
-      ],
-    },
-    {
-      clearBonus: 86,
-      groups: [
-        {
-          type: 'ship',
-          count: tier === 'beginner' ? 1 : 2,
-          interval: 2.7,
-          pathIndex: p(0),
-          armored: true,
-        },
-        { type: 'porcelain', count: c(7), interval: iv(0.92), pathIndex: p(1), armored: true },
-        {
-          type: 'frost',
-          count: c(9),
-          interval: iv(0.48),
-          pathIndex: p(2),
-          cloaked: true,
-          armored: true,
-        },
-        { type: 'split', count: c(8), interval: iv(0.56), pathIndex: p(0), armored: true },
-      ],
-    },
-    {
-      clearBonus: 92,
-      groups: [
-        { type: 'ship', count: 2, interval: 2.5, pathIndex: p(0), armored: true },
-        { type: 'porcelain', count: c(6), interval: iv(0.88), pathIndex: p(1), armored: true },
-        {
-          type: 'regen',
-          count: c(9),
-          interval: iv(0.5),
-          pathIndex: p(2),
-          cloaked: true,
-          armored: true,
-        },
-        { type: 'heavy', count: c(6), interval: iv(0.76), pathIndex: p(0), armored: true },
-      ],
-    },
-    {
-      clearBonus: 112,
-      groups: [
-        {
-          type: 'boss',
-          count: 1,
-          interval: 2.8,
-          pathIndex: p(pathCount >= 2 ? 1 : 0),
-          armored: isAdv,
-        },
-        { type: 'ship', count: 2, interval: 2.6, pathIndex: p(0), armored: true },
-        { type: 'porcelain', count: c(7), interval: iv(0.82), pathIndex: p(2), armored: true },
-        { type: 'sneaky', count: c(10), interval: iv(0.42), pathIndex: p(0), armored: true },
-      ],
-    },
-  ]
-}
-
-function buildActFourWaves({ tier, isAdv, p, c, iv }: StoryWaveCtx, pathCount: number): WaveDef[] {
-  const isBeg = tier === 'beginner'
-  const isExp = tier === 'expert'
-  return [
-    {
-      clearBonus: 102,
-      groups: [
-        {
-          type: 'wraith_knight',
-          count: isBeg ? 3 : c(4),
-          interval: iv(1.18),
-          pathIndex: p(0),
-          armored: true,
-        },
-        { type: 'sneaky', count: c(12), interval: iv(0.38), pathIndex: p(1), armored: true },
-        {
-          type: 'split',
-          count: c(9),
-          interval: iv(0.54),
-          pathIndex: p(2),
-          cloaked: true,
-          armored: true,
-        },
-        { type: 'ember', count: c(9), interval: iv(0.48), pathIndex: p(0), armored: true },
-      ],
-    },
-    {
-      clearBonus: 108,
-      groups: [
-        { type: 'ship', count: 2, interval: 2.3, pathIndex: p(0), armored: true },
-        { type: 'porcelain', count: c(9), interval: iv(0.74), pathIndex: p(1), armored: true },
-        {
-          type: 'regen',
-          count: c(10),
-          interval: iv(0.46),
-          pathIndex: p(2),
-          cloaked: true,
-          armored: true,
-        },
-        {
-          type: 'iron',
-          count: c(9),
-          interval: iv(0.5),
-          pathIndex: p(3),
-          cloaked: true,
-          armored: true,
-        },
-      ],
-    },
-    {
-      clearBonus: 118,
-      groups: [
-        { type: 'ship', count: isBeg ? 2 : 3, interval: 2.2, pathIndex: p(0), armored: true },
-        {
-          type: 'wraith_knight',
-          count: isBeg ? 4 : c(5),
-          interval: iv(0.96),
-          pathIndex: p(1),
-          armored: true,
-        },
-        {
-          type: 'porcelain',
-          count: c(8),
-          interval: iv(0.72),
-          pathIndex: p(2),
-          armored: true,
-          cloaked: isAdv,
-        },
-        {
-          type: 'heavy',
-          count: c(8),
-          interval: iv(0.68),
-          pathIndex: p(0),
-          armored: true,
-          cloaked: true,
-        },
-      ],
-    },
-    {
-      clearBonus: 132,
-      groups: [
-        { type: 'dreadnought', count: 1, interval: 3.2, pathIndex: p(0), armored: !isBeg },
-        { type: 'ship', count: 2, interval: 2.3, pathIndex: p(1), armored: true },
-        {
-          type: 'wraith_knight',
-          count: isBeg ? 4 : c(6),
-          interval: iv(0.92),
-          pathIndex: p(2),
-          armored: true,
-        },
-        {
-          type: 'regen',
-          count: c(10),
-          interval: iv(0.45),
-          pathIndex: p(0),
-          armored: true,
-          cloaked: true,
-        },
-      ],
-    },
-    {
-      clearBonus: 175,
-      groups: [
-        {
-          type: 'dreadnought',
-          count: isExp ? 2 : 1,
-          interval: 3.0,
-          pathIndex: p(0),
-          armored: true,
-        },
-        {
-          type: 'boss',
-          count: isExp ? 2 : 1,
-          interval: 2.8,
-          pathIndex: p(pathCount >= 2 ? 1 : 0),
-          armored: true,
-        },
-        { type: 'ship', count: 2, interval: 2.2, pathIndex: p(2), armored: true },
-        {
-          type: 'wraith_knight',
-          count: isBeg ? 5 : c(6),
-          interval: iv(0.85),
-          pathIndex: p(3),
-          armored: true,
-        },
-        {
-          type: 'porcelain',
-          count: c(9),
-          interval: iv(0.7),
-          pathIndex: p(0),
-          armored: true,
-          cloaked: isAdv,
-        },
-        {
-          type: 'iron',
-          count: c(9),
-          interval: iv(0.48),
-          pathIndex: p(1),
-          cloaked: true,
-          armored: true,
-        },
-      ],
-    },
-  ]
-}
-
-function getTierScale(tier: MapTier): number {
-  if (tier === 'beginner') {
-    return 1.0
-  }
-  if (tier === 'intermediate') {
-    return 1.07
-  }
-  if (tier === 'advanced') {
-    return 1.14
-  }
-  return 1.22
-}
-
-/**
- * Escalating 20-Round Story Campaign across all 4 Estate Tiers.
- */
+/** Escalating 20-Round Story Campaign across all 4 Estate Tiers. */
 export function makeStoryWaves(tier: MapTier, pathCount: number): WaveDef[] {
-  const m = getTierScale(tier)
-  const ctx: StoryWaveCtx = {
-    tier,
-    isAdv: tier === 'advanced' || tier === 'expert',
-    p: (i: number) => i % pathCount,
-    c: (n: number) => Math.max(1, Math.round(n * m)),
-    iv: (base: number) => Math.max(0.24, Number((base / Math.sqrt(m)).toFixed(2))),
-  }
-  return [
-    ...buildActOneWaves(ctx),
-    ...buildActTwoWaves(ctx),
-    ...buildActThreeWaves(ctx, pathCount),
-    ...buildActFourWaves(ctx, pathCount),
+  const m = TIER_SCALE[tier]
+  const [isAdv, isBeg, isExp] = [
+    tier === 'advanced' || tier === 'expert',
+    tier === 'beginner',
+    tier === 'expert',
   ]
+  const nonBeg = !isBeg
+  const c = (n: number) => Math.max(1, Math.round(n * m))
+  const iv = (b: number) => Math.max(0.24, Number((b / Math.sqrt(m)).toFixed(2)))
+  const bossP = pathCount >= 2 ? 1 : 0
+  const acAdv = isAdv ? 'ac' : 'a'
+  const rawBeg = isBeg ? '1' : '0'
+  const spec = `
+28 | lantern,7,.92,0 ; fast,4,.76,1
+32 | lantern,9,.76,0 ; fast,7,.62,1
+36 | lantern,9,.7,0 ; iron,5,.95,1 ; fast,6,.56,0
+40 | sneaky,7,.72,0 ; fast,9,.5,1 ; lantern,7,.64,2
+48 | ember,6,.76,0 ; frost,6,.76,1 ; heavy,3,1.15,0
+50 | regen,7,.7,0 ; iron,6,.74,1,a ; fast,12,.42,2 ; heavy,2,1.05,0
+54 | split,7,.72,0 ; sneaky,8,.54,1,c ; fast,12,.38,2,${isAdv ? 'c' : '-'} ; ember,6,.62,0
+58 | heavy,4,.95,0,a ; ember,8,.58,1,${nonBeg ? 'a' : '-'} ; frost,8,.58,2,c ; iron,7,.64,0,a ; regen,6,.68,1
+62 | heavy,6,.88,0,a ; split,8,.64,1,a ; regen,7,.6,2,${nonBeg ? 'ac' : 'a'} ; sneaky,9,.46,0
+76 | ship,${isExp ? 2 : 1},2.6,0,${isAdv ? 'a' : '-'},1 ; heavy,5,.86,1,a ; ember,7,.56,2,a ; fast,12,.36,0,c
+74 | fast,14,.34,0,c ; sneaky,11,.44,1,a ; iron,8,.6,2,${nonBeg ? 'ac' : 'c'} ; frost,8,.54,0,a
+80 | porcelain,6,1.02,0,${nonBeg ? 'a' : '-'} ; regen,8,.56,1,a ; ember,8,.54,2,a ; heavy,5,.84,0,a
+86 | ship,${isBeg ? 1 : 2},2.7,0,a,1 ; porcelain,7,.92,1,a ; frost,9,.48,2,ac ; split,8,.56,0,a
+92 | ship,2,2.5,0,a,1 ; porcelain,6,.88,1,a ; regen,9,.5,2,ac ; heavy,6,.76,0,a
+112 | boss,1,2.8,${bossP},${isAdv ? 'a' : '-'},1 ; ship,2,2.6,0,a,1 ; porcelain,7,.82,2,a ; sneaky,10,.42,0,a
+102 | wraith_knight,${isBeg ? 3 : 4},1.18,0,a,${rawBeg} ; sneaky,12,.38,1,a ; split,9,.54,2,ac ; ember,9,.48,0,a
+108 | ship,2,2.3,0,a,1 ; porcelain,9,.74,1,a ; regen,10,.46,2,ac ; iron,9,.5,3,ac
+118 | ship,${isBeg ? 2 : 3},2.2,0,a,1 ; wraith_knight,${isBeg ? 4 : 5},.96,1,a,${rawBeg} ; porcelain,8,.72,2,${acAdv} ; heavy,8,.68,0,ac
+132 | dreadnought,1,3.2,0,${nonBeg ? 'a' : '-'},1 ; ship,2,2.3,1,a,1 ; wraith_knight,${isBeg ? 4 : 6},.92,2,a,${rawBeg} ; regen,10,.45,0,ac
+175 | dreadnought,${isExp ? 2 : 1},3,0,a,1 ; boss,${isExp ? 2 : 1},2.8,${bossP},a,1 ; ship,2,2.2,2,a,1 ; wraith_knight,${isBeg ? 5 : 6},.85,3,a,${rawBeg} ; porcelain,9,.7,0,${acAdv} ; iron,9,.48,1,ac`
+  return spec
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [bonusStr = '0', groupsStr = ''] = line.split('|').map((s) => s.trim())
+      return {
+        clearBonus: Number(bonusStr),
+        groups: groupsStr.split(';').map((gStr) => {
+          const [type = 'lantern', cnt = '1', intv = '1', pIdx = '0', flags, raw] = gStr
+            .trim()
+            .split(',')
+          const isRaw = raw === '1'
+          return {
+            type: type as GhostType,
+            count: isRaw ? Number(cnt) : c(Number(cnt)),
+            interval: isRaw ? Number(intv) : iv(Number(intv)),
+            pathIndex: Number(pIdx) % pathCount,
+            ...(flags === 'a' || flags === 'ac' ? { armored: true } : {}),
+            ...(flags === 'c' || flags === 'ac' ? { cloaked: true } : {}),
+          }
+        }),
+      }
+    })
 }

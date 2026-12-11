@@ -6,7 +6,7 @@
  */
 import type { RoomClientMessage, RoomServerMessage } from '../contract/duel.ts'
 import { openReconnecting, type ReconnectingSocket } from '../platform/reconnect.ts'
-
+import { parseKnownJson } from './api.ts'
 export interface RoomHandlers {
   message: (m: RoomServerMessage) => void
   /** Our own link dropped; a reconnect is under way. */
@@ -16,7 +16,6 @@ export interface RoomHandlers {
   /** Gave up reconnecting, or the room closed. */
   gone: (reason: string) => void
 }
-
 const KNOWN = new Set([
   'hello',
   'sync',
@@ -37,24 +36,7 @@ const KNOWN = new Set([
   'error',
   'closed',
 ])
-
-function parseRoomMessage(raw: unknown): RoomServerMessage | null {
-  if (typeof raw !== 'string') {
-    return null
-  }
-  try {
-    const v: unknown = JSON.parse(raw)
-    if (typeof v === 'object' && v !== null && KNOWN.has(String(Reflect.get(v, 'type')))) {
-      return v as RoomServerMessage
-    }
-  } catch {
-    // not JSON
-  }
-  return null
-}
-
 const LIVE_STALE_MS = 1500
-
 const CLOSED_TEXT: Record<string, string> = {
   'opponent-left': 'He left the duel.',
   timeout: 'No one pressed Ready in time. No penalty.',
@@ -76,13 +58,11 @@ export class DuelRoomLink {
    * not a dead link: reconnecting would close both sockets and the room with them.
    */
   private quiet = false as boolean
-
   constructor(wsUrl: string, h: RoomHandlers) {
     this.h = h
     this.wsUrl = wsUrl
     this.sock = this.connect(false)
   }
-
   private connect(rejoin: boolean): ReconnectingSocket {
     const h = this.h
     return openReconnecting({
@@ -101,31 +81,26 @@ export class DuelRoomLink {
       deadlineMs: 12_000,
     })
   }
-
   /**
    * The page went to the background: close the socket cleanly now, so the room's rules apply at
    * once (5 s of grace before the call, none after) instead of whenever the OS kills the socket.
    */
   suspend(): void {
-    if (this.closed || this.suspended) {
-      return
+    if (!(this.closed || this.suspended)) {
+      this.suspended = true
+      this.sock.close(1000, 'backgrounded')
     }
-    this.suspended = true
-    this.sock.close(1000, 'backgrounded')
   }
-
   /** Back in the foreground: reopen the same room URL; the room answers with hello and sync. */
   resume(): void {
-    if (this.closed || !this.suspended) {
-      return
+    if (!this.closed && this.suspended) {
+      this.suspended = false
+      this.sock = this.connect(true)
     }
-    this.suspended = false
-    this.sock = this.connect(true)
   }
-
   private onMessage(data: string | ArrayBuffer): void {
     this.lastAt = performance.now()
-    const m = parseRoomMessage(data)
+    const m = parseKnownJson<RoomServerMessage>(data, KNOWN)
     if (!m) {
       return
     }
@@ -146,24 +121,19 @@ export class DuelRoomLink {
       this.end(CLOSED_TEXT[m.reason] ?? 'No more rematches with this player.')
     }
   }
-
   get open(): boolean {
     return this.sock.state === 'open'
   }
-
   send(m: RoomClientMessage): boolean {
     return this.sock.send(JSON.stringify(m))
   }
-
   private end(reason: string): void {
-    if (this.closed) {
-      return
+    if (!this.closed) {
+      this.closed = true
+      this.sock.close()
+      this.h.gone(reason)
     }
-    this.closed = true
-    this.sock.close()
-    this.h.gone(reason)
   }
-
   close(): void {
     this.closed = true
     this.sock.close()

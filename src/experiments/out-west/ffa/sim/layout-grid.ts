@@ -1,16 +1,25 @@
-import { buildingSideRect as sideWallRect, townWindows, windowPane } from './building-rules.ts'
+import {
+  doorTop,
+  buildingSideRect as sideWallRect,
+  townWindows,
+  windowPane,
+} from './building-rules.ts'
 import { shapedCover } from './cover-shape.ts'
 import type {
   Building,
+  Circle,
   Cover,
   Grid,
+  Point,
+  Ray,
   Rect,
+  Side,
   Stair,
   Surface,
   TownLayout,
-  WindowHole,
+  WallBox,
+  Zone,
 } from './layout.ts'
-import { buildingWallsImpl } from './layout-walls.ts'
 import {
   frontOf,
   PLATFORM_DEPTH,
@@ -26,123 +35,197 @@ import { roofHeightAt, roofSlopeAt } from './roofshape.ts'
 const BLOCK_MOVE = 1
 const BLOCK_SHOT = 2
 const BLOCK_SIGHT = 4
-const BLOCK_VAULT = 8
 const WALL = BLOCK_MOVE | BLOCK_SHOT | BLOCK_SIGHT
 const WALL_THICKNESS = 0.5
 const EPS = 1e-6
-
-interface SurfaceSpec {
-  bottom: number
-  top: number
-  kind: Surface['kind']
-  heightAt?: (x: number, z: number) => number
-  slope?: number
+const surface = (
+  r: Rect,
+  spec: {
+    bottom: number
+    top: number
+    kind: Surface['kind']
+    heightAt?: (x: number, z: number) => number
+    slope?: number
+  },
+): Surface => ({ ...r, ...spec })
+function cellBounds(grid: Grid, r: Rect, inset = EPS): [number, number, number, number] {
+  const c = grid.cell
+  return [
+    Math.max(0, Math.floor((r.x + inset) / c)),
+    Math.min(grid.n - 1, Math.ceil((r.x + r.w - inset) / c) - 1),
+    Math.max(0, Math.floor((r.z + inset) / c)),
+    Math.min(grid.n - 1, Math.ceil((r.z + r.d - inset) / c) - 1),
+  ]
 }
-
-const surface = (r: Rect, spec: SurfaceSpec): Surface => ({ ...r, ...spec })
-
-function visitCells(grid: Grid, r: Rect, fn: (index: number) => void): void {
+function visitCells(grid: Grid, r: Rect, fn: (index: number) => void, inset = EPS): void {
   if (r.w <= 0 || r.d <= 0) {
     return
   }
-  const c0 = Math.max(0, Math.floor((r.x + EPS) / grid.cell))
-  const c1 = Math.min(grid.n - 1, Math.ceil((r.x + r.w - EPS) / grid.cell) - 1)
-  const r0 = Math.max(0, Math.floor((r.z + EPS) / grid.cell))
-  const r1 = Math.min(grid.n - 1, Math.ceil((r.z + r.d - EPS) / grid.cell) - 1)
+  const [c0, c1, r0, r1] = cellBounds(grid, r, inset)
   for (let row = r0; row <= r1; row++) {
     for (let col = c0; col <= c1; col++) {
       fn(row * grid.n + col)
     }
   }
 }
-
-function fill(grid: Grid, r: Rect, flags: number): void {
+const fill = (grid: Grid, r: Rect, flags: number) =>
   visitCells(grid, r, (i) => {
     grid.cells[i] = (grid.cells[i] ?? 0) | flags
   })
-}
-
-/** Clear flags from every cell a rect covers. */
-function clearFlags(grid: Grid, r: Rect, flags: number): void {
+const clearFlags = (grid: Grid, r: Rect, flags: number) =>
   visitCells(grid, r, (i) => {
     grid.cells[i] = (grid.cells[i] ?? 0) & ~flags
   })
-}
-
-/** Set the top of the base solid in every cell a rect covers. */
-function fillTop(grid: Grid, r: Rect, top: number): void {
+const fillTop = (grid: Grid, r: Rect, top: number) =>
   visitCells(grid, r, (i) => {
     if (top > (grid.tops[i] ?? 0)) {
       grid.tops[i] = top
     }
   })
-}
-
-/** Mark every cell a rect covers as standable. */
-function fillStandable(grid: Grid, r: Rect): void {
-  visitCells(grid, r, (i) => {
-    grid.standable[i] = 1
-  })
-}
-
 function stairHeightAt(st: Stair, along: number): (x: number, z: number) => number {
-  const span = Math.max(1e-6, along)
-  return (x: number, z: number): number => {
-    let t: number
-    switch (st.dir) {
-      case 'n':
-        t = (st.z + st.d - z) / span
-        break
-      case 's':
-        t = (z - st.z) / span
-        break
-      case 'w':
-        t = (st.x + st.w - x) / span
-        break
-      default:
-        t = (x - st.x) / span
-        break
+  const span = Math.max(EPS, along)
+  const dirFn: Record<Side, (x: number, z: number) => number> = {
+    n: (_, z) => (st.z + st.d - z) / span,
+    s: (_, z) => (z - st.z) / span,
+    w: (x) => (st.x + st.w - x) / span,
+    e: (x) => (x - st.x) / span,
+  }
+  const frac = dirFn[st.dir]
+  return (x, z) => st.fromY + (st.toY - st.fromY) * Math.max(0, Math.min(1, frac(x, z)))
+}
+interface OpeningSpan {
+  from: number
+  to: number
+  bottom: number
+  top: number
+}
+function sideOpenings(b: Building, side: Side): OpeningSpan[] {
+  return [
+    ...b.doors
+      .filter((d) => d.side === side)
+      .map((d) => ({
+        from: d.at,
+        to: d.at + d.width,
+        bottom: d.y0 ?? 0,
+        top: d.y1 ?? (d.y0 ?? 0) + doorTop(d.width),
+      })),
+    ...(b.windows ?? [])
+      .filter((w) => w.side === side)
+      .map((w) => ({ from: w.at, to: w.at + w.width, bottom: w.sill, top: w.top })),
+  ]
+}
+function appendColumnWalls(
+  walls: WallBox[],
+  col: { b: Building; side: Side; from: number; to: number },
+  openings: readonly OpeningSpan[],
+): void {
+  const { b, side, from, to } = col
+  const push = (bottom: number, top: number) => {
+    if (top - bottom > EPS) {
+      walls.push({ ...sideWallRect(b, side, from, to), y0: bottom, y1: top })
     }
-    return st.fromY + (st.toY - st.fromY) * Math.max(0, Math.min(1, t))
+  }
+  const vertical = openings
+    .filter((o) => o.from < to - EPS && o.to > from + EPS)
+    .sort((a, c) => a.bottom - c.bottom)
+  let cursor = 0
+  for (const o of vertical) {
+    const low = Math.max(0, Math.min(b.height, o.bottom))
+    const high = Math.max(low, Math.min(b.height, o.top))
+    if (low > cursor) {
+      push(cursor, low)
+    }
+    cursor = Math.max(cursor, high)
+  }
+  push(cursor, b.height)
+}
+export function buildingSideBoxesImpl(b: Building, side: Side): WallBox[] {
+  const len = side === 'n' || side === 's' ? b.w : b.d
+  const openings = sideOpenings(b, side)
+  const cuts = [
+    ...new Set([
+      0,
+      len,
+      ...openings.flatMap((o) => [
+        Math.max(0, Math.min(len, o.from)),
+        Math.max(0, Math.min(len, o.to)),
+      ]),
+    ]),
+  ].sort((a, c) => a - c)
+  const walls: WallBox[] = []
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const from = cuts[i]
+    const to = cuts[i + 1]
+    if (from !== undefined && to !== undefined && to - from > EPS) {
+      appendColumnWalls(walls, { b, side, from, to }, openings)
+    }
+  }
+  return walls
+}
+function wallWithGaps(b: Building, side: Side): Rect[] {
+  const len = side === 'n' || side === 's' ? b.w : b.d
+  const gaps = b.doors
+    .filter((d) => d.side === side && (d.y0 ?? 0) <= 0.01)
+    .map((d) => [d.at, d.at + d.width] as const)
+    .toSorted((p, q) => p[0] - q[0])
+  const pieces: [number, number][] = []
+  let start = 0
+  for (const [g0, g1] of gaps) {
+    if (g0 > start) {
+      pieces.push([start, g0])
+    }
+    start = Math.max(start, g1)
+  }
+  if (start < len) {
+    pieces.push([start, len])
+  }
+  return pieces.map(([a, z]) => sideWallRect(b, side, a, z))
+}
+function buildingWalls(b: Building): Rect[] {
+  if (!b.hollow) {
+    return [b]
+  }
+  const ground = (b.walls ?? []).filter((w) => (w.y0 ?? 0) <= 0.01)
+  return [...(['n', 's', 'e', 'w'] as const).flatMap((side) => wallWithGaps(b, side)), ...ground]
+}
+export const buildingSideBoxes = buildingSideBoxesImpl
+function addDeckAndUpper(grid: Grid, layout: TownLayout, b: Building): void {
+  const porched = PORCHED.has(b.kind)
+  const depth = b.kind === 'depot' ? PLATFORM_DEPTH : 0
+  const deckDepth = porched ? PORCH_DEPTH : depth
+  if (deckDepth > 0) {
+    const strip = sideStrip(b, frontOf(b, layout), deckDepth)
+    grid.decks.push(surface(strip, { bottom: 0, top: 0.06, kind: 'solid' }))
+    if (porched) {
+      grid.overheads.push(
+        surface(strip, {
+          bottom: PORCH_ROOF - PORCH_ROOF_T / 2,
+          top: PORCH_ROOF + PORCH_ROOF_T / 2,
+          kind: 'overhead',
+        }),
+      )
+    }
+  }
+  for (const f of b.upperFloor ?? []) {
+    grid.overheads.push(surface(f, { bottom: f.y - UPPER_FLOOR_T, top: f.y, kind: 'overhead' }))
   }
 }
-
 function addBuilding(grid: Grid, layout: TownLayout, b: Building): void {
-  for (const r of buildingWallsImpl(b)) {
+  for (const r of buildingWalls(b)) {
     fill(grid, r, WALL)
     fillTop(grid, r, b.height)
   }
-  // Real windows: movement still blocks on the wall cells; 3D rays pass through the opening
-  // (see `windowHoles`), and sight ignores the pane. Glass below/above stays solid.
   if (b.hollow) {
     for (const w of b.windows ?? []) {
       clearFlags(grid, sideWallRect(b, w.side, w.at, w.at + w.width), BLOCK_SHOT | BLOCK_SIGHT)
     }
   }
-  // Upper-floor walls are solid only above the ground floor.
   for (const w of b.walls ?? []) {
     if ((w.y0 ?? 0) > 0.01) {
       grid.overheads.push(surface(w, { bottom: w.y0 ?? 0, top: w.y1 ?? b.height, kind: 'rail' }))
     }
   }
-  // Porch roofs are thin slabs: walk under them, stand on them.
-  if (PORCHED.has(b.kind)) {
-    const strip = sideStrip(b, frontOf(b, layout), PORCH_DEPTH)
-    grid.decks.push(surface(strip, { bottom: 0, top: 0.06, kind: 'solid' }))
-    grid.overheads.push(
-      surface(strip, {
-        bottom: PORCH_ROOF - PORCH_ROOF_T / 2,
-        top: PORCH_ROOF + PORCH_ROOF_T / 2,
-        kind: 'overhead',
-      }),
-    )
-  } else if (b.kind === 'depot') {
-    const strip = sideStrip(b, frontOf(b, layout), PLATFORM_DEPTH)
-    grid.decks.push(surface(strip, { bottom: 0, top: 0.06, kind: 'solid' }))
-  }
-  for (const f of b.upperFloor ?? []) {
-    grid.overheads.push(surface(f, { bottom: f.y - UPPER_FLOOR_T, top: f.y, kind: 'overhead' }))
-  }
+  addDeckAndUpper(grid, layout, b)
   for (const st of b.stairs ?? []) {
     const along = st.dir === 'n' || st.dir === 's' ? st.d : st.w
     grid.stairs.push(
@@ -151,129 +234,40 @@ function addBuilding(grid: Grid, layout: TownLayout, b: Building): void {
         top: st.toY,
         kind: 'stair',
         heightAt: stairHeightAt(st, along),
-        slope: Math.abs(st.toY - st.fromY) / Math.max(1e-6, along),
+        slope: Math.abs(st.toY - st.fromY) / Math.max(EPS, along),
       }),
     )
   }
   if (b.roof) {
     const pad = b.roof.overhang
-    const r = { x: b.x - pad, z: b.z - pad, w: b.w + pad * 2, d: b.d + pad * 2 }
     grid.roofs.push(
-      surface(r, {
-        bottom: b.height,
-        top: b.height + b.roof.rise,
-        kind: 'roof',
-        heightAt: (x, z) => roofHeightAt(b, x, z),
-        slope: roofSlopeAt(b),
-      }),
+      surface(
+        { x: b.x - pad, z: b.z - pad, w: b.w + pad * 2, d: b.d + pad * 2 },
+        {
+          bottom: b.height,
+          top: b.height + b.roof.rise,
+          kind: 'roof',
+          heightAt: (x, z) => roofHeightAt(b, x, z),
+          slope: roofSlopeAt(b),
+        },
+      ),
     )
   }
 }
-
 function addSingleCover(grid: Grid, c: Cover): void {
   const top = c.top ?? c.vaultHeight ?? (c.low ? 1 : 3)
   if ((c.y0 ?? 0) > 0.01) {
-    // Upper-floor furniture: a solid span above the ground floor, not a base solid.
     grid.overheads.push(surface(c, { bottom: c.y0 ?? 0, top, kind: 'solid' }))
     return
   }
-  if (c.vaultHeight === undefined) {
-    fill(grid, c, c.low ? BLOCK_MOVE | BLOCK_SHOT : WALL)
-  }
+  fill(grid, c, c.low || c.vaultHeight !== undefined ? BLOCK_MOVE | BLOCK_SHOT : WALL)
   const shape = shapedCover(c)
   if (shape) {
     grid.shaped.push(shape)
-    const c0 = Math.max(0, Math.floor(c.x / grid.cell))
-    const c1 = Math.min(grid.n - 1, Math.ceil((c.x + c.w) / grid.cell) - 1)
-    const r0 = Math.max(0, Math.floor(c.z / grid.cell))
-    const r1 = Math.min(grid.n - 1, Math.ceil((c.z + c.d) / grid.cell) - 1)
-    for (let row = r0; row <= r1; row++) {
-      for (let col = c0; col <= c1; col++) {
-        const i = row * grid.n + col
-        grid.shapeCells[i] = [...(grid.shapeCells[i] ?? []), shape]
-      }
-    }
   } else {
     fillTop(grid, c, top)
   }
-  if (c.standable) {
-    fillStandable(grid, c)
-  }
 }
-
-function addVaultableCover(grid: Grid, layout: TownLayout): void {
-  // Vaultable cover last, so a cell it shares with anything solid stays solid.
-  const solid = grid.cells.slice()
-  for (const c of layout.cover) {
-    if (c.vaultHeight !== undefined && (c.y0 ?? 0) <= 0.01) {
-      fill(grid, c, BLOCK_MOVE | BLOCK_SHOT | BLOCK_VAULT)
-    }
-  }
-  for (const [i, before] of solid.entries()) {
-    if (before & BLOCK_MOVE) {
-      grid.cells[i] = (grid.cells[i] ?? 0) & ~BLOCK_VAULT
-    }
-  }
-}
-
-function holeBounds(grid: Grid, h: WindowHole): [number, number, number, number] {
-  return [
-    Math.max(0, Math.floor((h.x + EPS) / grid.cell)),
-    Math.min(grid.n - 1, Math.ceil((h.x + h.w - EPS) / grid.cell) - 1),
-    Math.max(0, Math.floor((h.z + EPS) / grid.cell)),
-    Math.min(grid.n - 1, Math.ceil((h.z + h.d - EPS) / grid.cell) - 1),
-  ]
-}
-
-/**
- * Bucket every hollow window opening by grid cell, so a 3D ray finds the hole it is passing
- * through with one lookup. Openings only affect ray tests: the wall cells stay solid for movement.
- */
-function indexWindowHoles(grid: Grid, layout: TownLayout): void {
-  const holes: WindowHole[] = []
-  for (const b of layout.buildings) {
-    if (!b.hollow) {
-      continue
-    }
-    for (const w of b.windows ?? []) {
-      holes.push({
-        ...sideWallRect(b, w.side, w.at, w.at + w.width),
-        y0: w.sill,
-        y1: w.top,
-      })
-    }
-  }
-  grid.windowHoles = holes
-  const n = grid.n
-  const starts = new Int32Array(n * n + 1)
-  for (const h of holes) {
-    const [c0, c1, r0, r1] = holeBounds(grid, h)
-    for (let row = r0; row <= r1; row++) {
-      for (let col = c0; col <= c1; col++) {
-        const ci = row * n + col + 1
-        starts[ci] = (starts[ci] ?? 0) + 1
-      }
-    }
-  }
-  for (let i = 1; i < starts.length; i++) {
-    starts[i] = (starts[i] ?? 0) + (starts[i - 1] ?? 0)
-  }
-  const refs = new Int32Array(starts[n * n] ?? 0)
-  const cursor = starts.slice(0, n * n)
-  for (const [k, h] of holes.entries()) {
-    const [c0, c1, r0, r1] = holeBounds(grid, h)
-    for (let row = r0; row <= r1; row++) {
-      for (let col = c0; col <= c1; col++) {
-        const slot = row * n + col
-        refs[cursor[slot] ?? 0] = k
-        cursor[slot] = (cursor[slot] ?? 0) + 1
-      }
-    }
-  }
-  grid.holeStarts = starts
-  grid.holeRefs = refs
-}
-
 export function buildGridFromLayout(layout: TownLayout): Grid {
   const n = Math.round(layout.size / layout.cell)
   const bank = layout.buildings.find((b) => b.kind === 'bank')
@@ -284,17 +278,12 @@ export function buildGridFromLayout(layout: TownLayout): Grid {
     size: layout.size,
     cells: new Uint8Array(n * n),
     tops: new Float32Array(n * n),
-    shapeCells: new Array(n * n),
     shaped: [],
-    standable: new Uint8Array(n * n),
     overheads: [],
     stairs: [],
     roofs: [],
     decks: [],
     glass: [],
-    windowHoles: [],
-    holeStarts: new Int32Array(n * n + 1),
-    holeRefs: new Int32Array(0),
     bankArea: bank
       ? {
           x: bank.x + WALL_THICKNESS,
@@ -305,14 +294,12 @@ export function buildGridFromLayout(layout: TownLayout): Grid {
       : { x: 0, z: 0, w: 0, d: 0 },
   }
   const s = layout.size
-  // Map border, and the steep ground north of the creek bed.
-  const borders: Rect[] = [
+  for (const r of [
     { x: 0, z: 0, w: s, d: Math.max(layout.cell, layout.creek.z) },
     { x: 0, z: s - layout.cell, w: s, d: layout.cell },
     { x: 0, z: 0, w: layout.cell, d: s },
     { x: s - layout.cell, z: 0, w: layout.cell, d: s },
-  ]
-  for (const r of borders) {
+  ]) {
     fill(grid, r, WALL)
     fillTop(grid, r, 12)
   }
@@ -322,17 +309,89 @@ export function buildGridFromLayout(layout: TownLayout): Grid {
   for (const b of layout.buildings) {
     addBuilding(grid, layout, b)
   }
-  // The four porch catwalks sit a couple of centimetres above the porch roof.
   for (const w of layout.catwalks ?? []) {
     grid.overheads.push(surface(w, { bottom: w.height - 0.02, top: w.height, kind: 'overhead' }))
   }
   for (const c of layout.cover) {
     addSingleCover(grid, c)
   }
-  addVaultableCover(grid, layout)
   for (const { b, w, index } of townWindows(layout)) {
     grid.glass.push({ index, ...windowPane(b, w) })
   }
-  indexWindowHoles(grid, layout)
   return grid
+}
+export function cellAt(grid: Grid, x: number, z: number): number {
+  const col = Math.floor(x / grid.cell)
+  const row = Math.floor(z / grid.cell)
+  if (col < 0 || row < 0 || col >= grid.n || row >= grid.n) {
+    return WALL
+  }
+  return grid.cells[row * grid.n + col] ?? WALL
+}
+export const inRect = (r: Rect, x: number, z: number): boolean =>
+  x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d
+export function circleBlocked(grid: Grid, { x, z, r }: Circle, mask: number, except = 0): boolean {
+  const c = grid.cell
+  for (let row = Math.floor((z - r) / c); row <= Math.floor((z + r) / c); row++) {
+    for (let col = Math.floor((x - r) / c); col <= Math.floor((x + r) / c); col++) {
+      const cell = cellAt(grid, (col + 0.5) * c, (row + 0.5) * c)
+      if ((cell & mask) === 0 || (cell & except) !== 0) {
+        continue
+      }
+      const nx = Math.max(col * c, Math.min(x, (col + 1) * c))
+      const nz = Math.max(row * c, Math.min(z, (row + 1) * c))
+      if ((x - nx) ** 2 + (z - nz) ** 2 < r * r) {
+        return true
+      }
+    }
+  }
+  return false
+}
+export function rayGrid(grid: Grid, { ox, oz, dx, dz, maxDist }: Ray, mask: number): number {
+  const c = grid.cell
+  let col = Math.floor(ox / c)
+  let row = Math.floor(oz / c)
+  const stepX = dx > 0 ? 1 : -1
+  const stepZ = dz > 0 ? 1 : -1
+  const tDeltaX = dx === 0 ? Number.POSITIVE_INFINITY : Math.abs(c / dx)
+  const tDeltaZ = dz === 0 ? Number.POSITIVE_INFINITY : Math.abs(c / dz)
+  let tMaxX = dx === 0 ? Number.POSITIVE_INFINITY : ((stepX > 0 ? col + 1 : col) * c - ox) / dx
+  let tMaxZ = dz === 0 ? Number.POSITIVE_INFINITY : ((stepZ > 0 ? row + 1 : row) * c - oz) / dz
+  let t = 0
+  while (t <= maxDist) {
+    if ((cellAt(grid, (col + 0.5) * c, (row + 0.5) * c) & mask) !== 0) {
+      return t
+    }
+    if (tMaxX < tMaxZ) {
+      t = tMaxX
+      tMaxX += tDeltaX
+      col += stepX
+    } else {
+      t = tMaxZ
+      tMaxZ += tDeltaZ
+      row += stepZ
+    }
+  }
+  return maxDist
+}
+export function hasLineOfSight(
+  grid: Grid,
+  { x: ax, z: az }: Point,
+  { x: bx, z: bz }: Point,
+  mask = BLOCK_SIGHT,
+): boolean {
+  const d = Math.hypot(bx - ax, bz - az)
+  return (
+    d < EPS ||
+    rayGrid(grid, { ox: ax, oz: az, dx: (bx - ax) / d, dz: (bz - az) / d, maxDist: d }, mask) >= d
+  )
+}
+export function zoneAt(layout: TownLayout, x: number, z: number, y = 0): Zone | null {
+  return (
+    layout.zones.find(
+      (zone) =>
+        Math.abs(y - (zone.y ?? 0)) <= 1.2 &&
+        (x - zone.x) ** 2 + (z - zone.z) ** 2 <= zone.r * zone.r,
+    ) ?? null
+  )
 }

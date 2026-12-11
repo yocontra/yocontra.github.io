@@ -1,5 +1,4 @@
 import { gameAudio } from '../platform/audio.ts'
-import { haptics } from '../platform/haptics.ts'
 import { stepArcedProjectilePosition } from '../simulation/engine.ts'
 import {
   type AcidPoolItem,
@@ -9,17 +8,20 @@ import {
   type SimulationState,
 } from '../simulation/types.ts'
 import type { GhostInstance, GhostType } from '../types.ts'
-import { applyGhostDamage, type GhostDamageContext } from './combatDamage.ts'
 import {
+  applyGhostDamage,
+  damageGhostsInRadius,
   emitAcidPool,
   emitBurstParticles,
   emitShockRing,
-  pushCombatCallout,
-  registerComboStreakInSim,
+  type GhostDamageContext,
   triggerCombatLightFlash,
-} from './combatEffects.ts'
+  triggerElementalCombo,
+} from './combatDamage.ts'
 import { syncAcidPoolMeshTransform, syncProjectileMeshTransform } from './poolSync.ts'
 import type { WaveControlEnv } from './waveControl.ts'
+
+const ALCH_HEAVY_TYPES = new Set<GhostType>(['porcelain', 'heavy', 'iron', 'ship', 'dreadnought'])
 
 function getExtraGhostHitRadius(type: GhostType): number {
   if (type === 'dreadnought' || type === 'boss') {
@@ -31,24 +33,12 @@ function getExtraGhostHitRadius(type: GhostType): number {
   return type === 'heavy' || type === 'porcelain' ? 0.25 : 0
 }
 
-function applyHotSparksSpread(
-  sim: SimulationState,
-  g: GhostInstance,
-  p: ProjectileItem,
-  burnDps: number,
-): void {
-  for (const ng of sim.ghosts) {
-    if (ng.id === g.id || ng.type === 'ember') {
-      continue
-    }
-    if (Math.hypot(ng.x - g.x, ng.z - g.z) <= 1.85) {
-      ng.burnTimer = Math.max(ng.burnTimer, 2.4)
-      ng.burnDps = Math.max(ng.burnDps, burnDps * 0.75)
-      ng.burnSourceTowerId = p.towerId
-      ng.burnFromCoinFlame = p.branch === 'coin_flame'
-      ng.burnCoinFlameLevel = p.towerLevel
-    }
-  }
+function applyBurnToGhost(g: GhostInstance, p: ProjectileItem, burnDps: number, dur: number): void {
+  g.burnTimer = Math.max(g.burnTimer, dur)
+  g.burnDps = Math.max(g.burnDps, burnDps)
+  g.burnSourceTowerId = p.towerId
+  g.burnFromCoinFlame = p.branch === 'coin_flame'
+  g.burnCoinFlameLevel = p.towerLevel
 }
 
 function triggerTerminalDetonation(
@@ -56,70 +46,46 @@ function triggerTerminalDetonation(
   sim: SimulationState,
   dmgCtx: GhostDamageContext,
 ): boolean {
-  emitShockRing(sim, { x: p.x, z: p.z, maxRadius: p.splashRadius, color: p.color })
-  emitBurstParticles(sim, { x: p.x, y: 1.0, z: p.z, color: p.color, count: 14, speed: 4.2 })
+  emitShockRing(sim, [p.x, p.z, p.splashRadius, p.color])
+  emitBurstParticles(sim, [p.x, 1, p.z, p.color, 14, 4.2])
   if (p.type === 'sun') {
     gameAudio.playSunBlast(p.towerLevel)
   }
-  let structuralDirty = false
-  for (let sIdx = sim.ghosts.length - 1; sIdx >= 0; sIdx--) {
-    const sg = sim.ghosts[sIdx]
-    if (!sg || p.hitIds.has(sg.id)) {
-      continue
-    }
-    if (Math.hypot(sg.x - p.x, sg.z - p.z) <= p.splashRadius) {
-      const sKilled = applyGhostDamage(sg, p.damage * 0.65, dmgCtx, {
-        fromFire: p.type === 'fire',
-        fromSun: p.type === 'sun',
-        fromCoinFlame: p.branch === 'coin_flame',
-        pierceArmor: p.type === 'sun' || p.alchArmorPierce,
-        alchCoated: p.alchCoated,
-        sourceColor: p.color,
-        sourceTowerId: p.towerId,
-      })
-      if (sKilled) {
-        sim.ghosts.splice(sIdx, 1)
-        structuralDirty = true
-      }
-    }
-  }
-  return structuralDirty
+  const pierceArmor = p.type === 'sun' || p.alchArmorPierce
+  return damageGhostsInRadius(sim, { x: p.x, z: p.z, radius: p.splashRadius }, dmgCtx, (sg) =>
+    p.hitIds.has(sg.id)
+      ? null
+      : {
+          damage: p.damage * 0.65,
+          opts: {
+            fromFire: p.type === 'fire',
+            fromSun: p.type === 'sun',
+            fromCoinFlame: p.branch === 'coin_flame',
+            pierceArmor,
+            alchCoated: p.alchCoated,
+            sourceColor: p.color,
+            sourceTowerId: p.towerId,
+          },
+        },
+  ).structuralDirty
 }
 
-function applyIceBreakIfTriggered(
-  p: ProjectileItem,
-  g: GhostInstance,
-  env: WaveControlEnv,
-): boolean {
-  const isChilled = g.chillTimer > 0 || g.freezeTimer > 0
-  if (p.type !== 'sun' || !isChilled) {
-    return false
+function applyFireHit(sim: SimulationState, g: GhostInstance, p: ProjectileItem): void {
+  if (p.type !== 'fire' || g.type === 'ember') {
+    return
   }
-  const sim = env.runtime.simRef.current
-  const cb = env.runtime.callbacksRef.current
-  registerComboStreakInSim(sim, env.setGameState)
-  gameAudio.playIceBreakCombo(sim.comboStreak)
-  haptics.combo(sim.comboStreak)
-  triggerCombatLightFlash(env.runtime, {
-    x: g.x,
-    y: 1.8,
-    z: g.z,
-    color: '#67e8f9',
-    intensity: 42,
-    shake: 0.36,
-  })
-  cb.onScreenFlash?.('combo')
-  cb.onGoalProgress('trigger_combos', 1)
-  cb.onDiscoverCombo('Ice Break')
-  const streakSuffix = sim.comboStreak >= 2 ? ` x${sim.comboStreak}` : ''
-  pushCombatCallout(sim, env.setters.setComboCallouts, {
-    text: `ICE BREAK!${streakSuffix}`,
-    color: '#67e8f9',
-    x: g.x,
-    y: 2.35,
-    z: g.z,
-  })
-  return true
+  const hotSparks = sim.perks.includes('hot_sparks')
+  const burnDps = (8 + p.towerLevel * 6) * (hotSparks ? 2 : 1)
+  applyBurnToGhost(g, p, burnDps, 3.2)
+  g.burnTimer = 3.2
+  if (!hotSparks) {
+    return
+  }
+  for (const ng of sim.ghosts) {
+    if (ng.id !== g.id && ng.type !== 'ember' && Math.hypot(ng.x - g.x, ng.z - g.z) <= 1.85) {
+      applyBurnToGhost(ng, p, burnDps * 0.75, 2.4)
+    }
+  }
 }
 
 function applyLinearProjectileImpact(params: {
@@ -131,53 +97,49 @@ function applyLinearProjectileImpact(params: {
 }): boolean {
   const { p, g, gIdx, env, dmgCtx } = params
   const sim = env.runtime.simRef.current
-  const strongerIce = sim.perks.includes('stronger_ice')
-  const hotSparks = sim.perks.includes('hot_sparks')
-
-  const isIceBreak = applyIceBreakIfTriggered(p, g, env)
+  const isIceBreak = p.type === 'sun' && (g.chillTimer > 0 || g.freezeTimer > 0)
+  if (isIceBreak) {
+    triggerElementalCombo(env, {
+      label: 'ICE BREAK!',
+      discover: 'Ice Break',
+      color: '#67e8f9',
+      x: g.x,
+      z: g.z,
+      intensity: 42,
+      shake: 0.36,
+      playAudio: (streak) => gameAudio.playIceBreakCombo(streak),
+    })
+  }
   if (p.type === 'sun' && g.type === 'sneaky') {
     g.isHidden = false
   }
-  if (p.type === 'fire' && g.type !== 'ember') {
-    const burnDps = (8 + p.towerLevel * 6) * (hotSparks ? 2 : 1)
-    g.burnTimer = 3.2
-    g.burnDps = Math.max(g.burnDps, burnDps)
-    g.burnSourceTowerId = p.towerId
-    g.burnFromCoinFlame = p.branch === 'coin_flame'
-    g.burnCoinFlameLevel = p.towerLevel
-    if (hotSparks) {
-      applyHotSparksSpread(sim, g, p, burnDps)
-    }
-  }
-
-  let mult = 1.0
+  applyFireHit(sim, g, p)
+  let mult = 1
   if (isIceBreak) {
-    mult = strongerIce ? 1.75 : 1.5
+    mult = sim.perks.includes('stronger_ice') ? 1.75 : 1.5
   }
-  emitBurstParticles(sim, { x: g.x, y: g.y + 1.0, z: g.z, color: p.color, count: 6, speed: 2.8 })
+  emitBurstParticles(sim, [g.x, g.y + 1, g.z, p.color, 6, 2.8])
   gameAudio.playHitImpact(p.type, false)
-
   let structuralDirty = false
-  const killed = applyGhostDamage(g, p.damage * mult, dmgCtx, {
-    fromFire: p.type === 'fire',
-    fromSun: p.type === 'sun',
-    fromIceBreak: isIceBreak,
-    fromCoinFlame: p.branch === 'coin_flame',
-    pierceArmor: p.type === 'sun' || p.alchArmorPierce,
-    alchCoated: p.alchCoated,
-    coinFlameLevel: p.towerLevel,
-    sourceColor: p.color,
-    sourceTowerId: p.towerId,
-  })
-  if (killed) {
+  if (
+    applyGhostDamage(g, p.damage * mult, dmgCtx, {
+      fromFire: p.type === 'fire',
+      fromSun: p.type === 'sun',
+      fromIceBreak: isIceBreak,
+      fromCoinFlame: p.branch === 'coin_flame',
+      pierceArmor: p.type === 'sun' || p.alchArmorPierce,
+      alchCoated: p.alchCoated,
+      coinFlameLevel: p.towerLevel,
+      sourceColor: p.color,
+      sourceTowerId: p.towerId,
+    })
+  ) {
     sim.ghosts.splice(gIdx, 1)
     structuralDirty = true
   }
-
   if (p.pierceLeft <= 0 && p.splashRadius > 0 && triggerTerminalDetonation(p, sim, dmgCtx)) {
     structuralDirty = true
   }
-
   return structuralDirty
 }
 
@@ -188,64 +150,35 @@ function handleArcedFlaskImpact(
   dmgCtx: GhostDamageContext,
 ): boolean {
   const radius = p.splashRadius || 2.15
-  emitShockRing(sim, { x: p.tx, z: p.tz, maxRadius: radius, color: p.color })
+  emitShockRing(sim, [p.tx, p.tz, radius, p.color])
   gameAudio.playAlchSplash(p.towerLevel)
-  triggerCombatLightFlash(env.runtime, {
-    x: p.tx,
-    y: 1.4,
-    z: p.tz,
-    color: p.color,
-    intensity: 22,
-    shake: 0.1,
-  })
-  emitBurstParticles(sim, { x: p.tx, y: 0.7, z: p.tz, color: p.color, count: 16, speed: 3.8 })
-
-  const poolDur = p.branch === 'acid_melt' ? 5.6 : 4.2
-  const poolDps = (12 + p.towerLevel * 10) * (p.branch === 'acid_melt' ? 1.55 : 1.0)
-  emitAcidPool(sim, {
-    x: p.tx,
-    z: p.tz,
-    radius: radius * 0.92,
-    dps: poolDps,
-    duration: poolDur,
-    towerId: p.towerId,
-    branch: p.branch,
-    towerLevel: p.towerLevel,
-    color: p.color,
-  })
-
-  let structuralDirty = false
-  for (let gIdx = sim.ghosts.length - 1; gIdx >= 0; gIdx--) {
-    const g = sim.ghosts[gIdx]
-    if (!g || Math.hypot(g.x - p.tx, g.z - p.tz) > radius) {
-      continue
-    }
+  triggerCombatLightFlash(env.runtime, [p.tx, 1.4, p.tz, p.color, 22, 0.1])
+  emitBurstParticles(sim, [p.tx, 0.7, p.tz, p.color, 16, 3.8])
+  emitAcidPool(sim, [
+    p.tx,
+    p.tz,
+    radius * 0.92,
+    (12 + p.towerLevel * 10) * (p.branch === 'acid_melt' ? 1.55 : 1),
+    p.branch === 'acid_melt' ? 5.6 : 4.2,
+    p.towerId,
+    p.branch,
+    p.towerLevel,
+    p.color,
+  ])
+  return damageGhostsInRadius(sim, { x: p.tx, z: p.tz, radius }, dmgCtx, (g) => {
     g.acidTimer = Math.max(g.acidTimer, 4.8 + p.towerLevel * 0.5)
     g.acidDps = Math.max(g.acidDps, 9 + p.towerLevel * 8)
     g.acidSourceTowerId = p.towerId
-    let mult = 1.0
-    const isHeavyArmored =
-      g.type === 'porcelain' ||
-      g.type === 'heavy' ||
-      g.type === 'iron' ||
-      g.type === 'ship' ||
-      g.type === 'dreadnought' ||
-      g.armorIntact
-    if (p.branch === 'acid_melt' && p.towerLevel >= 4 && isHeavyArmored) {
-      mult *= p.towerLevel === 5 ? 2.5 : 1.9
+    const isHeavy = g.armorIntact || ALCH_HEAVY_TYPES.has(g.type)
+    let mult = 1
+    if (p.branch === 'acid_melt' && p.towerLevel >= 4 && isHeavy) {
+      mult = p.towerLevel === 5 ? 2.5 : 1.9
     }
-    const killed = applyGhostDamage(g, p.damage * mult, dmgCtx, {
-      fromAlch: true,
-      pierceArmor: true,
-      sourceColor: p.color,
-      sourceTowerId: p.towerId,
-    })
-    if (killed) {
-      sim.ghosts.splice(gIdx, 1)
-      structuralDirty = true
+    return {
+      damage: p.damage * mult,
+      opts: { fromAlch: true, pierceArmor: true, sourceColor: p.color, sourceTowerId: p.towerId },
     }
-  }
-  return structuralDirty
+  }).structuralDirty
 }
 
 function stepSingleLinearProjectile(
@@ -253,24 +186,21 @@ function stepSingleLinearProjectile(
   env: WaveControlEnv,
   dmgCtx: GhostDamageContext,
   dt: number,
-): { expired: boolean; structuralDirty: boolean } {
+) {
   const sim = env.runtime.simRef.current
-  const stepX = p.vx * dt
-  const stepY = p.vy * dt
-  const stepZ = p.vz * dt
-  p.x += stepX
-  p.y = Math.max(0.75, p.y + stepY)
-  p.z += stepZ
-  p.traveled += Math.hypot(stepX, stepZ)
-
+  p.x += p.vx * dt
+  p.y = Math.max(0.75, p.y + p.vy * dt)
+  p.z += p.vz * dt
+  p.traveled += Math.hypot(p.vx * dt, p.vz * dt)
   let structuralDirty = false
   const hitRadius = p.type === 'fire' ? 0.92 : 0.84
   for (let gIdx = sim.ghosts.length - 1; gIdx >= 0 && p.pierceLeft > 0; gIdx--) {
     const g = sim.ghosts[gIdx]
-    if (!g || p.hitIds.has(g.id)) {
-      continue
-    }
-    if (Math.hypot(g.x - p.x, g.z - p.z) <= hitRadius + getExtraGhostHitRadius(g.type)) {
+    if (
+      g &&
+      !p.hitIds.has(g.id) &&
+      Math.hypot(g.x - p.x, g.z - p.z) <= hitRadius + getExtraGhostHitRadius(g.type)
+    ) {
       p.hitIds.add(g.id)
       p.pierceLeft -= 1
       if (applyLinearProjectileImpact({ p, g, gIdx, env, dmgCtx })) {
@@ -278,33 +208,7 @@ function stepSingleLinearProjectile(
       }
     }
   }
-
-  return {
-    expired: p.pierceLeft <= 0 || p.traveled >= p.maxDist,
-    structuralDirty,
-  }
-}
-
-function stepSingleArcedProjectile(
-  p: ProjectileItem,
-  env: WaveControlEnv,
-  dmgCtx: GhostDamageContext,
-  dt: number,
-): { expired: boolean; structuralDirty: boolean } {
-  const sim = env.runtime.simRef.current
-  const target = sim.ghosts.find((g) => g.id === p.targetId)
-  if (target) {
-    p.tx = target.x
-    p.ty = target.y + 0.5
-    p.tz = target.z
-  }
-  p.t += dt / p.duration
-  if (p.t >= 1.0) {
-    const structuralDirty = handleArcedFlaskImpact(p, sim, env, dmgCtx)
-    return { expired: true, structuralDirty }
-  }
-  stepArcedProjectilePosition(p)
-  return { expired: false, structuralDirty: false }
+  return { expired: p.pierceLeft <= 0 || p.traveled >= p.maxDist, structuralDirty }
 }
 
 export function stepProjectiles(
@@ -313,13 +217,10 @@ export function stepProjectiles(
   dt: number,
   rawDt: number,
 ): boolean {
-  const sim = env.runtime.simRef.current
-  const poolRefs = env.runtime.poolRefs
+  const [sim, poolRefs] = [env.runtime.simRef.current, env.runtime.poolRefs]
   let structuralDirty = false
-
   for (let i = 0; i < MAX_PROJECTILES; i++) {
-    const p = sim.projectiles[i]
-    const grp = poolRefs.projGroupRefs.current[i]
+    const [p, grp] = [sim.projectiles[i], poolRefs.projGroupRefs.current[i]]
     if (!p) {
       continue
     }
@@ -329,16 +230,23 @@ export function stepProjectiles(
       }
       continue
     }
-
     const prev = { x: p.x, y: p.y, z: p.z }
-    const res =
-      p.mode === 'linear'
-        ? stepSingleLinearProjectile(p, env, dmgCtx, dt)
-        : stepSingleArcedProjectile(p, env, dmgCtx, dt)
-
-    if (res.structuralDirty) {
-      structuralDirty = true
+    let res = { expired: false, structuralDirty: false }
+    if (p.mode === 'linear') {
+      res = stepSingleLinearProjectile(p, env, dmgCtx, dt)
+    } else {
+      const target = sim.ghosts.find((g) => g.id === p.targetId)
+      if (target) {
+        ;[p.tx, p.ty, p.tz] = [target.x, target.y + 0.5, target.z]
+      }
+      p.t += dt / p.duration
+      if (p.t >= 1) {
+        res = { expired: true, structuralDirty: handleArcedFlaskImpact(p, sim, env, dmgCtx) }
+      } else {
+        stepArcedProjectilePosition(p)
+      }
     }
+    structuralDirty ||= res.structuralDirty
     if (res.expired) {
       p.active = false
       if (grp) {
@@ -346,15 +254,13 @@ export function stepProjectiles(
       }
       continue
     }
-
     p.trailTimer += rawDt
     if (p.trailTimer >= 0.04) {
       p.trailTimer = 0
-      emitBurstParticles(sim, { x: p.x, y: p.y, z: p.z, color: p.color, count: 1, speed: 0.85 })
+      emitBurstParticles(sim, [p.x, p.y, p.z, p.color, 1, 0.85])
     }
     syncProjectileMeshTransform(p, i, prev, poolRefs)
   }
-
   return structuralDirty
 }
 
@@ -364,36 +270,24 @@ function tickSingleAcidPool(
   dmgCtx: GhostDamageContext,
 ): boolean {
   if (Math.random() < 0.45) {
-    emitBurstParticles(sim, {
-      x: pl.x + (Math.random() - 0.5) * pl.radius,
-      y: 0.2,
-      z: pl.z + (Math.random() - 0.5) * pl.radius,
-      color: pl.color,
-      count: 1,
-      speed: 1.1,
-    })
+    emitBurstParticles(sim, [
+      pl.x + (Math.random() - 0.5) * pl.radius,
+      0.2,
+      pl.z + (Math.random() - 0.5) * pl.radius,
+      pl.color,
+      1,
+      1.1,
+    ])
   }
-  let structuralDirty = false
-  for (let gIdx = sim.ghosts.length - 1; gIdx >= 0; gIdx--) {
-    const g = sim.ghosts[gIdx]
-    if (!g || Math.hypot(g.x - pl.x, g.z - pl.z) > pl.radius) {
-      continue
-    }
-    g.acidTimer = Math.max(g.acidTimer, 3.0)
+  return damageGhostsInRadius(sim, { x: pl.x, z: pl.z, radius: pl.radius }, dmgCtx, (g) => {
+    g.acidTimer = Math.max(g.acidTimer, 3)
     g.acidDps = Math.max(g.acidDps, 8 + pl.towerLevel * 6)
     g.acidSourceTowerId = pl.towerId
-    const killed = applyGhostDamage(g, pl.dps * 0.25, dmgCtx, {
-      fromAlch: true,
-      pierceArmor: true,
-      sourceColor: pl.color,
-      sourceTowerId: pl.towerId,
-    })
-    if (killed) {
-      sim.ghosts.splice(gIdx, 1)
-      structuralDirty = true
+    return {
+      damage: pl.dps * 0.25,
+      opts: { fromAlch: true, pierceArmor: true, sourceColor: pl.color, sourceTowerId: pl.towerId },
     }
-  }
-  return structuralDirty
+  }).structuralDirty
 }
 
 export function stepAcidPools(
@@ -402,13 +296,13 @@ export function stepAcidPools(
   dt: number,
   elapsed: number,
 ): boolean {
-  const sim = env.runtime.simRef.current
-  const poolMeshRefs = env.runtime.poolRefs.poolMeshRefs.current
+  const [sim, poolMeshRefs] = [
+    env.runtime.simRef.current,
+    env.runtime.poolRefs.poolMeshRefs.current,
+  ]
   let structuralDirty = false
-
   for (let i = 0; i < MAX_POOLS; i++) {
-    const pl = sim.pools[i]
-    const m = poolMeshRefs[i]
+    const [pl, m] = [sim.pools[i], poolMeshRefs[i]]
     if (!pl) {
       continue
     }
@@ -421,7 +315,7 @@ export function stepAcidPools(
     pl.life -= dt
     if (pl.life <= 0) {
       pl.active = false
-      if (m) {
+      if (m?.visible) {
         m.visible = false
       }
       continue
@@ -429,12 +323,9 @@ export function stepAcidPools(
     pl.tickTimer -= dt
     if (pl.tickTimer <= 0) {
       pl.tickTimer = 0.25
-      if (tickSingleAcidPool(pl, sim, dmgCtx)) {
-        structuralDirty = true
-      }
+      structuralDirty ||= tickSingleAcidPool(pl, sim, dmgCtx)
     }
     syncAcidPoolMeshTransform(pl, i, m, elapsed)
   }
-
   return structuralDirty
 }

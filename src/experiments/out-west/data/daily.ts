@@ -6,19 +6,15 @@
  * The spec is public (who, how fast, which modifiers). The wait and the fake-outs' timing are
  * drawn by the server per attempt and never sent early, exactly like a ranked duel.
  */
-
 export const DAILY_VERSION = 1
-
 export const DAILY_MODIFIERS = ['fog', 'double-fakes', 'no-bell'] as const
 export type DailyModifier = (typeof DAILY_MODIFIERS)[number]
-
 /** Attempts per account (or device) per UTC day. Your best win is your board time. */
 export const DAILY_ATTEMPTS = 3
 /** A win on the day pays once: 75 XP and $50 (signed in, through the ledger). */
 export const DAILY_PAY = { xp: 75, cash: 50 } as const
 /** The board shows this many. */
 export const DAILY_BOARD_SIZE = 20
-
 export interface DailySpec {
   /** UTC day, `YYYY-MM-DD`. */
   day: string
@@ -40,17 +36,12 @@ export interface DailySpec {
   /** One line: what's different today. */
   blurb: string
 }
-
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/u
-
 export const dayKey = (now: number = Date.now()): string => new Date(now).toISOString().slice(0, 10)
-
 export const isDayKey = (s: unknown): s is string =>
   typeof s === 'string' && DAY_RE.test(s) && dayKey(Date.parse(`${s}T00:00:00Z`)) === s
-
 /** Epoch ms when `day` ends (the next UTC midnight). */
 export const dayEnds = (day: string): number => Date.parse(`${day}T00:00:00Z`) + 86_400_000
-
 /** FNV-1a, then mulberry32: the same sequence on every device and on the server. */
 function seeded(key: string): () => number {
   let h = 0x81_1c_9d_c5
@@ -67,16 +58,13 @@ function seeded(key: string): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296
   }
 }
-
 /**
  * Who the Daily Outlaw can be (gauntlet slots): never the tutorial pair, never Two-Gun Delmer (his
  * always-missing first shot is his own rule), never the two special fights.
  */
 export const DAILY_POOL: readonly number[] = [2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
-
 /** Fake-outs every street has; no twitch (on a no-bell day the call *is* his hand). */
 const CUES = ['crow', 'creak', 'dog', 'tumbleweed'] as const
-
 const COPY: Readonly<Record<DailyModifier, { title: string; blurb: string }>> = {
   fog: {
     title: 'Fog on Main Street',
@@ -88,10 +76,8 @@ const COPY: Readonly<Record<DailyModifier, { title: string; blurb: string }>> = 
   },
   'no-bell': { title: 'Watch His Hand', blurb: 'No bell. Draw when his hand moves.' },
 }
-
 /** What a modifier changes, in one plain line (the Daily sheet shows one per modifier). */
 export const modifierRule = (m: DailyModifier): string => COPY[m].blurb
-
 /** Today's duel. Deterministic in `day`. */
 export function dailySpec(day: string): DailySpec {
   const rng = seeded(`out-west/daily/${DAILY_VERSION}/${day}`)

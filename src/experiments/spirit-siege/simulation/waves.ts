@@ -15,17 +15,42 @@ import { getRoundCashMultiplier } from './economy.ts'
 import { getPathElevationAt } from './paths.ts'
 import type { SpawnQueueEntry } from './types.ts'
 
-function getTierHpBonus(tier: MapTier): number {
-  if (tier === 'beginner') {
-    return 0
+const TIER_HP_BONUS: Record<MapTier, number> = {
+  beginner: 0,
+  intermediate: 0.08,
+  advanced: 0.16,
+  expert: 0.24,
+}
+const HP_STAGES: readonly [number, number][] = [
+  [12, 1.165],
+  [20, 1.145],
+  [45, 1.05],
+  [65, 1.058],
+  [85, 1.088],
+  [100, 1.105],
+]
+const SPD_STAGES: readonly [number, number][] = [
+  [12, 0.028],
+  [20, 0.026],
+  [45, 0.016],
+  [65, 0.016],
+]
+
+function evalRamp(
+  wave: number,
+  initAcc: number,
+  stages: readonly [number, number][],
+  isMul: boolean,
+): { acc: number; val?: number } {
+  let [acc, prev] = [initAcc, 5]
+  for (const [end, k] of stages) {
+    if (wave <= end) {
+      return { acc, val: isMul ? acc * k ** (wave - prev) : acc + (wave - prev) * k }
+    }
+    acc = isMul ? acc * k ** (end - prev) : acc + (end - prev) * k
+    prev = end
   }
-  if (tier === 'intermediate') {
-    return 0.08
-  }
-  if (tier === 'advanced') {
-    return 0.16
-  }
-  return 0.24
+  return { acc }
 }
 
 /** 6-Stage Escalating TD Difficulty Curve (Sharp Post-Round-5 Ramp). */
@@ -35,54 +60,17 @@ function getWaveScaling(
   difficulty: DifficultyId,
 ): { waveHpScale: number; lateSpeedRamp: number } {
   const diffSpec = DIFFICULTY_SPECS[difficulty]
-  const tierHpBonus = getTierHpBonus(tier)
-
-  const rd5Base = 1.56 + tierHpBonus
-  const rd12Base = rd5Base * 1.165 ** 7
-  const rd20Base = rd12Base * 1.145 ** 8
-  const rd45Base = rd20Base * 1.05 ** 25
-  const rd65Base = rd45Base * 1.058 ** 20
-  const rd85Base = rd65Base * 1.088 ** 20
-  const rd100Base = rd85Base * 1.105 ** 15
-
-  let rawWaveHp: number
-  if (wave <= 5) {
-    rawWaveHp = 1 + Math.max(0, wave - 1) * 0.14 + tierHpBonus
-  } else if (wave <= 12) {
-    rawWaveHp = rd5Base * 1.165 ** (wave - 5)
-  } else if (wave <= 20) {
-    rawWaveHp = rd12Base * 1.145 ** (wave - 12)
-  } else if (wave <= 45) {
-    rawWaveHp = rd20Base * 1.05 ** (wave - 20)
-  } else if (wave <= 65) {
-    rawWaveHp = rd45Base * 1.058 ** (wave - 45)
-  } else if (wave <= 85) {
-    rawWaveHp = rd65Base * 1.088 ** (wave - 65)
-  } else if (wave <= 100) {
-    rawWaveHp = rd85Base * 1.105 ** (wave - 85)
-  } else {
-    rawWaveHp = rd100Base * 1.15 ** (wave - 100)
+  let rawWaveHp = 1 + Math.max(0, wave - 1) * 0.14 + TIER_HP_BONUS[tier]
+  if (wave > 5) {
+    const r = evalRamp(wave, 1.56 + TIER_HP_BONUS[tier], HP_STAGES, true)
+    rawWaveHp = r.val ?? r.acc * 1.15 ** (wave - 100)
   }
-
-  let lateSpeedRamp: number
-  if (wave <= 5) {
-    lateSpeedRamp = 1 + Math.max(0, wave - 1) * 0.02
-  } else if (wave <= 12) {
-    lateSpeedRamp = 1.08 + (wave - 5) * 0.028
-  } else if (wave <= 20) {
-    lateSpeedRamp = 1.276 + (wave - 12) * 0.026
-  } else if (wave <= 45) {
-    lateSpeedRamp = 1.484 + (wave - 20) * 0.016
-  } else if (wave <= 65) {
-    lateSpeedRamp = 1.884 + (wave - 45) * 0.016
-  } else {
-    lateSpeedRamp = Math.min(2.8, 2.204 + (wave - 65) * 0.028)
+  let lateSpeedRamp = 1 + Math.max(0, wave - 1) * 0.02
+  if (wave > 5) {
+    const r = evalRamp(wave, 1.08, SPD_STAGES, false)
+    lateSpeedRamp = r.val ?? Math.min(2.8, r.acc + (wave - 65) * 0.028)
   }
-
-  return {
-    waveHpScale: rawWaveHp * diffSpec.ghostHpScale,
-    lateSpeedRamp,
-  }
+  return { waveHpScale: rawWaveHp * diffSpec.ghostHpScale, lateSpeedRamp }
 }
 
 export interface CreateGhostParams {
@@ -100,73 +88,63 @@ export interface CreateGhostParams {
   isChildSpawn?: boolean
 }
 
-export function createGhostInstance(params: CreateGhostParams): GhostInstance {
-  const { id, type, pathIndex, mapDef, wave, difficulty, dailyTwist, assistOn, overridePos } =
-    params
-  const spec = GHOST_SPECS[type]
-  const diffSpec = DIFFICULTY_SPECS[difficulty]
+const GHOST_ZEROS = Object.fromEntries(
+  'y yaw chillTimer freezeTimer weakTimer burnTimer burnDps acidTimer acidDps regenDelayTimer hitFlash bossRallyTimer'
+    .split(' ')
+    .map((k) => [k, 0]),
+)
+
+export function createGhostInstance(p: CreateGhostParams): GhostInstance {
+  const { id, type, pathIndex, mapDef, wave, difficulty, dailyTwist, assistOn, overridePos } = p
+  const [spec, diffSpec] = [GHOST_SPECS[type], DIFFICULTY_SPECS[difficulty]]
   const resolvedPathIdx = pathIndex % mapDef.paths.length
-  const path = mapDef.paths[resolvedPathIdx] ?? mapDef.paths[0]
-  const startPt = path?.[0]
-  const startX = overridePos ? overridePos.x : (startPt?.[0] ?? 0)
-  const startZ = overridePos ? overridePos.z : (startPt?.[1] ?? 0)
+  const startPt = (mapDef.paths[resolvedPathIdx] ?? mapDef.paths[0])?.[0]
   const { waveHpScale, lateSpeedRamp } = getWaveScaling(wave, mapDef.tier, difficulty)
-  const cashScale = getRoundCashMultiplier(wave)
-  const twistSpeed = dailyTwist === 'fast_ghosts' ? 1.2 : 1.0
-  const twistReward = dailyTwist === 'fast_ghosts' ? 1.2 : 1.0
-  const assistSpeed = assistOn ? 0.85 : 1.0
-  const isChildSpawn = Boolean(params.isChildSpawn)
-  const isArmored = Boolean(params.armored) || type === 'wraith_knight'
+  const twistFactor = dailyTwist === 'fast_ghosts' ? 1.2 : 1
+  const isChildSpawn = Boolean(p.isChildSpawn)
+  const isArmored = Boolean(p.armored) || type === 'wraith_knight'
   const isCloaked =
-    (Boolean(params.cloaked) || type === 'wraith_knight') &&
+    (Boolean(p.cloaked) || type === 'wraith_knight') &&
     type !== 'ship' &&
     type !== 'dreadnought' &&
     type !== 'boss'
-  const armorHpMult = isArmored ? 1.42 : 1.0
-  const maxHp = Math.round(spec.hp * waveHpScale * armorHpMult)
-
+  const maxHp = Math.round(spec.hp * waveHpScale * (isArmored ? 1.42 : 1))
   return {
+    ...GHOST_ZEROS,
     id,
     type,
     pathIndex: resolvedPathIdx,
     waypointIndex: overridePos ? overridePos.waypointIndex : 1,
     progress: overridePos?.progress ?? 0,
-    x: startX,
-    y: 0,
-    z: startZ,
-    yaw: 0,
+    x: overridePos ? overridePos.x : (startPt?.[0] ?? 0),
+    z: overridePos ? overridePos.z : (startPt?.[1] ?? 0),
     hp: maxHp,
     maxHp,
     speed:
       spec.speed *
       getConfig('ghostSpeedScale') *
       diffSpec.ghostSpeedScale *
-      twistSpeed *
-      assistSpeed *
+      twistFactor *
+      (assistOn ? 0.85 : 1) *
       lateSpeedRamp,
     reward: isChildSpawn
       ? 1
-      : Math.max(1, Math.round(spec.reward * (isArmored ? 1.15 : 1) * twistReward * cashScale)),
+      : Math.max(
+          1,
+          Math.round(
+            spec.reward * (isArmored ? 1.15 : 1) * twistFactor * getRoundCashMultiplier(wave),
+          ),
+        ),
     scoreValue: Math.round(spec.score * (isArmored ? 1.35 : 1) * diffSpec.scoreMult),
     damageToHouse: spec.damage + (isArmored ? 1 : 0),
-    chillTimer: 0,
-    freezeTimer: 0,
-    weakTimer: 0,
-    burnTimer: 0,
-    burnDps: 0,
-    acidTimer: 0,
-    acidDps: 0,
     isChildSpawn,
     sneakPhase: Math.random() * Math.PI * 2,
     isHidden: isCloaked,
     isArmored,
     armorIntact: isArmored,
     isCloaked,
-    regenDelayTimer: 0,
-    hitFlash: 0,
-    bossRallyTimer: 0,
     scale: spec.scale,
-  }
+  } as unknown as GhostInstance
 }
 
 export function buildWaveSpawnQueue(waveDef: WaveDef, pathCount: number): SpawnQueueEntry[] {
@@ -192,136 +170,67 @@ function getWaveSubtitle(roundNum: number, queue: readonly SpawnQueueEntry[]): s
   if (roundNum === 6) {
     return 'GHOSTS GROW STRONGER & FASTER FROM HERE — UPGRADE YOUR DEFENSES!'
   }
-  const hasDread = queue.some((q) => q.type === 'dreadnought')
-  const hasBoss = queue.some((q) => q.type === 'boss')
-  const hasShip = queue.some((q) => q.type === 'ship')
-  if (hasDread && hasBoss) {
-    return 'DREADNOUGHT & SOVEREIGN ARMADA!'
-  }
-  if (hasDread) {
-    return 'CRIMSON DREADNOUGHT INCOMING!'
-  }
-  if (queue.some((q) => q.type === 'wraith_knight')) {
-    return 'PHANTOM STEED CAVALRY — NEED STEALTH SIGHT!'
-  }
-  if (hasShip && hasBoss) {
-    return 'GHOST SHIP & BOSS FLEET!'
-  }
-  if (hasShip) {
-    return 'GHOST SHIP INCOMING!'
-  }
-  if (hasBoss) {
-    return 'GHOST KING APPROACHING!'
-  }
-  if (queue.some((q) => q.type === 'porcelain')) {
-    return 'PORCELAIN GOLEMS — MELT THEIR SHELLS!'
-  }
-  if (queue.some((q) => q.type === 'ember') && queue.some((q) => q.type === 'frost')) {
-    return 'EMBER & FROST IMMUNITY WAVE!'
-  }
-  if (queue.some((q) => q.cloaked) && queue.some((q) => q.armored)) {
-    return 'CLOAKED & ARMORED ASSAULT!'
-  }
-  if (queue.some((q) => q.type === 'regen')) {
-    return 'HEART GHOSTS REGENERATE — BURST THEM!'
-  }
-  if (queue.some((q) => q.type === 'iron')) {
-    return 'IRON GHOSTS — USE CULVERIN, LANTERN OR ALCH!'
-  }
-  return 'DEFEND YOUR SANCTUARY'
+  const has = (t: GhostType) => queue.some((q) => q.type === t)
+  const [hasDread, hasBoss, hasShip] = [has('dreadnought'), has('boss'), has('ship')]
+  const rules: [boolean, string][] = [
+    [hasDread && hasBoss, 'DREADNOUGHT & SOVEREIGN ARMADA!'],
+    [hasDread, 'CRIMSON DREADNOUGHT INCOMING!'],
+    [has('wraith_knight'), 'PHANTOM STEED CAVALRY — NEED STEALTH SIGHT!'],
+    [hasShip && hasBoss, 'GHOST SHIP & BOSS FLEET!'],
+    [hasShip, 'GHOST SHIP INCOMING!'],
+    [hasBoss, 'GHOST KING APPROACHING!'],
+    [has('porcelain'), 'PORCELAIN GOLEMS — MELT THEIR SHELLS!'],
+    [has('ember') && has('frost'), 'EMBER & FROST IMMUNITY WAVE!'],
+    [queue.some((q) => q.cloaked) && queue.some((q) => q.armored), 'CLOAKED & ARMORED ASSAULT!'],
+    [has('regen'), 'HEART GHOSTS REGENERATE — BURST THEM!'],
+    [has('iron'), 'IRON GHOSTS — USE CULVERIN, LANTERN OR ALCH!'],
+  ]
+  return rules.find(([cond]) => cond)?.[1] ?? 'DEFEND YOUR SANCTUARY'
 }
 
 export function computeNextWaveBanner(
   nextRoundNum: number,
   queue: readonly SpawnQueueEntry[],
 ): RoundBannerInfo {
-  const hasBoss = queue.some((q) => q.type === 'boss')
-  const hasDread = queue.some((q) => q.type === 'dreadnought')
-  const hasShip = queue.some((q) => q.type === 'ship')
-  let title = `ROUND ${nextRoundNum}`
-  if (nextRoundNum === CENTURY_MILESTONE_ROUND) {
-    title = 'ROUND 100 — CENTURY RECKONING'
-  } else if (nextRoundNum === 6) {
-    title = 'ROUND 6 — THE HAUNTING SURGES'
-  }
-
-  let bossType: RoundBannerInfo['bossType']
-  if (hasBoss) {
-    bossType = 'boss'
-  } else if (hasDread) {
-    bossType = 'dreadnought'
-  } else if (hasShip) {
-    bossType = 'ship'
-  }
-
+  const has = (t: GhostType) => queue.some((q) => q.type === t)
+  const [hasBoss, hasDread, hasShip] = [has('boss'), has('dreadnought'), has('ship')]
+  const title =
+    (nextRoundNum === CENTURY_MILESTONE_ROUND && 'ROUND 100 — CENTURY RECKONING') ||
+    (nextRoundNum === 6 && 'ROUND 6 — THE HAUNTING SURGES') ||
+    `ROUND ${nextRoundNum}`
+  const bossType =
+    (hasBoss && 'boss') || (hasDread && 'dreadnought') || (hasShip && 'ship') || undefined
   return {
     title,
     subtitle: getWaveSubtitle(nextRoundNum, queue),
-    isBoss: hasBoss || hasDread || hasShip,
-    ...(bossType === undefined ? {} : { bossType }),
+    isBoss: Boolean(bossType),
+    ...(bossType ? { bossType } : {}),
   }
 }
 
 export function computeBossHud(ghosts: readonly GhostInstance[]): HudSnapshot['bossHud'] {
-  let bossHp = 0
-  let bossMaxHp = 0
-  let bossCount = 0
-  let hasKingBoss = false
-  let hasDreadnought = false
+  let [bossHp, bossMaxHp, bossCount, hasKingBoss, hasDreadnought] = [0, 0, 0, false, false]
   for (const g of ghosts) {
     if (g.type === 'boss' || g.type === 'dreadnought' || g.type === 'ship') {
       bossHp += Math.max(0, g.hp)
       bossMaxHp += g.maxHp
       bossCount += 1
-      if (g.type === 'boss') {
-        hasKingBoss = true
-      }
-      if (g.type === 'dreadnought') {
-        hasDreadnought = true
-      }
+      hasKingBoss ||= g.type === 'boss'
+      hasDreadnought ||= g.type === 'dreadnought'
     }
   }
   if (bossCount === 0) {
     return null
   }
-
-  let label = 'Ghost Ship'
-  if (bossCount > 1) {
-    if (hasKingBoss) {
-      label = `Sovereign Armada (x${bossCount})`
-    } else if (hasDreadnought) {
-      label = `Dreadnought Fleet (x${bossCount})`
-    } else {
-      label = `Ghost Ships (x${bossCount})`
-    }
-  } else if (hasKingBoss) {
-    label = 'Ghost Boss'
-  } else if (hasDreadnought) {
-    label = 'Crimson Dreadnought'
-  }
-
-  let iconType: GhostType = 'ship'
-  if (hasKingBoss) {
-    iconType = 'boss'
-  } else if (hasDreadnought) {
-    iconType = 'dreadnought'
-  }
-
-  return {
-    hp: Math.ceil(bossHp),
-    maxHp: Math.max(1, bossMaxHp),
-    count: bossCount,
-    label,
-    iconType,
-  }
-}
-
-function euclideanModulo(n: number, m: number): number {
-  return ((n % m) + m) % m
-}
-
-function clampNum(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value))
+  const pick = (t: GhostType, s: string, p: string): [GhostType, string] => [
+    t,
+    bossCount > 1 ? `${p} (x${bossCount})` : s,
+  ]
+  const [iconType, label] =
+    (hasKingBoss && pick('boss', 'Ghost Boss', 'Sovereign Armada')) ||
+    (hasDreadnought && pick('dreadnought', 'Crimson Dreadnought', 'Dreadnought Fleet')) ||
+    pick('ship', 'Ghost Ship', 'Ghost Ships')
+  return { hp: Math.ceil(bossHp), maxHp: Math.max(1, bossMaxHp), count: bossCount, label, iconType }
 }
 
 /** Advances a ghost along its polyline path and updates yaw + overpass elevation. Returns true if it reached the sanctuary. */
@@ -337,29 +246,32 @@ export function advanceGhostAlongPath(
   }
   const wp = path[ghost.waypointIndex]
   if (wp) {
-    const dx = wp[0] - ghost.x
-    const dz = wp[1] - ghost.z
+    const [dx, dz] = [wp[0] - ghost.x, wp[1] - ghost.z]
     const dist = Math.hypot(dx, dz)
     if (dist <= moveDist + 0.05) {
-      ghost.x = wp[0]
-      ghost.z = wp[1]
-      ghost.waypointIndex += 1
-      ghost.progress += dist
+      ;[ghost.x, ghost.z, ghost.waypointIndex, ghost.progress] = [
+        wp[0],
+        wp[1],
+        ghost.waypointIndex + 1,
+        ghost.progress + dist,
+      ]
     } else if (dist > 0.0001) {
       ghost.x += (dx / dist) * moveDist
       ghost.z += (dz / dist) * moveDist
       ghost.progress += moveDist
-      const targetYaw = Math.atan2(dx, dz) + Math.PI
-      const diff = euclideanModulo(targetYaw - ghost.yaw + Math.PI, Math.PI * 2) - Math.PI
-      ghost.yaw += clampNum(diff, -8 * dt, 8 * dt)
+      const diff =
+        ((((Math.atan2(dx, dz) + Math.PI - ghost.yaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) %
+          (Math.PI * 2)) -
+        Math.PI
+      ghost.yaw += Math.max(-8 * dt, Math.min(8 * dt, diff))
     }
   }
-
   if (ghost.waypointIndex >= path.length) {
     return true
   }
-
-  const segIdx = Math.max(0, ghost.waypointIndex - 1)
-  ghost.y = getPathElevationAt(mapDef, ghost.pathIndex, segIdx, { x: ghost.x, z: ghost.z })
+  ghost.y = getPathElevationAt(mapDef, ghost.pathIndex, Math.max(0, ghost.waypointIndex - 1), {
+    x: ghost.x,
+    z: ghost.z,
+  })
   return false
 }

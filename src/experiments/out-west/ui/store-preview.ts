@@ -1,9 +1,8 @@
 /** Preview controls use the live native scene; posters reuse the real wanted-poster component. */
 import type { MeResponse } from '../contract/economy.ts'
 import type { CatalogItem, ItemId, Loadout } from '../data/catalog.ts'
-import { button, el, swallow } from './sheet.ts'
+import { addBtn, button, el, swallow } from './sheet.ts'
 import { posterEl } from './wanted.ts'
-
 export interface PreviewDeps {
   me: () => MeResponse | null
   item?: (id: ItemId | null) => void
@@ -25,62 +24,65 @@ export class StorePreview {
     this.root = el('section', 'ow-store-preview', parent)
     this.root.setAttribute('aria-label', 'Item preview')
     swallow(this.root)
-    this.turn = el('button', 'ow-store-turntable', this.root)
-    this.turn.type = 'button'
-    this.turn.setAttribute('aria-label', 'Rotate preview: drag, or use left and right arrow keys')
-    this.turn.title = 'Drag left or right to rotate preview'
+    this.turn = addBtn(this.root, '', {
+      className: 'ow-store-turntable',
+      ariaLabel: 'Rotate preview: drag, or use left and right arrow keys',
+      title: 'Drag left or right to rotate preview',
+    })
     this.content = el('div', 'ow-store-preview-content', this.root)
-    const hint = el('span', 'ow-store-preview-hint', this.turn, 'Drag to turn')
-    hint.setAttribute('aria-hidden', 'true')
-    const options = { signal: this.life.signal }
+    el('span', 'ow-store-preview-hint', this.turn, 'Drag to turn').setAttribute(
+      'aria-hidden',
+      'true',
+    )
+    const opt = { signal: this.life.signal }
     this.turn.addEventListener(
       'pointerdown',
-      (event) => {
-        if (!event.isPrimary || event.button !== 0 || this.pointer !== null) {
+      (e) => {
+        if (!e.isPrimary || e.button !== 0 || this.pointer !== null) {
           return
         }
-        event.preventDefault()
-        this.pointer = event.pointerId
-        this.x = event.clientX
-        this.turn.setPointerCapture(event.pointerId)
+        e.preventDefault()
+        this.pointer = e.pointerId
+        this.x = e.clientX
+        this.turn.setPointerCapture(e.pointerId)
       },
-      options,
+      opt,
     )
     this.turn.addEventListener(
       'pointermove',
-      (event) => {
-        if (event.pointerId !== this.pointer) {
+      (e) => {
+        if (e.pointerId !== this.pointer) {
           return
         }
-        event.preventDefault()
-        this.deps.rotate?.((event.clientX - this.x) * 0.5)
-        this.x = event.clientX
+        e.preventDefault()
+        this.deps.rotate?.((e.clientX - this.x) * 0.5)
+        this.x = e.clientX
       },
-      options,
+      opt,
     )
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       this.turn.addEventListener(
-        name,
-        (event) => {
-          if (event.pointerId === this.pointer) {
+        ev,
+        (e) => {
+          if (e.pointerId === this.pointer) {
             this.cancelDrag()
           }
         },
-        options,
+        opt,
       )
     }
     this.turn.addEventListener(
       'keydown',
-      (event) => {
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          event.preventDefault()
-          event.stopPropagation()
-          this.deps.rotate?.(event.key === 'ArrowLeft' ? -15 : 15)
+      (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault()
+          e.stopPropagation()
+          this.deps.rotate?.(e.key === 'ArrowLeft' ? -15 : 15)
         }
       },
-      options,
+      opt,
     )
-    window.addEventListener('blur', () => this.cancelDrag(), options)
+    window.addEventListener('blur', () => this.cancelDrag(), opt)
   }
   private cancelDrag(): void {
     const pointer = this.pointer
@@ -115,21 +117,17 @@ export class StorePreview {
     this.turn.hidden = item?.slot === 'frame' || item?.slot === 'drawSound'
     this.deps.item?.(item?.id ?? null)
     if (item?.slot === 'frame') {
-      this.content.append(
-        posterEl(
-          {
-            kind: 'human',
-            name: me?.name ?? 'Your gunslinger',
-            level: me?.level ?? 1,
-            prestige: me?.prestige ?? 0,
-            bounty: me?.bounty ?? 0,
-            streak: 0,
-            cowardice: 0,
-            loadout,
-          },
-          'you',
-        ),
-      )
+      const poster = {
+        kind: 'human' as const,
+        name: me?.name ?? 'Your gunslinger',
+        level: me?.level ?? 1,
+        prestige: me?.prestige ?? 0,
+        bounty: me?.bounty ?? 0,
+        streak: 0,
+        cowardice: 0,
+        loadout,
+      }
+      this.content.append(posterEl(poster, 'you'))
     } else if (item?.slot === 'drawSound') {
       const sample = el('div', 'ow-store-sound', this.content)
       el('h2', 'ow-hub-h', sample, item.name)

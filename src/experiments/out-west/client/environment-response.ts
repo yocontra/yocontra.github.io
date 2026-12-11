@@ -80,11 +80,15 @@ export class BreakableProps {
     }
     this.lastTick = world.tick
     this.buckets.update(world)
-    const health = world.props
-    for (const [index, root] of this.roots.entries()) {
-      if (health[index] === 0) {
+    for (const [index, value] of world.props.entries()) {
+      if (value === 0) {
         this.broken.add(index)
       }
+    }
+    this.syncProps()
+  }
+  private syncProps(): void {
+    for (const [index, root] of this.roots.entries()) {
       root.enabled = !this.broken.has(index)
     }
     this.debris.sync(new Uint8Array(ENVIRONMENT_PROPS.map((_, i) => (this.broken.has(i) ? 0 : 1))))
@@ -123,10 +127,7 @@ export class BreakableProps {
     }
     this.bursts.add(event.prop)
     this.broken.add(event.prop)
-    for (const [index, root] of this.roots.entries()) {
-      root.enabled = !this.broken.has(index)
-    }
-    this.debris.sync(new Uint8Array(ENVIRONMENT_PROPS.map((_, i) => (this.broken.has(i) ? 0 : 1))))
+    this.syncProps()
     this.debris.event(event, material)
     return true
   }
@@ -142,7 +143,6 @@ export class BreakableProps {
     this.debris.destroy()
   }
 }
-
 /** One async scene owner; cancellation can happen while the native fragment lease is loading. */
 export async function prepareProps(
   game: GameApplication,

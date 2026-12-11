@@ -27,18 +27,15 @@ import type {
   PlacedTower,
 } from '../types.ts'
 import {
-  type ApplyGhostDamageOpts,
-  applyGhostDamage,
-  type GhostDamageContext,
-  type SpawnGhostParams,
-} from './combatDamage.ts'
-import {
   buildGhostMetaSnapshot,
+  damageGhostsInRadius,
   emitBurstParticles,
   emitShockRing,
+  type GhostDamageContext,
   pushCombatCallout,
+  type SpawnGhostParams,
   triggerCombatLightFlash,
-} from './combatEffects.ts'
+} from './combatDamage.ts'
 import type { SceneRuntimeRefs, SceneStateSetters } from './sceneTypes.ts'
 
 export interface WaveControlEnv {
@@ -54,66 +51,50 @@ export interface WaveControlEnv {
 
 export function pushHudSnapshotFromSim(env: WaveControlEnv): void {
   const { mapDef, dailyTwist, difficulty, assistOn, runtime } = env
-  const s = runtime.simRef.current
-  const cb = runtime.callbacksRef.current
-
-  const hasMoreWaves = s.isEndless || s.wave < mapDef.waves.length
-  const previewWave = hasMoreWaves ? getWaveDefForRound(mapDef, s.wave + 1, dailyTwist) : null
+  const [sim, cb] = [runtime.simRef.current, runtime.callbacksRef.current]
+  const hasMore = sim.isEndless || sim.wave < mapDef.waves.length
+  const previewWave = hasMore ? getWaveDefForRound(mapDef, sim.wave + 1, dailyTwist) : null
   const previewMap = new Map<GhostType, number>()
-  if (previewWave) {
-    for (const g of previewWave.groups) {
-      previewMap.set(g.type, (previewMap.get(g.type) ?? 0) + g.count)
-    }
+  for (const g of previewWave?.groups ?? []) {
+    previewMap.set(g.type, (previewMap.get(g.type) ?? 0) + g.count)
   }
-  const nextWavePreview = Array.from(previewMap.entries()).map(([type, count]) => ({
-    type,
-    count,
-  }))
-
-  const selectedTower = s.towers.find((t) => t.id === cb.selectedTowerId) ?? null
-  let selectedTowerStats: { dmg: number; range: number; fireRate: number } | null = null
-  if (selectedTower) {
-    const st = getEffectiveTowerStats(selectedTower, s.towers, {
-      perks: s.perks,
-      upgrades: cb.homeUpgrades,
-      boostActive: s.boostActiveTimer > 0,
-      assistOn,
-      centuryCrown: cb.centuryCrownUnlocked,
-    })
-    selectedTowerStats = {
-      dmg: Math.round(st.dmg),
-      range: Number(st.range.toFixed(1)),
-      fireRate: Number(st.fireRate.toFixed(2)),
-    }
-  }
-
-  let mvp: PlacedTower | null = null
-  for (const t of s.towers) {
-    if (!mvp || t.pops > mvp.pops) {
-      mvp = t
-    }
-  }
-
-  const canCallWaveEarly =
-    hasMoreWaves && (!s.waveActive || (s.spawnQueue.length === 0 && s.ghosts.length <= 4))
+  const sel = sim.towers.find((t) => t.id === cb.selectedTowerId) ?? null
+  const st = sel
+    ? getEffectiveTowerStats(sel, sim.towers, {
+        perks: sim.perks,
+        upgrades: cb.homeUpgrades,
+        boostActive: sim.boostActiveTimer > 0,
+        assistOn,
+        centuryCrown: cb.centuryCrownUnlocked,
+      })
+    : null
+  const mvp = sim.towers.reduce<PlacedTower | null>(
+    (best, t) => (!best || t.pops > best.pops ? t : best),
+    null,
+  )
   const luckyLevel = cb.homeUpgrades.lucky_bells
-
   cb.onHudUpdate({
-    coins: Math.floor(s.coins),
-    houseHealth: s.houseHealth,
-    maxHouseHealth: s.maxHouseHealth,
-    wave: Math.max(1, s.wave),
+    coins: Math.floor(sim.coins),
+    houseHealth: sim.houseHealth,
+    maxHouseHealth: sim.maxHouseHealth,
+    wave: Math.max(1, sim.wave),
     totalWaves: mapDef.waves.length,
-    isEndless: s.isEndless,
-    autoNextWave: s.autoNextWave,
-    waveActive: s.waveActive,
-    ghostsRemaining: s.ghosts.length + s.spawnQueue.length,
-    waveTotalGhosts: Math.max(1, s.lastWaveGhostsTotal),
-    bossHud: computeBossHud(s.ghosts),
-    selectedTowerStats,
+    isEndless: sim.isEndless,
+    autoNextWave: sim.autoNextWave,
+    waveActive: sim.waveActive,
+    ghostsRemaining: sim.ghosts.length + sim.spawnQueue.length,
+    waveTotalGhosts: Math.max(1, sim.lastWaveGhostsTotal),
+    bossHud: computeBossHud(sim.ghosts),
+    selectedTowerStats: st
+      ? {
+          dmg: Math.round(st.dmg),
+          range: Number(st.range.toFixed(1)),
+          fireRate: Number(st.fireRate.toFixed(2)),
+        }
+      : null,
     runStats: {
-      ghostsStopped: s.totalGhostsStopped,
-      combosTriggered: s.totalCombosTriggered,
+      ghostsStopped: sim.totalGhostsStopped,
+      combosTriggered: sim.totalCombosTriggered,
       mvpTower:
         mvp && mvp.pops > 0
           ? {
@@ -123,54 +104,54 @@ export function pushHudSnapshotFromSim(env: WaveControlEnv): void {
             }
           : null,
     },
-    speedMult: s.speedMult,
-    shockCooldown: s.shockCooldown,
-    shockMaxCooldown: getPowerMaxCooldown('shock', s.perks, luckyLevel),
-    boostCooldown: s.boostCooldown,
-    boostMaxCooldown: getPowerMaxCooldown('boost', s.perks, luckyLevel),
-    boostActiveTimer: s.boostActiveTimer,
+    speedMult: sim.speedMult,
+    shockCooldown: sim.shockCooldown,
+    shockMaxCooldown: getPowerMaxCooldown('shock', sim.perks, luckyLevel),
+    boostCooldown: sim.boostCooldown,
+    boostMaxCooldown: getPowerMaxCooldown('boost', sim.perks, luckyLevel),
+    boostActiveTimer: sim.boostActiveTimer,
     selectedPadId: cb.selectedPadId,
-    selectedTower: selectedTower ? { ...selectedTower } : null,
+    selectedTower: sel ? { ...sel } : null,
     activePowerMode: cb.activePowerMode,
-    nextWavePreview,
-    canCallWaveEarly,
-    earlyWaveBonus: getEarlyWaveBonus(s.waveActive, s.wave),
-    activePerks: [...s.perks],
-    waveCountdown: s.waveCountdown,
-    comboStreak: s.comboStreak,
-    goldenWispActive: s.goldenWisp.active,
+    nextWavePreview: Array.from(previewMap.entries()).map(([type, count]) => ({ type, count })),
+    canCallWaveEarly:
+      hasMore && (!sim.waveActive || (sim.spawnQueue.length === 0 && sim.ghosts.length <= 4)),
+    earlyWaveBonus: getEarlyWaveBonus(sim.waveActive, sim.wave),
+    activePerks: [...sim.perks],
+    waveCountdown: sim.waveCountdown,
+    comboStreak: sim.comboStreak,
+    goldenWispActive: sim.goldenWisp.active,
     difficulty,
-    towerCount: s.towers.length,
-    maxTowerLevel: s.towers.reduce((mx, t) => Math.max(mx, t.level), 0),
-    powersUsedCount: s.powersUsedCount,
-    wavesCleared: s.wavesCleared,
+    towerCount: sim.towers.length,
+    maxTowerLevel: sim.towers.reduce((mx, t) => Math.max(mx, t.level), 0),
+    powersUsedCount: sim.powersUsedCount,
+    wavesCleared: sim.wavesCleared,
   })
 }
 
-export function syncGhostMetaFromSim(
+export const syncGhostMetaFromSim = (
   sim: SimulationState,
-  setGhostMetaList: SceneStateSetters['setGhostMetaList'],
-): void {
-  setGhostMetaList(buildGhostMetaSnapshot(sim))
-}
+  setMeta: SceneStateSetters['setGhostMetaList'],
+): void => setMeta(buildGhostMetaSnapshot(sim))
 
 export function spawnGhostInSim(env: WaveControlEnv, params: SpawnGhostParams): void {
   const s = env.runtime.simRef.current
-  const ghost = createGhostInstance({
-    id: s.nextGhostId++,
-    type: params.type,
-    pathIndex: params.pathIndex,
-    mapDef: env.mapDef,
-    wave: s.wave,
-    difficulty: env.difficulty,
-    dailyTwist: env.dailyTwist,
-    assistOn: env.assistOn,
-    overridePos: params.overridePos,
-    armored: params.mods?.armored,
-    cloaked: params.mods?.cloaked,
-    isChildSpawn: params.mods?.isChildSpawn,
-  })
-  s.ghosts.push(ghost)
+  s.ghosts.push(
+    createGhostInstance({
+      id: s.nextGhostId++,
+      type: params.type,
+      pathIndex: params.pathIndex,
+      mapDef: env.mapDef,
+      wave: s.wave,
+      difficulty: env.difficulty,
+      dailyTwist: env.dailyTwist,
+      assistOn: env.assistOn,
+      overridePos: params.overridePos,
+      armored: params.mods?.armored,
+      cloaked: params.mods?.cloaked,
+      isChildSpawn: params.mods?.isChildSpawn,
+    }),
+  )
   if (params.type === 'boss' || params.type === 'ship' || params.type === 'dreadnought') {
     gameAudio.playBossRoar()
     haptics.bossSpawn()
@@ -186,20 +167,15 @@ export function spawnGhostInSim(env: WaveControlEnv, params: SpawnGhostParams): 
   syncGhostMetaFromSim(s, env.setters.setGhostMetaList)
 }
 
-export function makeDamageContext(env: WaveControlEnv): GhostDamageContext {
-  return {
-    runtime: env.runtime,
-    setters: env.setters,
-    spawnGhost: (params) => {
-      spawnGhostInSim(env, params)
-    },
-  }
-}
+export const makeDamageContext = (env: WaveControlEnv): GhostDamageContext => ({
+  runtime: env.runtime,
+  setters: env.setters,
+  spawnGhost: (params) => spawnGhostInSim(env, params),
+})
 
 export function castShockBellInSim(env: WaveControlEnv, x: number, z: number): void {
   const { runtime, setters } = env
-  const s = runtime.simRef.current
-  const cb = runtime.callbacksRef.current
+  const [s, cb] = [runtime.simRef.current, runtime.callbacksRef.current]
   if (s.shockCooldown > 0) {
     return
   }
@@ -209,42 +185,31 @@ export function castShockBellInSim(env: WaveControlEnv, x: number, z: number): v
   gameAudio.playShockBellPower()
   haptics.power()
   s.hitStopTimer = 0.032
-  triggerCombatLightFlash(runtime, { x, y: 2.2, z, color: '#fde047', intensity: 55, shake: 1.0 })
+  triggerCombatLightFlash(runtime, [x, 2.2, z, '#fde047', 55, 1])
   cb.onScreenFlash?.('power')
-  emitShockRing(s, { x, z, maxRadius: 4.4, color: '#fde047' })
-  emitBurstParticles(s, { x, y: 0.8, z, color: '#fde047', count: 28, speed: 5.2 })
-  pushCombatCallout(s, setters.setComboCallouts, {
-    text: 'SHOCK BELL!',
-    color: '#fde047',
-    x,
-    y: 2.2,
-    z,
-  })
+  emitShockRing(s, [x, z, 4.4, '#fde047'])
+  emitBurstParticles(s, [x, 0.8, z, '#fde047', 28, 5.2])
+  pushCombatCallout(s, setters.setComboCallouts, ['SHOCK BELL!', '#fde047', x, 2.2, z])
   cb.onGoalProgress('use_powers', 1)
-
-  const dmgCtx = makeDamageContext(env)
-  const opts: ApplyGhostDamageOpts = { fromShockBell: true, sourceColor: '#fde047' }
-  let anyKilled = false
-  for (let i = s.ghosts.length - 1; i >= 0; i--) {
-    const g = s.ghosts[i]
-    if (!g || Math.hypot(g.x - x, g.z - z) > 4.4) {
-      continue
-    }
-    if (g.type !== 'ship' && g.type !== 'dreadnought' && g.type !== 'boss') {
-      g.freezeTimer = Math.max(g.freezeTimer, 2.4)
-    }
-    g.chillTimer = Math.max(g.chillTimer, 3.6)
-    g.isCloaked = false
-    g.isHidden = false
-    const isGiant = g.type === 'ship' || g.type === 'dreadnought' || g.type === 'boss'
-    const pctChip = Math.round(g.maxHp * (isGiant ? 0.03 : 0.06))
-    const killed = applyGhostDamage(g, 60 + Math.min(420, s.wave * 10) + pctChip, dmgCtx, opts)
-    if (killed) {
-      s.ghosts.splice(i, 1)
-      anyKilled = true
-    }
-  }
-  if (anyKilled || s.ghosts.length > 0) {
+  const { structuralDirty } = damageGhostsInRadius(
+    s,
+    { x, z, radius: 4.4 },
+    makeDamageContext(env),
+    (g) => {
+      const isGiant = g.type === 'ship' || g.type === 'dreadnought' || g.type === 'boss'
+      if (!isGiant) {
+        g.freezeTimer = Math.max(g.freezeTimer, 2.4)
+      }
+      g.chillTimer = Math.max(g.chillTimer, 3.6)
+      g.isCloaked = false
+      g.isHidden = false
+      return {
+        damage: 60 + Math.min(420, s.wave * 10) + Math.round(g.maxHp * (isGiant ? 0.03 : 0.06)),
+        opts: { fromShockBell: true, sourceColor: '#fde047' },
+      }
+    },
+  )
+  if (structuralDirty || s.ghosts.length > 0) {
     syncGhostMetaFromSim(s, setters.setGhostMetaList)
   }
   pushHudSnapshotFromSim(env)
@@ -252,47 +217,39 @@ export function castShockBellInSim(env: WaveControlEnv, x: number, z: number): v
 
 export function startNextWaveInSim(env: WaveControlEnv): void {
   const { mapDef, dailyTwist, runtime, setters, setGameState } = env
-  const s = runtime.simRef.current
-  const cb = runtime.callbacksRef.current
-  if (s.stageEnded) {
+  const [s, cb] = [runtime.simRef.current, runtime.callbacksRef.current]
+  if (
+    s.stageEnded ||
+    (!s.isEndless && s.wave >= mapDef.waves.length) ||
+    (s.waveActive && !(s.spawnQueue.length === 0 && s.ghosts.length <= 4))
+  ) {
     return
   }
-  if (!s.isEndless && s.wave >= mapDef.waves.length) {
-    return
-  }
-  if (s.waveActive && !(s.spawnQueue.length === 0 && s.ghosts.length <= 4)) {
-    return
-  }
-
-  const wasEarly = s.waveActive || (s.wave > 0 && s.waveCountdown > 0.5)
-  if (wasEarly) {
+  if (s.waveActive || (s.wave > 0 && s.waveCountdown > 0.5)) {
     const bonus = getEarlyWaveBonus(s.waveActive, s.wave)
     s.coins += bonus
     setGameState((prev) => ({ ...prev, score: prev.score + bonus * 2 }))
     cb.onGoalProgress('early_wave', 1)
-    pushCombatCallout(s, setters.setComboCallouts, {
-      text: `+${formatNumber(bonus)} EARLY!`,
-      color: '#4ade80',
-      x: 0,
-      y: 2.2,
-      z: 2,
-    })
+    pushCombatCallout(s, setters.setComboCallouts, [
+      `+${formatNumber(bonus)} EARLY!`,
+      '#4ade80',
+      0,
+      2.2,
+      2,
+    ])
   }
-
   const nextRoundNum = s.wave + 1
   const waveDef = getWaveDefForRound(mapDef, nextRoundNum, dailyTwist)
   s.wave = nextRoundNum
   s.waveActive = true
   s.waveCountdown = 0
   setters.setWaveActiveState(true)
-
   const queue = buildWaveSpawnQueue(waveDef, mapDef.paths.length)
   s.spawnQueue.push(...queue)
   s.lastWaveGhostsTotal = s.ghosts.length + s.spawnQueue.length
   s.spawnTimer = 0.18
   gameAudio.playWaveHorn()
   haptics.waveStart()
-
   cb.onRoundBanner?.(computeNextWaveBanner(nextRoundNum, queue))
   pushHudSnapshotFromSim(env)
 }
@@ -302,26 +259,13 @@ export function handleHouseBreachInSim(env: WaveControlEnv, damage: number): boo
   const s = runtime.simRef.current
   s.houseHealth = Math.max(0, s.houseHealth - damage)
   runtime.lastHouseRatioRef.current = s.houseHealth / s.maxHouseHealth
-  runtime.houseHitPulseRef.current = 1.0
-  triggerCombatLightFlash(runtime, {
-    x: mapDef.housePos[0],
-    y: 2.5,
-    z: mapDef.housePos[2],
-    color: '#f87171',
-    intensity: 42,
-    shake: 0.9,
-  })
+  runtime.houseHitPulseRef.current = 1
+  const [hx, , hz] = mapDef.housePos
+  triggerCombatLightFlash(runtime, [hx, 2.5, hz, '#f87171', 42, 0.9])
   gameAudio.playHouseAlarm()
   haptics.houseHit()
   runtime.callbacksRef.current.onScreenFlash?.('damage')
-  emitBurstParticles(s, {
-    x: mapDef.housePos[0],
-    y: 1.8,
-    z: mapDef.housePos[2],
-    color: '#f87171',
-    count: 18,
-    speed: 4.5,
-  })
+  emitBurstParticles(s, [hx, 1.8, hz, '#f87171', 18, 4.5])
   if (s.houseHealth <= 0) {
     s.stageEnded = true
     const flush = s.pendingScore
@@ -335,67 +279,52 @@ export function handleHouseBreachInSim(env: WaveControlEnv, damage: number): boo
 
 function handleWaveClearMilestones(env: WaveControlEnv): void {
   const { mapDef, runtime, setters, setGameState } = env
-  const s = runtime.simRef.current
-  const cb = runtime.callbacksRef.current
-
+  const [s, cb] = [runtime.simRef.current, runtime.callbacksRef.current]
+  const [hx, , hz] = mapDef.housePos
   if (s.wave === CENTURY_MILESTONE_ROUND) {
-    const [hx, , hz] = mapDef.housePos
-    emitShockRing(s, { x: hx, z: hz, maxRadius: 8.5, color: '#fef08a' })
-    emitShockRing(s, { x: 0, z: 0, maxRadius: 12.0, color: '#fde047' })
-    emitBurstParticles(s, { x: hx, y: 3.8, z: hz, color: '#fef08a', count: 44, speed: 6.4 })
-    triggerCombatLightFlash(runtime, {
-      x: hx,
-      y: 4.2,
-      z: hz,
-      color: '#fef08a',
-      intensity: 55,
-      shake: 0.75,
-    })
+    emitShockRing(s, [hx, hz, 8.5, '#fef08a'])
+    emitShockRing(s, [0, 0, 12, '#fde047'])
+    emitBurstParticles(s, [hx, 3.8, hz, '#fef08a', 44, 6.4])
+    triggerCombatLightFlash(runtime, [hx, 4.2, hz, '#fef08a', 55, 0.75])
     cb.onScreenFlash?.('power')
     cb.onBonusGems?.(250)
     setGameState((prev) => ({ ...prev, score: prev.score + 25_000 }))
-    pushCombatCallout(s, setters.setComboCallouts, {
-      text: 'ROUND 100 CONQUERED! ASTRAL CROWN!',
-      color: '#fef08a',
-      x: 0,
-      y: 3.2,
-      z: 0,
-    })
+    pushCombatCallout(s, setters.setComboCallouts, [
+      'ROUND 100 CONQUERED! ASTRAL CROWN!',
+      '#fef08a',
+      0,
+      3.2,
+      0,
+    ])
     cb.onCenturyReached?.()
-    return
-  }
-
-  if (s.isEndless && s.wave % 5 === 0) {
+  } else if (s.isEndless && s.wave % 5 === 0) {
     const milestoneGems = 10 + Math.min(40, Math.floor(s.wave / 5) * 2)
     cb.onBonusGems?.(milestoneGems)
-    pushCombatCallout(s, setters.setComboCallouts, {
-      text: `ROUND ${s.wave} CLEAR! +${milestoneGems} GEMS`,
-      color: '#fde047',
-      x: 0,
-      y: 2.8,
-      z: 0,
-    })
+    pushCombatCallout(s, setters.setComboCallouts, [
+      `ROUND ${s.wave} CLEAR! +${milestoneGems} GEMS`,
+      '#fde047',
+      0,
+      2.8,
+      0,
+    ])
   }
 }
 
 export function handleWaveClearedInSim(env: WaveControlEnv): void {
   const { mapDef, dailyTwist, difficulty, isDailyMode, runtime, setters, setGameState } = env
-  const s = runtime.simRef.current
-  const cb = runtime.callbacksRef.current
+  const [s, cb] = [runtime.simRef.current, runtime.callbacksRef.current]
   s.waveActive = false
   s.wavesCleared += 1
   setters.setWaveActiveState(false)
-
-  const clearedWaveDef = getWaveDefForRound(mapDef, s.wave, dailyTwist)
-  const perkCoinBonus = s.perks.includes('wave_coins') ? 40 : 0
-  const totalClearCoins = clearedWaveDef.clearBonus + perkCoinBonus
-  s.coins += totalClearCoins
-  const waveBonusScore = s.wave * 110 + s.pendingScore
+  const clearCoins =
+    getWaveDefForRound(mapDef, s.wave, dailyTwist).clearBonus +
+    (s.perks.includes('wave_coins') ? 40 : 0)
+  s.coins += clearCoins
+  const waveScore = s.wave * 110 + s.pendingScore
   s.pendingScore = 0
-  setGameState((prev) => ({ ...prev, score: prev.score + waveBonusScore }))
+  setGameState((prev) => ({ ...prev, score: prev.score + waveScore }))
   gameAudio.playWaveClear()
   haptics.waveClear()
-
   if (!s.isEndless && s.wave >= mapDef.waves.length) {
     s.stageEnded = true
     cb.onStageWin(
@@ -407,41 +336,40 @@ export function handleWaveClearedInSim(env: WaveControlEnv): void {
         level: mapDef.level,
       }),
     )
-    const isFinalVictory = isDailyMode || mapDef.level >= TOTAL_STORY_LEVELS
-    const hpBonusMult = isFinalVictory ? 25 : 20
-    const nextStatus = isFinalVictory ? 'VICTORY' : 'LEVEL_COMPLETE'
+    const isFinal = isDailyMode || mapDef.level >= TOTAL_STORY_LEVELS
     setGameState((prev) => ({
       ...prev,
-      score: prev.score + s.houseHealth * hpBonusMult,
-      status: nextStatus,
+      score: prev.score + s.houseHealth * (isFinal ? 25 : 20),
+      status: isFinal ? 'VICTORY' : 'LEVEL_COMPLETE',
     }))
     pushHudSnapshotFromSim(env)
     return
   }
-
   handleWaveClearMilestones(env)
-
   const shouldDraft =
     (s.wave === 5 ||
       s.wave === 10 ||
       s.wave === 15 ||
       (s.isEndless && s.wave >= 25 && s.wave % 5 === 0)) &&
     !s.perkDraftWavesDone.has(s.wave)
-  const remainingPerks = BONUS_PERKS.filter((p) => !s.perks.includes(p.id))
-  if (shouldDraft && remainingPerks.length > 0) {
+  const remaining = BONUS_PERKS.filter((p) => !s.perks.includes(p.id))
+  if (shouldDraft && remaining.length > 0) {
     s.perkDraftWavesDone.add(s.wave)
-    const shuffled = [...remainingPerks].sort(() => Math.random() - 0.5).slice(0, 3)
-    cb.onRequestPerkDraft(shuffled.map((p) => p.id))
+    cb.onRequestPerkDraft(
+      [...remaining]
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map((p) => p.id),
+    )
   } else {
-    pushCombatCallout(s, setters.setComboCallouts, {
-      text: `ROUND ${s.wave} CLEAR! +${formatNumber(totalClearCoins)}c`,
-      color: '#4ade80',
-      x: 0,
-      y: 2.5,
-      z: 0,
-    })
+    pushCombatCallout(s, setters.setComboCallouts, [
+      `ROUND ${s.wave} CLEAR! +${formatNumber(clearCoins)}c`,
+      '#4ade80',
+      0,
+      2.5,
+      0,
+    ])
   }
-
   if (s.autoNextWave) {
     s.waveCountdown = 2.2
   }

@@ -1,314 +1,42 @@
-import type { HouseMapDef } from '../types.ts'
-import { makeStoryWaves } from './storyWaves.ts'
+import { buildMapsFromText } from './mapBuilders.ts'
 
-export const ADVANCED_MAPS: HouseMapDef[] = [
-  {
-    level: 13,
-    name: 'Double Canal Estate',
-    subtitle: 'Two frozen canals divide the snowy yard into three tight bridge islands.',
-    tacticalNote: 'Long-range Aether Coils & Silver Marksmen shoot right across both icy canals!',
-    biome: 'winter',
-    tier: 'advanced',
-    seed: 307,
-    housePos: [14, 0, 0],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'twin',
-    waterRects: [
-      { c1: -4, r1: -5, c2: -4, r2: 5 },
-      { c1: 3, r1: -5, c2: 3, r2: 5 },
-    ],
-    paths: [
-      [
-        [-16, -8],
-        [-12, -8],
-        [-12, -4],
-        [-2, -4],
-        [-2, -8],
-        [8, -8],
-        [8, -2],
-        [10, -2],
-        [10, 0],
-        [12, 0],
-      ],
-      [
-        [-16, 8],
-        [-12, 8],
-        [-12, 4],
-        [-2, 4],
-        [-2, 8],
-        [8, 8],
-        [8, 2],
-        [10, 2],
-        [10, 0],
-        [12, 0],
-      ],
-    ],
-    landmarks: [
-      { col: -6, row: 0, kind: 'crypt' },
-      { col: 0, row: 0, kind: 'fountain' },
-      { col: 0, row: -3, kind: 'lamp' },
-      { col: 0, row: 3, kind: 'lamp' },
-      { col: 6, row: -4, kind: 'tree' },
-      { col: 6, row: 4, kind: 'tree' },
-      { col: 1, row: 0, kind: 'hedge' },
-      { col: 7, row: -5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('advanced', 2),
-  },
-  {
-    level: 14,
-    name: 'Crimson Courtyard',
-    subtitle: 'Mirrored twin labyrinths climb toward a blood-moon courtyard mansion.',
-    tacticalNote: 'Upgrade center-plaza towers to Level 3+ so they cover both wings.',
-    biome: 'crimson',
-    tier: 'advanced',
-    seed: 308,
-    housePos: [0, 0, -8],
-    houseRotY: 0,
-    houseStyle: 'courtyard',
-    paths: [
-      [
-        [-14, 8],
-        [-14, -6],
-        [-10, -6],
-        [-10, 8],
-        [-4, 8],
-        [-4, -2],
-        [0, -2],
-        [0, -6],
-      ],
-      [
-        [14, 8],
-        [14, -6],
-        [10, -6],
-        [10, 8],
-        [4, 8],
-        [4, -2],
-        [0, -2],
-        [0, -6],
-      ],
-    ],
-    landmarks: [
-      { col: 0, row: 2, kind: 'fountain' },
-      { col: -4, row: -4, kind: 'crypt' },
-      { col: 4, row: -4, kind: 'crypt' },
-      { col: -6, row: 0, kind: 'lamp' },
-      { col: 6, row: 0, kind: 'lamp' },
-      { col: -4, row: 1, kind: 'grave' },
-      { col: 4, row: 1, kind: 'grave' },
-      { col: 0, row: 5, kind: 'lamp' },
-    ],
-    waves: makeStoryWaves('advanced', 2),
-  },
-  {
-    level: 15,
-    name: 'Bog Labyrinth',
-    subtitle: 'Glowing swamp lagoons force ghosts onto asymmetric braided lanes.',
-    tacticalNote: 'South lane ghosts arrive fast—set target rules to FIRST near the porch!',
-    biome: 'marsh',
-    tier: 'advanced',
-    seed: 309,
-    housePos: [14, 0, -2],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'hill',
-    waterRects: [
-      { c1: -5, r1: -2, c2: -3, r2: 0 },
-      { c1: 1, r1: 1, c2: 3, r2: 3 },
-      { c1: 2, r1: -4, c2: 4, r2: -3 },
-    ],
-    paths: [
-      [
-        [-16, -8],
-        [-10, -8],
-        [-10, 4],
-        [-2, 4],
-        [-2, -6],
-        [0, -6],
-        [0, -2],
-        [12, -2],
-      ],
-      [
-        [-6, 10],
-        [-6, 8],
-        [8, 8],
-        [8, 0],
-        [10, 0],
-        [10, -2],
-        [12, -2],
-      ],
-    ],
-    landmarks: [
-      { col: -7, row: -1, kind: 'tree' },
-      { col: -7, row: 1, kind: 'crypt' },
-      { col: -1, row: 0, kind: 'lamp' },
-      { col: 6, row: 3, kind: 'fountain' },
-      { col: 6, row: -4, kind: 'tree' },
-      { col: 6, row: 5, kind: 'grave' },
-      { col: -7, row: 4, kind: 'grave' },
-      { col: 3, row: 0, kind: 'lamp' },
-    ],
-    waves: makeStoryWaves('advanced', 2),
-  },
-  {
-    level: 16,
-    name: 'Moonlit Causeway',
-    subtitle:
-      'Three shimmering lake basins force twin lanes across narrow stone causeways to the north keep.',
-    tacticalNote:
-      'Lock down the northern stone promenade where both causeway lanes funnel together!',
-    biome: 'moonlit',
-    tier: 'advanced',
-    seed: 316,
-    housePos: [0, 0, -8],
-    houseRotY: 0,
-    houseStyle: 'courtyard',
-    waterRects: [
-      { c1: -7, r1: 0, c2: -4, r2: 1 },
-      { c1: -1, r1: 0, c2: 1, r2: 1 },
-      { c1: 4, r1: 0, c2: 7, r2: 1 },
-    ],
-    paths: [
-      [
-        [-16, 8],
-        [-10, 8],
-        [-10, 6],
-        [-6, 6],
-        [-6, -6],
-        [-4, -6],
-        [-4, -2],
-        [0, -2],
-        [0, -6],
-      ],
-      [
-        [16, 8],
-        [10, 8],
-        [10, 6],
-        [6, 6],
-        [6, -6],
-        [4, -6],
-        [4, -2],
-        [0, -2],
-        [0, -6],
-      ],
-    ],
-    landmarks: [
-      { col: -6, row: -3, kind: 'crypt' },
-      { col: 6, row: -3, kind: 'crypt' },
-      { col: 0, row: 4, kind: 'fountain' },
-      { col: -7, row: -4, kind: 'tree' },
-      { col: 7, row: -4, kind: 'tree' },
-      { col: -2, row: 3, kind: 'lamp' },
-      { col: 2, row: 3, kind: 'lamp' },
-      { col: 0, row: 5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('advanced', 2),
-  },
-  {
-    level: 17,
-    name: 'Harvest Double-Bridge',
-    subtitle:
-      'Two braided autumn viaducts weave over and under each other in a double-bridge gauntlet.',
-    tacticalNote:
-      'Twin overpasses! Place Belfries & Lanterns beside both bridges for massive double coverage.',
-    biome: 'autumn',
-    tier: 'advanced',
-    seed: 317,
-    housePos: [14, 0, 0],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'twin',
-    paths: [
-      [
-        [-16, -6],
-        [-6, -6],
-        [-6, 6],
-        [4, 6],
-        [4, -6],
-        [10, -6],
-        [10, 0],
-        [12, 0],
-      ],
-      [
-        [-16, 0],
-        [-2, 0],
-        [12, 0],
-      ],
-    ],
-    overpasses: [
-      {
-        x: -6,
-        z: 0,
-        axis: 'ns',
-        height: 2.15,
-        upperPathIndex: 0,
-        upperSegmentIndex: 1,
-      },
-      {
-        x: 4,
-        z: 0,
-        axis: 'ew',
-        height: 2.15,
-        upperPathIndex: 1,
-        upperSegmentIndex: 1,
-      },
-    ],
-    landmarks: [
-      { col: -1, row: -3, kind: 'fountain' },
-      { col: -1, row: 4, kind: 'crypt' },
-      { col: 6, row: 4, kind: 'tree' },
-      { col: -7, row: 4, kind: 'tree' },
-      { col: -1, row: 2, kind: 'lamp' },
-      { col: 6, row: -4, kind: 'lamp' },
-      { col: 3, row: 5, kind: 'grave' },
-      { col: -6, row: -5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('advanced', 2),
-  },
-  {
-    level: 18,
-    name: 'Glacier Switchyard',
-    subtitle:
-      'Three icy lanes cross a frozen northern fissure and converge on the southeast sanctuary.',
-    tacticalNote:
-      'Three lanes merge along the south avenue—stack Alchemists & Culverins on the final stretch!',
-    biome: 'winter',
-    tier: 'advanced',
-    seed: 318,
-    housePos: [14, 0, 6],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'hill',
-    waterRects: [{ c1: -2, r1: -5, c2: -2, r2: 2 }],
-    paths: [
-      [
-        [-16, -8],
-        [-8, -8],
-        [-8, -4],
-        [6, -4],
-        [6, 6],
-        [12, 6],
-      ],
-      [
-        [-16, 0],
-        [10, 0],
-        [10, 6],
-        [12, 6],
-      ],
-      [
-        [-16, 8],
-        [0, 8],
-        [0, 6],
-        [12, 6],
-      ],
-    ],
-    landmarks: [
-      { col: 0, row: -4, kind: 'crypt' },
-      { col: 6, row: -3, kind: 'fountain' },
-      { col: -6, row: 2, kind: 'tree' },
-      { col: 7, row: -4, kind: 'tree' },
-      { col: 1, row: 2, kind: 'lamp' },
-      { col: 4, row: -1, kind: 'lamp' },
-      { col: -6, row: -1, kind: 'grave' },
-      { col: 3, row: 5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('advanced', 3),
-  },
-]
+export const ADVANCED_MAPS = buildMapsFromText(
+  'advanced',
+  `
+13|Double Canal Estate|winter|307|14,0,0|-h|twin|2|-4,-5,-4,5 3,-5,3,5
+-16,-8 -12,-8 -12,-4 -2,-4 -2,-8 8,-8 8,-2 10,-2 10,0 12,0 ; -16,8 -12,8 -12,4 -2,4 -2,8 8,8 8,2 10,2 10,0 12,0
+-6,0:crypt 0,0:fountain 0,-3:lamp 0,3:lamp 6,-4:tree 6,4:tree 1,0:hedge 7,-5:grave
+Two frozen canals divide the snowy yard into three tight bridge islands.
+Long-range Aether Coils & Silver Marksmen shoot right across both icy canals!
+===
+14|Crimson Courtyard|crimson|308|0,0,-8|0|courtyard|2
+-14,8 -14,-6 -10,-6 -10,8 -4,8 -4,-2 0,-2 0,-6 ; 14,8 14,-6 10,-6 10,8 4,8 4,-2 0,-2 0,-6
+0,2:fountain -4,-4:crypt 4,-4:crypt -6,0:lamp 6,0:lamp -4,1:grave 4,1:grave 0,5:lamp
+Mirrored twin labyrinths climb toward a blood-moon courtyard mansion.
+Upgrade center-plaza towers to Level 3+ so they cover both wings.
+===
+15|Bog Labyrinth|marsh|309|14,0,-2|-h|hill|2|-5,-2,-3,0 1,1,3,3 2,-4,4,-3
+-16,-8 -10,-8 -10,4 -2,4 -2,-6 0,-6 0,-2 12,-2 ; -6,10 -6,8 8,8 8,0 10,0 10,-2 12,-2
+-7,-1:tree -7,1:crypt -1,0:lamp 6,3:fountain 6,-4:tree 6,5:grave -7,4:grave 3,0:lamp
+Glowing swamp lagoons force ghosts onto asymmetric braided lanes.
+South lane ghosts arrive fast—set target rules to FIRST near the porch!
+===
+16|Moonlit Causeway|moonlit|316|0,0,-8|0|courtyard|2|-7,0,-4,1 -1,0,1,1 4,0,7,1
+-16,8 -10,8 -10,6 -6,6 -6,-6 -4,-6 -4,-2 0,-2 0,-6 ; 16,8 10,8 10,6 6,6 6,-6 4,-6 4,-2 0,-2 0,-6
+-6,-3:crypt 6,-3:crypt 0,4:fountain -7,-4:tree 7,-4:tree -2,3:lamp 2,3:lamp 0,5:grave
+Three shimmering lake basins force twin lanes across narrow stone causeways to the north keep.
+Lock down the northern stone promenade where both causeway lanes funnel together!
+===
+17|Harvest Double-Bridge|autumn|317|14,0,0|-h|twin|2|-|-6,0:ns:0,1 4,0:ew:1,1
+-16,-6 -6,-6 -6,6 4,6 4,-6 10,-6 10,0 12,0 ; -16,0 -2,0 12,0
+-1,-3:fountain -1,4:crypt 6,4:tree -7,4:tree -1,2:lamp 6,-4:lamp 3,5:grave -6,-5:grave
+Two braided autumn viaducts weave over and under each other in a double-bridge gauntlet.
+Twin overpasses! Place Belfries & Lanterns beside both bridges for massive double coverage.
+===
+18|Glacier Switchyard|winter|318|14,0,6|-h|hill|3|-2,-5,-2,2
+-16,-8 -8,-8 -8,-4 6,-4 6,6 12,6 ; -16,0 10,0 10,6 12,6 ; -16,8 0,8 0,6 12,6
+0,-4:crypt 6,-3:fountain -6,2:tree 7,-4:tree 1,2:lamp 4,-1:lamp -6,-1:grave 3,5:grave
+Three icy lanes cross a frozen northern fissure and converge on the southeast sanctuary.
+Three lanes merge along the south avenue—stack Alchemists & Culverins on the final stretch!
+`,
+)

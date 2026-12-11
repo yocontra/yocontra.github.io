@@ -14,17 +14,14 @@ export class FrontierRoomClient extends Client {
   private onState: ConnectionNotice | undefined
   private handlers: RoomHandlers | undefined
   banked: number
-
   constructor(endpoint: string, banked: number, onState?: ConnectionNotice) {
     super(endpoint)
     this.banked = banked
     this.onState = onState
   }
-
   get signal(): AbortSignal {
     return this.startup.signal
   }
-
   /** The SDK calls this before opening the seat's transport. */
   protected override createRoom<T>(roomName: string, schema?: new () => T): Room<unknown, T> {
     const room = super.createRoom(roomName, schema)
@@ -52,22 +49,18 @@ export class FrontierRoomClient extends Client {
     })
     return room
   }
-
   attach(handlers: RoomHandlers): void {
     this.signal.throwIfAborted()
     this.handlers = handlers
   }
-
   release(): void {
     this.handlers = undefined
     this.onState = undefined
   }
 }
-
 function ownPlayer(room: Room<unknown, FrontierState>): PlayerRecord | undefined {
   return [...room.state.players.values()].find((player) => player.sessionId === room.sessionId)
 }
-
 export function waitForPlayer(
   room: Room<unknown, FrontierState>,
   signal: AbortSignal,

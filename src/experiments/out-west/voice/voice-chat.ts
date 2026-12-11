@@ -35,36 +35,20 @@ export interface VoiceChatOptions {
   muted?: (id: number) => boolean
   onState?: (state: VoiceState, message?: string) => void
 }
+
 export class VoiceChat {
-  private readonly live: {
-    enabled: boolean
-    connected: boolean
-    linked: boolean
-    foreground: boolean
-    sequence: number
-    capturing: boolean
-    talking: boolean
-    intent: boolean
-    silenced: boolean
-    micMuted: boolean
-    requested: boolean
-    listeners: number
-    generation: number
-    heartbeatAt: number
-    sampleAt: number
-    restartedAt: number
-  } = {
-    enabled: false,
-    connected: false,
-    linked: true,
+  private readonly live = {
+    enabled: false as boolean,
+    connected: false as boolean,
+    linked: true as boolean,
     foreground: !document.hidden,
     sequence: 0,
-    capturing: false,
-    talking: false,
-    intent: false,
-    silenced: false,
-    micMuted: false,
-    requested: false,
+    capturing: false as boolean,
+    talking: false as boolean,
+    intent: false as boolean,
+    silenced: false as boolean,
+    micMuted: false as boolean,
+    requested: false as boolean,
     listeners: 0,
     generation: -1,
     heartbeatAt: 0,
@@ -82,43 +66,15 @@ export class VoiceChat {
   private readonly localMuted = new Set<number>()
   private peers: readonly VoicePeer[] = []
   private preference = ''
-  private readonly unbind: () => void
+  private readonly ac = new AbortController()
+  private readonly offInput: () => void
   constructor(options: VoiceChatOptions) {
     this.o = options
     this.transport = new VoiceTransport({
       audio: options.audio,
       microphone: options.microphone,
       muted: (id) => this.localMuted.has(id) || options.muted?.(id) === true,
-      onState: (state, message) => {
-        if (state === 'error') {
-          this.fail(message ?? 'Voice connection lost. Retry voice.')
-        } else if (this.live.enabled && this.live.requested) {
-          this.live.connected = true
-          this.playbackMessage = message
-          if (this.microphone) {
-            const { sequence, generation } = this.live
-            const current = () =>
-              this.live.enabled &&
-              this.live.connected &&
-              sequence === this.live.sequence &&
-              generation === this.live.generation
-            void this.transport
-              .replaceMicrophone(this.microphone, current)
-              .then(() => {
-                if (current()) {
-                  this.setState('live', message)
-                }
-              })
-              .catch((error: unknown) => {
-                if (current()) {
-                  this.captureFailed(error)
-                }
-              })
-          } else {
-            this.setState('live', message)
-          }
-        }
-      },
+      onState: (s, m) => this.onTransportState(s, m),
     })
     const blur = () => {
       this.live.foreground = false
@@ -127,31 +83,45 @@ export class VoiceChat {
     const focus = () => {
       this.live.foreground = !document.hidden
     }
-    const visibility = () => (document.hidden ? blur() : focus())
-    globalThis.addEventListener('blur', blur)
-    globalThis.addEventListener('focus', focus)
-    document.addEventListener('visibilitychange', visibility)
-    const offInput = onMicrophoneInput(() => this.restartCapture())
-    const devices = () => {
-      void this.followDevices().catch(() => undefined)
+    const opt = { signal: this.ac.signal }
+    globalThis.addEventListener('blur', blur, opt)
+    globalThis.addEventListener('focus', focus, opt)
+    document.addEventListener('visibilitychange', () => (document.hidden ? blur() : focus()), opt)
+    this.offInput = onMicrophoneInput(() => this.restartCapture())
+    const dev = () => void this.followDevices().catch(() => undefined)
+    navigator.mediaDevices?.addEventListener('devicechange', dev, opt)
+  }
+  private onTransportState(state: 'live' | 'error', msg?: string): void {
+    if (state === 'error') {
+      this.stopCapture()
+      this.setState('error', msg ?? 'Voice connection lost. Retry voice.')
+      return
     }
-    navigator.mediaDevices?.addEventListener('devicechange', devices)
-    this.unbind = () => {
-      globalThis.removeEventListener('blur', blur)
-      globalThis.removeEventListener('focus', focus)
-      document.removeEventListener('visibilitychange', visibility)
-      navigator.mediaDevices?.removeEventListener('devicechange', devices)
-      offInput()
+    if (!(this.live.enabled && this.live.requested)) {
+      return
     }
+    this.live.connected = true
+    this.playbackMessage = msg
+    if (!this.microphone) {
+      this.setState('live', msg)
+      return
+    }
+    const { sequence, generation } = this.live
+    const cur = () =>
+      this.live.enabled &&
+      this.live.connected &&
+      sequence === this.live.sequence &&
+      generation === this.live.generation
+    void this.transport
+      .replaceMicrophone(this.microphone, cur)
+      .then(() => cur() && this.setState('live', msg))
+      .catch((e: unknown) => cur() && this.captureFailed(e))
   }
   get current(): VoiceState {
     return this.state
   }
   get isLive(): boolean {
     return this.live.connected
-  }
-  get micMutedState(): boolean {
-    return this.live.micMuted
   }
   setEnabled(on: boolean): void {
     if (this.live.enabled === on) {
@@ -161,10 +131,10 @@ export class VoiceChat {
     this.live.enabled = on
     if (on) {
       this.retry()
-    } else {
-      this.stopCapture()
-      this.setState('off')
+      return
     }
+    this.stopCapture()
+    this.setState('off')
   }
   retry(): void {
     if (!this.live.enabled || this.live.capturing) {
@@ -184,19 +154,12 @@ export class VoiceChat {
       return
     }
     this.live.linked = on
-    this.quiet()
-    this.live.requested = false
-    this.preference = ''
-    this.live.connected = false
-    this.live.generation = -1
-    void this.transport.stop()
+    this.dropLink()
     if (this.live.enabled) {
       if (on) {
         this.refreshInterest(true)
-        this.setState('standby')
-      } else {
-        this.setState('standby', 'Waiting for the game connection…')
       }
+      this.setState('standby', on ? undefined : 'Waiting for the game connection…')
     }
   }
   setTalking(on: boolean): void {
@@ -230,27 +193,26 @@ export class VoiceChat {
     }
     this.refreshInterest()
   }
-  receive(control: VoiceServerControl): void {
+  receive(c: VoiceServerControl): void {
     if (!(this.live.enabled && this.live.requested)) {
       return
     }
-    if (control.type === 'voice_error') {
-      this.fail(control.message)
-      return
-    }
-    if (control.type === 'voice_status') {
-      this.live.listeners = control.listeners
-      this.transport.setSpeakers(control.speakers)
+    if (c.type === 'voice_error') {
+      this.stopCapture()
+      this.setState('error', c.message)
+    } else if (c.type === 'voice_status') {
+      this.live.listeners = c.listeners
+      this.transport.setSpeakers(c.speakers)
       this.setState(this.state)
-    } else if (control.type === 'voice_standby') {
+    } else if (c.type === 'voice_standby') {
       this.live.generation = -1
       this.live.connected = false
       void this.transport.stop()
       this.setState('standby')
-    } else if (control.generation !== this.live.generation) {
-      this.live.generation = control.generation
+    } else if (c.generation !== this.live.generation) {
+      this.live.generation = c.generation
       this.setState('connecting', 'Connecting to nearby players…')
-      void this.transport.connect(control, null)
+      void this.transport.connect(c, null)
     }
   }
   update(peers: readonly VoicePeer[], own?: { x: number; z: number }): void {
@@ -267,16 +229,17 @@ export class VoiceChat {
   async dispose(): Promise<void> {
     this.live.enabled = false
     this.stopCapture()
-    this.unbind()
+    this.ac.abort()
+    this.offInput()
     await this.transport.stop()
     this.setState('off')
   }
   private async capture(): Promise<void> {
     this.live.capturing = true
-    const sequence = ++this.live.sequence
+    const seq = ++this.live.sequence
     const deviceId = getMicrophoneInput()
-    const active = () => this.live.enabled && sequence === this.live.sequence
-    let candidate: MediaStreamTrack | undefined
+    const active = () => this.live.enabled && seq === this.live.sequence
+    let cand: MediaStreamTrack | undefined
     if (!this.live.connected) {
       this.setState(
         'connecting',
@@ -284,19 +247,19 @@ export class VoiceChat {
       )
     }
     try {
-      candidate = await captureMicrophone(deviceId)
-      candidate.enabled = false
+      cand = await captureMicrophone(deviceId)
+      cand.enabled = false
       if (!active()) {
         return
       }
-      this.pendingMicrophone = candidate
-      const reused = await this.transport.replaceMicrophone(candidate, active)
+      this.pendingMicrophone = cand
+      const reused = await this.transport.replaceMicrophone(cand, active)
       if (!active()) {
         return
       }
-      const track = candidate
+      const track = cand
       this.pendingMicrophone = null
-      candidate = undefined
+      cand = undefined
       this.microphone = track
       track.addEventListener('ended', this.microphoneEnded)
       // Safari can end the track while the transport swap is pending; its event is already gone.
@@ -309,26 +272,26 @@ export class VoiceChat {
       this.microphoneMessage = undefined
       this.setState(reused || this.live.connected ? 'live' : 'standby')
       this.sample(true)
-    } catch (error) {
+    } catch (e) {
       if (active()) {
-        if (
+        const missing =
           deviceId &&
-          error instanceof Error &&
-          error.cause instanceof DOMException &&
-          ['NotFoundError', 'OverconstrainedError'].includes(error.cause.name)
-        ) {
+          e instanceof Error &&
+          e.cause instanceof DOMException &&
+          ['NotFoundError', 'OverconstrainedError'].includes(e.cause.name)
+        if (missing) {
           setMicrophoneInput('')
-          return
+        } else {
+          this.captureFailed(e)
         }
-        this.captureFailed(error)
       }
     } finally {
-      if (this.pendingMicrophone === candidate) {
+      if (this.pendingMicrophone === cand) {
         this.pendingMicrophone = null
       }
-      candidate?.stop()
+      cand?.stop()
       this.live.capturing = false
-      if (this.live.enabled && sequence !== this.live.sequence && this.state !== 'error') {
+      if (this.live.enabled && seq !== this.live.sequence && this.state !== 'error') {
         this.retry()
       }
     }
@@ -377,23 +340,22 @@ export class VoiceChat {
     this.refreshInterest()
     this.setState(this.live.connected ? 'live' : 'standby')
   }
-  private fail(message: string): void {
-    this.stopCapture()
-    this.setState('error', message)
-  }
-  private stopCapture(): void {
-    this.live.sequence++
+  private dropLink(): void {
     this.quiet()
-    if (this.live.requested && this.live.linked) {
-      this.o.send({ type: 'voice_off' })
-    }
     this.live.requested = false
     this.preference = ''
     this.live.generation = -1
     this.live.connected = false
+    void this.transport.stop()
+  }
+  private stopCapture(): void {
+    this.live.sequence++
+    if (this.live.requested && this.live.linked) {
+      this.o.send({ type: 'voice_off' })
+    }
     this.microphoneMessage = undefined
     this.releaseMicrophone()
-    void this.transport.stop()
+    this.dropLink()
   }
   private releaseMicrophone(): void {
     this.pendingMicrophone?.stop()
@@ -403,10 +365,9 @@ export class VoiceChat {
     this.microphone?.removeEventListener('ended', this.microphoneEnded)
     this.microphone?.stop()
     this.microphone = null
-    const sequence = this.live.sequence
-    void this.transport
-      .replaceMicrophone(null, () => this.live.enabled && sequence === this.live.sequence)
-      .catch(() => undefined)
+    const seq = this.live.sequence
+    const ok = () => this.live.enabled && seq === this.live.sequence
+    void this.transport.replaceMicrophone(null, ok).catch(() => undefined)
   }
   private quiet(): void {
     this.live.talking = false
@@ -421,18 +382,14 @@ export class VoiceChat {
       return
     }
     this.live.sampleAt = now + 100
+    const l = this.live
     const permitted =
-      this.live.enabled &&
-      this.live.linked &&
-      this.live.foreground &&
-      !this.live.silenced &&
-      !this.live.micMuted &&
-      this.o.audioRunning()
+      l.enabled && l.linked && l.foreground && !l.silenced && !l.micMuted && this.o.audioRunning()
     const ptt = this.o.settings().voicePushToTalk
     if (this.microphone) {
-      this.microphone.enabled = permitted && (!ptt || this.live.talking)
+      this.microphone.enabled = permitted && (!ptt || l.talking)
     }
-    const speaking = permitted && (ptt ? this.live.talking : this.activity?.speaking() === true)
+    const speaking = permitted && (ptt ? l.talking : this.activity?.speaking() === true)
     this.sendIntent(speaking && this.microphone?.readyState === 'live')
   }
   private sendIntent(on: boolean): void {
@@ -453,30 +410,30 @@ export class VoiceChat {
       return
     }
     const muted = this.peers
-      .filter((peer) => this.localMuted.has(peer.id) || this.o.muted?.(peer.id))
-      .map((peer) => peer.id)
+      .filter((p) => this.localMuted.has(p.id) || this.o.muted?.(p.id))
+      .map((p) => p.id)
     const control = {
       type: 'voice_on' as const,
       listening: !this.live.silenced && this.o.listening(),
       muted,
     }
-    const preference = JSON.stringify(control)
-    if (force || preference !== this.preference) {
-      this.preference = preference
+    const pref = JSON.stringify(control)
+    if (force || pref !== this.preference) {
+      this.preference = pref
       this.live.requested = true
       this.o.send(control)
     }
   }
   private setState(next: VoiceState, message?: string): void {
-    const receiveOnly =
+    const ro =
       (next === 'standby' || next === 'live' || next === 'listening') && this.microphoneMessage
-    const state = receiveOnly ? 'listening' : next
+    const state = ro ? 'listening' : next
     this.state = state
     if (state !== 'live') {
       this.playbackMessage = undefined
     }
     let status = message ?? (state === 'live' ? this.playbackMessage : undefined)
-    if (receiveOnly) {
+    if (ro) {
       status = `Listening only. ${this.microphoneMessage}`
     } else if (!status && state === 'standby') {
       status = this.live.listeners > 0 ? 'Ready · nearby listeners' : 'Ready · no nearby listeners'

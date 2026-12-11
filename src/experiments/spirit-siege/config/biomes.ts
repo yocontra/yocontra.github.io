@@ -27,197 +27,67 @@ export interface BiomePalette {
   previewPath: string
 }
 
-export const BIOME_PALETTES: Record<MapBiome, BiomePalette> = {
-  moonlit: {
-    id: 'moonlit',
-    name: 'Moonlit Manor',
-    skyTop: '#060a18',
-    skyMid: '#0f1f3f',
-    skyHorizon: '#1c3963',
-    fogColor: '#0e1932',
-    moonColor: '#edf5ff',
-    moonHalo: '#93c5fd',
-    grassBase: '#224247',
-    grassLight: '#2e595b',
-    grassDark: '#172e36',
-    grassHighlight: '#417873',
-    cobbleBase: '#5c6985',
-    cobbleMortar: '#1b2233',
-    curbColor: '#72809b',
-    laneTrim: '#38bdf8',
-    waterColor: '#134e6f',
-    waterEmissive: '#08263b',
-    treePalette: ['#1c3f42', '#1a364a', '#244b47', '#293e54'],
-    ambientTint: '#293a66',
-    sunTint: '#dcebff',
-    rimTint: '#ffb464',
-    previewBg: '#203f47',
-    previewPath: '#6e7da0',
-  },
-  autumn: {
-    id: 'autumn',
-    name: 'Pumpkin Orchard',
-    skyTop: '#120a1c',
-    skyMid: '#261433',
-    skyHorizon: '#472434',
-    fogColor: '#1d1226',
-    moonColor: '#fef3c7',
-    moonHalo: '#fb923c',
-    grassBase: '#382d20',
-    grassLight: '#4f3d27',
-    grassDark: '#261e15',
-    grassHighlight: '#664c29',
-    cobbleBase: '#635147',
-    cobbleMortar: '#261c18',
-    curbColor: '#786458',
-    laneTrim: '#fb923c',
-    waterColor: '#134e4a',
-    waterEmissive: '#082927',
-    treePalette: ['#9a3412', '#b45309', '#7c2d12', '#c2410c'],
-    ambientTint: '#422c40',
-    sunTint: '#ffe4c4',
-    rimTint: '#fb923c',
-    previewBg: '#3b2e21',
-    previewPath: '#856c5d',
-  },
-  winter: {
-    id: 'winter',
-    name: 'Frosty Estate',
-    skyTop: '#071122',
-    skyMid: '#122647',
-    skyHorizon: '#264670',
-    fogColor: '#122038',
-    moonColor: '#f0f9ff',
-    moonHalo: '#7dd3fc',
-    grassBase: '#425970',
-    grassLight: '#617e99',
-    grassDark: '#2d4054',
-    grassHighlight: '#8fb2cc',
-    cobbleBase: '#596e87',
-    cobbleMortar: '#233142',
-    curbColor: '#8ba0b8',
-    laneTrim: '#67e8f9',
-    waterColor: '#164e63',
-    waterEmissive: '#0a2b38',
-    treePalette: ['#244c5c', '#336173', '#4e7d8f', '#2d5166'],
-    ambientTint: '#324b73',
-    sunTint: '#e6f4ff',
-    rimTint: '#93c5fd',
-    previewBg: '#3e5873',
-    previewPath: '#7b95b0',
-  },
-  marsh: {
-    id: 'marsh',
-    name: 'Misty Bog',
-    skyTop: '#051414',
-    skyMid: '#0d2929',
-    skyHorizon: '#16403c',
-    fogColor: '#0c1f20',
-    moonColor: '#d1fae5',
-    moonHalo: '#34d399',
-    grassBase: '#1c332b',
-    grassLight: '#28473b',
-    grassDark: '#12211c',
-    grassHighlight: '#386350',
-    cobbleBase: '#465750',
-    cobbleMortar: '#18221e',
-    curbColor: '#586b62',
-    laneTrim: '#34d399',
-    waterColor: '#115e59',
-    waterEmissive: '#072e2b',
-    treePalette: ['#1c3b30', '#244736', '#18332c', '#2c5440'],
-    ambientTint: '#204540',
-    sunTint: '#d8f7eb',
-    rimTint: '#4ade80',
-    previewBg: '#1a362c',
-    previewPath: '#5d7369',
-  },
-  crimson: {
-    id: 'crimson',
-    name: 'Blood-Moon Manor',
-    skyTop: '#140610',
-    skyMid: '#300b1d',
-    skyHorizon: '#521429',
-    fogColor: '#1d0a15',
-    moonColor: '#fecdd3',
-    moonHalo: '#fb7185',
-    grassBase: '#30202d',
-    grassLight: '#422a3c',
-    grassDark: '#1e131d',
-    grassHighlight: '#59374d',
-    cobbleBase: '#564759',
-    cobbleMortar: '#1e1721',
-    curbColor: '#6f5c73',
-    laneTrim: '#f43f5e',
-    waterColor: '#6b1429',
-    waterEmissive: '#360814',
-    treePalette: ['#7f1d1d', '#9f1239', '#581c36', '#881337'],
-    ambientTint: '#4a2638',
-    sunTint: '#ffd6de',
-    rimTint: '#fb7185',
-    previewBg: '#362030',
-    previewPath: '#7a637d',
-  },
-  crypt: {
-    id: 'crypt',
-    name: 'Ashen Catacombs',
-    skyTop: '#090717',
-    skyMid: '#1a1236',
-    skyHorizon: '#2c1d57',
-    fogColor: '#120d24',
-    moonColor: '#ede9fe',
-    moonHalo: '#a78bfa',
-    grassBase: '#252238',
-    grassLight: '#332e4c',
-    grassDark: '#171526',
-    grassHighlight: '#474069',
-    cobbleBase: '#56526e',
-    cobbleMortar: '#1c192b',
-    curbColor: '#726d8f',
-    laneTrim: '#c084fc',
-    waterColor: '#3b1d6e',
-    waterEmissive: '#1c0c38',
-    treePalette: ['#2e2647', '#3b2f5c', '#231e38', '#46386b'],
-    ambientTint: '#362c59',
-    sunTint: '#e8e0ff',
-    rimTint: '#c084fc',
-    previewBg: '#27223d',
-    previewPath: '#726c91',
-  },
-}
+const KEYS =
+  'id name skyTop skyMid skyHorizon fogColor moonColor moonHalo grassBase grassLight grassDark grassHighlight cobbleBase cobbleMortar curbColor laneTrim waterColor waterEmissive treePalette ambientTint sunTint rimTint previewBg previewPath'.split(
+    ' ',
+  )
 
-export const MAP_TIER_SPECS: Record<
-  MapTier,
-  { id: MapTier; label: string; color: string; bg: string; starBonus: number }
-> = {
-  beginner: {
-    id: 'beginner',
-    label: 'Beginner',
-    color: '#4ade80',
-    bg: 'rgba(74, 222, 128, 0.16)',
-    starBonus: 0,
-  },
-  intermediate: {
-    id: 'intermediate',
-    label: 'Intermediate',
-    color: '#38bdf8',
-    bg: 'rgba(56, 189, 248, 0.16)',
-    starBonus: 5,
-  },
-  advanced: {
-    id: 'advanced',
-    label: 'Advanced',
-    color: '#fb923c',
-    bg: 'rgba(251, 146, 60, 0.16)',
-    starBonus: 12,
-  },
-  expert: {
-    id: 'expert',
-    label: 'Expert',
-    color: '#f87171',
-    bg: 'rgba(248, 113, 113, 0.18)',
-    starBonus: 20,
-  },
-}
+const BIOME_ROWS: readonly (readonly [string, string, string])[] = [
+  [
+    'moonlit|Moonlit Manor|#060a18|#0f1f3f|#1c3963|#0e1932|#edf5ff|#93c5fd',
+    '#224247|#2e595b|#172e36|#417873|#5c6985|#1b2233|#72809b|#38bdf8',
+    '#134e6f|#08263b|#1c3f42,#1a364a,#244b47,#293e54|#293a66|#dcebff|#ffb464|#203f47|#6e7da0',
+  ],
+  [
+    'autumn|Pumpkin Orchard|#120a1c|#261433|#472434|#1d1226|#fef3c7|#fb923c',
+    '#382d20|#4f3d27|#261e15|#664c29|#635147|#261c18|#786458|#fb923c',
+    '#134e4a|#082927|#9a3412,#b45309,#7c2d12,#c2410c|#422c40|#ffe4c4|#fb923c|#3b2e21|#856c5d',
+  ],
+  [
+    'winter|Frosty Estate|#071122|#122647|#264670|#122038|#f0f9ff|#7dd3fc',
+    '#425970|#617e99|#2d4054|#8fb2cc|#596e87|#233142|#8ba0b8|#67e8f9',
+    '#164e63|#0a2b38|#244c5c,#336173,#4e7d8f,#2d5166|#324b73|#e6f4ff|#93c5fd|#3e5873|#7b95b0',
+  ],
+  [
+    'marsh|Misty Bog|#051414|#0d2929|#16403c|#0c1f20|#d1fae5|#34d399',
+    '#1c332b|#28473b|#12211c|#386350|#465750|#18221e|#586b62|#34d399',
+    '#115e59|#072e2b|#1c3b30,#244736,#18332c,#2c5440|#204540|#d8f7eb|#4ade80|#1a362c|#5d7369',
+  ],
+  [
+    'crimson|Blood-Moon Manor|#140610|#300b1d|#521429|#1d0a15|#fecdd3|#fb7185',
+    '#30202d|#422a3c|#1e131d|#59374d|#564759|#1e1721|#6f5c73|#f43f5e',
+    '#6b1429|#360814|#7f1d1d,#9f1239,#581c36,#881337|#4a2638|#ffd6de|#fb7185|#362030|#7a637d',
+  ],
+  [
+    'crypt|Ashen Catacombs|#090717|#1a1236|#2c1d57|#120d24|#ede9fe|#a78bfa',
+    '#252238|#332e4c|#171526|#474069|#56526e|#1c192b|#726d8f|#c084fc',
+    '#3b1d6e|#1c0c38|#2e2647,#3b2f5c,#231e38,#46386b|#362c59|#e8e0ff|#c084fc|#27223d|#726c91',
+  ],
+]
+
+export const BIOME_PALETTES = Object.fromEntries(
+  BIOME_ROWS.map((parts) => {
+    const vals = parts.join('|').split('|')
+    const obj: Record<string, unknown> = {}
+    KEYS.forEach((k, i) => {
+      obj[k] = k === 'treePalette' ? vals[i].split(',') : vals[i]
+    })
+    return [vals[0], obj]
+  }),
+) as unknown as Record<MapBiome, BiomePalette>
+
+export const MAP_TIER_SPECS = Object.fromEntries(
+  (
+    [
+      ['beginner|Beginner|#4ade80|rgba(74, 222, 128, 0.16)', 0],
+      ['intermediate|Intermediate|#38bdf8|rgba(56, 189, 248, 0.16)', 5],
+      ['advanced|Advanced|#fb923c|rgba(251, 146, 60, 0.16)', 12],
+      ['expert|Expert|#f87171|rgba(248, 113, 113, 0.18)', 20],
+    ] as const
+  ).map(([meta, starBonus]) => {
+    const [id, label, color, bg] = meta.split('|')
+    return [id, { id, label, color, bg, starBonus }]
+  }),
+) as Record<MapTier, { id: MapTier; label: string; color: string; bg: string; starBonus: number }>
 
 export const MAP_TIER_ORDER: MapTier[] = ['beginner', 'intermediate', 'advanced', 'expert']

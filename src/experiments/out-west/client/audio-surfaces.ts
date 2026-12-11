@@ -13,7 +13,6 @@ import {
   type TownLayout,
 } from '../ffa/sim/layout.ts'
 import { surfaceTop } from '../ffa/sim/surfaces.ts'
-
 export type ImpactMaterial =
   | 'body'
   | 'wood'
@@ -24,13 +23,11 @@ export type ImpactMaterial =
   | 'water'
   | 'soft'
 export type StepSurface = 'dirt' | 'wood' | 'stone' | 'metal' | 'straw' | 'water'
-
 const STONE_BUILDINGS: ReadonlySet<string> = new Set(['bank', 'jail', 'church', 'tower'])
 /** Floors laid with straw rather than boards. */
 const STRAW_BUILDINGS: ReadonlySet<string> = new Set(['barn', 'stable'])
 /** Flagged floors inside the masonry buildings that have them. */
 const STONE_FLOORS: ReadonlySet<string> = new Set(['bank', 'jail'])
-
 const COVER_MATERIAL: Partial<Record<CoverKind, ImpactMaterial>> = {
   anvil: 'metal',
   bars: 'metal',
@@ -55,7 +52,6 @@ const COVER_STEP: Partial<Record<CoverKind, StepSurface>> = {
   well: 'stone',
   hay: 'straw',
 }
-
 /** A round into the floor strikes what a boot would stand on there. */
 const GROUND_HIT: Readonly<Record<StepSurface, ImpactMaterial>> = {
   dirt: 'dirt',
@@ -65,18 +61,14 @@ const GROUND_HIT: Readonly<Record<StepSurface, ImpactMaterial>> = {
   straw: 'soft',
   water: 'water',
 }
-
 /** How close (m) a point must be to a face to count as hitting it. */
 const SKIN = 0.35
 const GROUND = 0.15
-
 const inside = (r: { x: number; z: number; w: number; d: number }, x: number, z: number, pad = 0) =>
   x >= r.x - pad && x <= r.x + r.w + pad && z >= r.z - pad && z <= r.z + r.d + pad
-
 function buildingAt(layout: TownLayout, x: number, z: number, pad: number): Building | undefined {
   return layout.buildings.find((b) => inside(b, x, z, pad))
 }
-
 function coverAt(layout: TownLayout, x: number, y: number, z: number): Cover | undefined {
   return layout.cover.find((c) => {
     const y0 = c.y0 ?? 0
@@ -84,7 +76,6 @@ function coverAt(layout: TownLayout, x: number, y: number, z: number): Cover | u
     return inside(c, x, z, SKIN * 0.6) && y >= y0 - 0.1 && y <= top + 0.15
   })
 }
-
 function coverMaterial(c: Cover, y: number): ImpactMaterial {
   const top = (c.y0 ?? 0) + (c.top ?? 1)
   if (WATER_TOPS.has(c.kind) && y > top - 0.15) {
@@ -96,7 +87,6 @@ function coverMaterial(c: Cover, y: number): ImpactMaterial {
   }
   return COVER_MATERIAL[c.kind] ?? 'wood'
 }
-
 function nearGlass(grid: Grid | undefined, x: number, y: number, z: number): boolean {
   if (!grid) {
     return false
@@ -107,11 +97,9 @@ function nearGlass(grid: Grid | undefined, x: number, y: number, z: number): boo
     return Math.abs(across - g.at) < 0.2 && along >= g.a0 && along <= g.a1 && y >= g.y0 && y <= g.y1
   })
 }
-
 function onSlab(list: readonly Surface[], x: number, y: number, z: number): boolean {
   return list.some((s) => inside(s, x, z, 0.05) && Math.abs(surfaceTop(s, x, z) - y) < 0.3)
 }
-
 /** The material at the end of a shot that hit scenery (not a rider); null when it hit nothing. */
 export function impactMaterial(
   at: { x: number; y: number; z: number },
@@ -155,7 +143,6 @@ export function impactMaterial(
   }
   return y < 0.5 ? 'dirt' : null
 }
-
 /** What a rider standing with feet at (x, y, z) is standing on. */
 export function stepSurface(
   x: number,
@@ -179,8 +166,5 @@ export function stepSurface(
   const cover = layout.cover.find(
     (c) => inside(c, x, z, 0.1) && Math.abs((c.y0 ?? 0) + (c.top ?? 0) - y) < 0.35,
   )
-  if (cover) {
-    return COVER_STEP[cover.kind] ?? 'wood'
-  }
-  return 'wood'
+  return cover ? (COVER_STEP[cover.kind] ?? 'wood') : 'wood'
 }

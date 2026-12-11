@@ -1,6 +1,6 @@
-import { AudioDebug, audioDebugMode } from './debug.ts'
-import { DeckPool } from './deck-pool.ts'
-import { db, softClipCurve, taper } from './math.ts'
+import { createNoiseBuffer } from '../../shared/platform/synth.ts'
+import { db, filterNode, gainNode, impulseBuffer, masterLimiterChain, taper } from './math.ts'
+import { createDeckPool } from './stream.ts'
 import {
   type AudioGraph,
   type AudioRuntime,
@@ -13,123 +13,141 @@ import {
   type VoiceChatNode,
   type VolumeKind,
 } from './types.ts'
-
-function makeImpulse(ctx: AudioContext, seconds: number): AudioBuffer {
-  const len = Math.floor(ctx.sampleRate * seconds)
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate)
-  for (let c = 0; c < 2; c++) {
-    const d = buf.getChannelData(c)
-    let lp = 0
-    for (let i = 0; i < len; i++) {
-      const t = i / len
-      lp = lp * 0.6 + (Math.random() * 2 - 1) * 0.4
-      d[i] = lp * (1 - t) ** 3.2 * (i < 400 ? i / 400 : 1)
+export interface MeterFrame {
+  t: number
+  tap: string
+  peak: number
+  rms: number
+  hf: number
+  bad: boolean
+}
+export interface AudioEvent {
+  t: number
+  name: string
+  args: string
+}
+interface Tap {
+  name: string
+  node: AnalyserNode
+  time: Float32Array<ArrayBuffer>
+  freq: Float32Array<ArrayBuffer>
+}
+const toDb = (v: number) => (v > 0 ? 20 * Math.log10(v) : -200)
+const fmt = (a: unknown): string => {
+  if (typeof a === 'number') {
+    return Number.isFinite(a) ? String(Math.round(a * 1000) / 1000) : String(a)
+  }
+  if (typeof a === 'object' && a !== null) {
+    try {
+      return JSON.stringify(a)
+    } catch {
+      return '[obj]'
     }
   }
-  return buf
+  return String(a)
 }
 
-function makeNoise(ctx: AudioContext, seconds: number): AudioBuffer {
-  const len = Math.floor(ctx.sampleRate * seconds)
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate)
-  const d = buf.getChannelData(0)
-  for (let i = 0; i < len; i++) {
-    d[i] = Math.random() * 2 - 1
+export class AudioDebug {
+  readonly frames: MeterFrame[] = []
+  readonly events: AudioEvent[] = []
+  readonly raw: boolean
+  private readonly taps: Tap[] = []
+  private readonly warned = new Set<string>()
+  private readonly ctx: AudioContext
+  private readonly statsOf: () => Record<string, number>
+  constructor(ctx: AudioContext, mode: string, stats: () => Record<string, number> = () => ({})) {
+    this.ctx = ctx
+    this.statsOf = stats
+    this.raw = mode === 'raw'
+    const tick = () => {
+      this.sample()
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    Reflect.set(globalThis, '__owAudio', this)
   }
-  return buf
+  tap(name: string, src: AudioNode): void {
+    const node = this.ctx.createAnalyser()
+    node.fftSize = 2048
+    node.smoothingTimeConstant = 0
+    src.connect(node)
+    this.taps.push({
+      name,
+      node,
+      time: new Float32Array(node.fftSize),
+      freq: new Float32Array(node.frequencyBinCount),
+    })
+  }
+  log(name: string, ...args: unknown[]): void {
+    this.events.push({ t: this.ctx.currentTime, name, args: args.map((a) => fmt(a)).join(', ') })
+    if (this.events.length > 4000) {
+      this.events.shift()
+    }
+  }
+  warn(label: string, value: unknown): void {
+    this.log('BAD', label, value)
+    if (!this.warned.has(label)) {
+      this.warned.add(label)
+      console.warn(`[audio] bad value for ${label}:`, value)
+    }
+  }
+  private sample(): void {
+    const t = this.ctx.currentTime
+    const binHz = this.ctx.sampleRate / 2048
+    const lo = Math.floor(4000 / binHz)
+    const hi = Math.ceil(12_000 / binHz)
+    for (const tap of this.taps) {
+      tap.node.getFloatTimeDomainData(tap.time)
+      let peak = 0
+      let sum = 0
+      let bad = false
+      for (const s of tap.time) {
+        if (!Number.isFinite(s)) {
+          bad = true
+          continue
+        }
+        peak = Math.max(peak, Math.abs(s))
+        sum += s * s
+      }
+      tap.node.getFloatFrequencyData(tap.freq)
+      let e = 0
+      for (let i = lo; i <= hi; i++) {
+        e += 10 ** ((tap.freq[i] ?? -200) / 10)
+      }
+      this.frames.push({
+        t,
+        tap: tap.name,
+        peak: toDb(peak),
+        rms: toDb(Math.sqrt(sum / tap.time.length)),
+        hf: 10 * Math.log10(e / (hi - lo + 1) + 1e-30),
+        bad,
+      })
+    }
+    if (this.frames.length > 40_000) {
+      this.frames.splice(0, this.frames.length - 40_000)
+    }
+  }
+  stats = (): Record<string, number> => this.statsOf()
+  clear(): void {
+    this.frames.length = 0
+    this.events.length = 0
+  }
 }
-
-/**
- * Dry TTS floats on top of a scene; a voice in the street comes back off the facades. Every line
- * sends into a slap (95 ms, band-limited like timber and adobe) and a short, dark room (0.6 s),
- * both returning on the voice bus so the voice slider still owns them. Sends: `VOICE_ROOM`.
- */
-function buildVoiceRoom(ctx: AudioContext, voiceBus: GainNode): GainNode {
-  const voiceRoom = ctx.createGain()
-  const slap = ctx.createDelay(0.3)
-  slap.delayTime.value = 0.095
-  const hp = ctx.createBiquadFilter()
-  hp.type = 'highpass'
-  hp.frequency.value = 350
-  const lp = ctx.createBiquadFilter()
-  lp.type = 'lowpass'
-  lp.frequency.value = 3200
-  const slapGain = ctx.createGain()
-  slapGain.gain.value = db(-15)
-  voiceRoom.connect(slap).connect(hp).connect(lp).connect(slapGain).connect(voiceBus)
-  const room = ctx.createConvolver()
-  room.buffer = makeImpulse(ctx, 0.6)
-  const roomLp = ctx.createBiquadFilter()
-  roomLp.type = 'lowpass'
-  roomLp.frequency.value = 4500
-  const roomGain = ctx.createGain()
-  roomGain.gain.value = db(-17)
-  voiceRoom.connect(room).connect(roomLp).connect(roomGain).connect(voiceBus)
-  return voiceRoom
-}
-
-function tapDebugMeters(
-  ctx: AudioContext,
-  dbg: AudioDebug,
-  clip: WaveShaperNode,
-  buses: Record<Bus, GainNode>,
-): void {
-  dbg.tap('out', clip)
-  dbg.tap('music', buses.music)
-  // the meters read the bell as SFX, as they always have: sum the call's own bus in
-  const sfx = ctx.createGain()
-  buses.sfx.connect(sfx)
-  buses.call.connect(sfx)
-  dbg.tap('sfx', sfx)
-  dbg.tap('amb', buses.amb)
-  dbg.tap('voice', buses.voice)
-}
-
 function buildAudioGraph(
   ctx: AudioContext,
   volumes: Readonly<Record<VolumeKind, number>>,
-  roomAmount: number,
   dbg: AudioDebug | null,
 ): AudioGraph {
-  // Headroom: master at -3 dB into a gentle glue compressor, then a brickwall limiter.
-  const glue = ctx.createDynamicsCompressor()
-  glue.threshold.value = -16
-  glue.knee.value = 10
-  glue.ratio.value = 3
-  glue.attack.value = 0.005
-  glue.release.value = 0.2
-  const limiter = ctx.createDynamicsCompressor()
-  limiter.threshold.value = -2
-  limiter.knee.value = 0
-  limiter.ratio.value = 20
-  limiter.attack.value = 0.001
-  limiter.release.value = 0.08
-  const trim = ctx.createGain()
-  trim.gain.value = db(-2)
-  const master = ctx.createGain()
-  master.gain.value = db(-3)
-  // Backstop only: a transparent soft clipper after the limiter, so nothing
-  // that slips past it can ever reach the DAC as a hard-clipped square.
-  const clip = ctx.createWaveShaper()
-  clip.curve = softClipCurve()
-  clip.oversample = '2x'
-  master.connect(glue).connect(trim).connect(limiter).connect(clip).connect(ctx.destination)
-
-  const gainTo = (v: number, to: AudioNode) => {
-    const g = ctx.createGain()
-    g.gain.value = v
-    g.connect(to)
-    return g
-  }
-  const sliders: Record<VolumeKind, GainNode> = {
-    music: gainTo(taper(volumes.music), master),
-    sfx: gainTo(taper(volumes.sfx), master),
-    voice: gainTo(taper(volumes.voice), master),
-    chat: gainTo(taper(volumes.chat), master),
+  const { master, clip } = masterLimiterChain(ctx, -16, 3, -2)
+  const sliders = {
+    music: gainNode(ctx, taper(volumes.music), master),
+    sfx: gainNode(ctx, taper(volumes.sfx), master),
+    voice: gainNode(ctx, taper(volumes.voice), master),
+    chat: gainNode(ctx, taper(volumes.chat), master),
   }
   const makeBus = (b: Bus) => {
     const kind = BUS_VOLUME[b]
-    return gainTo(BUS_LEVELS[b], kind ? sliders[kind] : master)
+    return gainNode(ctx, BUS_LEVELS[b], kind ? sliders[kind] : master)
   }
   const buses: Record<Bus, GainNode> = {
     sfx: makeBus('sfx'),
@@ -139,37 +157,45 @@ function buildAudioGraph(
     chat: makeBus('chat'),
     call: makeBus('call'),
   }
-
-  const musicFilter = ctx.createBiquadFilter()
-  musicFilter.type = 'lowpass'
-  musicFilter.frequency.value = 18_000
-  musicFilter.Q.value = 0.5
+  const musicFilter = filterNode(ctx, 'lowpass', 18_000, 0.5)
   const musicGain = ctx.createGain()
   const voiceDuck = ctx.createGain()
   musicFilter.connect(musicGain).connect(voiceDuck).connect(buses.music)
-
   const reverb = ctx.createConvolver()
-  reverb.buffer = makeImpulse(ctx, 1.4)
-  const reverbIn = ctx.createGain()
-  reverbIn.gain.value = 0.16 + roomAmount * 0.42
+  reverb.buffer = impulseBuffer(ctx, 1.4, { lpMix: 0.6, pow: 3.2, fadeIn: 400 })
+  const reverbIn = gainNode(ctx, 0.16)
   reverbIn.connect(reverb).connect(buses.sfx)
-
   const slap = ctx.createDelay(0.5)
   slap.delayTime.value = 0.14
-  const slapFilter = ctx.createBiquadFilter()
-  slapFilter.type = 'bandpass'
-  slapFilter.frequency.value = 1400
-  slapFilter.Q.value = 0.6
-  const slapGain = ctx.createGain()
-  slapGain.gain.value = 0.25
   const slapIn = ctx.createGain()
-  slapIn.connect(slap).connect(slapFilter).connect(slapGain).connect(buses.sfx)
-  const voiceRoom = buildVoiceRoom(ctx, buses.voice)
-
+  slapIn
+    .connect(slap)
+    .connect(filterNode(ctx, 'bandpass', 1400, 0.6))
+    .connect(gainNode(ctx, 0.25, buses.sfx))
+  const voiceRoom = ctx.createGain()
+  const vSlap = ctx.createDelay(0.3)
+  vSlap.delayTime.value = 0.095
+  voiceRoom
+    .connect(vSlap)
+    .connect(filterNode(ctx, 'highpass', 350))
+    .connect(filterNode(ctx, 'lowpass', 3200))
+    .connect(gainNode(ctx, db(-15), buses.voice))
+  const vRoom = ctx.createConvolver()
+  vRoom.buffer = impulseBuffer(ctx, 0.6, { lpMix: 0.6, pow: 3.2, fadeIn: 400 })
+  voiceRoom
+    .connect(vRoom)
+    .connect(filterNode(ctx, 'lowpass', 4500))
+    .connect(gainNode(ctx, db(-17), buses.voice))
   if (dbg) {
-    tapDebugMeters(ctx, dbg, clip, buses)
+    dbg.tap('out', clip)
+    dbg.tap('music', buses.music)
+    const sfx = ctx.createGain()
+    buses.sfx.connect(sfx)
+    buses.call.connect(sfx)
+    dbg.tap('sfx', sfx)
+    dbg.tap('amb', buses.amb)
+    dbg.tap('voice', buses.voice)
   }
-
   return {
     master,
     buses,
@@ -180,22 +206,30 @@ function buildAudioGraph(
     reverbIn,
     slapIn,
     voiceRoom,
-    noise: makeNoise(ctx, 1),
+    noise: createNoiseBuffer(ctx, 1),
   }
 }
-
-export function createPanner(ctx: AudioContext, pos: Vec3): PannerNode {
+export function createPanner(
+  ctx: AudioContext,
+  pos?: Vec3,
+  maxDist?: number,
+  rolloff = 0.7,
+): PannerNode {
   const p = ctx.createPanner()
   p.panningModel = 'equalpower'
   p.distanceModel = 'inverse'
-  p.refDistance = 4
-  p.rolloffFactor = 0.7
-  p.positionX.value = pos.x
-  p.positionY.value = pos.y
-  p.positionZ.value = pos.z
+  p.refDistance = maxDist ? 5 : 4
+  if (maxDist) {
+    p.maxDistance = maxDist
+  }
+  p.rolloffFactor = rolloff
+  if (pos) {
+    p.positionX.value = pos.x
+    p.positionY.value = pos.y
+    p.positionZ.value = pos.z
+  }
   return p
 }
-
 export type ListenerPose = readonly [
   px: number,
   py: number,
@@ -204,7 +238,16 @@ export type ListenerPose = readonly [
   fy: number,
   fz: number,
 ]
-
+const setTarget3 = (
+  x: AudioParam,
+  y: AudioParam,
+  z: AudioParam,
+  v: readonly [number, number, number, number, number],
+): void => {
+  x.setTargetAtTime(v[0], v[3], v[4])
+  y.setTargetAtTime(v[1], v[3], v[4])
+  z.setTargetAtTime(v[2], v[3], v[4])
+}
 export function applyListenerPose(
   ctx: AudioContext,
   pose: ListenerPose,
@@ -224,27 +267,19 @@ export function applyListenerPose(
   listener.x = px
   listener.y = py
   listener.z = pz
-  // Short smoothing so camera cuts don't step the panners (zipper noise).
   const t = ctx.currentTime
-  const k = 0.015
-  l.positionX.setTargetAtTime(px, t, k)
-  l.positionY.setTargetAtTime(py, t, k)
-  l.positionZ.setTargetAtTime(pz, t, k)
-  l.forwardX.setTargetAtTime(fx / len, t, k)
-  l.forwardY.setTargetAtTime(fy / len, t, k)
-  l.forwardZ.setTargetAtTime(fz / len, t, k)
+  setTarget3(l.positionX, l.positionY, l.positionZ, [px, py, pz, t, 0.015])
+  setTarget3(l.forwardX, l.forwardY, l.forwardZ, [fx / len, fy / len, fz / len, t, 0.015])
   if (l.upY.value !== 1) {
     l.upX.value = 0
     l.upY.value = 1
     l.upZ.value = 0
   }
 }
-
 export function measureOutputLatencyMs(ctx: AudioContext | null): number {
   const s = ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0
   return Number.isFinite(s) ? Math.min(1000, Math.max(0, s * 1000)) : 0
 }
-
 export function perfTimeToCtx(ctx: AudioContext | null, perfMs: number): number {
   if (!ctx) {
     return 0
@@ -253,10 +288,13 @@ export function perfTimeToCtx(ctx: AudioContext | null, perfMs: number): number 
   if (ts && ts.contextTime !== undefined && ts.performanceTime && ts.contextTime > 0) {
     return ts.contextTime + (perfMs - ts.performanceTime) / 1000 - GRAPH_DELAY
   }
-  const lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0)
-  return ctx.currentTime + (perfMs - performance.now()) / 1000 - lat - GRAPH_DELAY
+  return (
+    ctx.currentTime +
+    (perfMs - performance.now()) / 1000 -
+    ((ctx.outputLatency || 0) + (ctx.baseLatency || 0)) -
+    GRAPH_DELAY
+  )
 }
-
 export function setMonoOutput(ctx: AudioContext | null, on: boolean): void {
   if (!ctx) {
     return
@@ -268,7 +306,6 @@ export function setMonoOutput(ctx: AudioContext | null, on: boolean): void {
     // ignore
   }
 }
-
 export interface ChatAttachOpts {
   ctx: AudioContext
   chatBus: GainNode
@@ -276,30 +313,22 @@ export interface ChatAttachOpts {
   id: number
   track: MediaStreamTrack
 }
-
 export function createVoiceChatNode(opts: ChatAttachOpts): VoiceChatNode {
   const { ctx, chatBus, chatNodes, id, track } = opts
-  const stream = new MediaStream([track])
-  const source = ctx.createMediaStreamSource(stream)
-  const panner = ctx.createPanner()
-  panner.panningModel = 'equalpower'
-  panner.distanceModel = 'inverse'
-  panner.refDistance = 5
-  panner.maxDistance = 28
-  panner.rolloffFactor = 0.8
-  const gain = ctx.createGain()
-  gain.gain.value = 1
+  const source = ctx.createMediaStreamSource(new MediaStream([track]))
+  const panner = createPanner(ctx, undefined, 28, 0.8)
+  const gain = gainNode(ctx, 1)
   source.connect(panner).connect(gain).connect(chatBus)
   const node: VoiceChatNode = {
-    setPose: (x, y, z) => {
-      const t = ctx.currentTime
-      panner.positionX.setTargetAtTime(x, t, 0.02)
-      panner.positionY.setTargetAtTime(y, t, 0.02)
-      panner.positionZ.setTargetAtTime(z, t, 0.02)
-    },
-    setGain: (v) => {
-      gain.gain.setTargetAtTime(Math.max(0, Math.min(1, v)), ctx.currentTime, 0.03)
-    },
+    setPose: (x, y, z) =>
+      setTarget3(panner.positionX, panner.positionY, panner.positionZ, [
+        x,
+        y,
+        z,
+        ctx.currentTime,
+        0.02,
+      ]),
+    setGain: (v) => gain.gain.setTargetAtTime(Math.max(0, Math.min(1, v)), ctx.currentTime, 0.03),
     dispose: () => {
       source.disconnect()
       panner.disconnect()
@@ -310,7 +339,6 @@ export function createVoiceChatNode(opts: ChatAttachOpts): VoiceChatNode {
   chatNodes.set(id, node)
   return node
 }
-
 export function initEngineAudio(
   rt: AudioRuntime,
   engine: object,
@@ -326,15 +354,17 @@ export function initEngineAudio(
   const ctx = new Ctor({ latencyHint: 'interactive' })
   rt.ctx = ctx
   void ctx.resume().catch(() => undefined)
-  const mode = audioDebugMode()
+  const mode =
+    typeof location === 'undefined'
+      ? null
+      : new URLSearchParams(location.hash.slice(1)).get('audiodebug')
   rt.dbg = mode === null ? null : new AudioDebug(ctx, mode, stats)
   rt.dbg?.log('unlock', ctx.sampleRate)
   if (rt.dbg) {
-    // Debug only: lets a test drive songs and loops directly (`#audiodebug`).
     Reflect.set(globalThis, '__owAudioEngine', engine)
   }
-  rt.graph = buildAudioGraph(ctx, rt.volumes, rt.roomAmount, rt.dbg)
-  rt.pool = new DeckPool(ctx)
+  rt.graph = buildAudioGraph(ctx, rt.volumes, rt.dbg)
+  rt.pool = createDeckPool(ctx)
   rt.pool.bless(DECKS)
   return true
 }

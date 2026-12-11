@@ -3,7 +3,6 @@ import {
   DYNAMITE_RELEASE_SECONDS,
   DYNAMITE_THROW_SECONDS,
 } from '../scene/native-animation-timing.ts'
-
 /** A visual arc only. The server alone owns the endpoint, fuse and blast. */
 export class DynamiteFlight {
   readonly position = new Vec3()
@@ -27,7 +26,6 @@ export class DynamiteFlight {
     this.release.copy(options.origin)
     this.position.copy(options.origin)
   }
-
   sample(now: number): { held: boolean; progress: number; done: boolean } {
     const seconds = Math.max(0, (now - this.started) / 1000)
     if (!this.released) {

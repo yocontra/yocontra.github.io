@@ -1,8 +1,207 @@
-/*
- * The Frontier's shooter views (over the shoulder, first person) and the first-spawn help: the
- * centre crosshair, the bank guide, coach lines, How to play, the scoreboard, the pause-menu
- * settings and the touch layout for thumbs. Same type and tokens as frontier.css.
- */
-@import "./shooter-hud.css";
-@import "./shooter-panels.css";
-@import "./shooter-touch.css";
+.fr-reticle.shooter {
+  &::before,
+  &::after {
+    display: none;
+  }
+  .fr-ticks {
+    display: block;
+  }
+}
+.fr-reticle.target .fr-ticks {
+  --tick: #ff6a4e;
+}
+:is(.fr-tick, .fr-dot) {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: var(--tick);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55);
+}
+:is(.fr-tick-t, .fr-tick-b) {
+  width: 2px;
+  height: 5px;
+  margin-left: -1px;
+}
+:is(.fr-tick-l, .fr-tick-r) {
+  width: 5px;
+  height: 2px;
+  margin-top: -1px;
+}
+.fr-tick-t {
+  transform: translateY(calc(-100% - var(--gap)));
+}
+.fr-tick-b {
+  transform: translateY(var(--gap));
+}
+.fr-tick-l {
+  transform: translateX(calc(-100% - var(--gap)));
+}
+.fr-tick-r {
+  transform: translateX(var(--gap));
+}
+.fr-dot {
+  width: 2px;
+  height: 2px;
+  margin: -1px 0 0 -1px;
+}
+.fr-guide-mark {
+  inset: 0 auto auto 0;
+  width: 78px;
+  margin: -38px 0 0 -39px;
+  gap: 1px;
+}
+.fr-guide-pin {
+  width: 19px;
+  height: 19px;
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--ow-brass-hi),
+    var(--ow-brass) 60%,
+    var(--ow-brass-lo)
+  );
+  padding-bottom: var(--ow-lift-num);
+  font: 600 13px / 1 var(--ow-font-num);
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 0.6),
+    0 0 5px rgb(240 200 120 / 0.4);
+}
+:is(.fr-guide-label, .fr-guide-dist) {
+  font-size: var(--ow-fs-small);
+  line-height: 1;
+}
+.fr-guide-label {
+  font-family: var(--ow-font-text);
+  font-weight: 600;
+}
+.fr-guide-chevron {
+  inset: -10px auto auto -12px;
+  width: 0;
+  height: 0;
+  border-block: 10px solid transparent;
+  border-left: 24px solid var(--ow-brass-hi);
+  filter: drop-shadow(0 0 6px var(--ow-brass)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+}
+:is(.fr-guide-mark.big .fr-guide-pin, .fr-guide-chevron.big) {
+  animation: fr-guide-pulse 0.9s ease-in-out infinite;
+}
+@keyframes fr-guide-pulse {
+  50% {
+    filter: brightness(1.35);
+    scale: 1.18;
+  }
+}
+.fr-score {
+  padding: 16px;
+  background: rgb(10 6 2 / 0.45);
+  z-index: 4;
+}
+.fr-score-card {
+  width: min(560px, 100%);
+  padding: 18px 20px;
+  background: var(--ow-scrim);
+  box-shadow:
+    inset 0 0 0 1px rgb(210 173 92 / 0.35),
+    var(--ow-shadow-2);
+}
+.fr-score-title {
+  font: 400 26px / 1 var(--ow-font-display);
+}
+.fr-score-sub {
+  font: italic var(--ow-fs-small) var(--ow-font-text);
+  margin-bottom: 6px;
+}
+.fr-score-rows {
+  overflow: auto;
+}
+.fr-score-row {
+  grid-template-columns: 24px minmax(0, 1fr) 32px 28px 28px;
+  padding: 3px 6px;
+  font-size: var(--ow-fs-body);
+  span {
+    min-width: 0;
+    &:nth-child(2) {
+      overflow-wrap: anywhere;
+    }
+    &:nth-child(n + 3) {
+      text-align: right;
+    }
+  }
+  &.you {
+    background: rgb(210 173 92 / 0.18);
+    color: var(--ow-brass-hi);
+  }
+}
+.fr-settings {
+  padding-block: 10px;
+  border-block: 1px solid var(--ow-rule);
+}
+.fr-seg {
+  grid-template-columns: repeat(3, 1fr);
+}
+.fr-seg-btn {
+  padding: 0 6px var(--ow-lift-sc);
+  border: 1px solid rgb(239 228 204 / 0.4);
+  background: rgb(14 9 6 / 0.4);
+  font: 600 var(--ow-fs-small) / 1 var(--ow-font-text);
+  &.on {
+    border-color: var(--ow-brass);
+    background: rgb(210 173 92 / 0.22);
+    color: var(--ow-brass-hi);
+  }
+  &:focus-visible {
+    outline: var(--ow-focus);
+    outline-offset: 2px;
+  }
+}
+.fr-set-row {
+  gap: 10px;
+}
+:is(.fr-set-head, .fr-set-label) {
+  font: 600 var(--ow-fs-lead) var(--ow-font-text);
+}
+.fr-set-head {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--fr-hair);
+}
+.fr-set-label {
+  flex: 0 0 auto;
+  min-width: 7.5em;
+}
+.fr-set-slider input {
+  flex: 1 1 auto;
+  min-width: 44px;
+  height: 44px;
+  accent-color: var(--ow-brass);
+}
+.fr-set-value {
+  flex: 0 0 3.2em;
+}
+.fr-set-check {
+  input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 11px;
+    accent-color: var(--ow-brass);
+  }
+}
+.fr-set-toggle {
+  flex: 1 1 auto;
+}
+html[data-ow-scale="l"]
+  .fr-hud
+  :is(.fr-vitals, .fr-tc, .fr-feed, .fr-prompt, .fr-toast, .fr-channel) {
+  zoom: 1.125;
+}
+html[data-ow-scale="xl"]
+  .fr-hud
+  :is(.fr-vitals, .fr-tc, .fr-feed, .fr-prompt, .fr-toast, .fr-channel) {
+  zoom: 1.25;
+}
+:is(.fr-guide-label, .fr-score-head, .fr-seg-btn, .fr-set-head, .fr-set-label) {
+  font-variant-caps: all-small-caps;
+}
+:is(.fr-guide-dist, .fr-set-value) {
+  font-family: var(--ow-font-num);
+}

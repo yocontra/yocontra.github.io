@@ -1,9 +1,9 @@
 import type { RefObject } from 'react'
-import { useMemo } from 'react'
 import type { Group } from 'three'
 import { DoubleSide } from 'three'
 import type { HomeUpgradesState } from '../../types.ts'
 import { getSharedModelAssets } from '../assets/index.ts'
+import { P } from '../partBuilders.tsx'
 import { IRON_COLOR } from './HauntedHouseDetails.tsx'
 
 export function HouseUpgradesDecor({
@@ -15,84 +15,41 @@ export function HouseUpgradesDecor({
   centuryCrown: boolean
   centuryHaloRef: RefObject<Group | null>
 }) {
-  const assets = useMemo(() => getSharedModelAssets(), [])
-  const sconceCornerPosts: [number, number, number][] = [
-    [-0.085, 0, -0.065],
-    [0.085, 0, -0.065],
-    [-0.085, 0, 0.105],
-    [0.085, 0, 0.105],
-  ]
-
+  const a = getSharedModelAssets()
+  const m = {
+    ...P.mt(
+      `stm=bk:c=#2e6b3f,r=.85,b=0 | i78=ir:c=${IRON_COLOR},m=.78,r=.34 | i82=ir:c=${IRON_COLOR},m=.82,r=.3 | pst=ir:c=${IRON_COLOR},m=.76,r=.34 | lan=#fef08a,e=#f59e0b,ei=${1.65 + upgrades.porch_lamps * 0.4},r=.28`,
+    ),
+    pmk: {
+      map: a.pumpkinTex,
+      bumpMap: a.pumpkinBump,
+      bumpScale: 0.05,
+      emissive: '#ea580c',
+      emissiveIntensity: 0.85,
+      roughness: 0.6,
+    },
+  }
   return (
     <>
       {upgrades.sturdy_roof >= 1 ? (
-        <group position={[0, 6.62, 0]}>
-          <mesh castShadow>
-            <octahedronGeometry args={[0.32 + upgrades.sturdy_roof * 0.06, 0]} />
-            <meshStandardMaterial
-              map={assets.brassTex}
-              color="#fef08a"
-              emissive="#f59e0b"
-              emissiveIntensity={2.1}
-            />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.52, 0.05, 6, 16]} />
-            <meshStandardMaterial
-              map={assets.brassTex}
-              emissive="#f59e0b"
-              emissiveIntensity={1.5}
-            />
-          </mesh>
-        </group>
+        <mesh position={[0, 6.62, 0]} castShadow>
+          <octahedronGeometry args={[0.32 + upgrades.sturdy_roof * 0.06, 0]} />
+          <meshStandardMaterial
+            map={a.brassTex}
+            color="#fef08a"
+            emissive="#f59e0b"
+            emissiveIntensity={2.1}
+          />
+        </mesh>
       ) : null}
-
       {centuryCrown ? (
         <group ref={centuryHaloRef} position={[0, 7.42, 0]} raycast={() => null}>
-          <mesh>
-            <octahedronGeometry args={[0.42, 0]} />
-            <meshStandardMaterial
-              color="#fffbeb"
-              emissive="#fbbf24"
-              emissiveIntensity={2.5}
-              metalness={0.4}
-              roughness={0.18}
-            />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[1.18, 0.055, 8, 28]} />
-            <meshStandardMaterial
-              map={assets.brassTex}
-              color="#fef08a"
-              emissive="#d97706"
-              emissiveIntensity={1.45}
-              metalness={0.88}
-              roughness={0.2}
-            />
-          </mesh>
-          <mesh rotation={[0.62, 0.4, 0]}>
-            <torusGeometry args={[0.88, 0.04, 8, 24]} />
-            <meshStandardMaterial
-              color="#a7f3d0"
-              emissive="#34d399"
-              emissiveIntensity={1.85}
-              metalness={0.6}
-              roughness={0.22}
-            />
-          </mesh>
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((ci) => {
-            const a = (ci * Math.PI) / 4
-            return (
-              <mesh
-                key={`cr-${ci}`}
-                position={[Math.cos(a) * 1.38, 0, Math.sin(a) * 1.38]}
-                rotation={[0, -a, -Math.PI / 2]}
-              >
-                <coneGeometry args={[0.075, 0.34, 4]} />
-                <meshStandardMaterial color="#fef9c3" emissive="#f59e0b" emissiveIntensity={2.1} />
-              </mesh>
-            )
-          })}
+          {P.x`
+            o 0.42,0 | - | #fffbeb,e=#fbbf24,ei=2.5,m=.4,r=.18
+            t 1.18,0.055,8,28 | - | br:c=#fef08a,e=#d97706,ei=1.45,m=.88,r=.2 | ${P.HPI},0,0
+            t 0.88,0.04,8,24 | - | #a7f3d0,e=#34d399,ei=1.85,m=.6,r=.22 | 0.62,0.4,0
+            ${P.rN(8, (_, ang, c, s) => `n 0.075,0.34,4 | ${c * 1.38},0,${s * 1.38} | #fef9c3,e=#f59e0b,ei=2.1 | 0,${-ang},${-P.HPI}`)}
+          `}
           <mesh position={[0, 2.1, 0]}>
             <cylinderGeometry args={[0.45, 0.14, 4.2, 12, 1, true]} />
             <meshBasicMaterial
@@ -105,132 +62,40 @@ export function HouseUpgradesDecor({
           </mesh>
         </group>
       ) : null}
-
-      {[-0.94, 0.94].map((px) => (
-        <group key={`pmk-${px}`} position={[px, 0.64, 3.04]} scale={0.86}>
-          <mesh geometry={assets.pumpkinGeom} castShadow>
-            <meshStandardMaterial
-              map={assets.pumpkinTex}
-              bumpMap={assets.pumpkinBump}
-              bumpScale={0.05}
-              emissive="#ea580c"
-              emissiveIntensity={0.85}
-              roughness={0.6}
-            />
-          </mesh>
-          <mesh geometry={assets.pumpkinStemGeom}>
-            <meshStandardMaterial map={assets.barkTex} color="#2e6b3f" roughness={0.85} />
-          </mesh>
-          <mesh position={[-0.08, 0.04, 0.26]}>
-            <boxGeometry args={[0.06, 0.06, 0.04]} />
-            <meshBasicMaterial color="#fef08a" />
-          </mesh>
-          <mesh position={[0.08, 0.04, 0.26]}>
-            <boxGeometry args={[0.06, 0.06, 0.04]} />
-            <meshBasicMaterial color="#fef08a" />
-          </mesh>
-          <mesh position={[0, -0.06, 0.26]}>
-            <boxGeometry args={[0.16, 0.05, 0.04]} />
-            <meshBasicMaterial color="#fef08a" />
-          </mesh>
+      {P.SIGNS.map((s) => (
+        <group key={s} position={[s * 0.94, 0.64, 3.04]} scale={0.86}>
+          {P.m(m)`
+            g ${a.pumpkinGeom} | - | pmk | - | 1
+            g ${a.pumpkinStemGeom} | - | stm
+          `}
         </group>
       ))}
-
-      {[-0.74, 0.74].map((lx) => (
-        <group key={`lan-${lx}`} position={[lx, 1.72, 2.78]}>
-          <mesh position={[0, 0.06, -0.07]}>
-            <boxGeometry args={[0.05, 0.05, 0.14]} />
-            <meshStandardMaterial
-              map={assets.wroughtIronTex}
-              color={IRON_COLOR}
-              metalness={0.78}
-              roughness={0.34}
-            />
-          </mesh>
-          <mesh position={[0, 0, 0.02]}>
-            <boxGeometry args={[0.16, 0.24, 0.16]} />
-            <meshStandardMaterial
-              color="#fef08a"
-              emissive="#f59e0b"
-              emissiveIntensity={1.65 + upgrades.porch_lamps * 0.4}
-              roughness={0.28}
-            />
-          </mesh>
-          {sconceCornerPosts.map((cp) => (
-            <mesh key={`psb-${cp[0]}-${cp[2]}`} position={cp}>
-              <boxGeometry args={[0.024, 0.26, 0.024]} />
-              <meshStandardMaterial
-                map={assets.wroughtIronTex}
-                color={IRON_COLOR}
-                metalness={0.82}
-                roughness={0.3}
-              />
-            </mesh>
-          ))}
-          <mesh position={[0, 0.17, 0.02]} rotation={[0, Math.PI / 4, 0]}>
-            <coneGeometry args={[0.16, 0.12, 4]} />
-            <meshStandardMaterial
-              map={assets.wroughtIronTex}
-              color={IRON_COLOR}
-              metalness={0.82}
-              roughness={0.3}
-            />
-          </mesh>
-          <mesh position={[0, -0.15, 0.02]}>
-            <boxGeometry args={[0.18, 0.04, 0.18]} />
-            <meshStandardMaterial
-              map={assets.wroughtIronTex}
-              color={IRON_COLOR}
-              metalness={0.82}
-              roughness={0.3}
-            />
-          </mesh>
-        </group>
-      ))}
-
-      {upgrades.porch_lamps >= 1 ? (
-        <group position={[0, 0, 3.16]}>
-          {[-1.65, 1.65].map((lx) => (
-            <group key={`pl-${lx}`} position={[lx, 0, 0]}>
-              <mesh position={[0, 0.16, 0]} castShadow>
-                <cylinderGeometry args={[0.12, 0.18, 0.32, 8]} />
-                <meshStandardMaterial map={assets.stoneTex} roughness={0.86} />
-              </mesh>
-              <mesh position={[0, 1.05, 0]} castShadow>
-                <cylinderGeometry args={[0.05, 0.08, 1.72, 10]} />
-                <meshStandardMaterial
-                  map={assets.wroughtIronTex}
-                  color={IRON_COLOR}
-                  metalness={0.76}
-                  roughness={0.34}
-                />
-              </mesh>
-              <mesh position={[0, 2.02, 0]}>
-                <sphereGeometry args={[0.18, 14, 12]} />
-                <meshStandardMaterial
-                  color="#fef3c7"
-                  emissive="#fb923c"
-                  emissiveIntensity={1.9}
-                  roughness={0.25}
-                />
-              </mesh>
-              <mesh position={[0, 2.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.19, 0.02, 6, 16]} />
-                <meshStandardMaterial map={assets.brassTex} metalness={0.84} roughness={0.26} />
-              </mesh>
-              <mesh position={[0, 2.21, 0]}>
-                <coneGeometry args={[0.09, 0.14, 8]} />
-                <meshStandardMaterial
-                  map={assets.wroughtIronTex}
-                  color={IRON_COLOR}
-                  metalness={0.8}
-                  roughness={0.3}
-                />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      ) : null}
+      {P.m(m)`
+        ${upgrades.sturdy_roof >= 1 && `t 0.52,0.05,6,16 | 0,6.62,0 | br:e=#f59e0b,ei=1.5,r=1 | ${P.HPI},0,0`}
+        ${P.sF((s) => [
+          `bb 0.05,0.05,0.034 | ${s * 0.87},0.67,3.26 | #fef08a`,
+          `bb 0.05,0.05,0.034 | ${s * 1.01},0.67,3.26 | #fef08a`,
+          `bb 0.14,0.04,0.034 | ${s * 0.94},0.59,3.26 | #fef08a`,
+          `b 0.05,0.05,0.14 | ${s * 0.74},1.78,2.71 | i78`,
+          `b 0.16,0.24,0.16 | ${s * 0.74},1.72,2.8 | lan`,
+          ...P.q(
+            (qx, qz) =>
+              `b 0.024,0.26,0.024 | ${s * 0.74 + qx * 0.085},1.72,${2.8 + qz * 0.085} | i82`,
+          ),
+          `n 0.16,0.12,4 | ${s * 0.74},1.89,2.8 | i82 | 0,${Math.PI / 4},0`,
+          `b 0.18,0.04,0.18 | ${s * 0.74},1.57,2.8 | i82`,
+        ])}
+        ${
+          upgrades.porch_lamps >= 1 &&
+          P.sF((s) => [
+            `c 0.12,0.18,0.32,8 | ${s * 1.65},0.16,3.16 | st:r=.86 | - | 1`,
+            `c 0.05,0.08,1.72,10 | ${s * 1.65},1.05,3.16 | pst | - | 1`,
+            `s 0.18,14,12 | ${s * 1.65},2.02,3.16 | #fef3c7,e=#fb923c,ei=1.9,r=.25`,
+            `t 0.19,0.02,6,16 | ${s * 1.65},2.02,3.16 | br:r=.26,m=.84 | ${P.HPI},0,0`,
+            `n 0.09,0.14,8 | ${s * 1.65},2.21,3.16 | i82`,
+          ])
+        }
+      `}
     </>
   )
 }

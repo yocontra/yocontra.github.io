@@ -4,7 +4,6 @@
  * renderer.
  */
 import type { Building, BuildingKind, Rect, Side, TownLayout } from './layout.ts'
-
 /** Buildings with a boardwalk porch along their street front. */
 export const PORCHED: ReadonlySet<BuildingKind> = new Set([
   'saloon',
@@ -17,7 +16,6 @@ export const PORCHED: ReadonlySet<BuildingKind> = new Set([
   'bank',
   'smithy',
 ])
-
 /** Porch depth out from the wall, m (the posts stand in its outer half-metre). */
 export const PORCH_DEPTH = 2
 /** Underside of the porch roofs, m (the posts run up to it). */
@@ -28,7 +26,6 @@ export const PORCH_ROOF_T = 0.12
 export const PLATFORM_DEPTH = 4.5
 /** Thickness of a second floor's boards, m. */
 export const UPPER_FLOOR_T = 0.1
-
 /**
  * Which side of a building faces the street (its facade): `front` when the layout says, else the
  * side facing the nearest street.
@@ -56,30 +53,10 @@ export function frontOf(b: Building, layout: TownLayout): Side {
   }
   return best
 }
-
 /** The strip of ground `depth` metres deep along one side of a building. */
 export function sideStrip(b: Rect, side: Side, depth: number): Rect {
-  switch (side) {
-    case 'n':
-      return { x: b.x, z: b.z - depth, w: b.w, d: depth }
-    case 's':
-      return { x: b.x, z: b.z + b.d, w: b.w, d: depth }
-    case 'e':
-      return { x: b.x + b.w, z: b.z, w: depth, d: b.d }
-    default:
-      return { x: b.x - depth, z: b.z, w: depth, d: b.d }
+  if (side === 'n' || side === 's') {
+    return { x: b.x, z: side === 'n' ? b.z - depth : b.z + b.d, w: b.w, d: depth }
   }
-}
-
-/** Every raised wooden deck outside: porches and the depot platform. */
-export function decks(layout: TownLayout): Rect[] {
-  const out: Rect[] = []
-  for (const b of layout.buildings) {
-    if (PORCHED.has(b.kind)) {
-      out.push(sideStrip(b, frontOf(b, layout), PORCH_DEPTH))
-    } else if (b.kind === 'depot') {
-      out.push(sideStrip(b, frontOf(b, layout), PLATFORM_DEPTH))
-    }
-  }
-  return out
+  return { x: side === 'e' ? b.x + b.w : b.x - depth, z: b.z, w: depth, d: b.d }
 }

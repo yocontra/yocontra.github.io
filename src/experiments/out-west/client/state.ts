@@ -7,7 +7,6 @@ import type { Channel, PlayerStats } from '../ffa/sim/types.ts'
 import { MAX_PLAYERS, type PlayerState, PROTOCOL_VERSION } from '../runtime/protocol.ts'
 import type { FrontierState } from '../runtime/schema.ts'
 import type { Appearance } from './actors.ts'
-
 export function assertCompatibility(state: FrontierState): void {
   if (state.protocol !== PROTOCOL_VERSION || state.content !== COLLISION_VERSION) {
     throw new Error('The town was updated. Reload the page to play.')
@@ -23,47 +22,55 @@ function finiteJson(value: unknown): void {
     }
   }
 }
-function gameData(value: string): Record<string, unknown> {
+function environmentFromSnapshot(value: string) {
   const parsed: unknown = JSON.parse(value)
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid town state')
   }
-  const record = parsed as Record<string, unknown>
+  const game = parsed as Record<string, unknown>
   for (const key of ['bags', 'pickups', 'fuses', 'showdowns', 'glass']) {
-    if (!Array.isArray(record[key])) {
+    if (!Array.isArray(game[key])) {
       throw new Error(`Invalid town ${key}`)
     }
   }
-  finiteJson(record)
-  return record
-}
-function environmentState(game: Record<string, unknown>) {
+  finiteJson(game)
   const seed = game.seed
   if (!Number.isInteger(seed) || typeof seed !== 'number' || seed < 0 || seed > 0xff_ff_ff_ff) {
     throw new Error('Invalid town seed')
   }
-  return { health: decodePropHealth(game.props), seed }
+  return { game, seed, health: decodePropHealth(game.props) }
 }
-/** Prediction adopts static cover before replaying commands from this decoded snapshot. */
-function environmentFromSnapshot(value: string) {
-  return environmentState(gameData(value))
-}
-/** Share validated collision data only within one connection. Presentation decodes its own state. */
-export function createEnvironmentSnapshotReader(): typeof environmentFromSnapshot {
-  let snapshot:
-    | { wire: string; environment: ReturnType<typeof environmentFromSnapshot> }
-    | undefined
-  return (wire) => {
+export function createEnvironmentSnapshotReader() {
+  let snapshot: { wire: string; seed: number; health: Uint8Array } | undefined
+  return (wire: string) => {
     if (snapshot?.wire !== wire) {
-      snapshot = { wire, environment: environmentFromSnapshot(wire) }
+      const { seed, health } = environmentFromSnapshot(wire)
+      snapshot = { wire, seed, health }
     }
-    const { seed, health } = snapshot.environment
-    return { seed, health: health.slice() }
+    return { seed: snapshot.seed, health: snapshot.health.slice() }
   }
 }
-
-export function propsFromSnapshot(value: string): Uint8Array {
-  return environmentFromSnapshot(value).health
+export const propsFromSnapshot = (value: string): Uint8Array =>
+  environmentFromSnapshot(value).health
+function adoptEnvironment(
+  next: World,
+  world: World,
+  env: { seed: number; health: Uint8Array },
+): boolean {
+  const first = world.tick === 0 && world.players.every((p) => p === null)
+  const reset = env.seed !== world.seed && next.tick < world.tick
+  if (env.seed === world.seed && next.tick < world.tick) {
+    return false
+  }
+  if (!(first || reset) && env.seed !== world.seed) {
+    throw new Error('Invalid town epoch')
+  }
+  if (!(first || reset) && env.health.some((h, i) => h > (world.props[i] ?? 0))) {
+    throw new Error('Invalid town prop resurrection')
+  }
+  next.props = env.health
+  next.seed = env.seed
+  return true
 }
 export function applyFrontierState(
   state: FrontierState,
@@ -131,7 +138,8 @@ export function applyFrontierState(
     next.players[player.id] = player
   }
   if (state.game) {
-    const game = gameData(state.game) as {
+    const env = environmentFromSnapshot(state.game)
+    const game = env.game as {
       bags: typeof world.bags
       strongbox: typeof world.strongbox
       pickups: typeof world.pickups
@@ -139,9 +147,7 @@ export function applyFrontierState(
       showdowns: [number, typeof world.showdowns extends Map<number, infer V> ? V : never][]
       mostWanted: number
       glass: number[]
-      props: number[]
       tumbleweeds?: unknown
-      seed: number
     }
     next.bags = game.bags
     next.strongbox = game.strongbox
@@ -151,7 +157,7 @@ export function applyFrontierState(
     next.mostWanted = game.mostWanted
     next.glass = new Uint8Array(game.glass)
     next.tumbleweeds = readTumbleweedKicks(game.tumbleweeds, next.tick)
-    if (!adoptEnvironment(next, world, environmentState(game))) {
+    if (!adoptEnvironment(next, world, env)) {
       return
     }
   }
@@ -170,28 +176,4 @@ export function applyFrontierState(
   for (const [id, appearance] of nextAppearances) {
     appearances.set(id, appearance)
   }
-}
-
-function adoptEnvironment(
-  next: World,
-  world: World,
-  environment: ReturnType<typeof environmentState>,
-): boolean {
-  const first = world.tick === 0 && world.players.every((player) => player === null)
-  const reset = environment.seed !== world.seed && next.tick < world.tick
-  if (environment.seed === world.seed && next.tick < world.tick) {
-    return false
-  }
-  if (!(first || reset) && environment.seed !== world.seed) {
-    throw new Error('Invalid town epoch')
-  }
-  if (
-    !(first || reset) &&
-    environment.health.some((health, index) => health > (world.props[index] ?? 0))
-  ) {
-    throw new Error('Invalid town prop resurrection')
-  }
-  next.props = environment.health
-  next.seed = environment.seed
-  return true
 }

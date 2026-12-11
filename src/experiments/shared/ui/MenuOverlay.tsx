@@ -1,12 +1,4 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 export type OverlayTone = 'neutral' | 'danger' | 'victory'
 
@@ -21,62 +13,33 @@ function isVisible(el: HTMLElement): boolean {
   if (rect.width === 0 || rect.height === 0) {
     return false
   }
-  const style = globalThis.getComputedStyle(el)
-  return style.visibility !== 'hidden' && style.display !== 'none' && !el.closest('[inert]')
+  const s = globalThis.getComputedStyle(el)
+  return s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('[inert]')
 }
 
-function resolveArrowDirection(event: KeyboardEvent): 'next' | 'prev' | null {
-  const isDown = event.key === 'ArrowDown' || event.code === 'ArrowDown'
-  const isUp = event.key === 'ArrowUp' || event.code === 'ArrowUp'
-  const isRight = event.key === 'ArrowRight' || event.code === 'ArrowRight'
-  const isLeft = event.key === 'ArrowLeft' || event.code === 'ArrowLeft'
-  if (isDown || isRight) {
-    return 'next'
-  }
-  if (isUp || isLeft) {
-    return 'prev'
-  }
-  return null
-}
+const enabledButtons = (root: HTMLElement): HTMLButtonElement[] =>
+  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).filter((b) => !b.disabled)
 
-function enabledButtons(container: HTMLElement): HTMLButtonElement[] {
-  return Array.from(container.querySelectorAll<HTMLButtonElement>('button')).filter(
-    (btn) => !btn.disabled,
-  )
-}
-
-function focusInitialOverlayButton(container: HTMLElement): void {
-  const active = document.activeElement
-  const alreadyFocusedInside =
-    active instanceof HTMLElement && active !== document.body && container.contains(active)
-  if (alreadyFocusedInside) {
-    return
-  }
-  const focusables = enabledButtons(container)
-  const target =
-    container.querySelector<HTMLElement>('[data-testid="start-button"]') ??
-    focusables.find(isVisible) ??
-    focusables[0]
-  target?.focus()
-}
-
-function isFocusInsideOrIgnored(container: HTMLElement, active: Element | null): boolean {
-  if (!active || active === document.body || active instanceof HTMLCanvasElement) {
-    return true
-  }
-  return container.contains(active)
-}
+const ARROW_DIR = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as const
 
 function stepOverlayFocus(container: HTMLElement, event: KeyboardEvent): void {
   if (event.defaultPrevented) {
     return
   }
-  const dir = resolveArrowDirection(event)
+  const dir =
+    ARROW_DIR[event.key as keyof typeof ARROW_DIR] ??
+    ARROW_DIR[event.code as keyof typeof ARROW_DIR] ??
+    0
   if (!dir) {
     return
   }
   const active = document.activeElement
-  if (!isFocusInsideOrIgnored(container, active)) {
+  if (
+    active &&
+    active !== document.body &&
+    !(active instanceof HTMLCanvasElement) &&
+    !container.contains(active)
+  ) {
     return
   }
   const items = enabledButtons(container).filter(isVisible)
@@ -84,42 +47,12 @@ function stepOverlayFocus(container: HTMLElement, event: KeyboardEvent): void {
     return
   }
   const index = active instanceof HTMLButtonElement ? items.indexOf(active) : -1
-  const step = dir === 'next' ? 1 : -1
-  const next = index < 0 ? items[0] : items[(index + step + items.length) % items.length]
-  if (!next) {
-    return
+  const next = index < 0 ? items[0] : items[(index + dir + items.length) % items.length]
+  if (next) {
+    event.preventDefault()
+    next.focus()
+    next.scrollIntoView({ block: 'nearest' })
   }
-  event.preventDefault()
-  next.focus()
-  next.scrollIntoView({ block: 'nearest' })
-}
-
-/**
- * Auto-focuses the primary action button inside an overlay on mount and enables
- * arrow-key focus navigation across its enabled buttons.
- */
-function useOverlayFocusNavigation(
-  containerRef: RefObject<HTMLElement | null>,
-  autoFocus = true,
-): void {
-  useEffect(() => {
-    const container = containerRef.current
-    if (autoFocus && container) {
-      focusInitialOverlayButton(container)
-    }
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      const currentContainer = containerRef.current
-      if (currentContainer) {
-        stepOverlayFocus(currentContainer, event)
-      }
-    }
-
-    globalThis.addEventListener('keydown', handleKeyDown)
-    return () => {
-      globalThis.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [containerRef, autoFocus])
 }
 
 export interface MenuOverlayProps {
@@ -131,11 +64,7 @@ export interface MenuOverlayProps {
   innerPaddingClass?: string
 }
 
-/**
- * Resilient full-screen menu dialog shell that decouples scrolling from vertical
- * centering, supports safe-area insets from both CSS env() and Expo native hosts,
- * and restores focus when dismissed.
- */
+/** Safe-area-aware full-screen menu overlay with arrow-key navigation and focus restoration. */
 export function MenuOverlay({
   children,
   tone = 'neutral',
@@ -147,18 +76,34 @@ export function MenuOverlay({
   const containerRef = useRef<HTMLDivElement>(null)
   const fallbackTitleId = useId()
   const [titleId, setTitleId] = useState<string | undefined>(undefined)
-  useOverlayFocusNavigation(containerRef, autoFocus)
+
+  useEffect(() => {
+    const c = containerRef.current
+    if (autoFocus && c) {
+      const active = document.activeElement
+      if (!(active instanceof HTMLElement && active !== document.body && c.contains(active))) {
+        const focusables = enabledButtons(c)
+        const target =
+          c.querySelector<HTMLElement>('[data-testid="start-button"]') ??
+          focusables.find(isVisible) ??
+          focusables[0]
+        target?.focus()
+      }
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if (containerRef.current) {
+        stepOverlayFocus(containerRef.current, e)
+      }
+    }
+    globalThis.addEventListener('keydown', onKey)
+    return () => globalThis.removeEventListener('keydown', onKey)
+  }, [autoFocus])
 
   useLayoutEffect(() => {
-    const container = containerRef.current
-    if (!container) {
-      return
-    }
-    const heading = container.querySelector<HTMLElement>('h1, h2, h3, [role="heading"]')
-    if (heading?.textContent?.trim()) {
-      if (!heading.id) {
-        heading.id = fallbackTitleId
-      }
+    const heading = containerRef.current?.querySelector<HTMLElement>('h1, h2, h3, [role="heading"]')
+    const text = heading?.textContent?.trim()
+    if (heading && text) {
+      heading.id ||= fallbackTitleId
       if (titleId !== heading.id) {
         setTitleId(heading.id)
       }
@@ -168,16 +113,19 @@ export function MenuOverlay({
   })
 
   useLayoutEffect(() => {
-    const previousActive =
+    const prev =
       document.activeElement instanceof HTMLElement && document.activeElement !== document.body
         ? document.activeElement
         : null
     return () => {
-      if (previousActive?.isConnected) {
-        previousActive.focus()
+      if (prev?.isConnected) {
+        prev.focus()
       }
     }
   }, [])
+
+  const safePad = (edge: 'top' | 'right' | 'bottom' | 'left'): string =>
+    `max(12px, var(--game-safe-${edge}, env(safe-area-inset-${edge}, 0px)))`
 
   return (
     <div
@@ -194,10 +142,10 @@ export function MenuOverlay({
       <div
         className={`min-h-full flex flex-col items-center ${innerPaddingClass}`}
         style={{
-          paddingTop: 'max(12px, var(--game-safe-top, env(safe-area-inset-top, 0px)))',
-          paddingRight: 'max(12px, var(--game-safe-right, env(safe-area-inset-right, 0px)))',
-          paddingBottom: 'max(12px, var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)))',
-          paddingLeft: 'max(12px, var(--game-safe-left, env(safe-area-inset-left, 0px)))',
+          paddingTop: safePad('top'),
+          paddingRight: safePad('right'),
+          paddingBottom: safePad('bottom'),
+          paddingLeft: safePad('left'),
         }}
       >
         <div className={`m-auto w-full ${maxWidthClass} flex flex-col items-center`}>

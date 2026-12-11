@@ -9,18 +9,20 @@ import { townClosedCopy } from '../contract/town.ts'
 import { DEFAULT_LOADOUT, type ItemId, type Loadout, normalizeLoadout } from '../data/catalog.ts'
 import type { Dyes } from '../data/dye.ts'
 import { licenceStatus } from '../data/licence.ts'
-import { type LicensedMode, licenceWish, setLicenceWish } from '../meta/licence-wish.ts'
 import { fetchMe, fetchTownOpen } from '../net/api.ts'
 import { currentPlayer, onAuthChange } from '../net/auth.ts'
 import type { QueueMatch } from '../net/queue.ts'
 import { frontierSheet } from './frontier-sheet.ts'
-import { hubTools } from './hub-more.ts'
 import {
+  hubTools,
+  type LicensedMode,
+  licenceWish,
   openHubMore,
   openLicenceGate,
   renderAccountSheet,
   renderHubStrip,
   renderLedgerSheet,
+  setLicenceWish,
 } from './hub-panels.ts'
 import type { HubMeta, HubMetaUi } from './meta-hub.ts'
 import { type GauntletChoice, gauntletSheet, type Mode, ModeTiles } from './mode-select.ts'
@@ -28,9 +30,8 @@ import { showNotices } from './notices.ts'
 import { QueueSheet } from './queue.ts'
 import { openSettings } from './settings-sheet.ts'
 import { announceLevel } from './sfx.ts'
-import { button, el, panelSheet, swallow } from './sheet.ts'
+import { addBtn, el, panelSheet, swallow } from './sheet.ts'
 import { Outfitter, type StoreDeps } from './store.ts'
-
 export interface HubDeps extends Pick<StoreDeps, 'previewItem' | 'rotatePreview'> {
   /** True once the 3D game behind the hub has loaded. */
   ready: () => boolean
@@ -54,8 +55,6 @@ export interface HubDeps extends Pick<StoreDeps, 'previewItem' | 'rotatePreview'
   /** The meta-game: the Daily Outlaw tile, the Gauntlet map and Achievements, the guest purse. */
   meta?: HubMeta
 }
-
-/** Your profile as the hub holds it: `GET /me` plus the fields the server branch adds. */
 type Me = MeResponse
 
 export class Hub {
@@ -70,7 +69,6 @@ export class Hub {
   private readonly metaUi: HubMetaUi | null
   /** A locked tile tapped while signed out: where signing in carries on to. */
   private afterSignIn = null as Mode | null
-
   constructor(parent: HTMLElement, deps: HubDeps) {
     this.parent = parent
     this.deps = deps
@@ -87,10 +85,9 @@ export class Hub {
     this.tiles = new ModeTiles(side, (m) => this.pick(m))
     this.metaUi = deps.meta?.mount(side) ?? null
     const meta = this.metaUi
-    // the modes are the tiles; one row under them: the board, and More for everything else
     const links = el('div', 'ow-hub-links', side)
-    button(links, 'Leaderboard', () => deps.openBoard()).title = 'Open leaderboards'
-    button(links, 'More', () =>
+    addBtn(links, 'Leaderboard', { title: 'Open leaderboards' }, () => deps.openBoard())
+    addBtn(links, 'More', { title: 'Gauntlet map, achievements, chalkboard, and ledger' }, () =>
       openHubMore({
         parent: this.parent,
         meta,
@@ -98,14 +95,13 @@ export class Hub {
         onPatch: (patch) => this.patch(patch),
         onLedger: () => this.openLedger(),
       }),
-    ).title = 'Gauntlet map, achievements, chalkboard, and ledger'
+    )
     onAuthChange(() => {
       this.refresh()
         .then(() => this.carryOn())
         .catch(() => undefined)
     })
   }
-
   show(): void {
     this.visible = true
     this.root.classList.add('on')
@@ -116,7 +112,6 @@ export class Hub {
       .catch(() => undefined)
     this.metaUi?.refresh()
   }
-
   /**
    * The licence road's end: back in the saloon with the licence a gate sent you to earn, carry on
    * into that mode. The server books clears a moment after the duel, so look again a few times.
@@ -139,12 +134,10 @@ export class Hub {
     setLicenceWish(null)
     this.pick(wish)
   }
-
   hide(): void {
     this.visible = false
     this.root.classList.remove('on')
   }
-
   /** The 3D game finished loading behind us. */
   gameReady(): void {
     this.render()
@@ -153,16 +146,13 @@ export class Hub {
       this.dressEquipped()
     }
   }
-
   get profile(): MeResponse | null {
     return this.me
   }
-
   /** Your dye jobs (none when signed out). */
   get dyes(): Dyes {
     return this.me?.dyes ?? {}
   }
-
   /** The server accepted a purchase, a dye, a name or a round. */
   private patch(p: Partial<Me>): void {
     if (this.me) {
@@ -170,17 +160,14 @@ export class Hub {
       this.render()
     }
   }
-
   get loadout(): Loadout {
     return normalizeLoadout(this.me?.loadout ?? DEFAULT_LOADOUT)
   }
-
   private dressEquipped(): void {
     if (this.deps.ready()) {
       this.deps.dress(this.loadout, this.dyes)
     }
   }
-
   /** Reload your profile from the server (after sign-in, a duel, a purchase). */
   async refresh(): Promise<void> {
     if (!currentPlayer()) {
@@ -201,7 +188,6 @@ export class Hub {
     this.render()
     this.dressEquipped()
   }
-
   private render(): void {
     const signedIn = currentPlayer() !== null
     this.tiles.update({ signedIn, ready: this.deps.ready(), continueAt: this.deps.continueAt() })
@@ -221,7 +207,6 @@ export class Hub {
       },
     })
   }
-
   /** Signed in from a locked tile: close the account sheet and go on into that mode. */
   private carryOn(): void {
     const m = this.afterSignIn
@@ -232,11 +217,10 @@ export class Hub {
     this.closeSheet()
     if (m === 'frontier') {
       this.openFrontier().catch(() => undefined)
-      return
+    } else {
+      this.pick(m)
     }
-    this.pick(m)
   }
-
   /** Straight into a ranked run from outlaw 1 (the licence road), or the Quick Draw sheet. */
   private rideRanked(): void {
     if (this.deps.rankedOk && this.deps.ready()) {
@@ -246,7 +230,6 @@ export class Hub {
       this.pick('gauntlet')
     }
   }
-
   private licenceGate(mode: LicensedMode, title: string, line: string): boolean {
     return openLicenceGate({
       parent: this.parent,
@@ -260,7 +243,6 @@ export class Hub {
       },
     })
   }
-
   private pick(m: Mode): void {
     const signedIn = currentPlayer() !== null
     if (m === 'gauntlet') {
@@ -308,7 +290,6 @@ export class Hub {
       this.openFrontier().catch(() => undefined)
     }
   }
-
   /**
    * Frontier runs on its own page: one WebGL context and render loop at a time, which matters on
    * phones. Leaving town returns straight to the saloon (`?saloon`). Before the trip: the licence
@@ -326,7 +307,6 @@ export class Hub {
     }
     location.assign('/experiments/out-west/frontier/?server=remote')
   }
-
   private openQueue(): void {
     if (!this.deps.ready() || this.root.classList.contains('dim')) {
       return
@@ -334,21 +314,18 @@ export class Hub {
     if (this.licenceGate('bounty', 'Bounty Hunt', 'Bounty Hunt needs a licence.')) {
       return
     }
-    this.root.classList.add('dim')
-    this.root.inert = true
-    const q = new QueueSheet(this.parent, {
+    this.setLayer('dim', true)
+    void new QueueSheet(this.parent, {
       token: () => this.deps.token(),
       matched: (match) => {
-        this.root.classList.remove('dim')
-        this.root.inert = false
+        this.setLayer('dim', false)
         this.hide()
         // read at the match, not the search: "Next duel" requeues while the last duel's XP is
         // still being fetched, and the receipt's bar should start from after that duel
         this.deps.bountyHunt(match, this.me?.xp ?? null)
       },
       closed: () => {
-        this.root.classList.remove('dim')
-        this.root.inert = false
+        this.setLayer('dim', false)
         if (this.visible) {
           this.root.querySelector<HTMLButtonElement>('.ow-tile-bounty')?.focus()
         }
@@ -358,23 +335,19 @@ export class Hub {
         this.rideRanked()
       },
     })
-    void q
   }
-
   /** Back from a duel: straight into the queue again for "Next bounty". */
   requeue(): void {
     this.show()
     this.openQueue()
   }
-
   private openStore(): void {
     if (!this.deps.ready() || this.root.classList.contains('shop')) {
       return
     }
-    this.root.classList.add('shop')
-    this.root.inert = true
+    this.setLayer('shop', true)
     this.deps.stage('store')
-    const store = new Outfitter(this.parent, {
+    void new Outfitter(this.parent, {
       me: () => this.me,
       preview: (l, dyes) => this.deps.dress(l, dyes ?? this.dyes),
       thumb: (id) => this.deps.thumb(id),
@@ -383,22 +356,22 @@ export class Hub {
       rotatePreview: (degrees) => this.deps.rotatePreview?.(degrees),
       changed: (patch) => this.patch(patch),
       close: () => {
-        this.root.classList.remove('shop')
-        this.root.inert = false
+        this.setLayer('shop', false)
         this.deps.stage('hub')
         if (this.visible) {
           this.root.querySelector<HTMLButtonElement>('.ow-tile-store')?.focus()
         }
       },
     })
-    void store
   }
-
+  private setLayer(cls: string, on: boolean): void {
+    this.root.classList.toggle(cls, on)
+    this.root.inert = on
+  }
   private closeSheet(): void {
     this.sheet?.dispose()
     this.sheet = null
   }
-
   /**
    * A panel over the hub with a close button (Escape and a tap outside close it too). `cleanup`
    * runs however it closes.
@@ -423,12 +396,10 @@ export class Hub {
     this.sheet = handle
     return s.body
   }
-
   private openAccount(): void {
     // the account panel holds a pending conditional sign-in: cancelled however the sheet closes
     const cleanup = { run: (): void => undefined }
-    const body = this.panel('Account', false, cleanup)
-    const acct = renderAccountSheet(body, this.me, {
+    const acct = renderAccountSheet(this.panel('Account', false, cleanup), this.me, {
       onClose: () => this.closeSheet(),
       onPatch: (patch) => this.patch(patch),
     })
@@ -440,7 +411,6 @@ export class Hub {
       }
     }
   }
-
   private openLedger(): void {
     renderLedgerSheet(this.panel('Ledger', true))
   }

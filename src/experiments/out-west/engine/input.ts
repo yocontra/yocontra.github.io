@@ -4,9 +4,7 @@
  * when the player actually pressed, not when a frame got around to it.
  */
 import { onPad, type PadPress, padWalking } from '../platform/gamepad.ts'
-
 export type Action = 'walk' | 'fire' | 'pause' | 'retry' | 'skip'
-
 export interface Press {
   action: Action
   /** event.timeStamp, ms, performance.now() timebase. */
@@ -16,9 +14,7 @@ export interface Press {
   y: number
   /** True when a pointer press began while the pointer was already held for walking. */
 }
-
 export type KeyMap = Record<Action, string[]>
-
 export const DEFAULT_KEYS: KeyMap = {
   walk: ['KeyW', 'ArrowUp', 'ArrowLeft'],
   fire: ['Space', 'KeyJ', 'Enter'],
@@ -43,53 +39,48 @@ export class Input {
    * pointer. The duel slows the outlaw by its touch allowance while this holds.
    */
   touch: boolean
-
+  private bind(on: boolean): void {
+    const fn = on ? 'addEventListener' : 'removeEventListener'
+    const rows: [EventTarget, string, EventListener][] = [
+      [globalThis, 'keydown', this.onKeyDown as EventListener],
+      [globalThis, 'keyup', this.onKeyUp as EventListener],
+      [this.target, 'pointerdown', this.onPointerDown as EventListener],
+      [globalThis, 'pointerup', this.onPointerUp as EventListener],
+      [globalThis, 'pointercancel', this.onPointerUp as EventListener],
+      [globalThis, 'blur', this.onBlur],
+      [this.target, 'contextmenu', preventContextMenu],
+    ]
+    for (const [el, ev, cb] of rows) {
+      el[fn](ev, cb)
+    }
+  }
   constructor(target: HTMLElement, keys: KeyMap) {
     this.target = target
     this.keys = keys
     this.toggleWalk = false
     this.toggled = false
     this.enabled = true
-    this.touch =
-      typeof globalThis.matchMedia === 'function'
-        ? globalThis.matchMedia('(pointer: coarse)').matches
-        : false
-    globalThis.addEventListener('keydown', this.onKeyDown)
-    globalThis.addEventListener('keyup', this.onKeyUp)
-    target.addEventListener('pointerdown', this.onPointerDown)
-    globalThis.addEventListener('pointerup', this.onPointerUp)
-    globalThis.addEventListener('pointercancel', this.onPointerUp)
-    globalThis.addEventListener('blur', this.onBlur)
-    target.addEventListener('contextmenu', preventContextMenu)
+    this.touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false
+    this.bind(true)
     // game controllers (platform/gamepad.ts): judged on the pad's own timestamp, like a key
     this.stopPad = onPad(this.onPad)
   }
-
   dispose(): void {
-    globalThis.removeEventListener('keydown', this.onKeyDown)
-    globalThis.removeEventListener('keyup', this.onKeyUp)
-    this.target.removeEventListener('pointerdown', this.onPointerDown)
-    globalThis.removeEventListener('pointerup', this.onPointerUp)
-    globalThis.removeEventListener('pointercancel', this.onPointerUp)
-    globalThis.removeEventListener('blur', this.onBlur)
-    this.target.removeEventListener('contextmenu', preventContextMenu)
+    this.bind(false)
     this.stopPad()
     this.listeners.clear()
     this.onBlur()
     this.enabled = false
   }
-
   on(cb: (p: Press) => void): () => void {
     this.listeners.add(cb)
     return () => this.listeners.delete(cb)
   }
-
   private emit(p: Press): void {
     for (const l of this.listeners) {
       l(p)
     }
   }
-
   actionFor(code: string): Action | null {
     for (const a of Object.keys(this.keys) as Action[]) {
       if (this.keys[a].includes(code)) {
@@ -98,7 +89,6 @@ export class Input {
     }
     return null
   }
-
   /** Is the player asking to walk right now? */
   get walking(): boolean {
     if (this.toggleWalk) {
@@ -114,15 +104,12 @@ export class Input {
     }
     return false
   }
-
   get pointerHeld(): boolean {
     return this.pointers.size > 0
   }
-
   resetToggle(): void {
     this.toggled = false
   }
-
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     const a = this.actionFor(e.code)
     if (!a || (a !== 'pause' && onUiControl(e))) {
@@ -143,7 +130,6 @@ export class Input {
     }
     this.emit({ action: a, t: e.timeStamp, source: 'key', x: -1, y: -1 })
   }
-
   private readonly onPad = (p: PadPress): void => {
     if (!this.enabled && p.action !== 'pause') {
       return
@@ -154,11 +140,9 @@ export class Input {
     this.touch = false
     this.emit({ action: p.action, t: p.t, source: 'key', x: -1, y: -1 })
   }
-
   private readonly onKeyUp = (e: KeyboardEvent): void => {
     this.heldKeys.delete(e.code)
   }
-
   private readonly onPointerDown = (e: PointerEvent): void => {
     if (!this.enabled || onUiControl(e)) {
       return
@@ -179,20 +163,16 @@ export class Input {
     }
     this.emit({ action: 'fire', t: e.timeStamp, source: 'pointer', x: e.clientX, y: e.clientY })
   }
-
   private readonly onPointerUp = (e: PointerEvent): void => {
     this.pointers.delete(e.pointerId)
   }
-
   private readonly onBlur = (): void => {
     this.heldKeys.clear()
     this.pointers.clear()
   }
 }
-
 const CONTROL =
   'button, a[href], input, select, textarea, [contenteditable], [role="radio"], [role="tab"]'
-
 /**
  * Let the browser activate a visible menu or HUD control without firing or taking its pointer.
  */
@@ -201,27 +181,22 @@ function onUiControl(event: Event): boolean {
   // A displayed menu still owns its keys during the first frame of its fade-in.
   return control?.checkVisibility({ visibilityProperty: true }) ?? false
 }
-
+const KEYS: Record<string, string> = {
+  Space: 'Space',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  Escape: 'Esc',
+  Enter: 'Enter',
+  Tab: 'Tab',
+}
 export function keyLabel(code: string): string {
   if (code.startsWith('Key')) {
     return code.slice(3)
   }
-  if (code.startsWith('Digit')) {
-    return code.slice(5)
-  }
-  const map: Record<string, string> = {
-    Space: 'Space',
-    ArrowLeft: '←',
-    ArrowRight: '→',
-    ArrowUp: '↑',
-    ArrowDown: '↓',
-    Escape: 'Esc',
-    Enter: 'Enter',
-    Tab: 'Tab',
-  }
-  return map[code] ?? code
+  return code.startsWith('Digit') ? code.slice(5) : (KEYS[code] ?? code)
 }
-
 function preventContextMenu(event: Event): void {
   event.preventDefault()
 }

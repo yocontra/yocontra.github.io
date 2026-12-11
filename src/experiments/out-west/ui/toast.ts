@@ -16,14 +16,12 @@ export class Toaster {
   private busy = false as boolean
   /** True while a toast must wait (the standoff). */
   private readonly hold: () => boolean
-
   constructor(parent: HTMLElement, hold: () => boolean = () => false) {
     this.root = el('div', 'ow-toasts', parent)
     this.root.setAttribute('role', 'status')
     this.root.setAttribute('aria-live', 'polite')
     this.hold = hold
   }
-
   push(t: Toast): void {
     if (this.queue.length >= MAX_QUEUED) {
       this.queue.shift()
@@ -31,7 +29,6 @@ export class Toaster {
     this.queue.push(t)
     this.next()
   }
-
   private next(): void {
     if (this.busy) {
       return

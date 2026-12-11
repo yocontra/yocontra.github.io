@@ -1,15 +1,6 @@
 /** Title activation stays separate from links, dialogs and focused controls. */
 const START_KEYS = new Set(['Space', 'Enter', 'KeyJ', 'KeyW', 'ArrowUp', 'ArrowLeft'])
-const CONTROL = [
-  'a',
-  'button',
-  'input',
-  'textarea',
-  'select',
-  '[contenteditable]',
-  '[role=dialog]',
-].join(', ')
-
+const CONTROL = 'a, button, input, textarea, select, [contenteditable], [role=dialog]'
 /** Returns an idempotent cleanup; the title relinquishes every listener after starting. */
 export function installTitleInput(
   title: HTMLElement,
@@ -17,51 +8,42 @@ export function installTitleInput(
   begin: () => void,
 ): () => void {
   const events = new AbortController()
-  const options = { signal: events.signal }
+  const opts = { signal: events.signal }
   const activate = () => {
     events.abort()
     begin()
   }
   title.addEventListener(
     'click',
-    (event) => {
-      const target = event.target
-      if (!(target instanceof Element)) {
-        return
+    (e) => {
+      const t = e.target
+      if (t instanceof Element && (!t.closest(CONTROL) || start.contains(t))) {
+        activate()
       }
-      if (target.closest(CONTROL) && !start.contains(target)) {
-        return
-      }
-      activate()
     },
-    options,
+    opts,
   )
   globalThis.addEventListener(
     'keydown',
-    (event) => {
+    (e) => {
+      const t = e.target
       if (
-        event.repeat ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        !START_KEYS.has(event.code)
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        !START_KEYS.has(e.code) ||
+        (t instanceof Element && t.closest(CONTROL)) ||
+        title.querySelector('.ow-credits.on') ||
+        document.querySelector('.ow-sheet.on')
       ) {
         return
       }
-      const target = event.target
-      // Native buttons own Enter/Space. In particular, a focused Credits/Leaderboard button must
-      // activate that control, and text fields in a sheet must retain their editing shortcuts.
-      if (target instanceof Element && target.closest(CONTROL)) {
-        return
-      }
-      if (title.querySelector('.ow-credits.on') || document.querySelector('.ow-sheet.on')) {
-        return
-      }
-      event.preventDefault()
-      event.stopImmediatePropagation()
+      e.preventDefault()
+      e.stopImmediatePropagation()
       activate()
     },
-    options,
+    opts,
   )
   return () => events.abort()
 }

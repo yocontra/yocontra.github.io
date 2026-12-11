@@ -2,13 +2,11 @@ import { getHostBridge } from '../shared/host/bridge.ts'
 import type { RunResult } from './data/economy.ts'
 import { emptyMark, OUTLAW_COUNT, type OutlawMark } from './data/medals.ts'
 import { DEFAULT_KEYS, type KeyMap } from './engine/input.ts'
-
 export interface Best {
   ms: number
   grade: string
   attempts: number
 }
-
 export interface Settings {
   reducedMotion: boolean
   captions: boolean
@@ -17,7 +15,6 @@ export interface Settings {
   mono: boolean
   keys: KeyMap
 }
-
 export interface SaveData {
   version: 1
   level: number
@@ -35,13 +32,10 @@ export interface SaveData {
   /** Best finished purse on this device. */
   bestTotal: number
 }
-
 function emptyRun(): RunResult {
   return { version: 1, duels: [], total: 0 }
 }
-
 const KEY = 'out-west-3d'
-
 function defaults(): SaveData {
   const reduced =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -68,7 +62,6 @@ function defaults(): SaveData {
     bestTotal: 0,
   }
 }
-
 export function load(): SaveData {
   const d = defaults()
   try {
@@ -98,7 +91,6 @@ export function load(): SaveData {
     return d
   }
 }
-
 export function save(data: SaveData): void {
   try {
     getHostBridge().storage.setItem(KEY, JSON.stringify(data))
@@ -108,7 +100,6 @@ export function save(data: SaveData): void {
 }
 
 // ─── The solo meta-game (medals, the guest purse, achievements) ──────────────────────────────────
-
 /**
  * Device progress for the meta-game, kept under its own key so a duel's scratch save (Bounty Hunt,
  * the Daily Outlaw) can never overwrite it. Marks earned here are the guest purse
@@ -141,9 +132,7 @@ export interface MetaSave {
   /** Accounts this device's guest purse already migrated into. */
   migrated: string[]
 }
-
 const META_KEY = 'out-west-meta'
-
 export function emptyMeta(): MetaSave {
   return {
     version: 1,
@@ -164,9 +153,7 @@ export function emptyMeta(): MetaSave {
     migrated: [],
   }
 }
-
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d)
-
 /** Reads the device's meta save; anything missing or smudged falls back to empty. */
 export function loadMeta(): MetaSave {
   const d = emptyMeta()
@@ -210,7 +197,6 @@ export function loadMeta(): MetaSave {
     return d
   }
 }
-
 export function saveMeta(m: MetaSave): void {
   try {
     getHostBridge().storage.setItem(META_KEY, JSON.stringify(m))
@@ -218,7 +204,6 @@ export function saveMeta(m: MetaSave): void {
     // private mode: medals just won't persist on this device
   }
 }
-
 export function resetRun(data: SaveData, legend: boolean): void {
   data.level = 0
   data.legend = legend

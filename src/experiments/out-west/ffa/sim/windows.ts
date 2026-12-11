@@ -8,7 +8,6 @@ import type { World } from './state.ts'
 const MIN_GLASS_CROSS = 0.05
 /** A ray this close to parallel with a pane never hits it. */
 const GLASS_PARALLEL = 1e-6
-
 /** Shots and native capsule contacts share one authoritative state/event transition. */
 export function breakGlass(w: World, index: number): void {
   if (w.glass[index] !== 0) {
@@ -17,7 +16,6 @@ export function breakGlass(w: World, index: number): void {
   w.glass[index] = 1
   w.events.push({ type: 'glass_break', window: index })
 }
-
 export interface GlassRay {
   ox: number
   oy: number
@@ -26,7 +24,6 @@ export interface GlassRay {
   dy: number
   dz: number
 }
-
 /**
  * Shatter every intact pane whose plane this ray crosses before `maxDist`, emitting one
  * `glass_break` per pane. The caller's bullet trace continues unchanged.

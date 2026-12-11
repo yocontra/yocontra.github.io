@@ -1,6 +1,5 @@
 /** New builds miss older service workers' cache-first keys without interrupting their clients. */
 const INLINE_URL = /^(?:data|blob):/iu
-
 export function assetUrl(
   url: string,
   revision = import.meta.env?.PUBLIC_OW_ASSET_REVISION ?? '',

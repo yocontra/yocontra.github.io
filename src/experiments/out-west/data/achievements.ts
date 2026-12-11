@@ -7,7 +7,6 @@
  * or reuse one. Add new ones at the end. They pay nothing: no money or XP rides on a client claim.
  */
 import { OUTLAW_COUNT, type OutlawMark, tally } from './medals.ts'
-
 export interface AchievementState {
   marks: readonly (OutlawMark | undefined)[]
   /** Outlaws beaten (17-bit mask). */
@@ -23,7 +22,6 @@ export interface AchievementState {
   /** One-off moments the duel reported: `lightning`, `stubborn`, `clean-clear`. */
   moments: ReadonlySet<string>
 }
-
 export interface Achievement {
   /** Stable id, `ow.<slug>`. */
   readonly id: string
@@ -32,15 +30,12 @@ export interface Achievement {
   readonly line: string
   readonly test: (s: AchievementState) => boolean
 }
-
 const BOSS_BIT = 1 << (OUTLAW_COUNT - 1)
-
 const a = (
   slug: string,
   [title, line]: readonly [string, string],
   test: (s: AchievementState) => boolean,
 ): Achievement => ({ id: `ow.${slug}`, title, line, test })
-
 export const ACHIEVEMENTS: readonly Achievement[] = [
   a('first-blood', ['First Blood', 'Win your first duel.'], (s) => s.wins >= 1),
   a('first-medal', ['Pinned', 'Win a medal.'], (s) => tally(s.marks).bronze >= 1),
@@ -57,7 +52,6 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   a('daily-first', ['Daily Bread', 'Win the Daily Outlaw.'], (s) => s.dailyDays >= 1),
   a('signed', ['On the Books', 'Sign in with a passkey.'], (s) => s.signedIn),
 ]
-
 /** Achievements `s` meets that aren't in `have` yet. */
 export function newlyEarned(
   s: AchievementState,

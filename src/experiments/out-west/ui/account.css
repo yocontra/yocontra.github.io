@@ -1,259 +1,141 @@
 /* Account panel: sign up, sign in, the signed-in plate, passkeys, delete. It always sits
    inside a host panel (the hub sheet or a page panel), so it brings no frame of its own. */
 .ow-acct {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ow-s3);
-  width: 100%;
-  color: var(--ow-bone);
-  font-family: var(--ow-font-text);
-  font-weight: 500;
-  touch-action: pan-y;
+  font: 500 var(--ow-fs-body) var(--ow-font-text);
   -webkit-user-select: none;
   user-select: none;
+  /* on the dark sheet the signing line is light ink */
+  & .ow-acct-input {
+    color: var(--ow-bone);
+    background: rgb(239 228 204 / 0.06);
+    border-bottom-color: var(--ow-bone-2);
+    &::placeholder {
+      color: var(--ow-bone-3);
+    }
+    &:focus-visible {
+      outline-color: var(--ow-brass-hi);
+      background: rgb(239 228 204 / 0.1);
+    }
+    &[aria-invalid="true"] {
+      border-bottom-color: var(--ow-bad);
+    }
+  }
+  & > .ow-btn-ghost {
+    align-self: center;
+  }
 }
-.ow-acct-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ow-s2);
-}
-.ow-acct-title {
-  margin: 0;
-  font-family: var(--ow-font-text);
+:is(.ow-acct-title, .ow-acct-or, .ow-standing-h) {
   font-weight: 700;
-  font-size: var(--ow-fs-h4);
-  font-variant-caps: all-small-caps;
   letter-spacing: 0.09em;
-  line-height: 1.1;
+}
+:is(.ow-acct-title, .ow-standing-h) {
+  margin: 0;
+  font-size: var(--ow-fs-h4);
   color: var(--ow-brass);
 }
+.ow-acct-title {
+  font-family: var(--ow-font-text);
+  line-height: 1.1;
+}
 .ow-acct-close {
-  display: grid;
-  place-items: center;
   width: var(--ow-tap);
   height: var(--ow-tap);
   margin: -8px -8px -8px 0;
-  padding: 0;
-  font-family: var(--ow-font-text);
-  font-size: var(--ow-fs-h3);
-  line-height: 1;
-  color: var(--ow-bone);
-  background: none;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-.ow-acct-close:hover {
-  background: rgb(239 228 204 / 0.1);
+  font: var(--ow-fs-h3) / 1 var(--ow-font-text);
+  &:hover {
+    background: rgb(239 228 204 / 0.1);
+  }
 }
 /* the hub sheet already has a Close */
 .ow-sheet-body .ow-acct-close {
   display: none;
 }
-.ow-acct-lede,
-.ow-acct-note,
-.ow-acct-status,
-.ow-acct-warn {
+:is(.ow-acct-lede, .ow-acct-note, .ow-acct-status, .ow-acct-warn) {
   margin: 0;
   line-height: 1.45;
 }
-.ow-acct-lede {
-  font-size: var(--ow-fs-lead);
-  color: var(--ow-bone);
-}
-.ow-acct-note {
-  font-size: var(--ow-fs-small);
-  color: var(--ow-bone-2);
-}
 .ow-acct-status {
-  min-height: 1.45em;
-  font-size: var(--ow-fs-body);
-  font-style: italic;
-  color: var(--ow-bone-2);
-}
-.ow-acct-status:empty {
-  min-height: 0;
-}
-.ow-acct-status[data-kind="error"] {
-  font-style: normal;
-  color: var(--ow-bad);
-}
-.ow-acct-status[data-kind="ok"] {
-  font-style: normal;
-  color: var(--ow-good);
-}
-.ow-acct-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ow-s2);
-  margin: 0;
+  &:empty {
+    min-height: 0;
+  }
+  &[data-kind="error"] {
+    font-style: normal;
+  }
+  &[data-kind="ok"] {
+    font-style: normal;
+    color: var(--ow-good);
+  }
 }
 .ow-acct-label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ow-s1);
-  font-weight: 700;
-  font-size: var(--ow-fs-body);
-  font-variant-caps: all-small-caps;
-  letter-spacing: var(--ow-track-label);
-  color: var(--ow-bone-2);
-}
-/* on the dark sheet the signing line is light ink */
-.ow-acct .ow-acct-input {
-  color: var(--ow-bone);
-  background: rgb(239 228 204 / 0.06);
-  border-bottom-color: var(--ow-bone-2);
-}
-.ow-acct .ow-acct-input::placeholder {
-  color: var(--ow-bone-3);
-}
-.ow-acct .ow-acct-input:focus-visible {
-  outline-color: var(--ow-brass-hi);
-  background: rgb(239 228 204 / 0.1);
-}
-.ow-acct .ow-acct-input[aria-invalid="true"] {
-  border-bottom-color: var(--ow-bad);
-}
-.ow-acct-hint {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--ow-s2);
-  font-size: var(--ow-fs-small);
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--ow-bone-2);
+  font: 700 var(--ow-fs-body) var(--ow-font-text);
 }
 .ow-acct-btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ow-s2);
-}
-/* the account's buttons are the shared plates (controls.css); a row splits its width */
-.ow-acct-btns > .ow-btn {
-  flex: 1 1 9rem;
-  padding-inline: var(--ow-s2);
-}
-.ow-acct > .ow-btn-ghost {
-  align-self: center;
-}
-.ow-acct-close:focus-visible {
-  outline: 2px solid var(--ow-brass-hi);
-  outline-offset: 3px;
+  /* the account's buttons are the shared plates (controls.css); a row splits its width */
+  & > .ow-btn {
+    flex: 1 1 9rem;
+    padding-inline: var(--ow-s2);
+  }
 }
 .ow-acct[aria-busy="true"] .ow-btn {
   cursor: progress;
 }
 .ow-acct-or {
-  display: flex;
-  align-items: center;
-  gap: var(--ow-s2);
-  font-weight: 700;
-  font-size: var(--ow-fs-body);
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.09em;
-  color: var(--ow-bone-2);
-}
-.ow-acct-or::before,
-.ow-acct-or::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--ow-rule);
+  &::before,
+  &::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--ow-rule);
+  }
 }
 /* the signed-in plate: a small wanted bill */
 .ow-acct-plate {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
   padding: var(--ow-s4) var(--ow-s3) var(--ow-s3);
-  color: var(--ow-ink);
-  text-align: center;
-  background:
-    var(--ow-tex-poster) center / cover,
-    var(--ow-paper);
+  background: var(--ow-poster-bg);
   -webkit-mask: var(--ow-mask-torn) center / 100% 100% no-repeat;
   mask: var(--ow-mask-torn) center / 100% 100% no-repeat;
-  animation: ow-paper-in var(--ow-t-slow) var(--ow-ease-out) both;
 }
 .ow-acct-plate-kicker {
-  font-family: var(--ow-font-ornate);
-  font-size: var(--ow-fs-small);
+  font: var(--ow-fs-small) var(--ow-font-ornate);
   letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ow-ink-2);
 }
 .ow-acct-plate-name {
-  font-family: var(--ow-font-display);
-  font-size: clamp(1.5rem, 7vw, 2.25rem);
-  line-height: 1.05;
+  font: clamp(1.5rem, 7vw, 2.25rem) / 1.05 var(--ow-font-display);
   letter-spacing: 0.02em;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
 .ow-acct-plate-sub {
-  font-size: var(--ow-fs-small);
-  font-style: italic;
-  color: var(--ow-ink-2);
+  font: italic var(--ow-fs-small) var(--ow-font-text);
 }
 .ow-acct-plate-licence {
-  margin-top: var(--ow-s2);
   padding-top: var(--ow-s2);
   border-top: 1px solid var(--ow-rule-ink);
-  font-size: var(--ow-fs-body);
-  font-weight: 600;
-  text-align: center;
 }
 .ow-acct-keys {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: var(--ow-fs-body);
-}
-.ow-acct-keys li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--ow-s2);
-  min-height: 40px;
-  align-items: center;
-  border-bottom: 1px solid var(--ow-rule);
-  font-variant-numeric: lining-nums;
-}
-.ow-acct-keys li > :last-child {
-  font-size: var(--ow-fs-small);
-  color: var(--ow-bone-2);
+  & li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--ow-s2);
+    min-height: 40px;
+    align-items: center;
+    border-bottom: 1px solid var(--ow-rule);
+    font-variant-numeric: lining-nums;
+    & > :last-child {
+      font-size: var(--ow-fs-small);
+      color: var(--ow-bone-2);
+    }
+  }
 }
 .ow-acct-warn {
   padding: 12px var(--ow-s3);
-  font-size: var(--ow-fs-body);
   border-left: 4px solid var(--ow-bad);
   background: rgb(168 36 27 / 0.18);
+  & b {
+    font-weight: 700;
+  }
 }
-.ow-acct-warn b {
-  font-weight: 700;
-  color: var(--ow-bad);
-}
-.ow-acct-hidden {
-  display: none;
-}
-
 /* "Your poster": the Bounty Hunt record and the ghost toggle under the account */
 .ow-standing {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ow-s2);
   padding-top: var(--ow-s3);
-  border-top: 1px solid var(--ow-rule);
 }
-.ow-standing-h {
-  margin: 0;
-  font-weight: 700;
-  font-size: var(--ow-fs-h4);
+:is(.ow-acct-title, .ow-acct-or, .ow-standing-h, .ow-acct-label) {
   font-variant-caps: all-small-caps;
-  letter-spacing: 0.09em;
-  color: var(--ow-brass);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ow-acct-plate {
-    animation: none;
-  }
 }

@@ -2,17 +2,19 @@ import {
   BLEND_NORMAL,
   Color,
   type ContainerResource,
-  Entity,
+  type Entity,
   type GraphNode,
-  StandardMaterial,
+  type StandardMaterial,
   Vec3,
 } from 'playcanvas'
 import { DYNAMIC_ASSETS } from '../content/manifest.ts'
 import type { World } from '../ffa/sim/state.ts'
 import type { SimEvent } from '../ffa/sim/types.ts'
 import { prepareNativeMaterials } from '../scene/native-materials.ts'
+import { addPart, mkMat } from '../scene/pc-helpers.ts'
 import type { GameApplication } from './application.ts'
 import { DynamiteFlight } from './dynamite-flight.ts'
+import { clamp, destroyAll } from './pc-utils.ts'
 
 const ITEM_KINDS = [
   'rifle',
@@ -24,14 +26,13 @@ const ITEM_KINDS = [
   'bag2',
   'bag3',
 ] as const
-
 /** Authored props show the same pickups, dropped carry and strongbox that the server tracks. */
 export class FrontierItems {
   private readonly game: GameApplication
   private readonly models = new Map<keyof typeof DYNAMIC_ASSETS, ContainerResource>()
   private readonly items = new Map<string, Entity>()
   private readonly flights = new Map<DynamiteFlight, Entity>()
-  private readonly marker = new StandardMaterial()
+  private readonly marker: StandardMaterial
   private world: World | undefined
   private seed: number | undefined
   private tick = -1
@@ -39,42 +40,45 @@ export class FrontierItems {
   private readonly materialReleases: (() => void)[] = []
   private constructor(game: GameApplication) {
     this.game = game
-    this.marker.diffuse = new Color(0.65, 0.47, 0.19)
-    this.marker.emissive = new Color(0.22, 0.13, 0.035)
-    this.marker.metalness = 0
-    this.marker.opacity = 0.2
+    this.marker = mkMat({
+      diffuse: new Color(0.65, 0.47, 0.19),
+      emissive: new Color(0.22, 0.13, 0.035),
+      metalness: 0,
+      opacity: 0.2,
+    })
     this.marker.blendType = BLEND_NORMAL
     this.marker.depthWrite = false
-    this.marker.useMetalness = true
     this.marker.update()
   }
   static async create(game: GameApplication): Promise<FrontierItems> {
     const result = new FrontierItems(game)
+    const closed = () => new DOMException('Pickups were closed', 'AbortError')
     try {
       await Promise.all(
         ITEM_KINDS.map(async (key) => {
-          const asset = await game.loadContainer(DYNAMIC_ASSETS[key].url)
+          const { url } = DYNAMIC_ASSETS[key]
+          const asset = await game.loadContainer(url)
           if (result.disposed) {
-            game.releaseContainer(DYNAMIC_ASSETS[key].url)
-            throw new DOMException('Pickups were closed', 'AbortError')
+            game.releaseContainer(url)
+            throw closed()
           }
           const resource = asset.resource as ContainerResource
           try {
             const release = await prepareNativeMaterials(game, resource)
             if (result.disposed) {
               release()
-              throw new DOMException('Pickups were closed', 'AbortError')
+              throw closed()
             }
             result.materialReleases.push(release)
             result.models.set(key, resource)
           } catch (error) {
-            game.releaseContainer(DYNAMIC_ASSETS[key].url)
+            game.releaseContainer(url)
             throw error
           }
         }),
       )
       if (!game.stage.parent) {
-        throw new DOMException('Pickups were closed', 'AbortError')
+        throw closed()
       }
       return result
     } catch (error) {
@@ -94,7 +98,7 @@ export class FrontierItems {
     this.tick = world.tick
     const keep = new Set<string>()
     for (const bag of world.bags) {
-      const kind = `bag${Math.max(0, Math.min(3, bag.style))}` as keyof typeof DYNAMIC_ASSETS
+      const kind = `bag${clamp(bag.style, 0, 3)}` as keyof typeof DYNAMIC_ASSETS
       this.place(`bag:${bag.id}`, kind, { x: bag.x, y: 0, z: bag.z }, keep)
     }
     for (const pickup of world.pickups) {
@@ -120,20 +124,17 @@ export class FrontierItems {
       }
     }
     for (const fuse of world.fuses) {
-      if (
-        [...this.flights.keys()].some(
-          (flight) =>
-            flight.by === fuse.by && flight.target.x === fuse.x && flight.target.z === fuse.z,
-        )
-      ) {
-        continue
-      }
-      this.place(
-        `fuse:${fuse.by}:${fuse.explodeAt}`,
-        'dynamite',
-        { x: fuse.x, y: 0.05, z: fuse.z, floorY: 0 },
-        keep,
+      const flying = [...this.flights.keys()].some(
+        (f) => f.by === fuse.by && f.target.x === fuse.x && f.target.z === fuse.z,
       )
+      if (!flying) {
+        this.place(
+          `fuse:${fuse.by}:${fuse.explodeAt}`,
+          'dynamite',
+          { x: fuse.x, y: 0.05, z: fuse.z, floorY: 0 },
+          keep,
+        )
+      }
     }
     for (const [key, entity] of this.items) {
       if (!keep.has(key)) {
@@ -163,7 +164,6 @@ export class FrontierItems {
     item.setPosition(origin)
     this.game.stage.addChild(item)
     this.flights.set(flight, item)
-    // Reconcile the destination marker even when this event follows its snapshot.
     this.tick = -1
   }
   private animateThrows(): void {
@@ -198,16 +198,12 @@ export class FrontierItems {
     item.name = key
     item.setPosition(at.x, at.y, at.z)
     this.game.stage.addChild(item)
-    const marker = new Entity('pickup-marker', this.game.app)
-    marker.addComponent('render', {
+    addPart(item, 'pickup-marker', {
       type: 'cylinder',
-      material: this.marker,
-      castShadows: false,
-      receiveShadows: false,
+      mat: this.marker,
+      scale: [0.48, 0.004, 0.48],
+      pos: [0, (at.floorY ?? at.y) - at.y + 0.012, 0],
     })
-    marker.setLocalScale(0.48, 0.004, 0.48)
-    marker.setLocalPosition(0, (at.floorY ?? at.y) - at.y + 0.012, 0)
-    item.addChild(marker)
     this.items.set(key, item)
   }
   private useWorld(world: World | undefined): void {
@@ -220,13 +216,9 @@ export class FrontierItems {
     this.tick = -1
   }
   private clearItems(): void {
-    for (const item of this.flights.values()) {
-      item.destroy()
-    }
+    destroyAll([...this.flights.values()])
     this.flights.clear()
-    for (const item of this.items.values()) {
-      item.destroy()
-    }
+    destroyAll([...this.items.values()])
     this.items.clear()
   }
   destroy(): void {
@@ -236,10 +228,9 @@ export class FrontierItems {
     this.disposed = true
     this.clearItems()
     this.world = undefined
-    for (const release of this.materialReleases) {
+    for (const release of this.materialReleases.splice(0)) {
       release()
     }
-    this.materialReleases.length = 0
     for (const key of this.models.keys()) {
       this.game.releaseContainer(DYNAMIC_ASSETS[key].url)
     }

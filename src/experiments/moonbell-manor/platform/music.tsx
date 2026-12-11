@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useAppLifecycle } from '../../shared/platform/device.ts'
+import { createNoiseBuffer, playTone } from '../../shared/platform/synth.ts'
+import { createEchoBus } from './audio.ts'
 
 interface HauntedMusicProps {
   isPlaying: boolean
@@ -9,87 +11,36 @@ interface HauntedMusicProps {
   witchingHour?: boolean
 }
 
-// D Harmonic Minor haunted-house waltz frequencies (Hz)
-const NOTE: Record<string, number> = {
-  D2: 73.42,
-  E2: 82.41,
-  F2: 87.31,
-  G2: 98.0,
-  A2: 110.0,
-  Bb2: 116.54,
-  C3: 130.81,
-  Cs3: 138.59,
-  D3: 146.83,
-  E3: 164.81,
-  F3: 174.61,
-  G3: 196.0,
-  A3: 220.0,
-  Bb3: 233.08,
-  Cs4: 277.18,
-  D4: 293.66,
-  E4: 329.63,
-  F4: 349.23,
-  G4: 392.0,
-  A4: 440.0,
-  Bb4: 466.16,
-  Cs5: 554.37,
-  D5: 587.33,
-  E5: 659.25,
-  F5: 698.46,
-  G5: 783.99,
-  A5: 880.0,
-  Bb5: 932.33,
+const PITCH_SEMI: Record<string, number> = { C: 0, Cs: 1, D: 2, E: 4, F: 5, G: 7, A: 9, Bb: 10 }
+
+function noteHz(name: string | null | undefined): number {
+  if (!name) {
+    return 0
+  }
+  const semi = PITCH_SEMI[name.slice(0, -1)]
+  const oct = Number(name.slice(-1))
+  return semi === undefined || !Number.isFinite(oct)
+    ? 0
+    : 440 * 2 ** (((oct + 1) * 12 + semi - 69) / 12)
 }
 
+type BarDef = readonly [
+  bass: string,
+  chord: readonly [string, string, string],
+  melody: readonly (string | null)[],
+  theremin?: string,
+]
+
 // 8-bar (24 beats in 3/4 waltz) eerie Victorian haunted mansion progression
-const BARS: readonly {
-  bass: string
-  chord: readonly [string, string, string]
-  melody: readonly (string | null)[]
-  theremin?: string
-}[] = [
-  {
-    bass: 'D2',
-    chord: ['D3', 'F3', 'A3'],
-    melody: ['A4', 'F4', 'D5', 'A4', 'Bb4', 'A4'],
-  },
-  {
-    bass: 'A2',
-    chord: ['Cs3', 'E3', 'A3'],
-    melody: ['G4', 'E4', 'Cs5', 'A4', 'G4', 'E4'],
-  },
-  {
-    bass: 'D2',
-    chord: ['D3', 'F3', 'A3'],
-    melody: ['F4', 'A4', 'D5', 'F5', 'E5', 'D5'],
-    theremin: 'A5',
-  },
-  {
-    bass: 'G2',
-    chord: ['G3', 'Bb3', 'D4'],
-    melody: ['Bb4', 'G4', 'D5', 'Bb4', 'A4', 'G4'],
-  },
-  {
-    bass: 'Bb2',
-    chord: ['D3', 'F3', 'Bb3'],
-    melody: ['F4', 'D4', 'Bb4', 'A4', 'G4', 'F4'],
-  },
-  {
-    bass: 'G2',
-    chord: ['G3', 'Bb3', 'D4'],
-    melody: ['G4', 'Bb4', 'D5', 'G5', 'F5', 'E5'],
-    theremin: 'Bb5',
-  },
-  {
-    bass: 'A2',
-    chord: ['Cs3', 'E3', 'A3'],
-    melody: ['E5', 'Cs5', 'A4', 'G4', 'A4', 'Cs5'],
-  },
-  {
-    bass: 'A2',
-    chord: ['D3', 'F3', 'A3'],
-    melody: ['D5', null, 'A4', 'F4', 'E4', null],
-  },
+const BARS: readonly BarDef[] = [
+  ['D2', ['D3', 'F3', 'A3'], ['A4', 'F4', 'D5', 'A4', 'Bb4', 'A4']],
+  ['A2', ['Cs3', 'E3', 'A3'], ['G4', 'E4', 'Cs5', 'A4', 'G4', 'E4']],
+  ['D2', ['D3', 'F3', 'A3'], ['F4', 'A4', 'D5', 'F5', 'E5', 'D5'], 'A5'],
+  ['G2', ['G3', 'Bb3', 'D4'], ['Bb4', 'G4', 'D5', 'Bb4', 'A4', 'G4']],
+  ['Bb2', ['D3', 'F3', 'Bb3'], ['F4', 'D4', 'Bb4', 'A4', 'G4', 'F4']],
+  ['G2', ['G3', 'Bb3', 'D4'], ['G4', 'Bb4', 'D5', 'G5', 'F5', 'E5'], 'Bb5'],
+  ['A2', ['Cs3', 'E3', 'A3'], ['E5', 'Cs5', 'A4', 'G4', 'A4', 'Cs5']],
+  ['A2', ['D3', 'F3', 'A3'], ['D5', null, 'A4', 'F4', 'E4', null]],
 ]
 
 interface MusicAudioNodes {
@@ -98,15 +49,9 @@ interface MusicAudioNodes {
   echoSend: GainNode
 }
 
-function getAudioConstructor(): typeof AudioContext | undefined {
-  if (typeof globalThis.AudioContext !== 'undefined') {
-    return globalThis.AudioContext
-  }
-  return Reflect.get(globalThis, 'webkitAudioContext') as typeof AudioContext | undefined
-}
-
 function createMusicAudioGraph(): MusicAudioNodes | null {
-  const Ctor = getAudioConstructor()
+  const Ctor = (Reflect.get(globalThis, 'AudioContext') ??
+    Reflect.get(globalThis, 'webkitAudioContext')) as typeof AudioContext | undefined
   if (!Ctor) {
     return null
   }
@@ -115,44 +60,9 @@ function createMusicAudioGraph(): MusicAudioNodes | null {
   const master = ctx.createGain()
   master.gain.setValueAtTime(0.0001, now)
   master.connect(ctx.destination)
-
-  // Dark gothic hall delay/echo network
-  const d1 = ctx.createDelay(0.8)
-  const d2 = ctx.createDelay(0.8)
-  d1.delayTime.setValueAtTime(0.24, now)
-  d2.delayTime.setValueAtTime(0.39, now)
-  const fb1 = ctx.createGain()
-  const fb2 = ctx.createGain()
-  fb1.gain.setValueAtTime(0.32, now)
-  fb2.gain.setValueAtTime(0.26, now)
-  const lp = ctx.createBiquadFilter()
-  lp.type = 'lowpass'
-  lp.frequency.setValueAtTime(1950, now)
-  const wet = ctx.createGain()
-  wet.gain.setValueAtTime(0.42, now)
-  const echoSend = ctx.createGain()
-  echoSend.gain.setValueAtTime(0.7, now)
-
-  echoSend.connect(d1)
-  echoSend.connect(d2)
-  d1.connect(lp)
-  d2.connect(lp)
-  lp.connect(fb1)
-  lp.connect(fb2)
-  fb1.connect(d2)
-  fb2.connect(d1)
-  lp.connect(wet)
-  wet.connect(master)
-
-  // Subtle continuous haunted-house draft whisper
-  const bufLen = ctx.sampleRate * 2
-  const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate)
-  const ch = noiseBuf.getChannelData(0)
-  for (let i = 0; i < bufLen; i++) {
-    ch[i] = Math.random() * 2 - 1
-  }
+  const echoSend = createEchoBus(ctx, master, [0.24, 0.39, 0.32, 0.26, 1950, 0.42, 0.7])
   const noiseSrc = ctx.createBufferSource()
-  noiseSrc.buffer = noiseBuf
+  noiseSrc.buffer = createNoiseBuffer(ctx, 2)
   noiseSrc.loop = true
   const windFilter = ctx.createBiquadFilter()
   windFilter.type = 'bandpass'
@@ -160,157 +70,87 @@ function createMusicAudioGraph(): MusicAudioNodes | null {
   windFilter.Q.setValueAtTime(4.2, now)
   const windGain = ctx.createGain()
   windGain.gain.setValueAtTime(0.018, now)
-  noiseSrc.connect(windFilter)
-  windFilter.connect(windGain)
-  windGain.connect(master)
+  noiseSrc.connect(windFilter).connect(windGain).connect(master)
   noiseSrc.start()
-
   return { ctx, master, echoSend }
 }
 
-interface MusicVoiceOptions {
-  readonly freq: number
-  readonly dur: number
-  readonly peak: number
-  readonly type: OscillatorType
-  readonly attack?: number
-  readonly useEcho?: boolean
-  readonly freqTo?: number
-}
+const CUTOFF: Partial<Record<OscillatorType, number>> = { sawtooth: 950, square: 1400 }
+type VoiceSpec = readonly [number, number, number, OscillatorType, number?]
 
-function lowpassCutoffForOsc(type: OscillatorType): number {
-  if (type === 'sawtooth') {
-    return 950
-  }
-  if (type === 'square') {
-    return 1400
-  }
-  return 3200
-}
-
-function playMusicVoice(nodes: MusicAudioNodes, opts: MusicVoiceOptions): void {
-  const { ctx, master, echoSend } = nodes
-  const now = ctx.currentTime
-  const osc = ctx.createOscillator()
+function playMusicVoice(
+  { ctx, master, echoSend }: MusicAudioNodes,
+  [freq, dur, gain, type, attack = 0.015]: VoiceSpec,
+  useEcho = true,
+  endFreq?: number,
+): void {
   const filter = ctx.createBiquadFilter()
-  const gain = ctx.createGain()
-  const attack = opts.attack ?? 0.015
-  const useEcho = opts.useEcho ?? true
-
-  osc.type = opts.type
-  osc.frequency.setValueAtTime(opts.freq, now)
-  if (opts.freqTo) {
-    osc.frequency.exponentialRampToValueAtTime(opts.freqTo, now + opts.dur)
-  }
-
   filter.type = 'lowpass'
-  filter.frequency.setValueAtTime(lowpassCutoffForOsc(opts.type), now)
-
-  gain.gain.setValueAtTime(0.0001, now)
-  gain.gain.linearRampToValueAtTime(opts.peak, now + attack)
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + opts.dur)
-
-  osc.connect(filter)
-  filter.connect(gain)
-  gain.connect(master)
+  filter.frequency.setValueAtTime(CUTOFF[type] ?? 3200, ctx.currentTime)
+  filter.connect(master)
   if (useEcho) {
-    gain.connect(echoSend)
+    filter.connect(echoSend)
   }
-  osc.start(now)
-  osc.stop(now + opts.dur + 0.05)
+  playTone(ctx, filter, {
+    freq,
+    endFreq,
+    dur,
+    gain,
+    endGain: 0.0001,
+    type,
+    attack,
+    expFreq: true,
+    expGain: true,
+  })
+}
+
+function playChord(
+  nodes: MusicAudioNodes,
+  chord: readonly [string, string, string],
+  scale: number,
+  [, dur, gain, type, attack]: VoiceSpec,
+): void {
+  for (const cn of chord) {
+    const cf = noteHz(cn)
+    if (cf > 0) {
+      playMusicVoice(nodes, [cf * scale, dur, gain, type, attack])
+    }
+  }
 }
 
 function scheduleBarStep(nodes: MusicAudioNodes, stepIndex: number, lvl: number): void {
   const step = stepIndex % (BARS.length * 6)
-  const barIdx = Math.floor(step / 6)
+  const [bass, chord, melody, theremin] = BARS[Math.floor(step / 6)]
   const sub = step % 6
-  const bar = BARS[barIdx]
-
-  // 1. Eerie Music-Box Celesta
-  const melNote = bar.melody[sub]
-  if (melNote && NOTE[melNote]) {
-    const f = NOTE[melNote]
-    playMusicVoice(nodes, { freq: f, dur: 0.72, peak: 0.14, type: 'sine', attack: 0.005 })
-    playMusicVoice(nodes, {
-      freq: f * 2.004,
-      dur: 0.32,
-      peak: 0.032,
-      type: 'triangle',
-      attack: 0.004,
-    })
+  const melHz = noteHz(melody[sub])
+  if (melHz > 0) {
+    playMusicVoice(nodes, [melHz, 0.72, 0.14, 'sine', 0.005])
+    playMusicVoice(nodes, [melHz * 2.004, 0.32, 0.032, 'triangle', 0.004])
   }
-
-  // 2. Pizzicato Haunted Waltz Bass & Chords
   if (sub === 0) {
-    const bf = NOTE[bar.bass]
-    if (bf) {
-      playMusicVoice(nodes, {
-        freq: bf,
-        dur: 0.45,
-        peak: 0.24,
-        type: 'triangle',
-        attack: 0.008,
-        useEcho: false,
-      })
-      for (const cn of bar.chord) {
-        const cf = NOTE[cn]
-        if (cf) {
-          playMusicVoice(nodes, {
-            freq: cf,
-            dur: 1.55,
-            peak: 0.032,
-            type: 'sawtooth',
-            attack: 0.16,
-          })
-        }
-      }
+    const bf = noteHz(bass)
+    if (bf > 0) {
+      playMusicVoice(nodes, [bf, 0.45, 0.24, 'triangle', 0.008], false)
+      playChord(nodes, chord, 1, [0, 1.55, 0.032, 'sawtooth', 0.16])
+    }
+    const tf = noteHz(theremin)
+    if (tf > 0) {
+      playMusicVoice(
+        nodes,
+        [tf * 0.94, 1.35, lvl >= 2 ? 0.038 : 0.022, 'sine', 0.3],
+        true,
+        tf * 1.02,
+      )
     }
   } else if (sub === 2 || sub === 4) {
-    for (const cn of bar.chord) {
-      const cf = NOTE[cn]
-      if (cf) {
-        playMusicVoice(nodes, {
-          freq: cf * 2,
-          dur: 0.26,
-          peak: 0.045,
-          type: 'triangle',
-          attack: 0.006,
-        })
-      }
-    }
-  }
-
-  // 3. Spooky Ghostly Theremin Glide
-  if (sub === 0 && bar.theremin && NOTE[bar.theremin]) {
-    const tf = NOTE[bar.theremin]
-    playMusicVoice(nodes, {
-      freq: tf * 0.94,
-      dur: 1.35,
-      peak: lvl >= 2 ? 0.038 : 0.022,
-      type: 'sine',
-      attack: 0.3,
-      freqTo: tf * 1.02,
-    })
+    playChord(nodes, chord, 2, [0, 0.26, 0.045, 'triangle', 0.006])
   }
 }
 
-function resumeCtx(ctx: AudioContext): void {
-  void ctx.resume().catch(() => {
-    // Ignore resume rejections before user gesture.
-  })
-}
+const safeAudioState = (promise: Promise<void>) => void promise.catch(() => undefined)
+const INPUT_EVS = ['pointerdown', 'keydown'] as const
 
-function suspendCtx(ctx: AudioContext): void {
-  void ctx.suspend().catch(() => {
-    // Ignore suspend rejections during teardown.
-  })
-}
-
-/**
- * Procedural Web Audio spooky haunted-house midnight waltz:
- * eerie music-box celesta, gothic pipe organ pads, pizzicato bass,
- * subtle spectral theremin & haunted hallway breeze.
- */
+/** Procedural Web Audio haunted-house midnight waltz. */
 export function HauntedMusic({
   isPlaying,
   isMuted,
@@ -323,91 +163,76 @@ export function HauntedMusic({
   const stateRef = useRef({ isPlaying, isMuted, volume, shiftLevel, witchingHour })
   stateRef.current = { isPlaying, isMuted, volume, shiftLevel, witchingHour }
 
-  const handleBackground = useCallback(() => {
-    const ctx = nodesRef.current?.ctx
-    if (ctx && ctx.state === 'running') {
-      suspendCtx(ctx)
-    }
-  }, [])
-
-  const handleForeground = useCallback(() => {
-    const ctx = nodesRef.current?.ctx
-    if (ctx && stateRef.current.isPlaying && !stateRef.current.isMuted && ctx.state !== 'running') {
-      resumeCtx(ctx)
-    }
-  }, [])
-
-  useAppLifecycle(handleBackground, handleForeground)
+  useAppLifecycle(
+    useCallback(() => {
+      if (nodesRef.current?.ctx.state === 'running') {
+        safeAudioState(nodesRef.current.ctx.suspend())
+      }
+    }, []),
+    useCallback(() => {
+      const ctx = nodesRef.current?.ctx
+      if (
+        ctx &&
+        stateRef.current.isPlaying &&
+        !stateRef.current.isMuted &&
+        ctx.state !== 'running'
+      ) {
+        safeAudioState(ctx.resume())
+      }
+    }, []),
+  )
 
   useEffect(() => {
     let timerId: ReturnType<typeof globalThis.setTimeout> | null = null
     let disposed = false
-
     const ensureAudio = (): MusicAudioNodes | null => {
       if (disposed) {
         return null
       }
-      if (!nodesRef.current) {
-        nodesRef.current = createMusicAudioGraph()
-      }
+      nodesRef.current ??= createMusicAudioGraph()
       const nodes = nodesRef.current
-      if (nodes && nodes.ctx.state === 'suspended') {
-        resumeCtx(nodes.ctx)
+      if (nodes?.ctx.state === 'suspended') {
+        safeAudioState(nodes.ctx.resume())
       }
       return nodes
     }
-
     const tick = (): void => {
       if (disposed) {
         return
       }
-      const {
-        isPlaying: active,
-        isMuted: muted,
-        volume: vol,
-        shiftLevel: lvl,
-        witchingHour: witching,
-      } = stateRef.current
+      const s = stateRef.current
       const nodes = nodesRef.current
-
       if (nodes) {
-        const targetGain = active && !muted ? Math.max(0.001, vol * 0.72) : 0.0001
-        nodes.master.gain.setTargetAtTime(targetGain, nodes.ctx.currentTime, 0.12)
+        const gain = s.isPlaying && !s.isMuted ? Math.max(0.001, s.volume * 0.72) : 0.0001
+        nodes.master.gain.setTargetAtTime(gain, nodes.ctx.currentTime, 0.12)
       }
-
-      if (active && !muted && nodes && nodes.ctx.state === 'running') {
-        scheduleBarStep(nodes, stepRef.current, lvl)
-        stepRef.current += 1
+      if (s.isPlaying && !s.isMuted && nodes?.ctx.state === 'running') {
+        scheduleBarStep(nodes, stepRef.current++, s.shiftLevel)
       }
-
-      const baseStepMs = Math.max(265, 322 - (lvl - 1) * 12)
-      const stepMs = witching ? Math.max(205, baseStepMs - 52) : baseStepMs
-      timerId = globalThis.setTimeout(tick, stepMs)
+      const baseStepMs = Math.max(265, 322 - (s.shiftLevel - 1) * 12)
+      timerId = globalThis.setTimeout(
+        tick,
+        s.witchingHour ? Math.max(205, baseStepMs - 52) : baseStepMs,
+      )
     }
-
-    const unlock = (): void => {
-      ensureAudio()
+    const unlock = () => void ensureAudio()
+    for (const ev of INPUT_EVS) {
+      globalThis.addEventListener(ev, unlock, { passive: true })
     }
-
-    globalThis.addEventListener('pointerdown', unlock, { passive: true })
-    globalThis.addEventListener('keydown', unlock, { passive: true })
-
     if (stateRef.current.isPlaying && !stateRef.current.isMuted) {
       ensureAudio()
     }
     timerId = globalThis.setTimeout(tick, 180)
-
     return () => {
       disposed = true
       if (timerId !== null) {
         globalThis.clearTimeout(timerId)
       }
-      globalThis.removeEventListener('pointerdown', unlock)
-      globalThis.removeEventListener('keydown', unlock)
+      for (const ev of INPUT_EVS) {
+        globalThis.removeEventListener(ev, unlock)
+      }
       if (nodesRef.current) {
-        void nodesRef.current.ctx.close().catch(() => {
-          // Ignore close rejections on unmount.
-        })
+        safeAudioState(nodesRef.current.ctx.close())
         nodesRef.current = null
       }
     }
@@ -419,7 +244,7 @@ export function HauntedMusic({
       return
     }
     if (isPlaying && !isMuted && nodes.ctx.state === 'suspended') {
-      resumeCtx(nodes.ctx)
+      safeAudioState(nodes.ctx.resume())
     }
     const target = isPlaying && !isMuted ? Math.max(0.001, volume * 0.72) : 0.0001
     nodes.master.gain.setTargetAtTime(target, nodes.ctx.currentTime, 0.1)

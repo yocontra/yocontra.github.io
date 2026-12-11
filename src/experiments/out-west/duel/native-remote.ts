@@ -1,23 +1,98 @@
-import { Vec3 } from 'playcanvas'
 import type { Beat, DuelResult, RoomServerMessage, Seat } from '../contract/duel.ts'
+import { RECONNECT_GRACE_MS } from '../contract/duel.ts'
 import type { Press } from '../engine/input.ts'
 import { DuelRoomLink } from '../net/pvp.ts'
+import { onPause, onResume } from '../platform/lifecycle.ts'
 import { DRAW_SOUNDS } from '../scene/draw-sounds.ts'
 import { equippedActor } from '../scene/native-equipment.ts'
 import { MatchIntro } from '../ui/match-intro.ts'
 import { ResultsPanel, resultView } from '../ui/results.ts'
 import { confirmSheet } from '../ui/sheet.ts'
-import { LocalDuelClock } from './clock.ts'
-import { watchRemoteAway } from './native-away.ts'
-import type { NativeDirector } from './native-director.ts'
-import { dropEnemyProps, duelShot } from './native-shot.ts'
+import { createPendingCall, type DuelClock, LocalDuelClock } from './clock.ts'
+import { V } from './native-camera.ts'
+import type { NativeDirector, NativePhase } from './native-director.ts'
+import { dropEnemyProps, duelShot, enemyShot } from './native-moments.ts'
 import type { PvpOpts } from './options.ts'
-import { RemoteDuelClock } from './remote.ts'
 
-/** The existing authoritative duel service drives native engine presentation. */
+const BEFORE_CALL: ReadonlySet<NativePhase> = new Set([
+  'title',
+  'intro',
+  'poster',
+  'cock',
+  'walk',
+  'turn',
+  'wait',
+])
+function watchRemoteAway(
+  director: NativeDirector,
+  link: { suspend: () => void; resume: () => void },
+  live: () => boolean,
+): () => void {
+  let away: { before: boolean; since: number } | null = null
+  const offPause = onPause(() => {
+    if (!away && live()) {
+      away = { before: BEFORE_CALL.has(director.phase), since: performance.now() }
+      link.suspend()
+    }
+  })
+  const offResume = onResume(() => {
+    if (!away) {
+      return
+    }
+    const { before, since } = away
+    away = null
+    const elapsed = performance.now() - since
+    let text = 'You left after the bell. The duel was judged as it stood.'
+    if (before) {
+      text =
+        elapsed < RECONNECT_GRACE_MS
+          ? 'You’re back in time. The duel goes on.'
+          : `Away ${Math.round(elapsed / 1000)} s. The limit is ${RECONNECT_GRACE_MS / 1000} s. You forfeit.`
+    }
+    director.c.hud.line('You stepped away', text, 4500)
+    link.resume()
+  })
+  return () => {
+    offPause()
+    offResume()
+  }
+}
+const noop = (): void => undefined
+function remoteDuelClock(link: DuelRoomLink): DuelClock & {
+  draw: number
+  call: (draw: number, inMs: unknown, fire: (draw: number) => void) => void
+} {
+  const pending = createPendingCall()
+  let fire: (draw: number) => void = noop
+  const clock = {
+    ranked: true,
+    draw: 0,
+    standoff: () => clock.draw,
+    call(draw: number, inMs: unknown, cb: (draw: number) => void) {
+      fire = cb
+      if (!pending.arm(draw, inMs)) {
+        cb(draw)
+      }
+    },
+    callAt: () => pending.time,
+    tick(now: number) {
+      const due = pending.due(now)
+      if (due !== null) {
+        fire(due)
+      }
+    },
+    shot(_target: number, localMs: number | null) {
+      link.send({ type: 'shot', draw: clock.draw, localMs })
+    },
+    cancel: noop,
+    dispose: () => pending.clear(),
+  }
+  return clock
+}
+
 export class NativeRemoteDuel {
   private readonly link: DuelRoomLink
-  private readonly clock: RemoteDuelClock
+  private readonly clock: ReturnType<typeof remoteDuelClock>
   private seat: Seat = 0
   private intro: MatchIntro | null = null
   private results: ResultsPanel | null = null
@@ -55,7 +130,7 @@ export class NativeRemoteDuel {
         }
       },
     })
-    this.clock = new RemoteDuelClock(this.link)
+    this.clock = remoteDuelClock(this.link)
     director.attachRemote(this, this.clock)
     director.c.hud.root.classList.add('ow-pvp')
     director.c.hud.setPurse(opts.purse ?? 0, false)
@@ -70,9 +145,8 @@ export class NativeRemoteDuel {
       this.held = down
       this.link.send({ type: 'hold', down })
     }
-    const distance = Math.max(4, this.lastPace * 0.7)
-    this.director.game.camera.setPosition(4, 2, -distance - 5)
-    this.director.game.camera.lookAt(new Vec3(0, 1.1, 1))
+    this.director.game.camera.setPosition(4, 2, -Math.max(4, this.lastPace * 0.7) - 5)
+    this.director.game.camera.lookAt(V(0, 1.1, 1))
   }
   press(press: Press): void {
     if (this.fleeing || this.closed) {
@@ -147,24 +221,18 @@ export class NativeRemoteDuel {
         this.results?.root.remove()
         this.results = null
         this.intro?.close()
+        const opp = message.posters[this.seat === 0 ? 1 : 0]
         this.intro =
           message.rematch === 0
-            ? new MatchIntro(
-                d.c.hud.root,
-                message.posters[this.seat],
-                message.posters[this.seat === 0 ? 1 : 0],
-                {
-                  ready: () => this.link.send({ type: 'ready' }),
-                  flee: () => {
-                    this.pause()
-                  },
-                },
-              )
+            ? new MatchIntro(d.c.hud.root, message.posters[this.seat], opp, {
+                ready: () => this.link.send({ type: 'ready' }),
+                flee: () => this.pause(),
+              })
             : null
         if (message.rematch > 0) {
           this.link.send({ type: 'ready' })
         }
-        void this.loadOpponent(message.posters[this.seat === 0 ? 1 : 0]).catch((error: unknown) =>
+        void this.loadOpponent(opp).catch((error: unknown) =>
           d.c.hud.fake(error instanceof Error ? error.message : 'Could not load opponent.', 4000),
         )
         break
@@ -288,11 +356,7 @@ export class NativeRemoteDuel {
       return
     }
     this.enemyShotDraw = this.clock.draw
-    duelShot(this.director, this.director.enemy, hit ? this.director.player : null)
-    this.director.c.audio.play('fireBig', {
-      gain: 1.1,
-      ...(this.director.enemy ? { pos: this.director.enemy.root.getPosition() } : {}),
-    })
+    enemyShot(this.director, this.director.enemy, hit, true)
   }
   private historicalOwnShot(): void {
     if (this.ownShotDraw === this.clock.draw || this.director.shots > 0) {
@@ -318,8 +382,8 @@ export class NativeRemoteDuel {
     this.beat = 'result'
     const win = result.winner === this.seat
     const even = result.winner === null && result.culprit === null
-    const phase = even ? 'coward' : 'lose'
-    this.director.enter(win ? 'win' : phase)
+    const lossPhase = even ? 'coward' : 'lose'
+    this.director.enter(win ? 'win' : lossPhase)
     if (win) {
       if (result.reactions[this.seat] !== null) {
         dropEnemyProps(this.director, this.director.enemy)
@@ -360,9 +424,7 @@ export class NativeRemoteDuel {
           this.results?.setXp(result.you?.xpBefore ?? this.opts.xpBefore, xp)
         }
       })
-      .catch(() => {
-        // The committed settlement already includes XP; a profile refresh is supplementary.
-      })
+      .catch(() => undefined)
   }
   pause(): void {
     if (this.closed || this.fleeing) {
@@ -391,11 +453,10 @@ export class NativeRemoteDuel {
       signal: this.confirmation.signal,
     }).then((leave) => {
       this.fleeing = false
-      if (!leave || this.closed) {
-        return
+      if (leave && !this.closed) {
+        this.link.send({ type: 'flee' })
+        this.exit('saloon')
       }
-      this.link.send({ type: 'flee' })
-      this.exit('saloon')
     })
   }
   private exit(how: 'saloon' | 'next'): void {

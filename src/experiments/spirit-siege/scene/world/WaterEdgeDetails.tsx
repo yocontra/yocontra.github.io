@@ -5,8 +5,8 @@ import { DoubleSide } from 'three'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import type { HouseMapDef, MapTileLayout } from '../../types.ts'
 import { getSharedModelAssets } from '../assets/index.ts'
+import { P } from '../partBuilders.tsx'
 
-/** Curled-Rim Lily Pads, 6-Petal Lotus & Smooth Cattails along Water Zones. */
 export function WaterEdgeStorytelling({
   mapDef,
   tileLayout,
@@ -14,7 +14,7 @@ export function WaterEdgeStorytelling({
   mapDef: HouseMapDef
   tileLayout: MapTileLayout
 }) {
-  const assets = useMemo(() => getSharedModelAssets(), [])
+  const assets = getSharedModelAssets()
   const lilyRefs = useRef<(Group | null)[]>([])
 
   const { lilies, reeds } = useMemo(() => {
@@ -34,12 +34,11 @@ export function WaterEdgeStorytelling({
       phase: number
     }[] = []
     const reedList: { x: number; z: number; h: number; lean: number }[] = []
-
     for (const wt of tileLayout.waterTiles) {
-      if (bridgeSet.has(`${Math.round(wt.x)}_${Math.round(wt.z)}`)) {
-        continue
-      }
-      if (tileLayout.bridges.some((b) => Math.hypot(b.x - wt.x, b.z - wt.z) < 2.2)) {
+      if (
+        bridgeSet.has(`${Math.round(wt.x)}_${Math.round(wt.z)}`) ||
+        tileLayout.bridges.some((b) => Math.hypot(b.x - wt.x, b.z - wt.z) < 2.2)
+      ) {
         continue
       }
       if (mapDef.biome !== 'winter' && rng() > 0.36) {
@@ -53,9 +52,8 @@ export function WaterEdgeStorytelling({
         })
       }
       if (rng() > 0.48) {
-        const edgeSide = rng() > 0.5 ? 1 : -1
         reedList.push({
-          x: wt.x + edgeSide * 0.88,
+          x: wt.x + (rng() > 0.5 ? 1 : -1) * 0.88,
           z: wt.z + (rng() - 0.5) * 1.1,
           h: 0.65 + rng() * 0.48,
           lean: (rng() - 0.5) * 0.16,
@@ -81,7 +79,23 @@ export function WaterEdgeStorytelling({
   if (lilies.length === 0 && reeds.length === 0) {
     return null
   }
-
+  const m = {
+    pad: {
+      map: assets.foliageBladeTex,
+      color: '#267d54',
+      roughness: 0.78,
+      metalness: 0,
+      side: DoubleSide,
+    },
+    flw: {
+      map: assets.foliageBladeTex,
+      color: '#fbcfe8',
+      emissive: '#f472b6',
+      emissiveIntensity: 0.4,
+      roughness: 0.55,
+    },
+    stk: { map: assets.foliageBladeTex, color: '#34724a', roughness: 0.88, metalness: 0 },
+  }
   return (
     <group>
       {lilies.map((l, i) => (
@@ -93,31 +107,10 @@ export function WaterEdgeStorytelling({
           position={[l.x, 0.068, l.z]}
           scale={l.s}
         >
-          <mesh geometry={assets.lilyPadGeom} raycast={() => null}>
-            <meshStandardMaterial
-              map={assets.foliageBladeTex}
-              color="#267d54"
-              roughness={0.78}
-              metalness={0}
-              side={DoubleSide}
-            />
-          </mesh>
-          {l.hasFlower ? (
-            <mesh
-              geometry={assets.flowerBloomGeom}
-              position={[0, 0.02, 0]}
-              scale={1.1}
-              raycast={() => null}
-            >
-              <meshStandardMaterial
-                map={assets.foliageBladeTex}
-                color="#fbcfe8"
-                emissive="#f472b6"
-                emissiveIntensity={0.4}
-                roughness={0.55}
-              />
-            </mesh>
-          ) : null}
+          {P.m(m)`
+            g ${assets.lilyPadGeom} | - | pad
+            ${l.hasFlower && `g ${assets.flowerBloomGeom} | 0,0.02,0 | flw | - | - | 1.1`}
+          `}
         </group>
       ))}
       {reeds.map((rd, i) => (
@@ -126,24 +119,10 @@ export function WaterEdgeStorytelling({
           position={[rd.x, 0, rd.z]}
           rotation={[rd.lean, i * 0.8, rd.lean * 0.6]}
         >
-          <mesh position={[0, rd.h * 0.5, 0]}>
-            <cylinderGeometry args={[0.022, 0.034, rd.h, 8]} />
-            <meshStandardMaterial
-              map={assets.foliageBladeTex}
-              color="#34724a"
-              roughness={0.88}
-              metalness={0}
-            />
-          </mesh>
-          <mesh position={[0, rd.h * 0.88, 0]}>
-            <capsuleGeometry args={[0.045, 0.14, 6, 10]} />
-            <meshStandardMaterial
-              map={assets.velvetTex}
-              color="#784b2c"
-              roughness={0.9}
-              metalness={0}
-            />
-          </mesh>
+          {P.m(m)`
+            c 0.022,0.034,${rd.h},8 | 0,${rd.h * 0.5},0 | stk
+            p 0.045,0.14,6,10 | 0,${rd.h * 0.88},0 | velvet:c=#784b2c,r=.9,m=0
+          `}
         </group>
       ))}
     </group>

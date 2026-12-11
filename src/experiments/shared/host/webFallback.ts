@@ -19,12 +19,16 @@ export interface ReactNativeWebViewLike {
 
 export const ZERO_INSETS: SafeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 }
 
+const IMPACT_MS: Record<HapticImpactStyle, number> = { heavy: 28, medium: 16, light: 10 }
+const NOTIFY_PATTERN: Record<HapticNotificationStyle, number[]> = {
+  error: [28, 28, 28],
+  warning: [16, 26, 20],
+  success: [12, 18, 26],
+}
+
 export function readExpoBootstrap(): ExpoBootstrapPayload | null {
   const raw: unknown = Reflect.get(globalThis, EXPO_BOOTSTRAP_GLOBAL)
-  if (!raw || typeof raw !== 'object') {
-    return null
-  }
-  return raw as ExpoBootstrapPayload
+  return raw && typeof raw === 'object' ? (raw as ExpoBootstrapPayload) : null
 }
 
 export function performWebOpenExternal(url: string): void {
@@ -37,10 +41,9 @@ export function getWebViewBridge(): ReactNativeWebViewLike | null {
   const candidate = Reflect.get(globalThis, 'ReactNativeWebView') as
     | Partial<ReactNativeWebViewLike>
     | undefined
-  if (candidate && typeof candidate.postMessage === 'function') {
-    return candidate as ReactNativeWebViewLike
-  }
-  return null
+  return candidate && typeof candidate.postMessage === 'function'
+    ? (candidate as ReactNativeWebViewLike)
+    : null
 }
 
 export function sendHostMessage(type: string, payload?: unknown, id?: string): void {
@@ -59,7 +62,7 @@ export function sendHostMessage(type: string, payload?: unknown, id?: string): v
   try {
     rn.postMessage(JSON.stringify(envelope))
   } catch {
-    // Ignore serialization or detached WebView errors.
+    // Ignore detached WebView errors.
   }
 }
 
@@ -67,11 +70,10 @@ export function applySafeAreaCssVars(insets: SafeAreaInsets): void {
   if (typeof document === 'undefined') {
     return
   }
-  const root = document.documentElement
-  root.style.setProperty('--game-safe-top', `${Math.max(0, insets.top)}px`)
-  root.style.setProperty('--game-safe-right', `${Math.max(0, insets.right)}px`)
-  root.style.setProperty('--game-safe-bottom', `${Math.max(0, insets.bottom)}px`)
-  root.style.setProperty('--game-safe-left', `${Math.max(0, insets.left)}px`)
+  const style = document.documentElement.style
+  for (const edge of ['top', 'right', 'bottom', 'left'] as const) {
+    style.setProperty(`--game-safe-${edge}`, `${Math.max(0, insets[edge])}px`)
+  }
 }
 
 function readBrowserStorage(): Storage | null {
@@ -82,32 +84,29 @@ function readBrowserStorage(): Storage | null {
   }
 }
 
-function isCoarseTouchDevice(): boolean {
-  return (
-    typeof globalThis.matchMedia === 'function' &&
-    globalThis.matchMedia('(pointer: coarse)').matches
-  )
-}
-
 function createIosSwitchHapticTrigger(): () => void {
   let iosLabel: HTMLLabelElement | null = null
   return () => {
-    if (typeof document === 'undefined' || !isCoarseTouchDevice()) {
+    const coarse =
+      typeof globalThis.matchMedia === 'function' &&
+      globalThis.matchMedia('(pointer: coarse)').matches
+    if (typeof document === 'undefined' || !coarse) {
       return
     }
     try {
       if (!iosLabel?.isConnected) {
         const label = document.createElement('label')
         label.setAttribute('aria-hidden', 'true')
-        label.style.position = 'fixed'
-        label.style.left = '0'
-        label.style.top = '0'
-        label.style.width = '0'
-        label.style.height = '0'
-        label.style.overflow = 'hidden'
-        label.style.opacity = '0'
-        label.style.pointerEvents = 'none'
-
+        Object.assign(label.style, {
+          position: 'fixed',
+          left: '0',
+          top: '0',
+          width: '0',
+          height: '0',
+          overflow: 'hidden',
+          opacity: '0',
+          pointerEvents: 'none',
+        })
         const input = document.createElement('input')
         input.type = 'checkbox'
         input.setAttribute('switch', '')
@@ -118,7 +117,7 @@ function createIosSwitchHapticTrigger(): () => void {
       }
       iosLabel.click()
     } catch {
-      // Ignore restricted or non-iOS realms.
+      // Ignore non-iOS or restricted realms.
     }
   }
 }
@@ -136,15 +135,15 @@ function fireBrowserVibrate(pattern: number | number[]): boolean {
 }
 
 export function parseIncomingMessage(raw: unknown): IncomingHostMessage | null {
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw) as unknown
-      return parsed && typeof parsed === 'object' ? (parsed as IncomingHostMessage) : null
-    } catch {
-      return null
-    }
+  if (typeof raw !== 'string') {
+    return raw && typeof raw === 'object' ? (raw as IncomingHostMessage) : null
   }
-  return raw && typeof raw === 'object' ? (raw as IncomingHostMessage) : null
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as IncomingHostMessage) : null
+  } catch {
+    return null
+  }
 }
 
 export function sanitizeInsets(raw: unknown): SafeAreaInsets | null {
@@ -152,34 +151,8 @@ export function sanitizeInsets(raw: unknown): SafeAreaInsets | null {
     return null
   }
   const obj = raw as Partial<Record<keyof SafeAreaInsets, unknown>>
-  const toPx = (v: unknown): number =>
-    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0
-  return {
-    top: toPx(obj.top),
-    right: toPx(obj.right),
-    bottom: toPx(obj.bottom),
-    left: toPx(obj.left),
-  }
-}
-
-function impactDurationMs(style: HapticImpactStyle): number {
-  if (style === 'heavy') {
-    return 28
-  }
-  if (style === 'medium') {
-    return 16
-  }
-  return 10
-}
-
-function notificationPattern(style: HapticNotificationStyle): number[] {
-  if (style === 'error') {
-    return [28, 28, 28]
-  }
-  if (style === 'warning') {
-    return [16, 26, 20]
-  }
-  return [12, 18, 26]
+  const px = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0)
+  return { top: px(obj.top), right: px(obj.right), bottom: px(obj.bottom), left: px(obj.left) }
 }
 
 export function hydrateMemoryAndStorage(
@@ -197,7 +170,7 @@ export function hydrateMemoryAndStorage(
     try {
       store?.setItem(k, v)
     } catch {
-      // Ignore quota issues during hydration.
+      // Ignore quota errors.
     }
   }
   return keys
@@ -207,36 +180,27 @@ export function createStorageAdapter(
   memoryCache: Map<string, string>,
   isExpoWebView: boolean,
 ): StorageAdapter {
-  const readFallback = (key: string): string | null =>
+  const readMem = (key: string): string | null =>
     isExpoWebView ? (memoryCache.get(key) ?? null) : null
   return {
     getItem(key) {
       const store = readBrowserStorage()
-      if (store) {
-        try {
-          const value = store.getItem(key)
-          if (value !== null) {
-            return value
-          }
-          return readFallback(key)
-        } catch {
-          return memoryCache.get(key) ?? null
-        }
+      if (!store) {
+        return readMem(key)
       }
-      return readFallback(key)
+      try {
+        return store.getItem(key) ?? readMem(key)
+      } catch {
+        return memoryCache.get(key) ?? null
+      }
     },
     setItem(key, value) {
-      const store = readBrowserStorage()
-      if (store) {
-        try {
-          store.setItem(key, value)
-          if (isExpoWebView) {
-            memoryCache.set(key, value)
-          }
-        } catch {
+      try {
+        readBrowserStorage()?.setItem(key, value)
+        if (isExpoWebView) {
           memoryCache.set(key, value)
         }
-      } else if (isExpoWebView) {
+      } catch {
         memoryCache.set(key, value)
       }
       sendHostMessage('storage:set', { key, value })
@@ -255,43 +219,18 @@ export function createStorageAdapter(
 
 export function createHapticsAdapter(isExpoWebView: boolean): HapticsAdapter {
   const triggerIosSwitch = createIosSwitchHapticTrigger()
+  const emit = (type: string, pattern: number | number[], payload?: unknown): void => {
+    if (isExpoWebView) {
+      sendHostMessage(type, payload)
+    } else if (!fireBrowserVibrate(pattern)) {
+      triggerIosSwitch()
+    }
+  }
   return {
-    impact(style) {
-      if (isExpoWebView) {
-        sendHostMessage('haptics:impact', { style })
-        return
-      }
-      if (!fireBrowserVibrate(impactDurationMs(style))) {
-        triggerIosSwitch()
-      }
-    },
-    notification(style) {
-      if (isExpoWebView) {
-        sendHostMessage('haptics:notification', { style })
-        return
-      }
-      if (!fireBrowserVibrate(notificationPattern(style))) {
-        triggerIosSwitch()
-      }
-    },
-    selection() {
-      if (isExpoWebView) {
-        sendHostMessage('haptics:selection')
-        return
-      }
-      if (!fireBrowserVibrate(8)) {
-        triggerIosSwitch()
-      }
-    },
-    vibrate(pattern) {
-      if (isExpoWebView) {
-        sendHostMessage('haptics:vibrate', { pattern })
-        return
-      }
-      if (!fireBrowserVibrate(pattern)) {
-        triggerIosSwitch()
-      }
-    },
+    impact: (style) => emit('haptics:impact', IMPACT_MS[style], { style }),
+    notification: (style) => emit('haptics:notification', NOTIFY_PATTERN[style], { style }),
+    selection: () => emit('haptics:selection', 8),
+    vibrate: (pattern) => emit('haptics:vibrate', pattern, { pattern }),
   }
 }
 

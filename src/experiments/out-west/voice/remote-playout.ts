@@ -1,8 +1,6 @@
 /** A muted media element starts WebRTC decoding; the game's positional graph owns audibility. */
 export type RemotePlayoutState = 'pending' | 'playing' | 'blocked' | 'error' | 'ended'
-
 const PLAY_TIMEOUT_MS = 4000
-
 interface RemoteAudioElement extends EventTarget {
   muted: boolean
   defaultMuted: boolean
@@ -24,7 +22,6 @@ export class RemotePlayout {
     state: RemotePlayoutState
   } = { active: true, attempt: 0, pending: false, state: 'pending' }
   private timer: ReturnType<typeof setTimeout> | undefined
-
   constructor(
     track: MediaStreamTrack,
     changed: (state: RemotePlayoutState) => void,
@@ -49,11 +46,9 @@ export class RemotePlayout {
     element.addEventListener('volumechange', this.checkMuted)
     track.addEventListener('ended', this.ended)
   }
-
   get state(): RemotePlayoutState {
     return this.live.state
   }
-
   /** Also called directly from an existing trusted voice gesture after autoplay rejection. */
   resume(): void {
     if (!this.live.active || this.live.pending || this.live.state === 'playing') {
@@ -97,7 +92,6 @@ export class RemotePlayout {
       settle('error')
     }
   }
-
   dispose(): void {
     if (!this.live.active) {
       return
@@ -114,14 +108,12 @@ export class RemotePlayout {
     this.element.remove()
     // RealtimeKit, not this adapter, owns and stops the remote track.
   }
-
   private report(state: RemotePlayoutState): void {
     if (state !== this.live.state) {
       this.live.state = state
       this.changed(state)
     }
   }
-
   private readonly failed = (): void => {
     if (this.live.active) {
       this.live.attempt++
@@ -132,13 +124,11 @@ export class RemotePlayout {
       this.report('error')
     }
   }
-
   private readonly checkMuted = (): void => {
     if (!(this.element.muted && this.element.defaultMuted)) {
       this.failed()
     }
   }
-
   private readonly ended = (): void => {
     this.dispose()
     this.report('ended')

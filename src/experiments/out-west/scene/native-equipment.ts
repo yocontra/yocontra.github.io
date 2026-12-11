@@ -39,7 +39,6 @@ interface RigidEquipment {
   name: RigidBatchName
 }
 const rigidEquipment = new WeakMap<DuelActor, RigidEquipment[]>()
-
 function rigidBatch(game: GameApplication, { components, name }: RigidEquipment, enabled: boolean) {
   let id = -1
   const batcher = enabled ? game.app.batcher : undefined
@@ -56,14 +55,12 @@ function rigidBatch(game: GameApplication, { components, name }: RigidEquipment,
     component.batchGroupId = id
   }
 }
-
 function trackRigidEquipment(game: GameApplication, actor: DuelActor, item: RigidEquipment): void {
   const equipment = rigidEquipment.get(actor) ?? []
   equipment.push(item)
   rigidEquipment.set(actor, equipment)
   rigidBatch(game, item, actor.batchRigid)
 }
-
 /** Local pass masks require individual mesh instances, including gear loaded before a room change. */
 export function setRigidEquipmentBatching(
   game: GameApplication,
@@ -77,14 +74,12 @@ export function setRigidEquipmentBatching(
     }
   }
 }
-
 type DyeScope = 'outfit' | 'attachment'
 function supportsDye(material: unknown, scope: DyeScope): material is StandardMaterial {
   return (
     material instanceof StandardMaterial && (scope === 'attachment' || material.name === 'Dyeable')
   )
 }
-
 /** Dye materials are immutable clones; disposal is installed before any asynchronous image work. */
 export async function applyDye(
   game: GameApplication,
@@ -129,7 +124,20 @@ export async function applyDye(
     }
   }
 }
-
+const removeNode = (node: GraphNode) => {
+  if (node instanceof Entity) {
+    node.destroy()
+  } else {
+    node.parent?.removeChild(node)
+  }
+}
+const requireMounted = (actor: DuelActor, model?: Entity) => {
+  if (actor.root.parent) {
+    return
+  }
+  model?.destroy()
+  throw new DOMException('Rider was removed', 'AbortError')
+}
 function jointRoot(bone: GraphNode, joints: ReadonlySet<GraphNode>): GraphNode {
   let top = bone
   while (top.parent && joints.has(top.parent)) {
@@ -170,14 +178,9 @@ function bindSkin(model: Entity, actor: DuelActor, id: string): void {
     if (root.find((node) => renderNodes.has(node)).length > 0) {
       throw new Error(`Equipment ${id} nests rendered geometry inside its retired skeleton`)
     }
-    if (root instanceof Entity) {
-      root.destroy()
-    } else {
-      root.parent?.removeChild(root)
-    }
+    removeNode(root)
   }
 }
-
 function mountRigid(
   model: Entity,
   actor: DuelActor,
@@ -191,10 +194,7 @@ function mountRigid(
   const weapons: WeaponMount[] = []
   for (const { node, point } of mounts) {
     if (drawnOnly && point.mode === 'holstered') {
-      node.parent?.removeChild(node)
-      if (node instanceof Entity) {
-        node.destroy()
-      }
+      removeNode(node)
       continue
     }
     const bone = actor.model.findByName(point.bone)
@@ -212,15 +212,10 @@ function mountRigid(
     throw new Error(`Unattached rigid geometry on${model.name}`)
   }
   for (const child of [...model.children]) {
-    if (child instanceof Entity) {
-      child.destroy()
-    } else {
-      model.removeChild(child)
-    }
+    removeNode(child)
   }
   return weapons
 }
-
 async function gearModel(
   game: GameApplication,
   url: string,
@@ -251,7 +246,6 @@ function fittedUrl(source: EquipmentSource, paired: boolean): string {
   }
   return source.pair.url
 }
-
 /** All fitting is authored offline; runtime uses native skins, explicit mounts and batching. */
 /** The selected outfit's own single or paired fit; first-person arms are derived per fit. */
 export function fitId(raw: Loadout): string {
@@ -259,7 +253,6 @@ export function fitId(raw: Loadout): string {
   const outfit = loadout.outfit in EQUIPMENT ? loadout.outfit : DEFAULT_LOADOUT.outfit
   return `${outfit}${loadout.gun === 'gun.hardins-pair' ? '.pair' : ''}`
 }
-
 export async function equippedActor(
   game: GameApplication,
   raw: Loadout,
@@ -305,7 +298,7 @@ export async function equippedActor(
         ? [loadout.gun]
         : [loadout.hat, loadout.gun, loadout.spurs, loadout.holster, loadout.extra]
     ).filter((id): id is ItemId => Boolean(id))
-    const loads = await Promise.allSettled(
+    await Promise.all(
       ids.map(async (id) => {
         const source: EquipmentSource | undefined = EQUIPMENT[id as keyof typeof EQUIPMENT]
         if (!source) {
@@ -320,10 +313,7 @@ export async function equippedActor(
           ),
           id,
         )
-        if (!actor.root.parent) {
-          model.destroy()
-          throw new DOMException('Rider was removed', 'AbortError')
-        }
+        requireMounted(actor, model)
         actor.root.addChild(model)
         await applyDye(game, model, dyes[id], 'attachment')
         if (id.startsWith('holster.') || id.startsWith('extra.')) {
@@ -348,13 +338,7 @@ export async function equippedActor(
         }
       }),
     )
-    const rejected = loads.find((load) => load.status === 'rejected')
-    if (rejected?.status === 'rejected') {
-      throw rejected.reason
-    }
-    if (!actor.root.parent) {
-      throw new DOMException('Rider was removed', 'AbortError')
-    }
+    requireMounted(actor)
     actor.model.anim?.rebind()
     actor.play('Idle')
     actor.root.enabled = !viewmodel
@@ -364,7 +348,6 @@ export async function equippedActor(
     throw error
   }
 }
-
 export async function attachHeldWeapon(
   game: GameApplication,
   actor: DuelActor,
@@ -373,15 +356,11 @@ export async function attachHeldWeapon(
 ): Promise<Entity> {
   const { model, resource } = await gearModel(game, url, `held-${weapon}`)
   try {
-    if (!actor.root.parent) {
-      throw new DOMException('Rider was removed', 'AbortError')
-    }
+    requireMounted(actor)
     actor.root.addChild(model)
     const renders = model.findComponents('render')
     mountRigid(model, actor, weapon)
-    if (!actor.root.parent) {
-      throw new DOMException('Rider was removed', 'AbortError')
-    }
+    requireMounted(actor)
     for (const mount of actor.weaponMounts) {
       if (mount.weapon === weapon && mount.node instanceof Entity) {
         animateWeaponMount(mount.node, resource, weapon)

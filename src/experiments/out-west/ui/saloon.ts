@@ -17,10 +17,9 @@ import { HOUSE_ROUND_PRICE } from '../data/sinks.ts'
 import { currentPlayer } from '../net/auth.ts'
 import { blockedNames, buyRound, fetchChalkboard, prestige } from '../net/social.ts'
 import { uiSound } from './sfx.ts'
-import { button, confirmSheet, el, panelSheet, statusLine } from './sheet.ts'
+import { addBtn, confirmSheet, el, panelSheet, statusLine } from './sheet.ts'
 
 const when = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-
 function chalk(
   list: HTMLElement,
   rounds: readonly ChalkboardLine[],
@@ -38,12 +37,10 @@ function chalk(
     el('time', '', li, when.format(new Date(r.at)))
   }
 }
-
 export interface SaloonDeps {
   me: () => MeResponse | null
   changed: (patch: Partial<MeResponse>) => void
 }
-
 /** The chalkboard sheet, with the round to buy when signed in. */
 export function openSaloon(root: HTMLElement, deps: SaloonDeps): void {
   const sheet = panelSheet(root, { title: 'Chalkboard', cls: 'ow-feat-saloon' })
@@ -73,14 +70,14 @@ export function openSaloon(root: HTMLElement, deps: SaloonDeps): void {
     el('p', 'ow-hub-note', sheet.body, 'Sign in to buy a round.')
     return
   }
-  const row = el('div', 'ow-hub-row', sheet.body)
   const buyTitle = (purse: number): string =>
     purse < HOUSE_ROUND_PRICE
       ? `Need ${money(HOUSE_ROUND_PRICE - purse)} more to buy a round`
       : `Buy everyone a round for ${money(HOUSE_ROUND_PRICE)}`
-  const buy = button(
-    row,
+  const buy = addBtn(
+    el('div', 'ow-hub-row', sheet.body),
     `Buy a round · ${money(HOUSE_ROUND_PRICE)}`,
+    { primary: true, disabled: me.purse < HOUSE_ROUND_PRICE, title: buyTitle(me.purse) },
     () => {
       const now = deps.me()
       if (!now) {
@@ -114,15 +111,11 @@ export function openSaloon(root: HTMLElement, deps: SaloonDeps): void {
         })
         .catch(() => undefined)
     },
-    true,
   )
-  buy.disabled = me.purse < HOUSE_ROUND_PRICE
-  buy.title = buyTitle(me.purse)
   if (buy.disabled) {
     say(`You need ${money(HOUSE_ROUND_PRICE - me.purse)} more.`)
   }
 }
-
 /**
  * "Ride Again" at level 50: back to level 1 with a star (up to five), keeping the wallet, kit and
  * titles; your bounty is multiplied by 1 + 0.2 per star. Confirmed on a sheet, then the server
@@ -148,8 +141,7 @@ export function rideAgain(
       }
       const r = await prestige()
       if (!r.ok) {
-        const s = panelSheet(root, { title: 'Prestige' })
-        el('p', 'ow-hub-note', s.body, r.error)
+        el('p', 'ow-hub-note', panelSheet(root, { title: 'Prestige' }).body, r.error)
         return
       }
       uiSound('levelUp')

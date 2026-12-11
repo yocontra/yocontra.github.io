@@ -12,10 +12,11 @@ import {
   StandardMaterial,
   Vec3,
 } from 'playcanvas'
+import { ENVIRONMENT_PROPS } from '../content/environment-props.ts'
+import type { ShotRay } from '../ffa/sim/combat.ts'
 import { BODY_HEIGHT, CROUCH_HEIGHT, FALL_GRAVITY_SCALE, GRAVITY } from '../ffa/sim/constants.ts'
 import { roofWalkAt } from '../ffa/sim/roofwalks.ts'
 import { motorFrame, newMotion } from './abilities.ts'
-import { propColliders } from './environment-collision.ts'
 import {
   type CollisionData,
   MAX_PLAYERS,
@@ -27,7 +28,6 @@ import {
   type StaticColliderSource,
   type StaticWorldHit,
 } from './protocol.ts'
-
 export interface SimulationOptions extends PhysicsWorldOptions {
   collision: CollisionData
 }
@@ -104,7 +104,7 @@ export function createSimulation(options: SimulationOptions) {
     motion.y = position.y - oldHeight / 2
     motion.z = position.z
     motion.vy = body.linearVelocity.y
-    const cast = (from: readonly [number, number, number], to: readonly [number, number, number]) =>
+    const cast = (from: import('./abilities.ts').Point, to: import('./abilities.ts').Point) =>
       physics.raycastFirst(new Vec3(...from), new Vec3(...to), {
         filterCollisionMask: BODYMASK_ALL ^ BODYGROUP_TRIGGER,
         filterCallback: (target: Entity) => target !== entity,
@@ -129,9 +129,10 @@ export function createSimulation(options: SimulationOptions) {
     }
     const fall = motor.vy > 0 ? 1 : FALL_GRAVITY_SCALE
     body.gravityScale = motor.gravity ? fall : 0
-    stepRiser({ body, position, motion, motor, height, cast })
+    const ctx = { body, position, motion, motor, height, cast, gravity: physics.gravity.y }
+    stepRiser(ctx)
     if (motor.gravity && !motion.grounded && !motor.position) {
-      landOnSupport({ body, motion, motor, cast, gravity: physics.gravity.y })
+      landOnSupport(ctx)
     }
     body.linearVelocity = new Vec3(motor.vx, motor.vy, motor.vz)
     state.yaw = input.yaw
@@ -155,15 +156,17 @@ export function createSimulation(options: SimulationOptions) {
       if (!(entity && body)) {
         continue
       }
-      const position = entity.getPosition()
-      const velocity = body.linearVelocity
-      state.x = position.x
-      state.y = position.y + 0.9 - (entity.collision?.height ?? 1.8) / 2
-      state.z = position.z
-      state.vx = velocity.x
-      state.vy = velocity.y
-      state.vz = velocity.z
-      state.crouched = (entity.collision?.height ?? BODY_HEIGHT) < BODY_HEIGHT
+      const pos = entity.getPosition()
+      const vel = body.linearVelocity
+      Object.assign(state, {
+        x: pos.x,
+        y: pos.y + 0.9 - (entity.collision?.height ?? 1.8) / 2,
+        z: pos.z,
+        vx: vel.x,
+        vy: vel.y,
+        vz: vel.z,
+        crouched: (entity.collision?.height ?? BODY_HEIGHT) < BODY_HEIGHT,
+      })
       updateMotion(state, entity, physics)
     }
   }
@@ -209,7 +212,6 @@ export function createSimulation(options: SimulationOptions) {
   }
 }
 export type Simulation = ReturnType<typeof createSimulation>
-
 function restoreCapsule(entity: Entity | undefined, state: PlayerState): boolean {
   if (!entity?.rigidbody) {
     return false
@@ -228,22 +230,16 @@ function restoreCapsule(entity: Entity | undefined, state: PlayerState): boolean
   entity.rigidbody.linearVelocity = new Vec3(state.vx, state.vy, state.vz)
   return true
 }
-
-function stepRiser({
-  body,
-  position,
-  motion,
-  motor,
-  height,
-  cast,
-}: {
+interface StepCtx {
   body: import('playcanvas').RigidBodyComponent
   position: Vec3
   motion: import('../ffa/sim/types.ts').MoveState
   motor: import('./abilities.ts').MotorFrame
   height: number
   cast: import('./abilities.ts').Cast
-}) {
+  gravity: number
+}
+function stepRiser({ body, position, motion, motor, height, cast }: StepCtx) {
   // Step over shallow stair risers using engine support and head-clearance queries.
   const distance = Math.hypot(motor.vx, motor.vz)
   if (motion.grounded && distance > 0.1) {
@@ -262,24 +258,11 @@ function stepRiser({
     }
   }
 }
-
 /**
  * Bullet detects contacts before integrating, so a fast fall sinks a substep into the floor and
  * pops back out. Arrive on the support this tick instead.
  */
-function landOnSupport({
-  body,
-  motion,
-  motor,
-  cast,
-  gravity,
-}: {
-  body: import('playcanvas').RigidBodyComponent
-  motion: import('../ffa/sim/types.ts').MoveState
-  motor: import('./abilities.ts').MotorFrame
-  cast: import('./abilities.ts').Cast
-  gravity: number
-}) {
+function landOnSupport({ body, motion, motor, cast, gravity }: StepCtx) {
   const dt = 1 / SIMULATION_HZ
   const drop = -(motor.vy * dt + 0.5 * gravity * body.gravityScale * dt * dt)
   if (drop <= 0) {
@@ -294,7 +277,6 @@ function landOnSupport({
   body.gravityScale = 0
   motor.vy = (hit.point.y - motion.y) / dt
 }
-
 function updateMotion(
   state: PlayerState,
   entity: Entity,
@@ -334,21 +316,48 @@ function updateMotion(
     motion.fallTicks = !motion.grounded && motion.vy < 0 ? motion.fallTicks + 1 : 0
   }
 }
-
+function addStaticCollider(
+  app: AppBase,
+  sources: Map<Entity, StaticColliderSource>,
+  source: StaticColliderSource,
+  {
+    col,
+    pos,
+    rot,
+  }: {
+    col: object
+    pos?: readonly [number, number, number]
+    rot?: readonly [number, number, number]
+  },
+) {
+  const entity = new Entity('collision', app)
+  if (pos) {
+    entity.setPosition(...pos)
+  }
+  if (rot) {
+    entity.setEulerAngles(...rot)
+  }
+  entity.addComponent('collision', col)
+  entity.addComponent('rigidbody', { type: 'static', friction: 0.8 })
+  app.root.addChild(entity)
+  sources.set(entity, source)
+  return entity
+}
 function addColliders(app: AppBase, collision: CollisionData) {
   const material = new StandardMaterial()
   const meshes: Mesh[] = []
   const sources = new Map<Entity, StaticColliderSource>()
   for (const [index, box] of collision.boxes.entries()) {
-    const entity = new Entity('collision', app)
-    entity.setPosition(...box.center)
-    if (box.rotation) {
-      entity.setEulerAngles(...box.rotation)
-    }
-    entity.addComponent('collision', { type: 'box', halfExtents: new Vec3(...box.halfExtents) })
-    entity.addComponent('rigidbody', { type: 'static', friction: 0.8 })
-    app.root.addChild(entity)
-    sources.set(entity, { kind: 'box', index, id: box.id ?? null })
+    addStaticCollider(
+      app,
+      sources,
+      { kind: 'box', index, id: box.id ?? null },
+      {
+        col: { type: 'box', halfExtents: new Vec3(...box.halfExtents) },
+        pos: box.center,
+        ...(box.rotation ? { rot: box.rotation } : {}),
+      },
+    )
   }
   for (const [index, source] of collision.meshes.entries()) {
     const mesh = new Mesh(app.graphicsDevice)
@@ -359,52 +368,126 @@ function addColliders(app: AppBase, collision: CollisionData) {
     const model = new Model()
     model.graph = new GraphNode('collision-mesh')
     model.meshInstances = [new MeshInstance(mesh, material, model.graph)]
-    const entity = new Entity('collision', app)
-    entity.addComponent('collision', { type: 'mesh', model })
-    entity.addComponent('rigidbody', { type: 'static', friction: 0.8 })
-    app.root.addChild(entity)
-    sources.set(entity, { kind: 'mesh', index, id: source.id ?? null })
+    addStaticCollider(
+      app,
+      sources,
+      { kind: 'mesh', index, id: source.id ?? null },
+      { col: { type: 'mesh', model } },
+    )
   }
-
   return { meshes, material, sources }
 }
-
+function propColliders(
+  app: AppBase,
+  collision: CollisionData,
+  sources: Map<Entity, StaticColliderSource>,
+) {
+  const groups = [...sources].flatMap(([entity, source]) => {
+    const parts = ENVIRONMENT_PROPS.map((prop, index) => ({ prop, index })).filter(
+      ({ prop }) => `cover:${prop.cover}` === source.id,
+    )
+    const box = source.kind === 'box' ? collision.boxes[source.index] : undefined
+    const first = parts[0]?.prop
+    return box &&
+      first &&
+      !box.rotation &&
+      box.center[0] === Math.floor(first.x) + 0.5 &&
+      box.center[1] === 0.475 &&
+      box.center[2] === Math.floor(first.z) + 0.5 &&
+      box.halfExtents.every((v, i) => v === [0.5, 0.475, 0.5][i])
+      ? [{ entity, source, parts, replaced: false, cells: new Map<number, Entity>() }]
+      : []
+  })
+  const clearCells = (group: (typeof groups)[number]) => {
+    for (const entity of group.cells.values()) {
+      sources.delete(entity)
+      entity.destroy()
+    }
+    group.cells.clear()
+  }
+  const update = (health: Uint8Array) => {
+    for (const group of groups) {
+      if (!group.replaced && group.parts.every(({ index }) => health[index] !== 0)) {
+        continue
+      }
+      if (!group.replaced) {
+        group.replaced = true
+        group.entity.enabled = false
+        for (const { prop, index } of group.parts) {
+          if (health[index] === 0) {
+            continue
+          }
+          const entity = addStaticCollider(
+            app,
+            sources,
+            { ...group.source, id: prop.id },
+            {
+              col: {
+                type: 'box',
+                halfExtents: new Vec3(...(prop.halfExtents as [number, number, number])),
+              },
+              pos: prop.center as [number, number, number],
+            },
+          )
+          group.cells.set(index, entity)
+        }
+      }
+      for (const [index, entity] of group.cells) {
+        if (health[index] === 0) {
+          sources.delete(entity)
+          entity.destroy()
+          group.cells.delete(index)
+        }
+      }
+    }
+  }
+  const destroy = () => {
+    for (const group of groups) {
+      clearCells(group)
+    }
+    groups.length = 0
+  }
+  const reset = (health: Uint8Array) => {
+    for (const group of groups) {
+      clearCells(group)
+      group.replaced = false
+      group.entity.enabled = true
+    }
+    update(health)
+  }
+  return { update, reset, destroy }
+}
 function castStatic(
   physics: import('playcanvas').RigidBodyComponentSystem,
   sources: ReadonlyMap<Entity, StaticColliderSource>,
-  ray: import('../ffa/sim/combat.ts').ShotRay,
-  from: Vec3,
+  ray: ShotRay,
 ) {
+  const from = new Vec3(ray.ox, ray.oy, ray.oz)
   const to = new Vec3(
     ray.ox + ray.dx * ray.maxT,
     ray.oy + ray.dy * ray.maxT,
     ray.oz + ray.dz * ray.maxT,
   )
-  return physics.raycastFirst(from, to, {
+  const hit = physics.raycastFirst(from, to, {
     filterCallback: (target: Entity) => sources.has(target),
   })
+  return hit ? { hit, distance: hit.point.distance(from) } : null
 }
-
 /** Both APIs use the same native query and world-owned source registry. */
 function staticQueries(
   physics: import('playcanvas').RigidBodyComponentSystem,
   sources: ReadonlyMap<Entity, StaticColliderSource>,
 ) {
-  const castWorld = (ray: import('../ffa/sim/combat.ts').ShotRay) => {
-    const from = new Vec3(ray.ox, ray.oy, ray.oz)
-    const hit = castStatic(physics, sources, ray, from)
-    return hit ? hit.point.distance(from) : null
-  }
-  const castWorldHit = (ray: import('../ffa/sim/combat.ts').ShotRay): StaticWorldHit | null => {
-    const from = new Vec3(ray.ox, ray.oy, ray.oz)
-    const hit = castStatic(physics, sources, ray, from)
-    const collider = hit && sources.get(hit.entity)
-    return hit && collider
+  const castWorld = (ray: ShotRay) => castStatic(physics, sources, ray)?.distance ?? null
+  const castWorldHit = (ray: ShotRay): StaticWorldHit | null => {
+    const res = castStatic(physics, sources, ray)
+    const collider = res && sources.get(res.hit.entity)
+    return res && collider
       ? {
           collider,
-          distance: hit.point.distance(from),
-          point: { x: hit.point.x, y: hit.point.y, z: hit.point.z },
-          normal: { x: hit.normal.x, y: hit.normal.y, z: hit.normal.z },
+          distance: res.distance,
+          point: { x: res.hit.point.x, y: res.hit.point.y, z: res.hit.point.z },
+          normal: { x: res.hit.normal.x, y: res.hit.normal.y, z: res.hit.normal.z },
         }
       : null
   }

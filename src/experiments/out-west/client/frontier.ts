@@ -1,11 +1,15 @@
-import collision from '../content/collision.json' with { type: 'json' }
+import type { AudioEngine } from '../audio/audio.ts'
 import { ASSETS } from '../content/manifest.ts'
-import type { CollisionData, Vec3 } from '../content/types.ts'
 import type { FrontierHandle, FrontierOptions } from '../ffa/client/index.ts'
+import { COLLISION } from '../runtime/collision.ts'
 import { Buttons } from '../runtime/protocol.ts'
+import { getSettings, onSettings } from '../settings.ts'
+import { btn, h } from '../ui/sheet.ts'
+import { NativeVoiceAudio } from '../voice/native-audio.ts'
+import { VoiceChat } from '../voice/voice-chat.ts'
+import { VoiceControls } from '../voice/voice-ui.ts'
 import { FrontierHud } from './frontier-hud.ts'
-import { createLocalFrontierSession } from './frontier-session.ts'
-import { FrontierVoice } from './frontier-voice.ts'
+import { createLocalFrontierSession, type FrontierSession } from './frontier-session.ts'
 import { createRemoteFrontierSession, loadRemoteAppearance } from './remote-session.ts'
 import { mountGameViewport } from './viewport.ts'
 import '../ui/tokens.css'
@@ -13,29 +17,75 @@ import '../ffa/client/frontier.css'
 import '../ffa/client/shooter.css'
 import './playcanvas.css'
 
-function vector(values: readonly number[]): Vec3 {
-  const [x, y, z] = values
-  if (
-    values.length !== 3 ||
-    x === undefined ||
-    y === undefined ||
-    z === undefined ||
-    !Number.isFinite(x + y + z)
-  ) {
-    throw new Error('Invalid collision vector')
+const collisionData = COLLISION
+function createVoice(
+  root: HTMLElement,
+  session: FrontierSession,
+  opts: {
+    audio: AudioEngine | null
+    context: () => AudioContext | null
+    blocksName: (name: string | undefined) => boolean
+  },
+) {
+  const nativeAudio = new NativeVoiceAudio(opts.context, () => getSettings().voiceChatVolume)
+  const controls = new VoiceControls({
+    connect: () => chat.retry(),
+    settings: getSettings,
+    talk: (on) => chat.setTalking(on),
+    mute: (on) => chat.setMicMuted(on),
+  })
+  root.append(controls.root)
+  const chat = new VoiceChat({
+    audio: opts.audio ?? nativeAudio,
+    microphone: (track) => nativeAudio.createMicrophone(track),
+    activity: (track, interrupted) => nativeAudio.analyse(track, interrupted),
+    audioRunning: () => nativeAudio.running,
+    settings: getSettings,
+    listening: () => getSettings().voiceChatVolume > 0,
+    send: (control) => session.control(JSON.stringify(control)),
+    muted: (id) => opts.blocksName(session.world.players[id]?.name),
+    onState: (state, message) => controls.setState(state, message),
+  })
+  const unsubscribe = session.subscribeControl((msg) => {
+    if (
+      msg.type === 'voice_ready' ||
+      msg.type === 'voice_error' ||
+      msg.type === 'voice_standby' ||
+      msg.type === 'voice_status'
+    ) {
+      chat.receive(msg)
+    }
+  })
+  const configure = () => {
+    chat.setEnabled(getSettings().voiceChat && !session.practice)
+    controls.refresh()
   }
-  return [x, y, z]
+  const unsubscribeSettings = onSettings(configure)
+  configure()
+  return {
+    setLinked: (on: boolean) => chat.setLinked(on),
+    update: () => {
+      const { world, selfSlot } = session
+      const self = world.players[selfSlot]
+      const silenced = Boolean(self && self.showdown >= 0)
+      chat.setSilenced(silenced)
+      controls.setSilenced(silenced)
+      if (getSettings().voiceChat) {
+        chat.update(
+          world.players.flatMap((p) => (p && p.id !== selfSlot && p.alive ? [p] : [])),
+          self ?? undefined,
+        )
+      }
+    },
+    destroy: () => {
+      unsubscribe()
+      unsubscribeSettings()
+      controls.dispose()
+      void chat.dispose()
+      nativeAudio.dispose()
+    },
+  }
 }
-const collisionData: CollisionData = {
-  version: collision.version,
-  boxes: collision.boxes.map((box) => ({
-    ...box,
-    center: vector(box.center),
-    halfExtents: vector(box.halfExtents),
-  })),
-  meshes: collision.meshes,
-}
-
 /** A single native renderer serves local practice and authenticated online Frontier. */
 export function mountNativeFrontier(
   root: HTMLElement,
@@ -43,21 +93,21 @@ export function mountNativeFrontier(
 ): FrontierHandle {
   const lifecycle = new AbortController()
   root.classList.add('pc-game-root', 'fr-root', 'pc-loading')
-  const status = document.createElement('div')
-  status.className = 'pc-game-status pc-travel'
-  status.setAttribute('role', 'status')
-  status.setAttribute('aria-live', 'polite')
-  const title = document.createElement('strong')
-  title.textContent = 'PERDITION'
-  const message = document.createElement('span')
-  message.textContent = 'Saddling up…'
-  const art = document.createElement('img')
-  art.className = 'pc-travel-art'
+  const title = h('strong', {}, 'PERDITION')
+  const message = h('span', {}, 'Saddling up…')
+  const art = h('img', { className: 'pc-travel-art' })
   art.src = '/experiments/out-west/ui/title-duel.svg'
   art.alt = ''
-  status.append(art, title, message)
+  const status = h(
+    'div',
+    { className: 'pc-game-status pc-travel', role: 'status' },
+    art,
+    title,
+    message,
+  )
+  status.setAttribute('aria-live', 'polite')
   let presentation: FrontierHud | undefined
-  let voice: FrontierVoice | undefined
+  let voice: ReturnType<typeof createVoice> | undefined
   let removePerformanceSnapshot: (() => void) | undefined
   let started = false
   let connection: 'open' | 'retrying' | 'closed' = 'open'
@@ -75,10 +125,7 @@ export function mountNativeFrontier(
   }
   const leaveStatus = (reason: 'lost' | 'refused', detail: string): void => {
     message.textContent = detail
-    const back = document.createElement('button')
-    back.type = 'button'
-    back.textContent = 'Back to saloon'
-    back.addEventListener('click', () => exit(reason, detail), { signal: lifecycle.signal })
+    const back = btn('Back to saloon', {}, () => exit(reason, detail))
     status.hidden = false
     root.classList.add('pc-loading')
     status.append(back)
@@ -146,7 +193,7 @@ export function mountNativeFrontier(
       })
       presentation = hud
       if (!session.practice) {
-        voice = new FrontierVoice(root, session, {
+        voice = createVoice(root, session, {
           audio: options.audio ?? null,
           context: game.audioContext,
           blocksName: (name) => hud.blocksName(name),
@@ -202,8 +249,7 @@ export function mountNativeFrontier(
       if (connection === 'closed') {
         return
       }
-      const detail = error instanceof Error ? error.message : 'Could not load Perdition.'
-      leaveStatus('refused', detail)
+      leaveStatus('refused', error instanceof Error ? error.message : 'Could not load Perdition.')
     })
   function destroy(): void {
     if (lifecycle.signal.aborted) {

@@ -4,7 +4,6 @@ import { FEEL } from '../data/feel.ts'
 import { RIFLEMAN } from '../data/outlaws.ts'
 import { keyLabel } from '../engine/input.ts'
 import { haptic } from '../platform/haptics.ts'
-import { say, TALKER_GAP } from './chatter.ts'
 import type { DuelActor } from './native-actor.ts'
 import { clamp01, V } from './native-camera.ts'
 import type { NativeDirector } from './native-director.ts'
@@ -18,10 +17,10 @@ import {
   standoffShot,
   walkShot,
 } from './native-framing.ts'
-
 import {
   AMB,
   ambience,
+  awayDir,
   BACK_TO_BACK_Z,
   boss,
   duckForStandoff,
@@ -30,6 +29,10 @@ import {
   Moments,
   pos,
   reduced,
+  resetStageFx,
+  say,
+  screenPos,
+  TALKER_GAP,
   turnTo,
 } from './native-moments.ts'
 import { backShotByEnemy, tickBackShot } from './native-outcome.ts'
@@ -40,28 +43,9 @@ const STALL_LINES = [
   'My grandma walks faster.',
   'Scared?',
 ]
-const NUMBERS = [
-  'one',
-  'two',
-  'three',
-  'four',
-  'five',
-  'six',
-  'seven',
-  'eight',
-  'nine',
-  'ten',
-  'eleven',
-  'twelve',
-]
+const NUMBERS = 'one two three four five six seven eight nine ten eleven twelve'.split(' ')
 const PLAYER_DRAW_S = 0.3
 const GLINT_MARK_S = 0.3
-
-/** The walk, the standoff and the call, restored from the original engine. */
-
-// --------------------------------------------------------------------------------- the stage
-
-/** Music, voice and the poster for this outlaw; call before the attempt is counted. */
 export function setStage(d: NativeDirector): void {
   const a = d.c.audio
   const data = d.c.save
@@ -72,8 +56,6 @@ export function setStage(d: NativeDirector): void {
   a.loadVoice(d.outlaw.name)
   d.arenas.stampPoster(d.level, null)
 }
-
-/** Fresh per-attempt state and both men on their marks. */
 function restage(d: NativeDirector): void {
   const old = d.m
   d.m = new Moments()
@@ -84,16 +66,13 @@ function restage(d: NativeDirector): void {
     d.game.app.scene.exposure = old.baseExposure
   }
   killFrame(d, false)
-  d.c.hud.letterbox(false)
-  d.c.hud.marker(null, null)
+  resetStageFx(d, false)
   d.c.hud.irisRed(false)
   if (d.player) {
     d.player.root.enabled = true
   }
   if (boss(d)) {
-    // face to face under the clock tower; everyone else back to back
-    const face = d.arenas.clockFace()
-    const z = face ? face.z : 60.8
+    const z = d.arenas.clockFace()?.z ?? 60.8
     d.player?.place(0, 0, z - 16.8)
     d.player?.face(0)
     d.enemy?.place(0, 0, z - 7.8)
@@ -106,8 +85,6 @@ function restage(d: NativeDirector): void {
   }
   d.arenas.seatStanceFill(d.enemy?.root, boss(d))
 }
-
-/** The boss's second phase again after a loss: both men back on their feet where they stand. */
 export function standBackUp(d: NativeDirector): void {
   if (d.phase === 'coward') {
     d.arenas.stampPoster(d.level, null)
@@ -117,13 +94,14 @@ export function standBackUp(d: NativeDirector): void {
   d.player?.play('Idle', 0.1)
   d.enemy?.play('Idle', 0.1)
 }
-
-/** The poster beat that opens a new outlaw. */
-export function enterPoster(d: NativeDirector): void {
+function enterStaging(d: NativeDirector, phase: 'poster' | 'cock', musicRamp: number): void {
   restage(d)
-  d.enter('poster')
-  d.c.audio.musicLevel(0, 0.4)
+  d.enter(phase)
+  d.c.audio.musicLevel(0, musicRamp)
   d.c.audio.musicLowpass(18_000, 0.3)
+}
+export function enterPoster(d: NativeDirector): void {
+  enterStaging(d, 'poster', 0.4)
   d.c.hud.whipPan()
   d.c.audio.play('whip', { gain: 0.7 })
   if (d.c.save.legend && d.level === 0) {
@@ -138,8 +116,6 @@ export function enterPoster(d: NativeDirector): void {
   posterShot(d)
   printPortrait(d)
 }
-
-/** His mugshot onto the poster, as soon as his model stands on the stage (once per level). */
 export function printPortrait(d: NativeDirector): void {
   const level = d.level
   if (d.m.printed === level) {
@@ -152,18 +128,13 @@ export function printPortrait(d: NativeDirector): void {
     }
   })
 }
-
-/** Both men cock their guns; the walk (or the boss's clock) follows. */
 export function enterCock(d: NativeDirector): void {
-  restage(d)
-  d.enter('cock')
+  enterStaging(d, 'cock', 0.3)
   d.player?.play('Idle', 0.1)
   d.enemy?.play('Idle', 0.1)
   d.c.hud.hideCard()
   d.c.hud.setPips(0, false)
   d.c.audio.play('cocking', { gain: 0.9 })
-  d.c.audio.musicLevel(0, 0.3)
-  d.c.audio.musicLowpass(18_000, 0.3)
   ambience(d, 1, 0.6)
   if (boss(d)) {
     otsShot(d, false)
@@ -178,11 +149,9 @@ export function enterCock(d: NativeDirector): void {
     const walk = d.c.save.settings.toggleWalk
       ? `${start}${key} to start walking`
       : `Hold${key} to walk`
-    const fire = input.touch ? 'Tap after the bell' : 'Fire after the bell'
-    d.c.hud.hint(`${walk}. ${fire}.`, 3200)
+    d.c.hud.hint(`${walk}. ${input.touch ? 'Tap after the bell' : 'Fire after the bell'}.`, 3200)
   }
 }
-
 export function tickCock(d: NativeDirector): void {
   if (!d.m.enemyCocked && d.phaseT >= FEEL.enemyCockDelay) {
     d.m.enemyCocked = true
@@ -196,9 +165,6 @@ export function tickCock(d: NativeDirector): void {
     }
   }
 }
-
-// ---------------------------------------------------------------------------------- the walk
-
 function enterWalk(d: NativeDirector): void {
   d.enter('walk')
   d.walkLines = 0
@@ -209,7 +175,6 @@ function enterWalk(d: NativeDirector): void {
   d.c.audio.musicLowpass(FEEL.walkLowpass, 0.8)
   walkShot(d)
 }
-
 function paceFx(d: NativeDirector): void {
   const a = d.c.audio
   const rng = Math.random
@@ -220,30 +185,24 @@ function paceFx(d: NativeDirector): void {
     rate: 0.95 + rng() * 0.1,
   })
   a.play('dirtsteps', { offset: Math.floor(rng() * 6) * 0.6, duration: 0.5, gain: 0.45 })
-  const e = d.enemy
-  if (e) {
+  if (d.enemy) {
     a.play('spursteps', {
       offset: Math.floor(rng() * 8),
       duration: 0.7,
       gain: 0.45,
       when: a.now + FEEL.enemyStepOffset,
-      pos: pos(e),
+      pos: pos(d.enemy),
     })
-    d.dust.emit(V(0, 0.05, pos(e).z), 6, { speed: 0.6, size: 0.12, life: 1, alpha: 0.35 })
+    d.dust.emit(V(0, 0.05, pos(d.enemy).z), 6, { speed: 0.6, size: 0.12, life: 1, alpha: 0.35 })
   }
   d.dust.emit(V(0, 0.05, pos(d.player).z), 8, { speed: 0.7, size: 0.12, life: 1.1, alpha: 0.4 })
 }
-
-/** The pace an outlaw's second (and last) walk line lands on: past halfway, clear of the turn. */
 const beatPace = (d: NativeDirector): number => Math.max(2, Math.ceil(d.targetPaces * 0.6))
-
 function walkSay(d: NativeDirector, text: string, ms: number, gap?: number): void {
   if (say(d, d.outlaw.name, text, gap === undefined ? { ms } : { ms, gap })) {
     d.walkLines++
   }
 }
-
-/** What he says on the walk: an opener, one line at the beat, the talker and counter per pace. */
 function walkLine(d: NativeDirector): void {
   const o = d.outlaw
   const n = d.m.paces
@@ -251,35 +210,24 @@ function walkLine(d: NativeDirector): void {
     return
   }
   const line = (i: number): string => o.lines[i % o.lines.length] ?? ''
-  switch (o.gimmick) {
-    case 'talker':
-      walkSay(d, line(n - 1), 1600, TALKER_GAP)
-      return
-    case 'counter':
-      walkSay(d, line(n - 1), 1100, TALKER_GAP)
-      return
-    case 'drunk':
-      if (n === 1 || (d.walkLines === 1 && n >= beatPace(d) && Math.random() < 0.5)) {
-        walkSay(d, line(Math.floor(Math.random() * o.lines.length)) || '*hic*', 1300)
-      }
-      return
-    case 'whistler':
-      if (n === 1) {
-        d.c.hud.fake('[he whistles a dirge]', 2000)
-      } else if (n === beatPace(d) && d.walkLines === 0) {
-        walkSay(d, line(0), 1800)
-      }
-      return
-    default:
-      break
-  }
-  if (n === 1 && d.walkLines === 0) {
+  if (o.gimmick === 'talker' || o.gimmick === 'counter') {
+    walkSay(d, line(n - 1), o.gimmick === 'talker' ? 1600 : 1100, TALKER_GAP)
+  } else if (o.gimmick === 'drunk') {
+    if (n === 1 || (d.walkLines === 1 && n >= beatPace(d) && Math.random() < 0.5)) {
+      walkSay(d, line(Math.floor(Math.random() * o.lines.length)) || '*hic*', 1300)
+    }
+  } else if (o.gimmick === 'whistler') {
+    if (n === 1) {
+      d.c.hud.fake('[he whistles a dirge]', 2000)
+    } else if (n === beatPace(d) && d.walkLines === 0) {
+      walkSay(d, line(0), 1800)
+    }
+  } else if (n === 1 && d.walkLines === 0) {
     walkSay(d, line(0), 1800)
   } else if (n === beatPace(d) && d.walkLines === 1 && o.lines.length > 1) {
     walkSay(d, line(1), 1800)
   }
 }
-
 function locomote(actor: DuelActor | null, speed: number): void {
   if (!actor) {
     return
@@ -291,7 +239,6 @@ function locomote(actor: DuelActor | null, speed: number): void {
     actor.play('Idle', 0.25)
   }
 }
-
 export function tickWalk(d: NativeDirector, dt: number): void {
   const m = d.m
   if (m.backShotAt > 0) {
@@ -330,8 +277,6 @@ export function tickWalk(d: NativeDirector, dt: number): void {
     backShotByEnemy(d)
   }
 }
-
-/** Pace N: both men plant their feet, backs still turned. Nobody turns until the bell. */
 function enterTurn(d: NativeDirector): void {
   d.enter('turn')
   d.speed = 0
@@ -342,10 +287,6 @@ function enterTurn(d: NativeDirector): void {
   ambience(d, AMB.turn, 0.9)
   standoffShot(d, false, 1.2)
 }
-
-// ------------------------------------------------------------------------------ the standoff
-
-/** The wait opens: the heartbeat starts, the score ducks, the camera begins its slow push. */
 export function enterWait(d: NativeDirector): void {
   const m = d.m
   m.waitStart = performance.now()
@@ -365,12 +306,13 @@ export function enterWait(d: NativeDirector): void {
   }
   d.c.hud.letterbox(false)
 }
-
 export function tickWait(d: NativeDirector, now: number): void {
   const m = d.m
   const sec = (now - m.waitStart) / 1000
-  const rampPerSec = boss(d) && d.bossPhase === 1 ? 4 : FEEL.heartBpmPerSecond
-  const bpm = Math.min(FEEL.heartMaxBpm, FEEL.heartStartBpm + rampPerSec * sec)
+  const bpm = Math.min(
+    FEEL.heartMaxBpm,
+    FEEL.heartStartBpm + (boss(d) && d.bossPhase === 1 ? 4 : FEEL.heartBpmPerSecond) * sec,
+  )
   d.c.audio.heartbeat(bpm)
   if (now >= m.nextBeat) {
     haptic('beat')
@@ -388,27 +330,19 @@ export function tickWait(d: NativeDirector, now: number): void {
     otsShot(d, true, 0)
   }
 }
-
-/** A clock strike in the boss's count (6..11); the twelfth is the call itself. */
 export function strike(d: NativeDirector, n: number): void {
   d.arenas.toll()
   d.c.audio.play('bell', { gain: 0.8, reverb: 0.5 })
   d.c.hud.fake(`[bell strikes ${NUMBERS[n - 1] ?? n}]`, 900)
-  if (n === 6) {
-    clockInsert(d, 1.1)
-  } else if (n === 11) {
-    clockInsert(d, 0.8)
+  if (n === 6 || n === 11) {
+    clockInsert(d, n === 6 ? 1.1 : 0.8)
   }
 }
-
-/** The yaw an actor faces, degrees (Euler readback flips past ±90°, so read the forward). */
 function enemyDrawSecs(d: NativeDirector): number {
   const first = d.plan?.shots.find((shot) => shot.who === 0)
   const ms = first ? first.t - d.callTime : d.outlaw.draw
   return Math.min(0.5, Math.max(0.24, (ms * 0.85) / 1000))
 }
-
-/** The bell: both men turn and draw on it in the same frame; the camera eases in. */
 export function callMoment(d: NativeDirector): void {
   d.c.hud.letterbox(false)
   if (!d.dailyModifiers.includes('no-bell')) {
@@ -423,38 +357,19 @@ export function callMoment(d: NativeDirector): void {
     turnTo(d, d.enemy, 180, enemyDrawSecs(d))
   }
   if (d.outlaw.gimmick === 'shaky' && d.enemy) {
-    // the shaky man's nerves: his hat jumps off his head as he spins
-    const away = pos(d.enemy).sub(pos(d.player))
-    away.y = 0
-    away.normalize()
-    d.debris.drop(d.enemy, 'hat', away)
+    d.debris.drop(d.enemy, 'hat', awayDir(pos(d.player), pos(d.enemy)))
   }
   callShot(d)
 }
-
 export function tickCall(d: NativeDirector, now: number): void {
   const r = d.rifleman
-  if (r && d.riflemanAlive && !d.m.glintFired && now - d.callTime >= RIFLEMAN.glintAt) {
+  const glint = r && d.riflemanAlive ? headOf(r).add(V(-0.35, -0.02, 0)) : null
+  if (glint && !d.m.glintFired && now - d.callTime >= RIFLEMAN.glintAt) {
     d.m.glintFired = true
     d.m.glintMarkUntil = d.realTime + GLINT_MARK_S
-    shotVisuals(d.game, true).impact(headOf(r).add(V(-0.35, -0.02, 0)), false)
+    shotVisuals(d.game, true).impact(glint, false)
     d.c.hud.fake('[a glint on the saloon roof]')
   }
-  marker(d)
-}
-
-function marker(d: NativeDirector): void {
-  const r = d.rifleman
-  const lens = d.game.camera.camera
-  if (r && d.riflemanAlive && d.realTime < d.m.glintMarkUntil && lens) {
-    const s = lens.worldToScreen(headOf(r).add(V(-0.35, -0.02, 0)))
-    const canvas = d.game.app.graphicsDevice.canvas
-    const rect = canvas.getBoundingClientRect()
-    d.c.hud.marker(
-      rect.left + (s.x * rect.width) / canvas.width,
-      rect.top + (s.y * rect.height) / canvas.height,
-    )
-  } else {
-    d.c.hud.marker(null, null)
-  }
+  const s = glint && d.realTime < d.m.glintMarkUntil ? screenPos(d, glint) : null
+  d.c.hud.marker(s ? s.x : null, s ? s.y : null)
 }

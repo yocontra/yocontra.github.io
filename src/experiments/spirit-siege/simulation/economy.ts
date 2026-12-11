@@ -10,43 +10,25 @@ import type {
   TowerType,
 } from '../types.ts'
 
-/** Tight diminishing kill-cash curve: fair through Round 5, then noticeably leaner from Round 6+. */
-export function getRoundCashMultiplier(wave: number): number {
-  if (wave <= 5) {
-    return 0.9
-  }
-  if (wave <= 12) {
-    return 0.7
-  }
-  if (wave <= 20) {
-    return 0.5
-  }
-  if (wave <= 35) {
-    return 0.36
-  }
-  if (wave <= 55) {
-    return 0.23
-  }
-  if (wave <= 75) {
-    return 0.14
-  }
-  if (wave <= 95) {
-    return 0.09
-  }
-  return 0.06
+const CASH_CURVE: readonly [number, number][] = [
+  [5, 0.9],
+  [12, 0.7],
+  [20, 0.5],
+  [35, 0.36],
+  [55, 0.23],
+  [75, 0.14],
+  [95, 0.09],
+]
+const TIER_COIN_BONUS: Record<HouseMapDef['tier'], number> = {
+  beginner: 0,
+  intermediate: 35,
+  advanced: 70,
+  expert: 115,
 }
 
-function getTierStartCoinBonus(tier: HouseMapDef['tier']): number {
-  if (tier === 'beginner') {
-    return 0
-  }
-  if (tier === 'intermediate') {
-    return 35
-  }
-  if (tier === 'advanced') {
-    return 70
-  }
-  return 115
+/** Tight diminishing kill-cash curve: fair through Round 5, then noticeably leaner from Round 6+. */
+export function getRoundCashMultiplier(wave: number): number {
+  return CASH_CURVE.find(([maxW]) => wave <= maxW)?.[1] ?? 0.06
 }
 
 export interface InitialRunResourcesParams {
@@ -58,30 +40,27 @@ export interface InitialRunResourcesParams {
 }
 
 /** Computes starting Ghost Coins and Sanctuary Health for a stage run. */
-export function getInitialRunResources(params: InitialRunResourcesParams): {
+export function getInitialRunResources(p: InitialRunResourcesParams): {
   initialCoins: number
   initialMaxHp: number
 } {
-  const diffSpec = DIFFICULTY_SPECS[params.difficulty]
-  const initialMaxHp = Math.max(
-    1,
-    Math.round(getConfig('startingHouseHealth') * diffSpec.houseHpScale) +
-      params.sturdyRoofLevel * 2,
-  )
-  const tierStartBonus = getTierStartCoinBonus(params.mapDef.tier)
-  const multiLaneBonus = Math.max(0, params.mapDef.paths.length - 2) * 20
-  const initialCoins =
-    getConfig('startingCoins') +
-    tierStartBonus +
-    multiLaneBonus +
-    params.porchLampsLevel * 20 +
-    (params.assistOn ? 35 : 0)
-  return { initialCoins, initialMaxHp }
+  return {
+    initialMaxHp: Math.max(
+      1,
+      Math.round(getConfig('startingHouseHealth') * DIFFICULTY_SPECS[p.difficulty].houseHpScale) +
+        p.sturdyRoofLevel * 2,
+    ),
+    initialCoins:
+      getConfig('startingCoins') +
+      TIER_COIN_BONUS[p.mapDef.tier] +
+      Math.max(0, p.mapDef.paths.length - 2) * 20 +
+      p.porchLampsLevel * 20 +
+      (p.assistOn ? 35 : 0),
+  }
 }
 
-export function getTowerBuildCost(type: TowerType, difficulty: DifficultyId): number {
-  return getScaledCost(TOWER_SPECS[type].cost, difficulty)
-}
+export const getTowerBuildCost = (type: TowerType, difficulty: DifficultyId): number =>
+  getScaledCost(TOWER_SPECS[type].cost, difficulty)
 
 export function getTowerUpgradeCost(
   tower: PlacedTower,
@@ -106,16 +85,10 @@ export function getTowerUpgradeCost(
   return null
 }
 
-export function getTowerSellRefund(tower: PlacedTower): number {
-  return Math.round(tower.totalSpent * 0.72)
-}
-
-export function getEarlyWaveBonus(waveActive: boolean, wave: number): number {
-  if (waveActive) {
-    return 25
-  }
-  return wave > 0 ? 15 : 0
-}
+export const getTowerSellRefund = (tower: PlacedTower): number =>
+  Math.round(tower.totalSpent * 0.72)
+export const getEarlyWaveBonus = (waveActive: boolean, wave: number): number =>
+  waveActive ? 25 : (wave > 0 && 15) || 0
 
 export function getPowerMaxCooldown(
   which: 'shock' | 'boost',
@@ -123,9 +96,10 @@ export function getPowerMaxCooldown(
   luckyBellsLevel: number,
 ): number {
   const base = which === 'shock' ? getConfig('shockBellCooldown') : getConfig('speedBoostCooldown')
-  const perkFactor = perks.includes('fast_recharge') ? 0.7 : 1.0
-  const upgradeFactor = 1 - luckyBellsLevel * 0.1
-  return Math.max(5, Math.round(base * perkFactor * upgradeFactor))
+  return Math.max(
+    5,
+    Math.round(base * (perks.includes('fast_recharge') ? 0.7 : 1.0) * (1 - luckyBellsLevel * 0.1)),
+  )
 }
 
 export interface StageWinRewardParams {
@@ -144,9 +118,14 @@ export function computeStageWinReward(params: StageWinRewardParams): StageWinRew
   } else if (hpPct >= 0.5) {
     stars = 2
   }
-  const diffSpec = DIFFICULTY_SPECS[params.difficulty]
-  const gemsEarned = Math.round((stars * 10 + (params.isDaily ? 25 : 5)) * diffSpec.gemMult)
-  return { stars, gemsEarned, isDaily: params.isDaily, level: params.level }
+  return {
+    stars,
+    gemsEarned: Math.round(
+      (stars * 10 + (params.isDaily ? 25 : 5)) * DIFFICULTY_SPECS[params.difficulty].gemMult,
+    ),
+    isDaily: params.isDaily,
+    level: params.level,
+  }
 }
 
 export interface KillCoinsParams {
@@ -160,14 +139,15 @@ export interface KillCoinsParams {
 export function computeKillCoins(params: KillCoinsParams): number {
   let coinMult = 1.2
   if (params.fromCoinFlame) {
+    coinMult = 1.3
     if (params.coinFlameLevel && params.coinFlameLevel >= 5) {
       coinMult = 1.5
     } else if (params.coinFlameLevel === 4) {
       coinMult = 1.4
-    } else {
-      coinMult = 1.3
     }
   }
-  const burnBonus = params.isBurning && !params.isChildSpawn ? coinMult : 1.0
-  return Math.max(1, Math.round(params.baseReward * burnBonus))
+  return Math.max(
+    1,
+    Math.round(params.baseReward * (params.isBurning && !params.isChildSpawn ? coinMult : 1.0)),
+  )
 }

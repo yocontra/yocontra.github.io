@@ -1,306 +1,42 @@
-import type { HouseMapDef } from '../types.ts'
-import { makeStoryWaves } from './storyWaves.ts'
+import { buildMapsFromText } from './mapBuilders.ts'
 
-export const INTERMEDIATE_MAPS: HouseMapDef[] = [
-  {
-    level: 7,
-    name: 'Twin Bridge Creek',
-    subtitle: 'Two mossy bog lanes cross wooden bridges over a glowing emerald creek.',
-    tacticalNote:
-      'Guard the twin bridges—Spirit Lantern & Belfry combos on the east bank hit both!',
-    biome: 'marsh',
-    tier: 'intermediate',
-    seed: 204,
-    housePos: [14, 0, 0],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'twin',
-    waterRects: [{ c1: 0, r1: -5, c2: 0, r2: 5 }],
-    paths: [
-      [
-        [-16, -8],
-        [-10, -8],
-        [-10, -2],
-        [-4, -2],
-        [-4, -8],
-        [4, -8],
-        [4, -2],
-        [10, -2],
-        [10, 0],
-        [12, 0],
-      ],
-      [
-        [-16, 8],
-        [-10, 8],
-        [-10, 2],
-        [-4, 2],
-        [-4, 8],
-        [4, 8],
-        [4, 2],
-        [10, 2],
-        [10, 0],
-        [12, 0],
-      ],
-    ],
-    landmarks: [
-      { col: -7, row: 0, kind: 'crypt' },
-      { col: 4, row: -4, kind: 'fountain' },
-      { col: 4, row: 4, kind: 'tree' },
-      { col: -7, row: -2, kind: 'tree' },
-      { col: -7, row: 2, kind: 'tree' },
-      { col: 3, row: 0, kind: 'lamp' },
-      { col: -3, row: -5, kind: 'grave' },
-      { col: -3, row: 5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('intermediate', 2),
-  },
-  {
-    level: 8,
-    name: 'Moat Island Manor',
-    subtitle: 'A moonlit castle moat rings a fortified central island with four bridges.',
-    tacticalNote: 'Pack your strongest towers onto the moat island for 360-degree fire!',
-    biome: 'moonlit',
-    tier: 'intermediate',
-    seed: 205,
-    housePos: [0, 0, -8],
-    houseRotY: 0,
-    houseStyle: 'courtyard',
-    waterRects: [
-      { c1: -4, r1: -2, c2: -4, r2: 3 },
-      { c1: 4, r1: -2, c2: 4, r2: 3 },
-      { c1: -4, r1: 3, c2: 4, r2: 3 },
-    ],
-    paths: [
-      [
-        [-16, 6],
-        [-12, 6],
-        [-12, -2],
-        [-6, -2],
-        [-6, 2],
-        [-2, 2],
-        [-2, -4],
-        [0, -4],
-        [0, -6],
-      ],
-      [
-        [16, 6],
-        [12, 6],
-        [12, -2],
-        [6, -2],
-        [6, 2],
-        [2, 2],
-        [2, -4],
-        [0, -4],
-        [0, -6],
-      ],
-    ],
-    landmarks: [
-      { col: -4, row: -4, kind: 'fountain' },
-      { col: 4, row: -4, kind: 'crypt' },
-      { col: -7, row: -4, kind: 'tree' },
-      { col: 7, row: -4, kind: 'tree' },
-      { col: 0, row: 0, kind: 'lamp' },
-      { col: -2, row: 5, kind: 'grave' },
-      { col: 2, row: 5, kind: 'grave' },
-      { col: 0, row: 5, kind: 'lamp' },
-    ],
-    waves: makeStoryWaves('intermediate', 2),
-  },
-  {
-    level: 9,
-    name: 'Clover Overpass',
-    subtitle: 'An autumn orchard clover crossing a tall timber-and-stone viaduct bridge.',
-    tacticalNote: 'Seance Shrine + Banshee Chime beside the viaduct hit both upper & lower lanes!',
-    biome: 'autumn',
-    tier: 'intermediate',
-    seed: 206,
-    housePos: [14, 0, 4],
-    houseRotY: Math.PI,
-    houseStyle: 'twin',
-    paths: [
-      [
-        [-16, -4],
-        [-10, -4],
-        [-10, -8],
-        [-2, -8],
-        [-2, 8],
-        [-10, 8],
-        [-10, 2],
-        [6, 2],
-        [6, -8],
-        [12, -8],
-        [12, 0],
-        [14, 0],
-        [14, 2],
-      ],
-    ],
-    overpasses: [
-      {
-        x: -2,
-        z: 2,
-        axis: 'ns',
-        height: 2.15,
-        upperPathIndex: 0,
-        upperSegmentIndex: 3,
-      },
-    ],
-    landmarks: [
-      { col: -3, row: -2, kind: 'fountain' },
-      { col: 2, row: 4, kind: 'crypt' },
-      { col: -7, row: -4, kind: 'tree' },
-      { col: -7, row: 4, kind: 'tree' },
-      { col: 1, row: -2, kind: 'tree' },
-      { col: 1, row: 4, kind: 'lamp' },
-      { col: 1, row: -4, kind: 'lamp' },
-      { col: -3, row: 3, kind: 'hedge' },
-    ],
-    waves: makeStoryWaves('intermediate', 1),
-  },
-  {
-    level: 10,
-    name: 'Frostbite Viaduct',
-    subtitle:
-      'Two snowy lanes intersect at a towering stone viaduct before merging at the east yard.',
-    tacticalNote:
-      'Build around the viaduct crossing & eastern merge to hit both frosty lanes at once!',
-    biome: 'winter',
-    tier: 'intermediate',
-    seed: 210,
-    housePos: [14, 0, 0],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'twin',
-    paths: [
-      [
-        [-14, -8],
-        [-2, -8],
-        [-2, 6],
-        [8, 6],
-        [8, 0],
-        [12, 0],
-      ],
-      [
-        [-16, 4],
-        [-10, 4],
-        [-10, 0],
-        [12, 0],
-      ],
-    ],
-    overpasses: [
-      {
-        x: -2,
-        z: 0,
-        axis: 'ns',
-        height: 2.15,
-        upperPathIndex: 0,
-        upperSegmentIndex: 1,
-      },
-    ],
-    landmarks: [
-      { col: 2, row: -3, kind: 'fountain' },
-      { col: -7, row: -2, kind: 'crypt' },
-      { col: 6, row: -4, kind: 'tree' },
-      { col: 6, row: 4, kind: 'tree' },
-      { col: 2, row: 2, kind: 'lamp' },
-      { col: -4, row: 4, kind: 'lamp' },
-      { col: -7, row: 4, kind: 'grave' },
-      { col: 2, row: -5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('intermediate', 2),
-  },
-  {
-    level: 11,
-    name: 'Sunken Crypt Basin',
-    subtitle:
-      'Twin spectral pools divide mirrored crypt avenues converging on a southern sanctuary.',
-    tacticalNote: 'Fortify the central stone terrace between the sunken pools to guard both wings!',
-    biome: 'crypt',
-    tier: 'intermediate',
-    seed: 211,
-    housePos: [0, 0, 8],
-    houseRotY: Math.PI,
-    houseStyle: 'courtyard',
-    waterRects: [
-      { c1: -5, r1: 0, c2: -3, r2: 1 },
-      { c1: 3, r1: 0, c2: 5, r2: 1 },
-    ],
-    paths: [
-      [
-        [-16, -8],
-        [-2, -8],
-        [-2, -4],
-        [-14, -4],
-        [-14, 6],
-        [0, 6],
-      ],
-      [
-        [16, -8],
-        [2, -8],
-        [2, -4],
-        [14, -4],
-        [14, 6],
-        [0, 6],
-      ],
-    ],
-    landmarks: [
-      { col: 0, row: 0, kind: 'fountain' },
-      { col: 0, row: -3, kind: 'crypt' },
-      { col: -7, row: 4, kind: 'tree' },
-      { col: 7, row: 4, kind: 'tree' },
-      { col: -2, row: 2, kind: 'lamp' },
-      { col: 2, row: 2, kind: 'lamp' },
-      { col: -5, row: 5, kind: 'grave' },
-      { col: 5, row: 5, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('intermediate', 2),
-  },
-  {
-    level: 12,
-    name: 'Orchard Crossroads',
-    subtitle:
-      'Two harvest lanes cross an autumn creek before intersecting at an east-west stone bridge.',
-    tacticalNote: 'Plague Alchemists & Aether Coils at the east overpass shred both merging lanes!',
-    biome: 'autumn',
-    tier: 'intermediate',
-    seed: 212,
-    housePos: [14, 0, -6],
-    houseRotY: -Math.PI / 2,
-    houseStyle: 'hill',
-    waterRects: [{ c1: -5, r1: -5, c2: -5, r2: 5 }],
-    paths: [
-      [
-        [-16, -4],
-        [-6, -4],
-        [-6, 2],
-        [10, 2],
-        [10, -6],
-        [12, -6],
-      ],
-      [
-        [-16, 8],
-        [2, 8],
-        [2, -6],
-        [12, -6],
-      ],
-    ],
-    overpasses: [
-      {
-        x: 2,
-        z: 2,
-        axis: 'ew',
-        height: 2.15,
-        upperPathIndex: 0,
-        upperSegmentIndex: 2,
-      },
-    ],
-    landmarks: [
-      { col: -2, row: -3, kind: 'fountain' },
-      { col: 6, row: 4, kind: 'crypt' },
-      { col: -7, row: -4, kind: 'tree' },
-      { col: 7, row: 3, kind: 'tree' },
-      { col: -2, row: 3, kind: 'lamp' },
-      { col: 4, row: -1, kind: 'lamp' },
-      { col: -7, row: 1, kind: 'grave' },
-      { col: 3, row: 4, kind: 'grave' },
-    ],
-    waves: makeStoryWaves('intermediate', 2),
-  },
-]
+export const INTERMEDIATE_MAPS = buildMapsFromText(
+  'intermediate',
+  `
+7|Twin Bridge Creek|marsh|204|14,0,0|-h|twin|2|0,-5,0,5
+-16,-8 -10,-8 -10,-2 -4,-2 -4,-8 4,-8 4,-2 10,-2 10,0 12,0 ; -16,8 -10,8 -10,2 -4,2 -4,8 4,8 4,2 10,2 10,0 12,0
+-7,0:crypt 4,-4:fountain 4,4:tree -7,-2:tree -7,2:tree 3,0:lamp -3,-5:grave -3,5:grave
+Two mossy bog lanes cross wooden bridges over a glowing emerald creek.
+Guard the twin bridges—Spirit Lantern & Belfry combos on the east bank hit both!
+===
+8|Moat Island Manor|moonlit|205|0,0,-8|0|courtyard|2|-4,-2,-4,3 4,-2,4,3 -4,3,4,3
+-16,6 -12,6 -12,-2 -6,-2 -6,2 -2,2 -2,-4 0,-4 0,-6 ; 16,6 12,6 12,-2 6,-2 6,2 2,2 2,-4 0,-4 0,-6
+-4,-4:fountain 4,-4:crypt -7,-4:tree 7,-4:tree 0,0:lamp -2,5:grave 2,5:grave 0,5:lamp
+A moonlit castle moat rings a fortified central island with four bridges.
+Pack your strongest towers onto the moat island for 360-degree fire!
+===
+9|Clover Overpass|autumn|206|14,0,4|pi|twin|1|-|-2,2:ns:0,3
+-16,-4 -10,-4 -10,-8 -2,-8 -2,8 -10,8 -10,2 6,2 6,-8 12,-8 12,0 14,0 14,2
+-3,-2:fountain 2,4:crypt -7,-4:tree -7,4:tree 1,-2:tree 1,4:lamp 1,-4:lamp -3,3:hedge
+An autumn orchard clover crossing a tall timber-and-stone viaduct bridge.
+Seance Shrine + Banshee Chime beside the viaduct hit both upper & lower lanes!
+===
+10|Frostbite Viaduct|winter|210|14,0,0|-h|twin|2|-|-2,0:ns:0,1
+-14,-8 -2,-8 -2,6 8,6 8,0 12,0 ; -16,4 -10,4 -10,0 12,0
+2,-3:fountain -7,-2:crypt 6,-4:tree 6,4:tree 2,2:lamp -4,4:lamp -7,4:grave 2,-5:grave
+Two snowy lanes intersect at a towering stone viaduct before merging at the east yard.
+Build around the viaduct crossing & eastern merge to hit both frosty lanes at once!
+===
+11|Sunken Crypt Basin|crypt|211|0,0,8|pi|courtyard|2|-5,0,-3,1 3,0,5,1
+-16,-8 -2,-8 -2,-4 -14,-4 -14,6 0,6 ; 16,-8 2,-8 2,-4 14,-4 14,6 0,6
+0,0:fountain 0,-3:crypt -7,4:tree 7,4:tree -2,2:lamp 2,2:lamp -5,5:grave 5,5:grave
+Twin spectral pools divide mirrored crypt avenues converging on a southern sanctuary.
+Fortify the central stone terrace between the sunken pools to guard both wings!
+===
+12|Orchard Crossroads|autumn|212|14,0,-6|-h|hill|2|-5,-5,-5,5|2,2:ew:0,2
+-16,-4 -6,-4 -6,2 10,2 10,-6 12,-6 ; -16,8 2,8 2,-6 12,-6
+-2,-3:fountain 6,4:crypt -7,-4:tree 7,3:tree -2,3:lamp 4,-1:lamp -7,1:grave 3,4:grave
+Two harvest lanes cross an autumn creek before intersecting at an east-west stone bridge.
+Plague Alchemists & Aether Coils at the east overpass shred both merging lanes!
+`,
+)

@@ -9,17 +9,16 @@ import type { GameApplication } from './application.ts'
 import { NativeEnvironment } from './environment.ts'
 import { type BreakableProps, prepareProps } from './environment-response.ts'
 import { FrontierItems } from './items.ts'
+import { ownAfterLoad, waitPostrender } from './pc-utils.ts'
 import type { NativeRagdolls } from './ragdolls.ts'
 import { shotVisuals } from './shot-visuals.ts'
 import { BreakableWindows } from './windows.ts'
-
 export interface FrontierSceneState {
   readonly world?: World
   readonly selfId: string
   readonly players: ReadonlyMap<string, PlayerState>
   appearance?: (id: string) => Appearance | undefined
 }
-
 interface SceneLoad {
   townUrl: string
   collision: CollisionData
@@ -27,7 +26,6 @@ interface SceneLoad {
   prepareAudio: () => Promise<void>
   onStage?: (stage: string) => void
 }
-
 /** Native presentation resources. Input, audio playback, networking and the HUD belong to the host. */
 export class FrontierScene {
   actors: Actors | undefined
@@ -38,24 +36,19 @@ export class FrontierScene {
   private environment: NativeEnvironment | undefined
   private atmosphere: NativeAtmosphere | undefined
   private prepared: PreparedCharacters | undefined
-
   private readonly game: GameApplication
   private readonly signal: AbortSignal
-
   constructor(game: GameApplication, signal: AbortSignal) {
     this.game = game
     this.signal = signal
   }
-
   async load(options: SceneLoad) {
     const { game, signal } = this
     options.onStage?.('Loading the streets…')
     const [loaded, appearance] = await Promise.all([
-      loadTown(game, options.townUrl, signal).then((result) => {
-        this.environment = ownAfterLoad(signal, result.environment, (resource) =>
-          resource.destroy(),
-        )
-        return result
+      loadTown(game, options.townUrl, signal).then((r) => {
+        this.environment = ownAfterLoad(signal, r.environment, (res) => res.destroy())
+        return r
       }),
       options.prepareAppearance?.(signal),
     ])
@@ -73,20 +66,17 @@ export class FrontierScene {
     this.ragdolls = scenery.ragdolls
     this.props = scenery.props
     options.onStage?.('Getting your rider and gear ready…')
-    const prepared = ownAfterLoad(signal, await Actors.prepare(game, appearance), (resource) =>
-      resource.dispose(),
+    const prepared = ownAfterLoad(signal, await Actors.prepare(game, appearance), (r) =>
+      r.dispose(),
     )
     this.prepared = prepared
     await options.prepareAudio()
     signal.throwIfAborted()
-    this.items = ownAfterLoad(signal, await FrontierItems.create(game), (resource) =>
-      resource.destroy(),
-    )
+    this.items = ownAfterLoad(signal, await FrontierItems.create(game), (r) => r.destroy())
     this.atmosphere = await prepareAtmosphere(game, signal)
     await warmFrontierCharacters(game, prepared, { atmosphere: this.atmosphere, signal, windows })
     signal.throwIfAborted()
   }
-
   async bind(state: FrontierSceneState, showRiderFailure: (visible: boolean) => void) {
     const { game, ragdolls, windows, items, prepared, props, signal } = this
     signal.throwIfAborted()
@@ -105,7 +95,6 @@ export class FrontierScene {
     signal.throwIfAborted()
     return { actors, windows, items, props }
   }
-
   present(
     state: FrontierSceneState,
     dt: number,
@@ -119,14 +108,12 @@ export class FrontierScene {
     this.props?.update(state.world)
     this.environment?.syncTumbleweeds(state.world, dt)
   }
-
   discardItemsWithoutWorld(world: World | undefined) {
     if (!world) {
       this.items?.destroy()
       this.items = undefined
     }
   }
-
   destroy() {
     this.items?.destroy()
     this.props?.destroy()
@@ -138,7 +125,6 @@ export class FrontierScene {
     this.ragdolls?.destroy()
   }
 }
-
 async function warmCharacter(
   application: GameApplication,
   prepared: PreparedCharacters,
@@ -152,7 +138,6 @@ async function warmCharacter(
   prepared.root.setPosition(spawn.x, 0, spawn.z)
   application.camera.setPosition(spawn.x + 3, 2, spawn.z + 5)
   application.camera.lookAt(new Vec3(spawn.x, 1, spawn.z))
-  // Render real PBR/skin/shot variants behind loading before reserving a live player.
   const glass = windows.stageShardWarmup()
   try {
     await shotVisuals(application).warm({ x: spawn.x, y: 1.3, z: spawn.z })
@@ -162,7 +147,6 @@ async function warmCharacter(
   await firstFrame(application, signal)
   await firstFrame(application, signal)
 }
-
 async function loadTown(application: GameApplication, url: string, signal: AbortSignal) {
   const yardUrl =
     application.tier === 'high' && url === ASSETS.frontier.url
@@ -174,9 +158,7 @@ async function loadTown(application: GameApplication, url: string, signal: Abort
       (asset) => {
         detail = asset
       },
-      () => {
-        // The required map can open with its original plants.
-      },
+      () => undefined,
     )
   }
   let environment: NativeEnvironment | undefined
@@ -202,12 +184,9 @@ async function loadTown(application: GameApplication, url: string, signal: Abort
     throw error
   }
 }
-
-/** Apply High's native mesh overlay before the environment owns materials or builds batches. */
 function installHighYardDetail(application: GameApplication, town: Entity, asset: Asset): void {
   const url = ASSETS['frontier-yard-high'].url
-  const resource = asset.resource as ContainerResource | undefined
-  const detail = resource?.instantiateRenderEntity()
+  const detail = (asset.resource as ContainerResource | undefined)?.instantiateRenderEntity()
   if (!detail) {
     application.releaseContainer(url)
     return
@@ -217,12 +196,10 @@ function installHighYardDetail(application: GameApplication, town: Entity, asset
     const authored = detail.findComponents('render')
     const legacy = town
       .findComponents('render')
-      .filter((render) => render.entity.name === 'prefab.saguaro_two_arm')
+      .filter((r) => r.entity.name === 'prefab.saguaro_two_arm')
     const replacements = legacy.flatMap((render) => {
-      const position = render.entity.getPosition()
-      const source = authored.find(
-        (candidate) => candidate.entity.getPosition().distance(position) < 0.001,
-      )
+      const pos = render.entity.getPosition()
+      const source = authored.find((c) => c.entity.getPosition().distance(pos) < 0.001)
       const instance = source?.meshInstances[0]
       return source?.meshInstances.length === 1 && instance?.mesh && instance.material
         ? [{ render, source, mesh: instance.mesh, material: instance.material }]
@@ -246,7 +223,6 @@ function installHighYardDetail(application: GameApplication, town: Entity, asset
     }
   }
 }
-
 async function prepareAtmosphere(
   application: GameApplication,
   signal: AbortSignal,
@@ -271,21 +247,6 @@ async function prepareAtmosphere(
     signal.removeEventListener('abort', abort)
   }
 }
-async function warmFrontierView(
-  application: GameApplication,
-  signal: AbortSignal,
-  side: -1 | 1,
-): Promise<void> {
-  if (signal.aborted) {
-    return
-  }
-  const x = TOWN.size * (0.5 + side * 0.36)
-  const z = TOWN.size * (0.5 + side * 0.47)
-  application.camera.setPosition(x, 2.2, z)
-  application.camera.lookAt(x, 1.2, TOWN.size / 2)
-  await firstFrame(application, signal)
-}
-
 async function warmFrontierCharacters(
   application: GameApplication,
   prepared: PreparedCharacters,
@@ -295,9 +256,16 @@ async function warmFrontierCharacters(
     windows,
   }: { atmosphere: NativeAtmosphere | undefined; signal: AbortSignal; windows: BreakableWindows },
 ): Promise<void> {
-  // The arrival view leaves most of the perimeter outside the camera frustum.
-  await warmFrontierView(application, signal, -1)
-  await warmFrontierView(application, signal, 1)
+  for (const side of [-1, 1] as const) {
+    if (signal.aborted) {
+      return
+    }
+    const x = TOWN.size * (0.5 + side * 0.36)
+    const z = TOWN.size * (0.5 + side * 0.47)
+    application.camera.setPosition(x, 2.2, z)
+    application.camera.lookAt(x, 1.2, TOWN.size / 2)
+    await firstFrame(application, signal)
+  }
   if (signal.aborted) {
     return
   }
@@ -309,27 +277,5 @@ async function warmFrontierCharacters(
     restore?.()
   }
 }
-
-export function firstFrame(application: GameApplication, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      application.app.off('postrender', done)
-      signal.removeEventListener('abort', done)
-      resolve()
-    }
-    application.app.once('postrender', done)
-    if (signal.aborted) {
-      done()
-    } else {
-      signal.addEventListener('abort', done, { once: true })
-    }
-  })
-}
-
-function ownAfterLoad<T>(signal: AbortSignal, value: T, dispose: (value: T) => void): T {
-  if (signal.aborted) {
-    dispose(value)
-    signal.throwIfAborted()
-  }
-  return value
-}
+export const firstFrame = (application: GameApplication, signal: AbortSignal): Promise<void> =>
+  waitPostrender(application.app, signal)

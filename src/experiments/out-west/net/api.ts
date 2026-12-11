@@ -17,7 +17,7 @@ import { apiFetch } from './auth.ts'
 import type { Result } from './leaderboard.ts'
 
 const TIMEOUT_MS = 8000
-
+export type ApiReply<T> = Result<T> & { status?: number }
 function errorOf(body: unknown, status: number): string {
   if (isRecord(body) && typeof body.error === 'string') {
     return body.error
@@ -30,13 +30,11 @@ function errorOf(body: unknown, status: number): string {
   }
   return 'Something went wrong. Try again.'
 }
-
-/** JSON in, JSON out, with a timeout. `check` shapes the body; a failed check is an error. */
-export async function apiJson<T>(
+export async function apiReply<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
   check: (v: unknown) => v is T = (v): v is T => v !== undefined,
-): Promise<Result<T>> {
+): Promise<ApiReply<T>> {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS)
   try {
@@ -48,87 +46,92 @@ export async function apiJson<T>(
     })
     const body: unknown = await res.json().catch(() => null)
     if (!res.ok) {
-      return { ok: false, error: errorOf(body, res.status) }
+      return { ok: false, status: res.status, error: errorOf(body, res.status) }
     }
     return check(body)
       ? { ok: true, value: body }
-      : { ok: false, error: 'Something went wrong. Try again.' }
+      : { ok: false, status: 0, error: 'Something went wrong. Try again.' }
   } catch {
-    return { ok: false, error: 'Couldn’t connect. Check your connection and try again.' }
+    return { ok: false, status: 0, error: 'Couldn’t connect. Check your connection and try again.' }
   } finally {
     clearTimeout(timer)
   }
 }
-
-const isMe = (v: unknown): v is MeResponse =>
-  isRecord(v) &&
-  typeof v.name === 'string' &&
-  typeof v.purse === 'number' &&
-  typeof v.xp === 'number' &&
-  typeof v.level === 'number' &&
-  isRecord(v.loadout) &&
-  Array.isArray(v.owned)
-
-const isStore = (v: unknown): v is StoreResponse =>
-  isRecord(v) && Array.isArray(v.owned) && Array.isArray(v.items)
-
-export const fetchMe = (): Promise<Result<MeResponse>> => apiJson('/me', {}, isMe)
-
+/** JSON in, JSON out, with a timeout. `check` shapes the body; a failed check is an error. */
+export const apiJson = <T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+  check: (v: unknown) => v is T = (v): v is T => v !== undefined,
+): Promise<Result<T>> => apiReply(path, init, check)
+export function parseKnownJson<T>(raw: unknown, known: ReadonlySet<string>): T | null {
+  if (typeof raw !== 'string') {
+    return null
+  }
+  try {
+    const v: unknown = JSON.parse(raw)
+    return isRecord(v) && typeof v.type === 'string' && known.has(v.type) ? (v as T) : null
+  } catch {
+    return null
+  }
+}
+export const fetchMe = (): Promise<Result<MeResponse>> =>
+  apiJson(
+    '/me',
+    {},
+    (v): v is MeResponse =>
+      isRecord(v) &&
+      typeof v.name === 'string' &&
+      typeof v.purse === 'number' &&
+      typeof v.xp === 'number' &&
+      typeof v.level === 'number' &&
+      isRecord(v.loadout) &&
+      Array.isArray(v.owned),
+  )
 export async function fetchLedger(limit = 12): Promise<Result<LedgerRow[]>> {
   const r = await apiJson(`/me/ledger?limit=${limit}`, {}, isRecord)
   if (!r.ok) {
     return r
   }
-  const entries = r.value.entries
-  return Array.isArray(entries)
-    ? { ok: true, value: entries as LedgerRow[] }
+  return Array.isArray(r.value.entries)
+    ? { ok: true, value: r.value.entries as LedgerRow[] }
     : { ok: false, error: 'Couldn’t load your ledger. Try again.' }
 }
-
-export const fetchStore = (): Promise<Result<StoreResponse>> => apiJson('/store', {}, isStore)
-
+export const fetchStore = (): Promise<Result<StoreResponse>> =>
+  apiJson(
+    '/store',
+    {},
+    (v): v is StoreResponse => isRecord(v) && Array.isArray(v.owned) && Array.isArray(v.items),
+  )
 export const buyItem = (itemId: ItemId): Promise<Result<BuyResponse>> =>
   apiJson(
     '/store/buy',
     { body: { itemId } },
     (v): v is BuyResponse => isRecord(v) && v.ok === true && Array.isArray(v.owned),
   )
-
 export const saveLoadout = (loadout: Loadout): Promise<Result<LoadoutResponse>> =>
   apiJson(
     '/me/loadout',
     { method: 'PUT', body: { loadout } },
     (v): v is LoadoutResponse => isRecord(v) && isRecord(v.loadout),
   )
-
 export const queueTicket = (turnstileToken: string): Promise<Result<QueueTicketResponse>> =>
   apiJson(
     '/queue/ticket',
     { body: { turnstileToken } },
     (v): v is QueueTicketResponse => isRecord(v) && typeof v.wsUrl === 'string',
   )
-
+const isDuelSettings = (v: unknown): v is DuelSettings =>
+  isRecord(v) && typeof v.ghostOptOut === 'boolean'
 export const fetchDuelSettings = (): Promise<Result<DuelSettings>> =>
-  apiJson(
-    '/duel/settings',
-    {},
-    (v): v is DuelSettings => isRecord(v) && typeof v.ghostOptOut === 'boolean',
-  )
-
+  apiJson('/duel/settings', {}, isDuelSettings)
 export const saveDuelSettings = (s: DuelSettings): Promise<Result<DuelSettings>> =>
-  apiJson(
-    '/duel/settings',
-    { method: 'PUT', body: s },
-    (v): v is DuelSettings => isRecord(v) && typeof v.ghostOptOut === 'boolean',
-  )
-
+  apiJson('/duel/settings', { method: 'PUT', body: s }, isDuelSettings)
 export const fetchDuelStats = (): Promise<Result<DuelStatsResponse>> =>
   apiJson(
     '/duel/stats',
     {},
     (v): v is DuelStatsResponse => isRecord(v) && typeof v.wins === 'number',
   )
-
 /** Whether Frontier takes new riders this month (`GET /town/lobbies` → `{ open }`). */
 export async function fetchTownOpen(): Promise<Result<boolean>> {
   const r = await apiJson(

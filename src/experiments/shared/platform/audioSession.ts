@@ -3,15 +3,11 @@ import type { AudioSessionState } from '../host/protocol.ts'
 
 export type AudioSessionMode = 'ambient' | 'playback'
 
-interface AudioSessionLike {
-  type: string
-}
-
 let sessionMode: AudioSessionMode = 'playback'
 let appliedSessionMode: AudioSessionMode | null = null
 let lastReportedState: AudioSessionState | null = null
 
-/** Emits deduplicated `audio:state` updates so Expo hosts can coordinate native audio sessions. */
+/** Emits deduplicated `audio:state` updates for native Expo audio coordination. */
 export function reportAudioSessionState(partial: Partial<AudioSessionState>): void {
   const next: AudioSessionState = {
     active: partial.active ?? lastReportedState?.active ?? false,
@@ -19,8 +15,7 @@ export function reportAudioSessionState(partial: Partial<AudioSessionState>): vo
     mode: partial.mode ?? sessionMode,
   }
   if (
-    lastReportedState &&
-    lastReportedState.active === next.active &&
+    lastReportedState?.active === next.active &&
     lastReportedState.muted === next.muted &&
     lastReportedState.mode === next.mode
   ) {
@@ -30,10 +25,7 @@ export function reportAudioSessionState(partial: Partial<AudioSessionState>): vo
   getHostBridge().postEvent('audio:state', next)
 }
 
-/**
- * Sets the iOS 17.4+ audio session type (`playback` plays through the Ring/Silent switch).
- * Skips redundant writes because assigning the same mode can interrupt active iOS playback.
- */
+/** Sets the iOS 17.4+ audio session type without redundant interrupting writes. */
 export function setAudioSessionMode(mode: AudioSessionMode): void {
   sessionMode = mode
   reportAudioSessionState({ mode })
@@ -43,7 +35,7 @@ export function setAudioSessionMode(mode: AudioSessionMode): void {
   const session: unknown = Reflect.get(navigator, 'audioSession')
   if (typeof session === 'object' && session !== null && 'type' in session) {
     try {
-      ;(session as AudioSessionLike).type = mode
+      ;(session as { type: string }).type = mode
       appliedSessionMode = mode
     } catch {
       // Ignore read-only audioSession implementations.
@@ -51,7 +43,7 @@ export function setAudioSessionMode(mode: AudioSessionMode): void {
   }
 }
 
-/** Plays a 1-sample silent buffer to finish unlocking WebAudio on older WebKit builds. */
+/** Plays a 1-sample silent buffer to finish unlocking WebAudio on older WebKit. */
 export function playUnlockSilence(ctx: AudioContext): void {
   try {
     const src = ctx.createBufferSource()
@@ -59,6 +51,6 @@ export function playUnlockSilence(ctx: AudioContext): void {
     src.connect(ctx.destination)
     src.start(0)
   } catch {
-    // Ignore unlock silence errors before user activation.
+    // Ignore pre-activation unlock errors.
   }
 }

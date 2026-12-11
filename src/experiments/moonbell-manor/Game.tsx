@@ -15,37 +15,40 @@ import {
 import { getMapLayout } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { useInput } from './platform/input.ts'
-import { INITIAL_CAMERA } from './scene/cameraRig.ts'
 import { SunLight } from './scene/props/KeepsakeAndSun.tsx'
 import { SceneController } from './scene/SceneController.tsx'
-import type { GameProps } from './scene/sceneTypes.ts'
+import type { GameProps } from './scene/SceneWorld.tsx'
+import { INITIAL_CAMERA } from './scene/sceneEffects.ts'
 
-/** The function form of R3F's `gl` prop (excluding a pre-built renderer). */
-type FunctionMember<T> = T extends (...args: infer Args) => infer Result
-  ? (...args: Args) => Result
-  : never
-type CanvasGlFactory = FunctionMember<NonNullable<React.ComponentProps<typeof Canvas>['gl']>>
+type Lf = [
+  'circle' | 'rect' | 'ring',
+  number,
+  string,
+  number | [number, number, number],
+  [number, number, number],
+  [number, number, number]?,
+]
+const LIGHTFORMERS: Lf[] = [
+  ['circle', 1.25, '#f0c890', 7, [6, 10, 6]],
+  ['rect', 1.05, '#7ba4e8', [12, 6, 1], [-7, 7, -9]],
+  ['ring', 0.9, '#d97706', 6, [0, 4, -8]],
+  ['rect', 0.55, '#4e2a7a', [16, 16, 1], [0, -5, 0], [Math.PI / 2, 0, 0]],
+]
+
+type CanvasGlFactory = Extract<
+  NonNullable<React.ComponentProps<typeof Canvas>['gl']>,
+  (...a: never[]) => unknown
+>
+const GL_OPTS: WebGLContextAttributes = {
+  alpha: false,
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: false,
+}
 
 /** Thin Moonbell Manor 3D canvas wrapper with WebGL boundary, lighting, physics, and postprocessing. */
-export const Game = React.memo(function GameInner({
-  gameStatus,
-  shiftLevel,
-  setGameState,
-  gameStateRef,
-  externalInputRef,
-  touchRef,
-  isPaused,
-  onToggleMenu,
-  upgrades,
-  activeRelic,
-  moonCycle,
-  dailyProfile,
-  assistOnRef,
-  onHudUpdate,
-  onShiftComplete,
-  onContractEvent,
-  onLaunchCountdown,
-}: GameProps) {
+export const Game = React.memo(function GameInner({ externalInputRef, ...sceneProps }: GameProps) {
+  const { gameStatus, shiftLevel, isPaused, dailyProfile } = sceneProps
   const containerRef = useRef<HTMLDivElement>(null)
   const glCleanupRef = useRef<(() => void) | null>(null)
   const inputRef = useInput(containerRef, { enabled: true, externalInputRef })
@@ -70,26 +73,17 @@ export const Game = React.memo(function GameInner({
     () => new Color(activeLayout.skyTint || dailyProfile.skyTint || getConfig('backgroundColor')),
     [activeLayout.skyTint, dailyProfile.skyTint],
   )
-  const sceneProps = useMemo(() => ({ background: sceneBgColor }), [sceneBgColor])
 
   const createGlRenderer = useCallback<CanvasGlFactory>((defaultProps) => {
     try {
       const context =
         !defaultProps.context && defaultProps.canvas instanceof HTMLCanvasElement
-          ? (defaultProps.canvas.getContext('webgl2', {
-              alpha: false,
-              antialias: true,
-              powerPreference: 'high-performance',
-              preserveDrawingBuffer: false,
-            }) ?? undefined)
+          ? (defaultProps.canvas.getContext('webgl2', GL_OPTS) ?? undefined)
           : undefined
       const renderer = new WebGLRenderer({
         ...defaultProps,
         ...(context ? { context } : {}),
-        alpha: false,
-        antialias: true,
-        powerPreference: 'high-performance',
-        preserveDrawingBuffer: false,
+        ...GL_OPTS,
       })
       glCleanupRef.current?.()
       glCleanupRef.current = attachWebGlContextLossReporter(renderer.domElement, 'moonbell-manor')
@@ -131,47 +125,19 @@ export const Game = React.memo(function GameInner({
             dpr={dprRange}
             camera={INITIAL_CAMERA}
             gl={createGlRenderer}
-            scene={sceneProps}
+            scene={{ background: sceneBgColor }}
             style={{ width: '100%', height: '100%' }}
           >
             <fog attach="fog" args={[activeLayout.skyTint, 18, 46]} />
             <React.Suspense fallback={null}>
               <Environment resolution={128} frames={1}>
-                {/* Warm candlelight overhead dome so brass, copper & silver gleam cleanly */}
-                <Lightformer
-                  form="circle"
-                  intensity={1.25}
-                  color="#f0c890"
-                  scale={7}
-                  position={[6, 10, 6]}
-                />
-                {/* Cool silver-blue moonlit side fill for metallic rim definition */}
-                <Lightformer
-                  form="rect"
-                  intensity={1.05}
-                  color="#7ba4e8"
-                  scale={[12, 6, 1]}
-                  position={[-7, 7, -9]}
-                />
-                {/* Warm hearth bounce reflection ring */}
-                <Lightformer
-                  form="ring"
-                  intensity={0.9}
-                  color="#d97706"
-                  scale={6}
-                  position={[0, 4, -8]}
-                />
-                {/* Soft plum manor floor bounce */}
-                <Lightformer
-                  form="rect"
-                  intensity={0.55}
-                  color="#4e2a7a"
-                  scale={[16, 16, 1]}
-                  rotation={[Math.PI / 2, 0, 0]}
-                  position={[0, -5, 0]}
-                />
+                {LIGHTFORMERS.map(([form, intensity, color, scale, position, rotation]) => (
+                  <Lightformer
+                    key={color}
+                    {...{ form, intensity, color, scale, position, rotation }}
+                  />
+                ))}
               </Environment>
-
               <ambientLight
                 color={getConfig('ambientColor')}
                 intensity={getConfig('ambientIntensity')}
@@ -182,36 +148,15 @@ export const Game = React.memo(function GameInner({
                 groundColor={getConfig('hemiGroundColor')}
                 intensity={getConfig('hemiIntensity')}
               />
-
               <Physics
                 gravity={[0, getConfig('gravity'), 0]}
                 timeStep={1 / 60}
                 interpolate
                 paused={isPaused || gameStatus !== 'PLAYING'}
               >
-                <SceneController
-                  gameStatus={gameStatus}
-                  shiftLevel={shiftLevel}
-                  setGameState={setGameState}
-                  inputRef={inputRef}
-                  touchRef={touchRef}
-                  gameStateRef={gameStateRef}
-                  isPaused={isPaused}
-                  onToggleMenu={onToggleMenu}
-                  upgrades={upgrades}
-                  activeRelic={activeRelic}
-                  moonCycle={moonCycle}
-                  dailyProfile={dailyProfile}
-                  assistOnRef={assistOnRef}
-                  onHudUpdate={onHudUpdate}
-                  onShiftComplete={onShiftComplete}
-                  onContractEvent={onContractEvent}
-                  onLaunchCountdown={onLaunchCountdown}
-                />
+                <SceneController {...sceneProps} inputRef={inputRef} />
               </Physics>
-
-              {/* Hardware WebGL2 MSAA + Bloom + Vignette (deferred 1 frame so first paint never stalls) */}
-              {postEnabled ? (
+              {Boolean(postEnabled) && (
                 <EffectComposer multisampling={isMobileDevice ? 2 : 4} enableNormalPass={false}>
                   <Bloom
                     luminanceThreshold={1.45}
@@ -221,7 +166,7 @@ export const Game = React.memo(function GameInner({
                   />
                   <Vignette eskil={false} offset={0.18} darkness={0.48} />
                 </EffectComposer>
-              ) : null}
+              )}
             </React.Suspense>
           </Canvas>
         </CanvasErrorBoundary>

@@ -1,11 +1,11 @@
-import { AnimCurve, AnimEvents, AnimTrack, type ContainerResource } from 'playcanvas'
+import { AnimCurve, AnimTrack, type ContainerResource } from 'playcanvas'
 import { DYNAMIC_ASSETS } from '../content/manifest.ts'
+import { cloneAnimEvents, filterTrackCurves } from '../scene/pc-helpers.ts'
 import type { GameApplication } from './application.ts'
 
 const composed = new WeakMap<AnimTrack, { arms: AnimTrack; track: AnimTrack }>()
 const target = (path: AnimCurve['paths'][number]): string =>
   JSON.stringify([path.entityPath, path.component, path.propertyPath])
-
 /** Replace only the authored arm targets. The world actor keeps its original tracks. */
 function withArms(base: AnimTrack, arms: AnimTrack): AnimTrack {
   const cached = composed.get(base)
@@ -16,15 +16,7 @@ function withArms(base: AnimTrack, arms: AnimTrack): AnimTrack {
     throw new Error(`First-person arm curves do not match the duration of ${base.name}`)
   }
   const replaced = new Set(arms.curves.flatMap((curve) => curve.paths.map(target)))
-  const curves: AnimCurve[] = []
-  for (const curve of base.curves) {
-    const paths = curve.paths.filter((path) => !replaced.delete(target(path)))
-    if (paths.length === curve.paths.length) {
-      curves.push(curve)
-    } else if (paths.length > 0) {
-      curves.push(new AnimCurve(paths, curve.input, curve.output, curve.interpolation))
-    }
-  }
+  const curves = filterTrackCurves(base.curves, (path) => !replaced.delete(target(path)))
   if (replaced.size > 0) {
     throw new Error(`First-person arm curves do not match targets in ${base.name}`)
   }
@@ -44,12 +36,11 @@ function withArms(base: AnimTrack, arms: AnimTrack): AnimTrack {
     [...base.inputs, ...arms.inputs],
     [...base.outputs, ...arms.outputs],
     curves,
-    new AnimEvents(Array.isArray(base.events) ? base.events : base.events.events),
+    cloneAnimEvents(base),
   )
   composed.set(base, { arms, track })
   return track
 }
-
 export async function loadViewmodelTracks(
   game: GameApplication,
   world: readonly AnimTrack[],

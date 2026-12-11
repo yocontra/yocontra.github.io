@@ -1,11 +1,5 @@
-/**
- * The pause menu's settings: view (over the shoulder, first person, top-down), field of view for
- * the current view, look sensitivity (mouse on desktop, thumbs on touch), invert-Y, hold or toggle
- * aim, the shoulder, and on touch the CoD Mobile block: layout side, button and stick size, auto
- * sprint, auto fire, auto reload and the ADS look speed.
- * Every change applies at once and is saved per device.
- */
 import { getSettings, setSetting } from '../../settings.ts'
+import { btn, el, h, radioGroup } from '../../ui/sheet.ts'
 import { microphonePicker } from '../../voice/input-picker.ts'
 import {
   ADS_SENS_RANGE,
@@ -16,362 +10,226 @@ import {
   SENS_RANGE,
   type ViewMode,
 } from './settings.ts'
-
 export interface PanelHooks {
   settings: () => FrontierSettings
-  /** A setting changed (already written into the object): apply and save. */
   onChange: (s: FrontierSettings) => void
 }
-
-const VIEW_LABEL: Record<ViewMode, string> = {
-  third: 'Shoulder',
-  first: 'First person',
-  top: 'Top-down',
-}
-
+const VIEW_ITEMS: readonly { id: ViewMode; label: string; title: string }[] = [
+  { id: 'third', label: 'Shoulder', title: 'Switch camera view to Shoulder' },
+  { id: 'first', label: 'First person', title: 'Switch camera view to First person' },
+  { id: 'top', label: 'Top-down', title: 'Switch camera view to Top-down' },
+]
 let uid = 0
 
 export class SettingsPanel {
   readonly el: HTMLElement
   private readonly hooks: PanelHooks
-  private readonly touch: boolean
-  private readonly signal: AbortSignal
-  private readonly viewBtns = new Map<ViewMode, HTMLButtonElement>()
-  private readonly fov: HTMLInputElement
-  private readonly fovOut: HTMLOutputElement
-  private readonly fovRow: HTMLElement
-  private readonly sens: HTMLInputElement
-  private readonly sensOut: HTMLOutputElement
-  private readonly invert: HTMLInputElement
-  private readonly adsToggle: HTMLInputElement
-  private readonly shoulderRow: HTMLElement
-  private readonly shoulderBtn: HTMLButtonElement
+  private readonly syncViews: (v: ViewMode) => void
   private readonly lookRows: HTMLElement[] = []
-  private adsModeBtn: HTMLButtonElement | null = null
-  private autoSprint: HTMLInputElement | null = null
-  private autoFire: HTMLInputElement | null = null
-  private autoReload: HTMLInputElement | null = null
-  private leftHanded: HTMLInputElement | null = null
-  private ctl: HTMLInputElement | null = null
-  private ctlOut: HTMLOutputElement | null = null
-  private joy: HTMLInputElement | null = null
-  private joyOut: HTMLOutputElement | null = null
-  private adsSens: HTMLInputElement | null = null
-  private adsSensOut: HTMLOutputElement | null = null
-  private voiceChat: HTMLInputElement | null = null
-  private voicePtt: HTMLInputElement | null = null
-  private voiceVol: HTMLInputElement | null = null
-  private voiceVolOut: HTMLOutputElement | null = null
-
+  private readonly syncFns: ((s: FrontierSettings) => void)[] = []
   constructor(hooks: PanelHooks, touch: boolean, signal: AbortSignal) {
     this.hooks = hooks
-    this.touch = touch
-    this.signal = signal
-    this.el = document.createElement('div')
-    this.el.className = 'fr-settings'
-    const views = document.createElement('div')
-    views.className = 'fr-seg'
-    views.setAttribute('role', 'radiogroup')
-    views.setAttribute('aria-label', 'View')
-    for (const v of ['third', 'first', 'top'] as const) {
-      const b = document.createElement('button')
-      b.type = 'button'
-      b.className = 'fr-seg-btn fr-hit'
-      b.textContent = VIEW_LABEL[v]
-      b.setAttribute('role', 'radio')
-      b.title = `Switch camera view to ${VIEW_LABEL[v]}`
-      b.addEventListener('click', (e) => {
-        e.stopPropagation()
+    this.el = el('div', 'fr-settings')
+    this.syncViews = radioGroup<ViewMode>(this.el, {
+      cls: 'fr-seg',
+      itemCls: 'fr-seg-btn fr-hit',
+      ariaLabel: 'View',
+      current: hooks.settings().view,
+      items: VIEW_ITEMS,
+      onPick: (v) =>
         this.change((s) => {
           s.view = v
-        })
-      })
-      this.viewBtns.set(v, b)
-      views.append(b)
-    }
-    this.el.append(views)
-    ;[this.fovRow, this.fov, this.fovOut] = this.slider('Field of view', FOV_RANGE, 1, (n) => {
-      this.change((s) => {
+        }),
+    }).sync
+    const fovRow = this.slider(
+      'Field of view',
+      { range: FOV_RANGE, step: 1, fmt: (v) => `${Math.round(v)}°` },
+      (n, s) => {
         if (s.view === 'first') {
           s.fovFirst = n
         } else {
           s.fovThird = n
         }
-      })
-    })
-    const [sensRow, sens, sensOut] = this.slider(
-      touch ? 'Look speed' : 'Mouse speed',
-      SENS_RANGE,
-      0.05,
-      (n) => {
-        this.change((s) => {
+      },
+      (s) => (s.view === 'first' ? s.fovFirst : s.fovThird),
+    )
+    this.lookRows.push(
+      this.slider(
+        touch ? 'Look speed' : 'Mouse speed',
+        { range: SENS_RANGE, step: 0.05, fmt: (v) => `${v.toFixed(2)}×` },
+        (n, s) => {
           if (touch) {
             s.touchSens = n
           } else {
             s.mouseSens = n
           }
-        })
-      },
+        },
+        (s) => (touch ? s.touchSens : s.mouseSens),
+      ),
     )
-    this.sens = sens
-    this.sensOut = sensOut
-    this.lookRows.push(sensRow)
-    const inv = document.createElement('label')
-    inv.className = 'fr-set-row fr-set-check fr-hit'
-    this.invert = document.createElement('input')
-    this.invert.type = 'checkbox'
-    this.invert.addEventListener('change', () => {
-      this.change((s) => {
-        s.invertY = this.invert.checked
-      })
-    })
-    const invText = document.createElement('span')
-    invText.textContent = 'Invert look up / down'
-    inv.append(this.invert, invText)
-    this.el.append(inv)
-    this.lookRows.push(inv)
-    const ads = document.createElement('label')
-    ads.className = 'fr-set-row fr-set-check fr-hit'
-    this.adsToggle = document.createElement('input')
-    this.adsToggle.type = 'checkbox'
-    this.adsToggle.addEventListener('change', () => {
-      this.change((s) => {
-        s.adsToggle = this.adsToggle.checked
-      })
-    })
-    const adsText = document.createElement('span')
-    adsText.textContent = 'Right click toggles the sights'
-    ads.append(this.adsToggle, adsText)
+    this.check('Invert look up / down', 'invertY', true)
     if (!touch) {
-      // touch AIM is always a toggle
-      this.el.append(ads)
-      this.lookRows.push(ads)
+      this.check('Right click toggles the sights', 'adsToggle', true)
     }
-    this.shoulderRow = document.createElement('div')
-    this.shoulderRow.className = 'fr-set-row'
-    const sl = document.createElement('span')
-    sl.className = 'fr-set-label'
-    sl.textContent = 'Shoulder'
-    this.shoulderBtn = document.createElement('button')
-    this.shoulderBtn.type = 'button'
-    this.shoulderBtn.className = 'fr-seg-btn fr-hit fr-set-toggle'
-    this.shoulderBtn.addEventListener('click', (e) => {
-      e.stopPropagation()
+    const [shoulderRow, shoulderBtn] = this.toggleRow('Shoulder', () =>
       this.change((s) => {
         s.shoulder = s.shoulder === 1 ? -1 : 1
-      })
+      }),
+    )
+    this.syncFns.push((s) => {
+      fovRow.hidden = s.view === 'top'
+      for (const r of this.lookRows) {
+        r.hidden = s.view === 'top'
+      }
+      shoulderRow.hidden = s.view !== 'third'
+      shoulderBtn.textContent = s.shoulder === 1 ? 'Right' : 'Left'
+      shoulderBtn.title = `Switch camera to ${s.shoulder === 1 ? 'left' : 'right'} shoulder`
     })
-    this.shoulderRow.append(sl, this.shoulderBtn)
-    this.el.append(this.shoulderRow)
     if (touch) {
-      this.addTouchControls()
+      el('div', 'fr-set-head', this.el, 'Touch controls')
+      const [, adsModeBtn] = this.toggleRow('AIM button', () =>
+        this.change((s) => {
+          s.adsMode = s.adsMode === 'hold' ? 'toggle' : 'hold'
+        }),
+      )
+      this.syncFns.push((s) => {
+        adsModeBtn.textContent = s.adsMode === 'hold' ? 'Hold' : 'Toggle'
+        adsModeBtn.title = `Switch AIM button to ${s.adsMode === 'hold' ? 'toggle' : 'hold'} mode`
+      })
+      for (const [label, key] of [
+        ['Auto sprint (push the stick)', 'autoSprint'],
+        ['Auto fire (crosshair on a rider)', 'autoFire'],
+        ['Auto reload an empty gun', 'autoReload'],
+        ['Left-handed layout', 'leftHanded'],
+      ] as const) {
+        this.check(label, key)
+      }
+      const pct = (v: number) => `${Math.round(v * 100)}%`
+      for (const [label, range, key] of [
+        ['Button size', CONTROL_RANGE, 'controlScale'],
+        ['Stick size', JOY_RANGE, 'joyScale'],
+        ['Aim look speed', ADS_SENS_RANGE, 'touchAdsSens'],
+      ] as const) {
+        this.slider(
+          label,
+          { range, step: 0.05, fmt: pct },
+          (n, s) => {
+            s[key] = n
+          },
+          (s) => s[key],
+        )
+      }
     }
-    this.addVoiceControls()
+    el('div', 'fr-set-head', this.el, 'Voice chat')
+    const vc = this.rawCheck('Proximity voice (off by default)', (v) => setSetting('voiceChat', v))
+    const ptt = this.rawCheck(touch ? 'Hold TALK to speak' : 'Push to talk (hold T)', (v) =>
+      setSetting('voicePushToTalk', v),
+    )
+    const [volInp, volOut] = this.rawSlider('Voice chat volume', { min: 0, max: 1 }, 0.05, (n) =>
+      setSetting('voiceChatVolume', n),
+    )
+    this.syncFns.push(() => {
+      const voice = getSettings()
+      vc.checked = voice.voiceChat
+      ptt.checked = voice.voicePushToTalk
+      volInp.value = String(voice.voiceChatVolume)
+      volOut.textContent = `${Math.round(voice.voiceChatVolume * 100)}%`
+    })
+    microphonePicker(this.el, signal)
     this.sync()
   }
-
-  /** The touch-only block: layout, sizes and the CoD Mobile play aids. */
-  private addTouchControls(): void {
-    const head = document.createElement('div')
-    head.className = 'fr-set-head'
-    head.textContent = 'Touch controls'
-    this.el.append(head)
-
-    const adsRow = document.createElement('div')
-    adsRow.className = 'fr-set-row'
-    const adsLabel = document.createElement('span')
-    adsLabel.className = 'fr-set-label'
-    adsLabel.textContent = 'AIM button'
-    const adsBtn = document.createElement('button')
-    adsBtn.type = 'button'
-    adsBtn.className = 'fr-seg-btn fr-hit fr-set-toggle'
-    adsBtn.addEventListener('click', (e) => {
-      e.stopPropagation()
-      this.change((s) => {
-        s.adsMode = s.adsMode === 'hold' ? 'toggle' : 'hold'
-      })
-    })
-    adsRow.append(adsLabel, adsBtn)
-    this.el.append(adsRow)
-    this.adsModeBtn = adsBtn
-
-    this.autoSprint = this.check('Auto sprint (push the stick)', (v) => {
-      this.change((s) => {
-        s.autoSprint = v
-      })
-    })
-    this.autoFire = this.check('Auto fire (crosshair on a rider)', (v) => {
-      this.change((s) => {
-        s.autoFire = v
-      })
-    })
-    this.autoReload = this.check('Auto reload an empty gun', (v) => {
-      this.change((s) => {
-        s.autoReload = v
-      })
-    })
-    this.leftHanded = this.check('Left-handed layout', (v) => {
-      this.change((s) => {
-        s.leftHanded = v
-      })
-    })
-
-    const [, ctl, ctlOut] = this.slider('Button size', CONTROL_RANGE, 0.05, (n) => {
-      this.change((s) => {
-        s.controlScale = n
-      })
-    })
-    this.ctl = ctl
-    this.ctlOut = ctlOut
-    const [, joy, joyOut] = this.slider('Stick size', JOY_RANGE, 0.05, (n) => {
-      this.change((s) => {
-        s.joyScale = n
-      })
-    })
-    this.joy = joy
-    this.joyOut = joyOut
-    const [, adsSens, adsSensOut] = this.slider('Aim look speed', ADS_SENS_RANGE, 0.05, (n) => {
-      this.change((s) => {
-        s.touchAdsSens = n
-      })
-    })
-    this.adsSens = adsSens
-    this.adsSensOut = adsSensOut
+  private toggleRow(label: string, onClick: () => void): [HTMLElement, HTMLButtonElement] {
+    const row = el('div', 'fr-set-row', this.el)
+    el('span', 'fr-set-label', row, label)
+    const b = btn('', { className: 'fr-seg-btn fr-hit fr-set-toggle' }, onClick)
+    row.append(b)
+    return [row, b]
   }
-
-  /** The shared proximity-voice switches (the same values the hub's Settings sheet edits). */
-  private addVoiceControls(): void {
-    const head = document.createElement('div')
-    head.className = 'fr-set-head'
-    head.textContent = 'Voice chat'
-    this.el.append(head)
-    this.voiceChat = this.check('Proximity voice (off by default)', (v) => {
-      setSetting('voiceChat', v)
-    })
-    this.voicePtt = this.check(this.touch ? 'Hold TALK to speak' : 'Push to talk (hold T)', (v) => {
-      setSetting('voicePushToTalk', v)
-    })
-    const [, vol, out] = this.slider('Voice chat volume', { min: 0, max: 1 }, 0.05, (n) => {
-      setSetting('voiceChatVolume', n)
-    })
-    this.voiceVol = vol
-    this.voiceVolOut = out
-    microphonePicker(this.el, this.signal)
-  }
-
-  /** A labelled checkbox row. */
-  private check(labelText: string, set: (v: boolean) => void): HTMLInputElement {
-    const row = document.createElement('label')
-    row.className = 'fr-set-row fr-set-check fr-hit'
-    const input = document.createElement('input')
-    input.type = 'checkbox'
-    input.addEventListener('change', () => set(input.checked))
-    const text = document.createElement('span')
-    text.textContent = labelText
-    row.append(input, text)
+  private rawCheck(labelText: string, on: (v: boolean) => void, look = false): HTMLInputElement {
+    const input = h('input', { type: 'checkbox' })
+    input.addEventListener('change', () => on(input.checked))
+    const row = h(
+      'label',
+      { className: 'fr-set-row fr-set-check fr-hit' },
+      input,
+      h('span', { text: labelText }),
+    )
     this.el.append(row)
+    if (look) {
+      this.lookRows.push(row)
+    }
     return input
   }
-
-  private slider(
+  private check(
+    label: string,
+    key: 'invertY' | 'adsToggle' | 'autoSprint' | 'autoFire' | 'autoReload' | 'leftHanded',
+    look = false,
+  ): void {
+    const input = this.rawCheck(
+      label,
+      (v) =>
+        this.change((s) => {
+          s[key] = v
+        }),
+      look,
+    )
+    this.syncFns.push((s) => {
+      input.checked = s[key]
+    })
+  }
+  private rawSlider(
     label: string,
     range: { min: number; max: number },
     step: number,
     on: (n: number) => void,
-  ): [HTMLElement, HTMLInputElement, HTMLOutputElement] {
+  ): [HTMLInputElement, HTMLOutputElement, HTMLElement] {
     const id = `fr-set-${++uid}`
-    const row = document.createElement('div')
-    row.className = 'fr-set-row fr-set-slider'
-    const l = document.createElement('label')
-    l.className = 'fr-set-label'
-    l.htmlFor = id
-    l.textContent = label
-    const input = document.createElement('input')
-    input.type = 'range'
-    input.id = id
-    input.className = 'fr-hit'
-    input.min = String(range.min)
-    input.max = String(range.max)
-    input.step = String(step)
-    const out = document.createElement('output')
-    out.className = 'fr-set-value'
+    const input = h('input', {
+      type: 'range',
+      id,
+      className: 'fr-hit',
+      props: { min: String(range.min), max: String(range.max), step: String(step) },
+    })
+    const out = h('output', { className: 'fr-set-value' })
     out.htmlFor.add(id)
     input.addEventListener('input', () => on(Number(input.value)))
-    row.append(l, input, out)
+    const row = h(
+      'div',
+      { className: 'fr-set-row fr-set-slider' },
+      h('label', { className: 'fr-set-label', text: label, props: { htmlFor: id } }),
+      input,
+      out,
+    )
     this.el.append(row)
-    return [row, input, out]
+    return [input, out, row]
   }
-
+  private slider(
+    label: string,
+    opts: { range: { min: number; max: number }; step: number; fmt: (v: number) => string },
+    set: (n: number, s: FrontierSettings) => void,
+    get: (s: FrontierSettings) => number,
+  ): HTMLElement {
+    const [inp, out, row] = this.rawSlider(label, opts.range, opts.step, (n) =>
+      this.change((s) => set(n, s)),
+    )
+    this.syncFns.push((s) => {
+      const v = get(s)
+      inp.value = String(v)
+      out.textContent = opts.fmt(v)
+    })
+    return row
+  }
   private change(fn: (s: FrontierSettings) => void): void {
     const s = this.hooks.settings()
     fn(s)
     this.hooks.onChange(s)
     this.sync()
   }
-
-  /** Reflect the current settings (also after V or X changed them from the keyboard). */
   sync(): void {
     const s = this.hooks.settings()
-    for (const [v, b] of this.viewBtns) {
-      b.classList.toggle('on', v === s.view)
-      b.setAttribute('aria-checked', String(v === s.view))
-    }
-    const shooter = s.view !== 'top'
-    this.fovRow.hidden = !shooter
-    for (const r of this.lookRows) {
-      r.hidden = !shooter
-    }
-    this.shoulderRow.hidden = s.view !== 'third'
-    const fov = s.view === 'first' ? s.fovFirst : s.fovThird
-    this.fov.value = String(fov)
-    this.fovOut.textContent = `${Math.round(fov)}°`
-    const sens = this.touch ? s.touchSens : s.mouseSens
-    this.sens.value = String(sens)
-    this.sensOut.textContent = `${sens.toFixed(2)}×`
-    this.invert.checked = s.invertY
-    this.adsToggle.checked = s.adsToggle
-    this.shoulderBtn.textContent = s.shoulder === 1 ? 'Right' : 'Left'
-    this.shoulderBtn.title =
-      s.shoulder === 1 ? 'Switch camera to left shoulder' : 'Switch camera to right shoulder'
-    if (this.adsModeBtn) {
-      this.adsModeBtn.textContent = s.adsMode === 'hold' ? 'Hold' : 'Toggle'
-      this.adsModeBtn.title =
-        s.adsMode === 'hold' ? 'Switch AIM button to toggle mode' : 'Switch AIM button to hold mode'
-    }
-    if (this.autoSprint) {
-      this.autoSprint.checked = s.autoSprint
-    }
-    if (this.autoFire) {
-      this.autoFire.checked = s.autoFire
-    }
-    if (this.autoReload) {
-      this.autoReload.checked = s.autoReload
-    }
-    if (this.leftHanded) {
-      this.leftHanded.checked = s.leftHanded
-    }
-    if (this.ctl && this.ctlOut) {
-      this.ctl.value = String(s.controlScale)
-      this.ctlOut.textContent = `${Math.round(s.controlScale * 100)}%`
-    }
-    if (this.joy && this.joyOut) {
-      this.joy.value = String(s.joyScale)
-      this.joyOut.textContent = `${Math.round(s.joyScale * 100)}%`
-    }
-    if (this.adsSens && this.adsSensOut) {
-      this.adsSens.value = String(s.touchAdsSens)
-      this.adsSensOut.textContent = `${Math.round(s.touchAdsSens * 100)}%`
-    }
-    const voice = getSettings()
-    if (this.voiceChat) {
-      this.voiceChat.checked = voice.voiceChat
-    }
-    if (this.voicePtt) {
-      this.voicePtt.checked = voice.voicePushToTalk
-    }
-    if (this.voiceVol && this.voiceVolOut) {
-      this.voiceVol.value = String(voice.voiceChatVolume)
-      this.voiceVolOut.textContent = `${Math.round(voice.voiceChatVolume * 100)}%`
+    this.syncViews(s.view)
+    for (const fn of this.syncFns) {
+      fn(s)
     }
   }
 }

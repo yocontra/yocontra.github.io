@@ -9,6 +9,7 @@
 import {
   browserSupportsWebAuthn,
   browserSupportsWebAuthnAutofill,
+  sendSignal,
   startAuthentication,
   startRegistration,
   WebAuthnAbortService,
@@ -23,17 +24,12 @@ import type {
 import { isRecord } from '../contract/validate.ts'
 import { platform, provideWebTokens } from '../platform/bridge.ts'
 import {
-  addAccountPasskey,
-  authorizeAppHandoff,
-  deleteAccountWithProof,
-  fetchAccountInfo,
-} from './auth-account.ts'
-import {
   AUTH_API_URL,
   type AuthenticationOptions,
   type AuthResult,
   api,
   ceremonyError,
+  isAccountInfo,
   isOptions,
   isSession,
   politeError,
@@ -48,24 +44,20 @@ import { pageTurnstile } from './turnstile.ts'
 
 export type { Player } from '../contract/auth.ts'
 export type { AuthResult } from './auth-client.ts'
-
 /** The API origin (`PUBLIC_API_URL`, else localhost:8787 in dev, api.contra.io in prod). */
 export const API_URL = AUTH_API_URL
-
 /** Refresh this long before the access token expires. */
 const EARLY_REFRESH_MS = 60_000
 const RACE_RETRIES = 2
 const RACE_DELAY_MS = 250
 const CHANNEL = 'ow-auth'
 const LOCK = 'ow-auth-refresh'
-
 let session: Session | null = null
 let restored = false
 let refreshing: Promise<Session | null> | null = null
 let restoring: Promise<Player | null> | null = null
 const listeners = new Set<(p: Player | null) => void>()
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
-
 function setSession(next: Session | null, broadcast = true): void {
   const before = session?.player.accountId ?? null
   const beforeName = session?.player.name ?? null
@@ -86,7 +78,6 @@ function setSession(next: Session | null, broadcast = true): void {
     }
   }
 }
-
 // Another tab signed in or out: follow it. Its access token stays there; ours refreshes from the
 // shared cookie on demand.
 //
@@ -108,12 +99,11 @@ channel?.addEventListener('message', (e: MessageEvent<unknown>) => {
     void refresh(false)
   }
 })
-
 async function refreshWith(
   body: RefreshRequest,
   attempt = 0,
 ): Promise<Session | null | 'turnstile'> {
-  const r = await api('/auth/refresh', { body: JSON.stringify(body) })
+  const r = await api('/auth/refresh', { body })
   if (r.status === 200 && isSession(r.body)) {
     const { accessToken, expiresAt, player } = r.body
     return { accessToken, expiresAt, player }
@@ -128,12 +118,10 @@ async function refreshWith(
   }
   if (r.status === 401) {
     setSession(null)
-    return null
   }
   // offline or a 5xx: keep whoever we think is signed in, just no token right now
   return null
 }
-
 async function refreshOnce(): Promise<Session | null> {
   const first = await refreshWith({})
   if (first !== 'turnstile') {
@@ -148,7 +136,6 @@ async function refreshOnce(): Promise<Session | null> {
   const second = await refreshWith({ turnstileToken: token })
   return second === 'turnstile' ? null : second
 }
-
 /**
  * Silent refresh, single-flight within the tab and serialised across tabs with a Web Lock.
  * `announce` is false when following another tab, which has already told everyone.
@@ -157,9 +144,7 @@ function refresh(announce = true): Promise<Session | null> {
   refreshing ??= (async () => {
     try {
       const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
-      const fresh = locks
-        ? await locks.request(LOCK, async () => await refreshOnce())
-        : await refreshOnce()
+      const fresh = locks ? await locks.request(LOCK, refreshOnce) : await refreshOnce()
       if (fresh) {
         setSession(fresh, announce)
       }
@@ -170,7 +155,6 @@ function refresh(announce = true): Promise<Session | null> {
   })()
   return refreshing
 }
-
 /** A valid access token, refreshed silently when needed; null when signed out or offline. */
 export async function getAccessToken(): Promise<string | null> {
   if (platform.kind !== 'web') {
@@ -179,25 +163,18 @@ export async function getAccessToken(): Promise<string | null> {
   if (session && session.expiresAt - Date.now() > EARLY_REFRESH_MS) {
     return session.accessToken
   }
-  if (!(session || readHint())) {
-    return null
-  }
-  return (await refresh())?.accessToken ?? null
+  return session || readHint() ? ((await refresh())?.accessToken ?? null) : null
 }
-
 provideWebTokens({ getAccessToken })
-
 /** The signed-in player, or null. Before `restoreSession` resolves, this is the cached hint. */
 export function currentPlayer(): Player | null {
   return session?.player ?? (restored ? null : readHint())
 }
-
 /** Subscribes to sign-in, sign-out and name changes. Returns an unsubscribe. Not called immediately. */
 export function onAuthChange(cb: (p: Player | null) => void): () => void {
   listeners.add(cb)
   return () => listeners.delete(cb)
 }
-
 /** Call once at boot: restores the session from the refresh cookie, if there is one. */
 export function restoreSession(): Promise<Player | null> {
   restoring ??= (async () => {
@@ -209,49 +186,54 @@ export function restoreSession(): Promise<Player | null> {
   })()
   return restoring.then(() => session?.player ?? null)
 }
-
 /** True when this browser can do passkeys at all. */
 export const passkeysSupported = (): boolean => browserSupportsWebAuthn()
-
-async function finish(path: string, challengeId: string, response: unknown): Promise<AuthResult> {
-  const r = await api(path, { body: JSON.stringify({ challengeId, response }) })
-  if (!(r.status >= 200 && r.status < 300 && isSession(r.body))) {
-    return { ok: false, error: politeError(r, 'That didn’t work. Try again.') }
+async function ceremony(
+  kind: 'register' | 'login',
+  body: unknown,
+  startErr: string,
+  run: (opts: unknown) => Promise<unknown>,
+): Promise<AuthResult> {
+  const r = await api(`/auth/${kind}/options`, { body })
+  if (!isOptions(r.body)) {
+    return { ok: false, error: politeError(r, startErr) }
   }
-  const { accessToken, expiresAt, player } = r.body
-  setSession({ accessToken, expiresAt, player })
+  let response: unknown
+  try {
+    response = await run(r.body.options)
+  } catch (err) {
+    return ceremonyError(err)
+  }
+  const v = await api(`/auth/${kind}/verify`, {
+    body: { challengeId: r.body.challengeId, response },
+  })
+  if (!(v.status >= 200 && v.status < 300 && isSession(v.body))) {
+    return { ok: false, error: politeError(v, 'That didn’t work. Try again.') }
+  }
+  setSession({
+    accessToken: v.body.accessToken,
+    expiresAt: v.body.expiresAt,
+    player: v.body.player,
+  })
   restored = true
-  return { ok: true, value: player }
+  return { ok: true, value: v.body.player }
 }
-
-const turnstileToken = (): Promise<string | null> => pageTurnstile().take()
-
 /** Creates an account named `name` with a new passkey. */
 export async function signUp(name: string): Promise<AuthResult> {
   if (!passkeysSupported()) {
     return { ok: false, error: 'This browser can’t make passkeys.' }
   }
-  const token = await turnstileToken()
-  if (!token) {
+  const turnstileToken = await pageTurnstile().take()
+  if (!turnstileToken) {
     return { ok: false, error: 'Couldn’t check you’re human. Reload and try again.' }
   }
-  const r = await api('/auth/register/options', {
-    body: JSON.stringify({ name, turnstileToken: token }),
-  })
-  if (!isOptions(r.body)) {
-    return { ok: false, error: politeError(r, 'Couldn’t start sign-up.') }
-  }
-  let response: unknown
-  try {
-    response = await startRegistration({
-      optionsJSON: r.body.options as RegistrationOptions,
-    })
-  } catch (err) {
-    return ceremonyError(err)
-  }
-  return await finish('/auth/register/verify', r.body.challengeId, response)
+  return await ceremony(
+    'register',
+    { name, turnstileToken },
+    'Couldn’t start sign-up.',
+    (options) => startRegistration({ optionsJSON: options as RegistrationOptions }),
+  )
 }
-
 /**
  * Signs in with a saved passkey. With `conditional`, waits quietly for the user to pick a passkey
  * from autofill on an `<input autocomplete="username webauthn">` (resolves cancelled if aborted).
@@ -263,34 +245,23 @@ export async function signIn(opts: { conditional?: boolean } = {}): Promise<Auth
   if (opts.conditional && !(await browserSupportsWebAuthnAutofill())) {
     return { ok: false, error: 'Autofill isn’t available here.', cancelled: true }
   }
-  const r = await api('/auth/login/options', { body: '{}' })
-  if (!isOptions(r.body)) {
-    return { ok: false, error: politeError(r, 'Couldn’t start sign-in.') }
-  }
-  let response: unknown
-  try {
-    response = await startAuthentication({
-      optionsJSON: r.body.options as AuthenticationOptions,
+  return await ceremony('login', {}, 'Couldn’t start sign-in.', (options) =>
+    startAuthentication({
+      optionsJSON: options as AuthenticationOptions,
       useBrowserAutofill: opts.conditional === true,
-    })
-  } catch (err) {
-    return ceremonyError(err)
-  }
-  return await finish('/auth/login/verify', r.body.challengeId, response)
+    }),
+  )
 }
-
 /** Stops a pending conditional sign-in (e.g. when the panel closes). */
 export function cancelPendingSignIn(): void {
   WebAuthnAbortService.cancelCeremony()
 }
-
 /** Signs out here and revokes this session on the server. */
 export async function signOut(): Promise<void> {
   const bearer = session?.accessToken
-  await api('/auth/logout', { body: '{}', ...(bearer ? { bearer } : {}) })
+  await api('/auth/logout', { body: {}, ...(bearer ? { bearer } : {}) })
   setSession(null)
 }
-
 /** Fetches the API with the bearer token, refreshing once on a 401. */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const send = async (token: string | null): Promise<Response> => {
@@ -310,34 +281,100 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   session = { ...session, expiresAt: 0 }
   return await send(await getAccessToken())
 }
-
-const sessionAccess = {
-  getAccessToken,
-  clearSession: () => setSession(null),
+async function withBearer<T>(
+  run: (bearer: string) => Promise<AuthResult<T>>,
+): Promise<AuthResult<T>> {
+  const bearer = await getAccessToken()
+  return bearer ? run(bearer) : { ok: false, error: 'Sign in first.' }
 }
-
 /** The account's details and passkeys. */
-export function accountInfo(): Promise<AuthResult<AccountInfo>> {
-  return fetchAccountInfo(sessionAccess)
+export const accountInfo = (): Promise<AuthResult<AccountInfo>> =>
+  withBearer(async (bearer) => {
+    const r = await api('/account', { method: 'GET', bearer })
+    return r.status === 200 && isAccountInfo(r.body)
+      ? { ok: true, value: r.body }
+      : { ok: false, error: politeError(r, 'Couldn’t load your account.') }
+  })
+/** Asks the passkey to confirm it's really you (account deletion, removing a passkey). */
+async function reauthProof(
+  bearer: string,
+): Promise<AuthResult<{ challengeId: string; response: unknown }>> {
+  const r = await api('/auth/reauth/options', { bearer, body: {} })
+  if (!isOptions(r.body)) {
+    return { ok: false, error: politeError(r, 'Couldn’t start the check.') }
+  }
+  try {
+    const response = await startAuthentication({
+      optionsJSON: r.body.options as AuthenticationOptions,
+    })
+    return { ok: true, value: { challengeId: r.body.challengeId, response } }
+  } catch (err) {
+    return ceremonyError(err)
+  }
 }
-
 /** Adds another passkey (e.g. a second device). Confirms with an existing one if the session is old. */
-export function addPasskey(): Promise<AuthResult<PasskeyInfo[]>> {
-  return addAccountPasskey(sessionAccess)
-}
-
+export const addPasskey = (): Promise<AuthResult<PasskeyInfo[]>> =>
+  withBearer(async (bearer) => {
+    let r = await api('/auth/passkeys/options', { bearer, body: {} })
+    if (r.status === 403) {
+      const proof = await reauthProof(bearer)
+      if (!proof.ok) {
+        return proof
+      }
+      r = await api('/auth/passkeys/options', { bearer, body: { proof: proof.value } })
+    }
+    if (!isOptions(r.body)) {
+      return { ok: false, error: politeError(r, 'Couldn’t start adding a passkey.') }
+    }
+    let response: unknown
+    try {
+      response = await startRegistration({ optionsJSON: r.body.options as RegistrationOptions })
+    } catch (err) {
+      return ceremonyError(err)
+    }
+    const done = await api('/auth/passkeys', {
+      bearer,
+      body: { challengeId: r.body.challengeId, response },
+    })
+    return done.status === 201 && isRecord(done.body) && Array.isArray(done.body.passkeys)
+      ? { ok: true, value: done.body.passkeys as PasskeyInfo[] }
+      : { ok: false, error: politeError(done, 'Couldn’t add that passkey.') }
+  })
 /**
  * Hard-deletes the account after a passkey confirmation: passkeys, sessions, wallet, inventory and
  * ghost. The name stays reserved for 30 days.
  */
-export function deleteAccount(): Promise<AuthResult<null>> {
-  return deleteAccountWithProof(sessionAccess)
-}
-
+export const deleteAccount = (): Promise<AuthResult<null>> =>
+  withBearer(async (bearer) => {
+    const info = await accountInfo()
+    const proof = await reauthProof(bearer)
+    if (!proof.ok) {
+      return proof
+    }
+    const r = await api('/account', { method: 'DELETE', bearer, body: { proof: proof.value } })
+    if (r.status !== 200) {
+      return { ok: false, error: politeError(r, 'Couldn’t delete the account.') }
+    }
+    if (info.ok) {
+      for (const p of info.value.passkeys) {
+        void sendSignal({
+          signalName: 'unknownCredential',
+          rpID: location.hostname,
+          credentialID: p.id,
+        }).catch(() => undefined)
+      }
+    }
+    setSession(null)
+    return { ok: true, value: null }
+  })
 /**
  * The app handoff page (`/out-west/auth/app?challenge&state&redirect_uri`): after the player
  * signs in here, mint a one-time code for the app and return to it.
  */
-export function handoffToApp(req: AppAuthorizeRequest): Promise<AuthResult<string>> {
-  return authorizeAppHandoff(sessionAccess, req)
-}
+export const handoffToApp = (req: AppAuthorizeRequest): Promise<AuthResult<string>> =>
+  withBearer(async (bearer) => {
+    const r = await api('/auth/app/authorize', { bearer, body: req })
+    return r.status === 201 && isRecord(r.body) && typeof r.body.redirect === 'string'
+      ? { ok: true, value: r.body.redirect }
+      : { ok: false, error: politeError(r, 'Couldn’t hand off to the app.') }
+  })

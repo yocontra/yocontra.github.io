@@ -1,4 +1,4 @@
-import { Vec3 } from 'playcanvas'
+import type { Vec3 } from 'playcanvas'
 import type { DuelOutcome } from '../data/economy.ts'
 import { FEEL } from '../data/feel.ts'
 import {
@@ -13,29 +13,35 @@ import type { Press } from '../engine/input.ts'
 import { save } from '../save.ts'
 import type { Verdict } from './clock.ts'
 import { type EnemyShot, planShots, shotsBefore } from './judge.ts'
-import { fakeOut } from './native-cues.ts'
+import { fakeOut } from './native-arenas.ts'
+import { V } from './native-camera.ts'
 import type { NativeDirector } from './native-director.ts'
-import type { PendingCard } from './native-moments.ts'
+import { headOf } from './native-framing.ts'
+import {
+  dropEnemyProps,
+  duelShot,
+  enemyShot,
+  type PendingCard,
+  plannedShot,
+  screenPos,
+} from './native-moments.ts'
 import {
   beginBossWound,
   beginCoward,
   beginLose,
   beginWin,
+  bookResult,
   focusRemaining,
   killEnemyAnim,
   killRifleman,
   lateDraw,
   missFx,
   playerFireFx,
+  recordBest,
+  showResult,
 } from './native-outcome.ts'
-import { bookResult, recordBest, showResult } from './native-result.ts'
-import { dropEnemyProps, duelShot, plannedShot } from './native-shot.ts'
 import { callMoment, enterWait, strike } from './native-standoff.ts'
-
-/** As the wait opens (and after a retry), presses are held this long ("steady…"), never fined. */
 export const STEADY_MS = 800
-
-/** Clear what one attempt at this outlaw earns: a fresh walk, the boss's next phase or its retry. */
 export function resetAttempt(d: NativeDirector): void {
   d.stalled = 0
   d.stallHeckled = false
@@ -44,7 +50,6 @@ export function resetAttempt(d: NativeDirector): void {
   d.handShot = false
   d.secondChance = false
 }
-
 export function wait(d: NativeDirector): void {
   const outlaw = d.outlaw
   if (!outlaw) {
@@ -83,29 +88,50 @@ export function wait(d: NativeDirector): void {
       : null,
     touch: d.c.input.touch,
   })
-  const identity = new Map([
-    ['drunk', 'Idle_Drunk'],
-    ['shaky', 'Idle_Shaky'],
-  ])
-  d.enemy?.idle(identity.get(outlaw.gimmick) ?? 'Idle_Character')
+  const idle = ({ drunk: 'Idle_Drunk', shaky: 'Idle_Shaky' } as Record<string, string>)[
+    outlaw.gimmick
+  ]
+  d.enemy?.idle(idle ?? 'Idle_Character')
   d.player?.play('Idle_Gun')
   d.enemy?.play('Idle_Gun')
-  if (outlaw.gimmick === 'cards') {
-    d.atmosphere.cue('cards', d.enemy)
-  }
-  if (outlaw.gimmick === 'windy') {
-    d.atmosphere.cue('gust', d.enemy)
+  if (outlaw.gimmick === 'cards' || outlaw.gimmick === 'windy') {
+    d.atmosphere.cue(outlaw.gimmick === 'cards' ? 'cards' : 'gust', d.enemy)
   }
   enterWait(d)
 }
-
+function planLocal(d: NativeDirector, now: number): void {
+  const outlaw = d.outlaw
+  const bossP2 = d.bossPhase === 2
+  if (d.c.save.settings.assist) {
+    d.c.save.assistUsed = true
+  }
+  let draw = bossP2 ? BOSS_PHASE2.draw : outlaw.draw
+  let jitter = bossP2 ? BOSS_PHASE2.jitter : outlaw.jitter
+  if (d.c.save.legend) {
+    draw = legendDraw(d.level)
+    jitter = 0
+  }
+  d.plan = planShots(
+    now,
+    {
+      draw,
+      jitter,
+      accuracy: outlaw.accuracy,
+      assist:
+        (d.c.save.settings.assist ? ASSIST_MS : 0) + (d.c.input.touch ? TOUCH_ALLOWANCE_MS : 0),
+      twoGuns: outlaw.gimmick === 'two-guns',
+      rifleman: d.riflemanAlive ? RIFLEMAN : null,
+      secondShotMs: FEEL.secondShotMs,
+      delmerGapMs: FEEL.delmerGapMs,
+    },
+    Math.random,
+  )
+}
 export function call(d: NativeDirector): void {
   if (d.phase !== 'wait' && !d.remote) {
     return
   }
-  // his draw starts as the call frame begins, before the engine's own systems spend any of it
   const now = d.frameStart ?? performance.now()
-  // reactions count from the instant the bell is heard
   d.callTime = d.bellScheduled ? d.bellAt : now
   d.enter('call')
   d.player?.play('Draw', 0.03)
@@ -123,32 +149,6 @@ export function call(d: NativeDirector): void {
   }
   callMoment(d)
 }
-
-function planLocal(d: NativeDirector, now: number): void {
-  const outlaw = d.outlaw
-  const baseDraw = d.bossPhase === 2 ? BOSS_PHASE2.draw : outlaw.draw
-  const draw = d.c.save.legend ? legendDraw(d.level) : baseDraw
-  const baseJitter = d.bossPhase === 2 ? BOSS_PHASE2.jitter : outlaw.jitter
-  if (d.c.save.settings.assist) {
-    d.c.save.assistUsed = true
-  }
-  d.plan = planShots(
-    now,
-    {
-      draw,
-      jitter: d.c.save.legend ? 0 : baseJitter,
-      accuracy: outlaw.accuracy,
-      assist:
-        (d.c.save.settings.assist ? ASSIST_MS : 0) + (d.c.input.touch ? TOUCH_ALLOWANCE_MS : 0),
-      twoGuns: outlaw.gimmick === 'two-guns',
-      rifleman: d.riflemanAlive ? RIFLEMAN : null,
-      secondShotMs: FEEL.secondShotMs,
-      delmerGapMs: FEEL.delmerGapMs,
-    },
-    Math.random,
-  )
-}
-
 export function playCue(d: NativeDirector, cue: string): void {
   if (d.phase !== 'wait' && !d.remote) {
     return
@@ -160,13 +160,11 @@ export function playCue(d: NativeDirector, cue: string): void {
   d.fakes++
   fakeOut(d, cue)
 }
-
 function earlyShot(d: NativeDirector, input: Press): void {
   if (input.t < d.steadyUntil) {
     d.c.hud.fake('steady…', Math.max(300, d.steadyUntil - input.t))
     return
   }
-  // how early, as negative ms before the call (-1 when no call was set yet)
   const bell = d.bellScheduled ? d.bellAt : d.clock.callAt()
   const callAt = d.phase === 'wait' ? bell : null
   const early = callAt === null ? -1 : Math.min(-1, performance.now() - callAt)
@@ -191,95 +189,63 @@ export function handlePress(d: NativeDirector, input: Press): void {
     d.remote.press(input)
     return
   }
+  const fire = input.action === 'fire'
   switch (d.phase) {
     case 'intro':
       void d.startLevel(d.level)
-      return
+      break
     case 'poster':
-      if (d.phaseT > 0.25 && (input.action === 'skip' || input.action === 'fire')) {
+      if (d.phaseT > 0.25 && (input.action === 'skip' || fire)) {
         d.phaseT = FEEL.posterDuration
       }
-      return
+      break
     case 'win':
       if (d.phaseT > 0.9) {
         d.advance()
       }
-      return
+      break
     case 'lose':
     case 'coward':
       if (d.phaseT > FEEL.loseRetryPress) {
         d.retry()
-      } else if (d.phase === 'lose' && input.action === 'fire') {
-        // the press that came just too late goes on the lose card
+      } else if (d.phase === 'lose' && fire) {
         lateDraw(d, input.t)
       }
-      return
+      break
     case 'wait':
-      if (input.action === 'fire') {
-        earlyShot(d, input)
-      }
-      return
-    case 'walk':
-      // pointer presses during the walk are walking; a fire key is a back-shot
-      if (input.action === 'fire' && input.source === 'key' && d.m.backShotAt === 0) {
-        earlyShot(d, input)
-      }
-      return
     case 'turn':
-      if (input.action === 'fire') {
+    case 'walk':
+      if (fire && (d.phase !== 'walk' || (input.source === 'key' && d.m.backShotAt === 0))) {
         earlyShot(d, input)
       }
-      return
+      break
     case 'call':
-      if (input.action === 'fire') {
+      if (fire) {
         d.shoot(input)
       }
-      return
+      break
     default:
-      return
+      break
   }
-}
-
-function screen(d: NativeDirector, point: Vec3): Vec3 | null {
-  const projected = d.game.camera.camera?.worldToScreen(point)
-  if (!projected) {
-    return null
-  }
-  const canvas = d.game.app.graphicsDevice.canvas
-  const rect = canvas.getBoundingClientRect()
-  projected.x = rect.left + (projected.x * rect.width) / canvas.width
-  projected.y = rect.top + (projected.y * rect.height) / canvas.height
-  return projected
-}
-function shotTarget(d: NativeDirector): number {
-  // Wire target 0 is the rifleman, then 1 is Curly, on every input modality.
-  return d.outlaw.gimmick === 'underboss' ? Math.min(d.shots, 1) : 0
 }
 function trickShot(d: NativeDirector, press: Press, target: number): void {
   if (press.source !== 'pointer' || !d.enemy || (d.riflemanAlive && target === 0)) {
     return
   }
-  const head = d.enemy.model.findByName('Head')
-  const hat = head
-    ? screen(
-        d,
-        head
-          .getPosition()
-          .clone()
-          .add(new Vec3(0, 0.12, 0)),
-      )
-    : null
-  if (hat && Math.hypot(hat.x - press.x, hat.y - press.y) < Math.max(40, innerHeight * 0.06)) {
+  const near = (point: Vec3 | null, minPx: number, frac: number): boolean => {
+    const s = point ? screenPos(d, point) : null
+    return Boolean(
+      s &&
+      Math.hypot(s.x - press.x, s.y - press.y) <
+        Math.max(minPx, (globalThis.innerHeight ?? 0) * frac),
+    )
+  }
+  if (near(headOf(d.enemy).add(V(0, 0.12, 0)), 40, 0.06)) {
     d.hatShot = true
     return
   }
-  const wrist = d.enemy.model.findByName('WristR')
-  const hand = wrist ? screen(d, wrist.getPosition()) : null
-  d.handShot ||= Boolean(
-    hand && Math.hypot(hand.x - press.x, hand.y - press.y) < Math.max(28, innerHeight * 0.04),
-  )
+  d.handShot ||= near(d.enemy.model.findByName('WristR')?.getPosition() ?? null, 28, 0.04)
 }
-
 function acceptLocalShot(d: NativeDirector, press: Press): boolean {
   if (!d.plan) {
     return false
@@ -289,7 +255,6 @@ function acceptLocalShot(d: NativeDirector, press: Press): boolean {
   )) {
     enemyFires(d, shot)
     if (shot.hit) {
-      // he got there first in this same frame: the press only goes on the lose card
       d.lateMs ??= press.t - d.callTime
       return false
     }
@@ -300,28 +265,27 @@ function acceptLocalShot(d: NativeDirector, press: Press): boolean {
     press.t - d.callTime - (d.reactionMs ?? 0) < FEEL.twoTargetGapMs
   )
 }
-
 export function shoot(d: NativeDirector, press: Press): void {
   const ms = press.t - d.callTime
   const underboss = d.outlaw.gimmick === 'underboss'
-  if (d.ranked && d.shots >= (underboss ? 2 : 1)) {
+  if (
+    (d.ranked && d.shots >= (underboss ? 2 : 1)) ||
+    !(d.ranked || d.remote || acceptLocalShot(d, press))
+  ) {
     return
   }
-  if (!(d.ranked || d.remote || acceptLocalShot(d, press))) {
-    return
-  }
-  const target = shotTarget(d)
+  const target = underboss ? Math.min(d.shots, 1) : 0
   d.shots++
   d.reactionMs ??= ms
   playerFireFx(d)
-  const victim = d.riflemanAlive && (target === 0 || !d.enemyAlive) ? d.rifleman : d.enemy
-  duelShot(d, d.player, victim)
+  const hitRifleman = d.riflemanAlive && (target === 0 || !d.enemyAlive)
+  duelShot(d, d.player, hitRifleman ? d.rifleman : d.enemy)
   trickShot(d, press, target)
   d.clock.shot(target, ms)
   if (d.ranked || d.remote) {
     return
   }
-  if (d.riflemanAlive && (target === 0 || !d.enemyAlive)) {
+  if (hitRifleman) {
     d.riflemanAlive = false
     dropEnemyProps(d, d.rifleman)
     d.rifleman?.play('Death', 0)
@@ -331,8 +295,7 @@ export function shoot(d: NativeDirector, press: Press): void {
     }
   } else {
     d.enemyAlive = false
-    const wound = d.outlaw.gimmick === 'boss' && d.bossPhase === 1
-    if (!wound) {
+    if (!(d.outlaw.gimmick === 'boss' && d.bossPhase === 1)) {
       dropEnemyProps(d, d.enemy)
       killEnemyAnim(d, d.enemy)
     }
@@ -341,12 +304,9 @@ export function shoot(d: NativeDirector, press: Press): void {
     }
   }
   if (!(d.enemyAlive || d.riflemanAlive)) {
-    // the ledger's number is the first press, also when two targets fall
     d.resolve('win', d.reactionMs)
   }
 }
-
-/** Practice: a planned enemy shot goes off; a miss leaves you a second chance. */
 export function enemyFires(d: NativeDirector, shot: EnemyShot): void {
   shot.done = true
   plannedShot(d, shot)
@@ -359,23 +319,17 @@ export function enemyFires(d: NativeDirector, shot: EnemyShot): void {
     missFx(d)
   }
 }
-
 export function applyVerdict(d: NativeDirector, verdict: Verdict): void {
   if (verdict.duel !== d.duel) {
     return
   }
   if (verdict.outcome === 'loss' && verdict.enemyMs !== null && d.phase !== 'lose') {
     d.m.hisMs = verdict.enemyMs
-    duelShot(d, d.enemy, d.player)
-    d.c.audio.play('fireBig', {
-      gain: 1.1,
-      ...(d.enemy ? { pos: d.enemy.root.getPosition() } : {}),
-    })
+    enemyShot(d, d.enemy, true, true)
   }
   d.dailyVerdict = verdict
   d.resolve(verdict.outcome, verdict.reactionMs, verdict)
 }
-
 export function resolve(
   d: NativeDirector,
   outcome: DuelOutcome,
@@ -400,12 +354,12 @@ export function resolve(
     return
   }
   d.enter(outcome === 'loss' ? 'lose' : outcome)
-  if (outcome === 'win') {
+  if (outcome === 'win' || outcome === 'coward') {
     dropEnemyProps(d, d.enemy)
-    dropEnemyProps(d, d.rifleman)
-    d.rifleman?.play('Death', 0)
-  } else if (outcome === 'coward') {
-    dropEnemyProps(d, d.enemy)
+    if (outcome === 'win') {
+      dropEnemyProps(d, d.rifleman)
+      d.rifleman?.play('Death', 0)
+    }
   }
   const before = bookResult(d, outcome, ms, verdict)
   const card: PendingCard = {
@@ -413,11 +367,5 @@ export function resolve(
     ms,
     show: () => showResult(d, { outcome, ms, verdict, before }),
   }
-  if (outcome === 'win') {
-    beginWin(d, card)
-  } else if (outcome === 'loss') {
-    beginLose(d, card)
-  } else {
-    beginCoward(d, card)
-  }
+  ;({ win: beginWin, loss: beginLose, coward: beginCoward })[outcome](d, card)
 }

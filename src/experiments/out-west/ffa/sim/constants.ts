@@ -14,11 +14,8 @@ export const MAX_PLAYERS = 32
 export const MAX_FRONTIER_BOTS = 4
 /** The directory fills a lobby to this many; slots above are for rejoins and late fills. */
 export const SOFT_CAP = 28
-
 const s = (seconds: number): number => Math.round(seconds * TICK_HZ)
-
 // --- Movement -----------------------------------------------------------------------------------
-
 export const RUN_SPEED = 5.5
 export const PLAYER_RADIUS = 0.4
 /** Standing and crouched capsule heights, metres. */
@@ -52,35 +49,20 @@ export const ROLL_IFRAME_TICKS = s(0.25)
  * i-frames (the roll is the dodge). Either one starts `JUMP_COOLDOWN_TICKS`.
  */
 export const VAULT_TICKS = s(0.5)
-export const VAULT_REACH = 1
-export const VAULT_MAX_M = 4
-export const JUMP_COOLDOWN_TICKS = s(0.7)
 /** In the air you keep your take-off velocity, steering this fraction toward the stick a tick. */
 export const AIR_CONTROL = 0.12
-
 // --- CoD movement (wire v5) -----------------------------------------------------------------------
-
-/** Sprint (`BTN_SPRINT` held, the stick within `SPRINT_CONE_DEG` of your aim, half a stick or more). */
 export const SPRINT_SPEED = 7.6
-export const SPRINT_CONE_DEG = 50
 /** A trigger pull ends the sprint; the gun is up (and the shot goes) this many ticks later. */
 export const SPRINT_OUT_TICKS = s(0.15)
 /** Crouched (`BTN_CROUCH` held). */
 export const CROUCH_SPEED = 2.9
 /** On the sights (`BTN_AIM` held) your feet slow to this fraction. */
 export const ADS_SPEED_FACTOR = 0.55
-/**
- * Slide: crouch pressed mid-sprint. `SLIDE_TICKS` along the sprint's heading, easing from
- * `SLIDE_SPEED` to `SLIDE_END_SPEED` (about 4.4 m). The first `SLIDE_IFRAME_TICKS` dodge bullets
- * like the roll did. You can shoot from a slide (at a wider spread).
- */
 export const SLIDE_TICKS = s(0.65)
 export const SLIDE_SPEED = 9.5
-export const SLIDE_END_SPEED = 4
 export const SLIDE_IFRAME_TICKS = s(0.25)
-
 // --- Health -------------------------------------------------------------------------------------
-
 export const MAX_HP = 100
 export const REGEN_DELAY_TICKS = s(5)
 export const REGEN_PER_TICK = 12 / TICK_HZ
@@ -90,9 +72,7 @@ export const SPAWN_PROTECT_TICKS = s(3)
 export const PARDON_TICKS = s(8)
 export const SPAWN_MIN_ENEMY_DIST = 25
 export const SPAWN_LOS_DIST = 35
-
 // --- Revolver -----------------------------------------------------------------------------------
-
 export const REVOLVER_ROUNDS = 6
 export const REVOLVER_DAMAGE = 34
 export const REVOLVER_FIRE_MS = 320
@@ -121,9 +101,7 @@ export const SPREAD_SLIDE_K = 1.8
 export const SPREAD_AIR_K = 2.5
 /** Extra degrees in the air (a jump shot is a gamble). */
 export const SPREAD_AIR_DEG = 3
-
 // --- Map pickups (§3.2: equal-access, fixed spots, 45 s respawn) ------------------------------------
-
 export const PICKUP_RESPAWN_TICKS = s(45)
 export const PICKUP_RADIUS = 1.2
 export const SHOTGUN_SHELLS = 2
@@ -141,16 +119,12 @@ export const DYNAMITE_FUSE_TICKS = s(2)
 export const DYNAMITE_RADIUS = 4
 export const DYNAMITE_DAMAGE = 80
 export const DYNAMITE_THROW_RANGE = 10
-
 // --- Dead-Eye -----------------------------------------------------------------------------------
-
 export const HOLSTER_TICKS = s(1.5)
 export const DEAD_EYE_CLOSE_TICKS = s(0.4)
 export const DEAD_EYE_WINDOW_TICKS = s(0.15)
 export const DEAD_EYE_MULTIPLIER = 2
-
 // --- Money --------------------------------------------------------------------------------------
-
 export const BAG_PICKUP_RADIUS = 1.2
 /**
  * The practice town only (see `World.practice`): a bag magnet, so a new player who runs past a bag
@@ -181,9 +155,7 @@ export const ASSIST_DAMAGE = 30
 export const ASSIST_WINDOW_TICKS = s(5)
 /** A disconnected avatar stands still and vulnerable this long before its carry drops. */
 export const LINGER_TICKS = s(10)
-
 // --- Call Out -----------------------------------------------------------------------------------
-
 export const CALLOUT_RANGE = 12
 export const CALLOUT_CONE_DEG = 35
 export const CALLOUT_CALM_TICKS = s(3)
@@ -195,9 +167,7 @@ export const SHOWDOWN_WAIT_MIN_TICKS = s(1.5)
 export const SHOWDOWN_WAIT_MAX_TICKS = s(3.5)
 export const SHOWDOWN_JUDGE_TICKS = s(1.5)
 export const SHOWDOWN_FAKE_CUES = 9
-
 // --- Network ------------------------------------------------------------------------------------
-
 /** Ticks of position history kept for lag compensation (800 ms). */
 export const HISTORY_TICKS = 16
 export const MAX_INPUT_MSGS_PER_SEC = 40

@@ -6,51 +6,22 @@ import { gameId, safeTrack } from './meeting.ts'
 import type { VoiceAudio } from './native-audio.ts'
 import { rankVoicePeers, type VoicePeer } from './rank.ts'
 import { RemotePlayout } from './remote-playout.ts'
-
 export interface ReceiveOptions {
   audio: VoiceAudio | null
   muted: (id: number) => boolean
   onState: (state: 'live' | 'error', message?: string) => void
   hasMeeting: () => Client | null
 }
-
 const RECONCILE_MS = 500
 const DEFAULT_KEEP_MS = 2000
 
-async function unsubscribePeers(
-  meeting: Client,
-  peerIds: readonly string[],
-  current: () => boolean,
-  index = 0,
-): Promise<boolean> {
-  const peerId = peerIds[index]
-  if (peerId === undefined) {
-    return true
-  }
-  await meeting.participants.unsubscribe([peerId], ['audio']).catch(() => undefined)
-  if (!current()) {
-    return false
-  }
-  return await unsubscribePeers(meeting, peerIds, current, index + 1)
-}
-
-interface ReceiveState {
-  generation: number
-  silenced: boolean
-  lastReconcile: number
-  reconciling: boolean
-  reconcileAgain: boolean
-}
-
 export class VoiceReceiveController {
   private readonly o: ReceiveOptions
-  private readonly state: ReceiveState = {
-    generation: 0,
-    silenced: false,
-    lastReconcile: 0,
-    reconciling: false,
-    reconcileAgain: false,
-  }
+  private generation = 0
+  private silenced = false as boolean
+  private lastReconcile = 0
+  private reconciling = false as boolean
+  private reconcileAgain = false as boolean
   private readonly peers = new Map<number, VoicePeer>()
   private own = { x: 0, z: 0 }
   private readonly participants = new Map<number, RTKParticipant>()
@@ -61,29 +32,25 @@ export class VoiceReceiveController {
   private readonly playouts = new Map<number, RemotePlayout>()
   private readonly wanted = new Set<number>()
   private readonly keepUntil = new Map<number, number>()
-
   constructor(options: ReceiveOptions) {
     this.o = options
   }
-
   resume(): void {
     for (const playout of this.playouts.values()) {
       playout.resume()
     }
   }
-
   setSpeakers(ids: readonly number[]): void {
     this.speakers = new Set(ids)
     this.applyGains()
     this.reconcile(true)
   }
-
   update(
     peers: readonly VoicePeer[],
     own: { x: number; z: number } | undefined,
     silenced: boolean,
   ): void {
-    this.state.silenced = silenced
+    this.silenced = silenced
     if (own) {
       this.own = own
     }
@@ -95,29 +62,17 @@ export class VoiceReceiveController {
     this.applyGains()
     this.reconcile(false)
   }
-
   bindJoined(
     meeting: Client,
-    hooks?: {
-      add: (p: RTKParticipant) => void
-      drop: (p: RTKParticipant) => void
-    },
+    hooks: { add?: (p: RTKParticipant) => void; drop?: (p: RTKParticipant) => void } = {},
   ): () => void {
     const joined = meeting.participants.joined
     const add = (p: RTKParticipant) => {
-      if (hooks) {
-        hooks.add(p)
-      } else {
-        this.addParticipant(p)
-      }
+      ;(hooks.add ?? ((x) => this.addParticipant(x)))(p)
       this.reconcile(true)
     }
     const drop = (p: RTKParticipant) => {
-      if (hooks) {
-        hooks.drop(p)
-      } else {
-        this.dropParticipant(p)
-      }
+      ;(hooks.drop ?? ((x) => this.dropParticipant(x)))(p)
       this.reconcile(true)
     }
     const reconcile = () => this.reconcile(true)
@@ -125,11 +80,7 @@ export class VoiceReceiveController {
     joined.on('participantLeft', drop)
     joined.on('participantsUpdate', reconcile)
     for (const p of joined.values()) {
-      if (hooks) {
-        hooks.add(p)
-      } else {
-        this.addParticipant(p)
-      }
+      this.addParticipant(p)
     }
     return () => {
       joined.off('participantJoined', add)
@@ -137,28 +88,26 @@ export class VoiceReceiveController {
       joined.off('participantsUpdate', reconcile)
     }
   }
-
   reset(): void {
-    this.state.generation++
+    this.generation++
     for (const [id, participant] of this.participants) {
       this.removeParticipant(id, participant)
     }
-    this.state.reconciling = false
-    this.state.reconcileAgain = false
-    this.state.lastReconcile = 0
+    this.reconciling = false
+    this.reconcileAgain = false
+    this.lastReconcile = 0
   }
-
   addParticipant(p: RTKParticipant): void {
     const id = gameId(p.customParticipantId)
     if (id === null) {
       return
     }
-    const previous = this.participants.get(id)
-    if (previous === p) {
+    const prev = this.participants.get(id)
+    if (prev === p) {
       return
     }
-    if (previous) {
-      this.removeParticipant(id, previous)
+    if (prev) {
+      this.removeParticipant(id, prev)
     }
     this.participants.set(id, p)
     const onAudio = ({ audioTrack }: { audioTrack: MediaStreamTrack }) => {
@@ -170,15 +119,12 @@ export class VoiceReceiveController {
     p.on('audioUpdate', onAudio)
     this.attach(id, safeTrack(p))
   }
-
   dropParticipant(p: RTKParticipant): void {
     const id = gameId(p.customParticipantId)
-    if (id === null || this.participants.get(id) !== p) {
-      return
+    if (id !== null && this.participants.get(id) === p) {
+      this.removeParticipant(id, p)
     }
-    this.removeParticipant(id, p)
   }
-
   private removeParticipant(id: number, p: RTKParticipant): void {
     const listener = this.audioListeners.get(id)
     if (listener) {
@@ -190,14 +136,12 @@ export class VoiceReceiveController {
     this.wanted.delete(id)
     this.keepUntil.delete(id)
   }
-
   private attach(id: number, track: MediaStreamTrack | null): void {
     if (!(this.wanted.has(id) && track) || track.readyState === 'ended' || this.o.muted(id)) {
       this.detach(id)
       return
     }
-    const existing = this.nodes.get(id)
-    if (existing && this.tracks.get(id) === track) {
+    if (this.nodes.has(id) && this.tracks.get(id) === track) {
       return
     }
     this.detach(id)
@@ -230,46 +174,35 @@ export class VoiceReceiveController {
     this.applyGains()
     playout.resume()
   }
-
   private detach(id: number): void {
     this.playouts.get(id)?.dispose()
     this.playouts.delete(id)
-    const node = this.nodes.get(id)
-    if (node) {
-      node.dispose()
-      this.nodes.delete(id)
-      this.tracks.delete(id)
-    }
+    this.nodes.get(id)?.dispose()
+    this.nodes.delete(id)
+    this.tracks.delete(id)
     this.receiveState()
   }
-
   private receiveState(): void {
     if (this.o.hasMeeting()) {
-      this.o.onState(
-        'live',
-        [...this.playouts.values()].some((playout) => playout.state === 'blocked')
-          ? 'Tap the voice button to hear nearby players.'
-          : undefined,
-      )
+      const blocked = [...this.playouts.values()].some((p) => p.state === 'blocked')
+      this.o.onState('live', blocked ? 'Tap the voice button to hear nearby players.' : undefined)
     }
   }
-
   reconcile(force: boolean): void {
     const meeting = this.o.hasMeeting()
     if (!meeting) {
       return
     }
     const now = performance.now()
-    if (this.state.reconciling) {
-      this.state.reconcileAgain ||= force
+    if (this.reconciling) {
+      this.reconcileAgain ||= force
       return
     }
-    if (!force && now - this.state.lastReconcile < RECONCILE_MS) {
+    if (!force && now - this.lastReconcile < RECONCILE_MS) {
       return
     }
-    this.state.lastReconcile = now
+    this.lastReconcile = now
     this.selectWantedPeers(now)
-
     // Free local receive slots before asynchronous SDK unsubscribe work. Late audio events for
     // newly wanted peers must never overlap the previous four decoding elements/nodes.
     for (const id of [...this.nodes.keys()]) {
@@ -287,41 +220,33 @@ export class VoiceReceiveController {
         wanted.set(participant.id, { id, participant })
       }
     }
-    this.state.reconciling = true
-    const generation = this.state.generation
-    const current = () => this.o.hasMeeting() === meeting && generation === this.state.generation
-    void this.syncSubscriptions(meeting, subscribed, wanted, current)
+    this.reconciling = true
+    const gen = this.generation
+    void this.syncSubscriptions(
+      meeting,
+      subscribed,
+      wanted,
+      () => this.o.hasMeeting() === meeting && gen === this.generation,
+    )
   }
-
   private selectWantedPeers(now: number): void {
-    const muted = new Set<number>()
-    for (const id of this.participants.keys()) {
-      if (this.o.muted(id)) {
-        muted.add(id)
-      }
-    }
+    const muted = new Set([...this.participants.keys()].filter((id) => this.o.muted(id)))
+    const eligible = new Map(
+      [...this.peers].filter(([id]) => this.participants.has(id) && this.speakers.has(id)),
+    )
     this.wanted.clear()
-    for (const id of rankVoicePeers(
-      new Map(
-        [...this.peers].filter(
-          ([peerId]) => this.participants.has(peerId) && this.speakers.has(peerId),
-        ),
-      ),
-      this.own,
-      {
-        max: 4,
-        inRange: 24,
-        outRange: 28,
-        keepMs: DEFAULT_KEEP_MS,
-        now,
-        muted,
-        keepUntil: this.keepUntil,
-      },
-    )) {
+    for (const id of rankVoicePeers(eligible, this.own, {
+      max: 4,
+      inRange: 24,
+      outRange: 28,
+      keepMs: DEFAULT_KEEP_MS,
+      now,
+      muted,
+      keepUntil: this.keepUntil,
+    })) {
       this.wanted.add(id)
     }
   }
-
   private async syncSubscriptions(
     meeting: Client,
     subscribed: Set<string>,
@@ -330,79 +255,44 @@ export class VoiceReceiveController {
   ): Promise<void> {
     try {
       // RealtimeKit serializes subscription changes.
-      const toUnsubscribe = [...subscribed].filter((id) => !wanted.has(id))
-      if (toUnsubscribe.length > 0 && !(await unsubscribePeers(meeting, toUnsubscribe, current))) {
-        return
+      for (const peerId of subscribed) {
+        if (!wanted.has(peerId)) {
+          await meeting.participants.unsubscribe([peerId], ['audio']).catch(() => undefined)
+          if (!current()) {
+            return
+          }
+        }
       }
-      const pending = this.subscribePeers({
-        meeting,
-        entries: [...wanted.entries()],
-        subscribed,
-        current,
-      })
-      if (pending) {
-        await pending
+      for (const [peerId, { id, participant }] of wanted) {
+        const stillWanted = () => this.participants.get(id) === participant && this.wanted.has(id)
+        if (!stillWanted()) {
+          continue
+        }
+        if (!subscribed.has(peerId)) {
+          await meeting.participants.subscribe([peerId], ['audio']).catch(() => undefined)
+          if (!current()) {
+            return
+          }
+        }
+        if (stillWanted()) {
+          this.attach(id, safeTrack(participant))
+        }
       }
     } finally {
       if (current()) {
-        this.finishReconcile()
+        this.reconciling = false
+        if (this.reconcileAgain) {
+          this.reconcileAgain = false
+          this.reconcile(true)
+        }
       }
     }
   }
-
-  private subscribePeers(
-    ctx: {
-      meeting: Client
-      entries: readonly [string, { id: number; participant: RTKParticipant }][]
-      subscribed: Set<string>
-      current: () => boolean
-    },
-    startIndex = 0,
-  ): Promise<void> | undefined {
-    for (let i = startIndex; i < ctx.entries.length; i++) {
-      const entry = ctx.entries[i]
-      if (!entry) {
-        continue
-      }
-      const [peerId, { id, participant }] = entry
-      const stillWanted = () => this.participants.get(id) === participant && this.wanted.has(id)
-      if (!stillWanted()) {
-        continue
-      }
-      if (!ctx.subscribed.has(peerId)) {
-        return ctx.meeting.participants
-          .subscribe([peerId], ['audio'])
-          .catch(() => undefined)
-          .then(() => {
-            if (!ctx.current()) {
-              return
-            }
-            if (stillWanted()) {
-              this.attach(id, safeTrack(participant))
-            }
-            return this.subscribePeers(ctx, i + 1)
-          })
-      }
-      this.attach(id, safeTrack(participant))
-    }
-    return undefined
-  }
-
-  private finishReconcile(): void {
-    this.state.reconciling = false
-    if (this.state.reconcileAgain) {
-      this.state.reconcileAgain = false
-      this.reconcile(true)
-    }
-  }
-
   applyGains(): void {
     for (const [id, node] of this.nodes) {
-      node.setGain(
-        !(this.wanted.has(id) && this.speakers.has(id)) || this.state.silenced || this.o.muted(id)
-          ? 0
-          : 1,
-      )
+      const hear =
+        this.wanted.has(id) && this.speakers.has(id) && !this.silenced && !this.o.muted(id)
+      node.setGain(hear ? 1 : 0)
     }
   }
 }

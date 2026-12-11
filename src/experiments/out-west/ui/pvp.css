@@ -1,61 +1,43 @@
 /* out west: Bounty Hunt match intro (two wanted posters) and the results receipt. Tokens: tokens.css. */
 /* ---------------------------------------------------------- match intro */
-.ow-match {
-  position: absolute;
-  inset: 0;
+:is(.ow-match, .ow-results) {
   z-index: 35;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  /* safe: when the posters and buttons outgrow a short screen, it scrolls from the top */
   justify-content: safe center;
-  gap: var(--ow-s3);
-  overflow-y: auto;
-  padding: max(var(--ow-s3), var(--ow-sai-t)) max(var(--ow-s3), var(--ow-sai-r))
-    max(var(--ow-s3), var(--ow-sai-b)) max(var(--ow-s3), var(--ow-sai-l));
-  background: radial-gradient(circle at 50% 45%, rgb(10 6 4 / 0.78), rgb(10 6 4 / 0.95));
+  padding: var(--ow-pad-safe);
   opacity: 0;
   transition: opacity var(--ow-t-mid);
 }
-.ow-match.on {
-  opacity: 1;
+.ow-match {
+  background: radial-gradient(circle at 50% 45%, rgb(10 6 4 / 0.78), rgb(10 6 4 / 0.95));
+  & .ow-hub-row {
+    width: min(26rem, 100%);
+  }
 }
 /* above the posters: the "them" poster's stamp slam scales over it otherwise (its animation makes
    a stacking context later in the DOM) */
 .ow-match-mode {
-  position: relative;
   z-index: 3;
   margin-bottom: var(--ow-s2);
   padding: 4px var(--ow-s3) calc(4px + var(--ow-lift-sc));
-  font-weight: 700;
-  font-size: var(--ow-fs-lead);
-  font-variant-caps: all-small-caps;
+  font: 700 var(--ow-fs-lead) var(--ow-font-text);
   letter-spacing: 0.1em;
-  color: var(--ow-brass-hi);
-  border-top: 1px solid var(--ow-brass);
-  border-bottom: 1px solid var(--ow-brass);
+  border-block: 1px solid var(--ow-brass);
   text-shadow: var(--ow-text-shadow);
-}
-.ow-match-mode.ghost {
-  color: var(--ow-bone-2);
-  border-style: dashed;
-  border-color: var(--ow-bone-3);
+  &.ghost {
+    color: var(--ow-bone-2);
+    border-style: dashed;
+    border-color: var(--ow-bone-3);
+  }
 }
 .ow-match-posters {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: clamp(var(--ow-s2), 3vw, var(--ow-s5));
-  width: 100%;
 }
 .ow-match-vs {
-  position: relative;
   z-index: 2;
   margin-inline: calc(-1 * var(--ow-s4));
-  font-family: var(--ow-font-ornate);
-  font-size: clamp(1.75rem, 6vw, 3rem);
+  font: clamp(1.75rem, 6vw, 3rem) var(--ow-font-ornate);
   color: var(--ow-red-hi);
-  text-transform: uppercase;
   text-shadow:
     0 3px 0 #000,
     0 0 24px rgb(0 0 0 / 0.8);
@@ -63,16 +45,9 @@
   --ow-stamp-rot: 0deg;
 }
 .ow-match-status {
-  min-height: 1.45em;
-  font-size: var(--ow-fs-lead);
-  font-style: italic;
-  font-variant-numeric: lining-nums tabular-nums;
-  text-align: center;
-  color: var(--ow-bone);
+  font: italic var(--ow-fs-lead) var(--ow-font-text);
+  font-variant-numeric: var(--ow-figs-hud);
   text-shadow: var(--ow-text-shadow);
-}
-.ow-match .ow-hub-row {
-  width: min(26rem, 100%);
 }
 
 /* ---------------------------------------------- a wanted poster in the DOM */
@@ -88,183 +63,105 @@
     0 16px 32px rgb(0 0 0 / 0.65);
   animation: ow-stamp 0.5s var(--ow-ease-slam) both;
 }
-.ow-wanted-them {
-  --ow-stamp-rot: 2deg;
-  animation-delay: 0.22s;
-}
 .ow-wanted-sheet {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
   padding: var(--ow-s3) var(--ow-s2) 14px;
-  color: var(--ow-ink);
-  text-align: center;
-  background:
-    var(--ow-tex-poster) center / cover,
-    var(--ow-paper);
+  background: var(--ow-poster-bg);
   -webkit-mask: var(--ow-mask-torn) center / 100% 100% no-repeat;
   mask: var(--ow-mask-torn) center / 100% 100% no-repeat;
 }
-.ow-wanted[data-kind="ghost"] .ow-wanted-sheet,
-.ow-wanted[data-kind="outlaw"] .ow-wanted-sheet {
+.ow-wanted:is([data-kind="ghost"], [data-kind="outlaw"]) .ow-wanted-sheet {
   filter: sepia(0.5) saturate(0.7) brightness(0.9);
 }
-.ow-wanted-head {
+:is(.ow-wanted-head, .ow-wanted-name, .ow-wanted-amount, .ow-wanted-reward) {
   font-family: var(--ow-font-display);
+  text-transform: uppercase;
+}
+.ow-wanted-head {
   font-size: clamp(1.5rem, 4.4vw, 2.25rem);
   line-height: 0.95;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .ow-wanted-sub {
-  font-family: var(--ow-font-ornate);
-  font-size: var(--ow-fs-small);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ow-ink-2);
+  font: var(--ow-fs-small) var(--ow-font-ornate);
 }
 .ow-wanted-name {
-  margin-top: var(--ow-s2);
-  padding: 4px 0;
-  width: 100%;
-  font-family: var(--ow-font-display);
+  padding-block: 4px;
   font-size: clamp(1rem, 3vw, 1.375rem);
   line-height: 1.05;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-  border-top: 2px solid var(--ow-ink);
   border-bottom: 1px solid var(--ow-ink);
 }
-.ow-wanted-meta,
-.ow-wanted-notes {
-  font-size: var(--ow-fs-small);
+:is(.ow-wanted-meta, .ow-wanted-notes) {
   font-variant-numeric: lining-nums;
   line-height: 1.3;
   color: var(--ow-ink-2);
 }
 .ow-wanted-meta {
-  font-weight: 600;
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.08em;
   font-size: var(--ow-fs-body);
 }
 .ow-wanted-notes {
+  font-size: var(--ow-fs-small);
   font-style: italic;
 }
 .ow-wanted-bounty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: var(--ow-s1) 0;
+  margin-block: var(--ow-s1);
 }
 .ow-wanted-amount {
-  font-family: var(--ow-font-display);
   font-size: clamp(1.5rem, 5vw, 2.25rem);
   line-height: 1;
-  color: var(--ow-red);
 }
 .ow-wanted-reward {
-  font-family: var(--ow-font-display);
   font-size: var(--ow-fs-micro);
   letter-spacing: 0.3em;
-  text-transform: uppercase;
 }
 .ow-wanted-kit {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  list-style: none;
   margin: var(--ow-s1) 0 0;
   padding: 6px 0 0;
   border-top: 1px solid var(--ow-rule-ink);
-  font-size: var(--ow-fs-small);
-  font-weight: 600;
-  line-height: 1.25;
-}
-.ow-wanted-kit li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.ow-wanted-kit .ow-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--ow-ink-2);
+  font: 600 var(--ow-fs-small) / 1.25 var(--ow-font-text);
+  & li {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  & .ow-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--ow-ink-2);
+  }
 }
 
 /* ---------------------------------------------------------- results receipt */
 .ow-results {
-  position: absolute;
-  inset: 0;
-  z-index: 35;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: max(var(--ow-s3), var(--ow-sai-t)) max(var(--ow-s3), var(--ow-sai-r))
-    max(var(--ow-s3), var(--ow-sai-b)) max(var(--ow-s3), var(--ow-sai-l));
   background: linear-gradient(180deg, transparent 25%, rgb(10 6 4 / 0.78));
-  opacity: 0;
-  transition: opacity var(--ow-t-mid);
-}
-.ow-results.on {
-  opacity: 1;
 }
 .ow-results-panel {
-  container-type: inline-size;
-  position: relative;
   width: min(34rem, 100%);
-  max-height: 100%;
   gap: 12px;
   padding: var(--ow-s4) var(--ow-s4) var(--ow-s3);
-  animation: ow-paper-in var(--ow-t-slow) var(--ow-ease-out) both;
-  touch-action: pan-y;
 }
-.ow-results-details,
-.ow-results-actions {
-  display: flex;
-  flex-direction: column;
+:is(.ow-results-details, .ow-results-actions) {
   gap: inherit;
 }
 .ow-results-details {
   min-height: 0;
-  overflow-y: auto;
   padding: 3px;
   scrollbar-width: thin;
-}
-.ow-results-details > * {
-  flex: none;
-}
-.ow-results-actions {
-  flex: none;
+  & > * {
+    flex: none;
+  }
 }
 .ow-results-kicker {
-  font-weight: 700;
-  font-size: var(--ow-fs-small);
-  font-variant-caps: all-small-caps;
+  font: 700 var(--ow-fs-small) var(--ow-font-text);
   letter-spacing: 0.12em;
-  color: var(--ow-ink-3);
-  text-align: center;
 }
 .ow-results-title {
   --ow-stamp-rot: -2deg;
   align-self: center;
-  margin: 0;
   padding: 6px var(--ow-s3) 2px;
   max-width: 100%;
-  font-family: var(--ow-font-display);
-  font-weight: 400;
-  /* "<a 16-letter name> is dead": shrinks with the receipt, then wraps (anywhere, as a last resort) */
-  font-size: clamp(1.25rem, 7cqi, 2.25rem);
-  line-height: 1;
+  font: 400 clamp(1.25rem, 7cqi, 2.25rem) / 1 var(--ow-font-display);
   letter-spacing: 0.02em;
-  text-align: center;
-  text-transform: uppercase;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  color: var(--ow-ink);
   border: 3px solid currentColor;
   animation: ow-stamp 0.45s 0.25s var(--ow-ease-slam) both;
 }
@@ -279,62 +176,35 @@
   border-style: dashed;
 }
 .ow-results-sub {
-  text-align: center;
-  font-style: italic;
-  font-size: var(--ow-fs-lead);
-}
-.ow-results-sub:empty {
-  display: none;
+  font: italic var(--ow-fs-lead) var(--ow-font-text);
 }
 .ow-results-draws {
-  display: grid;
   grid-template-columns: 1fr 1fr;
-  border-top: 2px solid var(--ow-ink);
   border-bottom: 1px solid var(--ow-ink);
 }
 .ow-results-draw {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--ow-s2) 0;
-}
-.ow-results-draw + .ow-results-draw {
-  border-left: 1px solid var(--ow-rule-ink);
-}
-.ow-results-draw b {
-  font-family: var(--ow-font-num);
-  font-weight: 600;
-  font-size: var(--ow-fs-h2);
-  line-height: 1;
-  font-variant-numeric: lining-nums tabular-nums;
+  padding-block: var(--ow-s2);
+  & + .ow-results-draw {
+    border-left: 1px solid var(--ow-rule-ink);
+  }
+  & b {
+    font: 600 var(--ow-fs-h2) / 1 var(--ow-font-num);
+    font-variant-numeric: var(--ow-figs-hud);
+  }
 }
 .ow-results-who {
-  font-weight: 700;
-  font-size: var(--ow-fs-body);
-  font-variant-caps: all-small-caps;
+  font: 700 var(--ow-fs-body) var(--ow-font-text);
   letter-spacing: 0.09em;
-  color: var(--ow-ink-3);
 }
 /* level-up: a wax seal and a slammed stamp */
 .ow-results-level {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ow-s3);
-  padding: var(--ow-s2) 0;
-}
-.ow-results-level.on {
-  display: flex;
+  padding-block: var(--ow-s2);
 }
 .ow-results-seal {
-  display: grid;
-  place-items: center;
   width: 64px;
   height: 64px;
-  flex: none;
   padding-bottom: 2px;
-  font-family: var(--ow-font-display);
-  font-size: var(--ow-fs-h4);
+  font: var(--ow-fs-h4) var(--ow-font-display);
   color: #ffe6d6;
   text-shadow: 0 1px 0 rgb(80 0 0 / 0.8);
   background: var(--ow-img-seal) center / contain no-repeat;
@@ -343,46 +213,40 @@
 }
 .ow-results-stamp {
   --ow-stamp-rot: -4deg;
-  display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  color: var(--ow-red);
   animation: ow-stamp 0.45s 0.75s var(--ow-ease-slam) both;
+  & b {
+    font: 400 var(--ow-fs-h3) / 1 var(--ow-font-display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  & span {
+    font: 700 var(--ow-fs-body) var(--ow-font-text);
+    letter-spacing: 0.1em;
+    font-variant-numeric: lining-nums;
+  }
 }
-.ow-results-stamp b {
-  font-family: var(--ow-font-display);
-  font-weight: 400;
-  font-size: var(--ow-fs-h3);
-  line-height: 1;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.ow-results-stamp span {
-  font-weight: 700;
-  font-size: var(--ow-fs-body);
+:is(.ow-match-mode, .ow-results-kicker, .ow-results-who, .ow-results-stamp span) {
   font-variant-caps: all-small-caps;
-  letter-spacing: 0.1em;
-  font-variant-numeric: lining-nums;
 }
-.ow-results-vote {
-  min-height: 1.45em;
-  font-size: var(--ow-fs-body);
-  font-style: italic;
-  text-align: center;
-  color: var(--ow-red);
-}
-.ow-results-vote:empty {
-  display: none;
-}
-
 /* short landscape phones: posters sized to the height, so READY stays on screen */
 @media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
   .ow-match {
     gap: var(--ow-s2);
   }
   .ow-wanted {
-    width: min(16rem, 34vh);
+    width: min(12rem, 30vw, 34vh);
     padding: 5px;
+  }
+  .ow-results-panel {
+    gap: var(--ow-s2);
+    padding: var(--ow-s3);
+  }
+  .ow-results-title {
+    font-size: clamp(1.125rem, 5cqi, 1.75rem);
+  }
+  :is(.ow-wanted-kit, .ow-wanted-notes, .ow-wanted-sub) {
+    display: none;
   }
 }
 
@@ -401,46 +265,17 @@
   }
   .ow-wanted-kit {
     font-size: var(--ow-fs-micro);
-  }
-  /* keep the kit on phones (it's how you size up his outfit), one piece and one line */
-  .ow-wanted-kit li {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ow-wanted-kit li + li {
-    display: none;
+    /* keep the kit on phones (it's how you size up his outfit), one piece and one line */
+    & li {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      & + li {
+        display: none;
+      }
+    }
   }
   .ow-results-panel {
     padding: var(--ow-s3);
-  }
-}
-/* short landscape phones */
-@media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
-  .ow-results-panel {
-    gap: var(--ow-s2);
-    padding: var(--ow-s3);
-  }
-  .ow-results-title {
-    font-size: clamp(1.125rem, 5cqi, 1.75rem);
-  }
-  .ow-wanted {
-    width: min(12rem, 30vw);
-  }
-  .ow-wanted-kit,
-  .ow-wanted-notes,
-  .ow-wanted-sub {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ow-wanted,
-  .ow-match-vs,
-  .ow-results-panel,
-  .ow-results-title,
-  .ow-results-seal,
-  .ow-results-stamp {
-    animation: none;
   }
 }

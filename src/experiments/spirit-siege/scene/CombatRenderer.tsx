@@ -1,83 +1,167 @@
 import { Html } from '@react-three/drei'
-import type { RefObject } from 'react'
-import type { Group } from 'three'
+import { memo, useEffect, useMemo } from 'react'
+import { type CanvasTexture, DoubleSide, type Mesh } from 'three'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics } from '../platform/haptics.ts'
-import type { SimulationState } from '../simulation/types.ts'
-import type {
-  ComboCallout,
-  GamePhase,
-  GhostInstance,
-  GhostMetaItem,
-  PlacedTower,
-} from '../types.ts'
+import {
+  MAX_BEAMS,
+  MAX_PARTICLES,
+  MAX_POOLS,
+  MAX_PROJECTILES,
+  MAX_RINGS,
+} from '../simulation/types.ts'
+import { getSharedModelAssets } from './assets/index.ts'
 import { GhostVisual } from './entities/GhostEntity.tsx'
-import type { TowerAnimState } from './entities/TowerBases.tsx'
 import { GoldenWispVisual, TowerModel } from './entities/TowerEntity.tsx'
-import { PoolVisuals } from './PoolVisuals.tsx'
-import type { PoolVisualRefs } from './sceneTypes.ts'
+import { initParticleInstancedMesh } from './poolSync.ts'
+import type { PoolVisualRefs, SceneInnerProps } from './sceneTypes.ts'
+import type { SceneControllerState } from './useSceneControllerLogic.ts'
 
-interface CombatRendererProps {
-  gameStatus: GamePhase
-  isPaused: boolean
-  towers: PlacedTower[]
-  selectedTowerId: string | null
-  boostActiveVisual: boolean
-  activePowerMode: 'none' | 'shock_bell'
-  goldenWispVisible: boolean
-  ghostMetaList: GhostMetaItem[]
-  comboCallouts: ComboCallout[]
-  simRef: RefObject<SimulationState>
-  poolRefs: PoolVisualRefs
-  ghostGroupRefs: RefObject<Map<number, Group>>
-  towerAnimMapRef: RefObject<Map<string, TowerAnimState>>
-  dragMovedRef: RefObject<boolean>
-  onSelectTower: (towerId: string) => void
-  onCastShockBellAt: (x: number, z: number) => void
-  onCatchGoldenWisp: () => void
+const slots = (n: number) => Array.from({ length: n }, (_, i) => i)
+
+function FlatPoolMeshes({
+  count,
+  plane,
+  map,
+  color,
+  opacity,
+  target,
+}: {
+  count: number
+  plane: [number, number]
+  map: CanvasTexture
+  color: string
+  opacity: number
+  target: { current: (Mesh | null)[] }
+}) {
+  return slots(count).map((i) => (
+    <mesh
+      key={i}
+      ref={(el) => {
+        target.current[i] = el
+      }}
+      rotation={[-Math.PI / 2, 0, 0]}
+      visible={false}
+      raycast={() => null}
+    >
+      <planeGeometry args={plane} />
+      <meshBasicMaterial
+        map={map}
+        color={color}
+        transparent
+        opacity={opacity}
+        depthWrite={false}
+        side={DoubleSide}
+      />
+    </mesh>
+  ))
 }
 
+const PoolVisuals = memo(function PoolVisualsImpl({ refs }: { refs: PoolVisualRefs }) {
+  const { impactBurstTex, acidPoolTex } = useMemo(() => getSharedModelAssets(), [])
+  useEffect(() => initParticleInstancedMesh(refs.particleMeshRef.current), [refs.particleMeshRef])
+  const setRef =
+    <T,>(arr: { current: (T | null)[] }, i: number) =>
+    (el: T | null) => {
+      arr.current[i] = el
+    }
+  return (
+    <group>
+      {slots(MAX_PROJECTILES).map((i) => (
+        <group key={i} ref={setRef(refs.projGroupRefs, i)} visible={false}>
+          <mesh scale={[0.55, 1.35, 0.55]} raycast={() => null}>
+            <octahedronGeometry args={[0.85, 0]} />
+            <meshBasicMaterial ref={setRef(refs.projCoreMatRefs, i)} color="#fef9c3" />
+          </mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}>
+            <torusGeometry args={[0.72, 0.16, 6, 12]} />
+            <meshBasicMaterial
+              ref={setRef(refs.projShellMatRefs, i)}
+              color="#fb923c"
+              transparent
+              opacity={0.82}
+            />
+          </mesh>
+          <mesh position={[0, -1.5, 0]} rotation={[Math.PI, 0, 0]} raycast={() => null}>
+            <coneGeometry args={[0.48, 2.5, 6]} />
+            <meshBasicMaterial
+              ref={setRef(refs.projTailMatRefs, i)}
+              color="#fb923c"
+              transparent
+              opacity={0.55}
+            />
+          </mesh>
+        </group>
+      ))}
+      <FlatPoolMeshes
+        count={MAX_POOLS}
+        plane={[1, 1]}
+        map={acidPoolTex}
+        color="#34d399"
+        opacity={0.82}
+        target={refs.poolMeshRefs}
+      />
+      <instancedMesh
+        ref={refs.particleMeshRef}
+        args={[undefined, undefined, MAX_PARTICLES]}
+        frustumCulled={false}
+      >
+        <dodecahedronGeometry args={[1, 0]} />
+        <meshBasicMaterial color="#ffffff" />
+      </instancedMesh>
+      {slots(MAX_BEAMS).map((i) => (
+        <mesh key={i} ref={setRef(refs.beamMeshRefs, i)} visible={false}>
+          <cylinderGeometry args={[0.08, 0.08, 1, 6]} />
+          <meshBasicMaterial color="#c084fc" transparent opacity={0.9} />
+        </mesh>
+      ))}
+      <FlatPoolMeshes
+        count={MAX_RINGS}
+        plane={[2.1, 2.1]}
+        map={impactBurstTex}
+        color="#fde047"
+        opacity={0.9}
+        target={refs.ringMeshRefs}
+      />
+    </group>
+  )
+})
+
 export function CombatRenderer({
-  gameStatus,
-  isPaused,
-  towers,
-  selectedTowerId,
-  boostActiveVisual,
-  activePowerMode,
-  goldenWispVisible,
-  ghostMetaList,
-  comboCallouts,
-  simRef,
-  poolRefs,
-  ghostGroupRefs,
-  towerAnimMapRef,
-  dragMovedRef,
-  onSelectTower,
-  onCastShockBellAt,
-  onCatchGoldenWisp,
-}: CombatRendererProps) {
-  const ghostsById = new Map<number, GhostInstance>()
-  for (const g of simRef.current.ghosts) {
-    ghostsById.set(g.id, g)
-  }
+  props,
+  ctrl,
+}: {
+  props: SceneInnerProps
+  ctrl: SceneControllerState
+}) {
+  const {
+    runtime,
+    towers,
+    selectedTowerId,
+    boostActiveVisual,
+    activePowerMode,
+    goldenWispVisible,
+    ghostMetaList,
+    comboCallouts,
+  } = ctrl
+  const ghostsById = new Map(runtime.simRef.current.ghosts.map((g) => [g.id, g]))
 
   return (
     <group>
-      {/* Placed 3D Towers */}
       {towers.map((tower) => (
         <group
           key={tower.id}
           position={tower.position}
           onPointerUp={(e) => {
-            if (e.delta > 8 || dragMovedRef.current) {
+            if (e.delta > 8 || props.dragMovedRef.current) {
               return
             }
             e.stopPropagation()
             if (activePowerMode === 'shock_bell') {
-              onCastShockBellAt(tower.position[0], tower.position[2])
+              ctrl.castShockBellAt(tower.position[0], tower.position[2])
               return
             }
-            onSelectTower(tower.id)
+            ctrl.handleSelectTower(tower.id)
             gameAudio.playCrispClick()
             haptics.tap()
           }}
@@ -89,22 +173,20 @@ export function CombatRenderer({
             branch={tower.branch}
             isSelected={selectedTowerId === tower.id}
             isBoosted={boostActiveVisual}
-            animMapRef={towerAnimMapRef}
+            animMapRef={runtime.towerAnimMapRef}
           />
         </group>
       ))}
 
-      {/* Interactive Golden Bonus Ghost Wisp */}
       {goldenWispVisible ? (
         <group
-          ref={poolRefs.goldenWispGroupRef}
-          position={[simRef.current.goldenWisp.x, 0, simRef.current.goldenWisp.z]}
+          ref={runtime.poolRefs.goldenWispGroupRef}
+          position={[runtime.simRef.current.goldenWisp.x, 0, runtime.simRef.current.goldenWisp.z]}
         >
-          <GoldenWispVisual onTap={onCatchGoldenWisp} />
+          <GoldenWispVisual onTap={ctrl.catchGoldenWisp} />
         </group>
       ) : null}
 
-      {/* Wandering Ghosts */}
       {ghostMetaList.map((gm) => {
         const gData = ghostsById.get(gm.id)
         return (
@@ -113,39 +195,26 @@ export function CombatRenderer({
             position={gData ? [gData.x, gData.y, gData.z] : [0, -20, 0]}
             ref={(el) => {
               if (el) {
-                ghostGroupRefs.current.set(gm.id, el)
+                runtime.ghostGroupRefs.current.set(gm.id, el)
               } else {
-                ghostGroupRefs.current.delete(gm.id)
+                runtime.ghostGroupRefs.current.delete(gm.id)
               }
             }}
             onPointerUp={(e) => {
               if (e.delta <= 8 && activePowerMode === 'shock_bell' && gData) {
                 e.stopPropagation()
-                onCastShockBellAt(gData.x, gData.z)
+                ctrl.castShockBellAt(gData.x, gData.z)
               }
             }}
           >
-            <GhostVisual
-              ghostId={gm.id}
-              type={gm.type}
-              isChilled={gm.isChilled}
-              isFrozen={gm.isFrozen}
-              isBurning={gm.isBurning}
-              isAcid={gm.isAcid}
-              isWeak={gm.isWeak}
-              isHidden={gm.isHidden}
-              isArmored={gm.isArmored}
-              isHitFlash={gm.isHitFlash}
-              hpRatio={gm.hpBucket / 10}
-            />
+            <GhostVisual ghostId={gm.id} {...gm} hpRatio={gm.hpBucket / 10} />
           </group>
         )
       })}
 
-      <PoolVisuals refs={poolRefs} />
+      <PoolVisuals refs={runtime.poolRefs} />
 
-      {/* World-space Carved Game Combat Stamp Popups */}
-      {gameStatus === 'PLAYING' && !isPaused
+      {props.gameState.status === 'PLAYING' && !props.isPaused
         ? comboCallouts.map((c) => (
             <Html
               key={c.id}

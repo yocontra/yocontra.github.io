@@ -14,30 +14,21 @@ import {
   type SimulationState,
 } from './types.ts'
 
-function createProjectileSlot(): ProjectileItem {
-  return {
+const zeros = (keys: string) => Object.fromEntries(keys.split(' ').map((k) => [k, 0]))
+const mkProj = (): ProjectileItem =>
+  ({
+    ...zeros('sx sz x z vx vy vz tx tz t traveled targetId splashRadius'),
     active: false,
     mode: 'linear',
     towerId: '',
     type: 'fire',
     branch: 'none',
-    sx: 0,
     sy: 2,
-    sz: 0,
-    x: 0,
     y: -50,
-    z: 0,
-    vx: 0,
-    vy: 0,
-    vz: 0,
-    tx: 0,
     ty: 1,
-    tz: 0,
-    t: 0,
     duration: 0.3,
     arcHeight: 1.4,
     maxDist: 8,
-    traveled: 0,
     pierceLeft: 1,
     hitIds: new Set<number>(),
     alchCoated: false,
@@ -47,73 +38,47 @@ function createProjectileSlot(): ProjectileItem {
     speed: 15,
     damage: 10,
     towerLevel: 1,
-    splashRadius: 0,
     color: '#fb923c',
     coreColor: '#fef9c3',
     size: 0.32,
-  }
-}
-
-function createAcidPoolSlot(): AcidPoolItem {
-  return {
+  }) as unknown as ProjectileItem
+const mkPool = (): AcidPoolItem =>
+  ({
+    ...zeros('x z life tickTimer'),
     active: false,
     towerId: '',
     branch: 'none',
     towerLevel: 1,
-    x: 0,
-    z: 0,
     radius: 1.9,
     dps: 14,
-    life: 0,
     maxLife: 4.2,
-    tickTimer: 0,
     color: '#34d399',
-  }
-}
-
-function createParticleSlot(): ParticleItem {
-  return {
+  }) as unknown as AcidPoolItem
+const mkPart = (): ParticleItem =>
+  ({
+    ...zeros('x z vx vy vz life'),
     active: false,
-    x: 0,
     y: -50,
-    z: 0,
-    vx: 0,
-    vy: 0,
-    vz: 0,
-    life: 0,
     maxLife: 0.5,
     size: 0.14,
     color: '#ffffff',
-  }
-}
-
-function createBeamSlot(): BeamItem {
-  return {
+  }) as unknown as ParticleItem
+const mkBeam = (): BeamItem =>
+  ({
+    ...zeros('ax ay az bx by bz life'),
     active: false,
-    ax: 0,
-    ay: 0,
-    az: 0,
-    bx: 0,
-    by: 0,
-    bz: 0,
-    life: 0,
     maxLife: 0.14,
     color: '#c084fc',
-  }
-}
-
-function createRingSlot(): ShockRingItem {
-  return {
+  }) as unknown as BeamItem
+const mkRing = (): ShockRingItem =>
+  ({
+    ...zeros('x z life'),
     active: false,
-    x: 0,
-    z: 0,
     radius: 0.2,
-    maxRadius: 3.0,
-    life: 0,
+    maxRadius: 3,
     maxLife: 0.4,
     color: '#fde047',
-  }
-}
+  }) as unknown as ShockRingItem
 
 /** Allocates a fresh zero-GC simulation pool state for a match. */
 export function createInitialSimulationState(
@@ -122,29 +87,24 @@ export function createInitialSimulationState(
   startEndless: boolean,
 ): SimulationState {
   return {
+    ...zeros(
+      'wave waveCountdown shockCooldown boostCooldown boostActiveTimer spawnTimer comboStreak comboStreakTimer hudSyncTimer metaSyncTimer pendingScore lastWaveGhostsTotal totalGhostsStopped totalCombosTriggered powersUsedCount wavesCleared hitStopTimer',
+    ),
     coins: initialCoins,
     houseHealth: initialMaxHp,
     maxHouseHealth: initialMaxHp,
-    wave: 0,
     isEndless: startEndless,
     autoNextWave: getConfig('autoStartWaves'),
     waveActive: false,
-    waveCountdown: 0,
     speedMult: 1,
-    shockCooldown: 0,
-    boostCooldown: 0,
-    boostActiveTimer: 0,
     spawnQueue: [],
-    spawnTimer: 0,
     nextGhostId: 1,
     nextCalloutId: 1,
     ghosts: [],
     towers: [],
     perks: [],
-    projectiles: Array.from({ length: MAX_PROJECTILES }, createProjectileSlot),
-    pools: Array.from({ length: MAX_POOLS }, createAcidPoolSlot),
-    comboStreak: 0,
-    comboStreakTimer: 0,
+    projectiles: Array.from({ length: MAX_PROJECTILES }, mkProj),
+    pools: Array.from({ length: MAX_POOLS }, mkPool),
     goldenWisp: {
       active: false,
       x: -14,
@@ -155,228 +115,185 @@ export function createInitialSimulationState(
       life: 0,
       lastSpawnWave: 0,
     },
-    particles: Array.from({ length: MAX_PARTICLES }, createParticleSlot),
-    beams: Array.from({ length: MAX_BEAMS }, createBeamSlot),
-    rings: Array.from({ length: MAX_RINGS }, createRingSlot),
+    particles: Array.from({ length: MAX_PARTICLES }, mkPart),
+    beams: Array.from({ length: MAX_BEAMS }, mkBeam),
+    rings: Array.from({ length: MAX_RINGS }, mkRing),
     callouts: [],
-    hudSyncTimer: 0,
-    metaSyncTimer: 0,
     metaPending: false,
-    pendingScore: 0,
     stageEnded: false,
     perkDraftWavesDone: new Set<number>(),
     seenGhosts: new Set<GhostType>(),
-    lastWaveGhostsTotal: 0,
-    totalGhostsStopped: 0,
-    totalCombosTriggered: 0,
-    powersUsedCount: 0,
-    wavesCleared: 0,
-    hitStopTimer: 0,
-  }
+  } as unknown as SimulationState
 }
 
-export function allocateProjectile(projectiles: readonly ProjectileItem[]): ProjectileItem | null {
-  for (const p of projectiles) {
-    if (!p.active) {
-      return p
-    }
-  }
-  return null
-}
+export const allocateProjectile = (projectiles: readonly ProjectileItem[]): ProjectileItem | null =>
+  projectiles.find((p) => !p.active) ?? null
 
-export interface BurstParticlesParams {
-  x: number
-  y: number
-  z: number
-  color: string
-  count?: number
-  speed?: number
-}
-
-export function spawnBurstParticlesInPool(
+function fillParticleSlots(
   particles: readonly ParticleItem[],
-  params: BurstParticlesParams,
-): void {
-  const count = params.count ?? 8
-  const speed = params.speed ?? 3.2
+  count: number,
+  init: (p: ParticleItem) => void,
+) {
   let spawned = 0
   for (const p of particles) {
     if (spawned >= count) {
       break
     }
     if (!p.active) {
+      init(p)
       p.active = true
-      p.x = params.x
-      p.y = params.y
-      p.z = params.z
-      const a = Math.random() * Math.PI * 2
-      const sp = (0.35 + Math.random() * 0.65) * speed
-      p.vx = Math.cos(a) * sp
-      p.vy = 1.6 + Math.random() * 2.8
-      p.vz = Math.sin(a) * sp
-      p.life = 0.35 + Math.random() * 0.35
       p.maxLife = p.life
-      p.size = 0.12 + Math.random() * 0.12
-      p.color = params.color
       spawned++
     }
   }
 }
 
-export interface MuzzleParticlesParams {
-  x: number
-  y: number
-  z: number
-  dirX: number
-  dirY: number
-  dirZ: number
-  color: string
-  count?: number
-  speed?: number
-}
-
-export function spawnMuzzleParticlesInPool(
+export function spawnBurstInPool(
   particles: readonly ParticleItem[],
-  params: MuzzleParticlesParams,
+  [x, y, z, color, count = 8, speed = 3.2]: readonly [
+    number,
+    number,
+    number,
+    string,
+    number?,
+    number?,
+  ],
 ): void {
-  const count = params.count ?? 5
-  const speed = params.speed ?? 3.6
-  const len = Math.max(0.001, Math.hypot(params.dirX, params.dirY, params.dirZ))
-  const nx = params.dirX / len
-  const ny = params.dirY / len
-  const nz = params.dirZ / len
-  let spawned = 0
-  for (const p of particles) {
-    if (spawned >= count) {
-      break
-    }
-    if (!p.active) {
-      p.active = true
-      p.x = params.x
-      p.y = params.y
-      p.z = params.z
-      const sp = (0.55 + Math.random() * 0.55) * speed
-      p.vx = (nx + (Math.random() - 0.5) * 0.45) * sp
-      p.vy = (ny + (Math.random() - 0.3) * 0.45) * sp + 0.6
-      p.vz = (nz + (Math.random() - 0.5) * 0.45) * sp
-      p.life = 0.18 + Math.random() * 0.18
-      p.maxLife = p.life
-      p.size = 0.1 + Math.random() * 0.08
-      p.color = params.color
-      spawned++
-    }
-  }
+  fillParticleSlots(particles, count, (pt) => {
+    const [a, sp] = [Math.random() * Math.PI * 2, (0.35 + Math.random() * 0.65) * speed]
+    Object.assign(pt, {
+      x,
+      y,
+      z,
+      vx: Math.cos(a) * sp,
+      vy: 1.6 + Math.random() * 2.8,
+      vz: Math.sin(a) * sp,
+      life: 0.35 + Math.random() * 0.35,
+      size: 0.12 + Math.random() * 0.12,
+      color,
+    })
+  })
 }
 
-export interface BeamSegmentParams {
-  ax: number
-  ay: number
-  az: number
-  bx: number
-  by: number
-  bz: number
-  color: string
+type Pt3 = readonly [number, number, number]
+type BeamSpec = readonly [...Pt3, ...Pt3, string]
+type PoolSpec = readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  string,
+  TowerBranch,
+  number,
+  string,
+]
+
+export function spawnMuzzleInPool(
+  particles: readonly ParticleItem[],
+  [x, y, z]: Pt3,
+  [dirX, dirY, dirZ]: Pt3,
+  [color, count = 5, speed = 3.6]: readonly [string, number?, number?],
+): void {
+  const len = Math.max(0.001, Math.hypot(dirX, dirY, dirZ))
+  const [nx, ny, nz] = [dirX / len, dirY / len, dirZ / len]
+  fillParticleSlots(particles, count, (pt) => {
+    const sp = (0.55 + Math.random() * 0.55) * speed
+    Object.assign(pt, {
+      x,
+      y,
+      z,
+      vx: (nx + (Math.random() - 0.5) * 0.45) * sp,
+      vy: (ny + (Math.random() - 0.3) * 0.45) * sp + 0.6,
+      vz: (nz + (Math.random() - 0.5) * 0.45) * sp,
+      life: 0.18 + Math.random() * 0.18,
+      size: 0.1 + Math.random() * 0.08,
+      color,
+    })
+  })
 }
 
-export function spawnBeamInPool(beams: readonly BeamItem[], params: BeamSegmentParams): void {
-  const segs = 3
-  let px = params.ax
-  let py = params.ay
-  let pz = params.az
-  for (let sIdx = 1; sIdx <= segs; sIdx++) {
-    const frac = sIdx / segs
-    const isLast = sIdx === segs
+export function spawnBeamInPool(
+  beams: readonly BeamItem[],
+  [ax, ay, az, bx, by, bz, color]: BeamSpec,
+): void {
+  let [px, py, pz] = [ax, ay, az]
+  for (let sIdx = 1; sIdx <= 3; sIdx++) {
+    const [frac, isLast] = [sIdx / 3, sIdx === 3]
     const jitter = isLast ? 0 : 0.42
-    const nx = params.ax + (params.bx - params.ax) * frac + (Math.random() - 0.5) * jitter
-    const ny =
-      params.ay +
-      (params.by - params.ay) * frac +
-      (isLast ? 0 : 0.25 + (Math.random() - 0.5) * 0.35)
-    const nz = params.az + (params.bz - params.az) * frac + (Math.random() - 0.5) * jitter
-
-    for (const beam of beams) {
-      if (!beam.active) {
-        beam.active = true
-        beam.ax = px
-        beam.ay = py
-        beam.az = pz
-        beam.bx = nx
-        beam.by = ny
-        beam.bz = nz
-        beam.life = 0.2
-        beam.maxLife = 0.2
-        beam.color = sIdx === 2 ? '#ffffff' : params.color
-        break
-      }
+    const [nx, ny, nz] = [
+      ax + (bx - ax) * frac + (Math.random() - 0.5) * jitter,
+      ay + (by - ay) * frac + (isLast ? 0 : 0.25 + (Math.random() - 0.5) * 0.35),
+      az + (bz - az) * frac + (Math.random() - 0.5) * jitter,
+    ]
+    const beam = beams.find((b) => !b.active)
+    if (beam) {
+      const col = sIdx === 2 ? '#ffffff' : color
+      Object.assign(beam, {
+        active: true,
+        ax: px,
+        ay: py,
+        az: pz,
+        bx: nx,
+        by: ny,
+        bz: nz,
+        life: 0.2,
+        maxLife: 0.2,
+        color: col,
+      })
     }
-    px = nx
-    py = ny
-    pz = nz
+    ;[px, py, pz] = [nx, ny, nz]
   }
 }
 
-export interface ShockRingParams {
-  x: number
-  z: number
-  maxRadius: number
-  color: string
-}
-
-export function spawnShockRingInPool(
+export function spawnRingInPool(
   rings: readonly ShockRingItem[],
-  params: ShockRingParams,
+  [x, z, maxRadius, color]: readonly [number, number, number, string],
 ): void {
-  for (const ring of rings) {
-    if (!ring.active) {
-      ring.active = true
-      ring.x = params.x
-      ring.z = params.z
-      ring.radius = 0.3
-      ring.maxRadius = params.maxRadius
-      ring.life = 0.42
-      ring.maxLife = 0.42
-      ring.color = params.color
-      break
-    }
+  const ring = rings.find((r) => !r.active)
+  if (ring) {
+    Object.assign(ring, {
+      active: true,
+      x,
+      z,
+      radius: 0.3,
+      maxRadius,
+      life: 0.42,
+      maxLife: 0.42,
+      color,
+    })
   }
 }
 
-export interface AcidPoolParams {
-  x: number
-  z: number
-  radius: number
-  dps: number
-  duration: number
-  towerId: string
-  branch: TowerBranch
-  towerLevel: number
-  color: string
-}
-
-export function spawnAcidPoolInPool(pools: readonly AcidPoolItem[], params: AcidPoolParams): void {
+export function spawnPoolInPool(
+  pools: readonly AcidPoolItem[],
+  [x, z, radius, dps, duration, towerId, branch, towerLevel, color]: PoolSpec,
+): void {
   let targetIdx = pools.findIndex((item) => !item.active)
   if (targetIdx === -1) {
     let minLife = Number.POSITIVE_INFINITY
-    for (let i = 0; i < pools.length; i++) {
-      if (pools[i].life < minLife) {
-        minLife = pools[i].life
+    pools.forEach((item, i) => {
+      if (item.life < minLife) {
+        minLife = item.life
         targetIdx = i
       }
-    }
+    })
   }
-  const pl = pools[Math.max(0, targetIdx)]
-  pl.active = true
-  pl.towerId = params.towerId
-  pl.branch = params.branch
-  pl.towerLevel = params.towerLevel
-  pl.x = params.x
-  pl.z = params.z
-  pl.radius = params.radius
-  pl.dps = params.dps
-  pl.life = params.duration
-  pl.maxLife = params.duration
-  pl.tickTimer = 0.1
-  pl.color = params.color
+  const patch = {
+    active: true,
+    x,
+    z,
+    radius,
+    dps,
+    towerId,
+    branch,
+    towerLevel,
+    color,
+    life: duration,
+    maxLife: duration,
+    tickTimer: 0.1,
+  }
+  Object.assign(pools[Math.max(0, targetIdx)], patch)
 }
 
 export function stepArcedProjectilePosition(p: ProjectileItem): void {

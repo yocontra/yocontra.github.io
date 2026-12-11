@@ -10,9 +10,7 @@
  * resume ticket) from `POST /tickets`. Pure transport: game semantics (grace periods, snapshots on
  * rejoin) belong to the caller.
  */
-
 export type ReconnectState = 'connecting' | 'open' | 'retrying' | 'closed'
-
 export interface ReconnectOptions {
   /** A fresh URL (with a fresh ticket) for each attempt; null gives up. */
   url: () => Promise<string | null>
@@ -36,7 +34,6 @@ export interface ReconnectOptions {
   /** Injectable for tests. */
   createSocket?: (url: string) => WebSocket
 }
-
 export interface ReconnectingSocket {
   readonly state: ReconnectState
   /** Sends if open; returns false otherwise (callers decide whether to queue). */
@@ -44,28 +41,11 @@ export interface ReconnectingSocket {
   /** Closes for good; no callbacks fire after this. */
   close: (code?: number, reason?: string) => void
 }
-
 export const DEFAULT_BACKOFF_MS: readonly number[] = [250, 500, 1000, 2000]
 const DEFAULT_STALE_MS = 1500
 const DEFAULT_DEADLINE_MS = 30_000
 const STALE_CHECK_MS = 250
-
 const defaultFinal = (code: number): boolean => code === 1000 || (code >= 4000 && code < 4100)
-
-/** Delay before reconnect attempt `n` (1-based). The last backoff step repeats. */
-function backoffDelay(n: number, steps: readonly number[] = DEFAULT_BACKOFF_MS): number {
-  return steps[Math.min(Math.max(n, 1), steps.length) - 1] ?? 0
-}
-
-interface NetworkInformationLike extends EventTarget {
-  readonly type?: string
-}
-
-function connection(): NetworkInformationLike | null {
-  const c: unknown = typeof navigator === 'undefined' ? null : Reflect.get(navigator, 'connection')
-  return c instanceof EventTarget ? (c as NetworkInformationLike) : null
-}
-
 export function openReconnecting(opts: ReconnectOptions): ReconnectingSocket {
   const stale = opts.staleMs ?? DEFAULT_STALE_MS
   const staleMs = (): number => (typeof stale === 'function' ? stale() : stale)
@@ -73,7 +53,6 @@ export function openReconnecting(opts: ReconnectOptions): ReconnectingSocket {
   const deadlineMs = opts.deadlineMs ?? DEFAULT_DEADLINE_MS
   const isFinal = opts.isFinal ?? defaultFinal
   const create = opts.createSocket ?? ((u: string) => new WebSocket(u))
-
   let state: ReconnectState = 'connecting'
   let ws: WebSocket | null = null
   let attempt = 0
@@ -82,17 +61,16 @@ export function openReconnecting(opts: ReconnectOptions): ReconnectingSocket {
   let lastMessage = 0
   let retryTimer: ReturnType<typeof setTimeout> | null = null
   let staleTimer: ReturnType<typeof setInterval> | null = null
-
+  const ac = new AbortController()
   const detach = (): void => {
     if (staleTimer !== null) {
       clearInterval(staleTimer)
       staleTimer = null
     }
     if (ws) {
-      ws.onopen = null
-      ws.onmessage = null
-      ws.onclose = null
-      ws.onerror = null
+      for (const k of ['onopen', 'onmessage', 'onclose', 'onerror'] as const) {
+        ws[k] = null
+      }
       try {
         ws.close()
       } catch {
@@ -101,23 +79,15 @@ export function openReconnecting(opts: ReconnectOptions): ReconnectingSocket {
       ws = null
     }
   }
-
-  const removeNetworkListeners = (): void => {
-    globalThis.removeEventListener?.('online', onNetworkChange)
-    globalThis.removeEventListener?.('offline', onNetworkChange)
-    connection()?.removeEventListener('change', onNetworkChange)
-  }
-
   const giveUp = (reason: string): void => {
     if (state === 'closed') {
       return
     }
     state = 'closed'
     detach()
-    removeNetworkListeners()
+    ac.abort()
     opts.onGiveUp?.(reason)
   }
-
   const schedule = (reason: string, immediate = false): void => {
     if (state === 'closed' || retryTimer !== null) {
       return
@@ -134,13 +104,12 @@ export function openReconnecting(opts: ReconnectOptions): ReconnectingSocket {
     if (wasOpen) {
       opts.onDrop?.(reason)
     }
-    const delay = immediate ? 0 : backoffDelay(failures, steps)
+    const delay = immediate ? 0 : (steps[Math.min(Math.max(failures, 1), steps.length) - 1] ?? 0)
     retryTimer = setTimeout(() => {
       retryTimer = null
       void connect()
     }, delay)
   }
-
   function onNetworkChange(): void {
     if (state === 'closed') {
       return
@@ -161,7 +130,6 @@ export function openReconnecting(opts: ReconnectOptions): ReconnectingSocket {
       schedule('network changed', true)
     }
   }
-
   async function connect(): Promise<void> {
     if (state === 'closed') {
       return
@@ -210,12 +178,14 @@ export function openReconnecting(opts: ReconnectOptions): ReconnectingSocket {
     }
     socket.onerror = () => schedule('socket error')
   }
-
-  globalThis.addEventListener?.('online', onNetworkChange)
-  globalThis.addEventListener?.('offline', onNetworkChange)
-  connection()?.addEventListener('change', onNetworkChange)
+  const opt = { signal: ac.signal }
+  globalThis.addEventListener?.('online', onNetworkChange, opt)
+  globalThis.addEventListener?.('offline', onNetworkChange, opt)
+  const conn = typeof navigator === 'undefined' ? null : Reflect.get(navigator, 'connection')
+  if (conn instanceof EventTarget) {
+    conn.addEventListener('change', onNetworkChange, opt)
+  }
   void connect()
-
   return {
     get state() {
       return state
@@ -239,7 +209,7 @@ export function openReconnecting(opts: ReconnectOptions): ReconnectingSocket {
       const socket = ws
       ws = null
       detach()
-      removeNetworkListeners()
+      ac.abort()
       try {
         socket?.close(code, reason)
       } catch {

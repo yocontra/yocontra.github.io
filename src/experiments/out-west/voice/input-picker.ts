@@ -1,3 +1,4 @@
+import { addBtn, el } from '../ui/sheet.ts'
 import {
   availableMicrophones,
   getMicrophoneInput,
@@ -9,28 +10,19 @@ import { captureMicrophone } from './meeting.ts'
 import './voice.css'
 
 let uid = 0
-
 /** Shared by both settings surfaces; only the explicit button can request microphone access. */
 export function microphonePicker(parent: HTMLElement, signal: AbortSignal): void {
   if (signal.aborted) {
     return
   }
-  const root = document.createElement('div')
-  root.className = 'ow-voice-input fr-hit'
-  const label = document.createElement('label')
-  label.textContent = 'Microphone'
-  const select = document.createElement('select')
-  select.id = `ow-microphone-${++uid}`
+  const root = el('div', 'ow-voice-input fr-hit', parent)
+  const label = el('label', '', root, 'Microphone')
+  const select = Object.assign(el('select', '', root), { id: `ow-microphone-${++uid}` })
   label.htmlFor = select.id
-  const choose = document.createElement('button')
-  choose.type = 'button'
-  choose.className = 'ow-btn'
-  choose.textContent = 'Choose microphone'
-  const status = document.createElement('span')
+  const choose = addBtn(root, 'Choose microphone', { className: 'ow-btn' })
+  const status = el('span', '', root)
   status.setAttribute('role', 'status')
   status.setAttribute('aria-live', 'polite')
-  root.append(label, select, choose, status)
-  parent.append(root)
   let revision = 0
   const refresh = async (): Promise<void> => {
     const version = ++revision
@@ -39,8 +31,8 @@ export function microphonePicker(parent: HTMLElement, signal: AbortSignal): void
       return
     }
     select.replaceChildren(new Option('System default', ''))
-    for (const [index, device] of (devices ?? []).entries()) {
-      select.add(new Option(device.label || `Microphone ${index + 1}`, device.deviceId))
+    for (const [i, d] of (devices ?? []).entries()) {
+      select.add(new Option(d.label || `Microphone ${i + 1}`, d.deviceId))
     }
     select.value = getMicrophoneInput()
     select.disabled = devices === null
@@ -58,13 +50,7 @@ export function microphonePicker(parent: HTMLElement, signal: AbortSignal): void
         : 'Used for proximity voice on this device.'
   }
   select.addEventListener('change', () => setMicrophoneInput(select.value), { signal })
-  select.addEventListener(
-    'focus',
-    () => {
-      void refresh()
-    },
-    { signal },
-  )
+  select.addEventListener('focus', () => void refresh(), { signal })
   choose.addEventListener(
     'click',
     async () => {
@@ -74,10 +60,9 @@ export function microphonePicker(parent: HTMLElement, signal: AbortSignal): void
       try {
         track = await captureMicrophone('')
         await refresh()
-      } catch (error) {
+      } catch (e) {
         if (!signal.aborted) {
-          status.textContent =
-            error instanceof Error ? error.message : 'Microphone could not start.'
+          status.textContent = e instanceof Error ? e.message : 'Microphone could not start.'
         }
       } finally {
         track?.stop()
@@ -89,23 +74,16 @@ export function microphonePicker(parent: HTMLElement, signal: AbortSignal): void
     },
     { signal },
   )
-  for (const event of ['pointerdown', 'click']) {
-    root.addEventListener(event, (e) => e.stopPropagation(), { signal })
+  for (const ev of ['pointerdown', 'click']) {
+    root.addEventListener(ev, (e) => e.stopPropagation(), { signal })
   }
-  const changed = () => {
-    void refresh()
-  }
+  const changed = () => void refresh()
   const offInput = onMicrophoneInput(changed)
   const offAccess = onMicrophoneAccess(changed)
   navigator.mediaDevices?.addEventListener('devicechange', changed, { signal })
-  signal.addEventListener(
-    'abort',
-    () => {
-      revision++
-      offInput()
-      offAccess()
-    },
-    { once: true },
-  )
+  signal.addEventListener('abort', () => {
+    offInput()
+    offAccess()
+  })
   void refresh()
 }

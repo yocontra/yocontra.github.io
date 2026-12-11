@@ -15,7 +15,6 @@ import {
   Vec3,
 } from 'playcanvas'
 import { ASSETS } from '../content/manifest.ts'
-
 /** Authoring marks shared local meshes explicitly; material names are display labels. */
 export function worldCloudMaterials(resource: ContainerResource): Set<StandardMaterial> {
   const gltf = (
@@ -32,7 +31,6 @@ export function worldCloudMaterials(resource: ContainerResource): Set<StandardMa
     ),
   )
 }
-
 /** Set grazing-angle sign filtering and world-space cloud coordinates before batching. */
 export function prepareEnvironmentMaterial(material: StandardMaterial, worldClouds: boolean): void {
   if (material.name === 'Perdition painted signs' && material.diffuseMap) {
@@ -50,7 +48,6 @@ export function prepareEnvironmentMaterial(material: StandardMaterial, worldClou
     .set('uv1VS', 'fn getUv1() -> vec2f { return dPositionW.xz / 1024.0; }')
   material.update()
 }
-
 /** One device uniform moves all Frontier cloud shadows without updating every material. */
 export function sharedCloudMotion(device: GraphicsDevice) {
   if (!device.isWebGL2) {
@@ -80,13 +77,11 @@ export function sharedCloudMotion(device: GraphicsDevice) {
     },
   }
 }
-
 function signedWindExtent(min: number, max: number): number {
   const extent = Math.max(Math.abs(min), Math.abs(max))
   // Leave room for PlayCanvas's half-float delta texture rounding, including subnormals.
   return extent === 0 ? 0 : extent * (1 + 2 ** -10) + 2 ** -24
 }
-
 function fitSignedWindBounds(root: Entity, wind: AnimTrack): void {
   for (const curve of wind.curves) {
     const samples = wind.outputs[curve.output]
@@ -113,7 +108,6 @@ function fitSignedWindBounds(root: Entity, wind: AnimTrack): void {
     }
   }
 }
-
 function fitSignedWindMesh(instance: MeshInstance, property: string): void {
   const mesh = instance.mesh
   const morph = instance.morphInstance?.morph
@@ -145,7 +139,6 @@ function fitSignedWindMesh(instance: MeshInstance, property: string): void {
     instance.setCustomAabb(box)
   }
 }
-
 export function animateWind(root: Entity, asset: Asset, frontier: boolean): void {
   const resource = asset.resource as ContainerResource
   const wind = resource.animations.find(

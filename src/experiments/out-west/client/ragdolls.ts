@@ -12,7 +12,9 @@ import type { DuelActor } from '../duel/native-actor.ts'
 import { loadAmmo } from '../runtime/ammo.ts'
 import type { CollisionData } from '../runtime/protocol.ts'
 import { createSimulation, type Simulation } from '../runtime/world.ts'
+import { bindVisualOffset, syncVisualOffset } from '../scene/pc-helpers.ts'
 import type { GameApplication } from './application.ts'
+import { addBody, destroyAll } from './pc-utils.ts'
 
 const PARTS = [
   ['Hips', 'Chest', '', 0.16, 18],
@@ -37,7 +39,6 @@ interface Corpse {
   joints: Entity[]
   seconds: number
 }
-
 /** Native bodies and ball joints replace the old application-owned ragdoll solver. */
 export class NativeRagdolls {
   private readonly game: GameApplication
@@ -64,7 +65,6 @@ export class NativeRagdolls {
       createSimulation({ ammo: await loadAmmo(), collision, joints: true, gravity: 18 }),
     )
   }
-  /** Other client-only debris joins this town world; it steps while any user has live bodies. */
   share(active: () => boolean): Simulation {
     this.sharers.add(active)
     return this.physics
@@ -105,36 +105,28 @@ export class NativeRagdolls {
       const end =
         (endName ? actor.model.findByName(endName) : null)?.getPosition().clone() ??
         start.clone().add(new Vec3(0, 0.14, 0))
-      const body = new Entity(`corpse-${id}-${name}`, this.physics.app)
-      body.setPosition(new Vec3().lerp(start, end, 0.5))
-      const direction = new Vec3().sub2(end, start)
-      const distance = direction.length()
-      if (distance > 0) {
-        body.setRotation(new Quat().setFromDirections(Vec3.UP, direction.normalize()))
-      }
-      body.addComponent('collision', {
-        type: 'capsule',
-        radius,
-        height: Math.max(radius * 2, distance + radius * 2),
+      const dir = new Vec3().sub2(end, start)
+      const distance = dir.length()
+      const body = addBody(this.physics.app.root, `corpse-${id}-${name}`, {
+        app: this.physics.app,
+        pos: new Vec3().lerp(start, end, 0.5),
+        rot: distance > 0 ? new Quat().setFromDirections(Vec3.UP, dir.normalize()) : undefined,
+        col: { type: 'capsule', radius, height: Math.max(radius * 2, distance + radius * 2) },
+        rb: {
+          type: 'dynamic',
+          mass,
+          friction: 0.7,
+          restitution: 0,
+          linearDamping: 0.35,
+          angularDamping: 0.7,
+          group: BODYGROUP_USER_1,
+          mask: BODYGROUP_STATIC | BODYGROUP_USER_1,
+        },
       })
-      body.addComponent('rigidbody', {
-        type: 'dynamic',
-        mass,
-        friction: 0.7,
-        restitution: 0,
-        linearDamping: 0.35,
-        angularDamping: 0.7,
-        group: BODYGROUP_USER_1,
-        mask: BODYGROUP_STATIC | BODYGROUP_USER_1,
-      })
-      this.physics.app.root.addChild(body)
       if (body.rigidbody) {
         body.rigidbody.linearVelocity = velocity
       }
-      const offset = new Mat4().mul2(
-        body.getWorldTransform().clone().invert(),
-        bone.getWorldTransform(),
-      )
+      const offset = bindVisualOffset(body, bone)
       parts.push({ body, bone, offset })
       byName.set(name, body)
       const parentBody = byName.get(parent)
@@ -158,17 +150,16 @@ export class NativeRagdolls {
     this.corpses.set(id, { actor, parts, joints, seconds: 0 })
     this.game.frontierShadows?.setRiderRagdoll(actor.root, true)
   }
+  private clearBodies(id: string, corpse: Corpse): void {
+    destroyAll(corpse.joints)
+    destroyAll(corpse.parts.map((p) => p.body))
+    this.corpses.delete(id)
+  }
   release(id: string): void {
     const corpse = this.corpses.get(id)
     const actor = corpse?.actor ?? this.frozen.get(id)?.actor
     if (corpse) {
-      for (const joint of corpse.joints) {
-        joint.destroy()
-      }
-      for (const part of corpse.parts) {
-        part.body.destroy()
-      }
-      this.corpses.delete(id)
+      this.clearBodies(id, corpse)
     }
     this.frozen.delete(id)
     if (actor) {
@@ -183,19 +174,13 @@ export class NativeRagdolls {
     if (!corpse) {
       return
     }
-    for (const joint of corpse.joints) {
-      joint.destroy()
-    }
-    for (const part of corpse.parts) {
-      part.body.destroy()
-    }
-    this.corpses.delete(id)
+    this.clearBodies(id, corpse)
     this.frozen.set(id, {
       actor: corpse.actor,
-      poses: corpse.parts.map((part) => ({
-        bone: part.bone,
-        position: part.bone.getPosition().clone(),
-        rotation: part.bone.getRotation().clone(),
+      poses: corpse.parts.map((p) => ({
+        bone: p.bone,
+        position: p.bone.getPosition().clone(),
+        rotation: p.bone.getRotation().clone(),
       })),
     })
   }
@@ -223,23 +208,20 @@ export class NativeRagdolls {
     return {
       active: this.corpses.size,
       frozen: this.frozen.size,
-      bodies: [...this.corpses.values()].reduce((count, corpse) => count + corpse.parts.length, 0),
+      bodies: [...this.corpses.values()].reduce((n, c) => n + c.parts.length, 0),
     }
   }
   private readonly pose = (): void => {
     for (const corpse of this.frozen.values()) {
-      for (const part of corpse.poses) {
-        part.bone.setPosition(part.position)
-        part.bone.setRotation(part.rotation)
+      for (const p of corpse.poses) {
+        p.bone.setPosition(p.position)
+        p.bone.setRotation(p.rotation)
       }
     }
+    const scratch = { m: this.matrix, p: this.position, r: this.rotation }
     for (const corpse of this.corpses.values()) {
-      for (const part of corpse.parts) {
-        this.matrix.mul2(part.body.getWorldTransform(), part.offset)
-        this.matrix.getTranslation(this.position)
-        this.rotation.setFromMat4(this.matrix)
-        part.bone.setPosition(this.position)
-        part.bone.setRotation(this.rotation)
+      for (const p of corpse.parts) {
+        syncVisualOffset(p.body, p.bone, p.offset, scratch)
       }
     }
   }

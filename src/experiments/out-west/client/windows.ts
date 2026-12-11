@@ -6,7 +6,6 @@ import { GlassShards } from './glass-shards.ts'
 import type { NativeRagdolls } from './ragdolls.ts'
 
 const PANE_NAME = /^glass-\d+$/u
-
 /** Authored pane nodes retain stable domain indices across joins and broken-window snapshots. */
 export class BreakableWindows {
   private readonly panes: Entity[] = []

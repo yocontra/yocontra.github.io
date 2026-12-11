@@ -5,7 +5,6 @@ import type { StaticWorldHit } from '../../runtime/protocol.ts'
 import type { ShotRay } from './combat.ts'
 import { buildGrid } from './layout.ts'
 import type { World } from './state.ts'
-
 export interface PropStrike {
   hit: StaticWorldHit | null
   ray: ShotRay

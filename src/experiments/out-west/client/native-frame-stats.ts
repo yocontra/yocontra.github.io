@@ -1,6 +1,5 @@
 /** Read only on demand by the explicitly enabled QA snapshot; never enables engine profiling. */
 import type { AppBase } from 'playcanvas'
-
 export function nativeFrameStats(app: AppBase | undefined) {
   if (!app) {
     return null

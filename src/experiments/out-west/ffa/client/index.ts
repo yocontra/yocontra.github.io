@@ -1,9 +1,7 @@
 /** Public Frontier mount: both practice and online play use the native engine. */
 import type { AudioEngine } from '../../audio/audio.ts'
 import { mountNativeFrontier } from '../../client/frontier.ts'
-
 export type FrontierExit = 'left' | 'quit' | 'lost' | 'refused'
-
 export interface FrontierOptions {
   /** 'remote' joins the real lobby (default); 'loopback' runs the in-browser practice town. */
   server?: 'remote' | 'loopback'
@@ -30,7 +28,6 @@ export interface FrontierOptions {
   audio?: AudioEngine
   onExit?: (reason: FrontierExit, detail?: string) => void
 }
-
 export interface FrontierHandle {
   /** Resolves once the town is on screen. */
   readonly ready: Promise<void>
@@ -39,7 +36,6 @@ export interface FrontierHandle {
   /** Perf and net numbers (also on `globalThis.__frontier` in dev builds). */
   debug: () => Record<string, unknown>
 }
-
 export function mountFrontier(root: HTMLElement, opts: FrontierOptions = {}): FrontierHandle {
   return mountNativeFrontier(root, opts)
 }

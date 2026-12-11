@@ -13,7 +13,6 @@ const constructors = [
 const normalized = [127, 255, 32_767, 65_535, 2_147_483_647, 4_294_967_295, 1]
 const fields = [SEMANTIC_POSITION, SEMANTIC_BLENDINDICES, SEMANTIC_BLENDWEIGHT] as const
 export const ready = MeshoptSimplifier.ready
-
 function readStream(source: Mesh, semantic: (typeof fields)[number]) {
   const { format, numVertices: count } = source.vertexBuffer
   const element = format.elements.find((attribute) => attribute.name === semantic)
@@ -26,15 +25,12 @@ function readStream(source: Mesh, semantic: (typeof fields)[number]) {
     ? { semantic, element, data, Constructor }
     : undefined
 }
-
 type ShadowStream = NonNullable<ReturnType<typeof readStream>>
-
 function decode(stream: ShadowStream, index: number): number {
   const value = stream.data[index] ?? 0
   const scale = normalized[stream.element.dataType] ?? 1
   return stream.element.normalize ? Math.max(-1, value / scale) : value
 }
-
 /** Keep the outline of geometry that bends across a joint. */
 function jointBoundary(
   count: number,
@@ -66,7 +62,6 @@ function jointBoundary(
   }
   return locked
 }
-
 function copyStream(mesh: Mesh, stream: ShadowStream, remap: Uint32Array, count: number) {
   const { semantic, element, data, Constructor } = stream
   const width = element.numComponents
@@ -87,7 +82,6 @@ function copyStream(mesh: Mesh, stream: ShadowStream, remap: Uint32Array, count:
     element.asInt,
   )
 }
-
 /** A shadow-only mesh uses the original bone indices and weights. The visible mesh is untouched. */
 export function simplifyShadow(source: Mesh): Mesh | undefined {
   const primitive = source.primitive[0]

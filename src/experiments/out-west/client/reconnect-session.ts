@@ -2,6 +2,7 @@ import { type ServerControl, TOWN_CLOSE_REPLACED } from '../contract/town.ts'
 import type { SimEvent } from '../ffa/sim/types.ts'
 import type { PlayerState } from '../runtime/protocol.ts'
 import type { FrontierSession } from './frontier-session.ts'
+import { createEmitter } from './pc-utils.ts'
 
 type ConnectionState = 'open' | 'retrying' | 'closed'
 export type ConnectionNotice = (state: ConnectionState, reason?: string, code?: number) => void
@@ -19,21 +20,13 @@ export async function reconnectableSession(
   onState?: (state: ConnectionState, reason?: string) => void,
 ): Promise<FrontierSession> {
   const lifecycle = new AbortController()
-  const events = new Set<(event: SimEvent) => void>()
-  const controls = new Set<(control: ServerControl) => void>()
+  const events = createEmitter<SimEvent>()
+  const controls = createEmitter<ServerControl>()
   let retrying = false
   let snapshot = new Map<string, PlayerState>()
   const forward = (session: FrontierSession): void => {
-    session.subscribe((event) => {
-      for (const listener of events) {
-        listener(event)
-      }
-    })
-    session.subscribeControl((control) => {
-      for (const listener of controls) {
-        listener(control)
-      }
-    })
+    session.subscribe(events.emit)
+    session.subscribeControl(controls.emit)
   }
   const handle: ConnectionNotice = (state, reason, code) => {
     if (lifecycle.signal.aborted || retrying || state === 'open') {
@@ -134,14 +127,8 @@ export async function reconnectableSession(
       return retrying ? snapshot : active.players
     },
     appearance: (id) => active.appearance?.(id),
-    subscribe(listener) {
-      events.add(listener)
-      return () => events.delete(listener)
-    },
-    subscribeControl(listener) {
-      controls.add(listener)
-      return () => controls.delete(listener)
-    },
+    subscribe: events.sub,
+    subscribeControl: controls.sub,
     control(text) {
       if (!retrying) {
         active.control(text)

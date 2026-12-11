@@ -3,22 +3,18 @@
  * Out West's legacy `ow-bridge` CustomEvent listeners and `OutWestApp/<n>` user-agent token.
  */
 import { getHostBridge } from '../../shared/host/bridge.ts'
-import type { BridgeCommands, BridgeEvents } from './bridge-types.ts'
-
+import type { BridgeCommands, BridgeEvents } from './bridge.ts'
 export const APP_UA = /\bOutWestApp\/\d+/u
 export const IOS_UA = /\b(?:iPhone|iPad|iPod)\b|\bOS \d+_\d+ like Mac OS X/u
-
 interface NativeChannel {
   postMessage: (message: string) => void
 }
-
 interface BridgeDetail {
   v?: number
   id?: string
   type?: string
   payload?: unknown
 }
-
 export function nativeChannel(): NativeChannel | null {
   const rn: unknown = Reflect.get(globalThis, 'ReactNativeWebView')
   if (typeof rn === 'object' && rn !== null && 'postMessage' in rn) {
@@ -29,14 +25,11 @@ export function nativeChannel(): NativeChannel | null {
   }
   return null
 }
-
 export const userAgent = (): string => (typeof navigator === 'undefined' ? '' : navigator.userAgent)
-
 /** Fire-and-forget message to the native side. No-op on the web. */
 export function post<K extends keyof BridgeCommands>(type: K, payload?: BridgeCommands[K]): void {
   getHostBridge().postEvent(type, payload)
 }
-
 /** Request/response to the native side. Rejects on the web, on timeout, or when native says no. */
 export function request<K extends keyof BridgeCommands>(
   type: K,
@@ -44,7 +37,6 @@ export function request<K extends keyof BridgeCommands>(
 ): Promise<unknown> {
   return getHostBridge().request(type, payload)
 }
-
 /** Subscribes to a native event (`pause`, `resume`, `safeArea`). Returns an unsubscribe. */
 export function onNative<K extends keyof BridgeEvents>(
   type: K,
@@ -64,7 +56,6 @@ export function onNative<K extends keyof BridgeEvents>(
       }
     })
   }
-
   if (type === 'safeArea') {
     const offViewport = bridge.viewport.subscribe((insets) => {
       cb(insets as BridgeEvents[K])
@@ -85,6 +76,5 @@ export function onNative<K extends keyof BridgeEvents>(
       }
     }
   }
-
   return () => undefined
 }

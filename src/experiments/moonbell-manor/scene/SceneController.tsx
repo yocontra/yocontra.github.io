@@ -1,213 +1,254 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import type { RapierRigidBody } from '@react-three/rapier'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { type Group, PerspectiveCamera, Vector3 } from 'three'
-import { getMapLayout, type MapLayoutDef } from '../config/maps.ts'
-import { getConfig, type ShiftConfig } from '../config/rules.ts'
-import { isBodyAlive, toVec3 } from '../platform/physics.ts'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { type Camera, PerspectiveCamera } from 'three'
+import { getMapLayout } from '../config/maps.ts'
+import { getConfig } from '../config/rules.ts'
+import { gameAudio } from '../platform/audio.ts'
+import { haptics, isBodyAlive, toVec3 } from '../platform/haptics.ts'
+import type { InputSnapshot } from '../platform/input.ts'
 import { computeNeededTeaMap, findBlessableTrayIndex } from '../simulation/orders.ts'
 import { getShiftConfig } from '../simulation/shiftState.ts'
-import type {
-  ActiveGhostOrder,
-  BellWaveState,
-  BonusShardMote,
-  CaretakerActionAnim,
-  EctoplasmSpill,
-  HauntedPropState,
-  HiddenKeepsakeState,
-  PlayerAnimState,
-  ServedCupEffect,
-  SpectralRiftEffect,
-  TeaType,
-  TrayItem,
-  WorldPopup,
-} from '../types.ts'
-import { computeCameraRig } from './cameraRig.ts'
+import type { GameState } from '../types.ts'
+import type { TouchState } from '../ui/TouchControls.tsx'
+import { evaluateContextTarget } from './contextPreview.ts'
+import { executeContextAction, performBellPing } from './InteractionHandlers.ts'
+import { stepPlayerDashAndEcto, stepPlayerMovement } from './playerMovement.ts'
 import { useVictorianChairAssets } from './props/ChairAndTray.tsx'
-import { SceneWorld } from './SceneWorld.tsx'
-import { stepShiftFrame } from './ShiftLoop.ts'
-import { createInitialSparkPool } from './sceneEffects.ts'
 import {
-  createInitialEdgeTrackers,
-  createInitialSimState,
+  createInitialChairProps,
+  createInitialRenderState,
+  createSceneRefs,
   type SceneActionContext,
+  type SceneContextPreview,
   type SceneControllerProps,
-} from './sceneTypes.ts'
+  type SceneRenderState,
+  SceneWorld,
+} from './SceneWorld.tsx'
+import { computeCameraRig, tickTransientEffects, updateSceneCamera } from './sceneEffects.ts'
+import {
+  checkShiftEnd,
+  spawnPatronOrder,
+  stepBonusMotes,
+  stepClockSurgeAndWitchingHour,
+  stepFamiliarAi,
+  syncHudTelemetry,
+} from './shiftEndAndFamiliar.ts'
+import { stepAmbientHaunts, stepPatronOrders } from './shiftPatrons.ts'
 
-function createInitialChairProps(tableIds: readonly { id: number }[]): HauntedPropState[] {
-  return tableIds.map((t) => ({
-    tableId: t.id,
-    haunted: false,
-    intensity: 0,
-    calmedFlash: 0,
-    dropAnim: 0,
-  }))
+interface StepFrameParams {
+  ctx: SceneActionContext
+  delta: number
+  elapsedTime: number
+  input: InputSnapshot
+  touch: TouchState
+  gameStateRef: { current: GameState }
+  isPaused: boolean
+  camera: Camera
+  viewportWidth: number
+  viewportHeight: number
 }
 
-function useSceneRuntimeState(
-  props: SceneControllerProps,
-  shiftCfg: ShiftConfig,
-  mapLayout: MapLayoutDef,
-) {
-  const bodyRef = useRef<RapierRigidBody>(null)
-  const playerVisualRef = useRef<Group>(null)
+const PREVIEW_MAP = [
+  ['nearId', 'prevNearby', 'nearbyTableId'],
+  ['teaHighlight', 'prevTeaTarget', 'activeTeaTarget'],
+  ['hearthHighlight', 'prevHearthTarget', 'hearthTargetActive'],
+  ['spillHighlight', 'prevTargetedSpill', 'targetedSpillId'],
+] as const
 
-  const [orders, setOrders] = useState<ActiveGhostOrder[]>([])
-  const [propsState, setPropsState] = useState<HauntedPropState[]>(() =>
-    createInitialChairProps(mapLayout.tables),
-  )
-  const [keepsake, setKeepsake] = useState<HiddenKeepsakeState>({
-    active: false,
-    alcoveIndex: 0,
-    keepsakeType: 'compass',
-    revealedTimer: 0,
-    forTableId: -1,
-  })
-  const [tray, setTray] = useState<TrayItem[]>([])
-  const [spills, setSpills] = useState<EctoplasmSpill[]>([])
-  const [bonusMotes, setBonusMotes] = useState<BonusShardMote[]>([])
-  const [popups, setPopups] = useState<WorldPopup[]>([])
-  const [servedCups, setServedCups] = useState<ServedCupEffect[]>([])
-  const [rifts, setRifts] = useState<SpectralRiftEffect[]>([])
-  const [playerAnim, setPlayerAnim] = useState<PlayerAnimState>('idle')
-  const [isDashingState, setIsDashingState] = useState(false)
-  const [witchingHourState, setWitchingHourState] = useState(false)
-  const [feverState, setFeverState] = useState(false)
-  const [inEctoState, setInEctoState] = useState(false)
-  const [nearbyTableId, setNearbyTableId] = useState(-1)
-  const [activeTeaTarget, setActiveTeaTarget] = useState<TeaType | null>(null)
-  const [hearthTargetActive, setHearthTargetActive] = useState(false)
-  const [targetedSpillId, setTargetedSpillId] = useState(-1)
-
-  const ordersRef = useRef<ActiveGhostOrder[]>([])
-  const propsRef = useRef<HauntedPropState[]>(createInitialChairProps(mapLayout.tables))
-  const keepsakeRef = useRef<HiddenKeepsakeState>({
-    active: false,
-    alcoveIndex: 0,
-    keepsakeType: 'compass',
-    revealedTimer: 0,
-    forTableId: -1,
-  })
-  const trayRef = useRef<TrayItem[]>([])
-  const spillsRef = useRef<EctoplasmSpill[]>([])
-  const bonusMotesRef = useRef<BonusShardMote[]>([])
-  const popupsRef = useRef<WorldPopup[]>([])
-  const servedCupsRef = useRef<ServedCupEffect[]>([])
-  const riftsRef = useRef<SpectralRiftEffect[]>([])
-  const actionAnimRef = useRef<CaretakerActionAnim>({ kind: 'none', time: 0, duration: 0.45 })
-  const altarPulseRef = useRef<Record<TeaType, number>>({ amber: 0, moonmint: 0, starberry: 0 })
-  const catPounceRef = useRef(0)
-  const chairDropRef = useRef<number[]>([0, 0, 0, 0])
-
-  const playerPosRef = useRef(new Vector3(...mapLayout.playerSpawn))
-  const playerRotRef = useRef(0)
-  const velRef = useRef({ x: 0, z: 0 })
-  const catPosRef = useRef(new Vector3(mapLayout.playerSpawn[0] - 1.4, 0, mapLayout.playerSpawn[2]))
-  const catRotRef = useRef(0)
-  const bellWaveRef = useRef<BellWaveState>({ active: false, x: 0, z: 0, progress: 0 })
-  const sparksRef = useRef(createInitialSparkPool())
-  const simRef = useRef(createInitialSimState(shiftCfg.durationBonus))
-  const trackersRef = useRef(createInitialEdgeTrackers())
-
-  const actionContext: SceneActionContext = {
-    refs: {
-      bodyRef,
-      playerVisualRef,
-      ordersRef,
-      propsRef,
-      keepsakeRef,
-      trayRef,
-      spillsRef,
-      bonusMotesRef,
-      popupsRef,
-      servedCupsRef,
-      riftsRef,
-      actionAnimRef,
-      altarPulseRef,
-      catPounceRef,
-      chairDropRef,
-      playerPosRef,
-      playerRotRef,
-      velRef,
-      catPosRef,
-      catRotRef,
-      bellWaveRef,
-      sparksRef,
-      simRef,
-      trackersRef,
-    },
-    setters: {
-      setOrders,
-      setPropsState,
-      setKeepsake,
-      setTray,
-      setSpills,
-      setBonusMotes,
-      setPopups,
-      setServedCups,
-      setRifts,
-      setPlayerAnim,
-      setIsDashingState,
-      setWitchingHourState,
-      setFeverState,
-      setInEctoState,
-      setNearbyTableId,
-      setActiveTeaTarget,
-      setHearthTargetActive,
-      setTargetedSpillId,
-      setGameState: props.setGameState,
-    },
-    config: {
-      shiftCfg,
-      mapLayout,
-      upgrades: props.upgrades,
-      activeRelic: props.activeRelic,
-      moonCycle: props.moonCycle,
-      dailyProfile: props.dailyProfile,
-      assistOnRef: props.assistOnRef,
-    },
-    callbacks: {
-      onToggleMenu: props.onToggleMenu,
-      onHudUpdate: props.onHudUpdate,
-      onShiftComplete: props.onShiftComplete,
-      onContractEvent: props.onContractEvent,
-      onLaunchCountdown: props.onLaunchCountdown,
-    },
+function stepLaunchBeat(p: StepFrameParams, dt: number): boolean {
+  const s = p.ctx.refs.simRef.current
+  if (s.launchTimer <= 0) {
+    return false
   }
+  const { left, right, up, down } = p.input.actions
+  const moving =
+    (p.touch.stickActive && Math.hypot(p.touch.stickX, p.touch.stickY) > 0.25) ||
+    left ||
+    right ||
+    up ||
+    down
+  s.launchTimer -= dt
+  if (s.launchTimer < 0.95 && moving) {
+    s.launchTimer = 0
+  }
+  const { moonCycle, shiftCfg, mapLayout } = p.ctx.config
+  const roomBanner =
+    moonCycle > 1
+      ? `Cycle ${moonCycle} · ${mapLayout.roomName}`
+      : `Night ${shiftCfg.shift} · ${mapLayout.roomName}`
+  const phaseLabel = s.launchTimer <= 0.55 ? 'Doors Open' : roomBanner
+  const nextLabel = s.launchTimer > 0 ? phaseLabel : ''
+  if (nextLabel !== s.lastLaunchLabel) {
+    s.lastLaunchLabel = nextLabel
+    p.ctx.callbacks.onLaunchCountdown(nextLabel || null)
+  }
+  if (s.launchTimer > 0) {
+    updateSceneCamera(
+      p.camera,
+      [p.viewportWidth, p.viewportHeight],
+      p.ctx.refs.playerPosRef.current,
+      { dt },
+    )
+    return true
+  }
+  return false
+}
 
-  return {
-    actionContext,
-    state: {
-      orders,
-      propsState,
-      keepsake,
-      tray,
-      spills,
-      bonusMotes,
-      popups,
-      servedCups,
-      rifts,
-      playerAnim,
-      isDashingState,
-      witchingHourState,
-      feverState,
-      inEctoState,
-      nearbyTableId,
-      activeTeaTarget,
-      hearthTargetActive,
-      targetedSpillId,
-    },
+function syncContextPreviewState(ctx: SceneActionContext, preview: SceneContextPreview): void {
+  const [s, trackers] = [ctx.refs.simRef.current, ctx.refs.trackersRef.current]
+  s.contextActionLabel = preview.label
+  s.contextActionTone = preview.tone
+  s.contextPrompt = preview.prompt
+  const ctxKey = `${preview.label}:${preview.tone}`
+  if (ctxKey !== trackers.prevCtxKey) {
+    trackers.prevCtxKey = ctxKey
+    if (preview.tone !== 'idle') {
+      gameAudio.playContextDetent(preview.tone === 'emerald' || preview.tone === 'gold')
+      haptics.trigger('detent')
+    }
+  }
+  const patch: Record<string, unknown> = {}
+  for (const [pKey, tKey, sKey] of PREVIEW_MAP) {
+    if (preview[pKey] !== trackers[tKey]) {
+      ;(trackers as Record<string, unknown>)[tKey] = preview[pKey]
+      patch[sKey] = preview[pKey]
+    }
+  }
+  if (Object.keys(patch).length > 0) {
+    ctx.patch(patch as Partial<SceneRenderState>)
   }
 }
 
-/** Binds R3F scene state, simulation refs, lifecycle effects, and per-frame loop to SceneWorld. */
+function handleActAndBellInput(
+  ctx: SceneActionContext,
+  dt: number,
+  {
+    input,
+    touch,
+    steppingInEcto,
+  }: { input: InputSnapshot; touch: TouchState; steppingInEcto: boolean },
+): void {
+  const preview = evaluateContextTarget(ctx, touch.usingTouch, steppingInEcto)
+  syncContextPreviewState(ctx, preview)
+  const [s, trackers] = [ctx.refs.simRef.current, ctx.refs.trackersRef.current]
+  const actTap = touch.taps.act > 0
+  touch.taps.act = 0
+  const actKey = input.actions.act || input.actions.confirm
+  const mouseTap = !touch.usingTouch && input.actions.tap
+  const mouseEdge = mouseTap && !trackers.lastMouseTap
+  trackers.lastMouseTap = mouseTap
+  if (
+    actTap ||
+    (actKey && !trackers.lastActKey) ||
+    (mouseEdge && (preview.tone !== 'idle' || preview.closestAltar !== null))
+  ) {
+    executeContextAction(ctx, touch.usingTouch)
+  }
+  trackers.lastActKey = actKey
+  s.bellCooldown = Math.max(0, s.bellCooldown - dt)
+  const pingTap = touch.taps.ping > 0
+  touch.taps.ping = 0
+  const pingHeld = Boolean(touch.held.ping || input.actions.ping)
+  if (pingTap || (pingHeld && !trackers.lastPingKey) || (pingHeld && s.bellCooldown <= 0)) {
+    performBellPing(ctx)
+  }
+  trackers.lastPingKey = pingHeld
+  const ks = ctx.refs.keepsakeRef.current
+  if (ctx.config.assistOnRef.current && ks.active && ks.revealedTimer <= 0) {
+    s.assistAutoPingTimer -= dt
+    if (s.assistAutoPingTimer <= 0) {
+      s.assistAutoPingTimer = 4.5
+      performBellPing(ctx)
+    }
+  }
+}
+
+function stepShiftFrame(p: StepFrameParams): void {
+  const { ctx, delta, elapsedTime, input, touch, gameStateRef, isPaused, camera } = p
+  const trackers = ctx.refs.trackersRef.current
+  if (input.actions.cancel && !trackers.lastCancelKey) {
+    const st = gameStateRef.current.status
+    if (st === 'PLAYING') {
+      ctx.callbacks.onToggleMenu()
+    } else if (st === 'GAME_OVER' || st === 'VICTORY') {
+      ctx.setGameState((prev) => ({ ...prev, status: 'START' }))
+    }
+  }
+  trackers.lastCancelKey = input.actions.cancel
+  if (gameStateRef.current.status !== 'PLAYING' || isPaused) {
+    const body = ctx.refs.bodyRef.current
+    if (body && isBodyAlive(body)) {
+      body.setLinvel(toVec3({ x: 0, y: body.linvel().y, z: 0 }), true)
+    }
+    return
+  }
+  const [dt, s] = [Math.min(delta, 0.1), ctx.refs.simRef.current]
+  if (s.finished) {
+    return
+  }
+  s.hearthTickTimer -= dt
+  if (s.hearthTickTimer <= 0) {
+    s.hearthTickTimer = 1.8 + Math.random() * 2.4
+    gameAudio.playHearthTick()
+  }
+  if (stepLaunchBeat(p, dt)) {
+    return
+  }
+  const ecto = stepPlayerDashAndEcto(ctx, dt, input, touch)
+  stepPlayerMovement(ctx, dt, { input, touch }, ecto)
+  stepBonusMotes(ctx, dt)
+  handleActAndBellInput(ctx, dt, { input, touch, steppingInEcto: ecto.steppingInEcto })
+  stepClockSurgeAndWitchingHour(ctx, dt)
+  tickTransientEffects(dt, ctx)
+  const countWaiting = () =>
+    ctx.refs.ordersRef.current.filter((o) => o.happyTimer <= 0 && o.departTimer <= 0).length
+  if (s.timeLeft > 2.5 && countWaiting() < ctx.config.shiftCfg.maxConcurrentGuests) {
+    s.spawnTimer -= dt * (s.witchingTriggered ? 1.35 : 1)
+    if (s.spawnTimer <= 0) {
+      spawnPatronOrder(ctx)
+      s.spawnTimer = ctx.config.shiftCfg.spawnInterval
+    }
+  }
+  stepPatronOrders(ctx, dt)
+  const waitingPatrons = countWaiting()
+  const activeHauntsCount = stepAmbientHaunts(ctx, dt, s.timeLeft <= 0 && waitingPatrons === 0)
+  stepFamiliarAi(ctx, dt, elapsedTime)
+  updateSceneCamera(camera, [p.viewportWidth, p.viewportHeight], ctx.refs.playerPosRef.current, {
+    sim: s,
+    dt,
+  })
+  if (!checkShiftEnd(ctx, waitingPatrons)) {
+    syncHudTelemetry(ctx, activeHauntsCount, dt)
+  }
+}
+
 export function SceneController(props: SceneControllerProps) {
   const { camera, size } = useThree()
   const chairAssets = useVictorianChairAssets()
   const shiftCfg = getShiftConfig(props.shiftLevel || 1)
   const mapLayout = getMapLayout(shiftCfg.shift)
-  const { actionContext, state } = useSceneRuntimeState(props, shiftCfg, mapLayout)
-  const { refs, setters, callbacks } = actionContext
+  const [state, setState] = useState(() => createInitialRenderState(mapLayout.tables))
+  const [refs] = useState(() => createSceneRefs(mapLayout, shiftCfg))
+  const patch = useCallback((u: Partial<SceneRenderState>) => setState((p) => ({ ...p, ...u })), [])
+  const {
+    upgrades,
+    activeRelic,
+    moonCycle,
+    dailyProfile,
+    assistOnRef,
+    onToggleMenu,
+    onHudUpdate,
+    onShiftComplete,
+    onContractEvent,
+    onLaunchCountdown,
+  } = props
+  const actionContext: SceneActionContext = {
+    refs,
+    patch,
+    setGameState: props.setGameState,
+    config: { shiftCfg, mapLayout, upgrades, activeRelic, moonCycle, dailyProfile, assistOnRef },
+    callbacks: { onToggleMenu, onHudUpdate, onShiftComplete, onContractEvent, onLaunchCountdown },
+  }
 
   useEffect(() => {
     const { pullback, fov } = computeCameraRig(size.width, size.height)
@@ -226,7 +267,6 @@ export function SceneController(props: SceneControllerProps) {
     }
   }, [camera, props.gameStateRef, refs.simRef, size.width, size.height])
 
-  // Reposition Caretaker & familiar when previewing Manor Wings on the Start screen
   useEffect(() => {
     if (props.gameStatus !== 'START') {
       return
@@ -241,23 +281,10 @@ export function SceneController(props: SceneControllerProps) {
     }
     const freshProps = createInitialChairProps(mapLayout.tables)
     refs.propsRef.current = freshProps
-    setters.setPropsState(freshProps)
-  }, [
-    mapLayout,
-    props.gameStatus,
-    refs.bodyRef,
-    refs.catPosRef,
-    refs.playerPosRef,
-    refs.propsRef,
-    setters,
-  ])
+    patch({ propsState: freshProps })
+  }, [mapLayout, patch, props.gameStatus, refs])
 
-  useEffect(
-    () => () => {
-      callbacks.onLaunchCountdown(null)
-    },
-    [callbacks],
-  )
+  useEffect(() => () => onLaunchCountdown(null), [onLaunchCountdown])
 
   useFrame(({ clock }, delta) => {
     stepShiftFrame({
@@ -274,58 +301,29 @@ export function SceneController(props: SceneControllerProps) {
     })
   })
 
-  const showWorldHtml = props.gameStatus === 'PLAYING' && !props.isPaused
-  const htmlScale = computeCameraRig(size.width, size.height).pullback ** 0.84
-  const hearthBlessHint = findBlessableTrayIndex(state.tray, state.orders) >= 0
-  const rawNeededTeas = computeNeededTeaMap(state.tray, state.orders)
+  const rawNeeded = computeNeededTeaMap(state.tray, state.orders)
   const neededTeas = useMemo(
     () => ({
-      amber: rawNeededTeas.amber,
-      moonmint: rawNeededTeas.moonmint,
-      starberry: rawNeededTeas.starberry,
+      amber: rawNeeded.amber,
+      moonmint: rawNeeded.moonmint,
+      starberry: rawNeeded.starberry,
     }),
-    [rawNeededTeas.amber, rawNeededTeas.moonmint, rawNeededTeas.starberry],
+    [rawNeeded.amber, rawNeeded.moonmint, rawNeeded.starberry],
   )
 
   return (
     <SceneWorld
       mapLayout={mapLayout}
-      upgrades={props.upgrades}
+      upgrades={upgrades}
       isPaused={props.isPaused}
       isPlaying={props.gameStatus === 'PLAYING'}
-      showWorldHtml={showWorldHtml}
-      htmlScale={htmlScale}
-      witchingHourState={state.witchingHourState}
-      feverState={state.feverState}
-      inEctoState={state.inEctoState}
-      isDashingState={state.isDashingState}
-      playerAnim={state.playerAnim}
-      nearbyTableId={state.nearbyTableId}
-      activeTeaTarget={state.activeTeaTarget}
+      showWorldHtml={props.gameStatus === 'PLAYING' && !props.isPaused}
+      htmlScale={computeCameraRig(size.width, size.height).pullback ** 0.84}
       neededTeas={neededTeas}
-      hearthTargetActive={state.hearthTargetActive}
-      hearthBlessHint={hearthBlessHint}
-      targetedSpillId={state.targetedSpillId}
-      orders={state.orders}
-      propsState={state.propsState}
-      keepsake={state.keepsake}
-      tray={state.tray}
-      spills={state.spills}
-      bonusMotes={state.bonusMotes}
-      popups={state.popups}
-      servedCups={state.servedCups}
-      rifts={state.rifts}
+      hearthBlessHint={findBlessableTrayIndex(state.tray, state.orders) >= 0}
       chairAssets={chairAssets}
-      bodyRef={refs.bodyRef}
-      playerVisualRef={refs.playerVisualRef}
-      catPosRef={refs.catPosRef}
-      catRotRef={refs.catRotRef}
-      catPounceRef={refs.catPounceRef}
-      altarPulseRef={refs.altarPulseRef}
-      chairDropRef={refs.chairDropRef}
-      bellWaveRef={refs.bellWaveRef}
-      sparksRef={refs.sparksRef}
-      actionAnimRef={refs.actionAnimRef}
+      state={state}
+      refs={refs}
     />
   )
 }

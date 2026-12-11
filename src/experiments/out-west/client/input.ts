@@ -22,24 +22,54 @@ import {
 } from 'playcanvas'
 import { type FrontierSettings, loadSettings } from '../ffa/client/settings.ts'
 import { Buttons, type PlayerInput } from '../runtime/protocol.ts'
+import { h } from '../ui/sheet.ts'
+import { clamp } from './pc-utils.ts'
 
 const SENSITIVITY = 0.0024
 const TOUCH_SENSITIVITY = 0.006
-const clampPitch = (angle: number): number => Math.max(-1.45, Math.min(1.45, angle))
-
+const clampPitch = (angle: number): number => clamp(angle, -1.45, 1.45)
+const EDGE_KEYS = new Map<number, number>([
+  [KEY_SPACE, Buttons.jump],
+  [KEY_R, Buttons.reload],
+  [KEY_E, Buttons.interact],
+  [KEY_Q, Buttons.callout],
+  [KEY_G, Buttons.throw],
+  [KEY_ALT, Buttons.roll],
+])
+const HOLD_KEYS: readonly (readonly [number, number])[] = [
+  ...EDGE_KEYS,
+  [KEY_C, Buttons.crouch],
+  [KEY_SHIFT, Buttons.sprint],
+]
+const PAD_BUTTONS: readonly (readonly [number, number])[] = [
+  [0, Buttons.jump],
+  [1, Buttons.crouch],
+  [2, Buttons.reload],
+  [3, Buttons.roll],
+  [4, Buttons.throw],
+  [5, Buttons.interact],
+  [6, Buttons.aim],
+  [7, Buttons.fire],
+  [10, Buttons.sprint],
+  [12, Buttons.callout],
+]
+const TOUCH_CONTROLS: readonly (readonly [string, number])[] = [
+  ['USE', Buttons.interact],
+  ['CALL', Buttons.callout],
+  ['ROLL', Buttons.roll],
+  ['THROW', Buttons.throw],
+  ['JUMP', Buttons.jump],
+  ['CROUCH', Buttons.crouch],
+  ['RELOAD', Buttons.reload],
+  ['AIM', Buttons.aim],
+  ['FIRE', Buttons.fire],
+]
+const RELEASE_EVENTS = ['pointerup', 'pointercancel', 'lostpointercapture'] as const
 /** Input samples contain intent only; cameras and physics consume them independently. */
 export class GameInput {
   readonly keyboard: Keyboard
   readonly mouse: Mouse
   private settings = loadSettings()
-  configure(settings: FrontierSettings): void {
-    this.settings = settings
-    this.controls.classList.toggle('left-handed', settings.leftHanded)
-    // On the shared root so overlays such as the voice control can clear the thumbs.
-    const host = this.controls.parentElement ?? this.controls
-    host.style.setProperty('--control-scale', String(settings.controlScale))
-    host.style.setProperty('--stick-scale', String(settings.joyScale))
-  }
   readonly cursor = { x: 0, y: 0 }
   cursorAim = true as boolean
   private lastTouchAt = Number.NEGATIVE_INFINITY
@@ -55,35 +85,23 @@ export class GameInput {
   private readonly controls: HTMLElement
   private readonly movementHint: HTMLElement
   private readonly buttons = new Map<number, HTMLButtonElement>()
+  private readonly canvas: HTMLCanvasElement
   get enabled(): boolean {
     return !this.controls.inert
   }
-  private readonly canvas: HTMLCanvasElement
   constructor(canvas: HTMLCanvasElement, parent: HTMLElement) {
     this.canvas = canvas
     this.keyboard = new Keyboard(document.body)
     this.mouse = new Mouse(canvas)
-    this.controls = document.createElement('div')
-    this.controls.className = 'pc-touch-controls'
-    this.movementHint = document.createElement('div')
-    this.movementHint.className = 'pc-movement-hint'
-    this.movementHint.textContent = 'MOVE'
-    this.controls.append(this.movementHint)
-    for (const [name, bit] of [
-      ['USE', Buttons.interact],
-      ['CALL', Buttons.callout],
-      ['ROLL', Buttons.roll],
-      ['THROW', Buttons.throw],
-      ['JUMP', Buttons.jump],
-      ['CROUCH', Buttons.crouch],
-      ['RELOAD', Buttons.reload],
-      ['AIM', Buttons.aim],
-      ['FIRE', Buttons.fire],
-    ] as const) {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.textContent = name
-      button.className = `pc-control pc-${name.toLowerCase()}`
+    const { signal } = this.abort
+    this.movementHint = h('div', { className: 'pc-movement-hint' }, 'MOVE')
+    this.controls = h('div', { className: 'pc-touch-controls' }, this.movementHint)
+    for (const [name, bit] of TOUCH_CONTROLS) {
+      const button = h(
+        'button',
+        { type: 'button', className: `pc-control pc-${name.toLowerCase()}` },
+        name,
+      )
       button.setAttribute('aria-label', name)
       button.addEventListener(
         'pointerdown',
@@ -99,7 +117,7 @@ export class GameInput {
           this.tap(bit)
           button.classList.add('held')
         },
-        { signal: this.abort.signal },
+        { signal },
       )
       const release = (event: PointerEvent): void => {
         this.held.delete(event.pointerId)
@@ -112,9 +130,9 @@ export class GameInput {
           button.classList.remove('held')
         }
       }
-      button.addEventListener('pointerup', release, { signal: this.abort.signal })
-      button.addEventListener('pointercancel', release, { signal: this.abort.signal })
-      button.addEventListener('lostpointercapture', release, { signal: this.abort.signal })
+      for (const type of RELEASE_EVENTS) {
+        button.addEventListener(type, release, { signal })
+      }
       this.controls.append(button)
       this.buttons.set(bit, button)
     }
@@ -122,15 +140,13 @@ export class GameInput {
     this.mouse.on('mousemove', this.look)
     this.mouse.on('mousedown', this.mouseDown)
     this.keyboard.on('keydown', this.keyDown)
-    canvas.addEventListener('pointerdown', this.down, { signal: this.abort.signal })
-    canvas.addEventListener('pointermove', this.move, { signal: this.abort.signal })
-    canvas.addEventListener('pointerup', this.up, { signal: this.abort.signal })
-    canvas.addEventListener('pointercancel', this.up, { signal: this.abort.signal })
-    canvas.addEventListener('lostpointercapture', this.up, { signal: this.abort.signal })
-    canvas.addEventListener('contextmenu', (event) => event.preventDefault(), {
-      signal: this.abort.signal,
-    })
-    window.addEventListener('blur', () => this.release(), { signal: this.abort.signal })
+    canvas.addEventListener('pointerdown', this.down, { signal })
+    canvas.addEventListener('pointermove', this.move, { signal })
+    for (const type of RELEASE_EVENTS) {
+      canvas.addEventListener(type, this.up, { signal })
+    }
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal })
+    window.addEventListener('blur', () => this.release(), { signal })
     document.addEventListener(
       'visibilitychange',
       () => {
@@ -138,8 +154,16 @@ export class GameInput {
           this.release()
         }
       },
-      { signal: this.abort.signal },
+      { signal },
     )
+  }
+  configure(settings: FrontierSettings): void {
+    this.settings = settings
+    this.controls.classList.toggle('left-handed', settings.leftHanded)
+    // On the shared root so overlays such as the voice control can clear the thumbs.
+    const host = this.controls.parentElement ?? this.controls
+    host.style.setProperty('--control-scale', String(settings.controlScale))
+    host.style.setProperty('--stick-scale', String(settings.joyScale))
   }
   tap(bit: number): void {
     this.edges.set(bit, performance.now() + 100)
@@ -157,17 +181,7 @@ export class GameInput {
     }
   }
   private readonly keyDown = (event: { key: number }): void => {
-    if (!this.enabled) {
-      return
-    }
-    const bit = new Map([
-      [KEY_SPACE, Buttons.jump],
-      [KEY_R, Buttons.reload],
-      [KEY_E, Buttons.interact],
-      [KEY_Q, Buttons.callout],
-      [KEY_G, Buttons.throw],
-      [KEY_ALT, Buttons.roll],
-    ]).get(event.key)
+    const bit = this.enabled ? EDGE_KEYS.get(event.key) : undefined
     if (bit) {
       this.tap(bit)
     }
@@ -183,21 +197,15 @@ export class GameInput {
     if (!this.enabled || document.pointerLockElement !== this.canvas) {
       return
     }
-    this.yaw -= event.dx * SENSITIVITY * this.settings.mouseSens
-    this.pitch = clampPitch(
-      this.pitch -
-        event.dy * SENSITIVITY * this.settings.mouseSens * (this.settings.invertY ? -1 : 1),
-    )
+    const s = SENSITIVITY * this.settings.mouseSens
+    this.steer(event.dx * s, event.dy * s)
   }
   private readonly down = (event: PointerEvent): void => {
     if (!this.enabled) {
       return
     }
     if (event.pointerType === 'mouse') {
-      if (this.settings.view === 'top') {
-        return
-      }
-      if (document.pointerLockElement !== this.canvas) {
+      if (this.settings.view !== 'top' && document.pointerLockElement !== this.canvas) {
         void this.canvas.requestPointerLock()?.catch(() => undefined)
       }
       return
@@ -206,14 +214,10 @@ export class GameInput {
     this.lastTouchAt = performance.now()
     this.cursorAim = false
     const box = this.canvas.getBoundingClientRect()
-    const kind = (
-      this.settings.leftHanded
-        ? event.clientX > box.left + box.width * 0.55
-        : event.clientX < box.left + box.width * 0.45
-    )
-      ? 'move'
-      : 'look'
-    if ([...this.pointers.values()].some((pointer) => pointer.kind === kind)) {
+    const onRight = event.clientX > box.left + box.width * 0.55
+    const onLeft = event.clientX < box.left + box.width * 0.45
+    const kind = (this.settings.leftHanded ? onRight : onLeft) ? 'move' : 'look'
+    if ([...this.pointers.values()].some((p) => p.kind === kind)) {
       return
     }
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, kind })
@@ -227,34 +231,29 @@ export class GameInput {
     event.preventDefault()
     this.lastTouchAt = performance.now()
     if (origin.kind === 'move') {
+      const denom = 60 * this.settings.joyScale
       this.updateStick(
-        Math.max(-1, Math.min(1, (event.clientX - origin.x) / (60 * this.settings.joyScale))),
-        Math.max(-1, Math.min(1, (event.clientY - origin.y) / (60 * this.settings.joyScale))),
+        clamp((event.clientX - origin.x) / denom, -1, 1),
+        clamp((event.clientY - origin.y) / denom, -1, 1),
       )
-    } else {
-      this.cursorAim = false
-      if (this.settings.view === 'top') {
-        const dx = event.clientX - origin.x
-        const dz = event.clientY - origin.y
-        if (Math.hypot(dx, dz) > 4) {
-          this.yaw = Math.atan2(-dx, -dz)
-        }
-        return
-      }
-      const sensitivity =
-        this.settings.touchSens *
-        (this.actionButtons() & Buttons.aim ? this.settings.touchAdsSens : 1)
-      this.yaw -= (event.clientX - origin.x) * TOUCH_SENSITIVITY * sensitivity
-      this.pitch = clampPitch(
-        this.pitch -
-          (event.clientY - origin.y) *
-            TOUCH_SENSITIVITY *
-            sensitivity *
-            (this.settings.invertY ? -1 : 1),
-      )
-      origin.x = event.clientX
-      origin.y = event.clientY
+      return
     }
+    this.cursorAim = false
+    if (this.settings.view === 'top') {
+      const dx = event.clientX - origin.x
+      const dz = event.clientY - origin.y
+      if (Math.hypot(dx, dz) > 4) {
+        this.yaw = Math.atan2(-dx, -dz)
+      }
+      return
+    }
+    const s =
+      TOUCH_SENSITIVITY *
+      this.settings.touchSens *
+      (this.actionButtons() & Buttons.aim ? this.settings.touchAdsSens : 1)
+    this.steer((event.clientX - origin.x) * s, (event.clientY - origin.y) * s)
+    origin.x = event.clientX
+    origin.y = event.clientY
   }
   private readonly up = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse') {
@@ -279,7 +278,6 @@ export class GameInput {
     }
   }
   private updateStick(x: number, z: number): void {
-    // Only the movement hint reads these two inherited CSS values.
     if (x !== this.touchX) {
       this.touchX = x
       this.movementHint.style.setProperty('--move-x', `${x * 22}px`)
@@ -326,32 +324,13 @@ export class GameInput {
     for (const bit of this.held.values()) {
       buttons |= bit
     }
-    if (this.keyboard.isPressed(KEY_SPACE)) {
-      buttons |= Buttons.jump
+    for (const [code, bit] of HOLD_KEYS) {
+      if (this.keyboard.isPressed(code)) {
+        buttons |= bit
+      }
     }
-    if (
-      this.keyboard.isPressed(KEY_SHIFT) ||
-      (this.settings.autoSprint && Math.hypot(this.touchX, this.touchZ) > 0.95)
-    ) {
+    if (this.settings.autoSprint && Math.hypot(this.touchX, this.touchZ) > 0.95) {
       buttons |= Buttons.sprint
-    }
-    if (this.keyboard.isPressed(KEY_C)) {
-      buttons |= Buttons.crouch
-    }
-    if (this.keyboard.isPressed(KEY_R)) {
-      buttons |= Buttons.reload
-    }
-    if (this.keyboard.isPressed(KEY_E)) {
-      buttons |= Buttons.interact
-    }
-    if (this.keyboard.isPressed(KEY_Q)) {
-      buttons |= Buttons.callout
-    }
-    if (this.keyboard.isPressed(KEY_ALT)) {
-      buttons |= Buttons.roll
-    }
-    if (this.keyboard.isPressed(KEY_G)) {
-      buttons |= Buttons.throw
     }
     if (document.pointerLockElement === this.canvas || this.settings.view === 'top') {
       if (this.mouse.isPressed(MOUSEBUTTON_LEFT)) {
@@ -363,6 +342,10 @@ export class GameInput {
     }
     return buttons
   }
+  private steer(dyaw: number, dpitch: number): void {
+    this.yaw -= dyaw
+    this.pitch = clampPitch(this.pitch - dpitch * (this.settings.invertY ? -1 : 1))
+  }
   private steerGamepad(rx: number, ry: number, seconds: number, lookScale?: () => number): void {
     if (!(rx || ry)) {
       return
@@ -372,12 +355,11 @@ export class GameInput {
       this.yaw = Math.atan2(-rx, -ry)
       return
     }
-    const dt = Math.min(0.1, Math.max(0, seconds)) * (lookScale?.() ?? 1)
-    this.yaw -= rx * 4.5 * dt
-    this.pitch = clampPitch(this.pitch - ry * 3 * dt * (this.settings.invertY ? -1 : 1))
+    const dt = clamp(seconds, 0, 0.1) * (lookScale?.() ?? 1)
+    this.steer(rx * 4.5 * dt, ry * 3 * dt)
   }
   sample(seq: number, seconds = 1 / 60, gamepadLookScale?: () => number): PlayerInput {
-    const key = (...keys: number[]): boolean => keys.some((code) => this.keyboard.isPressed(code))
+    const key = (...keys: number[]) => keys.some((code) => this.keyboard.isPressed(code))
     if (!this.enabled) {
       return { seq, moveX: 0, moveZ: 0, yaw: this.yaw, pitch: this.pitch, buttons: 0 }
     }
@@ -386,43 +368,18 @@ export class GameInput {
     let buttons = this.actionButtons()
     const gamepad = navigator.getGamepads?.().find((pad) => pad?.connected)
     if (gamepad) {
-      const axis = (index: number): number => {
-        const value = gamepad.axes[index] ?? 0
-        return Math.abs(value) > 0.15 ? value : 0
+      const axis = (i: number) => {
+        const v = gamepad.axes[i] ?? 0
+        return Math.abs(v) > 0.15 ? v : 0
       }
       x += axis(0)
       z += axis(1)
       const ads = gamepad.buttons[6]?.pressed
       this.steerGamepad(axis(2), axis(3), seconds, ads ? gamepadLookScale : undefined)
-      if (gamepad.buttons[0]?.pressed) {
-        buttons |= Buttons.jump
-      }
-      if (ads) {
-        buttons |= Buttons.aim
-      }
-      if (gamepad.buttons[7]?.pressed) {
-        buttons |= Buttons.fire
-      }
-      if (gamepad.buttons[2]?.pressed) {
-        buttons |= Buttons.reload
-      }
-      if (gamepad.buttons[1]?.pressed) {
-        buttons |= Buttons.crouch
-      }
-      if (gamepad.buttons[3]?.pressed) {
-        buttons |= Buttons.roll
-      }
-      if (gamepad.buttons[4]?.pressed) {
-        buttons |= Buttons.throw
-      }
-      if (gamepad.buttons[5]?.pressed) {
-        buttons |= Buttons.interact
-      }
-      if (gamepad.buttons[12]?.pressed) {
-        buttons |= Buttons.callout
-      }
-      if (gamepad.buttons[10]?.pressed) {
-        buttons |= Buttons.sprint
+      for (const [idx, bit] of PAD_BUTTONS) {
+        if (gamepad.buttons[idx]?.pressed) {
+          buttons |= bit
+        }
       }
     }
     const length = Math.max(1, Math.hypot(x, z))

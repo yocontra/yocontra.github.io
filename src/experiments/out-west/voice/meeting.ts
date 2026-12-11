@@ -3,13 +3,11 @@ import type { RTKParticipant } from '@cloudflare/realtimekit'
 import { reportMicrophoneAccess } from './input-device.ts'
 
 const GAME_ID = /^\d+$/u
-
 export interface VoiceCredentials {
   generation: number
   meetingId: string
   token: string
 }
-
 /** Standby capture is local and needs no SDK import, meeting, token, or provider connection. */
 export async function captureMicrophone(deviceId = ''): Promise<MediaStreamTrack> {
   if (!(globalThis.isSecureContext && navigator.mediaDevices?.getUserMedia)) {
@@ -49,7 +47,6 @@ export async function captureMicrophone(deviceId = ''): Promise<MediaStreamTrack
     throw error
   }
 }
-
 /** Import and join only after authoritative speech plus a distinct eligible human audience. */
 export async function prepareVoiceMeeting(
   credentials: VoiceCredentials,
@@ -83,7 +80,6 @@ export async function prepareVoiceMeeting(
   }
   return meeting
 }
-
 /** Publish the caller's gated stream as a custom track after joining. */
 export async function publishVoiceMicrophone(
   meeting: Client,
@@ -102,12 +98,10 @@ export async function publishVoiceMicrophone(
   }
   return true
 }
-
 export async function releaseVoiceMeeting(meeting: Client): Promise<void> {
   meeting.self.cleanUpTracks()
   await meeting.leave().catch(() => undefined)
 }
-
 export function microphoneFailure(permission: string | undefined): string {
   if (permission === 'DENIED' || permission === 'SYSTEM_DENIED') {
     return 'Microphone blocked. Allow microphone access in your browser settings, then retry.'
@@ -120,7 +114,6 @@ export function microphoneFailure(permission: string | undefined): string {
   }
   return 'Microphone was not started. Retry voice and allow microphone access.'
 }
-
 /** The game id carried in `customParticipantId`; 0 is a real Frontier player and Duel seat. */
 export function gameId(custom: string | undefined): number | null {
   if (typeof custom !== 'string' || !GAME_ID.test(custom)) {
@@ -129,7 +122,6 @@ export function gameId(custom: string | undefined): number | null {
   const id = Number(custom)
   return Number.isSafeInteger(id) ? id : null
 }
-
 export function safeTrack(p: RTKParticipant): MediaStreamTrack | null {
   try {
     return p.audioTrack ?? null

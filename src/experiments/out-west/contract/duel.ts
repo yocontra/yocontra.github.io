@@ -37,15 +37,11 @@
  *
  * All money is whole dollars. All times are milliseconds unless the name says otherwise.
  */
-
 import type { Loadout } from '../data/catalog.ts'
 import type { Dyes } from '../data/dye.ts'
 import type { VoiceClientControl, VoiceServerControl } from './voice.ts'
-
 export const CONTRACT_VERSION = 1
-
 // --- constants the client may display ------------------------------------------------------------
-
 export const INTRO_MS = 3000
 export const READY_TIMEOUT_MS = 10_000
 export const PACE_MS = 500
@@ -65,7 +61,6 @@ export const RECONNECT_GRACE_MS = 5000
 export const GHOST_BUTTON_AFTER_MS = 8000
 /** The matchmaker gives you a ghost after this long. */
 export const GHOST_FALLBACK_MS = 18_000
-
 /** Fake-out cues a Bounty Hunt duel can play. Never a bell timbre. */
 export const PVP_CUES = [
   'crow',
@@ -79,7 +74,6 @@ export const PVP_CUES = [
   'piano-stop',
 ] as const
 export type PvpCue = (typeof PVP_CUES)[number]
-
 /** Fixed-list taunts. No free text anywhere. */
 export const TAUNTS = [
   'draw',
@@ -90,12 +84,9 @@ export const TAUNTS = [
   'good-duel',
 ] as const
 export type Taunt = (typeof TAUNTS)[number]
-
 // --- shared shapes -------------------------------------------------------------------------------
-
 /** 0 or 1. Your seat is in `hello.you`. */
 export type Seat = 0 | 1
-
 /** What the opponent's poster shows. A ghost carries only what an opponent already sees. */
 export interface Poster {
   name: string
@@ -116,25 +107,19 @@ export interface Poster {
   /** `'human'` for a live player, `'ghost'` for a recorded player, `'outlaw'` for a Town Outlaw. */
   kind: OpponentKind
 }
-
 export type OpponentKind = 'human' | 'ghost' | 'outlaw'
-
 export type DuelMode = 'pvp' | 'ghost'
-
 // --- HTTP ----------------------------------------------------------------------------------------
-
 /** `POST /queue/ticket` (Bearer auth). */
 export interface QueueTicketRequest {
   /** Cloudflare Turnstile token. Required in production. */
   turnstileToken: string
 }
-
 export interface QueueTicketResponse {
   ticket: string
   /** `wss://…/queue/ws?ticket=…` */
   wsUrl: string
 }
-
 /** `GET /duel/:matchId` (Bearer auth, either player): the committed outcome, once settled. */
 export interface MatchSummary {
   matchId: string
@@ -142,13 +127,11 @@ export interface MatchSummary {
   outcome: MatchOutcome | null
   settled: boolean
 }
-
 /** `GET /duel/settings` and `PUT /duel/settings` (Bearer): "Let my ghost ride" (on by default). */
 export interface DuelSettings {
   /** True when the player has switched their ghost off. Opting out deletes the ghost at once. */
   ghostOptOut: boolean
 }
-
 /** `GET /duel/stats` (Bearer): the player's public Bounty Hunt standing. */
 export interface DuelStatsResponse {
   streak: number
@@ -158,9 +141,7 @@ export interface DuelStatsResponse {
   draws: number
   cowardice: number
 }
-
 // --- queue socket --------------------------------------------------------------------------------
-
 export type QueueClientMessage =
   /** Reply to `ping` immediately with the same `n`. */
   | { type: 'pong'; n: number }
@@ -168,7 +149,6 @@ export type QueueClientMessage =
   | { type: 'ghost' }
   /** Leave the queue. The server closes the socket. */
   | { type: 'leave' }
-
 export type QueueRefusal =
   /** The daily free-tier allocation is reached. Try again after midnight UTC. */
   | 'budget'
@@ -182,7 +162,6 @@ export type QueueRefusal =
   | 'unauthorized'
   /** No profile yet. */
   | 'no-profile'
-
 export type QueueServerMessage =
   | {
       type: 'queued'
@@ -218,9 +197,7 @@ export type QueueServerMessage =
     }
   | { type: 'refused'; reason: QueueRefusal; message: string; retryAfterS?: number }
   | { type: 'error'; message: string }
-
 // --- room socket ---------------------------------------------------------------------------------
-
 export type RoomClientMessage =
   /** Reply to `ping` immediately. */
   | { type: 'pong'; n: number }
@@ -242,7 +219,6 @@ export type RoomClientMessage =
   /** "Flee": counts as a dodge before the walk starts and a forfeit after. Results: just leaves. */
   | { type: 'flee' }
   | VoiceClientControl
-
 /** A beat of the duel. `sync` and `beat` carry the current one. */
 export type Beat =
   | 'intro'
@@ -254,7 +230,6 @@ export type Beat =
   | 'result'
   | 'rematch'
   | 'closed'
-
 export type MatchOutcome =
   /** A clean kill after the call. */
   | 'win'
@@ -268,7 +243,6 @@ export type MatchOutcome =
   | 'draw'
   /** Neither fired within 1.5 s of the call. */
   | 'froze'
-
 /** Your side of the settlement. */
 export interface Settlement {
   /** Net change to your purse (negative for a loss). */
@@ -297,13 +271,11 @@ export interface Settlement {
   /** Dollars the level-ups in this duel paid ($25 × each new level), as booked. 0 if none. */
   levelReward: number
 }
-
 /** The level-up numbers of a settlement. */
 export type SettlementLevels = Pick<
   Settlement,
   'xpBefore' | 'xpAfter' | 'levelBefore' | 'levelAfter' | 'levelReward'
 >
-
 /** A settlement's level-up numbers, or null when there is no settlement. */
 export function settlementLevels(s: Settlement | null | undefined): SettlementLevels | null {
   return s
@@ -316,7 +288,6 @@ export function settlementLevels(s: Settlement | null | undefined): SettlementLe
       }
     : null
 }
-
 export interface DuelResult {
   type: 'result'
   serverTime: number
@@ -336,7 +307,6 @@ export interface DuelResult {
   /** True once the match row and ledger commit. */
   settled: boolean
 }
-
 export type RoomServerMessage =
   | {
       type: 'hello'

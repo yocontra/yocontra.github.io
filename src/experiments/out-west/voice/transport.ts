@@ -20,10 +20,8 @@ interface Options {
 }
 
 export class VoiceTransport {
-  private readonly live = {
-    sequence: 0,
-    sending: false,
-  }
+  private sequence = 0
+  private sending = false
   private readonly o: Options
   private readonly receive: VoiceReceiveController
   private meeting: Client | null = null
@@ -34,7 +32,6 @@ export class VoiceTransport {
   private microphoneSwitch: Promise<unknown> = Promise.resolve()
   private connection: Promise<void> = Promise.resolve()
   private sourceMicrophone: MediaStreamTrack | null = null
-
   constructor(options: Options) {
     this.o = options
     this.receive = new VoiceReceiveController({
@@ -44,42 +41,41 @@ export class VoiceTransport {
       hasMeeting: () => this.meeting,
     })
   }
-
   connect(credentials: VoiceCredentials, microphone: MediaStreamTrack | null): Promise<void> {
     this.connection = this.join(credentials, microphone)
     return this.connection
   }
-
   private async join(
     credentials: VoiceCredentials,
     microphone: MediaStreamTrack | null,
   ): Promise<void> {
-    const previous = this.stop()
-    const sequence = this.live.sequence
-    await previous
-    if (sequence !== this.live.sequence) {
+    const prev = this.stop()
+    const seq = this.sequence
+    await prev
+    if (seq !== this.sequence) {
       return
     }
     let candidate: Client | null = null
     let channel: VoiceMicrophone | null = null
     try {
-      candidate = await prepareVoiceMeeting(credentials, () => this.live.sequence === sequence)
+      const alive = () => this.sequence === seq
+      candidate = await prepareVoiceMeeting(credentials, alive)
       if (!candidate) {
         return
       }
       this.joining = candidate
       await candidate.join()
-      if (sequence !== this.live.sequence) {
+      if (!alive()) {
         return
       }
       await candidate.participants.setViewMode('MANUAL')
-      if (sequence !== this.live.sequence) {
+      if (!alive()) {
         return
       }
       if (microphone?.readyState === 'live') {
-        channel = await this.publish(candidate, microphone, () => this.live.sequence === sequence)
+        channel = await this.publish(candidate, microphone, alive)
       }
-      if (sequence !== this.live.sequence) {
+      if (!alive()) {
         return
       }
       this.meeting = candidate
@@ -88,16 +84,14 @@ export class VoiceTransport {
       this.sourceMicrophone = channel ? microphone : null
       channel = null
       this.bindMeeting(candidate)
-      this.setSending(this.live.sending)
+      this.setSending(this.sending)
       this.receive.reconcile(true)
       candidate = null
       this.o.onState('live')
     } catch (error) {
-      if (sequence === this.live.sequence) {
-        this.o.onState(
-          'error',
-          error instanceof Error ? error.message : 'Voice connection failed. Retry voice.',
-        )
+      if (seq === this.sequence) {
+        const msg = error instanceof Error ? error.message : 'Voice connection failed. Retry voice.'
+        this.o.onState('error', msg)
       }
     } finally {
       channel?.dispose()
@@ -109,12 +103,10 @@ export class VoiceTransport {
       }
     }
   }
-
   setSending(on: boolean): void {
-    this.live.sending = on
+    this.sending = on
     this.mic?.setSending(on)
   }
-
   private async publish(
     meeting: Client,
     microphone: MediaStreamTrack,
@@ -138,19 +130,18 @@ export class VoiceTransport {
       }
     }
   }
-
   /** Serialize native producer changes on the current meeting; never touch a replacement meeting. */
   async replaceMicrophone(
     microphone: MediaStreamTrack | null,
     active: () => boolean,
   ): Promise<boolean> {
-    const sequence = this.live.sequence
+    const seq = this.sequence
     await this.connection
     const meeting = this.meeting
-    if (!(active() && meeting && this.live.sequence === sequence)) {
+    if (!(active() && meeting && this.sequence === seq)) {
       return false
     }
-    const current = () => active() && this.meeting === meeting && this.live.sequence === sequence
+    const current = () => active() && this.meeting === meeting && this.sequence === seq
     const change = this.microphoneSwitch.then(async () => {
       if (!current()) {
         return false
@@ -181,7 +172,7 @@ export class VoiceTransport {
       }
       this.mic = channel
       this.sourceMicrophone = microphone
-      this.setSending(this.live.sending)
+      this.setSending(this.sending)
       return true
     })
     this.microphoneSwitch = change.catch(() => undefined)
@@ -192,15 +183,12 @@ export class VoiceTransport {
       return false
     })
   }
-
   resumeReceive(): void {
     this.receive.resume()
   }
-
   setSpeakers(ids: readonly number[]): void {
     this.receive.setSpeakers(ids)
   }
-
   update(
     peers: readonly VoicePeer[],
     own: { x: number; z: number } | undefined,
@@ -208,15 +196,12 @@ export class VoiceTransport {
   ): void {
     this.receive.update(peers, own, silenced)
   }
-
   private addParticipant(p: RTKParticipant): void {
     this.receive.addParticipant(p)
   }
-
   private dropParticipant(p: RTKParticipant): void {
     this.receive.dropParticipant(p)
   }
-
   private bindMeeting(meeting: Client): void {
     const unbindJoined = this.receive.bindJoined(meeting, {
       add: (p) => this.addParticipant(p),
@@ -225,9 +210,9 @@ export class VoiceTransport {
     const left = () => {
       if (this.meeting === meeting) {
         const stopped = this.stop()
-        const sequence = this.live.sequence
+        const seq = this.sequence
         void stopped.then(() => {
-          if (sequence === this.live.sequence) {
+          if (seq === this.sequence) {
             this.o.onState('error', 'Voice connection lost. Retry voice.')
           }
         })
@@ -239,12 +224,11 @@ export class VoiceTransport {
       meeting.self.off('roomLeft', left)
     }
   }
-
   async stop(): Promise<void> {
     const meeting = this.meeting ?? this.joining
     this.meeting = null
     this.joining = null
-    this.live.sequence++
+    this.sequence++
     this.microphoneSwitch = Promise.resolve()
     this.mic?.dispose()
     this.mic = null

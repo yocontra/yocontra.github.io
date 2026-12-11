@@ -6,30 +6,27 @@ import type { MeResponse } from '../contract/economy.ts'
 import { money } from '../data/economy.ts'
 import { NAME_CHANGE_PRICE } from '../data/sinks.ts'
 import { changeName, fetchBlocks, setBlocked, unblock } from '../net/social.ts'
-import { button, confirmSheet, el, statusLine } from './sheet.ts'
-
+import { addBtn, button, confirmSheet, el, statusLine, swallow } from './sheet.ts'
 /** The sign-up rules (api/src/names.ts); the server stays the judge. */
-const NAME_MAX = 16
-const NAME_OK = /^[\p{L}\p{N} ._'-]+$/u
-
-const SPACES = /\s+/gu
-const tidy = (raw: string): string => raw.normalize('NFKC').replace(SPACES, ' ').trim()
-
+export const NAME_MAX = 16
+export const NAME_CHARS = /^[\p{L}\p{N} ._'-]+$/u
+export const tidyName = (raw: string): string => raw.normalize('NFKC').replace(/\s+/gu, ' ').trim()
 /** A sign-up-shaped name check before spending a trip to the server. */
-function nameProblem(name: string, current: string): string | null {
+export function nameProblem(name: string, current?: string): string | null {
   const len = [...name].length
-  if (len === 0 || len > NAME_MAX) {
-    return `1 to ${NAME_MAX} characters.`
+  if (!name || len > NAME_MAX) {
+    if (current !== undefined) {
+      return `1 to ${NAME_MAX} characters.`
+    }
+    return name ? `${NAME_MAX} characters or fewer.` : 'Pick a name.'
   }
-  if (!NAME_OK.test(name)) {
+  if (!NAME_CHARS.test(name)) {
     return "Letters, numbers, spaces and . _ ' - only."
   }
-  if (name.toLowerCase() === current.toLowerCase()) {
-    return 'That’s already your name.'
-  }
-  return null
+  return current !== undefined && name.toLowerCase() === current.toLowerCase()
+    ? 'That’s already your name.'
+    : null
 }
-
 export function mountNameChange(
   host: HTMLElement,
   me: MeResponse,
@@ -40,26 +37,23 @@ export function mountNameChange(
   el('p', 'ow-hub-note', box, `Costs ${money(NAME_CHANGE_PRICE)}. You can change it once a month.`)
   const form = el('form', 'ow-acct-form', box)
   const label = el('label', 'ow-acct-label', form, 'New name')
-  const input = el('input', 'ow-acct-input', label)
-  input.type = 'text'
-  input.maxLength = NAME_MAX
-  input.setAttribute('autocomplete', 'nickname')
-  input.spellcheck = false
-  input.value = me.name
+  const input = el('input', 'ow-acct-input', label, {
+    attrs: { autocomplete: 'nickname' },
+    props: { type: 'text', maxLength: NAME_MAX, spellcheck: false, value: me.name },
+  })
   const say = statusLine(box)
-  const go = el('button', 'ow-btn ow-btn-primary', form, `Change · ${money(NAME_CHANGE_PRICE)}`)
-  go.type = 'submit'
-  go.disabled = me.purse < NAME_CHANGE_PRICE
+  const go = addBtn(form, `Change · ${money(NAME_CHANGE_PRICE)}`, {
+    primary: true,
+    type: 'submit',
+    disabled: me.purse < NAME_CHANGE_PRICE,
+  })
   if (go.disabled) {
     say(`You need ${money(NAME_CHANGE_PRICE - me.purse)} more.`)
   }
-  for (const t of ['keydown', 'keyup']) {
-    // typing a name never walks, draws or pauses
-    input.addEventListener(t, (e) => e.stopPropagation())
-  }
+  swallow(input, true)
   form.addEventListener('submit', (e) => {
     e.preventDefault()
-    const name = tidy(input.value)
+    const name = tidyName(input.value)
     const problem = nameProblem(name, me.name)
     if (problem) {
       say(problem, 'error')
@@ -89,7 +83,6 @@ export function mountNameChange(
       .catch(() => undefined)
   })
 }
-
 export function mountBlocks(host: HTMLElement): void {
   const box = el('section', 'ow-standing ow-feat-blocks', host)
   el('h3', 'ow-standing-h', box, 'Blocked players')

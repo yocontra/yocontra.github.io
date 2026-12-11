@@ -1,27 +1,12 @@
-import { memo, useMemo } from 'react'
-import type { TowerBranch } from '../../types.ts'
+import { memo } from 'react'
 import { getSharedModelAssets } from '../assets/index.ts'
-import {
-  MAT_BRASS,
-  MAT_IRON,
-  MAT_METAL,
-  MAT_STONE,
-  MAT_WOOD,
-  SpokedCannonWheel,
-  type TowerBodyProps,
-} from './TowerBases.tsx'
+import { P } from '../partBuilders.tsx'
+import { SpokedCannonWheel, type TowerBodyProps } from './TowerBases.tsx'
 
-const SIDE_PAIR = [
-  { id: 'left', sign: -1 },
-  { id: 'right', sign: 1 },
-] as const
-
-const FIRE_WHEELS = [
-  { id: 'fl', pos: [-0.48, 0.286, 0.26] as [number, number, number], r: 0.25 },
-  { id: 'fr', pos: [0.48, 0.286, 0.26] as [number, number, number], r: 0.25 },
-  { id: 'bl', pos: [-0.48, 0.256, -0.36] as [number, number, number], r: 0.22 },
-  { id: 'br', pos: [0.48, 0.256, -0.36] as [number, number, number], r: 0.22 },
-] as const
+const FIRE_WHEELS = P.SIGNS.flatMap((sx) => [
+  [sx * 0.48, 0.286, 0.26, 0.25] as const,
+  [sx * 0.48, 0.256, -0.36, 0.22] as const,
+])
 
 function FireCoinKettleTurret({
   level,
@@ -30,56 +15,19 @@ function FireCoinKettleTurret({
   level: 1 | 2 | 3 | 4 | 5
   spinARef: TowerBodyProps['animRefs']['spinARef']
 }) {
-  const assets = useMemo(() => getSharedModelAssets(), [])
-  const kettleScale = 1 + (level - 3) * 0.12
+  const a = getSharedModelAssets()
+  const ks = 1 + (level - 3) * 0.12
   return (
     <group>
-      <mesh
-        geometry={assets.cauldronGeom}
-        position={[0, -0.18, -0.16]}
-        scale={kettleScale}
-        castShadow
-      >
-        <meshStandardMaterial
-          map={assets.metalTex}
-          color="#475569"
-          metalness={0.8}
-          roughness={0.28}
-        />
-      </mesh>
-      <mesh position={[0, -0.18 + 0.65 * kettleScale, -0.16]}>
-        <cylinderGeometry args={[0.33 * kettleScale, 0.33 * kettleScale, 0.07, 14]} />
-        <meshStandardMaterial color="#fef08a" emissive="#eab308" emissiveIntensity={2.3} />
-      </mesh>
-      <mesh
-        geometry={assets.cannonBarrelGeom}
-        position={[0, 0.16, 0.54]}
-        rotation={[Math.PI / 2 - 0.1, 0, 0]}
-        scale={[1.15, 0.85, 1.15]}
-        castShadow
-      >
-        <meshStandardMaterial map={assets.brassTex} {...MAT_BRASS} />
-      </mesh>
-      {level >= 4
-        ? SIDE_PAIR.map((s) => (
-            <mesh
-              key={`cb-${s.id}`}
-              geometry={assets.cannonBarrelGeom}
-              position={[s.sign * 0.36, 0.18, 0.42]}
-              rotation={[Math.PI / 2 - 0.1, 0, 0]}
-              scale={[0.58, 0.72, 0.58]}
-              castShadow
-            >
-              <meshStandardMaterial color="#facc15" metalness={0.88} roughness={0.18} />
-            </mesh>
-          ))
-        : null}
+      {P.x`
+        c ${0.33 * ks},${0.33 * ks},0.07,14 | 0,${-0.18 + 0.65 * ks},-0.16 | #fef08a,e=#eab308,ei=2.3
+        g ${a.cauldronGeom} | 0,-0.18,-0.16 | mt:c=#475569,m=.8,r=.28 | - | 1 | ${ks}
+        g ${a.cannonBarrelGeom} | 0,0.16,0.54 | br | ${P.HPI - 0.1},0,0 | 1 | 1.15,0.85,1.15
+        ${level >= 4 && P.s((s) => `g ${a.cannonBarrelGeom} | ${s * 0.36},0.18,0.42 | #facc15,r=.18,m=.88 | ${P.HPI - 0.1},0,0 | 1 | 0.58,0.72,0.58`)}
+      `}
       {level >= 5 ? (
         <group ref={spinARef} position={[0, 0.86, -0.16]}>
-          <mesh>
-            <torusGeometry args={[0.46, 0.06, 8, 20]} />
-            <meshStandardMaterial color="#fde047" emissive="#f59e0b" emissiveIntensity={2.1} />
-          </mesh>
+          {P.x`t 0.46,0.06,8,20 | - | #fde047,e=#f59e0b,ei=2.1`}
         </group>
       ) : null}
     </group>
@@ -93,249 +41,81 @@ function FireStandardCannonTurret({
   level: 1 | 2 | 3 | 4 | 5
   muzzleFlashRef: TowerBodyProps['animRefs']['muzzleFlashRef']
 }) {
-  const assets = useMemo(() => getSharedModelAssets(), [])
+  const a = getSharedModelAssets()
   const scaleY = level === 1 ? 1.05 : 1.08 + (level - 2) * 0.08
-  const tilt = level === 1 ? 0.14 : 0.12
-  const baseY = level === 1 ? 0.08 : 0.1
-  const baseZ = level === 1 ? 0.24 : 0.28
-  const mY = baseY + 0.56 * scaleY * Math.sin(tilt)
-  const mZ = baseZ + 0.56 * scaleY * Math.cos(tilt)
-  const barrels =
-    level === 1
-      ? [{ id: 'center', x: 0 }]
-      : [
-          { id: 'left', x: -0.2 },
-          { id: 'right', x: 0.2 },
-        ]
-
+  const [tilt, baseY, baseZ] = level === 1 ? [0.14, 0.08, 0.24] : [0.12, 0.1, 0.28]
+  const [mY, mZ] = [baseY + 0.56 * scaleY * Math.sin(tilt), baseZ + 0.56 * scaleY * Math.cos(tilt)]
+  const [barrelXs, bW] = [level === 1 ? [0] : [-0.2, 0.2], level === 1 ? 1.05 : 0.92]
+  const m = P.mt(
+    `met=mt:c=#ffffff,m=.8,r=.3 | sh=mt:c=#7f1d1d,m=.76,r=.34 | brl=mt:c=${level >= 3 ? '#992424' : '#4a5568'},m=.62,r=.42 | hrn=#fbbf24,r=.24,m=.84 | orb=#fb923c,e=#ef4444,ei=2.2 | wng=#ef4444,e=#f97316,ei=1.6,m=.55 | lan=#fef08a,e=#fb923c,ei=2.1`,
+  )
   return (
     <group>
-      {barrels.map((b) => (
-        <group key={b.id}>
-          <mesh
-            geometry={assets.cannonBarrelGeom}
-            position={[b.x, baseY, baseZ]}
-            rotation={[Math.PI / 2 - tilt, 0, 0]}
-            scale={[level === 1 ? 1.05 : 0.92, scaleY, level === 1 ? 1.05 : 0.92]}
-            castShadow
-          >
-            <meshStandardMaterial
-              map={assets.metalTex}
-              color={level >= 3 ? '#992424' : '#4a5568'}
-              metalness={0.62}
-              roughness={0.42}
-            />
-          </mesh>
-          <group position={[b.x, mY, mZ]} rotation={[-tilt, 0, 0]}>
-            <mesh>
-              <torusGeometry args={[level === 1 ? 0.2 : 0.175, 0.036, 8, 16]} />
-              <meshStandardMaterial map={assets.brassTex} {...MAT_BRASS} />
-            </mesh>
-            <mesh position={[0, 0, -0.02]}>
-              <sphereGeometry args={[level === 1 ? 0.11 : 0.095, 10, 10]} />
-              <meshBasicMaterial color="#fef08a" />
-            </mesh>
-          </group>
-        </group>
-      ))}
+      {P.m(m)`
+        ${barrelXs.flatMap((bxPos) => [
+          `g ${a.cannonBarrelGeom} | ${bxPos},${baseY},${baseZ} | brl | ${P.HPI - tilt},0,0 | 1 | ${bW},${scaleY},${bW}`,
+          `t ${level === 1 ? 0.2 : 0.175},0.036,8,16 | ${bxPos},${mY},${mZ} | br | ${-tilt},0,0`,
+          `bs ${level === 1 ? 0.11 : 0.095},10,10 | ${bxPos},${mY},${mZ - 0.02} | #fef08a`,
+        ])}
+        g ${a.victorianLanternGeom} | 0,${level >= 3 ? 0.56 : 0.42},${level >= 3 ? -0.34 : -0.06} | lan | - | - | 0.58
+        ${level >= 3 && 'b 0.68,0.48,0.54 | 0,0.18,-0.36 | sh | - | 1'}
+        ${level >= 3 && P.s((s) => `n 0.1,0.46,6 | ${s * 0.26},0.56,0.15 | hrn | -0.4,0,${-s * 0.35}`)}
+        ${level >= 4 && P.sF((s) => [`c 0.09,0.13,0.7,10 | ${s * 0.28},0.72,-0.4 | met | - | 1`, `s 0.13,8,8 | ${s * 0.28},1.1,-0.4 | orb`])}
+        ${level >= 5 && P.s((s) => `b 0.76,0.08,0.5 | ${s * 0.66},0.54,-0.15 | wng | 0.2,${-s * 0.3},${-s * 0.65}`)}
+      `}
       <mesh ref={muzzleFlashRef} position={[0, mY + 0.02, mZ + 0.22]} visible={false}>
         <octahedronGeometry args={[0.38, 0]} />
         <meshBasicMaterial color="#fef08a" transparent opacity={0.92} />
       </mesh>
-      <mesh
-        geometry={assets.victorianLanternGeom}
-        position={[0, level >= 3 ? 0.56 : 0.42, level >= 3 ? -0.34 : -0.06]}
-        scale={0.58}
-      >
-        <meshStandardMaterial color="#fef08a" emissive="#fb923c" emissiveIntensity={2.1} />
-      </mesh>
-      {level >= 3 ? (
-        <group>
-          <mesh position={[0, 0.18, -0.36]} castShadow>
-            <boxGeometry args={[0.68, 0.48, 0.54]} />
-            <meshStandardMaterial map={assets.metalTex} color="#7f1d1d" {...MAT_METAL} />
-          </mesh>
-          {SIDE_PAIR.map((s) => (
-            <mesh
-              key={`fc-${s.id}`}
-              position={[s.sign * 0.26, 0.56, 0.15]}
-              rotation={[-0.4, 0, -s.sign * 0.35]}
-              castShadow
-            >
-              <coneGeometry args={[0.1, 0.46, 6]} />
-              <meshStandardMaterial color="#fbbf24" {...MAT_BRASS} />
-            </mesh>
-          ))}
-        </group>
-      ) : null}
-      {level >= 4
-        ? SIDE_PAIR.map((s) => (
-            <group key={`fs-${s.id}`}>
-              <mesh position={[s.sign * 0.28, 0.72, -0.4]} castShadow>
-                <cylinderGeometry args={[0.09, 0.13, 0.7, 10]} />
-                <meshStandardMaterial map={assets.metalTex} metalness={0.8} roughness={0.3} />
-              </mesh>
-              <mesh position={[s.sign * 0.28, 1.1, -0.4]}>
-                <sphereGeometry args={[0.13, 8, 8]} />
-                <meshStandardMaterial color="#fb923c" emissive="#ef4444" emissiveIntensity={2.2} />
-              </mesh>
-            </group>
-          ))
-        : null}
-      {level >= 5
-        ? SIDE_PAIR.map((s) => (
-            <mesh
-              key={`fw-${s.id}`}
-              position={[s.sign * 0.66, 0.54, -0.15]}
-              rotation={[0.2, -s.sign * 0.3, -s.sign * 0.65]}
-              castShadow
-            >
-              <boxGeometry args={[0.76, 0.08, 0.5]} />
-              <meshStandardMaterial
-                color="#ef4444"
-                emissive="#f97316"
-                emissiveIntensity={1.6}
-                metalness={0.55}
-              />
-            </mesh>
-          ))
-        : null}
     </group>
   )
 }
 
-function getShieldColor(branch: TowerBranch): string {
-  if (branch === 'coin_flame') {
-    return '#eab308'
-  }
-  if (branch === 'big_flame') {
-    return '#991b1b'
-  }
-  return '#94a3b8'
-}
-
-function FireTowerBodyImpl({ level, branch, animRefs }: TowerBodyProps) {
-  const assets = useMemo(() => getSharedModelAssets(), [])
+export const FireTowerBody = memo(function FireTowerBodyImpl({
+  level,
+  branch,
+  animRefs,
+}: TowerBodyProps) {
+  const a = getSharedModelAssets()
   const isCoin = branch === 'coin_flame'
+  const shdCol = isCoin ? '#eab308' : (branch === 'big_flame' && '#991b1b') || '#94a3b8'
+  const m = P.mt(
+    `met=mt:c=#ffffff,m=.82,r=.32 | rng=${isCoin ? 'br' : 'ir'}:c=${isCoin ? '#f5d076' : '#334155'},m=.8,r=.3 | w78=wd:r=.78 | gld=#fde047,e=#eab308,ei=1.6,m=.65 | ht=#f97316,e=#ea580c,ei=1.3 | shd=mt:c=${shdCol},m=.78,r=.34 | ch=wdB:b=.04,c=${level >= 4 ? '#9c6644' : '#ffffff'},r=.8 | fl=#fef08a,e=${isCoin ? '#eab308' : '#f97316'},ei=2.2`,
+  )
   return (
     <group>
-      <mesh position={[0, 0.11, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.96, 1.04, 0.22, 12]} />
-        <meshStandardMaterial
-          map={assets.stoneTex}
-          bumpMap={assets.stoneBump}
-          bumpScale={0.05}
-          {...MAT_STONE}
-        />
-      </mesh>
-      <mesh position={[0, 0.24, 0]} receiveShadow>
-        <cylinderGeometry args={[0.88, 0.92, 0.06, 12]} />
-        <meshStandardMaterial
-          map={assets.woodTex}
-          bumpMap={assets.woodBump}
-          bumpScale={0.04}
-          roughness={0.8}
-        />
-      </mesh>
-      <mesh position={[0, 0.26, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.86, 0.04, 8, 20]} />
-        <meshStandardMaterial
-          map={isCoin ? assets.brassTex : assets.wroughtIronTex}
-          color={isCoin ? '#f5d076' : '#334155'}
-          metalness={0.8}
-          roughness={0.3}
-        />
-      </mesh>
-      {SIDE_PAIR.map((s) => (
-        <group key={`sbz-${s.id}`} position={[s.sign * 0.84, 0, 0.62]}>
-          <mesh position={[0, 0.14, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.14, 0.18, 0.28, 8]} />
-            <meshStandardMaterial map={assets.stoneTex} {...MAT_STONE} />
-          </mesh>
-          <mesh position={[0, 0.36, 0]} castShadow>
-            <cylinderGeometry args={[0.04, 0.06, 0.2, 6]} />
-            <meshStandardMaterial map={assets.wroughtIronTex} {...MAT_IRON} />
-          </mesh>
-          <mesh geometry={assets.flameGeom} position={[0, 0.46, 0]} scale={0.42}>
-            <meshStandardMaterial
-              color="#fef08a"
-              emissive={isCoin ? '#eab308' : '#f97316'}
-              emissiveIntensity={2.2}
-            />
-          </mesh>
-        </group>
-      ))}
-      {isCoin ? (
-        <group position={[-0.78, 0.0, -0.68]} rotation={[0, 0.55, 0]}>
-          <mesh position={[0, 0.14, 0]} castShadow>
-            <boxGeometry args={[0.42, 0.28, 0.28]} />
-            <meshStandardMaterial map={assets.woodTex} roughness={0.78} />
-          </mesh>
-          <mesh position={[0, 0.31, 0]}>
-            <boxGeometry args={[0.36, 0.09, 0.22]} />
-            <meshStandardMaterial
-              color="#fde047"
-              emissive="#eab308"
-              emissiveIntensity={1.6}
-              metalness={0.65}
-            />
-          </mesh>
-        </group>
-      ) : (
-        <group position={[-0.84, 0.13, -0.64]}>
-          <mesh castShadow>
-            <sphereGeometry args={[0.12, 10, 10]} />
-            <meshStandardMaterial map={assets.metalTex} metalness={0.82} roughness={0.32} />
-          </mesh>
-          <mesh position={[0.22, 0, 0.06]} castShadow>
-            <sphereGeometry args={[0.12, 10, 10]} />
-            <meshStandardMaterial map={assets.metalTex} metalness={0.82} roughness={0.32} />
-          </mesh>
-          <mesh position={[0.11, 0.18, 0.02]} castShadow>
-            <sphereGeometry args={[0.12, 10, 10]} />
-            <meshStandardMaterial color="#f97316" emissive="#ea580c" emissiveIntensity={1.3} />
-          </mesh>
-        </group>
-      )}
+      {P.m(m)`
+        c 0.96,1.04,0.22,12 | 0,0.11,0 | stB:r=.86 | - | 3
+        c 0.88,0.92,0.06,12 | 0,0.24,0 | wdB:b=.04,r=.8 | - | 2
+        t 0.86,0.04,8,20 | 0,0.26,0 | rng | ${P.HPI},0,0
+        ${P.sF((s) => [
+          `c 0.14,0.18,0.28,8 | ${s * 0.84},0.14,0.62 | st:r=.86 | - | 3`,
+          `c 0.04,0.06,0.2,6 | ${s * 0.84},0.36,0.62 | ir | - | 1`,
+          `g ${a.flameGeom} | ${s * 0.84},0.46,0.62 | fl | - | - | 0.42`,
+        ])}
+        ${
+          isCoin
+            ? [
+                'b 0.42,0.28,0.28 | -0.78,0.14,-0.68 | w78 | 0,0.55,0',
+                'b 0.36,0.09,0.22 | -0.78,0.31,-0.68 | gld | 0,0.55,0',
+              ]
+            : [
+                's 0.12,10,10 | -0.84,0.13,-0.64 | met | - | 1',
+                's 0.12,10,10 | -0.62,0.13,-0.58 | met | - | 1',
+                's 0.12,10,10 | -0.73,0.31,-0.62 | ht | - | 1',
+              ]
+        }
+      `}
       <group ref={animRefs.turretRef} position={[0, 0.27, 0]}>
-        {SIDE_PAIR.map((s) => (
-          <mesh
-            key={`chk-${s.id}`}
-            geometry={assets.carriageCheekGeom}
-            position={[s.sign * 0.36, 0.38, -0.04]}
-            rotation={[0, Math.PI / 2, 0]}
-            castShadow
-          >
-            <meshStandardMaterial
-              map={assets.woodTex}
-              bumpMap={assets.woodBump}
-              bumpScale={0.04}
-              color={level >= 4 ? '#9c6644' : '#ffffff'}
-              roughness={0.8}
-            />
-          </mesh>
+        {P.m(m)`
+          ${P.s((s) => `g ${a.carriageCheekGeom} | ${s * 0.36},0.38,-0.04 | ch | 0,${P.HPI},0`)}
+          b 0.88,0.12,0.14 | 0,0.28,0.26 | wd | - | 1
+          b 0.88,0.12,0.14 | 0,0.25,-0.36 | wd | - | 1
+          ${level >= 2 && 'b 0.96,0.54,0.08 | 0,0.64,0.36 | shd | -0.18,0,0'}
+        `}
+        {FIRE_WHEELS.map(([wx, wy, wz, r]) => (
+          <SpokedCannonWheel key={`${wx}_${wz}`} position={[wx, wy, wz]} radius={r} />
         ))}
-        <mesh position={[0, 0.28, 0.26]} castShadow>
-          <boxGeometry args={[0.88, 0.12, 0.14]} />
-          <meshStandardMaterial map={assets.woodTex} {...MAT_WOOD} />
-        </mesh>
-        <mesh position={[0, 0.25, -0.36]} castShadow>
-          <boxGeometry args={[0.88, 0.12, 0.14]} />
-          <meshStandardMaterial map={assets.woodTex} {...MAT_WOOD} />
-        </mesh>
-        {FIRE_WHEELS.map((w) => (
-          <SpokedCannonWheel key={w.id} position={w.pos} radius={w.r} />
-        ))}
-        {level >= 2 ? (
-          <mesh position={[0, 0.64, 0.36]} rotation={[-0.18, 0, 0]} castShadow>
-            <boxGeometry args={[0.96, 0.54, 0.08]} />
-            <meshStandardMaterial
-              map={assets.metalTex}
-              color={getShieldColor(branch)}
-              {...MAT_IRON}
-            />
-          </mesh>
-        ) : null}
         <group ref={animRefs.recoilBarrelRef} position={[0, 0.68, 0]}>
           {isCoin ? (
             <FireCoinKettleTurret level={level} spinARef={animRefs.spinARef} />
@@ -346,6 +126,4 @@ function FireTowerBodyImpl({ level, branch, animRefs }: TowerBodyProps) {
       </group>
     </group>
   )
-}
-
-export const FireTowerBody = memo(FireTowerBodyImpl)
+})

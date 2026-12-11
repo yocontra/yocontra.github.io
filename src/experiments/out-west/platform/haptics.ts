@@ -12,14 +12,11 @@ const PATTERNS: Readonly<Record<HapticKind, number | number[]>> = {
   hit: [30, 40, 20],
   beat: 15,
 }
-
 let enabled = true
-
 /** Player setting ("Vibration"). */
 export function setHapticsEnabled(on: boolean): void {
   enabled = on
 }
-
 /** True when a buzz can actually happen here (for showing the setting at all). */
 export function hapticsSupported(): boolean {
   if (platform.kind !== 'web') {
@@ -27,7 +24,6 @@ export function hapticsSupported(): boolean {
   }
   return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && !isIOS()
 }
-
 /** Buzz for the player's own shot, a hit, or a heartbeat. Safe to call anywhere; never throws. */
 export function haptic(kind: HapticKind): void {
   if (!enabled) {

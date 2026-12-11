@@ -2,7 +2,7 @@ import {
   BLEND_NORMAL,
   Curve,
   CurveSet,
-  Entity,
+  type Entity,
   type GraphNode,
   Quat,
   type Texture,
@@ -18,7 +18,23 @@ import { DuelActor } from '../duel/native-actor.ts'
 import { TICK_HZ } from '../ffa/sim/constants.ts'
 import type { World } from '../ffa/sim/state.ts'
 import type { GameApplication } from './application.ts'
+import { addParticles, clamp } from './pc-utils.ts'
 
+const particleEmitter = (
+  game: GameApplication,
+  name: string,
+  colorMap: Texture,
+  opts: Record<string, unknown>,
+): Entity =>
+  addParticles(game.stage, name, {
+    app: game.app,
+    loop: true,
+    preWarm: true,
+    colorMap,
+    blendType: BLEND_NORMAL,
+    useFog: true,
+    ...opts,
+  })
 /** Authored rolling paths plus bounded native particle emitters for airborne desert dust. */
 export class NativeWilds {
   private readonly game: GameApplication
@@ -44,38 +60,22 @@ export class NativeWilds {
     this.rollingNodes = frontier
       ? TUMBLEWEED_ROUTES.map((_, index) => rollers.model.findByName(`rolling-${index}`))
       : []
-    this.motes = new Entity('airborne-dust', game.app)
-    this.motes.addComponent('particlesystem', {
+    this.motes = particleEmitter(game, 'airborne-dust', texture, {
       numParticles: 72,
       lifetime: 6,
       rate: 0.08,
-      loop: true,
-      preWarm: true,
       emitterExtents: new Vec3(20, 3, 20),
-      colorMap: texture,
-      lighting: false,
-      blendType: BLEND_NORMAL,
-      depthWrite: false,
-      useFog: true,
       localVelocityGraph: new CurveSet([0, 0.5, 1, 0.8], [0, 0.08, 1, 0.02], [0, 0.2, 1, 0.35]),
       colorGraph: new CurveSet([0, 0.72, 1, 0.72], [0, 0.57, 1, 0.57], [0, 0.37, 1, 0.37]),
       alphaGraph: new Curve([0, 0, 0.15, 0.16, 0.8, 0.1, 1, 0]),
       scaleGraph: new Curve([0, 0.04, 1, 0.09]),
       rotationSpeedGraph: new Curve([0, 15, 1, 30]),
     })
-    this.devil = new Entity('distant-dust-devil', game.app)
-    this.devil.addComponent('particlesystem', {
+    this.devil = particleEmitter(game, 'distant-dust-devil', texture, {
       numParticles: 48,
       lifetime: 3,
       rate: 0.065,
-      loop: true,
-      preWarm: true,
       emitterExtents: new Vec3(0.6, 0.05, 0.6),
-      colorMap: texture,
-      lighting: false,
-      blendType: BLEND_NORMAL,
-      depthWrite: false,
-      useFog: true,
       localVelocityGraph: new CurveSet(
         [0, 0.6, 0.25, -0.65, 0.5, 0.6, 0.75, -0.65, 1, 0.6],
         [0, 1.15, 1, 1.35],
@@ -86,8 +86,6 @@ export class NativeWilds {
       scaleGraph: new Curve([0, 0.22, 0.6, 0.6, 1, 0.9]),
       rotationSpeedGraph: new Curve([0, 45, 1, 100]),
     })
-    game.stage.addChild(this.motes)
-    game.stage.addChild(this.devil)
     game.app.on('update', this.update)
   }
   static async create(game: GameApplication, mode: 'frontier' | 'duel'): Promise<NativeWilds> {
@@ -113,10 +111,7 @@ export class NativeWilds {
       this.clockSeed = seed
       this.clockTick = tick
     } else {
-      this.clockTick = Math.max(
-        tick - 1,
-        Math.min(tick + 1, this.clockTick + Math.min(dt, 0.1) * TICK_HZ),
-      )
+      this.clockTick = clamp(this.clockTick + Math.min(dt, 0.1) * TICK_HZ, tick - 1, tick + 1)
     }
     anim.playing = false
     layer.activeStateCurrentTime = tumbleweedTime(this.clockTick)

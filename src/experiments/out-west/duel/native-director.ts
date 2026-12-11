@@ -1,5 +1,6 @@
 import type { AudioEngine } from '../audio/audio.ts'
 import type { GameApplication } from '../client/application.ts'
+import { clamp } from '../client/pc-utils.ts'
 import { DEFAULT_LOADOUT, type Loadout } from '../data/catalog.ts'
 import type { Dyes } from '../data/dye.ts'
 import type { DuelOutcome } from '../data/economy.ts'
@@ -16,7 +17,7 @@ import type { Hud } from '../ui/hud.ts'
 import { type ClockEvents, type DuelClock, LocalDuelClock, type Verdict } from './clock.ts'
 import type { DrawPlan } from './judge.ts'
 import type { DuelActor } from './native-actor.ts'
-import { NativeArenas } from './native-arenas.ts'
+import { createDust, NativeArenas } from './native-arenas.ts'
 import { NativeAtmosphere } from './native-atmosphere.ts'
 import { CameraRig } from './native-camera.ts'
 import {
@@ -28,14 +29,15 @@ import {
   shoot,
   wait,
 } from './native-combat.ts'
-import { NativeDust } from './native-dust.ts'
-import { clearMoments, Moments } from './native-moments.ts'
+import { clearMoments, Moments, prepareDuelShotVisuals } from './native-moments.ts'
 import { dressForHub } from './native-outfitter.ts'
 import { NativePortraits } from './native-portrait.ts'
 import { hubShot, lineup, posters, remotePace, update } from './native-presentation.ts'
 import {
   advance,
+  clearOpponents,
   dailyDuel,
+  enterSpecialSession,
   finishRun,
   leaveSpecial,
   loadLevelActors,
@@ -48,9 +50,7 @@ import {
   saloon,
   togglePause,
 } from './native-progress.ts'
-import { prepareDuelShotVisuals } from './native-shot.ts'
 import { RankedDuelClock } from './ranked-clock.ts'
-
 export type NativeRankedConnect = () => Promise<Result<RankedSession>>
 export type NativePhase =
   | 'title'
@@ -74,7 +74,6 @@ export interface NativeContext {
   audio: AudioEngine
 }
 
-/** Duel timing and progression are independent of the engine's presentation objects. */
 export class NativeDirector {
   phase: NativePhase = 'title'
   phaseT = 0
@@ -100,10 +99,8 @@ export class NativeDirector {
   stallHeckled = false as boolean
   callTime = 0
   bellScheduled = false as boolean
-  /** The perf time the scheduled bell reaches the ear; reactions count from it. */
   bellAt = 0
   steadyUntil = 0
-  /** performance.now() as this frame began, before the engine's systems ran; null between frames. */
   frameStart: number | null = null
   plan: DrawPlan | null = null
   enemyAlive = true as boolean
@@ -113,10 +110,8 @@ export class NativeDirector {
   handShot = false as boolean
   shots = 0
   fakes = 0
-  /** He fired and missed this attempt (the grade's second chance). */
   secondChance = false as boolean
   reactionMs: number | null = null
-  /** A press that came just after his hit, for the lose card only. */
   lateMs: number | null = null
   exitDuel: ((verdict: Verdict | null, ms: number | null) => void) | null = null
   dailyModifiers: readonly string[] = []
@@ -137,9 +132,8 @@ export class NativeDirector {
   readonly debris = new NativeDebris()
   readonly atmosphere: NativeAtmosphere
   readonly rig: CameraRig
-  readonly dust: NativeDust
+  readonly dust: ReturnType<typeof createDust>
   readonly portraits: NativePortraits
-  /** Per-attempt presentation (camera beats, slow-mo, cards); see native-moments.ts. */
   m = new Moments()
   pushing = false as boolean
   pushStart = 0
@@ -153,12 +147,13 @@ export class NativeDirector {
   private loading: { stage: boolean; input: boolean } | null = null
   loadFailed = false as boolean
   private retryLoading = false as boolean
+  equipmentEpoch = 0
   constructor(game: GameApplication, c: NativeContext, connectRanked: NativeRankedConnect | null) {
     this.game = game
     this.arenas = new NativeArenas(game)
     this.atmosphere = new NativeAtmosphere(game)
     this.rig = new CameraRig(game.camera)
-    this.dust = new NativeDust(game)
+    this.dust = createDust(game)
     this.portraits = new NativePortraits(game)
     this.c = c
     this.connectRanked = connectRanked
@@ -217,8 +212,7 @@ export class NativeDirector {
     this.arenas.destroy()
     this.atmosphere.destroy()
     this.player?.destroy()
-    this.enemy?.destroy()
-    this.rifleman?.destroy()
+    clearOpponents(this)
     this.leaveSpecial()
   }
   get outlaw() {
@@ -249,10 +243,11 @@ export class NativeDirector {
     this.game.app.on('update', this.tick)
   }
   applySettings(): void {
-    this.c.input.toggleWalk = this.c.save.settings.toggleWalk
-    this.c.input.keys = this.c.save.settings.keys
-    this.c.hud.captions = this.c.save.settings.captions
-    this.c.audio.setMono(this.c.save.settings.mono)
+    const s = this.c.save.settings
+    this.c.input.toggleWalk = s.toggleWalk
+    this.c.input.keys = s.keys
+    this.c.hud.captions = s.captions
+    this.c.audio.setMono(s.mono)
   }
   enter(phase: NativePhase): void {
     this.phase = phase
@@ -326,12 +321,9 @@ export class NativeDirector {
       hint: '',
     })
     this.debris.reset()
-    this.level = Math.max(0, Math.min(OUTLAWS.length - 1, index))
+    this.level = clamp(index, 0, OUTLAWS.length - 1)
     this.duel = -1
-    this.enemy?.destroy()
-    this.rifleman?.destroy()
-    this.enemy = null
-    this.rifleman = null
+    clearOpponents(this)
     const pending: DuelActor[] = []
     try {
       const actors = await loadLevelActors(this, epoch, pending)
@@ -356,11 +348,12 @@ export class NativeDirector {
         this.rifleman = null
         this.loadFailed = true
         this.c.input.enabled = (this.loading?.input ?? false) && !this.paused
+        const sub = error instanceof Error ? error.message : 'The scene could not be prepared.'
         this.c.hud.showCard({
           kind: 'info',
           title: 'COULD NOT LOAD DUEL',
           big: 'Try again',
-          sub: error instanceof Error ? error.message : 'The scene could not be prepared.',
+          sub,
           hint: 'Tap to retry',
         })
       }
@@ -370,7 +363,6 @@ export class NativeDirector {
       }
     }
   }
-  /** Release only this director's stage/input gate on commit, saloon return or disposal. */
   cancelLoading(): void {
     const loading = this.loading
     if (!loading) {
@@ -444,7 +436,6 @@ export class NativeDirector {
   hubShot(shot: string): void {
     hubShot(this, shot)
   }
-  equipmentEpoch = 0
   dress(loadout: Loadout, dyes: Dyes = {}): void {
     dressForHub(this, loadout, dyes)
   }
@@ -464,13 +455,8 @@ export class NativeDirector {
   }
   attachRemote(remote: NonNullable<NativeDirector['remote']>, clock: DuelClock): void {
     this.remote?.close()
-    this.leaveSpecial()
-    this.clock.dispose()
-    this.clock = clock
+    enterSpecialSession(this, clock, 'BOUNTY HUNT')
     this.remote = remote
-    this.specialSave = this.c.save
-    this.c.save = structuredClone(this.c.save)
-    this.c.hud.setMode('BOUNTY HUNT')
   }
   remotePace(paces: number): void {
     remotePace(this, paces)

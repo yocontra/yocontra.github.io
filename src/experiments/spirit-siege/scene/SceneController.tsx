@@ -1,14 +1,268 @@
+import { Environment, Lightformer } from '@react-three/drei'
+import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing'
+import { memo, useMemo } from 'react'
+import { DoubleSide } from 'three'
+import type { BiomePalette } from '../config/biomes.ts'
+import { getConfig } from '../config/rules.ts'
+import { TOWER_SPECS } from '../config/towers.ts'
 import { getHouseDoorRotY } from '../simulation/paths.ts'
 import { CombatRenderer } from './CombatRenderer.tsx'
-import { PlacementController } from './PlacementController.tsx'
-import { SceneWorld } from './SceneWorld.tsx'
+import { TowerPlacementGhost } from './entities/TowerEntity.tsx'
 import type { SceneInnerProps } from './sceneTypes.ts'
-import { TacticalCameraController } from './TacticalHelpers.tsx'
-import { useSceneControllerLogic } from './useSceneControllerLogic.ts'
+import {
+  ArcaneRangeRing,
+  getTacticalTextures,
+  MoonDirectionalLight,
+  OnboardingBeacon,
+  SelectedTileMarker,
+  TacticalCameraController,
+} from './TacticalHelpers.tsx'
+import { type SceneControllerState, useSceneControllerLogic } from './useSceneControllerLogic.ts'
+import { CobblePaths } from './world/CobblePaths.tsx'
+import { GhostGate } from './world/GhostGate.tsx'
+import { BuildableGridOverlay, MoonlitTerrain } from './world/GroundAndGrid.tsx'
+import { HauntedHouse } from './world/HauntedHouseShell.tsx'
+import { YardScenery } from './world/YardScenery.tsx'
+
+export function SceneLighting({
+  activeBiome,
+  shadowMapSize,
+}: {
+  activeBiome: BiomePalette
+  shadowMapSize: [number, number]
+}) {
+  return (
+    <>
+      <Environment resolution={256} frames={1} environmentIntensity={0.72}>
+        <Lightformer
+          form="rect"
+          intensity={2.2}
+          color={activeBiome.sunTint}
+          scale={[28, 28, 1]}
+          position={[6, 18, 6]}
+          rotation={[Math.PI / 2, 0, 0]}
+        />
+        <Lightformer
+          form="ring"
+          intensity={1.6}
+          color={activeBiome.rimTint}
+          scale={14}
+          position={[-14, 6, -12]}
+          target={[0, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.9}
+          color={activeBiome.moonHalo}
+          scale={[40, 8, 1]}
+          position={[0, 7, 20]}
+          target={[0, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.35}
+          color={activeBiome.fogColor}
+          scale={[40, 40, 1]}
+          position={[0, -10, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        />
+      </Environment>
+      <ambientLight color={activeBiome.ambientTint} intensity={getConfig('ambientIntensity')} />
+      <MoonDirectionalLight
+        sunColor={activeBiome.sunTint}
+        rimColor={activeBiome.rimTint}
+        shadowMapSize={shadowMapSize}
+      />
+      <hemisphereLight
+        color={getConfig('hemiSkyColor')}
+        groundColor={getConfig('hemiGroundColor')}
+        intensity={getConfig('hemiIntensity')}
+      />
+    </>
+  )
+}
+
+export function ScenePostProcessing() {
+  return (
+    <EffectComposer multisampling={0} enableNormalPass={false}>
+      <SMAA />
+      <Bloom
+        luminanceThreshold={1.15}
+        luminanceSmoothing={0.85}
+        intensity={0.32}
+        levels={5}
+        mipmapBlur
+      />
+      <Vignette eskil={false} offset={0.3} darkness={0.4} />
+    </EffectComposer>
+  )
+}
+
+const SceneWorld = memo(function SceneWorldImpl({
+  props,
+  ctrl,
+}: {
+  props: SceneInnerProps
+  ctrl: SceneControllerState
+}) {
+  const { mapDef, tileLayout, waveActiveState, runtime, handleGroundClick, handleGroundMove } = ctrl
+  return (
+    <group>
+      <MoonlitTerrain
+        seed={mapDef.seed}
+        biome={mapDef.biome}
+        onGroundClick={handleGroundClick}
+        onGroundMove={handleGroundMove}
+      />
+      <CobblePaths
+        paths={mapDef.paths}
+        overpasses={mapDef.overpasses}
+        seed={mapDef.seed}
+        biome={mapDef.biome}
+        waveActive={waveActiveState}
+      />
+      {mapDef.paths.map((path) => {
+        const [startPt, nextPt] = [path[0], path[1]]
+        if (!(startPt && nextPt)) {
+          return null
+        }
+        const [[sx, sz], [nx, nz]] = [startPt, nextPt]
+        return (
+          <GhostGate
+            key={`gate-${sx}_${sz}_${nx}_${nz}`}
+            position={[sx, 0, sz]}
+            rotY={Math.atan2(nx - sx, nz - sz)}
+            waveActive={waveActiveState}
+          />
+        )
+      })}
+      <HauntedHouse
+        position={mapDef.housePos}
+        rotY={getHouseDoorRotY(mapDef)}
+        style={mapDef.houseStyle}
+        healthRatioRef={runtime.lastHouseRatioRef}
+        upgrades={props.homeUpgrades}
+        hitPulseRef={runtime.houseHitPulseRef}
+        centuryCrown={Boolean(props.centuryCrownUnlocked)}
+      />
+      <YardScenery
+        mapDef={mapDef}
+        tileLayout={tileLayout}
+        luckyBellsLevel={props.homeUpgrades.lucky_bells}
+      />
+    </group>
+  )
+})
+
+const PlacementController = memo(function PlacementControllerImpl({
+  props,
+  ctrl,
+}: {
+  props: SceneInnerProps
+  ctrl: SceneControllerState
+}) {
+  const { onboardingStep, quickBuildType, isPaused } = props
+  const {
+    tileLayout,
+    occupiedTileIds,
+    recommendedTile,
+    towers,
+    selectedPadId,
+    selectedTowerObj,
+    selectedTowerRange,
+    activePowerMode,
+    hoverRefs,
+  } = ctrl
+  const { rangeRingTex, shockReticleTex } = useMemo(() => getTacticalTextures(), [])
+  const selectedTileCell = selectedPadId ? (tileLayout.tiles.get(selectedPadId) ?? null) : null
+  const firstTower = towers[0]
+  const canCoach = props.gameState.status === 'PLAYING' && !isPaused
+
+  return (
+    <group>
+      <BuildableGridOverlay
+        tileLayout={tileLayout}
+        occupiedTileIds={occupiedTileIds}
+        emphasize={Boolean(quickBuildType || selectedPadId || onboardingStep === 'place_tower')}
+      />
+      {canCoach &&
+      onboardingStep === 'place_tower' &&
+      recommendedTile &&
+      !occupiedTileIds.has(recommendedTile.id) ? (
+        <OnboardingBeacon position={[recommendedTile.x, 0, recommendedTile.z]} color="#fbbf24" />
+      ) : null}
+      {canCoach && onboardingStep === 'upgrade_tower' && selectedTowerObj === null && firstTower ? (
+        <OnboardingBeacon position={firstTower.position} color="#4ade80" elevated />
+      ) : null}
+      <group ref={hoverRefs.hoverTileGroupRef} visible={false}>
+        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+          <planeGeometry args={[1.88, 1.88]} />
+          <meshBasicMaterial
+            ref={hoverRefs.hoverSquareMatRef}
+            color="#4ade80"
+            transparent
+            opacity={0.4}
+            depthWrite={false}
+          />
+        </mesh>
+        {quickBuildType ? <TowerPlacementGhost type={quickBuildType} /> : null}
+        <mesh
+          ref={hoverRefs.hoverRangeMeshRef}
+          position={[0, 0.09, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          visible={false}
+          raycast={() => null}
+        >
+          <planeGeometry args={[2, 2]} />
+          <meshBasicMaterial
+            map={rangeRingTex}
+            color="#fde047"
+            transparent
+            opacity={0.85}
+            depthWrite={false}
+            side={DoubleSide}
+          />
+        </mesh>
+      </group>
+      {selectedTileCell ? (
+        <SelectedTileMarker
+          position={[selectedTileCell.x, 0, selectedTileCell.z]}
+          color={quickBuildType ? TOWER_SPECS[quickBuildType].color : '#fde047'}
+          range={quickBuildType ? TOWER_SPECS[quickBuildType].range : 0}
+        />
+      ) : null}
+      {selectedTowerObj ? (
+        <ArcaneRangeRing
+          position={selectedTowerObj.position}
+          range={selectedTowerRange}
+          color={TOWER_SPECS[selectedTowerObj.type].color}
+        />
+      ) : null}
+      {activePowerMode === 'shock_bell' ? (
+        <group
+          ref={hoverRefs.shockReticleRef}
+          position={[0, 0.22, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <mesh raycast={() => null}>
+            <planeGeometry args={[8.9, 8.9]} />
+            <meshBasicMaterial
+              map={shockReticleTex}
+              color="#fef08a"
+              transparent
+              opacity={0.95}
+              depthWrite={false}
+              side={DoubleSide}
+            />
+          </mesh>
+        </group>
+      ) : null}
+    </group>
+  )
+})
 
 export function SceneController(props: SceneInnerProps) {
   const ctrl = useSceneControllerLogic(props)
-
   return (
     <group>
       <TacticalCameraController
@@ -24,7 +278,6 @@ export function SceneController(props: SceneInnerProps) {
         baseFogNear={props.baseFogNear}
         baseFogFar={props.baseFogFar}
       />
-
       <pointLight
         ref={ctrl.runtime.combatLightRef}
         position={[0, 2, 0]}
@@ -34,54 +287,9 @@ export function SceneController(props: SceneInnerProps) {
         decay={2}
         castShadow={false}
       />
-
-      <SceneWorld
-        mapDef={ctrl.mapDef}
-        tileLayout={ctrl.tileLayout}
-        waveActiveState={ctrl.waveActiveState}
-        homeUpgrades={props.homeUpgrades}
-        centuryCrownUnlocked={Boolean(props.centuryCrownUnlocked)}
-        lastHouseRatioRef={ctrl.runtime.lastHouseRatioRef}
-        houseHitPulseRef={ctrl.runtime.houseHitPulseRef}
-        onGroundClick={ctrl.handleGroundClick}
-        onGroundMove={ctrl.handleGroundMove}
-      />
-
-      <PlacementController
-        gameStatus={props.gameState.status}
-        isPaused={props.isPaused}
-        onboardingStep={props.onboardingStep}
-        tileLayout={ctrl.tileLayout}
-        occupiedTileIds={ctrl.occupiedTileIds}
-        recommendedTile={ctrl.recommendedTile}
-        towers={ctrl.towers}
-        quickBuildType={props.quickBuildType}
-        selectedPadId={ctrl.selectedPadId}
-        selectedTowerObj={ctrl.selectedTowerObj}
-        selectedTowerRange={ctrl.selectedTowerRange}
-        activePowerMode={ctrl.activePowerMode}
-        hoverRefs={ctrl.hoverRefs}
-      />
-
-      <CombatRenderer
-        gameStatus={props.gameState.status}
-        isPaused={props.isPaused}
-        towers={ctrl.towers}
-        selectedTowerId={ctrl.selectedTowerId}
-        boostActiveVisual={ctrl.boostActiveVisual}
-        activePowerMode={ctrl.activePowerMode}
-        goldenWispVisible={ctrl.goldenWispVisible}
-        ghostMetaList={ctrl.ghostMetaList}
-        comboCallouts={ctrl.comboCallouts}
-        simRef={ctrl.runtime.simRef}
-        poolRefs={ctrl.runtime.poolRefs}
-        ghostGroupRefs={ctrl.runtime.ghostGroupRefs}
-        towerAnimMapRef={ctrl.runtime.towerAnimMapRef}
-        dragMovedRef={props.dragMovedRef}
-        onSelectTower={ctrl.handleSelectTower}
-        onCastShockBellAt={ctrl.castShockBellAt}
-        onCatchGoldenWisp={ctrl.catchGoldenWisp}
-      />
+      <SceneWorld props={props} ctrl={ctrl} />
+      <PlacementController props={props} ctrl={ctrl} />
+      <CombatRenderer props={props} ctrl={ctrl} />
     </group>
   )
 }

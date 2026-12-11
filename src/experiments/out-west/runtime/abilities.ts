@@ -1,6 +1,6 @@
 /** Out West movement rules. Collision/support queries are provided by PlayCanvas. */
-import { ANGLE_SCALE } from '../contract/town.ts'
 import { AIR_CONTROL, JUMP_SPEED, JUMP_TICKS } from '../ffa/sim/constants.ts'
+import { aimDir, radiansToAim } from '../ffa/sim/move.ts'
 import { CLIMB_TICKS, climbAt, ladderAt } from '../ffa/sim/roofwalks.ts'
 import { type MoveState, makeMoveState } from '../ffa/sim/types.ts'
 import { Buttons, type PlayerInput } from './protocol.ts'
@@ -32,14 +32,7 @@ export function newMotion(x: number, y: number, z: number) {
 function forward(yaw: number) {
   return { x: -Math.sin(yaw), z: -Math.cos(yaw) }
 }
-function angle(x: number, z: number) {
-  const turns = Math.atan2(z, x) / (Math.PI * 2)
-  return Math.round((turns - Math.floor(turns)) * ANGLE_SCALE)
-}
-function direction(aim: number) {
-  const rad = (aim / ANGLE_SCALE) * Math.PI * 2
-  return { x: Math.cos(rad), z: Math.sin(rad) }
-}
+const angle = (x: number, z: number) => radiansToAim(Math.atan2(z, x))
 function startTraversal(m: MoveState & { vaultArc?: number }, input: PlayerInput, cast: Cast) {
   const magnitude = Math.hypot(input.moveX, input.moveZ)
   const f =
@@ -216,7 +209,7 @@ function locomotion(m: MoveState, input: PlayerInput, previous: number): MotorFr
     height = 1.2
   }
   if (m.slideTicks > 0) {
-    const dir = direction(m.slideAim)
+    const dir = aimDir(m.slideAim)
     const slideSpeed = 4 + (5.5 * m.slideTicks) / 13
     m.slideTicks--
     vx = dir.x * slideSpeed

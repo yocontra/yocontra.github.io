@@ -3,7 +3,6 @@ interface Incarnation<T> {
   confirmed: number
   pending: Map<number, { value: T; until: number }>
 }
-
 /** Predicted feedback and duplicate suppression are scoped to the server's rider incarnation. */
 export class ShotFeedback<T> {
   private readonly riders = new Map<number, Incarnation<T>>()

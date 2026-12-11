@@ -8,11 +8,13 @@ import type { Player } from '../ffa/sim/types.ts'
 import type { PlayerInput, PlayerState } from '../runtime/protocol.ts'
 import { attachHeldWeapon, equippedActor, fitId } from '../scene/native-equipment.ts'
 import { playWeaponMount } from '../scene/native-weapon-animation.ts'
+import { mkEntity } from '../scene/pc-helpers.ts'
 import {
   animateRider,
   beginRecoil,
   displayedWeapon,
   heldWeapon,
+  playShotPose,
   syncDynamiteThrow,
 } from './actor-animation.ts'
 import { createRiderPose } from './actor-pose.ts'
@@ -34,7 +36,6 @@ import {
   type Sight,
   sightState,
 } from './first-person-sights.ts'
-
 export interface FirstPersonRequest {
   id: string
   world: DuelActor
@@ -43,15 +44,10 @@ export interface FirstPersonRequest {
   appearance: Appearance | undefined
   throwingUntil?: number
 }
-
-function armsKey(request: FirstPersonRequest): string {
-  const loadout = request.appearance?.loadout ?? DEFAULT_LOADOUT
-  return `${fitId(loadout)}:${request.appearance?.key ?? 'default'}:${request.world.root.getGuid()}`
-}
-
-function requestIdentity(request: FirstPersonRequest): string {
-  return `${request.id}:${request.domain?.spawnTick ?? 'none'}:${armsKey(request)}`
-}
+const armsKey = (r: FirstPersonRequest) =>
+  `${fitId(r.appearance?.loadout ?? DEFAULT_LOADOUT)}:${r.appearance?.key ?? 'default'}:${r.world.root.getGuid()}`
+const requestIdentity = (r: FirstPersonRequest) =>
+  `${r.id}:${r.domain?.spawnTick ?? 'none'}:${armsKey(r)}`
 
 export class FirstPersonModel {
   private readonly game: GameApplication
@@ -74,19 +70,14 @@ export class FirstPersonModel {
   private readonly sightPosition = new Vec3()
   private readonly sightRotation = new Quat()
   private sighted = false as boolean
-
   constructor(game: GameApplication) {
     this.game = game
     this.layer = viewmodelLayer(game)
-    this.rig = new Entity('viewmodel-rig', game.app)
-    game.stage.addChild(this.rig)
+    this.rig = mkEntity('viewmodel-rig', { app: game.app, parent: game.stage })
   }
-
   get failed(): boolean {
     return Boolean(this.failure)
   }
-
-  /** Arms are presented with sight landmarks for the held weapon. */
   get ready(): boolean {
     const arms = this.current
     return Boolean(
@@ -96,16 +87,13 @@ export class FirstPersonModel {
       arms.actor.muzzleSocket(),
     )
   }
-
   retry(): void {
     this.failure = undefined
   }
-
   async prepare(request: FirstPersonRequest): Promise<void> {
     this.want(request)
     await this.awaitPrepared(requestIdentity(request))
   }
-
   private async awaitPrepared(identity: string): Promise<void> {
     if (this.closed || !this.desired || requestIdentity(this.desired) !== identity) {
       return
@@ -114,11 +102,9 @@ export class FirstPersonModel {
     if (!pending) {
       return
     }
-    // Keep exactly one build in flight while coalescing superseding requests.
     await pending
     await this.awaitPrepared(identity)
   }
-
   private want(request: FirstPersonRequest | undefined): void {
     if (this.closed) {
       return
@@ -135,7 +121,6 @@ export class FirstPersonModel {
       this.pendingRoot?.destroy()
     }
   }
-
   private lease(url: string, delta: number): void {
     const users = (this.urls.get(url) ?? 0) + delta
     if (users > 0) {
@@ -145,12 +130,10 @@ export class FirstPersonModel {
       this.game.releaseContainer(url)
     }
   }
-
   private release(arms: Arms): void {
     arms.actor.destroy()
     this.lease(arms.url, -1)
   }
-
   private load(request: FirstPersonRequest): Promise<void> | undefined {
     const key = armsKey(request)
     if (
@@ -169,9 +152,11 @@ export class FirstPersonModel {
       this.failure = key
       return undefined
     }
-    const staging = new Entity('viewmodel-pending', this.game.app)
-    staging.enabled = false
-    this.rig.addChild(staging)
+    const staging = mkEntity('viewmodel-pending', {
+      app: this.game.app,
+      parent: this.rig,
+      enabled: false,
+    })
     this.pendingRoot = staging
     const identity = requestIdentity(request)
     this.pendingIdentity = identity
@@ -184,7 +169,6 @@ export class FirstPersonModel {
     })
     return this.pending
   }
-
   private async build(
     request: FirstPersonRequest,
     url: string,
@@ -209,8 +193,8 @@ export class FirstPersonModel {
       }
       const created = actor
       await Promise.all(
-        (['rifle', 'shotgun'] as const).map((weapon) =>
-          attachHeldWeapon(this.game, created, weapon, DYNAMIC_ASSETS[`held-${weapon}`].url),
+        (['rifle', 'shotgun'] as const).map((w) =>
+          attachHeldWeapon(this.game, created, w, DYNAMIC_ASSETS[`held-${w}`].url),
         ),
       )
       const desired = this.desired
@@ -233,7 +217,6 @@ export class FirstPersonModel {
       }
     }
   }
-
   private adoptBuiltArms(ctx: {
     actor: DuelActor
     key: string
@@ -258,7 +241,6 @@ export class FirstPersonModel {
     actor.root.tags.add(`viewmodel:${requestId}`)
     actor.root.reparent(this.rig)
     this.layer.assign(actor.root)
-    // Settle the candidate's native pose before it can replace working arms.
     actor.hold(heldWeapon(desired.domain), true)
     syncDynamiteThrow(arms, desired.player, desired.throwingUntil ?? 0)
     animateRider(arms, desired.player, { first: true, domain: desired.domain })
@@ -268,13 +250,10 @@ export class FirstPersonModel {
     this.current = arms
     this.failure = undefined
     this.sighted = false
-    // A resolved load can arrive between frames. Keep its root disabled until present()
-    // has applied the current camera transform; otherwise replacement flashes at the origin.
     if (previous) {
       this.release(previous)
     }
   }
-
   private hide(): void {
     this.layer.setVisible(false)
     if (this.current) {
@@ -294,8 +273,6 @@ export class FirstPersonModel {
     this.motion.reset()
     this.sighted = false
   }
-
-  /** Selects native clips and load state; `present` places the arms after the camera. */
   update(request: FirstPersonRequest | undefined): void {
     this.want(request)
     if (!request || request.player.hp <= 0) {
@@ -321,33 +298,28 @@ export class FirstPersonModel {
       this.hide()
     }
   }
-
   private presentedWeapon(request: FirstPersonRequest | undefined): HeldWeapon {
     const domain = request?.domain
     const crouched = request?.player.crouched ?? domain?.crouched ?? false
     return this.current ? displayedWeapon(this.current, domain, crouched, true) : heldWeapon(domain)
   }
-
-  /** Steps the eased sight amount; zero until the arms show the held weapon's landmarks. */
   aim(intent: Pick<PlayerInput, 'buttons'>, active: boolean, dt: number): void {
-    const domain = this.desired?.domain
     const held = this.presentedWeapon(this.desired)
-    const amount = advanceSights(
-      this.sights,
-      { active, ready: this.ready, intent, held, player: domain },
-      dt,
-    )
-    this.sight = { held, amount }
+    this.sight = {
+      held,
+      amount: advanceSights(
+        this.sights,
+        { active, ready: this.ready, intent, held, player: this.desired?.domain },
+        dt,
+      ),
+    }
   }
-
-  /** Camera-relative placement: hip/sight blend, sway, bob, landing and recoil springs. */
   present(camera: Entity, dt: number): void {
     const arms = this.current
     const request = this.desired
     if (this.closed || !request || request.player.hp <= 0) {
       return
     }
-    // The camera is already at the physical eye while new arms load.
     this.masked = applyWorldMask(this.masked, this.masks, request.world.root)
     if (!arms || arms.key !== armsKey(request) || !arms.actor.muzzleSocket(true)) {
       this.hide()
@@ -377,31 +349,23 @@ export class FirstPersonModel {
     })
     this.layer.setVisible(true)
   }
-
   muzzle(id: string): ReturnType<DuelActor['muzzle']> {
     return this.ready && this.desired?.id === id ? (this.current?.actor.muzzle() ?? null) : null
   }
-
   wrist(id: string): GraphNode | null {
     return this.ready && this.desired?.id === id
       ? (this.current?.actor.model.findByName('WristR') ?? null)
       : null
   }
-
   fire(id: string, crouched: boolean, weapon = heldWeapon(this.desired?.domain)): void {
     const arms = this.current
     if (!(arms && this.ready) || this.desired?.id !== id) {
       return
     }
     beginRecoil(arms, weapon)
-    const clip = arms.actor.shotClip(crouched)
-    if (arms.weaponLayer.states.includes(clip)) {
-      arms.weaponLayer.transition(clip, 0)
-      arms.pose.root.anim?.update(0)
-    }
+    playShotPose(arms, crouched)
     this.motion.kick(weapon)
   }
-
   stats(): { arms: number; pending: number; masked: number } {
     return {
       arms: this.rig.children.length,
@@ -409,7 +373,6 @@ export class FirstPersonModel {
       masked: this.masks.size,
     }
   }
-
   destroy(): void {
     if (this.closed) {
       return

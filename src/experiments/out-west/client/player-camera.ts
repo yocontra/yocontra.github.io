@@ -16,7 +16,6 @@ const CORNERS = [
   [1, 1],
 ] as const
 type Trace = (from: Vec3, to: Vec3) => Vec3 | null
-
 interface CameraOptions {
   camera: Entity
   player: PlayerState
@@ -44,13 +43,11 @@ export class FollowCamera {
   private releaseSpeed = 0
   private followHeight = 0
   private previousCrouch = false
-
   reset(): void {
     this.previousPlayer = undefined
     this.extension = 1
     this.releaseSpeed = 0
   }
-
   place(options: CameraOptions): void {
     const { camera, player, input, settings, first } = options
     const { x, y, z } = poseEye(player)
@@ -61,7 +58,6 @@ export class FollowCamera {
     const sy = Math.sin(input.yaw)
     const cy = Math.cos(input.yaw)
     this.target.set(x - sy * cos * 20, y + sin * 20, z - cy * cos * 20)
-
     const top = settings.view === 'top'
     if (top) {
       this.reset()
@@ -81,7 +77,6 @@ export class FollowCamera {
       this.up.set(sy * sin, cos, cy * sin)
       this.follow(options)
     }
-
     camera.setPosition(this.eye)
     camera.lookAt(this.target)
     const lens = camera.camera
@@ -91,7 +86,6 @@ export class FollowCamera {
       lens.fov = first ? settings.fovFirst : settings.fovThird
     }
   }
-
   private follow({ camera, player, trace, settings, dt, reducedMotion }: CameraOptions): void {
     const fresh = this.previousPlayer !== player.id || this.lastHead.distance(this.head) > 2
     const crouched = player.crouched ?? false
@@ -132,7 +126,6 @@ export class FollowCamera {
     this.previousPlayer = player.id
     this.eye.lerp(this.head, this.eye, this.extension)
   }
-
   private clearance(trace: Trace, camera: Entity, fov: number): number {
     const lens = camera.camera
     // Cover the near-plane corners even when the over-shoulder camera looks slightly inward.
@@ -151,7 +144,6 @@ export class FollowCamera {
     return limit
   }
 }
-
 function rayLimit(trace: Trace, from: Vec3, to: Vec3): number {
   const hit = trace(from, to)
   return hit ? Math.max(0, (from.distance(hit) - WALL_CLEARANCE) / from.distance(to)) : 1

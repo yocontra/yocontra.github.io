@@ -13,12 +13,10 @@ import type { World } from './state.ts'
 interface WeedWorld extends Pick<World, 'tick' | 'castWorld'> {
   tumbleweeds: (TumbleweedKick | null)[]
 }
-
 interface WeedShot {
   ray: ShotRay
   range: number
 }
-
 function crossesSphere(
   shot: WeedShot,
   center: { x: number; y: number; z: number },
@@ -31,7 +29,6 @@ function crossesSphere(
   const nearest = Math.max(0, Math.min(range, dx * ray.dx + dy * ray.dy + dz * ray.dz))
   return Math.hypot(dx - nearest * ray.dx, dy - nearest * ray.dy, dz - nearest * ray.dz) <= radius
 }
-
 function openDirection(
   world: WeedWorld,
   center: { x: number; y: number; z: number },
@@ -61,7 +58,6 @@ function openDirection(
   )
   return Math.max(0, (clearance - radius) / MAX_KICK_OFFSET)
 }
-
 /** Trace only accepted bullet segments. A light weed deflects but does not stop the shot. */
 export function strikeTumbleweeds(world: WeedWorld, shots: readonly WeedShot[], viewTick: number) {
   for (const [index, route] of TUMBLEWEED_ROUTES.entries()) {
@@ -101,7 +97,6 @@ export function strikeTumbleweeds(world: WeedWorld, shots: readonly WeedShot[], 
     }
   }
 }
-
 export function clearSettledTumbleweeds(world: WeedWorld): void {
   for (const [index, kick] of world.tumbleweeds.entries()) {
     if (kick && world.tick - kick.tick >= KICK_LIFETIME) {

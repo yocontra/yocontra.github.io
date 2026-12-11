@@ -28,21 +28,17 @@
  * carries a fresh reauth assertion (`ReauthProof`).
  */
 export const CONTRACT_VERSION = 1
-
 /** A signed-in gunslinger. `accountId` is the 16-byte base64url WebAuthn user handle. */
 export interface Player {
   accountId: string
   name: string
 }
-
 /** Where a refresh token lives: an HttpOnly cookie on the web, the native secure store in the app. */
 export type ClientPlatform = 'web' | 'ios-app' | 'android-app'
 export const CLIENT_PLATFORMS: readonly ClientPlatform[] = ['web', 'ios-app', 'android-app']
-
 /** What a WebSocket ticket is good for. */
 export type TicketPurpose = 'duel' | 'town'
 export const TICKET_PURPOSES: readonly TicketPurpose[] = ['duel', 'town']
-
 /** Access tokens: HS256, held in memory only. */
 export const ACCESS_TTL_MS = 15 * 60 * 1000
 /** Refresh tokens rotate on every use; each new one lives this long. */
@@ -57,16 +53,13 @@ export const CHALLENGE_TTL_MS = 5 * 60 * 1000
 export const REAUTH_WINDOW_MS = 5 * 60 * 1000
 /** A deleted account's name stays unavailable this long. */
 export const NAME_RELEASE_MS = 30 * 24 * 60 * 60 * 1000
-
 /** Header the web client sends on cookie endpoints (forces a CORS preflight; CSRF defence). */
 export const CLIENT_HEADER = 'X-OW-Client'
-
 /** Exact allowlist for the app handoff's `redirect_uri`. */
 export const APP_REDIRECT_URIS: readonly string[] = [
   'outwest://auth/callback',
   'https://contra.io/out-west/app/callback',
 ]
-
 /** Returned by every successful sign-in, sign-up, refresh and app token exchange. */
 export interface AuthSession {
   accessToken: string
@@ -76,12 +69,10 @@ export interface AuthSession {
   /** Only for app platforms: the rotating refresh token for the native secure store. */
   refreshToken?: string
 }
-
 export interface RegisterOptionsRequest {
   name: string
   turnstileToken: string
 }
-
 /**
  * WebAuthn options for the browser. `options` is a `PublicKeyCredentialCreationOptionsJSON` or
  * `PublicKeyCredentialRequestOptionsJSON`; it stays `unknown` here so the contract has no imports.
@@ -90,16 +81,13 @@ export interface CeremonyOptions {
   challengeId: string
   options: unknown
 }
-
 /** The browser's `RegistrationResponseJSON` or `AuthenticationResponseJSON` for a challenge. */
 export interface CeremonyVerify {
   challengeId: string
   response: unknown
 }
-
 /** A fresh assertion from `POST /auth/reauth/options`. */
 export type ReauthProof = CeremonyVerify
-
 export interface RefreshRequest {
   /** App platforms only; the web sends the cookie instead. */
   refreshToken?: string
@@ -111,14 +99,12 @@ export interface RefreshRequest {
    */
   turnstileToken?: string
 }
-
 /** The 403 from `POST /auth/refresh` when today's Turnstile check is still owed. */
 export interface RefreshTurnstileRequired {
   ok: false
   error: string
   turnstile: 'required'
 }
-
 export interface PasskeyInfo {
   id: string
   label: string | null
@@ -126,23 +112,18 @@ export interface PasskeyInfo {
   lastUsedAt: number | null
   backedUp: boolean
 }
-
 export interface PasskeyList {
   passkeys: PasskeyInfo[]
 }
-
 export interface AccountInfo {
   player: Player
   createdAt: number
   passkeys: PasskeyInfo[]
 }
-
 export interface DeleteAccountRequest {
   proof?: ReauthProof
 }
-
 export type AppAuthPurpose = 'login' | 'register' | 'reauth'
-
 export interface AppAuthorizeRequest {
   /** base64url(SHA-256(verifier)), 43 characters. */
   challenge: string
@@ -152,28 +133,23 @@ export interface AppAuthorizeRequest {
   redirect_uri: string
   purpose?: AppAuthPurpose
 }
-
 export interface AppAuthorizeResponse {
   code: string
   /** `redirect_uri?code=…&state=…`, ready for `location.replace`. */
   redirect: string
 }
-
 export interface AppTokenRequest {
   code: string
   verifier: string
   platform: Exclude<ClientPlatform, 'web'>
 }
-
 export interface TicketRequest {
   purpose: TicketPurpose
 }
-
 export interface TicketResponse {
   ticket: string
   expiresAt: number
 }
-
 /** The error body every endpoint uses. */
 export interface ApiError {
   ok: false

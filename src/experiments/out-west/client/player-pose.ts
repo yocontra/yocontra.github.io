@@ -3,7 +3,6 @@ import { BODY_HEIGHT } from '../ffa/sim/constants.ts'
 import { makeMoveState } from '../ffa/sim/types.ts'
 import type { PlayerInput, PlayerState } from '../runtime/protocol.ts'
 import type { PlayerRecord } from '../runtime/schema.ts'
-
 /** Native poses store a standing-centre reference even while their capsule is shortened. */
 export function poseEye(pose: PlayerState): { x: number; y: number; z: number } {
   return {
@@ -12,7 +11,6 @@ export function poseEye(pose: PlayerState): { x: number; y: number; z: number } 
     z: pose.z,
   }
 }
-
 /** Prediction uses the same movement gate as authority; judged showdown input stays separate. */
 export function predictionInput<T extends PlayerInput>(
   input: T,
@@ -22,7 +20,6 @@ export function predictionInput<T extends PlayerInput>(
     ? input
     : { ...input, moveX: 0, moveZ: 0, buttons: 0 }
 }
-
 /** Presentation reads this client's intent and predicted motor, never a delayed server echo. */
 export function ownPresentation(body: PlayerState, intent: PlayerInput): PlayerState {
   const motion = body.motion
@@ -40,7 +37,6 @@ export function ownPresentation(body: PlayerState, intent: PlayerInput): PlayerS
     vz: stopped ? 0 : body.vz,
   }
 }
-
 interface SnapshotPose {
   id: string
   vx: number
@@ -78,7 +74,6 @@ export function snapshotPresentation(
   }
   return intent ? ownPresentation(pose, intent) : pose
 }
-
 interface RenderedSample {
   x: number
   y: number
@@ -120,7 +115,6 @@ export class RenderedVelocity {
     }
   }
 }
-
 /** Restore all native motor state from the same acknowledged server pose. */
 export function authoritativePlayerState(record: PlayerRecord, previous: PlayerState): PlayerState {
   return {

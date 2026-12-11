@@ -19,15 +19,12 @@
  * button went down, like a key or a tap. Safari doesn't count a pad press as a user gesture:
  * audio unlocks on the first touch or key instead.
  */
-
 export type PadAction = 'fire' | 'pause' | 'retry' | 'skip'
-
 export interface PadPress {
   action: PadAction
   /** performance.now() timebase. */
   t: number
 }
-
 const BTN = {
   a: 0,
   b: 1,
@@ -46,65 +43,31 @@ const STICK = 0.55
 const TRIGGER = 0.4
 const REPEAT_FIRST_MS = 380
 const REPEAT_MS = 140
-
-const role = (name: string): string => `[role="${name}"]`
-const notDisabled = (tag: string): string => `${tag}:not([disabled])`
-
-/** Anything the player can be inside of; the newest visible, non-inert one owns the pad. */
-const MENU = [
-  '.ow-sheet.on',
-  '.ow-store.on',
-  '.ow-board.on',
-  '.ow-menu.on',
-  '.ow-end.on',
-  '.ow-results.on',
-  '.ow-hub.on',
-  role('dialog'),
-  role('alertdialog'),
-].join(', ')
-const FOCUSABLE = [
-  notDisabled('button'),
-  'a[href]',
-  notDisabled('input'),
-  notDisabled('select'),
-  '[tabindex]:not([tabindex="-1"])',
-  role('tab'),
-  role('radio'),
-].join(', ')
-/** Keys whose arrows belong to the control (text, sliders, radio groups, tab lists). */
-const OWNS_ARROWS = [
-  'input',
-  'textarea',
-  'select',
-  '[contenteditable]',
-  role('slider'),
-  role('radiogroup'),
-].join(', ')
-
+const MENU =
+  '.ow-sheet.on, .ow-store.on, .ow-board.on, .ow-menu.on, .ow-end.on, .ow-results.on, .ow-hub.on, [role="dialog"], [role="alertdialog"]'
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"]), [role="tab"], [role="radio"]'
+const OWNS_ARROWS =
+  'input, textarea, select, [contenteditable], [role="slider"], [role="radiogroup"]'
 type Dir = 'up' | 'down' | 'left' | 'right'
-
 const ARROW_DIRS: Record<string, Dir | undefined> = {
   ArrowUp: 'up',
   ArrowDown: 'down',
   ArrowLeft: 'left',
   ArrowRight: 'right',
 }
-
 const listeners = new Set<(p: PadPress) => void>()
 const state: { walkHeld: boolean; installed: (() => void) | null } = {
   walkHeld: false,
   installed: null,
 }
-
 /** Subscribe to pad presses meant for the game (never fired while a menu owns the pad). */
 export function onPad(cb: (p: PadPress) => void): () => void {
   listeners.add(cb)
   return () => listeners.delete(cb)
 }
-
 /** True while a pad asks to walk (A held, stick or D-pad up, LT). */
 export const padWalking = (): boolean => state.walkHeld
-
 function visible(el: Element): boolean {
   if (!(el instanceof HTMLElement) || el.closest('[inert]')) {
     return false
@@ -116,7 +79,8 @@ function visible(el: Element): boolean {
     el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
   )
 }
-
+const focusables = (menu: HTMLElement): HTMLElement[] =>
+  [...menu.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible)
 /** The menu that owns input now, or null in play. */
 function activeMenu(): HTMLElement | null {
   const open = [...document.querySelectorAll<HTMLElement>(MENU)].filter(visible)
@@ -124,26 +88,13 @@ function activeMenu(): HTMLElement | null {
   const top = open.filter((m) => !m.classList.contains('ow-hub')).at(-1) ?? open.at(-1)
   return top && focusables(top).length > 0 ? top : null
 }
-
-function focusables(menu: HTMLElement): HTMLElement[] {
-  return [...menu.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible)
-}
-
-function center(el: Element): { x: number; y: number } {
-  const r = el.getBoundingClientRect()
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-}
-
 function focusEl(el: HTMLElement): void {
   document.documentElement.classList.add('ow-pad')
   el.focus({ preventScroll: true })
   el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
-
-function firstChoice(items: HTMLElement[]): HTMLElement | undefined {
-  return items.find((e) => e.classList.contains('ow-btn-primary')) ?? items[0]
-}
-
+const firstChoice = (items: HTMLElement[]): HTMLElement | undefined =>
+  items.find((e) => e.classList.contains('ow-btn-primary')) ?? items[0]
 /** Moves focus to the nearest control in `dir` inside the open menu. Returns true when it moved. */
 function moveFocus(menu: HTMLElement, dir: Dir): boolean {
   const items = focusables(menu)
@@ -155,16 +106,18 @@ function moveFocus(menu: HTMLElement, dir: Dir): boolean {
     }
     return first !== undefined
   }
-  const from = center(cur)
+  const fr = cur.getBoundingClientRect()
+  const fx = fr.left + fr.width / 2
+  const fy = fr.top + fr.height / 2
   let best: HTMLElement | null = null
   let bestScore = Number.POSITIVE_INFINITY
   for (const el of items) {
     if (el === cur) {
       continue
     }
-    const c = center(el)
-    const dx = c.x - from.x
-    const dy = c.y - from.y
+    const r = el.getBoundingClientRect()
+    const dx = r.left + r.width / 2 - fx
+    const dy = r.top + r.height / 2 - fy
     const along = { up: -dy, down: dy, left: -dx, right: dx }[dir]
     const across = dir === 'up' || dir === 'down' ? Math.abs(dx) : Math.abs(dy)
     // only what lies that way (a 2:1 cone): right from the last tile in a row stays put
@@ -182,81 +135,47 @@ function moveFocus(menu: HTMLElement, dir: Dir): boolean {
   }
   return best !== null
 }
-
-function press(menu: HTMLElement): void {
-  const cur = document.activeElement
-  if (cur instanceof HTMLElement && menu.contains(cur) && cur.matches(FOCUSABLE)) {
-    cur.click()
-    return
-  }
-  const first = firstChoice(focusables(menu))
-  if (first) {
-    focusEl(first)
-  }
-}
-
-function key(code: string, keyName = code): void {
-  const init = { code, key: keyName, bubbles: true, cancelable: true }
+function key(code: string): void {
+  const init = { code, key: code, bubbles: true, cancelable: true }
   globalThis.dispatchEvent(new KeyboardEvent('keydown', init))
   globalThis.dispatchEvent(new KeyboardEvent('keyup', init))
 }
-
 function titleUp(): boolean {
   const t = document.querySelector('.ow-title')
   return t !== null && !t.classList.contains('wipe') && !t.classList.contains('pressed')
 }
-
 interface PadState {
   buttons: boolean[]
   dir: Dir | null
   dirRepeat: number
 }
-
-function readDir(gp: Gamepad): Dir | null {
-  const b = (i: number): boolean => gp.buttons[i]?.pressed === true
-  const ax = gp.axes[0] ?? 0
-  const ay = gp.axes[1] ?? 0
-  if (b(BTN.up) || ay < -STICK) {
-    return 'up'
-  }
-  if (b(BTN.down) || ay > STICK) {
-    return 'down'
-  }
-  if (b(BTN.left) || ax < -STICK) {
-    return 'left'
-  }
-  if (b(BTN.right) || ax > STICK) {
-    return 'right'
-  }
-  return null
-}
-
-function pressedAt(gp: Gamepad): boolean[] {
-  return gp.buttons.map((btn, i) =>
-    i === BTN.lt || i === BTN.rt ? btn.value > TRIGGER || btn.pressed : btn.pressed,
+const DIRS: readonly [Dir, number, 0 | 1, number][] = [
+  ['up', BTN.up, 1, -1],
+  ['down', BTN.down, 1, 1],
+  ['left', BTN.left, 0, -1],
+  ['right', BTN.right, 0, 1],
+]
+const readDir = (gp: Gamepad): Dir | null =>
+  DIRS.find(
+    ([, btn, axis, sign]) => gp.buttons[btn]?.pressed || (gp.axes[axis] ?? 0) * sign > STICK,
+  )?.[0] ?? null
+const pressedAt = (gp: Gamepad): boolean[] =>
+  gp.buttons.map((b, i) =>
+    i === BTN.lt || i === BTN.rt ? b.value > TRIGGER || b.pressed : b.pressed,
   )
-}
-
-function emit(action: PadAction, gp: Gamepad): void {
-  const now = performance.now()
-  // the pad's own change time, when the browser offers a sane one
-  const t = gp.timestamp > 0 && gp.timestamp <= now && now - gp.timestamp < 100 ? gp.timestamp : now
-  for (const cb of listeners) {
-    cb({ action, t })
-  }
-}
-
-function isDown(held: boolean[], prev: boolean[], button: number): boolean {
-  return held[button] === true && prev[button] !== true
-}
-
-interface PadSnapshot {
-  dir: Dir | null
-  held: boolean[]
-  now: number
-}
-
-function handleMenuPad(menu: HTMLElement, s: PadState, snap: PadSnapshot): void {
+const isDown = (held: boolean[], prev: boolean[], button: number): boolean =>
+  held[button] === true && prev[button] !== true
+const GAME_ACTIONS: readonly [PadAction, readonly number[]][] = [
+  ['fire', [BTN.a, BTN.rt, BTN.x]],
+  ['pause', [BTN.start, BTN.back]],
+  ['retry', [BTN.y]],
+  ['skip', [BTN.b]],
+]
+function pollMenu(
+  menu: HTMLElement,
+  s: PadState,
+  snap: { dir: Dir | null; held: boolean[]; now: number },
+): void {
   const { dir, held, now } = snap
   state.walkHeld = false
   if (dir && (dir !== s.dir || now >= s.dirRepeat)) {
@@ -264,36 +183,20 @@ function handleMenuPad(menu: HTMLElement, s: PadState, snap: PadSnapshot): void 
     s.dirRepeat = now + (dir === s.dir ? REPEAT_MS : REPEAT_FIRST_MS)
   }
   if (isDown(held, s.buttons, BTN.a)) {
-    press(menu)
+    const cur = document.activeElement
+    if (cur instanceof HTMLElement && menu.contains(cur) && cur.matches(FOCUSABLE)) {
+      cur.click()
+    } else {
+      const first = firstChoice(focusables(menu))
+      if (first) {
+        focusEl(first)
+      }
+    }
   }
   if (isDown(held, s.buttons, BTN.b) || isDown(held, s.buttons, BTN.start)) {
     key('Escape')
   }
 }
-
-function handleGamePad(gp: Gamepad, s: PadState, snap: PadSnapshot): void {
-  const { dir, held } = snap
-  state.walkHeld = held[BTN.a] === true || held[BTN.lt] === true || dir === 'up'
-  // a held stick walks; it isn't a repeating menu move, so it never re-reads the DOM per frame
-  s.dirRepeat = Number.POSITIVE_INFINITY
-  if (
-    isDown(held, s.buttons, BTN.a) ||
-    isDown(held, s.buttons, BTN.rt) ||
-    isDown(held, s.buttons, BTN.x)
-  ) {
-    emit('fire', gp)
-  }
-  if (isDown(held, s.buttons, BTN.start) || isDown(held, s.buttons, BTN.back)) {
-    emit('pause', gp)
-  }
-  if (isDown(held, s.buttons, BTN.y)) {
-    emit('retry', gp)
-  }
-  if (isDown(held, s.buttons, BTN.b)) {
-    emit('skip', gp)
-  }
-}
-
 function pollPad(gp: Gamepad, s: PadState, now: number): void {
   const held = pressedAt(gp)
   const dir = readDir(gp)
@@ -305,29 +208,36 @@ function pollPad(gp: Gamepad, s: PadState, now: number): void {
     // nothing moved: skip the DOM reads (a layout per frame mid-duel is a hitch)
     return
   }
-  const snap: PadSnapshot = { dir, held, now }
   const menu = activeMenu()
   if (menu) {
-    handleMenuPad(menu, s, snap)
+    pollMenu(menu, s, { dir, held, now })
   } else if (titleUp()) {
     if (isDown(held, s.buttons, BTN.a) || isDown(held, s.buttons, BTN.start)) {
       key('Enter')
     }
   } else {
-    handleGamePad(gp, s, snap)
+    state.walkHeld = held[BTN.a] === true || held[BTN.lt] === true || dir === 'up'
+    s.dirRepeat = Number.POSITIVE_INFINITY
+    const t =
+      gp.timestamp > 0 && gp.timestamp <= now && now - gp.timestamp < 100 ? gp.timestamp : now
+    for (const [action, btns] of GAME_ACTIONS) {
+      if (btns.some((b) => isDown(held, s.buttons, b))) {
+        for (const cb of listeners) {
+          cb({ action, t })
+        }
+      }
+    }
   }
   s.dir = dir
   s.buttons = held
 }
-
 /** Arrow keys walk the focus through an open menu (an iPad keyboard, a desktop). */
 function onArrow(e: KeyboardEvent): void {
   const dir = ARROW_DIRS[e.code]
   if (!dir || e.altKey || e.metaKey || e.ctrlKey) {
     return
   }
-  const t = e.target
-  if (t instanceof HTMLElement && t.closest(OWNS_ARROWS)) {
+  if (e.target instanceof HTMLElement && e.target.closest(OWNS_ARROWS)) {
     return
   }
   const menu = activeMenu()
@@ -336,63 +246,64 @@ function onArrow(e: KeyboardEvent): void {
     e.stopImmediatePropagation()
   }
 }
-
 /** Starts listening for pads (and menu arrow keys). Idempotent; returns a dispose function. */
 export function installGamepad(): () => void {
   if (state.installed) {
     return state.installed
   }
+  const ac = new AbortController()
   const states = new Map<number, PadState>()
-  const loopState = { frame: 0 }
+  let frame = 0
   const loop = (now: number): void => {
-    const pads = navigator.getGamepads()
     let any = false
-    for (const gp of pads) {
+    for (const gp of navigator.getGamepads()) {
       if (!gp?.connected) {
         continue
       }
       any = true
-      let s = states.get(gp.index)
-      if (!s) {
+      const s = states.get(gp.index)
+      if (s) {
+        pollPad(gp, s, now)
+      } else {
         // a pad's first sight: whatever is already held doesn't count as a press
-        s = { buttons: pressedAt(gp), dir: readDir(gp), dirRepeat: now }
-        states.set(gp.index, s)
-        continue
+        states.set(gp.index, { buttons: pressedAt(gp), dir: readDir(gp), dirRepeat: now })
       }
-      pollPad(gp, s, now)
     }
     if (!any) {
       state.walkHeld = false
     }
-    loopState.frame = any ? requestAnimationFrame(loop) : 0
+    frame = any ? requestAnimationFrame(loop) : 0
   }
   const start = (): void => {
-    if (loopState.frame === 0) {
-      loopState.frame = requestAnimationFrame(loop)
+    if (frame === 0) {
+      frame = requestAnimationFrame(loop)
     }
   }
-  const lost = (e: GamepadEvent): void => {
-    states.delete(e.gamepad.index)
-  }
-  // pointer or touch use hides the pad focus ring again
-  const pointer = (): void => document.documentElement.classList.remove('ow-pad')
-  const supported = typeof navigator.getGamepads === 'function'
-  if (supported) {
-    globalThis.addEventListener('gamepadconnected', start)
-    globalThis.addEventListener('gamepaddisconnected', lost)
+  const opt = { signal: ac.signal }
+  if (typeof navigator.getGamepads === 'function') {
+    globalThis.addEventListener('gamepadconnected', start, opt)
+    globalThis.addEventListener(
+      'gamepaddisconnected',
+      (e) => states.delete((e as GamepadEvent).gamepad.index),
+      opt,
+    )
     if (navigator.getGamepads().some((g) => g?.connected)) {
       start()
     }
   }
-  globalThis.addEventListener('keydown', onArrow, true)
-  globalThis.addEventListener('pointerdown', pointer, true)
+  globalThis.addEventListener('keydown', onArrow, { capture: true, signal: ac.signal })
+  globalThis.addEventListener(
+    'pointerdown',
+    () => document.documentElement.classList.remove('ow-pad'),
+    {
+      capture: true,
+      signal: ac.signal,
+    },
+  )
   state.installed = () => {
-    cancelAnimationFrame(loopState.frame)
-    loopState.frame = 0
-    globalThis.removeEventListener('gamepadconnected', start)
-    globalThis.removeEventListener('gamepaddisconnected', lost)
-    globalThis.removeEventListener('keydown', onArrow, true)
-    globalThis.removeEventListener('pointerdown', pointer, true)
+    cancelAnimationFrame(frame)
+    frame = 0
+    ac.abort()
     state.installed = null
   }
   return state.installed

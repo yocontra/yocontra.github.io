@@ -1,9 +1,9 @@
-/** Outfitter subjects share the game's native application and its ordinary material lifetime. */
 import { BoundingBox, type ContainerResource, type Entity, Vec3 } from 'playcanvas'
 import { DYNAMIC_ASSETS } from '../content/manifest.ts'
 import { bagStyleIndex } from '../contract/town.ts'
 import type { ItemId, Loadout } from '../data/catalog.ts'
 import type { Dyes } from '../data/dye.ts'
+import { renderBounds } from '../scene/native-attachments.ts'
 import { equippedActor } from '../scene/native-equipment.ts'
 import { prepareNativeMaterials } from '../scene/native-materials.ts'
 import type { DuelActor } from './native-actor.ts'
@@ -11,8 +11,6 @@ import type { NativeDirector } from './native-director.ts'
 
 const appearances = new WeakMap<NativeDirector, { key: string; actor: DuelActor | null }>()
 const previews = new WeakMap<NativeDirector, NativeOutfitter>()
-
-/** Re-reading an unchanged profile must not replace the actor and restart its native idle. */
 export function dressForHub(d: NativeDirector, loadout: Loadout, dyes: Dyes): void {
   const { outfit, hat, gun, spurs, holster, extra } = loadout
   const key = JSON.stringify([
@@ -43,17 +41,14 @@ export function dressForHub(d: NativeDirector, loadout: Loadout, dyes: Dyes): vo
       old?.destroy()
     })
     .catch((error: unknown) => {
-      if (epoch !== d.equipmentEpoch) {
-        return
+      if (epoch === d.equipmentEpoch) {
+        appearances.delete(d)
+        d.c.hud.fake(error instanceof Error ? error.message : 'Could not load this outfit.', 4000)
       }
-      appearances.delete(d)
-      d.c.hud.fake(error instanceof Error ? error.message : 'Could not load this outfit.', 4000)
     })
 }
-
-export function storeSubject(d: NativeDirector): BoundingBox | null {
-  return previews.get(d)?.bounds() ?? null
-}
+export const storeSubject = (d: NativeDirector): BoundingBox | null =>
+  previews.get(d)?.bounds() ?? null
 
 export class NativeOutfitter {
   private epoch = 0
@@ -82,14 +77,14 @@ export class NativeOutfitter {
     this.release?.()
     this.release = null
     this.subject = null
-    this.kind = 'character'
-    if (id?.startsWith('bag.')) {
-      this.kind = 'bag'
-    } else if (id?.startsWith('frame.')) {
-      this.kind = 'poster'
-    } else if (id?.startsWith('sound.')) {
-      this.kind = 'sound'
-    }
+    this.kind =
+      (
+        [
+          ['bag.', 'bag'],
+          ['frame.', 'poster'],
+          ['sound.', 'sound'],
+        ] as const
+      ).find(([p]) => id?.startsWith(p))?.[1] ?? 'character'
     this.visible()
     if (this.kind === 'character') {
       this.d.player?.face(this.yaw)
@@ -164,22 +159,10 @@ export class NativeOutfitter {
   }
   bounds(): BoundingBox | null {
     this.visible()
-    if (!this.subject) {
-      return null
-    }
-    const box = new BoundingBox()
-    let found = false
-    for (const render of this.subject.findComponents('render')) {
-      for (const mesh of render.meshInstances) {
-        if (found) {
-          box.add(mesh.aabb)
-        } else {
-          box.copy(mesh.aabb)
-          found = true
-        }
-      }
-    }
-    return found ? box : new BoundingBox(new Vec3(2.4, 0.9, 7.5), new Vec3(0.3, 0.3, 0.3))
+    return this.subject
+      ? (renderBounds(this.subject) ??
+          new BoundingBox(new Vec3(2.4, 0.9, 7.5), new Vec3(0.3, 0.3, 0.3)))
+      : null
   }
   destroy(): void {
     this.show(null)

@@ -7,7 +7,6 @@
 import { BODY_HEIGHT, CROUCH_SPEED } from '../ffa/sim/constants.ts'
 import type { Emitter, FrontierAudio } from './frontier-audio.ts'
 import { type FrontierSound, RANGES, STEP_SOUND, spurTimbre, stepRate } from './frontier-sounds.ts'
-
 export interface RiderPose {
   x: number
   y: number
@@ -18,7 +17,6 @@ export interface RiderPose {
   grounded: boolean
   crouched?: boolean
 }
-
 interface Feet {
   emitter: Emitter
   x: number
@@ -34,7 +32,6 @@ interface Feet {
   /** Among the nearest few this frame (always, for your own feet). */
   voiced: boolean
 }
-
 /** Slower than this is standing still; crouched and faster than this is a slide (no footfalls). */
 const STILL = 0.7
 const SLIDING = CROUCH_SPEED + 0.8
@@ -46,7 +43,6 @@ const TELEPORT = 4
 const OCCLUDED = { hz: 800, gain: 0.5 }
 /** Only the nearest few riders' feet are voiced (and always your own): steps stay discrete. */
 const VOICES = 4
-
 /** How loud a footfall is for a gait (your own sit lower than the riders you listen for). */
 function stepLevel(speed: number, crouched: boolean, self: boolean): number {
   let level = 0.6
@@ -59,18 +55,15 @@ function stepLevel(speed: number, crouched: boolean, self: boolean): number {
   }
   return level * (self ? 0.55 : 1)
 }
-
 /** Poses carry the standing capsule's centre; the boots are half a body below it. */
 const sole = (pose: RiderPose): number => pose.y - BODY_HEIGHT / 2
 
 export class FrontierFeet {
   private readonly audio: FrontierAudio
   private readonly feet = new Map<string, Feet>()
-
   constructor(audio: FrontierAudio) {
     this.audio = audio
   }
-
   update(
     dt: number,
     riders: ReadonlyMap<string, RiderPose>,
@@ -104,7 +97,6 @@ export class FrontierFeet {
       }
     }
   }
-
   private add(id: string, pose: RiderPose, spurs: string | undefined): Feet {
     const f: Feet = {
       emitter: this.audio.emitter(`feet-${id}`),
@@ -122,7 +114,6 @@ export class FrontierFeet {
     this.feet.set(id, f)
     return f
   }
-
   private track(f: Feet, pose: RiderPose, dt: number): void {
     f.seen = this.audio.clock
     const moved = Math.hypot(pose.x - f.x, pose.z - f.z)
@@ -139,7 +130,6 @@ export class FrontierFeet {
     f.z = pose.z
     f.emitter.entity.setPosition(pose.x, f.y + 0.05, pose.z)
   }
-
   private step(f: Feet, pose: RiderPose, self: boolean, dt: number): void {
     const clock = this.audio.clock
     const heard = f.voiced
@@ -179,11 +169,9 @@ export class FrontierFeet {
       this.sound(f, 'spurs', volume * (jingle ? 0.9 : 0.6), jingle ? 1.08 : 0.92)
     }
   }
-
   private sound(f: Feet, name: FrontierSound, volume: number, pitch: number): void {
     this.audio.playOn(f.emitter, name, { range: 'step', volume, pitch, occlude: OCCLUDED })
   }
-
   destroy(): void {
     for (const f of this.feet.values()) {
       f.emitter.entity.destroy()

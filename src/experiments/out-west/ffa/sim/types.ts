@@ -1,5 +1,4 @@
 /** Frontier sim state. Plain data, so the client can mirror the parts it predicts. */
-
 /** One 20 Hz input frame, as decoded from the wire (see `contract/town.ts`). */
 export interface InputFrame {
   seq: number
@@ -14,7 +13,6 @@ export interface InputFrame {
   /** Aim pitch, ±127 = ±90° (wire v6; used for 3D hits since v7). */
   pitch?: number
 }
-
 /** The movement subset of a player: what client prediction replays. */
 export interface MoveState {
   x: number
@@ -78,7 +76,6 @@ export interface MoveState {
   /** Damage from the last landing, for the world to apply (0 when none). */
   fallDamage: number
 }
-
 export interface Channel {
   kind: number
   ticks: number
@@ -86,13 +83,11 @@ export interface Channel {
   /** The bank/stage zone that started it; the channel survives small moves inside it. */
   zoneId?: string
 }
-
 export interface DamageRecord {
   from: number
   amount: number
   tick: number
 }
-
 export interface PlayerStats {
   kills: number
   deaths: number
@@ -108,7 +103,6 @@ export interface PlayerStats {
   /** Aim snaps over 90° in one tick right before a hit (aimbot heuristic). */
   snapHits: number
 }
-
 export interface Player extends MoveState {
   id: number
   accountId: string
@@ -174,7 +168,6 @@ export interface Player extends MoveState {
   /** Last input seq consumed (echoed in snapshots for reconciliation). */
   lastSeq: number
 }
-
 export interface Bag {
   id: number
   x: number
@@ -187,21 +180,18 @@ export interface Bag {
   exclusiveUntil: number
   expiresAt: number
 }
-
 export interface PickupState {
   /** Index into the layout's `pickups`. */
   spot: number
   /** Tick it's available again (0 = available now). */
   availableAt: number
 }
-
 export interface Fuse {
   by: number
   x: number
   z: number
   explodeAt: number
 }
-
 export interface Strongbox {
   spot: number
   value: number
@@ -209,7 +199,6 @@ export interface Strongbox {
   openedBy: number
   progress: number
 }
-
 export interface Showdown {
   id: number
   a: number
@@ -222,7 +211,6 @@ export interface Showdown {
   fakeTicks: number[]
   phase: 'wait' | 'called' | 'done'
 }
-
 /** A deposit for the lobby to settle in D1 (idempotency key from accountId + seq). */
 export interface Deposit {
   playerId: number
@@ -233,14 +221,12 @@ export interface Deposit {
   xp: number
   bot: boolean
 }
-
 /** World-space point on an authoritative shot, metres. */
 export interface ShotPoint {
   x: number
   y: number
   z: number
 }
-
 export type SimEvent =
   | {
       type: 'shot'
@@ -299,7 +285,6 @@ export type SimEvent =
     }
   | { type: 'dynamite_thrown'; player: number; x: number; z: number; fuseTicks: number }
   | { type: 'explosion'; by: number; x: number; z: number }
-
 export function newStats(): PlayerStats {
   return {
     kills: 0,
@@ -314,56 +299,56 @@ export function newStats(): PlayerStats {
     snapHits: 0,
   }
 }
-
+const MOVE_ZERO_KEYS = [
+  'y',
+  'roof',
+  'climbTicks',
+  'climbDeck',
+  'climbDir',
+  'fallTicks',
+  'fallTotal',
+  'fallFromX',
+  'fallFromZ',
+  'fallFromY',
+  'fallToX',
+  'fallToY',
+  'fallToZ',
+  'rollTicks',
+  'rollCooldown',
+  'rollDirX',
+  'rollDirZ',
+  'jumpTicks',
+  'jumpCooldown',
+  'vaultStep',
+  'vaultAim',
+  'sprintLock',
+  'sprintOut',
+  'slideTicks',
+  'slideCooldown',
+  'slideAim',
+  'airX',
+  'airZ',
+  'vy',
+  'support',
+  'airPeakY',
+  'mantleTicks',
+  'mantleFromX',
+  'mantleFromY',
+  'mantleFromZ',
+  'mantleToX',
+  'mantleToY',
+  'mantleToZ',
+  'fallDamage',
+] as const
 /**
  * A complete movement state standing at rest at (x, z). Tests build their fixtures from this so a
  * new `MoveState` field is filled once, not three times; the live sim builds its own in
  * `state.ts` (`newPlayer`) with the same defaults.
  */
 export function makeMoveState(x: number, z: number): MoveState {
-  return {
-    x,
-    z,
-    y: 0,
-    roof: 0,
-    climbTicks: 0,
-    climbDeck: 0,
-    climbDir: 0,
-    fallTicks: 0,
-    fallTotal: 0,
-    fallFromX: 0,
-    fallFromZ: 0,
-    fallFromY: 0,
-    fallToX: 0,
-    fallToY: 0,
-    fallToZ: 0,
-    rollTicks: 0,
-    rollCooldown: 0,
-    rollDirX: 0,
-    rollDirZ: 0,
-    jumpTicks: 0,
-    jumpCooldown: 0,
-    vaultStep: 0,
-    vaultAim: 0,
-    sprinting: false,
-    sprintLock: 0,
-    sprintOut: 0,
-    slideTicks: 0,
-    slideCooldown: 0,
-    slideAim: 0,
-    airX: 0,
-    airZ: 0,
-    vy: 0,
-    grounded: true,
-    support: 0,
-    airPeakY: 0,
-    mantleTicks: 0,
-    mantleFromX: 0,
-    mantleFromY: 0,
-    mantleFromZ: 0,
-    mantleToX: 0,
-    mantleToY: 0,
-    mantleToZ: 0,
-    fallDamage: 0,
-  }
+  const zeros = Object.fromEntries(MOVE_ZERO_KEYS.map((k) => [k, 0])) as Record<
+    (typeof MOVE_ZERO_KEYS)[number],
+    number
+  >
+  return { x, z, sprinting: false, grounded: true, ...zeros }
 }

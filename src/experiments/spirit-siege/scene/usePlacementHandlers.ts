@@ -15,127 +15,34 @@ export interface PlacementHoverRefs {
   shockReticleRef: RefObject<Group | null>
 }
 
-function updateHoverTileVisual(params: {
-  pt: { x: number; y: number; z: number }
-  hoverRefs: PlacementHoverRefs
-  tileLayout: MapTileLayout
-  difficulty: DifficultyId
-  touchRef: RefObject<TouchState>
-  gameStateRef: RefObject<GameState>
-  runtime: SceneRuntimeRefs
-}): void {
-  const { pt, hoverRefs, tileLayout, difficulty, touchRef, gameStateRef, runtime } = params
-  const grp = hoverRefs.hoverTileGroupRef.current
-  if (!grp) {
-    return
-  }
-  if (
-    touchRef.current.usingTouch ||
-    gameStateRef.current.status !== 'PLAYING' ||
-    runtime.callbacksRef.current.activePowerMode === 'shock_bell'
-  ) {
-    grp.visible = false
-    return
-  }
-  const { col, row } = worldToTile(pt.x, pt.z)
-  const key = tileKey(col, row)
-  const cell = tileLayout.tiles.get(key)
-  if (!cell) {
-    grp.visible = false
-    return
-  }
-  const occupied = runtime.simRef.current.towers.some((t) => t.padId === key)
-  const isOpen = cell.kind === 'open' && !occupied
-  const qb = runtime.callbacksRef.current.quickBuildType
-  if (!(qb || isOpen)) {
-    grp.visible = false
-    return
-  }
-
-  grp.visible = true
-  grp.position.set(cell.x, 0.05, cell.z)
-  const canAfford =
-    !qb || runtime.simRef.current.coins >= getScaledCost(TOWER_SPECS[qb].cost, difficulty)
-  const valid = isOpen && canAfford
-
-  if (hoverRefs.hoverSquareMatRef.current) {
+function applyHoverFeedback(
+  refs: PlacementHoverRefs,
+  opts: { qb: TowerType | null; isOpen: boolean; valid: boolean },
+): void {
+  const { qb, isOpen, valid } = opts
+  const sqMat = refs.hoverSquareMatRef.current
+  if (sqMat) {
     let sqColor = '#7dd3fc'
     if (qb) {
       sqColor = valid ? '#4ade80' : '#f87171'
     }
-    hoverRefs.hoverSquareMatRef.current.color.set(sqColor)
-    hoverRefs.hoverSquareMatRef.current.opacity = qb ? 0.45 : 0.25
+    sqMat.color.set(sqColor)
+    sqMat.opacity = qb ? 0.45 : 0.25
   }
-  const rangeMesh = hoverRefs.hoverRangeMeshRef.current
-  if (!rangeMesh) {
-    return
-  }
-  if (qb && isOpen) {
-    const r = TOWER_SPECS[qb].range
-    rangeMesh.visible = true
-    rangeMesh.scale.set(r, r, 1)
-    const rMat = rangeMesh.material as MeshBasicMaterial
-    rMat.color.set(valid ? TOWER_SPECS[qb].color : '#f87171')
-  } else {
-    rangeMesh.visible = false
-  }
-}
-
-function handleGroundTapAction(params: {
-  pt: { x: number; y: number; z: number }
-  tileLayout: MapTileLayout
-  difficulty: DifficultyId
-  runtime: SceneRuntimeRefs
-  setters: SceneStateSetters
-  castShockBellAt: (x: number, z: number) => void
-  buildTower: (padId: string, type: TowerType) => boolean
-}): void {
-  const { pt, tileLayout, difficulty, runtime, setters, castShockBellAt, buildTower } = params
-  const cb = runtime.callbacksRef.current
-  if (cb.activePowerMode === 'shock_bell') {
-    castShockBellAt(pt.x, pt.z)
-    return
-  }
-
-  const { col, row } = worldToTile(pt.x, pt.z)
-  const key = tileKey(col, row)
-  const cell = tileLayout.tiles.get(key)
-  const existingTower = runtime.simRef.current.towers.find((t) => t.padId === key)
-
-  if (existingTower) {
-    setters.setSelectedPadId(null)
-    setters.setSelectedTowerId((prev) => (prev === existingTower.id ? null : existingTower.id))
-    gameAudio.playCrispClick()
-    haptics.tap()
-    return
-  }
-
-  if (cell?.kind === 'open') {
-    const qb = cb.quickBuildType
-    if (qb) {
-      const built = buildTower(key, qb)
-      if (built && runtime.simRef.current.coins < getScaledCost(TOWER_SPECS[qb].cost, difficulty)) {
-        cb.onClearQuickBuild()
-      }
-      return
+  const rangeMesh = refs.hoverRangeMeshRef.current
+  if (rangeMesh) {
+    rangeMesh.visible = Boolean(qb && isOpen)
+    if (qb && isOpen) {
+      const r = TOWER_SPECS[qb].range
+      rangeMesh.scale.set(r, r, 1)
+      ;(rangeMesh.material as MeshBasicMaterial).color.set(
+        valid ? TOWER_SPECS[qb].color : '#f87171',
+      )
     }
-    setters.setSelectedTowerId(null)
-    setters.setSelectedPadId((prev) => (prev === key ? null : key))
-    gameAudio.playCrispClick()
-    haptics.tap()
-    return
-  }
-
-  if (cb.quickBuildType) {
-    gameAudio.playErrorBuzz()
-    haptics.error()
-  } else if (cb.selectedPadId || cb.selectedTowerId) {
-    setters.setSelectedPadId(null)
-    setters.setSelectedTowerId(null)
   }
 }
 
-export function usePlacementHandlers(params: {
+export function usePlacementHandlers(p: {
   tileLayout: MapTileLayout
   difficulty: DifficultyId
   touchRef: RefObject<TouchState>
@@ -156,37 +63,54 @@ export function usePlacementHandlers(params: {
     setters,
     waveEnvRef,
     buildTower,
-  } = params
-
-  const shockReticleRef = useRef<Group>(null)
-  const hoverTileGroupRef = useRef<Group>(null)
-  const hoverSquareMatRef = useRef<MeshBasicMaterial>(null)
-  const hoverRangeMeshRef = useRef<Mesh>(null)
-
+  } = p
   const hoverRefsRef = useRef<PlacementHoverRefs>({
-    hoverTileGroupRef,
-    hoverSquareMatRef,
-    hoverRangeMeshRef,
-    shockReticleRef,
+    hoverTileGroupRef: useRef<Group>(null),
+    hoverSquareMatRef: useRef<MeshBasicMaterial>(null),
+    hoverRangeMeshRef: useRef<Mesh>(null),
+    shockReticleRef: useRef<Group>(null),
   })
 
   const castShockBellAt = useCallback(
-    (x: number, z: number) => {
-      castShockBellInSim(waveEnvRef.current, x, z)
-    },
+    (x: number, z: number) => castShockBellInSim(waveEnvRef.current, x, z),
     [waveEnvRef],
   )
 
   const handleGroundMove = useCallback(
     (pt: { x: number; y: number; z: number }) => {
-      updateHoverTileVisual({
-        pt,
-        hoverRefs: hoverRefsRef.current,
-        tileLayout,
-        difficulty,
-        touchRef,
-        gameStateRef,
-        runtime,
+      const [grp, cb] = [
+        hoverRefsRef.current.hoverTileGroupRef.current,
+        runtime.callbacksRef.current,
+      ]
+      if (!grp) {
+        return
+      }
+      if (
+        touchRef.current.usingTouch ||
+        gameStateRef.current.status !== 'PLAYING' ||
+        cb.activePowerMode === 'shock_bell'
+      ) {
+        grp.visible = false
+        return
+      }
+      const { col, row } = worldToTile(pt.x, pt.z)
+      const key = tileKey(col, row)
+      const cell = tileLayout.tiles.get(key)
+      const isOpen =
+        cell?.kind === 'open' && !runtime.simRef.current.towers.some((t) => t.padId === key)
+      const qb = cb.quickBuildType
+      if (!(cell && (qb || isOpen))) {
+        grp.visible = false
+        return
+      }
+      grp.visible = true
+      grp.position.set(cell.x, 0.05, cell.z)
+      applyHoverFeedback(hoverRefsRef.current, {
+        qb,
+        isOpen,
+        valid:
+          isOpen &&
+          (!qb || runtime.simRef.current.coins >= getScaledCost(TOWER_SPECS[qb].cost, difficulty)),
       })
     },
     [tileLayout, difficulty, gameStateRef, touchRef, runtime],
@@ -197,15 +121,51 @@ export function usePlacementHandlers(params: {
       if (dragMovedRef.current) {
         return
       }
-      handleGroundTapAction({
-        pt,
-        tileLayout,
-        difficulty,
-        runtime,
-        setters,
-        castShockBellAt,
-        buildTower,
-      })
+      const cb = runtime.callbacksRef.current
+      if (cb.activePowerMode === 'shock_bell') {
+        castShockBellAt(pt.x, pt.z)
+        return
+      }
+      const { col, row } = worldToTile(pt.x, pt.z)
+      const key = tileKey(col, row)
+      const [cell, existing] = [
+        tileLayout.tiles.get(key),
+        runtime.simRef.current.towers.find((t) => t.padId === key),
+      ]
+      const toggle = (isTower: boolean, val: string) => {
+        if (isTower) {
+          setters.setSelectedPadId(null)
+          setters.setSelectedTowerId((prev) => (prev === val ? null : val))
+        } else {
+          setters.setSelectedTowerId(null)
+          setters.setSelectedPadId((prev) => (prev === val ? null : val))
+        }
+        gameAudio.playCrispClick()
+        haptics.tap()
+      }
+      if (existing) {
+        return toggle(true, existing.id)
+      }
+      if (cell?.kind === 'open') {
+        const qb = cb.quickBuildType
+        if (!qb) {
+          return toggle(false, key)
+        }
+        if (
+          buildTower(key, qb) &&
+          runtime.simRef.current.coins < getScaledCost(TOWER_SPECS[qb].cost, difficulty)
+        ) {
+          cb.onClearQuickBuild()
+        }
+        return
+      }
+      if (cb.quickBuildType) {
+        gameAudio.playErrorBuzz()
+        haptics.error()
+      } else if (cb.selectedPadId || cb.selectedTowerId) {
+        setters.setSelectedPadId(null)
+        setters.setSelectedTowerId(null)
+      }
     },
     [tileLayout, difficulty, castShockBellAt, buildTower, dragMovedRef, runtime, setters],
   )

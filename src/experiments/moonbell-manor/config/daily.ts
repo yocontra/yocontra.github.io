@@ -1,6 +1,6 @@
 import { formatNumber } from '../../shared/utils/format.ts'
 import { getTodayDateKey, hashString, mulberry32 } from '../../shared/utils/random.ts'
-import type { DailyContract, DailyHauntProfile, TeaType } from '../types.ts'
+import type { ContractKind, DailyContract, DailyHauntProfile, TeaType } from '../types.ts'
 import { MANOR_RELICS } from './catalog.ts'
 
 const MOON_PHASES = [
@@ -14,150 +14,90 @@ const MOON_PHASES = [
 ] as const
 
 const FORECASTS = [
-  {
-    name: 'Blood Moon Fog',
-    bonusLabel: '+20% Moon-Shard Tips',
-    skyTint: '#120c21',
-    shardMultiplier: 1.2,
-    hauntSpeedScale: 1.0,
-  },
-  {
-    name: 'Phantom Mist',
-    bonusLabel: 'Longer Keepsake Shimmer',
-    skyTint: '#0b1121',
-    shardMultiplier: 1.1,
-    hauntSpeedScale: 0.92,
-  },
-  {
-    name: 'Poltergeist Gale',
-    bonusLabel: '2× Poltergeist Calm Bonus',
-    skyTint: '#170b24',
-    shardMultiplier: 1.15,
-    hauntSpeedScale: 1.12,
-  },
-  {
-    name: 'Eerie Stillness',
-    bonusLabel: '+15% Guest Patience',
-    skyTint: '#0d0f21',
-    shardMultiplier: 1.1,
-    hauntSpeedScale: 0.88,
-  },
-  {
-    name: 'Sacred Hearthlight',
-    bonusLabel: '+30% Blessed Offering Bonus',
-    skyTint: '#181024',
-    shardMultiplier: 1.15,
-    hauntSpeedScale: 0.96,
-  },
+  ['Blood Moon Fog', '+20% Moon-Shard Tips', '#120c21', 1.2, 1.0],
+  ['Phantom Mist', 'Longer Keepsake Shimmer', '#0b1121', 1.1, 0.92],
+  ['Poltergeist Gale', '2× Poltergeist Calm Bonus', '#170b24', 1.15, 1.12],
+  ['Eerie Stillness', '+15% Guest Patience', '#0d0f21', 1.1, 0.88],
+  ['Sacred Hearthlight', '+30% Blessed Offering Bonus', '#181024', 1.15, 0.96],
 ] as const
 
-interface DailyVipSpec {
-  readonly name: string
-  readonly color: string
-  readonly accent: string
-  readonly tea: TeaType
-}
-
-const DAILY_VIPS: readonly [DailyVipSpec, ...DailyVipSpec[]] = [
-  {
-    name: 'Eclipse Sovereign',
-    color: '#1b1230',
-    accent: '#d97706',
-    tea: 'amber',
-  },
-  {
-    name: 'Mistress Umbra',
-    color: '#102c36',
-    accent: '#0d9488',
-    tea: 'moonmint',
-  },
-  {
-    name: 'Countess Nocturne',
-    color: '#34112c',
-    accent: '#e11d48',
-    tea: 'starberry',
-  },
-  {
-    name: 'Oracle Solstice',
-    color: '#1d1842',
-    accent: '#7c3aed',
-    tea: 'moonmint',
-  },
+const DAILY_VIPS: readonly (readonly [string, string, string, TeaType])[] = [
+  ['Eclipse Sovereign', '#1b1230', '#d97706', 'amber'],
+  ['Mistress Umbra', '#102c36', '#0d9488', 'moonmint'],
+  ['Countess Nocturne', '#34112c', '#e11d48', 'starberry'],
+  ['Oracle Solstice', '#1d1842', '#7c3aed', 'moonmint'],
 ]
+
+const makeContract = ([id, label, target, rewardShards, rewardScore]: readonly [
+  ContractKind,
+  string,
+  number,
+  number,
+  number,
+]): DailyContract => ({ id, label, target, progress: 0, rewardShards, rewardScore, claimed: false })
 
 function buildRotatingContract(rng: () => number): DailyContract {
   const blessTarget = 1 + Math.floor(rng() * 2)
   const keepsakeTarget = 1 + Math.floor(rng() * 2)
-  if (rng() < 0.5) {
-    return {
-      id: 'bless_offerings',
-      label: `Bless ${formatNumber(blessTarget)} Offering${blessTarget > 1 ? 's' : ''} at Hearth`,
-      target: blessTarget,
-      progress: 0,
-      rewardShards: 55,
-      rewardScore: 450,
-      claimed: false,
-    }
-  }
-  return {
-    id: 'reunite_keepsakes',
-    label: `Reunite ${formatNumber(keepsakeTarget)} Lost Keepsake${keepsakeTarget > 1 ? 's' : ''}`,
-    target: keepsakeTarget,
-    progress: 0,
-    rewardShards: 55,
-    rewardScore: 450,
-    claimed: false,
-  }
+  return rng() < 0.5
+    ? makeContract([
+        'bless_offerings',
+        `Bless ${formatNumber(blessTarget)} Offering${blessTarget > 1 ? 's' : ''} at Hearth`,
+        blessTarget,
+        55,
+        450,
+      ])
+    : makeContract([
+        'reunite_keepsakes',
+        `Reunite ${formatNumber(keepsakeTarget)} Lost Keepsake${keepsakeTarget > 1 ? 's' : ''}`,
+        keepsakeTarget,
+        55,
+        450,
+      ])
 }
 
 /** Deterministic calendar-seeded Daily Moon Phase, Forecast, Featured Relic, Daily VIP & Rotating Contracts. */
 export function getDailyHauntProfile(date = new Date()): DailyHauntProfile {
   const dateKey = getTodayDateKey(date)
   const rng = mulberry32(hashString(`moonbell-manor:${dateKey}`))
+  const pick = <T>(arr: readonly T[]): T => arr[Math.floor(rng() * arr.length)] ?? (arr[0] as T)
 
-  const forecast = FORECASTS[Math.floor(rng() * FORECASTS.length)] ?? FORECASTS[0]
-  const vip = DAILY_VIPS[Math.floor(rng() * DAILY_VIPS.length)] ?? DAILY_VIPS[0]
-  const moonPhaseName = MOON_PHASES[Math.floor(rng() * MOON_PHASES.length)] ?? MOON_PHASES[0]
-  const featuredRelic = (MANOR_RELICS[Math.floor(rng() * MANOR_RELICS.length)] ?? MANOR_RELICS[0])
-    .id
-
+  const [forecastName, forecastBonus, skyTint, shardMultiplier, hauntSpeedScale] = pick(FORECASTS)
+  const [vipName, vipColor, vipAccent, vipFavoriteTea] = pick(DAILY_VIPS)
+  const moonPhaseName = pick(MOON_PHASES)
+  const featuredRelic = pick(MANOR_RELICS).id
   const teaTarget = 5 + Math.floor(rng() * 3)
   const calmTarget = 2 + Math.floor(rng() * 3)
-  const rotatingThird = buildRotatingContract(rng)
 
   return {
     dateKey,
     moonPhaseName,
-    forecastName: forecast.name,
-    forecastBonus: forecast.bonusLabel,
-    skyTint: forecast.skyTint,
-    shardMultiplier: forecast.shardMultiplier,
-    hauntSpeedScale: forecast.hauntSpeedScale,
-    vipName: vip.name,
-    vipColor: vip.color,
-    vipAccent: vip.accent,
-    vipFavoriteTea: vip.tea,
+    forecastName,
+    forecastBonus,
+    skyTint,
+    shardMultiplier,
+    hauntSpeedScale,
+    vipName,
+    vipColor,
+    vipAccent,
+    vipFavoriteTea,
     featuredRelic,
     contracts: [
-      {
-        id: 'serve_teas',
-        label: `Deliver ${formatNumber(teaTarget)} Spirit Offerings`,
-        target: teaTarget,
-        progress: 0,
-        rewardShards: 40,
-        rewardScore: 300,
-        claimed: false,
-      },
-      {
-        id: 'calm_props',
-        label: `Calm ${formatNumber(calmTarget)} Floating Props`,
-        target: calmTarget,
-        progress: 0,
-        rewardShards: 45,
-        rewardScore: 350,
-        claimed: false,
-      },
-      rotatingThird,
+      makeContract([
+        'serve_teas',
+        `Deliver ${formatNumber(teaTarget)} Spirit Offerings`,
+        teaTarget,
+        45,
+        350,
+      ]),
+      makeContract([
+        'calm_props',
+        `Calm ${formatNumber(calmTarget)} Floating Chair${calmTarget > 1 ? 's' : ''}`,
+        calmTarget,
+        50,
+        400,
+      ]),
+      buildRotatingContract(rng),
     ],
   }
 }

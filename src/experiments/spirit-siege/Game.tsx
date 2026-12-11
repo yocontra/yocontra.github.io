@@ -14,8 +14,7 @@ import { BIOME_PALETTES } from './config/biomes.ts'
 import { getMapForLevel } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { useInput } from './platform/input.ts'
-import { SceneController } from './scene/SceneController.tsx'
-import { SceneLighting, ScenePostProcessing } from './scene/SceneLighting.tsx'
+import { SceneController, SceneLighting, ScenePostProcessing } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/sceneTypes.ts'
 import { useCanvasGestures } from './scene/useCanvasGestures.ts'
 
@@ -23,10 +22,8 @@ const SCREEN_W = globalThis.screen?.width ?? globalThis.innerWidth ?? 1024
 const SCREEN_H = globalThis.screen?.height ?? globalThis.innerHeight ?? 768
 const IS_COMPACT_MOBILE_GPU = isCoarsePointer() && Math.min(SCREEN_W, SCREEN_H) <= 560
 
-type FunctionMember<T> = T extends (...args: infer Args) => infer Result
-  ? (...args: Args) => Result
-  : never
-type CanvasGlFactory = FunctionMember<NonNullable<React.ComponentProps<typeof Canvas>['gl']>>
+type Fn<T> = T extends (...a: infer A) => infer R ? (...a: A) => R : never
+type CanvasGlFactory = Fn<NonNullable<React.ComponentProps<typeof Canvas>['gl']>>
 
 const CANVAS_DPR: [number, number] = IS_COMPACT_MOBILE_GPU ? [1, 1.5] : [1, 2]
 const SHADOW_MAP_SIZE: [number, number] = IS_COMPACT_MOBILE_GPU ? [1024, 1024] : [2048, 2048]
@@ -66,22 +63,20 @@ export function Game(props: GameProps) {
 
   const createGlRenderer = useCallback<CanvasGlFactory>((defaultProps) => {
     try {
-      const context =
-        !defaultProps.context && defaultProps.canvas instanceof HTMLCanvasElement
-          ? (defaultProps.canvas.getContext('webgl2', {
-              alpha: false,
-              antialias: false,
-              powerPreference: 'high-performance',
-              preserveDrawingBuffer: false,
-            }) ?? undefined)
-          : undefined
-      const renderer = new WebGLRenderer({
-        ...defaultProps,
-        ...(context ? { context } : {}),
+      const glOpts: WebGLContextAttributes = {
         alpha: false,
         antialias: false,
         powerPreference: 'high-performance',
         preserveDrawingBuffer: false,
+      }
+      const context =
+        !defaultProps.context && defaultProps.canvas instanceof HTMLCanvasElement
+          ? (defaultProps.canvas.getContext('webgl2', glOpts) ?? undefined)
+          : undefined
+      const renderer = new WebGLRenderer({
+        ...defaultProps,
+        ...(context ? { context } : {}),
+        ...glOpts,
       })
       glCleanupRef.current?.()
       glCleanupRef.current = attachWebGlContextLossReporter(renderer.domElement, 'spirit-siege')
@@ -100,9 +95,7 @@ export function Game(props: GameProps) {
         fatal: true,
       })
       setWebGlAvailable(false)
-      return new Promise<never>(() => {
-        /* Keep canvas suspended while the WebGL fallback renders. */
-      }) as never
+      return new Promise<never>(() => undefined) as never
     }
   }, [])
 
@@ -112,8 +105,7 @@ export function Game(props: GameProps) {
   )
   const activeBiome = BIOME_PALETTES[activeMap.biome]
   const bgColor = activeBiome.fogColor
-  const fogNear = props.dailyTwist === 'foggy_night' ? 28 : 44
-  const fogFar = props.dailyTwist === 'foggy_night' ? 66 : 96
+  const [fogNear, fogFar] = props.dailyTwist === 'foggy_night' ? [28, 66] : [44, 96]
 
   return (
     <div

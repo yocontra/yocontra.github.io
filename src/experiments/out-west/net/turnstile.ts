@@ -13,12 +13,10 @@
  * "Couldn't verify this device" and offers a retry (ranked falls back to practice, the Daily offers
  * "Play without posting"). See RELEASE.md, "Turnstile in an app WebView".
  */
-
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 // Cloudflare's invisible always-pass test key: dev shows no widget, like the production (invisible) widget.
 const TEST_KEY = '1x00000000000000000000BB'
 const TOKEN_TIMEOUT_MS = 15_000
-
 const configured: unknown = import.meta.env.PUBLIC_TURNSTILE_SITEKEY
 /**
  * Production builds must provide `PUBLIC_TURNSTILE_SITEKEY` (CI enforces it). The always-pass test key
@@ -26,12 +24,10 @@ const configured: unknown = import.meta.env.PUBLIC_TURNSTILE_SITEKEY
  */
 const DEV_FALLBACK = import.meta.env.DEV ? TEST_KEY : ''
 export const SITE_KEY = typeof configured === 'string' && configured ? configured : DEV_FALLBACK
-
 interface TurnstileApi {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string
   reset: (id: string) => void
 }
-
 function api(): TurnstileApi | null {
   const t: unknown = Reflect.get(globalThis, 'turnstile')
   if (typeof t === 'object' && t !== null && 'render' in t && 'reset' in t) {
@@ -39,9 +35,7 @@ function api(): TurnstileApi | null {
   }
   return null
 }
-
 let loading: Promise<TurnstileApi | null> | null = null
-
 function load(): Promise<TurnstileApi | null> {
   loading ??= new Promise((resolve) => {
     const have = api()
@@ -58,7 +52,6 @@ function load(): Promise<TurnstileApi | null> {
   })
   return loading
 }
-
 /**
  * One widget, re-armed for each token (tokens are single use). Requests are served one at a time,
  * so two callers sharing a widget (a refresh and a lobby join) never steal each other's token.
@@ -69,7 +62,6 @@ export class Turnstile {
   private waiter = null as ((t: string | null) => void) | null
   private pending = null as Promise<string | null> | null
   private queue: Promise<unknown> = Promise.resolve()
-
   constructor(parent: HTMLElement) {
     this.host = document.createElement('div')
     this.host.className = 'ow-turnstile'
@@ -86,25 +78,21 @@ export class Turnstile {
     }
     parent.appendChild(this.host)
   }
-
   /** Start fetching a token in the background (call on the title screen). */
   warm(): void {
     this.pending ??= this.get()
   }
-
   /** A fresh token, or null if Turnstile isn't available. */
   async take(): Promise<string | null> {
     const p = this.pending ?? this.get()
     this.pending = null
     return await p
   }
-
   private get(): Promise<string | null> {
     const next = this.queue.then(() => this.issue())
     this.queue = next.catch(() => null)
     return next
   }
-
   private async issue(): Promise<string | null> {
     const t = await load()
     if (!t) {
@@ -141,9 +129,7 @@ export class Turnstile {
     })
   }
 }
-
 let shared: Turnstile | null = null
-
 /** The page's shared widget (on `document.body`), made on first use. */
 export function pageTurnstile(): Turnstile {
   shared ??= new Turnstile(document.body)

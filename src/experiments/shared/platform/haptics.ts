@@ -19,128 +19,100 @@ export interface NativeHapticHint {
   readonly selection?: boolean
 }
 
-function nowMs(): number {
-  return typeof performance === 'undefined' ? Date.now() : performance.now()
-}
+const nowMs = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now())
 
-function emitSpecToBridge(spec: HapticPatternSpec): void {
+function emitToBridge(
+  fallbackVibe: number | number[],
+  nativeNotification?: HapticNotificationStyle,
+  nativeImpact?: HapticImpactStyle,
+  nativeSelection?: boolean,
+): void {
   const bridge = getHostBridge()
   if (bridge.kind !== 'web') {
-    if (spec.nativeNotification) {
-      bridge.haptics.notification(spec.nativeNotification)
+    if (nativeNotification) {
+      bridge.haptics.notification(nativeNotification)
       return
     }
-    if (spec.nativeImpact) {
-      bridge.haptics.impact(spec.nativeImpact)
+    if (nativeImpact) {
+      bridge.haptics.impact(nativeImpact)
       return
     }
-    if (spec.nativeSelection) {
+    if (nativeSelection) {
       bridge.haptics.selection()
       return
     }
   }
-  bridge.haptics.vibrate(spec.vibe)
-}
-
-function emitHintToBridge(pattern: number | number[], nativeHint?: NativeHapticHint): void {
-  const bridge = getHostBridge()
-  if (bridge.kind !== 'web') {
-    if (nativeHint?.notification) {
-      bridge.haptics.notification(nativeHint.notification)
-      return
-    }
-    if (nativeHint?.impact) {
-      bridge.haptics.impact(nativeHint.impact)
-      return
-    }
-    if (nativeHint?.selection) {
-      bridge.haptics.selection()
-      return
-    }
-  }
-  bridge.haptics.vibrate(pattern)
+  bridge.haptics.vibrate(fallbackVibe)
 }
 
 /**
  * Shared priority-aware, throttled haptics controller delegating physical
- * feedback to the active `GameHostBridge` (Expo native haptics, Android Vibration API,
- * or iOS Safari Taptic switch fallback).
+ * feedback to the active `GameHostBridge`.
  */
 export class HapticsBaseEngine {
-  private readonly state: {
-    enabled: boolean
-    lockUntil: number
-    lockPriority: number
-    lastBurstAt: number
-  } = {
-    enabled: true,
-    lockUntil: 0,
-    lockPriority: 0,
-    lastBurstAt: 0,
+  private enabled: boolean
+  private lockUntil = 0
+  private lockPriority = 0
+  private lastBurstAt = 0
+
+  constructor() {
+    this.enabled = true
   }
 
   isEnabled(): boolean {
-    return this.state.enabled
+    return this.enabled
   }
 
   setEnabled(next: boolean): void {
-    this.state.enabled = next
+    this.enabled = next
   }
 
   toggle(): boolean {
-    this.state.enabled = !this.state.enabled
-    if (this.state.enabled) {
+    this.enabled = !this.enabled
+    if (this.enabled) {
       this.impact('light')
     }
-    return this.state.enabled
+    return this.enabled
   }
 
   protected dispatchSpec(spec: HapticPatternSpec): void {
-    if (!this.state.enabled) {
-      return
-    }
     const now = nowMs()
     if (
-      now < this.state.lockUntil &&
-      (spec.priority < this.state.lockPriority || spec.priority === 1)
+      !this.enabled ||
+      (now < this.lockUntil && (spec.priority < this.lockPriority || spec.priority === 1))
     ) {
       return
     }
-    this.state.lockUntil = now + spec.holdMs
-    this.state.lockPriority = spec.priority
-    emitSpecToBridge(spec)
+    this.lockUntil = now + spec.holdMs
+    this.lockPriority = spec.priority
+    emitToBridge(spec.vibe, spec.nativeNotification, spec.nativeImpact, spec.nativeSelection)
   }
 
   protected dispatchPulse(
     pattern: number | number[],
     minGapMs = 30,
-    nativeHint?: NativeHapticHint,
+    hint?: NativeHapticHint,
   ): void {
-    if (!this.state.enabled) {
-      return
-    }
     const now = nowMs()
-    if (now - this.state.lastBurstAt < minGapMs) {
+    if (!this.enabled || now - this.lastBurstAt < minGapMs) {
       return
     }
-    this.state.lastBurstAt = now
-    emitHintToBridge(pattern, nativeHint)
+    this.lastBurstAt = now
+    emitToBridge(pattern, hint?.notification, hint?.impact, hint?.selection)
   }
 
   protected impact(style: HapticImpactStyle): void {
-    if (!this.state.enabled) {
-      return
+    if (this.enabled) {
+      getHostBridge().haptics.impact(style)
     }
-    getHostBridge().haptics.impact(style)
   }
 
   protected forceVibe(vibe: number | number[], holdMs: number, priority = 3): void {
-    if (!this.state.enabled) {
+    if (!this.enabled) {
       return
     }
-    const now = nowMs()
-    this.state.lockUntil = now + holdMs
-    this.state.lockPriority = priority
+    this.lockUntil = nowMs() + holdMs
+    this.lockPriority = priority
     getHostBridge().haptics.vibrate(vibe)
   }
 }

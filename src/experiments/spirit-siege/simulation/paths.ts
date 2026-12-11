@@ -8,22 +8,14 @@ import type {
   TileKind,
 } from '../types.ts'
 
-export const TILE_SIZE = 2.0
-const GRID_MIN_COL = -8
-const GRID_MAX_COL = 8
-const GRID_MIN_ROW = -5
-const GRID_MAX_ROW = 5
+export const TILE_SIZE = 2
+const [GRID_MIN_COL, GRID_MAX_COL, GRID_MIN_ROW, GRID_MAX_ROW] = [-8, 8, -5, 5]
 
-export function tileKey(col: number, row: number): string {
-  return `tile_${col}_${row}`
-}
-
-export function worldToTile(x: number, z: number): { col: number; row: number } {
-  return {
-    col: Math.round(x / TILE_SIZE),
-    row: Math.round(z / TILE_SIZE),
-  }
-}
+export const tileKey = (col: number, row: number): string => `tile_${col}_${row}`
+export const worldToTile = (x: number, z: number) => ({
+  col: Math.round(x / TILE_SIZE),
+  row: Math.round(z / TILE_SIZE),
+})
 
 interface TileCell {
   col: number
@@ -40,21 +32,11 @@ function markTile(tiles: Map<string, TileCell>, col: number, row: number, kind: 
   }
 }
 
-function markWaterTiles(
-  mapDef: HouseMapDef,
-  tiles: Map<string, TileCell>,
-): { waterSet: Set<string>; waterTiles: { x: number; z: number }[] } {
-  const waterSet = new Set<string>()
-  const waterTiles: { x: number; z: number }[] = []
-  if (!mapDef.waterRects) {
-    return { waterSet, waterTiles }
-  }
-
-  for (const rect of mapDef.waterRects) {
-    const minC = Math.min(rect.c1, rect.c2)
-    const maxC = Math.max(rect.c1, rect.c2)
-    const minR = Math.min(rect.r1, rect.r2)
-    const maxR = Math.max(rect.r1, rect.r2)
+function markWaterTiles(mapDef: HouseMapDef, tiles: Map<string, TileCell>) {
+  const [waterSet, waterTiles]: [Set<string>, { x: number; z: number }[]] = [new Set(), []]
+  for (const rect of mapDef.waterRects ?? []) {
+    const [minC, maxC] = [Math.min(rect.c1, rect.c2), Math.max(rect.c1, rect.c2)]
+    const [minR, maxR] = [Math.min(rect.r1, rect.r2), Math.max(rect.r1, rect.r2)]
     for (let c = minC; c <= maxC; c++) {
       for (let r = minR; r <= maxR; r++) {
         const k = tileKey(c, r)
@@ -86,19 +68,13 @@ function tracePathSegment(
   const r1 = Math.round(p1[1] / TILE_SIZE)
   const c2 = Math.round(p2[0] / TILE_SIZE)
   const r2 = Math.round(p2[1] / TILE_SIZE)
-  const dc = Math.sign(c2 - c1)
-  const dr = Math.sign(r2 - r1)
-  let c = c1
-  let r = r1
+  const [dc, dr] = [Math.sign(c2 - c1), Math.sign(r2 - r1)]
+  let [c, r] = [c1, r1]
   for (let guard = 0; guard < 40; guard++) {
     const k = tileKey(c, r)
     if (ctx.waterSet.has(k) && !ctx.bridgeSet.has(k)) {
       ctx.bridgeSet.add(k)
-      ctx.bridges.push({
-        x: c * TILE_SIZE,
-        z: r * TILE_SIZE,
-        rotY: dc === 0 ? Math.PI / 2 : 0,
-      })
+      ctx.bridges.push({ x: c * TILE_SIZE, z: r * TILE_SIZE, rotY: dc === 0 ? Math.PI / 2 : 0 })
     }
     markTile(ctx.tiles, c, r, 'path')
     ctx.pathSet.add(k)
@@ -110,44 +86,9 @@ function tracePathSegment(
   }
 }
 
-function markPathAndBridgeTiles(
-  mapDef: HouseMapDef,
-  tiles: Map<string, TileCell>,
-  waterSet: Set<string>,
-): { pathSet: Set<string>; bridges: MapBridgeDef[] } {
-  const pathSet = new Set<string>()
-  const bridgeSet = new Set<string>()
-  const bridges: MapBridgeDef[] = []
-  const ctx: SegmentTraceContext = { tiles, waterSet, pathSet, bridgeSet, bridges }
-
-  for (const path of mapDef.paths) {
-    const gatePt = path[0]
-    if (!gatePt) {
-      continue
-    }
-    for (let i = 0; i < path.length - 1; i++) {
-      const p1 = path[i]
-      const p2 = path[i + 1]
-      if (p1 && p2) {
-        tracePathSegment(ctx, p1, p2)
-      }
-    }
-    markTile(tiles, Math.round(gatePt[0] / TILE_SIZE), Math.round(gatePt[1] / TILE_SIZE), 'gate')
-  }
-
-  return { pathSet, bridges }
-}
-
-function isTileBlockedForLargeProp(
-  tiles: Map<string, TileCell>,
-  col: number,
-  row: number,
-): boolean {
-  const t = tiles.get(tileKey(col, row))
-  if (!t) {
-    return false
-  }
-  return t.kind === 'path' || t.kind === 'water' || t.kind === 'gate' || t.kind === 'house'
+const isBlockedForLarge = (tiles: Map<string, TileCell>, col: number, row: number): boolean => {
+  const k = tiles.get(tileKey(col, row))?.kind
+  return k === 'path' || k === 'water' || k === 'gate' || k === 'house'
 }
 
 function isLargePropPlacementValid(
@@ -156,12 +97,13 @@ function isLargePropPlacementValid(
   lm: { col: number; row: number; kind: MapLandmarkKind },
   cell: TileCell,
 ): boolean {
-  if (
-    isTileBlockedForLargeProp(tiles, lm.col - 1, lm.row) ||
-    isTileBlockedForLargeProp(tiles, lm.col + 1, lm.row) ||
-    isTileBlockedForLargeProp(tiles, lm.col, lm.row - 1) ||
-    isTileBlockedForLargeProp(tiles, lm.col, lm.row + 1)
-  ) {
+  const cardinalDirs: readonly (readonly [number, number])[] = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ]
+  if (cardinalDirs.some(([dc, dr]) => isBlockedForLarge(tiles, lm.col + dc, lm.row + dr))) {
     return false
   }
   if (
@@ -173,54 +115,42 @@ function isLargePropPlacementValid(
   ) {
     return false
   }
-  for (const other of props) {
-    const otherLarge = other.kind === 'fountain' || other.kind === 'crypt' || other.kind === 'tree'
-    if (otherLarge && Math.hypot(other.x - cell.x, other.z - cell.z) < 3.4) {
-      return false
-    }
-  }
-  return true
+  return !props.some(
+    (o) =>
+      (o.kind === 'fountain' || o.kind === 'crypt' || o.kind === 'tree') &&
+      Math.hypot(o.x - cell.x, o.z - cell.z) < 3.4,
+  )
 }
 
-function computePropRotation(params: {
-  mapDef: HouseMapDef
-  tiles: Map<string, TileCell>
-  pathSet: Set<string>
-  kind: MapLandmarkKind
-  cell: TileCell
-  idx: number
-}): number {
-  const { mapDef, tiles, pathSet, kind, cell, idx } = params
-  let nearPathX = 0
-  let nearPathZ = 0
-  let nearPathDist = Number.POSITIVE_INFINITY
+function computePropRotation(
+  mapDef: HouseMapDef,
+  tiles: Map<string, TileCell>,
+  pathSet: Set<string>,
+  opts: { kind: MapLandmarkKind; cell: TileCell; idx: number },
+): number {
+  const { kind, cell, idx } = opts
+  let [nearX, nearZ, nearDist] = [0, 0, Number.POSITIVE_INFINITY]
   for (const pk of pathSet) {
     const pt = tiles.get(pk)
-    if (!pt) {
-      continue
-    }
-    const d = Math.hypot(pt.x - cell.x, pt.z - cell.z)
-    if (d < nearPathDist) {
-      nearPathDist = d
-      nearPathX = pt.x
-      nearPathZ = pt.z
+    const d = pt ? Math.hypot(pt.x - cell.x, pt.z - cell.z) : Number.POSITIVE_INFINITY
+    if (pt && d < nearDist) {
+      ;[nearDist, nearX, nearZ] = [d, pt.x, pt.z]
     }
   }
-  const toRoadDx = nearPathX - cell.x
-  const toRoadDz = nearPathZ - cell.z
-  let cardinalToRoad = toRoadDz >= 0 ? 0 : Math.PI
-  if (Math.abs(toRoadDx) > Math.abs(toRoadDz)) {
-    cardinalToRoad = toRoadDx >= 0 ? Math.PI / 2 : -Math.PI / 2
+  const [toDx, toDz] = [nearX - cell.x, nearZ - cell.z]
+  const horiz = Math.abs(toDx) > Math.abs(toDz)
+  let cardinal = toDz >= 0 ? 0 : Math.PI
+  if (horiz) {
+    cardinal = toDx >= 0 ? Math.PI / 2 : -Math.PI / 2
   }
-
   if (kind === 'crypt') {
-    return cardinalToRoad
+    return cardinal
   }
   if (kind === 'grave') {
-    return cardinalToRoad + (((mapDef.seed + idx * 13) % 3) - 1) * 0.05
+    return cardinal + (((mapDef.seed + idx * 13) % 3) - 1) * 0.05
   }
   if (kind === 'hedge' || kind === 'lamp') {
-    return Math.abs(toRoadDx) > Math.abs(toRoadDz) ? Math.PI / 2 : 0
+    return horiz ? Math.PI / 2 : 0
   }
   return ((mapDef.seed + idx * 37) % 12) * (Math.PI / 6)
 }
@@ -228,24 +158,18 @@ function computePropRotation(params: {
 function isNearGateOrOverpass(
   cell: TileCell,
   isLarge: boolean,
-  gatePositions: { x: number; z: number }[],
+  gates: { x: number; z: number }[],
   overpasses: OverpassDef[],
 ): boolean {
-  const gateDist = isLarge ? 3.2 : 2.3
-  for (const gp of gatePositions) {
-    if (Math.hypot(gp.x - cell.x, gp.z - cell.z) < gateDist) {
-      return true
-    }
+  if (gates.some((gp) => Math.hypot(gp.x - cell.x, gp.z - cell.z) < (isLarge ? 3.2 : 2.3))) {
+    return true
   }
   const maxAcross = isLarge ? 3.1 : 1.9
-  for (const ov of overpasses) {
-    const along = ov.axis === 'ns' ? Math.abs(cell.z - ov.z) : Math.abs(cell.x - ov.x)
-    const across = ov.axis === 'ns' ? Math.abs(cell.x - ov.x) : Math.abs(cell.z - ov.z)
-    if (along < 4.2 && across < maxAcross) {
-      return true
-    }
-  }
-  return false
+  return overpasses.some(
+    (ov) =>
+      (ov.axis === 'ns' ? Math.abs(cell.z - ov.z) : Math.abs(cell.x - ov.x)) < 4.2 &&
+      (ov.axis === 'ns' ? Math.abs(cell.x - ov.x) : Math.abs(cell.z - ov.z)) < maxAcross,
+  )
 }
 
 function placeInteriorProps(
@@ -253,35 +177,25 @@ function placeInteriorProps(
   tiles: Map<string, TileCell>,
   pathSet: Set<string>,
 ): MapPropPlacement[] {
-  const props: MapPropPlacement[] = []
-  const gatePositions: { x: number; z: number }[] = []
-  for (const p of mapDef.paths) {
-    const firstPt = p[0]
-    if (firstPt) {
-      gatePositions.push({ x: firstPt[0], z: firstPt[1] })
-    }
-  }
-  const overpasses = mapDef.overpasses ?? []
-
-  for (let idx = 0; idx < mapDef.landmarks.length; idx++) {
-    const lm = mapDef.landmarks[idx]
-    if (!lm) {
-      continue
-    }
+  const [props, gates, overpasses]: [
+    MapPropPlacement[],
+    { x: number; z: number }[],
+    OverpassDef[],
+  ] = [
+    [],
+    mapDef.paths.flatMap((p) => (p[0] ? [{ x: p[0][0], z: p[0][1] }] : [])),
+    mapDef.overpasses ?? [],
+  ]
+  mapDef.landmarks.forEach((lm, idx) => {
     const cell = tiles.get(tileKey(lm.col, lm.row))
-    if (cell?.kind !== 'open') {
-      continue
-    }
-
     const isLarge = lm.kind === 'fountain' || lm.kind === 'crypt' || lm.kind === 'tree'
-    if (isLarge && !isLargePropPlacementValid(tiles, props, lm, cell)) {
-      continue
+    if (
+      cell?.kind !== 'open' ||
+      (isLarge && !isLargePropPlacementValid(tiles, props, lm, cell)) ||
+      isNearGateOrOverpass(cell, isLarge, gates, overpasses)
+    ) {
+      return
     }
-    if (isNearGateOrOverpass(cell, isLarge, gatePositions, overpasses)) {
-      continue
-    }
-
-    const rotY = computePropRotation({ mapDef, tiles, pathSet, kind: lm.kind, cell, idx })
     cell.kind = 'prop'
     props.push({
       col: lm.col,
@@ -289,18 +203,15 @@ function placeInteriorProps(
       x: cell.x,
       z: cell.z,
       kind: lm.kind,
-      rotY,
-      scale: lm.kind === 'tree' ? 0.8 : 1.0,
+      rotY: computePropRotation(mapDef, tiles, pathSet, { kind: lm.kind, cell, idx }),
+      scale: lm.kind === 'tree' ? 0.8 : 1,
       variant: idx % 3,
     })
-  }
+  })
   return props
 }
 
-/**
- * Single source of truth for the full 17x11 buildable yard grid.
- * Every tile without a prop, path, house, gate, or water moat is buildable.
- */
+/** Single source of truth for the full 17x11 buildable yard grid. */
 export function buildMapTileLayout(mapDef: HouseMapDef): MapTileLayout {
   const tiles = new Map<string, TileCell>()
   for (let col = GRID_MIN_COL; col <= GRID_MAX_COL; col++) {
@@ -314,21 +225,33 @@ export function buildMapTileLayout(mapDef: HouseMapDef): MapTileLayout {
       })
     }
   }
-
   const { waterSet, waterTiles } = markWaterTiles(mapDef, tiles)
-  const { pathSet, bridges } = markPathAndBridgeTiles(mapDef, tiles, waterSet)
-
-  const hc = Math.round(mapDef.housePos[0] / TILE_SIZE)
-  const hr = Math.round(mapDef.housePos[2] / TILE_SIZE)
+  const [pathSet, bridgeSet, bridges] = [new Set<string>(), new Set<string>(), [] as MapBridgeDef[]]
+  const ctx: SegmentTraceContext = { tiles, waterSet, pathSet, bridgeSet, bridges }
+  for (const path of mapDef.paths) {
+    if (!path[0]) {
+      continue
+    }
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i]
+      const b = path[i + 1]
+      if (a && b) {
+        tracePathSegment(ctx, a, b)
+      }
+    }
+    markTile(tiles, Math.round(path[0][0] / TILE_SIZE), Math.round(path[0][1] / TILE_SIZE), 'gate')
+  }
+  const [hc, hr] = [
+    Math.round(mapDef.housePos[0] / TILE_SIZE),
+    Math.round(mapDef.housePos[2] / TILE_SIZE),
+  ]
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
-      const k = tileKey(hc + dx, hr + dz)
-      if (!pathSet.has(k)) {
+      if (!pathSet.has(tileKey(hc + dx, hr + dz))) {
         markTile(tiles, hc + dx, hr + dz, 'house')
       }
     }
   }
-
   const props = placeInteriorProps(mapDef, tiles, pathSet)
   const openTiles: { id: string; col: number; row: number; x: number; z: number }[] = []
   for (const [id, cell] of tiles.entries()) {
@@ -336,7 +259,6 @@ export function buildMapTileLayout(mapDef: HouseMapDef): MapTileLayout {
       openTiles.push({ id, col: cell.col, row: cell.row, x: cell.x, z: cell.z })
     }
   }
-
   return {
     tileSize: TILE_SIZE,
     minCol: GRID_MIN_COL,
@@ -352,20 +274,12 @@ export function buildMapTileLayout(mapDef: HouseMapDef): MapTileLayout {
   }
 }
 
-/**
- * Computes the Y-rotation so HauntedHouse's front door (+Z local)
- * faces directly onto the cobblestone sidewalk leading up to it.
- */
+/** Computes the Y-rotation so HauntedHouse's front door (+Z local) faces the cobblestone sidewalk. */
 export function getHouseDoorRotY(mapDef: HouseMapDef): number {
   const [hx, , hz] = mapDef.housePos
-  let sumDx = 0
-  let sumDz = 0
+  let [sumDx, sumDz] = [0, 0]
   for (const path of mapDef.paths) {
-    if (path.length === 0) {
-      continue
-    }
-    const lastPt = path.at(-1)
-    const prevPt = path.at(-2)
+    const [lastPt, prevPt] = [path.at(-1), path.at(-2)]
     if (!lastPt) {
       continue
     }
@@ -373,44 +287,28 @@ export function getHouseDoorRotY(mapDef: HouseMapDef): number {
     if (Math.hypot(ex - hx, ez - hz) < 0.01 && prevPt) {
       ;[ex, ez] = prevPt
     }
-    const dx = ex - hx
-    const dz = ez - hz
+    const [dx, dz] = [ex - hx, ez - hz]
     const len = Math.hypot(dx, dz)
     if (len > 0.001) {
       sumDx += dx / len
       sumDz += dz / len
     }
   }
-  if (Math.hypot(sumDx, sumDz) > 0.01) {
-    return Math.atan2(sumDx, sumDz)
-  }
-  return mapDef.houseRotY
+  return Math.hypot(sumDx, sumDz) > 0.01 ? Math.atan2(sumDx, sumDz) : mapDef.houseRotY
 }
 
-/**
- * Computes exact smooth vertical elevation Y for any ghost walking along an Overpass segment.
- */
+/** Computes exact smooth vertical elevation Y for any ghost walking along an Overpass segment. */
 export function getPathElevationAt(
   mapDef: HouseMapDef,
   pathIndex: number,
   segmentIndex: number,
   pos: { x: number; z: number },
 ): number {
-  const ops = mapDef.overpasses
-  if (!ops?.length) {
-    return 0
-  }
-  for (const ov of ops) {
+  for (const ov of mapDef.overpasses ?? []) {
     if (ov.upperPathIndex === pathIndex && ov.upperSegmentIndex === segmentIndex) {
       const dist = ov.axis === 'ns' ? Math.abs(pos.z - ov.z) : Math.abs(pos.x - ov.x)
-      const deckHalf = 1.35
-      const rampOuter = 3.75
-      if (dist <= deckHalf) {
-        return ov.height
-      }
-      if (dist < rampOuter) {
-        const t = 1 - (dist - deckHalf) / (rampOuter - deckHalf)
-        return ov.height * t
+      if (dist < 3.75) {
+        return ov.height * Math.min(1, 1 - (dist - 1.35) / 2.4)
       }
     }
   }
@@ -421,12 +319,7 @@ export function getPathElevationAt(
 export function pickRecommendedOpenTile(
   tileLayout: MapTileLayout,
 ): { id: string; col: number; row: number; x: number; z: number } | null {
-  const pathCells: { x: number; z: number }[] = []
-  for (const cell of tileLayout.tiles.values()) {
-    if (cell.kind === 'path') {
-      pathCells.push({ x: cell.x, z: cell.z })
-    }
-  }
+  const pathCells = Array.from(tileLayout.tiles.values()).filter((c) => c.kind === 'path')
   let best = tileLayout.openTiles[0] ?? null
   let bestScore = Number.NEGATIVE_INFINITY
   for (const tile of tileLayout.openTiles) {

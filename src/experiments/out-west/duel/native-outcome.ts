@@ -1,48 +1,58 @@
 import { math, type Vec3 } from 'playcanvas'
 import { shotVisuals } from '../client/shot-visuals.ts'
+import { type DuelOutcome, type DuelRecord, money, payout } from '../data/economy.ts'
 import { FEEL } from '../data/feel.ts'
 import { MEDAL_MS, tierFor, tierName } from '../data/medals.ts'
 import { gradeFor, TOUCH_ALLOWANCE_MS } from '../data/outlaws.ts'
+import { reportDuel } from '../meta/events.ts'
 import { haptic } from '../platform/haptics.ts'
-import { say } from './chatter.ts'
+import { save } from '../save.ts'
+import type { Verdict } from './clock.ts'
 import type { DuelActor } from './native-actor.ts'
-import { clamp01, V } from './native-camera.ts'
+import { clamp01, smoothstep, V } from './native-camera.ts'
 import type { NativeDirector } from './native-director.ts'
 import { cowardShot, deathShot, killShot, secondTargetShot } from './native-framing.ts'
-
 import {
   AMB,
   ambience,
+  awayDir,
   boss,
   dieInStyle,
+  enemyShot,
   flash,
   killFrame,
+  muzzleFx,
   type PendingCard,
   pos,
   reduced,
+  resetStageFx,
+  say,
   turnTo,
 } from './native-moments.ts'
-
-const SPIN_AT = 1.35
-const TAUNT_AT = 2.55
-const LOSE_CARD_S = 0.45
-const BACKSHOT_TURN_S = 0.32
-const BACKSHOT_HIT_S = 0.34
-const COWARD_DRAW_S = 0.26
-
-/** The shots and the outcomes (kill cam, death, back-shot, boss wound), restored from the original engine. */
-
-// --------------------------------------------------------------------------------- the shots
-
-/** Your shot: weight in the lens, the report's room and your breath behind it. */
+export function practicePurse(duels: readonly DuelRecord[]): number {
+  const paid = new Set<number>()
+  let total = 0
+  for (const d of duels) {
+    if (d.outcome === 'win') {
+      if (paid.has(d.level)) {
+        continue
+      }
+      paid.add(d.level)
+    }
+    let delta = payout(d)
+    if (d.outcome === 'coward') {
+      delta = -Math.min(-delta, Math.round(total * 0.1))
+    }
+    total = Math.max(0, total + delta)
+  }
+  return total
+}
 export function playerFireFx(d: NativeDirector): void {
   d.c.audio.play('fire', { gain: 1.2, reverb: 0.6 })
   d.c.audio.effort('draw')
   d.rig.addTrauma(FEEL.shake.own)
   haptic('shot')
 }
-
-/** His shot misses: a whizz past your ear, a ricochet, dirt kicked up by your boots. */
 export function missFx(d: NativeDirector): void {
   const a = d.c.audio
   const P = pos(d.player)
@@ -62,54 +72,40 @@ export function missFx(d: NativeDirector): void {
   d.rig.addTrauma(FEEL.shake.whizz)
   d.player?.play('Flinch', 0.05)
 }
-
-/** He goes down: impact at the chest, and the fall timed on his own clock. */
 export function killEnemyAnim(d: NativeDirector, victim: DuelActor | null): void {
   if (!victim) {
     return
   }
-  const from = pos(d.player)
   const at = pos(victim)
-  const away = V(at.x - from.x, 0, at.z - from.z).normalize()
+  const away = awayDir(pos(d.player), at)
   hitFx(d, at.add(V(0, 1.25, 0)).sub(away.clone().mulScalar(0.12)), away, true)
   dieInStyle(d, victim, gradeFor(d.reactionMs ?? 999, d.secondChance))
 }
-
-/** A round lands on a man: dust beaten out of his coat along the shot, cloth, a spark. No blood. */
 function hitFx(d: NativeDirector, at: Vec3, away: Vec3, lethal: boolean): void {
   shotVisuals(d.game, true).impact(at, true)
-  d.dust.emit(at, 26, {
-    speed: 0.4,
-    size: 0.08,
-    life: 1.1,
-    alpha: 0.32,
-    up: 0.12,
-    dir: away.clone().mulScalar(1.6),
-    tint: [0.62, 0.55, 0.46],
-  })
-  d.dust.emit(at, 10, {
-    speed: 0.6,
-    size: 0.06,
-    life: 0.8,
-    alpha: 0.9,
-    up: -0.6,
-    dir: away.clone().mulScalar(1.4),
-    tint: [0.29, 0.24, 0.2],
-  })
+  for (const [count, speed, size, life, alpha, up, scale, tint] of [
+    [26, 0.4, 0.08, 1.1, 0.32, 0.12, 1.6, [0.62, 0.55, 0.46]],
+    [10, 0.6, 0.06, 0.8, 0.9, -0.6, 1.4, [0.29, 0.24, 0.2]],
+  ] as const) {
+    d.dust.emit(at, count, {
+      speed,
+      size,
+      life,
+      alpha,
+      up,
+      dir: away.clone().mulScalar(scale),
+      tint: [...tint],
+    })
+  }
   d.rig.addTrauma(lethal ? 0.22 : 0.16)
 }
-
-/** The rooftop rifleman tumbles off the saloon. */
 export function killRifleman(d: NativeDirector): void {
   const r = d.rifleman
-  if (!r) {
-    return
+  if (r) {
+    d.m.faller = { actor: r, v: V(-2.2, 2.5, 0) }
+    d.c.audio.play('bodyfall', { gain: 0.9, pos: pos(r), when: d.c.audio.now + 0.9 })
   }
-  d.m.faller = { actor: r, v: V(-2.2, 2.5, 0) }
-  d.c.audio.play('bodyfall', { gain: 0.9, pos: pos(r), when: d.c.audio.now + 0.9 })
 }
-
-/** One gun is down: point the lens at the one still standing. */
 export function focusRemaining(d: NativeDirector, who: 0 | 1): void {
   secondTargetShot(d, who)
   if (who === 1 && d.riflemanAlive) {
@@ -120,44 +116,44 @@ export function focusRemaining(d: NativeDirector, who: 0 | 1): void {
     d.c.hud.fake('[he’s still standing]', 2200)
   }
 }
-
-// ------------------------------------------------------------------------------- the outcomes
-
-/** Time scale through an outcome: 1x lead, slow segment, eased ramp back to 1x. */
 function slowMo(k: number, lead: number, slow: number, scale: number): number {
   if (k < lead) {
     return 1
   }
-  if (k < lead + slow) {
-    return scale
-  }
-  const u = clamp01((k - lead - slow) / FEEL.rampBack)
-  return scale + (1 - scale) * u * u * (3 - 2 * u)
+  return k < lead + slow
+    ? scale
+    : scale + (1 - scale) * smoothstep(clamp01((k - lead - slow) / FEEL.rampBack))
 }
-
-/** You won the draw: a 70 ms hitstop, the red frame, the kill cam, the card when it settles. */
+function startOutcomeBeat(d: NativeDirector, card: PendingCard, timeScale: number): void {
+  d.m.card = card
+  d.m.cardShown = false
+  d.m.timeScale = timeScale
+  resetStageFx(d)
+}
+function showPendingCard(d: NativeDirector, at: number, onShow?: () => void): void {
+  if (!d.m.cardShown && d.phaseT >= at) {
+    d.m.cardShown = true
+    onShow?.()
+    d.m.card?.show()
+  }
+}
 export function beginWin(d: NativeDirector, card: PendingCard): void {
   const m = d.m
-  m.card = card
-  m.cardShown = false
+  startOutcomeBeat(d, card, 0)
   m.killCamStarted = false
   m.swelled = false
-  m.timeScale = 0
-  d.killDur = reduced(d) ? FEEL.killCamSecondsReduced : FEEL.killCamSeconds
+  const red = reduced(d)
   if (boss(d)) {
-    d.killDur = reduced(d) ? 0.8 : FEEL.bossKillSeconds
+    d.killDur = red ? 0.8 : FEEL.bossKillSeconds
     m.nextToll = 0.5
+  } else {
+    d.killDur = red ? FEEL.killCamSecondsReduced : FEEL.killCamSeconds
   }
   d.killOrbit = boss(d) ? 4 * math.DEG_TO_RAD : 0
-  // practice: when he'd have drawn (the two-gun man's sure miss doesn't count)
   const due = d.plan?.shots.find((s) => s.who === 0 && (s.hit || d.outlaw.gimmick !== 'two-guns'))
   if (m.hisMs === null && due && d.callTime > 0) {
     m.hisMs = due.t - d.callTime
   }
-  d.c.audio.heartbeat(0)
-  d.c.hud.clearCall()
-  d.c.hud.clearCaptions()
-  d.c.hud.letterbox(false)
   if (!d.c.audio.voice(d.outlaw.name, 'death', 0.35)) {
     d.c.audio.play('shout', { gain: 0.9, when: d.c.audio.now + 0.35 })
   }
@@ -166,16 +162,10 @@ export function beginWin(d: NativeDirector, card: PendingCard): void {
     killEnemyAnim(d, d.enemy)
   }
 }
-
 export function startKillCam(d: NativeDirector): void {
   d.m.killCamStarted = true
   killShot(d)
-  if (d.player) {
-    const muzzle = d.player.muzzle()
-    if (muzzle) {
-      shotVisuals(d.game, true).muzzle(muzzle.position, 0.11, muzzle.direction)
-    }
-  }
+  muzzleFx(d, d.player)
   if (reduced(d)) {
     flash(d, 0.25)
   } else {
@@ -183,7 +173,6 @@ export function startKillCam(d: NativeDirector): void {
     killFrame(d, true)
   }
 }
-
 export function tickWin(d: NativeDirector, realDt: number): void {
   const m = d.m
   const t = d.phaseT
@@ -208,19 +197,14 @@ export function tickWin(d: NativeDirector, realDt: number): void {
     d.c.audio.musicLevel(0, 0.6)
     d.c.audio.playVictory(gradeFor(d.reactionMs ?? 0, d.secondChance))
   }
-  if (t >= SPIN_AT && t - realDt < SPIN_AT) {
+  if (t >= 1.35 && t - realDt < 1.35) {
     d.player?.play('Spin', 0.08)
   }
-  if (t >= TAUNT_AT && t - realDt < TAUNT_AT && d.player?.hasAnimation('TipHat')) {
+  if (t >= 2.55 && t - realDt < 2.55 && d.player?.hasAnimation('TipHat')) {
     d.player.play('TipHat', 0.15)
   }
-  const layer = d.player?.model.anim?.baseLayer
-  if (
-    layer &&
-    (layer.activeState.startsWith('Spin') || layer.activeState === 'TipHat') &&
-    layer.activeStateProgress >= 0.98
-  ) {
-    d.player?.play('Idle', 0.3)
+  if (d.player?.animDone(['Spin', 'TipHat'])) {
+    d.player.play('Idle', 0.3)
   }
   let done = t >= FEEL.resultAt + FEEL.resultFor
   if (boss(d)) {
@@ -232,16 +216,11 @@ export function tickWin(d: NativeDirector, realDt: number): void {
     }
     done = m.bells >= 6 && k > d.killDur + 1 && done
   }
-  if (!m.cardShown && t >= FEEL.resultAt) {
-    m.cardShown = true
-    m.card?.show()
-  }
+  showPendingCard(d, FEEL.resultAt)
   if (done) {
     d.advance()
   }
 }
-
-/** The win card's medal line ("Silver medal. Gold under 285 ms."); empty where medals don't count. */
 export function medalNote(d: NativeDirector, r: number): string {
   const t = MEDAL_MS[d.level]
   if (!t || d.c.save.legend || d.daily || d.remote) {
@@ -253,21 +232,16 @@ export function medalNote(d: NativeDirector, r: number): string {
   if (!name) {
     return ''
   }
-  const extra = touch ? TOUCH_ALLOWANCE_MS : 0
-  const next = (tier === 1 ? t[1] : t[2]) + extra
+  const next = (tier === 1 ? t[1] : t[2]) + (touch ? TOUCH_ALLOWANCE_MS : 0)
   const label = `${name[0]?.toUpperCase() ?? ''}${name.slice(1)} medal.`
   return tier === 3 ? label : `${label} ${tier === 1 ? 'Silver' : 'Gold'} under ${next} ms.`
 }
-
-/** The trick shot's stamp on the win card (hat first: it's the better story). */
 export function trickStamp(d: NativeDirector): string | null {
   if (d.hatShot) {
     return 'HAT SHOT'
   }
   return d.handShot ? 'SHOT THE GUN OUT OF HIS HAND' : null
 }
-
-/** The lose card's receipt: both times, or why there's only one. */
 function loseTimes(d: NativeDirector): void {
   const you = d.reactionMs ?? d.lateMs
   const him = d.m.hisMs
@@ -281,8 +255,6 @@ function loseTimes(d: NativeDirector): void {
   }
   d.c.hud.cardTimes({ you, him, note })
 }
-
-/** A press just after he got you, for the lose card's receipt. */
 export function lateDraw(d: NativeDirector, t: number): void {
   const m = d.m
   if (d.reactionMs !== null || d.lateMs !== null || m.hisMs === null || d.callTime <= 0) {
@@ -296,108 +268,67 @@ export function lateDraw(d: NativeDirector, t: number): void {
     }
   }
 }
-
-/** You were shot: the eye-line sinks and rolls into the dirt, the bell tolls low, the card. */
 export function beginLose(d: NativeDirector, card: PendingCard): void {
-  const m = d.m
-  m.card = card
-  m.cardShown = false
-  m.timeScale = 1
-  m.satTarget = 0.2
+  startOutcomeBeat(d, card, 1)
+  d.m.satTarget = 0.2
   const a = d.c.audio
   haptic('hit')
-  a.heartbeat(0)
-  d.c.hud.clearCall()
-  d.c.hud.clearCaptions()
-  d.c.hud.letterbox(false)
   d.rig.addTrauma(FEEL.shake.hit)
   a.play('bodyfall', { gain: 0.8, when: a.now + 0.5 })
   a.effort('death', 0.05)
   a.play('bell', { gain: 0.7, rate: 0.6, lowpass: 900, when: a.now + 0.3, reverb: 0.8 })
   if (d.player && d.enemy) {
-    // the camera is at his eyes: dust out of his back, nothing in its face
     const P = pos(d.player)
-    const away = P.clone().sub(pos(d.enemy))
-    away.y = 0
-    away.normalize()
+    const away = awayDir(pos(d.enemy), P)
     hitFx(d, P.add(V(0, 1.25, 0)).add(away.clone().mulScalar(0.18)), away, false)
   }
   deathShot(d)
   if (d.player) {
-    // the camera is his eyes now
     d.player.root.enabled = false
   }
 }
-
 export function tickLose(d: NativeDirector): void {
-  const m = d.m
-  if (!m.cardShown && d.phaseT >= LOSE_CARD_S) {
-    m.cardShown = true
+  showPendingCard(d, 0.45, () => {
     d.c.audio.playSting('defeat')
-    m.card?.show()
     loseTimes(d)
-  }
+  })
 }
-
-/** The stall back-shot, still in the walk: he turns, fires, and you fall. */
 export function tickBackShot(d: NativeDirector, dt: number): void {
   const m = d.m
   m.backShotT += dt
-  if (m.backShotT >= BACKSHOT_TURN_S && m.backShotAt === 1) {
+  if (m.backShotT >= 0.32 && m.backShotAt === 1) {
     m.backShotAt = 2
-    d.enemy?.shoot()
-    const muzzle = d.enemy?.muzzle()
-    if (muzzle) {
-      shotVisuals(d.game, true).muzzle(muzzle.position, 0.11, muzzle.direction)
-    }
-    d.c.audio.play('fireBig', { gain: 1.1, pos: pos(d.enemy), reverb: 0.7 })
+    enemyShot(d, d.enemy, true, true)
   }
-  if (m.backShotT >= BACKSHOT_HIT_S && m.backShotAt === 2) {
+  if (m.backShotT >= 0.34 && m.backShotAt === 2) {
     m.backShotAt = 3
     m.loseReason = 'SHOT IN THE BACK. HE DIDN’T WAIT EITHER.'
     d.resolve('loss', null)
   }
 }
-
-/** Stalled too long: he turns and shoots you in the back. */
 export function backShotByEnemy(d: NativeDirector): void {
   d.m.backShotAt = 1
   d.m.backShotT = 0
   d.speed = 0
   d.player?.play('Idle', 0.1)
   d.enemy?.play('Draw', 0.05)
-  turnTo(d, d.enemy, 180, BACKSHOT_TURN_S)
+  turnTo(d, d.enemy, 180, 0.32)
 }
-
-/** You drew early: you spin and fire into his back at 0.4x, then silence, the gasp, the stamp. */
 export function beginCoward(d: NativeDirector, card: PendingCard): void {
-  const m = d.m
-  const early = m.cowardEarlyMs
-  m.card = card
-  m.cardShown = false
-  m.cowardBeat = false
-  m.cowardEarlyMs = early
-  d.c.audio.heartbeat(0)
-  d.c.hud.letterbox(false)
-  d.c.hud.clearCall()
-  d.c.hud.clearCaptions()
+  startOutcomeBeat(d, card, reduced(d) ? 1 : FEEL.cowardScale)
+  d.m.cowardBeat = false
   d.speed = 0
   d.enemy?.play('Idle', 0.08)
-  turnTo(d, d.player, 0, COWARD_DRAW_S)
+  turnTo(d, d.player, 0, 0.26)
   d.player?.play('Draw', 0.05)
   playerFireFx(d)
   if (d.player && d.enemy) {
-    const muzzle = d.player.muzzle()
-    if (muzzle) {
-      shotVisuals(d.game, true).muzzle(muzzle.position, 0.11, muzzle.direction)
-    }
+    muzzleFx(d, d.player)
   }
   killEnemyAnim(d, d.enemy)
-  m.timeScale = reduced(d) ? 1 : FEEL.cowardScale
   d.arenas.stampPoster(d.level, 'coward')
   cowardShot(d)
 }
-
 export function tickCoward(d: NativeDirector): void {
   const m = d.m
   const t = d.phaseT
@@ -409,20 +340,13 @@ export function tickCoward(d: NativeDirector): void {
     d.c.audio.play('gasp', { gain: 1, when: d.c.audio.now + 0.05, reverb: 0.4 })
     d.c.audio.playSting('defeat')
   }
-  if (!m.cardShown && t >= FEEL.cowardCardAt) {
-    m.cardShown = true
-    m.card?.show()
-  }
+  showPendingCard(d, FEEL.cowardCardAt)
 }
-
-/** Boss phase one: a scratch. He staggers, drops his off-hand gun and squares up again. */
 export function beginBossWound(d: NativeDirector): void {
   d.m.timeScale = 0
   d.m.turns = []
-  d.c.audio.heartbeat(0)
-  d.c.hud.letterbox(false)
+  resetStageFx(d)
 }
-
 export function tickBossWound(d: NativeDirector): void {
   const t = d.phaseT
   const m = d.m
@@ -449,4 +373,97 @@ export function tickBossWound(d: NativeDirector): void {
     d.player?.play('Idle', 0.3)
     d.wait()
   }
+}
+export function recordBest(d: NativeDirector, ms: number): void {
+  const data = d.c.save
+  const best = data.best[d.level]
+  if (!best || ms < best.ms) {
+    data.best[d.level] = {
+      ms,
+      grade: gradeFor(ms, d.secondChance),
+      attempts: data.attempts[d.level] ?? 1,
+    }
+  } else {
+    best.attempts = data.attempts[d.level] ?? best.attempts
+  }
+}
+export function bookResult(
+  d: NativeDirector,
+  outcome: DuelOutcome,
+  ms: number | null,
+  verdict: Verdict | undefined,
+): number {
+  const data = d.c.save
+  const before = data.run.total
+  if (!(d.daily || d.remote)) {
+    data.run.duels.push({
+      level: d.level,
+      outcome,
+      reactionMs: ms === null ? null : Math.round(ms * 10) / 10,
+    })
+    data.run.total = verdict ? verdict.purse : practicePurse(data.run.duels)
+    if (outcome === 'coward') {
+      data.cowardice++
+    }
+    if (outcome === 'win' && ms !== null) {
+      recordBest(d, ms)
+    }
+    save(data)
+  }
+  if (!d.remote) {
+    reportDuel({
+      level: d.level,
+      legend: data.legend,
+      ranked: d.ranked,
+      outcome,
+      reactionMs: outcome === 'coward' ? null : ms,
+      touch: d.c.input.touch && !d.ranked,
+      secondChance: d.secondChance,
+      hatShot: d.hatShot,
+      fakesSeen: d.fakes,
+      firstTry: (data.attempts[d.level] ?? 1) <= 1,
+      daily: d.daily,
+    })
+  }
+  return before
+}
+export function showResult(
+  d: NativeDirector,
+  result: { outcome: DuelOutcome; ms: number | null; verdict: Verdict | undefined; before: number },
+): void {
+  const { outcome, ms, verdict, before } = result
+  const data = d.c.save
+  const name = d.outlaw.name
+  const cards = {
+    win: [`${name.toUpperCase()} IS DEAD`, gradeFor(ms ?? 0, d.secondChance)],
+    loss: ['YOU LOSE', d.m.loseReason === '' ? `${name} was quicker.` : d.m.loseReason],
+    coward: ['COWARD.', `You drew before the bell. No bounty. (Early draws: ${data.cowardice})`],
+  } as const
+  const [title, sub] = cards[outcome]
+  const hint = outcome === 'win' ? 'press to continue' : 'press to try again'
+  d.c.hud.showCard({
+    kind: outcome === 'loss' ? 'lose' : outcome,
+    title,
+    big: outcome === 'win' && ms !== null ? `${Math.max(0, Math.round(ms))} ms` : '',
+    sub,
+    hint: d.daily ? 'press to return to the saloon' : hint,
+  })
+  const poster = outcome === 'coward' ? d.arenas.posterImage() : null
+  if (poster) {
+    d.c.hud.cardPoster(poster)
+  }
+  if (outcome === 'win' && ms !== null) {
+    d.c.hud.cardTimes({ you: ms, him: d.m.hisMs, note: medalNote(d, ms), himOnly: true })
+    d.c.hud.cardStamp(trickStamp(d))
+  } else if (outcome === 'coward') {
+    const early = d.m.cowardEarlyMs
+    const note =
+      early === null
+        ? 'You drew before the bell.'
+        : `You drew ${Math.round(early)} ms before the bell.`
+    d.c.hud.cardTimes({ you: null, him: null, note })
+  }
+  const delta = verdict?.payout ?? data.run.total - before
+  d.c.hud.cardPayout(delta ? `${delta > 0 ? '+' : ''}${money(delta)}` : '')
+  d.c.hud.setPurse(verdict?.purse ?? data.run.total, true)
 }

@@ -45,7 +45,6 @@ html:is([data-ow-scale="l"], [data-ow-scale="xl"]) .ow-pause {
 html:is([data-ow-scale="l"], [data-ow-scale="xl"]) .ow-cap-fake {
   font-size: var(--ow-fs-h4);
 }
-
 /* The saloon's per-device layout (iPad side column, foldable, narrow tiles) lives in
    hub-more.css; only the type scale above reaches it from here. */
 
@@ -99,5 +98,47 @@ html.ow-pad :is(button, a[href], [tabindex], [role="tab"], [role="radio"], input
 @media (hover: none) {
   .ow-tile:hover:not(:focus-visible) {
     transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    .ow-cap-call.on,
+    .ow-card-win.on .ow-card-title,
+    .ow-whip.on,
+    .ow-glint-mark.on,
+    .ow-card-stamp
+  ),
+  :is(.ow-logo, .ow-title-art, .ow-start, .ow-menu.on, .ow-end.on, .ow-end-line, .ow-ledger-wrap),
+  :is(.ow-acct-plate, .ow-hub.on, .ow-hub-strip, .ow-tile, .ow-tile.waiting .ow-tile-sub),
+  :is(.ow-sheet.on, .ow-sheet-panel, .ow-queue .ow-hub-h .ow-icon, .ow-board.on, .ow-board-panel),
+  :is(
+    .ow-wanted,
+    .ow-match-vs,
+    .ow-results-panel,
+    .ow-results-title,
+    .ow-results-seal,
+    .ow-results-stamp
+  ) {
+    animation: none;
+  }
+  :is(.ow-card, .ow-card.on) {
+    transition: opacity var(--ow-t-mid);
+  }
+  .ow-toast {
+    transform: none;
+    transition: opacity var(--ow-t-fast);
+  }
+  .ow-feat-swatch {
+    transition: none;
+    &.on {
+      transform: none;
+    }
+  }
+  :is(.ow-gz-paper, .ow-gz.on .ow-gz-paper) {
+    transform: none;
+    transition: none;
+  }
+  .ow-title {
+    transition: none;
   }
 }

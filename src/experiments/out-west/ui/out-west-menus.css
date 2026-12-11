@@ -1,9 +1,6 @@
 /* out west: pause menu, the gauntlet's ledger, debug views, the mode badge and Turnstile. */
 /* ---------------------------------------------------------- pause menu */
-.ow-menu,
-.ow-end {
-  position: absolute;
-  inset: 0;
+:is(.ow-menu, .ow-end) {
   z-index: 30;
   display: none;
   flex-direction: column;
@@ -14,96 +11,63 @@
     max(var(--ow-s4), var(--ow-sai-b)) max(var(--ow-s3), var(--ow-sai-l));
   overflow-y: auto;
   touch-action: pan-y;
+  &.on {
+    display: flex;
+    animation: ow-fade-in var(--ow-t-mid) var(--ow-ease-out) both;
+  }
 }
 .ow-menu {
-  color: var(--ow-bone);
-  background-color: var(--ow-scrim);
-  background-image:
-    radial-gradient(80% 70% at 50% 40%, transparent, rgb(0 0 0 / 0.6)), var(--ow-tex-smoke);
+  background:
+    radial-gradient(80% 70% at 50% 40%, transparent, rgb(0 0 0 / 0.6)),
+    var(--ow-tex-smoke) 0 0 / 384px 384px,
+    var(--ow-scrim);
   background-size:
     100% 100%,
     384px 384px;
   background-blend-mode: normal, screen;
 }
-.ow-menu.on,
-.ow-end.on {
-  display: flex;
-  animation: ow-fade-in var(--ow-t-mid) var(--ow-ease-out) both;
-}
 .ow-menu-title {
-  margin: 0;
-  font-family: var(--ow-font-display);
-  font-weight: 400;
-  font-size: var(--ow-fs-h1);
+  font: 400 var(--ow-fs-h1) / 1 var(--ow-font-display);
   letter-spacing: 0.06em;
-  line-height: 1;
-  text-align: center;
-  text-transform: uppercase;
-}
-.ow-menu-title::after {
-  content: "";
-  display: block;
-  width: min(18rem, 70vw);
-  height: 12px;
-  margin: var(--ow-s3) auto 0;
-  background: currentColor;
-  -webkit-mask: var(--ow-orn-rule) center / contain no-repeat;
-  mask: var(--ow-orn-rule) center / contain no-repeat;
-  opacity: 0.6;
+  &::after {
+    content: "";
+    display: block;
+    width: min(18rem, 70vw);
+    height: 12px;
+    margin: var(--ow-s3) auto 0;
+    background: currentColor;
+    -webkit-mask: var(--ow-orn-rule) center / contain no-repeat;
+    mask: var(--ow-orn-rule) center / contain no-repeat;
+    opacity: 0.6;
+  }
 }
 .ow-menu-list {
-  display: flex;
-  flex-direction: column;
   width: min(30rem, 100%);
-  border-top: 1px solid var(--ow-rule);
 }
 .ow-keys {
   width: min(30rem, 100%);
 }
 .ow-keys-title {
   margin-bottom: var(--ow-s1);
-  font-weight: 600;
-  font-variant-caps: all-small-caps;
   letter-spacing: 0.1em;
-  font-size: var(--ow-fs-body);
-  color: var(--ow-brass);
 }
 .ow-key-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ow-s3);
   min-height: 48px;
-  border-bottom: 1px solid var(--ow-rule);
-  font-size: var(--ow-fs-lead);
 }
 .ow-key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   min-width: 7rem;
-  min-height: var(--ow-tap);
   padding: 0 var(--ow-s3) var(--ow-lift-num);
-  font-family: var(--ow-font-num);
-  font-weight: 500;
-  font-size: var(--ow-fs-body);
+  font: 500 var(--ow-fs-body) var(--ow-font-num);
   font-variant-numeric: var(--ow-figs-hud);
-  letter-spacing: 0.04em;
-  color: var(--ow-bone);
   background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(0 0 0 / 0.2)), #2a1d14;
   border: 1px solid rgb(239 228 204 / 0.4);
   border-bottom-width: 3px;
   border-radius: 4px;
-  cursor: pointer;
-}
-.ow-key:hover {
-  border-color: var(--ow-bone);
+  &:hover {
+    border-color: var(--ow-bone);
+  }
 }
 .ow-menu-btns {
-  display: flex;
-  gap: var(--ow-s2);
-  flex-wrap: wrap;
-  justify-content: center;
   margin-top: var(--ow-s2);
 }
 
@@ -115,246 +79,130 @@
 .ow-end-line {
   margin: var(--ow-s3) 0 0;
   max-width: 22ch;
-  font-family: var(--ow-font-display);
-  font-weight: 400;
-  text-align: center;
-  font-size: clamp(1.75rem, 6vw, 3.25rem);
-  line-height: 1.02;
-  letter-spacing: var(--ow-track-display);
-  text-transform: uppercase;
-  color: var(--ow-bone);
+  font: 400 clamp(1.75rem, 6vw, 3.25rem) / 1.02 var(--ow-font-display);
   text-shadow:
     0 3px 0 var(--ow-red),
     0 8px 24px rgb(0 0 0 / 0.8);
-  text-wrap: balance;
-  animation: ow-paper-in var(--ow-t-slow) var(--ow-ease-out) both;
 }
 .ow-end-title {
-  font-family: var(--ow-font-ornate);
-  font-size: var(--ow-fs-h4);
-  color: var(--ow-brass);
+  font: var(--ow-fs-h4) var(--ow-font-ornate);
 }
 .ow-ledger-wrap {
   flex: 0 1 auto;
   min-height: 12rem;
   width: min(40rem, 100%);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  box-shadow: var(--ow-shadow-2);
   animation: ow-paper-in var(--ow-t-slow) 0.12s var(--ow-ease-out) both;
 }
+:is(.ow-ledger, .ow-ledger-foot) {
+  color: var(--ow-ink);
+  background: var(--ow-paper-bg) var(--ow-paper);
+  background-size: var(--ow-paper-size);
+}
 .ow-ledger {
-  width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  color: var(--ow-ink);
-  background-color: var(--ow-paper);
-  background-image:
-    radial-gradient(140% 120% at 50% 50%, transparent 55%, rgb(120 84 40 / 0.35)),
-    var(--ow-tex-paper);
-  background-size:
-    100% 100%,
-    256px 256px;
-  font-size: var(--ow-fs-body);
-}
-.ow-ledger th,
-.ow-ledger td {
-  padding: 6px var(--ow-s2);
-  border-bottom: 1px solid var(--ow-rule-ink);
-  text-align: left;
-  white-space: nowrap;
-}
-.ow-ledger th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--ow-paper);
-  padding-top: var(--ow-s3);
-  font-weight: 700;
-  font-variant-caps: all-small-caps;
-  letter-spacing: var(--ow-track-label);
-  border-bottom: 2px solid var(--ow-ink);
-}
-.ow-ledger td {
-  font-family: var(--ow-font-num);
-  font-weight: 400;
-  font-variant-numeric: lining-nums tabular-nums;
-}
-.ow-ledger td:nth-child(2) {
-  font-family: var(--ow-font-text);
-  font-weight: 600;
-  white-space: normal;
-}
-.ow-ledger th:first-child,
-.ow-ledger td:first-child {
-  padding-left: var(--ow-s3);
-  color: var(--ow-ink-3);
-}
-.ow-ledger th:last-child,
-.ow-ledger td:last-child {
-  padding-right: var(--ow-s3);
-  text-align: right;
+  & :is(th, td) {
+    padding: 6px var(--ow-s2);
+    border-bottom: 1px solid var(--ow-rule-ink);
+    text-align: left;
+    white-space: nowrap;
+    &:first-child {
+      padding-left: var(--ow-s3);
+      color: var(--ow-ink-3);
+    }
+    &:last-child {
+      padding-right: var(--ow-s3);
+      text-align: right;
+    }
+  }
+  & th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ow-paper);
+    padding-top: var(--ow-s3);
+    font-weight: 700;
+    font-variant-caps: all-small-caps;
+    letter-spacing: var(--ow-track-label);
+    border-bottom: 2px solid var(--ow-ink);
+  }
+  & td {
+    font-family: var(--ow-font-num);
+    font-weight: 400;
+    font-variant-numeric: var(--ow-figs-hud);
+    &:nth-child(2) {
+      font-family: var(--ow-font-text);
+      font-weight: 600;
+      white-space: normal;
+    }
+  }
 }
 /* the total: a receipt line under the scrolling ledger, never a sticky row over it */
 .ow-ledger-foot {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--ow-s3);
   width: min(40rem, 100%);
   padding: var(--ow-s2) var(--ow-s3) var(--ow-s3);
-  border-top: 2px solid var(--ow-ink);
-  background-color: var(--ow-paper);
-  background-image:
-    radial-gradient(140% 120% at 50% 50%, transparent 55%, rgb(120 84 40 / 0.35)),
-    var(--ow-tex-paper);
-  background-size:
-    100% 100%,
-    256px 256px;
-  color: var(--ow-ink);
-  box-shadow: var(--ow-shadow-2);
-  font-variant-caps: all-small-caps;
-  letter-spacing: var(--ow-track-label);
-}
-.ow-ledger-foot b {
-  font-family: var(--ow-font-num);
-  font-size: var(--ow-fs-h4);
-  font-variant-caps: normal;
-  letter-spacing: 0;
-  color: var(--ow-red);
+  & b {
+    font: var(--ow-fs-h4) var(--ow-font-num);
+    font-variant-caps: normal;
+    letter-spacing: 0;
+    color: var(--ow-red);
+  }
 }
 .ow-end-stats {
-  text-align: center;
-  font-size: var(--ow-fs-lead);
   line-height: 1.55;
-  color: var(--ow-bone);
   text-shadow: var(--ow-text-shadow);
 }
 .ow-end-purse {
-  font-family: var(--ow-font-num);
-  font-weight: 500;
-  font-size: var(--ow-fs-h3);
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--ow-brass);
+  font: 500 var(--ow-fs-h3) var(--ow-font-num);
+  font-variant-numeric: var(--ow-figs-hud);
 }
 /* short screens: tighter rows and no Grade column, so title, ledger, stats and buttons fit */
 @media (max-height: 950px) {
   .ow-end-line {
     font-size: clamp(1.5rem, 4.5vh, 2.5rem);
   }
-  .ow-ledger th,
-  .ow-ledger td {
+  .ow-ledger :is(th, td) {
     padding-block: 3px;
-  }
-  .ow-ledger th:nth-child(4),
-  .ow-ledger td:nth-child(4) {
-    display: none;
+    &:nth-child(4) {
+      display: none;
+    }
   }
 }
 @media (max-width: 480px) {
   .ow-ledger {
     font-size: var(--ow-fs-small);
+    & :is(th, td) {
+      padding-inline: 5px;
+      &:nth-child(4),
+      &:nth-child(5) {
+        display: none;
+      }
+    }
   }
-  .ow-ledger th,
-  .ow-ledger td {
-    padding-inline: 5px;
-  }
-  .ow-ledger th:nth-child(4),
-  .ow-ledger td:nth-child(4),
-  .ow-ledger th:nth-child(5),
-  .ow-ledger td:nth-child(5) {
-    display: none;
-  }
-}
-
-/* ------------------------------------------------------- debug views */
-.ow-poster-grid {
-  position: absolute;
-  inset: 0;
-  z-index: 45;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--ow-s3);
-  padding: var(--ow-s3);
-  background:
-    var(--ow-tex-wood) 0 0 / 320px 320px,
-    #2a1b11;
-  overflow: auto;
-}
-.ow-poster-grid canvas {
-  width: 100%;
-  height: auto;
-  box-shadow: var(--ow-shadow-2);
-}
-.ow-debug {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  margin: 0;
-  padding: 6px 8px;
-  background: rgb(0 0 0 / 0.6);
-  color: #9f9;
-  font:
-    11px / 1.35 ui-monospace,
-    Menlo,
-    monospace;
-  letter-spacing: 0;
-  text-transform: none;
-  display: none;
-  z-index: 40;
-  pointer-events: none;
-}
-.ow-debug.on {
-  display: block;
 }
 
 /* --------------------------------------------- mode badge: RANKED / PRACTICE */
 .ow-mode {
   top: calc(max(var(--ow-s3), var(--ow-sai-t)) + 64px);
   padding: 3px var(--ow-s2) calc(3px + var(--ow-lift-sc));
-  font-weight: 600;
-  font-size: var(--ow-fs-body);
+  font: 600 var(--ow-fs-body) / 1.2 var(--ow-font-text);
   font-variant-caps: all-small-caps;
-  letter-spacing: var(--ow-track-caps);
-  line-height: 1.2;
-  color: var(--ow-bone);
   background: var(--ow-scrim-soft);
   box-shadow: inset 0 0 0 1px var(--ow-rule);
-  text-shadow: none;
-}
-.ow-mode:empty {
-  display: none;
-}
-.ow-mode.ranked {
-  color: var(--ow-bone);
-  background: var(--ow-red);
-  box-shadow: inset 0 0 0 1px rgb(255 226 196 / 0.35);
-  text-shadow: none;
+  &.ranked {
+    background: var(--ow-red);
+    box-shadow: inset 0 0 0 1px rgb(255 226 196 / 0.35);
+  }
 }
 .ow-turnstile {
-  position: absolute;
   bottom: max(48px, calc(var(--ow-sai-b) + 40px));
-  left: 50%;
   translate: -50% 0;
   z-index: 55;
 }
-@media (prefers-reduced-motion: reduce) {
-  .ow-menu.on,
-  .ow-end.on,
-  .ow-end-line,
-  .ow-ledger-wrap {
-    animation: none;
-  }
-}
-
 /* the end ledger's Legend confirmation, inline so the score stays on screen */
 .ow-end-confirm {
   max-width: min(32rem, 100%);
-  margin-top: var(--ow-s3);
-  text-align: center;
-  font-size: var(--ow-fs-body);
   line-height: 1.4;
-  color: var(--ow-bone-2);
 }
 .ow-end-confirm-row {
   margin-top: var(--ow-s2);

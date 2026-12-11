@@ -1,8 +1,10 @@
-import { BoundingBox, Entity, Vec2, Vec3 } from 'playcanvas'
+import { Vec2 } from 'playcanvas'
 import { FEEL } from '../data/feel.ts'
 import { OUTLAWS } from '../data/outlaws.ts'
+import { renderBounds } from '../scene/native-attachments.ts'
 import { dueShot } from './judge.ts'
 import { DuelActor, duelOpponentUrl } from './native-actor.ts'
+import { V } from './native-camera.ts'
 import { enemyFires } from './native-combat.ts'
 import type { NativeDirector } from './native-director.ts'
 import { titleShot } from './native-framing.ts'
@@ -20,100 +22,61 @@ import {
 } from './native-standoff.ts'
 
 const hubViews = new WeakMap<NativeDirector, { shot: string; layout: string }>()
-
-function gunBounds(actor: DuelActor): BoundingBox | null {
-  const bounds = new BoundingBox()
-  let found = false
-  for (const mount of actor.weaponMounts) {
-    if (!mount.drawn) {
-      continue
-    }
-    for (const node of mount.node.find(
-      (candidate) => candidate instanceof Entity && Boolean(candidate.render),
-    )) {
-      if (!(node instanceof Entity && node.render)) {
-        continue
-      }
-      for (const mesh of node.render.meshInstances) {
-        if (found) {
-          bounds.add(mesh.aabb)
-        } else {
-          bounds.copy(mesh.aabb)
-          found = true
-        }
-      }
-    }
-  }
-  return found ? bounds : null
-}
-
 function hubFocus(d: NativeDirector, shot: string, root: HTMLElement | null) {
   const guns =
     shot === 'store' &&
     root?.querySelector<HTMLElement>('.ow-store-tab[aria-selected="true"]')?.dataset.slot === 'gun'
   d.player?.play(guns ? 'Idle_Gun_Pointing' : 'Idle')
   const bag = shot === 'store' ? storeSubject(d) : null
-  if (bag) {
-    const size = Math.max(bag.halfExtents.x, bag.halfExtents.y, bag.halfExtents.z) * 2
-    return {
-      center: bag.center,
-      height: size * 1.5,
-      width: size * 1.5,
-      side: 0.3,
-      forward: 0.954,
-      guns: true,
-    }
-  }
-  const center = new Vec3(2.4, 1.04, 7.5)
-  const bounds = guns && d.player ? gunBounds(d.player) : null
+  const bounds =
+    bag ??
+    (guns && d.player
+      ? renderBounds(d.player.weaponMounts.filter((m) => m.drawn).map((m) => m.node))
+      : null)
   if (bounds) {
-    const extent = Math.max(bounds.halfExtents.x, bounds.halfExtents.y, bounds.halfExtents.z) * 2
+    const ext = Math.max(bounds.halfExtents.x, bounds.halfExtents.y, bounds.halfExtents.z) * 2
     return {
       center: bounds.center,
-      height: Math.max(0.7, extent * 1.2),
-      width: Math.max(0.85, extent * 1.3),
-      side: 0.92,
-      forward: 0.4,
+      height: bag ? ext * 1.5 : Math.max(0.7, ext * 1.2),
+      width: bag ? ext * 1.5 : Math.max(0.85, ext * 1.3),
+      side: bag ? 0.3 : 0.92,
+      forward: bag ? 0.954 : 0.4,
       guns: true,
     }
   }
-  return { center, height: 2.25, width: 1.15, side: 0.22, forward: 0.975, guns: false }
+  return {
+    center: V(2.4, 1.04, 7.5),
+    height: 2.25,
+    width: 1.15,
+    side: 0.22,
+    forward: 0.975,
+    guns: false,
+  }
 }
-
-/** Use the engine's shift lens to fit the rider in the space the responsive panels leave. */
 function frameHub(d: NativeDirector): void {
   const view = hubViews.get(d)
   const lens = d.game.camera.camera
-  if (!(view && lens)) {
-    return
-  }
   const canvas = d.game.app.graphicsDevice.canvas
-  if (!(canvas instanceof HTMLCanvasElement)) {
+  if (!(view && lens && canvas instanceof HTMLCanvasElement)) {
     return
   }
   const bounds = canvas.getBoundingClientRect()
   const root = canvas.parentElement
   const portrait = bounds.height > bounds.width
-  const panel = root?.querySelector(view.shot === 'store' ? '.ow-store' : '.ow-hub-side')
-  const rect = panel?.getBoundingClientRect()
+  const rect = root
+    ?.querySelector(view.shot === 'store' ? '.ow-store' : '.ow-hub-side')
+    ?.getBoundingClientRect()
   if (!(rect?.width && rect.height)) {
     return
   }
   const header = root?.querySelector('.ow-hub-top')?.getBoundingClientRect()
-  let top = 16
-  let bottom = bounds.height - 16
-  let right = bounds.width - 20
   const left = 20
-  if (portrait) {
-    bottom = rect.top - bounds.top - 16
-  } else {
-    right = rect.left - bounds.left - 20
-  }
-  // In landscape the desktop profile stays above the mode board. Only the compact header
-  // sits over the rider, so only that header reduces the available height.
-  if (view.shot === 'hub' && header && (portrait || header.right <= rect.left)) {
-    top = header.bottom - bounds.top + 16
-  }
+  const bottom = portrait ? rect.top - bounds.top - 16 : bounds.height - 16
+  const right = portrait ? bounds.width - 20 : rect.left - bounds.left - 20
+  const top =
+    view.shot === 'hub' && header && (portrait || header.right <= rect.left)
+      ? header.bottom - bounds.top + 16
+      : 16
   const focus = hubFocus(d, view.shot, root)
   const width = Math.max(100, right - left)
   const height = Math.max(90, bottom - top)
@@ -138,11 +101,9 @@ function frameHub(d: NativeDirector): void {
   const scale = bounds.height / (2 * Math.tan((lens.fov * Math.PI) / 360))
   const distance =
     Math.max((focus.height * scale) / subjectHeight, (focus.width * scale) / width) * 1.08
-  const centerX = left + width / 2
-  const centerY = top + height / 2
   lens.projectionOffset = new Vec2(
-    1 - (2 * centerX) / bounds.width,
-    (2 * centerY) / bounds.height - 1,
+    1 - (2 * (left + width / 2)) / bounds.width,
+    (2 * (top + height / 2)) / bounds.height - 1,
   )
   d.game.camera.setPosition(
     focus.center.x + distance * focus.side,
@@ -151,7 +112,6 @@ function frameHub(d: NativeDirector): void {
   )
   d.game.camera.lookAt(focus.center)
 }
-
 export function hubShot(d: NativeDirector, shot: string): void {
   clearMoments(d)
   d.debris.reset()
@@ -174,14 +134,7 @@ export function hubShot(d: NativeDirector, shot: string): void {
     frameHub(d)
   }
 }
-
-/** Scheduling margin on top of the output latency, ms (a frame or two of main-thread slack). */
 const BELL_MARGIN_MS = 50
-
-/**
- * The bell on the audio clock, scheduled ahead so its strike reaches the ear on the call frame.
- * It runs before the clock's tick, so a call that came late rings (and is timed) from now.
- */
 function scheduleBell(d: NativeDirector, now: number): void {
   const due = d.clock.callAt()
   const lookahead = Math.max(FEEL.bellLookaheadMs, d.c.audio.outputLatencyMs + BELL_MARGIN_MS)
@@ -193,17 +146,6 @@ function scheduleBell(d: NativeDirector, now: number): void {
   if (!d.dailyModifiers.includes('no-bell')) {
     d.c.audio.call(d.c.audio.perfToCtx(d.bellAt))
   }
-}
-function wait(d: NativeDirector, now: number): void {
-  const animation = d.enemy?.model.anim?.baseLayer
-  if (
-    animation &&
-    ['HitRecieve', 'Flinch'].includes(animation.activeState) &&
-    animation.activeStateProgress >= 0.98
-  ) {
-    d.enemy?.play('Idle_Gun', 0.1)
-  }
-  tickWait(d, now)
 }
 export function called(d: NativeDirector, now: number): void {
   tickCall(d, now)
@@ -217,15 +159,8 @@ export function called(d: NativeDirector, now: number): void {
     enemyFires(d, shot)
   }
 }
-/** The rAF timestamp of this frame: the original engine judged the clock and his shots on it. */
-function frameTime(d: NativeDirector): number {
-  return d.game.app._time || performance.now()
-}
-
 export function update(d: NativeDirector, frameDt: number): void {
-  const now = frameTime(d)
-  // the duel's timers step at most 50 ms a frame, as they always have; `frameDt` is game time
-  // (slowed in a kill cam), `realDt` the wall clock the presentation and phase timers run on
+  const now = d.game.app._time || performance.now()
   const dt = Math.min(0.05, frameDt)
   const realDt = d.lastFrame > 0 ? Math.min(0.05, Math.max(0, now - d.lastFrame) / 1000) : dt
   d.lastFrame = now
@@ -273,7 +208,6 @@ export function update(d: NativeDirector, frameDt: number): void {
   tickPhase(d, now, realDt)
   d.rig.update(realDt)
 }
-
 export function remotePace(d: NativeDirector, paces: number): void {
   d.walked = paces
   d.player?.place(0, 0, -0.4 - paces * 0.7)
@@ -282,7 +216,6 @@ export function remotePace(d: NativeDirector, paces: number): void {
   d.enemy?.play('Walk')
   d.c.hud.setPips(paces, true)
 }
-
 export async function lineup(d: NativeDirector, _day = 0.3): Promise<void> {
   d.enter('title')
   if (d.player) {
@@ -298,63 +231,53 @@ export async function lineup(d: NativeDirector, _day = 0.3): Promise<void> {
     actor.face(0)
   }
   d.game.camera.setPosition(0, 5, 25)
-  d.game.camera.lookAt(new Vec3(0, 1, 0))
+  d.game.camera.lookAt(V(0, 1, 0))
 }
-
-export function posters(d: NativeDirector): Promise<void> {
-  return d.lineup()
+export const posters = (d: NativeDirector): Promise<void> => d.lineup()
+const PHASE_HANDLERS: Partial<
+  Record<string, (d: NativeDirector, now: number, dt: number) => void>
+> = {
+  intro: (d) => {
+    printPortrait(d)
+    if (d.phaseT >= 2) {
+      enterPoster(d)
+    }
+  },
+  poster: (d) => {
+    printPortrait(d)
+    if (d.phaseT >= FEEL.posterDuration) {
+      enterCock(d)
+    }
+  },
+  cock: (d) => tickCock(d),
+  walk: (d, _now, dt) => tickWalk(d, dt),
+  turn: (d) => {
+    if (d.phaseT >= FEEL.turnDuration) {
+      d.wait()
+    }
+  },
+  wait: (d, now) => {
+    if (d.enemy?.animDone(['HitRecieve', 'Flinch'])) {
+      d.enemy.play('Idle_Gun', 0.1)
+    }
+    tickWait(d, now)
+  },
+  call: (d, now) => called(d, now),
+  bossWound: (d) => tickBossWound(d),
+  win: (d, _now, dt) => tickWin(d, dt),
+  lose: (d) => {
+    tickLose(d)
+    if (d.phaseT >= FEEL.loseAutoRetry) {
+      d.retry()
+    }
+  },
+  coward: (d) => {
+    tickCoward(d)
+    if (d.phaseT >= FEEL.cowardAutoRetry) {
+      d.retry()
+    }
+  },
 }
-
 function tickPhase(d: NativeDirector, now: number, realDt: number): void {
-  switch (d.phase) {
-    case 'intro':
-      printPortrait(d)
-      if (d.phaseT >= 2) {
-        enterPoster(d)
-      }
-      break
-    case 'poster':
-      printPortrait(d)
-      if (d.phaseT >= FEEL.posterDuration) {
-        enterCock(d)
-      }
-      break
-    case 'cock':
-      tickCock(d)
-      break
-    case 'walk':
-      tickWalk(d, realDt)
-      break
-    case 'turn':
-      if (d.phaseT >= FEEL.turnDuration) {
-        d.wait()
-      }
-      break
-    case 'wait':
-      wait(d, now)
-      break
-    case 'call':
-      called(d, now)
-      break
-    case 'bossWound':
-      tickBossWound(d)
-      break
-    case 'win':
-      tickWin(d, realDt)
-      break
-    case 'lose':
-      tickLose(d)
-      if (d.phaseT >= FEEL.loseAutoRetry) {
-        d.retry()
-      }
-      break
-    case 'coward':
-      tickCoward(d)
-      if (d.phaseT >= FEEL.cowardAutoRetry) {
-        d.retry()
-      }
-      break
-    default:
-      break
-  }
+  PHASE_HANDLERS[d.phase]?.(d, now, realDt)
 }

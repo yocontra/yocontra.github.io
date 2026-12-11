@@ -3,11 +3,9 @@
  * (bits 0–2 of `profiles.gauntlet_clears`). Pure and shared: the matchmaker enforces it, the account
  * panel shows it.
  */
-
 /** How many outlaws, from the first, the licence takes. */
 export const LICENCE_OUTLAWS = 3
 export const LICENCE_MASK = (1 << LICENCE_OUTLAWS) - 1
-
 export interface LicenceStatus {
   licensed: boolean
   /** Licence outlaws cleared so far (0..3). */
@@ -15,7 +13,6 @@ export interface LicenceStatus {
   /** Licence outlaws still to clear. */
   remaining: number
 }
-
 export function licenceStatus(gauntletClears: number): LicenceStatus {
   let cleared = 0
   for (let i = 0; i < LICENCE_OUTLAWS; i++) {
@@ -29,7 +26,6 @@ export function licenceStatus(gauntletClears: number): LicenceStatus {
     remaining: LICENCE_OUTLAWS - cleared,
   }
 }
-
 /** The account plate's two lines: a kicker above the name, and the progress (null once licensed). */
 export function licenceCopy(status: LicenceStatus): { kicker: string; progress: string | null } {
   if (status.licensed) {

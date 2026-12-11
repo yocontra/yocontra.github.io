@@ -9,6 +9,7 @@ import {
   type Bag,
   type Deposit,
   type Fuse,
+  makeMoveState,
   newStats,
   type PickupState,
   type Player,
@@ -16,7 +17,6 @@ import {
   type SimEvent,
   type Strongbox,
 } from './types.ts'
-
 export const HIST_ALIVE = 1
 export const HIST_IFRAMES = 2
 export const HIST_PROTECTED = 4
@@ -27,7 +27,6 @@ export const HIST_CROUCHED = 32
 export const HIST_PRESENT = 16
 /** x, z, flags per player per history tick. */
 const HIST_STRIDE = 4
-
 export interface World {
   /** Static collision query supplied by the room-owned native physics world. */
   castWorld?: (ray: import('./combat.ts').ShotRay) => number | null
@@ -37,7 +36,6 @@ export interface World {
   propsChanged?: (reset?: boolean) => void
   /** Engine movement phase supplied by PlayCanvas; called once before combat. */
   movePlayers?: (frames: readonly (import('./types.ts').InputFrame | null | undefined)[]) => void
-
   tick: number
   seed: number
   rng: Rng
@@ -77,17 +75,14 @@ export interface World {
    */
   practice: boolean
 }
-
 /** An order-independent key for a pair of player slots. */
 export const pairKey = (a: number, b: number): number => Math.min(a, b) * 256 + Math.max(a, b)
-
 export interface WorldOptions {
   seed?: number
   layout?: TownLayout
   grid?: Grid
   practice?: boolean
 }
-
 export function createWorld(options: WorldOptions = {}): World {
   const layout = options.layout ?? TOWN
   const seed = (options.seed ?? 1) >>> 0
@@ -120,7 +115,6 @@ export function createWorld(options: WorldOptions = {}): World {
     practice: options.practice === true,
   }
 }
-
 export interface PlayerInit {
   accountId: string
   name: string
@@ -130,55 +124,12 @@ export interface PlayerInit {
   /** Index into `BAG_STYLES` (defaults to the Plain Sack). */
   saddlebag?: number
 }
-
 export function newPlayer(id: number, init: PlayerInit): Player {
   return {
     id,
     ...init,
+    ...makeMoveState(0, 0),
     saddlebag: init.saddlebag ?? 0,
-    x: 0,
-    z: 0,
-    y: 0,
-    roof: 0,
-    climbTicks: 0,
-    climbDeck: 0,
-    climbDir: 0,
-    fallTicks: 0,
-    fallTotal: 0,
-    fallFromX: 0,
-    fallFromZ: 0,
-    fallFromY: 0,
-    fallToX: 0,
-    fallToY: 0,
-    fallToZ: 0,
-    rollTicks: 0,
-    rollCooldown: 0,
-    rollDirX: 0,
-    rollDirZ: 0,
-    jumpTicks: 0,
-    jumpCooldown: 0,
-    vaultStep: 0,
-    vaultAim: 0,
-    sprinting: false,
-    sprintLock: 0,
-    sprintOut: 0,
-    slideTicks: 0,
-    slideCooldown: 0,
-    slideAim: 0,
-    airX: 0,
-    airZ: 0,
-    vy: 0,
-    grounded: true,
-    support: 0,
-    airPeakY: 0,
-    mantleTicks: 0,
-    mantleFromX: 0,
-    mantleFromY: 0,
-    mantleFromZ: 0,
-    mantleToX: 0,
-    mantleToY: 0,
-    mantleToZ: 0,
-    fallDamage: 0,
     aim: 0,
     prevAim: 0,
     moving: false,
@@ -218,7 +169,6 @@ export function newPlayer(id: number, init: PlayerInit): Player {
     lastSeq: 0,
   }
 }
-
 export function* activePlayers(w: World): Generator<Player> {
   for (const p of w.players) {
     if (p && !p.gone) {
@@ -226,7 +176,6 @@ export function* activePlayers(w: World): Generator<Player> {
     }
   }
 }
-
 export const humanCount = (w: World): number => {
   let n = 0
   for (const p of activePlayers(w)) {
@@ -236,17 +185,13 @@ export const humanCount = (w: World): number => {
   }
   return n
 }
-
 export const isProtected = (w: World, p: Player): boolean => w.tick < p.protectUntil
-
 export function dist2(ax: number, az: number, bx: number, bz: number): number {
   return (ax - bx) ** 2 + (az - bz) ** 2
 }
-
 function histIndex(tick: number, id: number): number {
   return ((tick % HISTORY_TICKS) * MAX_PLAYERS + id) * HIST_STRIDE
 }
-
 export function recordHistory(w: World, flagsFor: (p: Player) => number): void {
   for (let id = 0; id < MAX_PLAYERS; id++) {
     const p = w.players[id]
@@ -261,14 +206,12 @@ export function recordHistory(w: World, flagsFor: (p: Player) => number): void {
     }
   }
 }
-
 export interface PastPose {
   x: number
   y: number
   z: number
   flags: number
 }
-
 /**
  * Where player `id` was at fractional tick `time` (interpolated between recorded ticks). `time` must
  * lie within the history window; callers clamp it. Flags come from the earlier tick.
@@ -281,14 +224,9 @@ export function poseAt(w: World, id: number, time: number): PastPose | null {
   if (flags === 0) {
     return null
   }
-  const x0 = w.history[i0] ?? 0
-  const z0 = w.history[i0 + 1] ?? 0
-  const y0 = w.history[i0 + 2] ?? 0
-  if (frac <= 0 || t0 + 1 > w.tick) {
-    return { x: x0, y: y0, z: z0, flags }
-  }
+  const [x0, z0, y0] = [w.history[i0] ?? 0, w.history[i0 + 1] ?? 0, w.history[i0 + 2] ?? 0]
   const i1 = histIndex(t0 + 1, id)
-  if ((w.history[i1 + 3] ?? 0) === 0) {
+  if (frac <= 0 || t0 + 1 > w.tick || (w.history[i1 + 3] ?? 0) === 0) {
     return { x: x0, y: y0, z: z0, flags }
   }
   return {

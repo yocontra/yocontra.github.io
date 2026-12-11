@@ -14,12 +14,17 @@ import type { InputFrame, SimEvent } from '../ffa/sim/types.ts'
 import { addPlayer } from '../ffa/sim/world.ts'
 import { loadAmmo } from '../runtime/ammo.ts'
 import { createFrontierSimulation } from '../runtime/frontier.ts'
-import { type CollisionData, type PlayerInput, SIMULATION_HZ } from '../runtime/protocol.ts'
+import {
+  type CollisionData,
+  type PlayerInput,
+  type PlayerState,
+  SIMULATION_HZ,
+} from '../runtime/protocol.ts'
 import { ShowdownJudge } from '../runtime/showdown.ts'
+import { createEmitter } from './pc-utils.ts'
 import { ownPresentation } from './player-pose.ts'
 import { ShowdownInput } from './showdown-input.ts'
 import type { GameSession } from './viewport.ts'
-
 export interface FrontierSession extends GameSession {
   readonly world: World
   readonly selfSlot: number
@@ -30,22 +35,18 @@ export interface FrontierSession extends GameSession {
   subscribeControl: (listener: (control: ServerControl) => void) => () => void
   subscribe: (listener: (event: SimEvent) => void) => () => void
 }
-
 export function domainInput(input: PlayerInput, seq: number, tick: number): InputFrame {
-  const buttons = input.buttons
   const turns = (-input.yaw - Math.PI / 2) / (Math.PI * 2)
-  const aim = Math.round((((turns % 1) + 1) % 1) * ANGLE_SCALE) % ANGLE_SCALE
   return {
     seq,
     moveX: Math.round(input.moveX * 127),
     moveZ: Math.round(input.moveZ * 127),
-    aim,
+    aim: Math.round((((turns % 1) + 1) % 1) * ANGLE_SCALE) % ANGLE_SCALE,
     pitch: Math.round((input.pitch / (Math.PI / 2)) * 127),
-    buttons,
+    buttons: input.buttons,
     viewTime: tick,
   }
 }
-
 function syncPoses(simulation: ReturnType<typeof createFrontierSimulation>): void {
   for (const player of simulation.world.players) {
     const pose = player ? simulation.physics.players.get(String(player.id)) : undefined
@@ -55,65 +56,51 @@ function syncPoses(simulation: ReturnType<typeof createFrontierSimulation>): voi
     }
   }
 }
-
-type PlayerState = import('../runtime/protocol.ts').PlayerState
-/**
- * Present every rider between the previous and current fixed step, as the online SDK reconciler
- * does: 20 Hz authority must not draw as 20 Hz stair steps. Respawns and teleports cut.
- */
-class TickPresentation {
-  readonly poses: Map<string, PlayerState>
-  private readonly origins = new Map<string, { x: number; y: number; z: number; life: number }>()
-  private readonly bodies: ReadonlyMap<string, PlayerState>
-  private readonly world: World
-  private readonly selfId: string
-  constructor(bodies: ReadonlyMap<string, PlayerState>, world: World, selfId: string) {
-    this.bodies = bodies
-    this.world = world
-    this.selfId = selfId
-    this.poses = new Map(bodies)
-  }
-  private life(id: string): number {
-    return this.world.players[Number(id)]?.spawnTick ?? -1
-  }
-  /** Call before each fixed step. */
-  capture(): void {
-    this.origins.clear()
-    for (const [id, body] of this.bodies) {
-      this.origins.set(id, { x: body.x, y: body.y, z: body.z, life: this.life(id) })
-    }
-  }
-  present(alpha: number, input: PlayerInput): void {
-    this.poses.clear()
-    for (const [id, body] of this.bodies) {
-      const from = this.origins.get(id)
-      const pose = { ...body }
-      if (
-        from &&
-        from.life === this.life(id) &&
-        Math.hypot(body.x - from.x, body.y - from.y, body.z - from.z) < 2
-      ) {
-        pose.x = from.x + (body.x - from.x) * alpha
-        pose.y = from.y + (body.y - from.y) * alpha
-        pose.z = from.z + (body.z - from.z) * alpha
+function createPresentation(
+  bodies: ReadonlyMap<string, PlayerState>,
+  world: World,
+  selfId: string,
+) {
+  const poses = new Map(bodies)
+  const origins = new Map<string, { x: number; y: number; z: number; life: number }>()
+  const life = (id: string) => world.players[Number(id)]?.spawnTick ?? -1
+  return {
+    poses,
+    capture() {
+      origins.clear()
+      for (const [id, b] of bodies) {
+        origins.set(id, { x: b.x, y: b.y, z: b.z, life: life(id) })
       }
-      this.poses.set(id, id === this.selfId ? ownPresentation(pose, input) : pose)
-    }
+    },
+    present(alpha: number, input: PlayerInput) {
+      poses.clear()
+      for (const [id, body] of bodies) {
+        const from = origins.get(id)
+        const pose = { ...body }
+        if (
+          from &&
+          from.life === life(id) &&
+          Math.hypot(body.x - from.x, body.y - from.y, body.z - from.z) < 2
+        ) {
+          pose.x = from.x + (body.x - from.x) * alpha
+          pose.y = from.y + (body.y - from.y) * alpha
+          pose.z = from.z + (body.z - from.z) * alpha
+        }
+        poses.set(id, id === selfId ? ownPresentation(pose, input) : pose)
+      }
+    },
   }
 }
-
-interface LocalSessionOptions {
-  bots?: number
-  seed?: number
-  cluster?: boolean
-  spawn?: { x: number; z: number }
-  name?: string
-}
-
 /** Full Frontier domain rules and bots use the same native motor as online matches. */
 export async function createLocalFrontierSession(
   collision: CollisionData,
-  options: LocalSessionOptions = {},
+  options: {
+    bots?: number
+    seed?: number
+    cluster?: boolean
+    spawn?: { x: number; z: number }
+    name?: string
+  } = {},
 ): Promise<FrontierSession> {
   const simulation = createFrontierSimulation({
     ammo: await loadAmmo(),
@@ -121,7 +108,7 @@ export async function createLocalFrontierSession(
     seed: options.seed ?? 7,
     practice: true,
   })
-  const world = simulation.world
+  const { world } = simulation
   const selfSlot = addPlayer(world, {
     accountId: 'local',
     name: options.name ?? 'You',
@@ -139,10 +126,7 @@ export async function createLocalFrontierSession(
   for (let i = 0; i < practiceBots(options.bots, Boolean(stress)); i++) {
     addPlayer(world, {
       accountId: `bot-${i}`,
-      name: freshBotName(
-        i,
-        new Set(world.players.flatMap((player) => (player ? [player.name] : []))),
-      ),
+      name: freshBotName(i, new Set(world.players.flatMap((p) => (p ? [p.name] : [])))),
       level: 1 + (i % 5),
       prestige: 0,
       bot: true,
@@ -152,38 +136,38 @@ export async function createLocalFrontierSession(
   if (self && options.spawn) {
     Object.assign(self, { x: options.spawn.x, z: options.spawn.z })
   }
-  if (stress && options.cluster) {
+  if (stress && options.cluster && self) {
     bots.rally = selfSlot
-    for (const player of world.players) {
-      if (player?.bot && self) {
-        const angle = player.id * 2.399_963
-        const radius = 4 + (player.id % 6)
-        player.x = self.x + Math.cos(angle) * radius
-        player.z = self.z + Math.sin(angle) * radius
+    for (const p of world.players) {
+      if (p?.bot) {
+        const angle = p.id * 2.399_963
+        const radius = 4 + (p.id % 6)
+        p.x = self.x + Math.cos(angle) * radius
+        p.z = self.z + Math.sin(angle) * radius
       }
     }
   }
-  const listeners = new Set<(event: SimEvent) => void>()
+  const listeners = createEmitter<SimEvent>()
+  const controls = createEmitter<ServerControl>()
   const frames: (InputFrame | null)[] = Array.from({ length: 32 }, () => null)
+  const deposits = new Set<number>()
   let elapsed = 0
   let seq = 0
   let disposed = false
-  const deposits = new Set<number>()
-  const controls = new Set<(control: ServerControl) => void>()
   let paused = false
   const judge = new ShowdownJudge(world.seed)
   const showdownInput = new ShowdownInput({
     world,
     self: selfSlot,
     send(text) {
-      const message = JSON.parse(text) as { showdownId: number; localMs: number | null }
-      judge.shot(message.showdownId, selfSlot, message.localMs, performance.now())
+      const msg = JSON.parse(text) as { showdownId: number; localMs: number | null }
+      judge.shot(msg.showdownId, selfSlot, msg.localMs, performance.now())
     },
   })
   const judgeHost = {
     world,
-    sessionOf(id: number) {
-      return id === selfSlot
+    sessionOf: (id: number) =>
+      id === selfSlot
         ? {
             rtt: [],
             tcpRtt: null,
@@ -191,69 +175,33 @@ export async function createLocalFrontierSession(
               send(text: string) {
                 const control = JSON.parse(text) as ServerControl
                 showdownInput.control(control)
-                for (const listener of controls) {
-                  listener(control)
-                }
+                controls.emit(control)
               },
             },
           }
-        : undefined
-    },
-  }
-  function publishEvents(): void {
-    for (const event of world.events) {
-      for (const listener of listeners) {
-        listener(event)
-      }
-    }
-  }
-  function settleDeposits(): void {
-    for (const deposit of world.deposits) {
-      if (deposit.playerId !== selfSlot || deposits.has(deposit.seq)) {
-        continue
-      }
-      deposits.add(deposit.seq)
-      banked = Math.min(PRACTICE_PURSE_CAP, banked + deposit.amount + deposit.commission)
-      for (const listener of controls) {
-        listener({
-          type: 'deposit',
-          seq: deposit.seq,
-          amount: deposit.amount,
-          commission: deposit.commission,
-          banked,
-          ok: true,
-        })
-      }
-      patchRecord({ purse: banked, firstBank: true })
-    }
-    world.deposits.length = 0
+        : undefined,
   }
   simulation.step([])
   syncPoses(simulation)
-  const presentation = new TickPresentation(simulation.physics.players, world, selfId)
+  const presentation = createPresentation(simulation.physics.players, world, selfId)
   return {
     selfId,
     selfSlot,
     practice: true,
     lobbyId: 'loopback',
-    subscribeControl(listener) {
-      controls.add(listener)
-      return () => controls.delete(listener)
-    },
+    subscribeControl: controls.sub,
     control(text) {
-      const message = JSON.parse(text) as {
+      const msg = JSON.parse(text) as {
         type: string
         on?: boolean
         showdownId?: number
         localMs?: number
       }
-      if (message.type === 'showdown_shot') {
-        judge.shot(message.showdownId ?? -1, selfSlot, message.localMs ?? null, performance.now())
-      }
-      if (message.type === 'practice_pause') {
-        paused = message.on === true
-      }
-      if (message.type === 'practice_record') {
+      if (msg.type === 'showdown_shot') {
+        judge.shot(msg.showdownId ?? -1, selfSlot, msg.localMs ?? null, performance.now())
+      } else if (msg.type === 'practice_pause') {
+        paused = msg.on === true
+      } else if (msg.type === 'practice_record') {
         rules = practiceOptions()
         applyPractice(world, bots, rules)
       }
@@ -265,10 +213,7 @@ export async function createLocalFrontierSession(
     get banked() {
       return banked
     },
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe: listeners.sub,
     update(dt, input) {
       if (disposed || paused) {
         return
@@ -284,8 +229,26 @@ export async function createLocalFrontierSession(
         simulation.step(frames)
         judge.update(judgeHost, performance.now())
         syncPoses(simulation)
-        publishEvents()
-        settleDeposits()
+        for (const e of world.events) {
+          listeners.emit(e)
+        }
+        for (const d of world.deposits) {
+          if (d.playerId !== selfSlot || deposits.has(d.seq)) {
+            continue
+          }
+          deposits.add(d.seq)
+          banked = Math.min(PRACTICE_PURSE_CAP, banked + d.amount + d.commission)
+          controls.emit({
+            type: 'deposit',
+            seq: d.seq,
+            amount: d.amount,
+            commission: d.commission,
+            banked,
+            ok: true,
+          })
+          patchRecord({ purse: banked, firstBank: true })
+        }
+        world.deposits.length = 0
         elapsed -= 1 / SIMULATION_HZ
       }
       presentation.present(elapsed * SIMULATION_HZ, input)

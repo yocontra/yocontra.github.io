@@ -3,9 +3,9 @@ import type { HudTelemetry, InnUpgrades, ShiftSummary } from '../types.ts'
 
 /** Returns the clamped ShiftConfig for a 1-based shift level. */
 export function getShiftConfig(level: number): ShiftConfig {
-  const normalized = Number.isFinite(level) ? Math.floor(level) : 1
-  const idx = Math.max(0, Math.min(SHIFT_CONFIGS.length - 1, normalized - 1))
-  const cfg = SHIFT_CONFIGS[idx] ?? SHIFT_CONFIGS[0]
+  const n = Number.isFinite(level) ? Math.floor(level) : 1
+  const cfg =
+    SHIFT_CONFIGS[Math.max(0, Math.min(SHIFT_CONFIGS.length - 1, n - 1))] ?? SHIFT_CONFIGS[0]
   if (!cfg) {
     throw new Error('Moonbell Manor requires at least one ShiftConfig')
   }
@@ -59,27 +59,18 @@ export function computeShiftStars(
   harmony: number,
   maxHarmony: number,
 ): number {
-  const harmonyRatio = harmony / Math.max(1, maxHarmony)
-  if (served >= targetServes && harmonyRatio >= 0.72) {
+  const r = harmony / Math.max(1, maxHarmony)
+  if (served >= targetServes && r >= 0.72) {
     return 3
   }
-  if (served >= Math.max(2, targetServes - 2) && harmonyRatio >= 0.4) {
+  if (served >= Math.max(2, targetServes - 2) && r >= 0.4) {
     return 2
   }
   return 1
 }
 
-export interface ShiftCompletionBonus {
-  readonly timeBonus: number
-  readonly shardBonus: number
-}
-
 /** Computes end-of-shift Harmony score bonus and star-scaled Moon-Shard bonus. */
-export function computeShiftCompletionBonus(
-  harmony: number,
-  stars: number,
-  moonCycle: number,
-): ShiftCompletionBonus {
+export function computeShiftCompletionBonus(harmony: number, stars: number, moonCycle: number) {
   const cycleScale = 1 + Math.max(0, moonCycle - 1) * 0.25
   return {
     timeBonus: Math.round(Math.max(0, harmony) * 5 * cycleScale),
@@ -87,7 +78,8 @@ export function computeShiftCompletionBonus(
   }
 }
 
-export interface CreateShiftSummaryParams {
+/** Builds a pure end-of-shift summary including stars, completion shard bonus, and career XP. */
+export function createShiftSummary(p: {
   readonly shift: number
   readonly moonCycle: number
   readonly shiftName: string
@@ -101,68 +93,51 @@ export interface CreateShiftSummaryParams {
   readonly maxHarmony: number
   readonly bestStreak: number
   readonly targetServes?: number
-}
-
-/** Builds a pure end-of-shift summary including stars, completion shard bonus, and career XP. */
-export function createShiftSummary(params: CreateShiftSummaryParams): ShiftSummary {
-  const cfg = getShiftConfig(params.shift)
-  const targetServes = params.targetServes ?? cfg.targetServes
-  const clampedHarmony = clampHarmony(params.harmony, params.maxHarmony)
+}): ShiftSummary {
+  const cfg = getShiftConfig(p.shift)
+  const h = clampHarmony(p.harmony, p.maxHarmony)
   const stars = computeShiftStars(
-    params.servedCount,
-    targetServes,
-    clampedHarmony,
-    params.maxHarmony,
+    p.servedCount,
+    p.targetServes ?? cfg.targetServes,
+    h,
+    p.maxHarmony,
   )
-  const { shardBonus } = computeShiftCompletionBonus(clampedHarmony, stars, params.moonCycle)
+  const { shardBonus } = computeShiftCompletionBonus(h, stars, p.moonCycle)
   const xpEarned =
     100 +
-    params.servedCount * 25 +
-    params.blessedCount * 40 +
-    params.duoCount * 40 +
-    params.keepsakesReunited * 50 +
+    p.servedCount * 25 +
+    p.blessedCount * 40 +
+    p.duoCount * 40 +
+    p.keepsakesReunited * 50 +
     stars * 60 +
-    Math.max(0, params.moonCycle - 1) * 75
-
+    Math.max(0, p.moonCycle - 1) * 75
   return {
     shift: cfg.shift,
-    moonCycle: params.moonCycle,
-    shiftName: params.shiftName,
-    servedCount: params.servedCount,
-    blessedCount: params.blessedCount,
-    duoCount: params.duoCount,
-    keepsakesReunited: params.keepsakesReunited,
-    propsCalmed: params.propsCalmed,
-    shardsEarned: params.shardsEarned + shardBonus,
+    moonCycle: p.moonCycle,
+    shiftName: p.shiftName,
+    servedCount: p.servedCount,
+    blessedCount: p.blessedCount,
+    duoCount: p.duoCount,
+    keepsakesReunited: p.keepsakesReunited,
+    propsCalmed: p.propsCalmed,
+    shardsEarned: p.shardsEarned + shardBonus,
     xpEarned,
-    harmonyRemaining: Math.round(clampedHarmony),
+    harmonyRemaining: Math.round(h),
     stars,
-    bestStreak: params.bestStreak,
+    bestStreak: p.bestStreak,
   }
 }
 
-export interface StationCapacity {
-  readonly traySlots: number
-  readonly maxConcurrentGuests: number
-  readonly maxActiveHaunts: number
-  readonly cauldronCount: number
-  readonly tableCount: number
-  readonly familiarPounceRange: number
-}
-
 /** Computes effective shift & upgrade capacities for tray, dining room, poltergeists, and Mochi Familiar. */
-export function getEffectiveStationCapacity(
-  shift: number,
-  upgrades?: Partial<InnUpgrades>,
-): StationCapacity {
+export function getEffectiveStationCapacity(shift: number, upgrades?: Partial<InnUpgrades>) {
   const cfg = getShiftConfig(shift)
-  const spiritCatLevel = Math.max(0, upgrades?.spiritCat ?? 0)
+  const cat = Math.max(0, upgrades?.spiritCat ?? 0)
   return {
     traySlots: 2,
     maxConcurrentGuests: cfg.maxConcurrentGuests,
     maxActiveHaunts: cfg.shift >= 4 ? 2 : 1,
     cauldronCount: 3,
     tableCount: 4,
-    familiarPounceRange: spiritCatLevel > 0 ? 4.0 + spiritCatLevel * 0.55 : 0,
+    familiarPounceRange: cat > 0 ? 4.0 + cat * 0.55 : 0,
   }
 }

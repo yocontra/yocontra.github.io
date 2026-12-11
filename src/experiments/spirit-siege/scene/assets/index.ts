@@ -3,15 +3,9 @@ import { createGhostGeometries, type GhostGeometries } from './ghostGeometries.t
 import { createMaterialTextures, type MaterialTextures } from './materials.ts'
 import { createPropGeometries, type PropGeometries } from './propGeometries.ts'
 import { createSurfaceTextures, type SurfaceTextures } from './textures.ts'
-import { createTowerGeometries, type TowerGeometries } from './towerGeometries.ts'
 
-/**
- * Shared Studio-Grade Procedural PBR Texture & Sculpted Geometry Library.
- * Created lazily once and reused across every tower, ghost, bridge, and landmark.
- */
 export type SharedModelAssets = SurfaceTextures &
   MaterialTextures &
-  TowerGeometries &
   GhostGeometries &
   PropGeometries &
   EstateGeometries
@@ -25,7 +19,6 @@ export function getSharedModelAssets(): SharedModelAssets {
   cachedAssets = {
     ...createSurfaceTextures(),
     ...createMaterialTextures(),
-    ...createTowerGeometries(),
     ...createGhostGeometries(),
     ...createPropGeometries(),
     ...createEstateGeometries(),

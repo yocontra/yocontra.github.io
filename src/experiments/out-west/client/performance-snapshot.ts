@@ -3,7 +3,6 @@ import { revision, version } from 'playcanvas'
 import type { SimEvent } from '../ffa/sim/types.ts'
 import type { FrontierSession } from './frontier-session.ts'
 import type { GameViewport } from './viewport.ts'
-
 export function performanceSnapshot(session: FrontierSession, game: GameViewport): () => void {
   const events: {
     type: SimEvent['type']

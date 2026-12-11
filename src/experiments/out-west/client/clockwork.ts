@@ -1,8 +1,8 @@
-import { BoundingBox, type RenderComponent, type Vec3 } from 'playcanvas'
+import type { Vec3 } from 'playcanvas'
 import { AMBIENT_ASSETS } from '../content/ambient.ts'
 import { DuelActor } from '../duel/native-actor.ts'
+import { renderBounds } from '../scene/native-attachments.ts'
 import type { GameApplication } from './application.ts'
-
 /** Native authored hour poses and bell swing replace the original per-vertex spin shader. */
 export class NativeClockwork {
   private boss = false as boolean
@@ -11,14 +11,14 @@ export class NativeClockwork {
   private constructor(hands: DuelActor, bell: DuelActor) {
     this.hands = hands
     this.bell = bell
-    for (const component of hands.root.findComponents('render')) {
-      if (component.entity.name === 'clock-bell') {
-        component.entity.enabled = false
+    for (const c of hands.root.findComponents('render')) {
+      if (c.entity.name === 'clock-bell') {
+        c.entity.enabled = false
       }
     }
-    for (const component of bell.root.findComponents('render')) {
-      if (component.entity.name !== 'clock-bell') {
-        component.entity.enabled = false
+    for (const c of bell.root.findComponents('render')) {
+      if (c.entity.name !== 'clock-bell') {
+        c.entity.enabled = false
       }
     }
     const track = bell.tracks.find((candidate) => candidate.name === 'Toll')
@@ -44,19 +44,7 @@ export class NativeClockwork {
   }
   /** The centre of the hands, i.e. the clock face. */
   face(): Vec3 | null {
-    const box = new BoundingBox()
-    let found = false
-    for (const component of this.hands.root.findComponents('render')) {
-      for (const mesh of (component as RenderComponent).meshInstances) {
-        if (found) {
-          box.add(mesh.aabb)
-        } else {
-          box.copy(mesh.aabb)
-          found = true
-        }
-      }
-    }
-    return found ? box.center.clone() : null
+    return renderBounds(this.hands.root)?.center.clone() ?? null
   }
   toll(): void {
     if (this.boss) {

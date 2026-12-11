@@ -14,7 +14,6 @@ export const REMOTE_YAW = {
   fields: ['yaw'] as const,
   angle: true,
 }
-
 export function playerLifetimeSync(
   selfId: string,
   predict: Pick<Predictor, 'detach' | 'attach'>,

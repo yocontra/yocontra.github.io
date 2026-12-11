@@ -330,13 +330,7 @@ export interface MapLayoutDef {
   playerSpawn: Position3D
   blessPos: Position3D
   counters: readonly CounterBlockDef[]
-  cauldrons: Record<
-    TeaType,
-    {
-      pos: Position3D
-      ringOffsets: readonly [number, number][]
-    }
-  >
+  cauldrons: Record<TeaType, { pos: Position3D; ringOffsets: readonly [number, number][] }>
   tables: readonly TableSlotDef[]
   alcoves: readonly Position3D[]
   dividers: readonly DividerBlockDef[]

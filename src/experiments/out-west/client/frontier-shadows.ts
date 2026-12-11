@@ -20,7 +20,6 @@ interface RiderOwner {
   root: Entity
   ragdoll: boolean
 }
-
 /** Low-tier sun updates alternate under load. Only dense crowds use reduced shadow geometry. */
 export class FrontierShadows {
   private count = 0
@@ -41,7 +40,6 @@ export class FrontierShadows {
   private readonly shadowOnly = new WeakSet<MeshInstance>()
   private readonly layer
   private readonly disposePalette
-
   constructor(game: GameApplication) {
     this.game = game
     this.layer = game.app.scene.layers.getLayerByName('World')
@@ -49,10 +47,17 @@ export class FrontierShadows {
     this.disposePalette = installRiderPalette(
       game.app,
       () => this.count >= CROWDED && this.localRider !== undefined,
-      (draw) => this.remotePaletteOwner(draw),
+      (draw) => {
+        const owner = this.rider(draw)
+        return owner &&
+          owner.id !== this.localRider &&
+          !owner.ragdoll &&
+          owner.root.root === this.game.app.root
+          ? owner.root
+          : undefined
+      },
     )
   }
-
   crowd(count: number, ownId: string | undefined): void {
     this.count = count
     this.localRider = ownId
@@ -67,11 +72,8 @@ export class FrontierShadows {
           this.simplify = simplifyShadow
         }
       })
-      .catch(() => {
-        // Some devices lack the simplifier. Keep the original casters on those devices.
-      })
+      .catch(() => undefined)
   }
-
   registerRider(root: Entity, id: string): void {
     const owner = this.riderRoots.get(root)
     if (owner) {
@@ -80,14 +82,12 @@ export class FrontierShadows {
       this.riderRoots.set(root, { root, id, ragdoll: false })
     }
   }
-
   setRiderRagdoll(root: Entity, ragdoll: boolean): void {
     const owner = this.riderRoots.get(root)
     if (owner) {
       owner.ragdoll = ragdoll
     }
   }
-
   private rider(source: MeshInstance): RiderOwner | undefined {
     const known = this.riders.get(source)
     if (known && (source.node === known.root || source.node.isDescendantOf(known.root))) {
@@ -102,20 +102,6 @@ export class FrontierShadows {
     }
     return undefined
   }
-
-  private remotePaletteOwner(draw: MeshInstance): Entity | undefined {
-    const owner = this.rider(draw)
-    if (
-      owner &&
-      owner.id !== this.localRider &&
-      !owner.ragdoll &&
-      owner.root.root === this.game.app.root
-    ) {
-      return owner.root
-    }
-    return undefined
-  }
-
   private select(source: MeshInstance): boolean {
     if (
       !(source.castShadow && source.skinInstance) ||
@@ -128,10 +114,8 @@ export class FrontierShadows {
     const rider = this.rider(source)
     return rider !== undefined && rider.id !== this.localRider
   }
-
   private remove(source: MeshInstance, proxy: MeshInstance): void {
     this.layer?.removeShadowCasters([proxy])
-    // The physical rider owns this palette. Destroy only the proxy.
     proxy.skinInstance = null
     proxy.destroy()
     this.proxies.delete(source)
@@ -142,7 +126,6 @@ export class FrontierShadows {
       }
     }
   }
-
   private readonly update = (): void => {
     const sun = this.game.app.root.findByPath('sun')
     const light = sun instanceof Entity ? sun.light : undefined
@@ -153,7 +136,7 @@ export class FrontierShadows {
     const fps = this.game.quality.fps
     const crowded = this.count >= CROWDED
     const reuse = crowded || (fps > 0 && fps < (this.reuse ? 52 : 43))
-    const camera = this.game.camera
+    const { camera } = this.game
     const position = camera.getPosition()
     const direction = camera.forward
     const jumped =
@@ -169,8 +152,18 @@ export class FrontierShadows {
     }
     this.updateCasters(crowded, phase)
   }
-
-  private refreshOwnership(crowded: boolean): void {
+  private reducedMesh(mesh: Mesh): Mesh | undefined {
+    let result: Mesh | undefined
+    try {
+      result = this.simplify?.(mesh)
+      result?.incRefCount()
+    } catch {
+      // Keep original caster on non-readable mesh.
+    }
+    this.geometry.set(mesh, result)
+    return result
+  }
+  private updateCasters(crowded: boolean, phase: number): void {
     for (const [source, proxy] of this.proxies) {
       if (
         !crowded ||
@@ -182,10 +175,6 @@ export class FrontierShadows {
         proxy.visible = source.visible && source.node.enabled
       }
     }
-  }
-
-  private updateCasters(crowded: boolean, phase: number): void {
-    this.refreshOwnership(crowded)
     if (!(crowded && this.simplify && this.layer) || phase % 2 !== 0) {
       return
     }
@@ -196,19 +185,11 @@ export class FrontierShadows {
         continue
       }
       if (!this.geometry.has(mesh)) {
-        // Compile one unique mesh per pass, after the player can already enter the town.
         if (built || this.geometry.size >= MAX_CACHED_MESHES) {
           continue
         }
         built = true
-        let result: Mesh | undefined
-        try {
-          result = this.simplify(mesh)
-          result?.incRefCount()
-        } catch {
-          // A non-readable mesh keeps its authored caster.
-        }
-        this.geometry.set(mesh, result)
+        this.reducedMesh(mesh)
       }
       const reduced = this.geometry.get(mesh)
       if (reduced) {
@@ -226,7 +207,6 @@ export class FrontierShadows {
       }
     }
   }
-
   destroy(): void {
     this.disposePalette?.()
     this.closed = true

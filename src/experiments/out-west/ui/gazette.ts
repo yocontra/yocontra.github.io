@@ -9,14 +9,11 @@ import { OUTLAWS } from '../data/outlaws.ts'
 import { type Interlude, setInterlude } from '../meta/events.ts'
 import type { Meta } from '../meta/progress.ts'
 import { uiSound } from './sfx.ts'
-import { button, el, onSwipeDown, panelSheet, swallow } from './sheet.ts'
+import { addBtn, el, onSwipeDown, panelSheet, swallow } from './sheet.ts'
 
 /** A page can't be dismissed for this long (the press that won the duel isn't a page turn). */
 const READ_GRACE_MS = 900
 const EPILOGUE_SLOT = 17
-
-const dateline = (issue: number): string => `No. ${issue} · Perdition, A.T. · Price five cents`
-
 /** Paints one front page into `parent`. */
 function page(
   parent: HTMLElement,
@@ -24,7 +21,7 @@ function page(
   outlaw: number | null,
 ): void {
   el('div', 'ow-gz-mast ow-t-ornate', parent, 'The Perdition Gazette')
-  el('div', 'ow-gz-date', parent, dateline(p.issue))
+  el('div', 'ow-gz-date', parent, `No. ${p.issue} · Perdition, A.T. · Price five cents`)
   if (p.kicker) {
     el('div', 'ow-gz-kicker', parent, p.kicker)
   }
@@ -38,10 +35,8 @@ function page(
     el('div', 'ow-gz-wanted', parent, `Wanted: ${o.name}, ${o.epithet}. ${o.hook}`)
   }
 }
-
 /** Keys that put the paper down and open the pause menu (the duel's default pause keys). */
 const PAUSE_KEYS: ReadonlySet<string> = new Set(['Escape', 'KeyP'])
-
 /** A full-screen sheet that resolves when the reader turns the page. */
 function overlay(
   root: HTMLElement,
@@ -53,16 +48,10 @@ function overlay(
     back.setAttribute('role', 'dialog')
     back.setAttribute('aria-label', 'The Perdition Gazette')
     swallow(back)
-    const paper = el('article', 'ow-gz-paper', back)
-    paint(paper)
+    paint(el('article', 'ow-gz-paper', back))
     const touch = matchMedia('(pointer: coarse)').matches
     // the page is one sheet: a press puts it down, it does not turn to more copy
-    const hint = el(
-      'div',
-      'ow-gz-hint',
-      back,
-      touch ? 'tap anywhere to close' : 'click anywhere to close',
-    )
+    const hint = el('div', 'ow-gz-hint', back, `${touch ? 'tap' : 'click'} anywhere to close`)
     const opened = performance.now()
     uiSound('uiStamp')
     let done = false
@@ -101,20 +90,14 @@ function overlay(
     requestAnimationFrame(() => back.classList.add('on'))
   })
 }
-
 export function showFrontPage(root: HTMLElement, slot: number): Promise<void> | null {
   const p: FrontPage | null = frontPage(slot)
-  if (!p) {
-    return null
-  }
-  return overlay(root, 'ow-gz-front', (paper) => page(paper, p, slot))
+  return p ? overlay(root, 'ow-gz-front', (paper) => page(paper, p, slot)) : null
 }
-
 export async function showEpilogue(root: HTMLElement): Promise<void> {
   // The credits card is gone: the end ledger is the last screen after the boss.
   await overlay(root, 'ow-gz-epilogue', (paper) => page(paper, EPILOGUE, null))
 }
-
 /**
  * The Gazette between duels: each front page once per device, the epilogue and credits the first
  * time Hardin falls (and on every clear after, the epilogue alone is skipped). Legend runs skip it.
@@ -134,7 +117,6 @@ export function installGazette(root: HTMLElement, meta: Meta): void {
     return showEpilogue(root).then(() => meta.readGazette(EPILOGUE_SLOT))
   })
 }
-
 /** The back issues: every page this device has read, newest first. */
 export function openBackIssues(root: HTMLElement, meta: Meta): void {
   const s = panelSheet(root, { title: 'The Gazette', paper: true, cls: 'ow-gz-issues' })
@@ -154,13 +136,18 @@ export function openBackIssues(root: HTMLElement, meta: Meta): void {
     }
     const li = el('li', '', list)
     el('span', '', li, `No. ${p.issue}`)
-    button(li, p.headline, () => {
-      s.close()
-      const read =
-        slot === EPILOGUE_SLOT
-          ? showEpilogue(root)
-          : (showFrontPage(root, slot) ?? Promise.resolve())
-      read.catch(() => undefined)
-    }).title = `Read The Perdition Gazette: ${p.headline}`
+    addBtn(
+      li,
+      p.headline,
+      { className: 'ow-btn', title: `Read The Perdition Gazette: ${p.headline}` },
+      () => {
+        s.close()
+        const read =
+          slot === EPILOGUE_SLOT
+            ? showEpilogue(root)
+            : (showFrontPage(root, slot) ?? Promise.resolve())
+        read.catch(() => undefined)
+      },
+    )
   }
 }

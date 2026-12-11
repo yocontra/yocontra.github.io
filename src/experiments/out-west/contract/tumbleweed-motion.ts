@@ -1,5 +1,4 @@
 import { TICK_HZ } from '../ffa/sim/constants.ts'
-
 // These paths and their clock match the native Frontier clip.
 export const TUMBLEWEED_PERIOD = 67.105_262_756_347_66
 export const MAX_KICK_OFFSET = 0.8
@@ -9,13 +8,11 @@ export const TUMBLEWEED_ROUTES = [
   { center: [39, 54], span: [2.5, 0.7], radius: 0.41, kickLimit: MAX_KICK_OFFSET },
   { center: [76, 54], span: [5, 1], radius: 0.47, kickLimit: MAX_KICK_OFFSET },
 ] as const
-
 export const KICK_LIFETIME = 3.5 * TICK_HZ
 const RETURN_RATE = 2
 const SETTLE_SECONDS = 0.5
 const MAX_KICK_SPEED = 3.5
 export const TUMBLEWEED_COUNT = TUMBLEWEED_ROUTES.length
-
 /** A single damped motion record for one weed. Replaced atomically on a later strike. */
 export interface TumbleweedKick {
   tick: number
@@ -24,9 +21,7 @@ export interface TumbleweedKick {
   vx: number
   vz: number
 }
-
 const REST = { x: 0, z: 0, vx: 0, vz: 0 }
-
 export function tumbleweedOffset(kick: TumbleweedKick | null | undefined, sampleTick: number) {
   const age = kick ? sampleTick - kick.tick : 0
   if (!kick || age < 0 || age >= KICK_LIFETIME) {
@@ -51,11 +46,9 @@ export function tumbleweedOffset(kick: TumbleweedKick | null | undefined, sample
     vz: (kick.z * spring + kick.vz * velocity) * settle + z * settleVelocity,
   }
 }
-
 export function tumbleweedTime(tick: number) {
   return (Math.max(0, tick) / TICK_HZ) % TUMBLEWEED_PERIOD
 }
-
 export function tumbleweedCenter(route: (typeof TUMBLEWEED_ROUTES)[number], tick: number) {
   const angle = (tumbleweedTime(tick) / TUMBLEWEED_PERIOD) * Math.PI * 2
   return {
@@ -64,13 +57,11 @@ export function tumbleweedCenter(route: (typeof TUMBLEWEED_ROUTES)[number], tick
     z: route.center[1] + Math.sin(angle) * route.span[1],
   }
 }
-
 function kickSpeedLimit(limit: number, x: number, z: number): number {
   const available = Math.max(0, limit - Math.hypot(x, z))
   // t*exp(-d*t) peaks at 1/(d*e). The starting offset only shrinks.
   return Math.min(MAX_KICK_SPEED, available * RETURN_RATE * Math.E)
 }
-
 export function pushTumbleweed(
   previous: TumbleweedKick | null,
   tick: number,
@@ -84,7 +75,6 @@ export function pushTumbleweed(
   const scale = Math.min(1, speed / (Math.hypot(vx, vz) || 1))
   return { tick, x: offset.x, z: offset.z, vx: vx * scale, vz: vz * scale }
 }
-
 export function readTumbleweedKicks(value: unknown, tick: number): (TumbleweedKick | null)[] {
   if (value === undefined) {
     return TUMBLEWEED_ROUTES.map(() => null)

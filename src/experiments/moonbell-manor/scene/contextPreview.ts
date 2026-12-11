@@ -6,34 +6,10 @@ import {
   findTrayMatchForOrder,
 } from '../simulation/orders.ts'
 import type { ActiveGhostOrder, TeaType } from '../types.ts'
-import type { SceneActionContext, SceneContextPreview } from './sceneTypes.ts'
-
-export interface InteractionReaches {
-  baseReach: number
-  chairReach: number
-  alcoveReach: number
-  blessReach: number
-  ghostReach: number
-  altarReach: number
-}
-
-export interface ClosestAltarHit {
-  tea: TeaType | null
-  idx: number
-  dist: number
-}
-
-export interface ClosestOrderResult {
-  closestOrder: ActiveGhostOrder | null
-  closestMatchOrder: ActiveGhostOrder | null
-  closestMatchDist: number
-}
+import type { SceneActionContext, SceneContextPreview } from './SceneWorld.tsx'
 
 /** Computes unified reach radii shared 1:1 by live target preview and action execution. */
-export function computeInteractionReaches(
-  assistOn: boolean,
-  usingTouch: boolean,
-): InteractionReaches {
+export function computeInteractionReaches(assistOn: boolean, usingTouch: boolean) {
   let reachScale = 1.0
   if (assistOn) {
     reachScale = 1.16
@@ -51,149 +27,144 @@ export function computeInteractionReaches(
   }
 }
 
-export function findClosestAltar(
-  ctx: SceneActionContext,
-  px: number,
-  pz: number,
-  altarReach: number,
-): ClosestAltarHit {
-  let tea: TeaType | null = null
-  let idx = 0
-  let dist = Number.POSITIVE_INFINITY
-  for (let i = 0; i < TEA_KEYS.length; i++) {
-    const key = TEA_KEYS[i]
-    if (!key) {
-      continue
-    }
+export type InteractionReaches = ReturnType<typeof computeInteractionReaches>
+export type ClosestAltarHit = ReturnType<typeof findClosestAltar>
+
+export function findClosestAltar(ctx: SceneActionContext, px: number, pz: number, reach: number) {
+  let [tea, idx, dist] = [null as TeaType | null, 0, Number.POSITIVE_INFINITY]
+  for (const [i, key] of TEA_KEYS.entries()) {
     const cPos = ctx.config.mapLayout.cauldrons[key].pos
     const d = Math.hypot(cPos[0] - px, cPos[2] - pz)
-    if (d <= altarReach && d < dist) {
-      dist = d
-      tea = key
-      idx = i
+    if (d <= reach && d < dist) {
+      ;[tea, idx, dist] = [key, i, d]
     }
   }
   return { tea, idx, dist }
 }
 
-export function findClosestOrders(
-  ctx: SceneActionContext,
-  px: number,
-  pz: number,
-  ghostReach: number,
-): ClosestOrderResult {
+export function findClosestOrders(ctx: SceneActionContext, px: number, pz: number, reach: number) {
   let closestOrder: ActiveGhostOrder | null = null
   let closestDist = Number.POSITIVE_INFINITY
   let closestMatchOrder: ActiveGhostOrder | null = null
   let closestMatchDist = Number.POSITIVE_INFINITY
 
   for (const order of ctx.refs.ordersRef.current) {
-    if (order.happyTimer > 0 || order.departTimer > 0 || order.spawnAnim < 0.85) {
+    const gp = ctx.config.mapLayout.tables[order.tableId]?.ghostPos
+    if (!gp || order.happyTimer > 0 || order.departTimer > 0 || order.spawnAnim < 0.85) {
       continue
     }
-    const tableSlot = ctx.config.mapLayout.tables[order.tableId]
-    if (!tableSlot) {
-      continue
-    }
-    const gp = tableSlot.ghostPos
     const d = Math.hypot(gp[0] - px, gp[2] - pz)
-    if (d <= ghostReach) {
+    if (d <= reach) {
       if (d < closestDist) {
-        closestDist = d
-        closestOrder = order
+        ;[closestDist, closestOrder] = [d, order]
       }
       if (
         findTrayMatchForOrder(order, ctx.refs.trayRef.current).matchIndex >= 0 &&
         d < closestMatchDist
       ) {
-        closestMatchDist = d
-        closestMatchOrder = order
+        ;[closestMatchDist, closestMatchOrder] = [d, order]
       }
     }
   }
   return { closestOrder, closestMatchOrder, closestMatchDist }
 }
 
-function getAltarTone(tea: TeaType): SceneContextPreview['tone'] {
-  if (tea === 'amber') {
-    return 'gold'
-  }
-  if (tea === 'moonmint') {
-    return 'teal'
-  }
-  return 'rose'
+const ALTAR_TONE: Record<TeaType, SceneContextPreview['tone']> = {
+  amber: 'gold',
+  moonmint: 'teal',
+  starberry: 'rose',
 }
 
-interface PriorityPreviewInput {
-  ctx: SceneActionContext
-  px: number
-  pz: number
-  reaches: InteractionReaches
-  altarHit: ClosestAltarHit
-}
-
-function previewPriorityTargets({
-  ctx,
-  px,
-  pz,
-  reaches,
-  altarHit,
-}: PriorityPreviewInput): Partial<SceneContextPreview> | null {
+export function findHauntedChairHit(
+  ctx: SceneActionContext,
+  [px, pz]: readonly [number, number],
+  reach: number,
+) {
   for (const prop of ctx.refs.propsRef.current) {
-    if (!prop.haunted) {
-      continue
-    }
-    const tbl = ctx.config.mapLayout.tables[prop.tableId]
+    const tbl = prop.haunted ? ctx.config.mapLayout.tables[prop.tableId] : undefined
     if (!tbl) {
       continue
     }
-    const cx = tbl.pos[0] + tbl.chairOffset[0]
-    const cz = tbl.pos[2] + tbl.chairOffset[2]
-    if (Math.hypot(cx - px, cz - pz) <= reaches.chairReach) {
-      return { label: 'Calm', tone: 'violet', prompt: 'Settle Floating Chair' }
+    const [x, z] = [tbl.pos[0] + tbl.chairOffset[0], tbl.pos[2] + tbl.chairOffset[2]]
+    if (Math.hypot(x - px, z - pz) <= reach) {
+      return { tableId: prop.tableId, x, z }
     }
   }
+  return null
+}
 
-  for (const sp of ctx.refs.spillsRef.current) {
-    if (Math.hypot(sp.x - px, sp.z - pz) <= reaches.baseReach * 0.72 + sp.radius * 0.65) {
-      return {
-        label: 'Cleanse',
-        tone: 'emerald',
-        prompt: 'Cleanse Ectoplasm (or Dash through)',
-        spillHighlight: sp.id,
-      }
-    }
-  }
+export const findSpillHit = (
+  ctx: SceneActionContext,
+  [px, pz]: readonly [number, number],
+  reach: number,
+) =>
+  ctx.refs.spillsRef.current.find(
+    (sp) => Math.hypot(sp.x - px, sp.z - pz) <= reach * 0.72 + sp.radius * 0.65,
+  )
 
+export function findKeepsakeHit(
+  ctx: SceneActionContext,
+  [px, pz]: readonly [number, number],
+  reach: number,
+) {
   const kCur = ctx.refs.keepsakeRef.current
-  if (kCur.active && kCur.revealedTimer > 0) {
-    const kp = ctx.config.mapLayout.alcoves[kCur.alcoveIndex]
-    if (kp && Math.hypot(kp[0] - px, kp[2] - pz) <= reaches.alcoveReach) {
-      const km = KEEPSAKE_META[kCur.keepsakeType]
-      return { label: 'Take', tone: 'gold', prompt: `Take ${km.label}` }
+  const kp =
+    kCur.active && kCur.revealedTimer > 0
+      ? ctx.config.mapLayout.alcoves[kCur.alcoveIndex]
+      : undefined
+  return kp && Math.hypot(kp[0] - px, kp[2] - pz) <= reach ? { state: kCur, pos: kp } : null
+}
+
+export function findBlessHit(
+  ctx: SceneActionContext,
+  [px, pz]: readonly [number, number],
+  blessReach: number,
+  altarHit: ClosestAltarHit,
+) {
+  const bPos = ctx.config.mapLayout.blessPos
+  const dist = Math.hypot(bPos[0] - px, bPos[2] - pz)
+  const idx = findBlessableTrayIndex(ctx.refs.trayRef.current, ctx.refs.ordersRef.current)
+  return idx < 0 || dist > blessReach || (altarHit.tea && dist > altarHit.dist + 0.15)
+    ? null
+    : { idx, pos: bPos }
+}
+
+function previewPriorityTargets(
+  ctx: SceneActionContext,
+  pos: readonly [number, number],
+  reaches: InteractionReaches,
+  altarHit: ClosestAltarHit,
+): Partial<SceneContextPreview> | null {
+  if (findHauntedChairHit(ctx, pos, reaches.chairReach)) {
+    return { label: 'Calm', tone: 'violet', prompt: 'Settle Floating Chair' }
+  }
+  const spill = findSpillHit(ctx, pos, reaches.baseReach)
+  if (spill) {
+    return {
+      label: 'Cleanse',
+      tone: 'emerald',
+      prompt: 'Cleanse Ectoplasm (or Dash through)',
+      spillHighlight: spill.id,
     }
   }
-
-  const bPos = ctx.config.mapLayout.blessPos
-  const blessDist = Math.hypot(bPos[0] - px, bPos[2] - pz)
-  const blessableIdx = findBlessableTrayIndex(ctx.refs.trayRef.current, ctx.refs.ordersRef.current)
-  if (
-    blessableIdx >= 0 &&
-    blessDist <= reaches.blessReach &&
-    (!altarHit.tea || blessDist <= altarHit.dist + 0.15)
-  ) {
-    const blessItem = ctx.refs.trayRef.current[blessableIdx]
-    if (blessItem && blessItem.kind === 'tea') {
-      return {
+  const ks = findKeepsakeHit(ctx, pos, reaches.alcoveReach)
+  if (ks) {
+    return {
+      label: 'Take',
+      tone: 'gold',
+      prompt: `Take ${KEEPSAKE_META[ks.state.keepsakeType].label}`,
+    }
+  }
+  const bl = findBlessHit(ctx, pos, reaches.blessReach, altarHit)
+  const item = bl ? ctx.refs.trayRef.current[bl.idx] : undefined
+  return item?.kind === 'tea'
+    ? {
         label: 'Bless',
         tone: 'gold',
-        prompt: `Bless ${TEA_META[blessItem.tea].label} at Hearth`,
+        prompt: `Bless ${TEA_META[item.tea].label} at Hearth`,
         hearthHighlight: true,
       }
-    }
-  }
-
-  return null
+    : null
 }
 
 /** Evaluates the live Context-Target Preview (mirrors executeContextAction priorities 1:1). */
@@ -202,8 +173,7 @@ export function evaluateContextTarget(
   usingTouch: boolean,
   steppingInEcto: boolean,
 ): SceneContextPreview {
-  const px = ctx.refs.playerPosRef.current.x
-  const pz = ctx.refs.playerPosRef.current.z
+  const { x: px, z: pz } = ctx.refs.playerPosRef.current
   const reaches = computeInteractionReaches(ctx.config.assistOnRef.current, usingTouch)
   const altarHit = findClosestAltar(ctx, px, pz, reaches.altarReach)
   const orderHit = findClosestOrders(ctx, px, pz, reaches.ghostReach)
@@ -211,7 +181,7 @@ export function evaluateContextTarget(
   const preview: SceneContextPreview = {
     label: 'Act',
     tone: 'idle',
-    prompt: '',
+    prompt: steppingInEcto ? 'Act or Dash to cleanse Ectoplasm' : '',
     nearId: orderHit.closestOrder ? orderHit.closestOrder.tableId : -1,
     teaHighlight: null,
     hearthHighlight: false,
@@ -219,61 +189,58 @@ export function evaluateContextTarget(
     closestAltar: altarHit.tea,
   }
 
-  const earlyHit = previewPriorityTargets({ ctx, px, pz, reaches, altarHit })
+  const earlyHit = previewPriorityTargets(ctx, [px, pz], reaches, altarHit)
   if (earlyHit) {
     return { ...preview, ...earlyHit }
   }
 
-  if (
-    orderHit.closestMatchOrder &&
-    (!altarHit.tea || orderHit.closestMatchDist <= altarHit.dist + 0.35)
-  ) {
-    preview.nearId = orderHit.closestMatchOrder.tableId
-    preview.label = 'Offer'
-    preview.tone = 'emerald'
-    preview.prompt = `Offer to ${orderHit.closestMatchOrder.displayName}`
-    return preview
-  }
-
-  if (altarHit.tea) {
-    const neededMap = computeNeededTeaMap(ctx.refs.trayRef.current, ctx.refs.ordersRef.current)
-    if (neededMap[altarHit.tea]) {
-      const tm = TEA_META[altarHit.tea]
-      preview.teaHighlight = altarHit.tea
-      preview.label = tm.shortLabel
-      preview.tone = getAltarTone(altarHit.tea)
-      preview.prompt = `${tm.verb} ${tm.label}`
-      return preview
+  const m = orderHit.closestMatchOrder
+  if (m && (!altarHit.tea || orderHit.closestMatchDist <= altarHit.dist + 0.35)) {
+    return {
+      ...preview,
+      nearId: m.tableId,
+      label: 'Offer',
+      tone: 'emerald',
+      prompt: `Offer to ${m.displayName}`,
     }
   }
 
-  if (!altarHit.tea && orderHit.closestOrder) {
+  if (
+    altarHit.tea &&
+    computeNeededTeaMap(ctx.refs.trayRef.current, ctx.refs.ordersRef.current)[altarHit.tea]
+  ) {
+    const tm = TEA_META[altarHit.tea]
+    return {
+      ...preview,
+      teaHighlight: altarHit.tea,
+      label: tm.shortLabel,
+      tone: ALTAR_TONE[altarHit.tea],
+      prompt: `${tm.verb} ${tm.label}`,
+    }
+  }
+
+  const cur = altarHit.tea ? null : orderHit.closestOrder
+  if (cur) {
     const kCur = ctx.refs.keepsakeRef.current
-    const needsBellForOrder =
-      orderHit.closestOrder.orderKind === 'keepsake' &&
+    if (
+      cur.orderKind === 'keepsake' &&
       kCur.active &&
       kCur.revealedTimer <= 0 &&
-      kCur.forTableId === orderHit.closestOrder.tableId
-
-    if (needsBellForOrder) {
-      preview.label = 'Bell'
-      preview.tone = 'teal'
-      preview.prompt = `Ring Bell for ${orderHit.closestOrder.displayName}`
-      return preview
-    }
-
-    const orderTea = orderHit.closestOrder.teaType
-    if (
-      orderHit.closestOrder.orderKind === 'blessed' &&
-      ctx.refs.trayRef.current.some((it) => it.kind === 'tea' && it.tea === orderTea && !it.blessed)
+      kCur.forTableId === cur.tableId
     ) {
-      preview.prompt = `Bless ${TEA_META[orderTea].shortLabel} at Hearth Pedestal first`
-      return preview
+      return { ...preview, label: 'Bell', tone: 'teal', prompt: `Ring Bell for ${cur.displayName}` }
     }
-  }
-
-  if (steppingInEcto) {
-    preview.prompt = 'Act or Dash to cleanse Ectoplasm'
+    if (
+      cur.orderKind === 'blessed' &&
+      ctx.refs.trayRef.current.some(
+        (it) => it.kind === 'tea' && it.tea === cur.teaType && !it.blessed,
+      )
+    ) {
+      return {
+        ...preview,
+        prompt: `Bless ${TEA_META[cur.teaType].shortLabel} at Hearth Pedestal first`,
+      }
+    }
   }
   return preview
 }

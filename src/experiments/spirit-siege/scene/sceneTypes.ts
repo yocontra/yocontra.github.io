@@ -64,22 +64,24 @@ export interface SceneInnerProps extends GameProps {
   baseFogFar: number
 }
 
-export interface SceneCallbacks {
-  onHudUpdate: (hud: HudSnapshot) => void
-  onRequestPerkDraft: (choices: PerkId[]) => void
-  onGoalProgress: (kind: DailyGoalKind, amount: number) => void
-  onDiscoverGhost: (type: GhostType) => void
-  onDiscoverCombo: (combo: string) => void
-  onStageWin: (reward: StageWinReward) => void
-  onBonusGems?: (gems: number) => void
-  onCenturyReached?: () => void
+export interface SceneCallbacks extends Pick<
+  GameProps,
+  | 'onHudUpdate'
+  | 'onRequestPerkDraft'
+  | 'onGoalProgress'
+  | 'onDiscoverGhost'
+  | 'onDiscoverCombo'
+  | 'onStageWin'
+  | 'onBonusGems'
+  | 'onCenturyReached'
+  | 'onScreenFlash'
+  | 'onRoundBanner'
+  | 'onToggleMenu'
+  | 'onClearQuickBuild'
+  | 'homeUpgrades'
+  | 'quickBuildType'
+> {
   centuryCrownUnlocked: boolean
-  onScreenFlash?: (kind: ScreenFlashKind) => void
-  onRoundBanner?: (banner: RoundBannerInfo) => void
-  onToggleMenu: () => void
-  onClearQuickBuild: () => void
-  homeUpgrades: HomeUpgradesState
-  quickBuildType: TowerType | null
   selectedPadId: string | null
   selectedTowerId: string | null
   activePowerMode: 'none' | 'shock_bell'

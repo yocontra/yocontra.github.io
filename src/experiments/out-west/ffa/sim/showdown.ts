@@ -36,7 +36,6 @@ import type { Player, Showdown } from './types.ts'
 
 /** Cues are at least 350 ms (7 ticks) from each other and from the call. */
 const CUE_GAP_TICKS = 7
-
 /** Calm, solvent, free: who may call out or be called out. */
 function canDuel(w: World, p: Player): boolean {
   return (
@@ -48,7 +47,6 @@ function canDuel(w: World, p: Player): boolean {
     w.tick - p.lastDamageTick >= CALLOUT_CALM_TICKS
   )
 }
-
 /** The rider whose invitation can still be accepted. */
 export function calloutChallenger(w: World, p: Player): Player | null {
   const challenger = w.players[p.calledBy]
@@ -60,12 +58,10 @@ export function calloutChallenger(w: World, p: Player): Player | null {
     ? challenger
     : null
 }
-
 /** Whether this rider can send a fresh invitation. */
 export function canIssueCallout(w: World, p: Player): boolean {
   return w.tick >= p.calloutCooldownUntil && canDuel(w, p) && !p.channel
 }
-
 /** The eligible player nearest the challenger's aim, within range and the aim cone. */
 export function calloutTarget(w: World, p: Player): Player | null {
   const dir = aimDir(p.aim)
@@ -88,7 +84,6 @@ export function calloutTarget(w: World, p: Player): Player | null {
   }
   return best
 }
-
 function startShowdown(w: World, a: Player, b: Player): void {
   const start = w.tick
   const callTick = start + w.rng.int(SHOWDOWN_WAIT_MIN_TICKS, SHOWDOWN_WAIT_MAX_TICKS)
@@ -120,7 +115,6 @@ function startShowdown(w: World, a: Player, b: Player): void {
   }
   w.events.push({ type: 'showdown_start', showdown: sd })
 }
-
 /**
  * Call-out and accept presses. Returns true if the press was consumed (so INTERACT doesn't also
  * start a bank channel).
@@ -150,7 +144,6 @@ export function handleCallout(w: World, p: Player, buttons: number): boolean {
   w.events.push({ type: 'callout', challenger: p.id, target: target.id })
   return true
 }
-
 /** Outcome of the external judge, in sim terms. */
 export type ShowdownVerdict =
   | { kind: 'win'; winner: number; winnerMs: number }
@@ -158,7 +151,6 @@ export type ShowdownVerdict =
   | { kind: 'froze' }
   | { kind: 'coward'; who: number }
   | { kind: 'aborted' }
-
 function endShowdown(
   w: World,
   sd: Showdown,
@@ -180,7 +172,6 @@ function endShowdown(
     winnerMs: Math.round(winnerMs),
   })
 }
-
 export function resolveShowdown(w: World, id: number, verdict: ShowdownVerdict): void {
   const sd = w.showdowns.get(id)
   if (!sd || sd.phase === 'done') {
@@ -222,7 +213,6 @@ export function resolveShowdown(w: World, id: number, verdict: ShowdownVerdict):
     winnerMs: 0,
   })
 }
-
 /** Beats, fake-outs, the bell, cowardice by early press, and the 6 s safety cap. */
 export function updateShowdowns(w: World, buttonsOf: (id: number) => number): void {
   for (const sd of [...w.showdowns.values()]) {

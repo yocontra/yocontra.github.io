@@ -17,7 +17,6 @@ function viewmodelMaterial(source: StandardMaterial, post: boolean): StandardMat
   material.update()
   return material
 }
-
 export function viewmodelLayer(game: GameApplication): {
   assign: (root: Entity) => void
   setVisible: (visible: boolean) => void

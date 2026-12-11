@@ -1,98 +1,122 @@
-import { useFrame } from '@react-three/fiber'
+import { type RootState, useFrame } from '@react-three/fiber'
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Group, InstancedMesh, Mesh, MeshBasicMaterial, PointLight } from 'three'
+import { MathUtils } from 'three'
 import { getMapForLevel } from '../config/maps.ts'
+import type { InputSnapshot } from '../platform/input.ts'
 import { getEffectiveTowerStats } from '../simulation/combat.ts'
 import { getInitialRunResources } from '../simulation/economy.ts'
 import { createInitialSimulationState } from '../simulation/engine.ts'
 import { buildMapTileLayout, pickRecommendedOpenTile } from '../simulation/paths.ts'
-import type { SimulationState } from '../simulation/types.ts'
 import type { ComboCallout, GhostMetaItem, HouseMapDef, PlacedTower } from '../types.ts'
-import { emitBurstParticles, emitShockRing, triggerCombatLightFlash } from './combatEffects.ts'
-import type { TowerAnimState } from './entities/TowerBases.tsx'
+import { emitBurstParticles, emitShockRing, triggerCombatLightFlash } from './combatDamage.ts'
 import { syncShowcasePoolVisuals } from './poolSync.ts'
-import { handleFrameInput, updateShockReticleAndCombatLight } from './sceneFrameInput.ts'
 import type {
-  CombatFlashState,
-  PoolVisualRefs,
   SceneCallbacks,
   SceneInnerProps,
   SceneRuntimeRefs,
   SceneStateSetters,
 } from './sceneTypes.ts'
 import { stepSimulationFrame } from './simulationStep.ts'
+import { useTowerActions } from './towerActions.ts'
 import { type PlacementHoverRefs, usePlacementHandlers } from './usePlacementHandlers.ts'
-import { useTowerActions } from './useTowerActions.ts'
 import type { WaveControlEnv } from './waveControl.ts'
 
-function useSceneRuntimeBundle(params: {
-  initialCoins: number
-  initialMaxHp: number
-  startEndless: boolean
-  callbacks: SceneCallbacks
-}) {
-  const ghostGroupRefs = useRef<Map<number, Group>>(new Map())
-  const towerAnimMapRef = useRef<Map<string, TowerAnimState>>(new Map())
-  const projGroupRefs = useRef<(Group | null)[]>([])
-  const projCoreMatRefs = useRef<(MeshBasicMaterial | null)[]>([])
-  const projShellMatRefs = useRef<(MeshBasicMaterial | null)[]>([])
-  const projTailMatRefs = useRef<(MeshBasicMaterial | null)[]>([])
-  const particleMeshRef = useRef<InstancedMesh>(null)
-  const beamMeshRefs = useRef<(Mesh | null)[]>([])
-  const ringMeshRefs = useRef<(Mesh | null)[]>([])
-  const poolMeshRefs = useRef<(Mesh | null)[]>([])
-  const goldenWispGroupRef = useRef<Group>(null)
-  const houseHitPulseRef = useRef(0)
-  const lastHouseRatioRef = useRef(1)
-  const camShakeRef = useRef(0)
-  const combatLightRef = useRef<PointLight>(null)
-  const combatFlashRef = useRef<CombatFlashState>({
-    intensity: 0,
-    x: 0,
-    y: 2,
-    z: 0,
-    color: '#fde047',
-  })
-  const simRef = useRef<SimulationState>(
-    createInitialSimulationState(
-      params.initialCoins,
-      params.initialMaxHp,
-      Boolean(params.startEndless),
-    ),
-  )
-  const callbacksRef = useRef<SceneCallbacks>(params.callbacks)
-  callbacksRef.current = params.callbacks
+const INTERACTIVE_TAGS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'])
 
-  const poolRefs = useMemo<PoolVisualRefs>(
-    () => ({
-      projGroupRefs,
-      projCoreMatRefs,
-      projShellMatRefs,
-      projTailMatRefs,
-      particleMeshRef,
-      beamMeshRefs,
-      ringMeshRefs,
-      poolMeshRefs,
-      goldenWispGroupRef,
-    }),
-    [],
-  )
+function isUiControlFocused(): boolean {
+  const el = typeof document === 'undefined' ? null : document.activeElement
+  if (!(el instanceof HTMLElement) || (el.tagName === 'BUTTON' && el.hasAttribute('disabled'))) {
+    return false
+  }
+  return INTERACTIVE_TAGS.has(el.tagName) || el.getAttribute('role') === 'button'
+}
 
-  return useMemo<SceneRuntimeRefs>(
-    () => ({
-      simRef,
-      callbacksRef,
-      poolRefs,
-      ghostGroupRefs,
-      towerAnimMapRef,
-      houseHitPulseRef,
-      lastHouseRatioRef,
-      camShakeRef,
-      combatLightRef,
-      combatFlashRef,
-    }),
-    [poolRefs],
-  )
+function handleFrameInput(
+  input: InputSnapshot | undefined,
+  edgeRef: RefObject<[boolean, boolean]>,
+  canConfirm: boolean,
+  onEdge: readonly [() => void, () => void],
+): void {
+  if (!input) {
+    return
+  }
+  const { cancel, confirm } = input.actions
+  const [prevCancel, prevConfirm] = edgeRef.current
+  if (cancel && !prevCancel) {
+    onEdge[0]()
+  }
+  if (confirm && !prevConfirm && canConfirm && !isUiControlFocused()) {
+    onEdge[1]()
+  }
+  edgeRef.current = [cancel, confirm]
+}
+
+function updateShockReticleAndCombatLight(
+  state: RootState,
+  delta: number,
+  reticle: PlacementHoverRefs['shockReticleRef']['current'] | null,
+  runtime: Pick<SceneRuntimeRefs, 'combatLightRef' | 'combatFlashRef'>,
+): void {
+  if (reticle) {
+    reticle.rotation.z = state.clock.getElapsedTime() * 2.4
+    const [orig, dir] = [state.raycaster.ray.origin, state.raycaster.ray.direction]
+    const t = Math.abs(dir.y) > 0.001 ? -orig.y / dir.y : 0
+    if (t > 0 && t < 120) {
+      reticle.position.set(
+        MathUtils.clamp(orig.x + dir.x * t, -15, 15),
+        0.22,
+        MathUtils.clamp(orig.z + dir.z * t, -11, 11),
+      )
+    }
+  }
+  const light = runtime.combatLightRef.current
+  if (!light) {
+    return
+  }
+  const flash = runtime.combatFlashRef.current
+  if (flash.intensity > 0.05) {
+    flash.intensity = Math.max(0, flash.intensity - delta * 36)
+    light.position.set(flash.x, flash.y, flash.z)
+    light.color.set(flash.color)
+    light.intensity = flash.intensity
+  } else {
+    light.intensity = 0
+  }
+}
+
+function useSceneRuntimeBundle(
+  initialCoins: number,
+  initialMaxHp: number,
+  startEndless: boolean,
+  callbacks: SceneCallbacks,
+): SceneRuntimeRefs {
+  const ref = useRef<SceneRuntimeRefs | null>(null)
+  if (!ref.current) {
+    ref.current = {
+      simRef: { current: createInitialSimulationState(initialCoins, initialMaxHp, startEndless) },
+      callbacksRef: { current: callbacks },
+      poolRefs: {
+        projGroupRefs: { current: [] },
+        projCoreMatRefs: { current: [] },
+        projShellMatRefs: { current: [] },
+        projTailMatRefs: { current: [] },
+        particleMeshRef: { current: null },
+        beamMeshRefs: { current: [] },
+        ringMeshRefs: { current: [] },
+        poolMeshRefs: { current: [] },
+        goldenWispGroupRef: { current: null },
+      },
+      ghostGroupRefs: { current: new Map() },
+      towerAnimMapRef: { current: new Map() },
+      houseHitPulseRef: { current: 0 },
+      lastHouseRatioRef: { current: 1 },
+      camShakeRef: { current: 0 },
+      combatLightRef: { current: null },
+      combatFlashRef: { current: { intensity: 0, x: 0, y: 2, z: 0, color: '#fde047' } },
+    }
+  }
+  ref.current.callbacksRef.current = callbacks
+  return ref.current
 }
 
 function useSceneDiscreteState() {
@@ -105,7 +129,6 @@ function useSceneDiscreteState() {
   const [waveActiveState, setWaveActiveState] = useState(false)
   const [boostActiveVisual, setBoostActiveVisual] = useState(false)
   const [goldenWispVisible, setGoldenWispVisible] = useState(false)
-
   const setters = useMemo<SceneStateSetters>(
     () => ({
       setTowers,
@@ -120,7 +143,6 @@ function useSceneDiscreteState() {
     }),
     [],
   )
-
   return {
     towers,
     ghostMetaList,
@@ -138,102 +160,7 @@ function useSceneDiscreteState() {
   }
 }
 
-function useSceneEffectsAndLoop(params: {
-  props: SceneInnerProps
-  mapDef: HouseMapDef
-  runtime: SceneRuntimeRefs
-  hoverRefs: PlacementHoverRefs
-  waveEnvRef: RefObject<WaveControlEnv>
-  selectedPadId: string | null
-  selectedTowerId: string | null
-  activePowerMode: 'none' | 'shock_bell'
-  setActivePowerMode: SceneStateSetters['setActivePowerMode']
-  sendNextWave: () => void
-  syncHud: () => void
-}): void {
-  const {
-    props,
-    mapDef,
-    runtime,
-    hoverRefs,
-    waveEnvRef,
-    selectedPadId,
-    selectedTowerId,
-    activePowerMode,
-    setActivePowerMode,
-    sendNextWave,
-    syncHud,
-  } = params
-
-  useEffect(() => {
-    syncHud()
-  }, [syncHud])
-
-  useEffect(() => {
-    if (selectedPadId !== undefined && selectedTowerId !== undefined && activePowerMode) {
-      syncHud()
-    }
-  }, [selectedPadId, selectedTowerId, activePowerMode, syncHud])
-
-  const upgradePulseCount = props.upgradePulseCount ?? 0
-  const prevUpgradePulseRef = useRef(upgradePulseCount)
-  useEffect(() => {
-    if (upgradePulseCount > prevUpgradePulseRef.current) {
-      prevUpgradePulseRef.current = upgradePulseCount
-      const [hx, , hz] = mapDef.housePos
-      emitShockRing(runtime.simRef.current, { x: hx, z: hz, maxRadius: 5.4, color: '#fde047' })
-      emitBurstParticles(runtime.simRef.current, {
-        x: hx,
-        y: 3.2,
-        z: hz,
-        color: '#fde047',
-        count: 28,
-        speed: 4.8,
-      })
-      triggerCombatLightFlash(runtime, {
-        x: hx,
-        y: 3.6,
-        z: hz,
-        color: '#fde047',
-        intensity: 58,
-        shake: 0.25,
-      })
-    }
-  }, [upgradePulseCount, mapDef.housePos, runtime])
-
-  const lastCancelRef = useRef(false)
-  const lastConfirmRef = useRef(false)
-
-  useFrame((frameState, delta) => {
-    handleFrameInput({
-      input: props.inputRef.current,
-      lastCancelRef,
-      lastConfirmRef,
-      status: props.gameStateRef.current.status,
-      isPaused: props.isPaused,
-      callbacks: runtime.callbacksRef.current,
-      setActivePowerMode,
-      sendNextWave,
-    })
-
-    updateShockReticleAndCombatLight({
-      state: frameState,
-      delta,
-      activePowerMode: runtime.callbacksRef.current.activePowerMode,
-      hoverRefs,
-      runtime,
-    })
-
-    if (props.houseShowcaseMode) {
-      syncShowcasePoolVisuals(runtime.simRef.current, runtime.poolRefs, delta)
-    }
-
-    if (props.gameState.status !== 'PLAYING' || props.isPaused) {
-      return
-    }
-    stepSimulationFrame(waveEnvRef.current, delta, frameState.clock.getElapsedTime())
-  })
-}
+export type SceneControllerState = ReturnType<typeof useSceneControllerLogic>
 
 export function useSceneControllerLogic(props: SceneInnerProps) {
   const mapDef: HouseMapDef = useMemo(
@@ -242,7 +169,6 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
   )
   const tileLayout = useMemo(() => buildMapTileLayout(mapDef), [mapDef])
   const recommendedTile = useMemo(() => pickRecommendedOpenTile(tileLayout), [tileLayout])
-
   const state = useSceneDiscreteState()
   const { initialCoins, initialMaxHp } = getInitialRunResources({
     mapDef,
@@ -251,44 +177,15 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
     sturdyRoofLevel: props.homeUpgrades.sturdy_roof,
     assistOn: props.assistOnRef.current,
   })
-
-  const runtime = useSceneRuntimeBundle({
-    initialCoins,
-    initialMaxHp,
-    startEndless: props.startEndless,
-    callbacks: {
-      onHudUpdate: props.onHudUpdate,
-      onRequestPerkDraft: props.onRequestPerkDraft,
-      onGoalProgress: props.onGoalProgress,
-      onDiscoverGhost: props.onDiscoverGhost,
-      onDiscoverCombo: props.onDiscoverCombo,
-      onStageWin: props.onStageWin,
-      onBonusGems: props.onBonusGems,
-      onCenturyReached: props.onCenturyReached,
-      centuryCrownUnlocked: Boolean(props.centuryCrownUnlocked),
-      onScreenFlash: props.onScreenFlash,
-      onRoundBanner: props.onRoundBanner,
-      onToggleMenu: props.onToggleMenu,
-      onClearQuickBuild: props.onClearQuickBuild,
-      homeUpgrades: props.homeUpgrades,
-      quickBuildType: props.quickBuildType,
-      selectedPadId: state.selectedPadId,
-      selectedTowerId: state.selectedTowerId,
-      activePowerMode: state.activePowerMode,
-    },
+  const runtime = useSceneRuntimeBundle(initialCoins, initialMaxHp, Boolean(props.startEndless), {
+    ...props,
+    centuryCrownUnlocked: Boolean(props.centuryCrownUnlocked),
+    selectedPadId: state.selectedPadId,
+    selectedTowerId: state.selectedTowerId,
+    activePowerMode: state.activePowerMode,
   })
 
-  const waveEnvRef = useRef<WaveControlEnv>({
-    mapDef,
-    dailyTwist: props.dailyTwist,
-    difficulty: props.difficulty,
-    isDailyMode: props.isDailyMode,
-    assistOn: props.assistOnRef.current,
-    runtime,
-    setters: state.setters,
-    setGameState: props.setGameState,
-  })
-  waveEnvRef.current = {
+  const envObj: WaveControlEnv = {
     mapDef,
     dailyTwist: props.dailyTwist,
     difficulty: props.difficulty,
@@ -298,6 +195,8 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
     setters: state.setters,
     setGameState: props.setGameState,
   }
+  const waveEnvRef = useRef(envObj)
+  waveEnvRef.current = envObj
 
   const { buildTower, catchGoldenWisp, sendNextWave, syncHud } = useTowerActions({
     tileLayout,
@@ -309,7 +208,6 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
     zoomRef: props.zoomRef,
     setGameState: props.setGameState,
   })
-
   const { hoverRefs, castShockBellAt, handleGroundMove, handleGroundClick } = usePlacementHandlers({
     tileLayout,
     difficulty: props.difficulty,
@@ -322,18 +220,57 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
     buildTower,
   })
 
-  useSceneEffectsAndLoop({
-    props,
-    mapDef,
-    runtime,
-    hoverRefs,
-    waveEnvRef,
-    selectedPadId: state.selectedPadId,
-    selectedTowerId: state.selectedTowerId,
-    activePowerMode: state.activePowerMode,
-    setActivePowerMode: state.setActivePowerMode,
-    sendNextWave,
-    syncHud,
+  useEffect(() => {
+    syncHud()
+  }, [syncHud])
+  useEffect(() => {
+    if (
+      state.selectedPadId !== undefined &&
+      state.selectedTowerId !== undefined &&
+      state.activePowerMode
+    ) {
+      syncHud()
+    }
+  }, [state.selectedPadId, state.selectedTowerId, state.activePowerMode, syncHud])
+
+  const prevPulseRef = useRef(props.upgradePulseCount ?? 0)
+  useEffect(() => {
+    const cnt = props.upgradePulseCount ?? 0
+    if (cnt > prevPulseRef.current) {
+      prevPulseRef.current = cnt
+      const [hx, , hz] = mapDef.housePos
+      emitShockRing(runtime.simRef.current, [hx, hz, 5.4, '#fde047'])
+      emitBurstParticles(runtime.simRef.current, [hx, 3.2, hz, '#fde047', 28, 4.8])
+      triggerCombatLightFlash(runtime, [hx, 3.6, hz, '#fde047', 58, 0.25])
+    }
+  }, [props.upgradePulseCount, mapDef.housePos, runtime])
+
+  const edgeRef = useRef<[boolean, boolean]>([false, false])
+  useFrame((frameState, delta) => {
+    const cb = runtime.callbacksRef.current
+    const playing = props.gameStateRef.current.status === 'PLAYING'
+    handleFrameInput(props.inputRef.current, edgeRef, playing && !props.isPaused, [
+      () => {
+        if (playing && cb.activePowerMode !== 'none') {
+          state.setActivePowerMode('none')
+        } else {
+          cb.onToggleMenu()
+        }
+      },
+      sendNextWave,
+    ])
+    updateShockReticleAndCombatLight(
+      frameState,
+      delta,
+      cb.activePowerMode === 'shock_bell' ? hoverRefs.shockReticleRef.current : null,
+      runtime,
+    )
+    if (props.houseShowcaseMode) {
+      syncShowcasePoolVisuals(runtime.simRef.current, runtime.poolRefs, delta)
+    }
+    if (props.gameState.status === 'PLAYING' && !props.isPaused) {
+      stepSimulationFrame(waveEnvRef.current, delta, frameState.clock.getElapsedTime())
+    }
   })
 
   const selectedTowerObj = state.towers.find((t) => t.id === state.selectedTowerId) ?? null
@@ -347,7 +284,6 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
       }).range
     : 0
   const occupiedTileIds = useMemo(() => new Set(state.towers.map((t) => t.padId)), [state.towers])
-
   const handleSelectTower = useCallback(
     (towerId: string) => {
       state.setSelectedPadId(null)

@@ -1,9 +1,3 @@
-/**
- * Who's in town, and the poster behind every name (spec §11.4: Report and Block on every poster).
- * The HUD's head count opens the riders list; the death card opens your killer's poster. Your
- * block list is loaded once, then updated from confirmed changes in the player's poster. The
- * practice town has no accounts behind its names.
- */
 import '../../ui/tokens.css'
 import '../../ui/controls.css'
 import '../../ui/sheets.css'
@@ -15,9 +9,7 @@ import { blockedNames } from '../../net/social.ts'
 import { openProfile } from '../../ui/profile.ts'
 import { button, el, panelSheet } from '../../ui/sheet.ts'
 import { RiderBlocks } from './rider-blocks.ts'
-
 export interface RidersDeps {
-  /** Where the sheets mount (the HUD root). */
   root: HTMLElement
   roster: () => ReadonlyMap<number, RosterEntry>
   you: () => number
@@ -28,7 +20,6 @@ export interface RidersDeps {
 export class Riders {
   private readonly deps: RidersDeps
   private readonly blocked: RiderBlocks
-
   constructor(deps: RidersDeps) {
     this.deps = deps
     this.blocked = new RiderBlocks(
@@ -36,31 +27,20 @@ export class Riders {
       deps.onBlocksChanged,
     )
   }
-
-  /** Accounts stand behind the names (not the practice town), and you're signed in. */
   get live(): boolean {
     return this.deps.lobbyId() !== 'loopback' && currentPlayer() !== null
   }
-
-  blocksName(name: string | undefined): boolean {
-    return this.blocked.has(name)
-  }
-
-  /** The person (not a bot, not you) behind entity `id`, if any. */
+  blocksName = (name: string | undefined): boolean => this.blocked.has(name)
   person(id: number): RosterEntry | null {
     const r = this.deps.roster().get(id)
     return r && !r.bot && id !== this.deps.you() ? r : null
   }
-
-  /** `name`'s poster, with Report and Block when this is a live town. */
   poster(name: string): void {
     openProfile(this.deps.root, name, {
       context: this.deps.lobbyId(),
       onBlockChange: (confirmedName, blocked) => this.blocked.apply(confirmedName, blocked),
     })
   }
-
-  /** The riders in town: every person's name, level and a way to their poster. */
   open(): void {
     const sheet = panelSheet(this.deps.root, { title: 'Players' })
     const people = [...this.deps.roster().values()]
@@ -80,8 +60,7 @@ export class Riders {
       const li = el('li', '', list)
       const name = el('button', 'ow-feat-name', li)
       name.type = 'button'
-      const hidden = this.blocked.has(r.name)
-      name.textContent = hidden ? `${r.name} (blocked)` : r.name
+      name.textContent = this.blocked.has(r.name) ? `${r.name} (blocked)` : r.name
       el('b', '', li, `Lv ${r.level}${r.prestige > 0 ? ` ${'★'.repeat(r.prestige)}` : ''}`)
       if (this.live) {
         name.addEventListener('click', (e) => {
@@ -95,7 +74,6 @@ export class Riders {
     if (bots > 0) {
       el('p', 'ow-hub-note', sheet.body, `Plus ${bots} bot${bots === 1 ? '' : 's'}.`)
     }
-    const row = el('div', 'ow-hub-row', sheet.body)
-    button(row, 'Close', () => sheet.close(), true)
+    button(el('div', 'ow-hub-row', sheet.body), 'Close', () => sheet.close(), true)
   }
 }

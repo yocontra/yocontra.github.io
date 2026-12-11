@@ -5,12 +5,12 @@ import {
   Color,
   FILTER_LINEAR,
   type LightComponent,
+  math,
   PIXELFORMAT_RGBA8,
   SSAOTYPE_LIGHTING,
   Texture,
   TONEMAP_ACES,
 } from 'playcanvas'
-
 /** The slice of a lighting preset the grade reads. */
 export interface GradePreset {
   sunElev: number
@@ -21,7 +21,6 @@ export interface GradePreset {
   highTint: readonly number[]
   rays: number
 }
-
 const LUT_SIZE = 16
 /** Bloom intensity at a preset `bloom` of 1 (night); the CameraFrame range is 0-0.1. */
 const BLOOM = 0.03
@@ -29,15 +28,8 @@ const BLOOM = 0.03
 const GRADE_SHARE = 0.55
 /** How far the authored shadow/highlight tints split-tone the image. */
 const SPLIT_TONE = 0.7
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t
-}
-
-function smoothstep(x: number): number {
-  return x * x * (3 - 2 * x)
-}
-
+const grade = (value: number, luma: number, saturation: number, tint: number): number =>
+  Math.round(math.clamp(math.lerp(luma, value, saturation) * tint, 0, 1) * 255)
 /**
  * The western grade in display space, after ACES: an S-curve for the authored contrast (the
  * CameraFrame grading pivots linear HDR at 0.5 and crushes night to black), saturation, and a
@@ -48,27 +40,43 @@ function fillLut(data: Uint8Array, preset: GradePreset): void {
   const [hr = 1, hg = 1, hb = 1] = preset.highTint
   const curve = Math.max(0, (preset.contrast - 1) * GRADE_SHARE * 2)
   const saturation = 1 + (preset.saturation - 1) * GRADE_SHARE
-  const grade = (value: number, luma: number, tint: number): number =>
-    Math.round(Math.min(1, Math.max(0, lerp(luma, value, saturation) * tint)) * 255)
   for (let b = 0; b < LUT_SIZE; b++) {
     for (let g = 0; g < LUT_SIZE; g++) {
       for (let r = 0; r < LUT_SIZE; r++) {
-        const red = lerp(r / (LUT_SIZE - 1), smoothstep(r / (LUT_SIZE - 1)), curve)
-        const green = lerp(g / (LUT_SIZE - 1), smoothstep(g / (LUT_SIZE - 1)), curve)
-        const blue = lerp(b / (LUT_SIZE - 1), smoothstep(b / (LUT_SIZE - 1)), curve)
+        const red = math.lerp(r / (LUT_SIZE - 1), math.smoothstep(0, 1, r / (LUT_SIZE - 1)), curve)
+        const green = math.lerp(
+          g / (LUT_SIZE - 1),
+          math.smoothstep(0, 1, g / (LUT_SIZE - 1)),
+          curve,
+        )
+        const blue = math.lerp(b / (LUT_SIZE - 1), math.smoothstep(0, 1, b / (LUT_SIZE - 1)), curve)
         const luma = red * 0.2126 + green * 0.7152 + blue * 0.0722
         const shadow = (1 - luma) ** 2 * SPLIT_TONE
         const high = luma ** 2 * SPLIT_TONE
         const index = (g * LUT_SIZE * LUT_SIZE + b * LUT_SIZE + r) * 4
-        data[index] = grade(red, luma, lerp(1, sr, shadow) * lerp(1, hr, high))
-        data[index + 1] = grade(green, luma, lerp(1, sg, shadow) * lerp(1, hg, high))
-        data[index + 2] = grade(blue, luma, lerp(1, sb, shadow) * lerp(1, hb, high))
+        data[index] = grade(
+          red,
+          luma,
+          saturation,
+          math.lerp(1, sr, shadow) * math.lerp(1, hr, high),
+        )
+        data[index + 1] = grade(
+          green,
+          luma,
+          saturation,
+          math.lerp(1, sg, shadow) * math.lerp(1, hg, high),
+        )
+        data[index + 2] = grade(
+          blue,
+          luma,
+          saturation,
+          math.lerp(1, sb, shadow) * math.lerp(1, hb, high),
+        )
         data[index + 3] = 255
       }
     }
   }
 }
-
 /**
  * The high tier's native CameraFrame: HDR scene target with MSAA, ACES, bloom, a western grade
  * from the lighting presets, AO and sun-lit volumetric dust for light shafts. The low tier never

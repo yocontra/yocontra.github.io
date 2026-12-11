@@ -16,16 +16,13 @@ const KIND_HEAD: Record<Poster['kind'], string> = {
   // the name already reads "Town Outlaw": a second "Town outlaw" heading just stutters
   outlaw: 'Wanted',
 }
-
 const OUTLAW_NAME = /outlaw/iu
-
 const KIT_ICON: Record<'hat' | 'gun' | 'outfit' | 'extra', IconName> = {
   hat: 'hat',
   gun: 'revolver',
   outfit: 'coat',
   extra: 'badge',
 }
-
 /** A wanted poster in its frame: name, level, live bounty, streak and kit, printed on torn stock. */
 export function posterEl(p: Poster, side: 'you' | 'them'): HTMLElement {
   const l = normalizeLoadout(p.loadout)

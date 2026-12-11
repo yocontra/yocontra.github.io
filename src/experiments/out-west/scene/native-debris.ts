@@ -1,7 +1,9 @@
-import { BoundingBox, Entity, Mat4, Quat, Vec3 } from 'playcanvas'
+import { BoundingBox, type Entity, Mat4, Quat, Vec3 } from 'playcanvas'
 import type { DuelActor } from '../duel/native-actor.ts'
 import { loadAmmo } from '../runtime/ammo.ts'
 import { createSimulation, type Simulation } from '../runtime/world.ts'
+import { renderBounds } from './native-attachments.ts'
+import { bindVisualOffset, clampedExtents, mkEntity, syncVisualOffset } from './pc-helpers.ts'
 
 interface Piece {
   actor: DuelActor
@@ -10,7 +12,6 @@ interface Piece {
   offset: Mat4
   seconds: number
 }
-
 /** Presentation props use the same native Ammo adapter as the player motor. */
 export class NativeDebris {
   readonly ready: Promise<void>
@@ -47,32 +48,13 @@ export class NativeDebris {
     if (!visual) {
       return
     }
-    const bounds = new BoundingBox()
-    let found = false
-    for (const render of visual.findComponents('render')) {
-      for (const mesh of render.meshInstances) {
-        if (found) {
-          bounds.add(mesh.aabb)
-        } else {
-          bounds.copy(mesh.aabb)
-          found = true
-        }
-      }
-    }
-    if (!found) {
-      bounds.center.copy(visual.getPosition())
-      bounds.halfExtents.set(0.08, 0.04, 0.08)
-    }
-    const body = new Entity(`duel-dropped-${kind}`, this.physics.app)
-    body.setPosition(bounds.center)
-    body.addComponent('collision', {
-      type: 'box',
-      halfExtents: new Vec3(
-        Math.max(0.025, bounds.halfExtents.x),
-        Math.max(0.025, bounds.halfExtents.y),
-        Math.max(0.025, bounds.halfExtents.z),
-      ),
+    const bounds =
+      renderBounds(visual) ?? new BoundingBox(visual.getPosition(), new Vec3(0.08, 0.04, 0.08))
+    const body = mkEntity(`duel-dropped-${kind}`, {
+      pos: [bounds.center.x, bounds.center.y, bounds.center.z],
+      parent: this.physics.app.root,
     })
+    body.addComponent('collision', { type: 'box', halfExtents: clampedExtents(bounds, 0.025) })
     body.addComponent('rigidbody', {
       type: 'dynamic',
       mass: kind === 'hat' ? 0.25 : 0.4,
@@ -81,67 +63,54 @@ export class NativeDebris {
       linearDamping: 0.15,
       angularDamping: 0.3,
     })
-    this.physics.app.root.addChild(body)
     const velocity = away.clone().mulScalar(big ? 1.6 : 1)
-    velocity.y = big ? 4.5 : 2.2
-    if (kind === 'gun') {
-      velocity.y = 2.6
-    }
+    const up = big ? 4.5 : 2.2
+    velocity.y = kind === 'gun' ? 2.6 : up
     if (body.rigidbody) {
       body.rigidbody.linearVelocity = velocity
       body.rigidbody.angularVelocity = new Vec3(6, 4, kind === 'gun' ? 12 : 6)
     }
-    this.pieces.push({
-      actor,
-      visual,
-      body,
-      offset: new Mat4().mul2(
-        body.getWorldTransform().clone().invert(),
-        visual.getWorldTransform(),
-      ),
-      seconds: 0,
-    })
+    this.pieces.push({ actor, visual, body, offset: bindVisualOffset(body, visual), seconds: 0 })
   }
   update(dt: number): void {
-    if (!this.physics || this.closed || !this.pieces.some((piece) => piece.body)) {
+    if (!this.physics || this.closed || this.pieces.length === 0) {
       return
     }
-    this.elapsed = Math.min(0.1, this.elapsed + dt)
-    while (this.elapsed >= 1 / 60) {
-      this.physics.app.systems.rigidbody?.step(1 / 60)
-      this.elapsed -= 1 / 60
+    const step = 1 / 60
+    this.elapsed = Math.min(this.elapsed + Math.max(0, dt), step * 3)
+    while (this.elapsed >= step) {
+      this.physics.step(new Map())
+      this.elapsed -= step
     }
-    for (const piece of this.pieces) {
-      if (!piece.body) {
+    const scratch = { m: new Mat4(), p: new Vec3(), r: new Quat() }
+    for (const p of this.pieces) {
+      p.seconds += dt
+      const b = p.body
+      if (p.seconds < 0.04 || !b) {
         continue
       }
-      if (!piece.visual.parent) {
-        piece.body.destroy()
-        piece.body = null
-        continue
-      }
-      const world = new Mat4().mul2(piece.body.getWorldTransform(), piece.offset)
-      piece.visual.setPosition(world.getTranslation())
-      piece.visual.setRotation(new Quat().setFromMat4(world))
-      piece.seconds += Math.min(0.1, dt)
-      if (piece.seconds >= 4) {
-        piece.body.destroy()
-        piece.body = null
+      syncVisualOffset(b, p.visual, p.offset, scratch)
+      const v = b.rigidbody?.linearVelocity
+      if (
+        p.seconds > 2 ||
+        (p.seconds > 0.3 && v && v.lengthSq() < 0.04 && b.getPosition().y < 0.2)
+      ) {
+        b.destroy()
+        p.body = null
       }
     }
   }
   reset(): void {
-    for (const actor of new Set(this.pieces.map((piece) => piece.actor))) {
-      actor.restoreAttachments()
-    }
-    for (const piece of this.pieces) {
-      piece.body?.destroy()
+    const actors = new Set<DuelActor>()
+    for (const p of this.pieces) {
+      p.body?.destroy()
+      actors.add(p.actor)
     }
     this.pieces.length = 0
     this.elapsed = 0
-  }
-  stats(): { pieces: number; bodies: number } {
-    return { pieces: this.pieces.length, bodies: this.pieces.filter((piece) => piece.body).length }
+    for (const actor of actors) {
+      actor.restoreAttachments()
+    }
   }
   destroy(): void {
     if (this.closed) {

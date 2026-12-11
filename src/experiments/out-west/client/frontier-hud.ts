@@ -1,3 +1,4 @@
+import { isCoarsePointer } from '../../shared/platform/device.ts'
 import {
   ANGLE_SCALE,
   CHANNEL_BANK,
@@ -32,10 +33,6 @@ import { Buttons } from '../runtime/protocol.ts'
 import type { FrontierSession } from './frontier-session.ts'
 import type { GameViewport } from './viewport.ts'
 
-const MAP_IDLE_INTERVAL_MS = 100
-// Ignore floating-point contact jitter that is far smaller than a minimap pixel.
-const MAP_IDLE_POSITION_EPSILON = 0.001
-
 const CHANNELS = new Map([
   [CHANNEL_BANK, 'Banking…'],
   [CHANNEL_STAGE, 'Shipping…'],
@@ -48,11 +45,10 @@ const WEAPONS = new Map([
   [WEAPON_SHOTGUN, { label: 'SHOTGUN', max: SHOTGUN_SHELLS }],
 ])
 const escaped = (name: string): string => {
-  const element = document.createElement('span')
-  element.textContent = name
-  return element.innerHTML
+  const el = document.createElement('span')
+  el.textContent = name
+  return el.innerHTML
 }
-
 /** Existing product HUD consumes domain state independently of the selected renderer. */
 export class FrontierHud {
   readonly hud: Hud
@@ -82,8 +78,9 @@ export class FrontierHud {
   ) {
     this.session = session
     this.viewport = viewport
+    const coarse = isCoarsePointer()
     this.hud = new Hud(root, {
-      touch: matchMedia('(pointer: coarse)').matches,
+      touch: coarse,
       onLeave: () => viewport.tap(Buttons.leave),
       onExit: actions.exit,
       onRiders: () => this.riders.open(),
@@ -95,27 +92,7 @@ export class FrontierHud {
       onMenu: (open) => viewport.blockInput('menu', open),
     })
     this.scoreboard = new Scoreboard(root, {
-      roster: () =>
-        new Map(
-          session.world.players.flatMap((player) =>
-            player
-              ? [
-                  [
-                    player.id,
-                    {
-                      id: player.id,
-                      name: player.name,
-                      level: player.level,
-                      prestige: player.prestige,
-                      bot: player.bot,
-                      loadout: [],
-                      saddlebag: player.saddlebag,
-                    } as RosterEntry,
-                  ],
-                ]
-              : [],
-          ),
-        ),
+      roster: () => this.roster(),
       you: () => session.selfSlot,
       mostWanted: () => session.world.mostWanted,
     })
@@ -126,10 +103,7 @@ export class FrontierHud {
       lobbyId: () => session.lobbyId,
       onBlocksChanged: actions.blocksChanged,
     })
-    this.minimap = new Minimap(
-      session.world.layout,
-      matchMedia('(pointer:coarse)').matches ? 100 : 140,
-    )
+    this.minimap = new Minimap(session.world.layout, coarse ? 100 : 140)
     this.hud.mapSlot.append(this.minimap.el)
     let settings = loadSettings()
     const panel = new SettingsPanel(
@@ -141,7 +115,7 @@ export class FrontierHud {
           viewport.configure(value)
         },
       },
-      matchMedia('(pointer:coarse)').matches,
+      coarse,
       this.abort.signal,
     )
     this.hud.menuSettings.append(panel.el)
@@ -164,16 +138,16 @@ export class FrontierHud {
       },
       blocked: () => this.hud.menuOpen || root.classList.contains('pc-loading'),
     })
-    this.unsubscribeControl = session.subscribeControl((control) => this.rounds.control(control))
-    this.unsubscribe = session.subscribe((event) => this.event(event))
+    this.unsubscribeControl = session.subscribeControl((c) => this.rounds.control(c))
+    this.unsubscribe = session.subscribe((e) => this.event(e))
     globalThis.addEventListener(
       'keydown',
       (raw) => {
-        const event = raw as KeyboardEvent
-        if (event.defaultPrevented || root.classList.contains('pc-loading')) {
+        const e = raw as KeyboardEvent
+        if (e.defaultPrevented || root.classList.contains('pc-loading')) {
           return
         }
-        const target = event.target
+        const target = e.target
         if (
           target instanceof Element &&
           target.closest('[role=dialog]') &&
@@ -183,19 +157,19 @@ export class FrontierHud {
           return
         }
         const nativeActivation =
-          (event.code === 'Enter' || event.code === 'Space') &&
+          (e.code === 'Enter' || e.code === 'Space') &&
           target instanceof Element &&
           Boolean(target.closest('button, a, input, select, textarea'))
-        if (!nativeActivation && this.rounds.key(event.code)) {
-          event.preventDefault()
+        if (!nativeActivation && this.rounds.key(e.code)) {
+          e.preventDefault()
           return
         }
-        if (event.code === 'Escape') {
+        if (e.code === 'Escape') {
           this.scoreboard.show(false)
           this.hud.toggleMenu()
         }
-        if (event.code === 'Tab' && !this.hud.menuOpen && !this.rounds.summaryOpen) {
-          event.preventDefault()
+        if (e.code === 'Tab' && !this.hud.menuOpen && !this.rounds.summaryOpen) {
+          e.preventDefault()
           this.scoreboard.show(true)
         }
       },
@@ -204,8 +178,7 @@ export class FrontierHud {
     globalThis.addEventListener(
       'keyup',
       (raw) => {
-        const event = raw as KeyboardEvent
-        if (event.code === 'Tab') {
+        if ((raw as KeyboardEvent).code === 'Tab') {
           this.scoreboard.show(false)
         }
       },
@@ -214,19 +187,19 @@ export class FrontierHud {
   }
   private roster(): ReadonlyMap<number, RosterEntry> {
     return new Map(
-      this.session.world.players.flatMap((player) =>
-        player
+      this.session.world.players.flatMap((p) =>
+        p
           ? [
               [
-                player.id,
+                p.id,
                 {
-                  id: player.id,
-                  name: player.name,
-                  level: player.level,
-                  prestige: player.prestige,
-                  bot: player.bot,
+                  id: p.id,
+                  name: p.name,
+                  level: p.level,
+                  prestige: p.prestige,
+                  bot: p.bot,
                   loadout: [],
-                  saddlebag: player.saddlebag,
+                  saddlebag: p.saddlebag,
                 } as RosterEntry,
               ],
             ]
@@ -267,7 +240,7 @@ export class FrontierHud {
       reload: player.reloadTicks > 0 ? 1 - player.reloadTicks / RELOAD_TICKS : null,
       carried: player.carried,
       banked: this.session.banked,
-      players: world.players.filter((person) => person && !person.gone).length,
+      players: world.players.filter((p) => p && !p.gone).length,
       mostWanted: world.mostWanted === selfSlot,
       channel: player.channel
         ? {
@@ -277,7 +250,6 @@ export class FrontierHud {
         : null,
       prompt,
       protectedFor: Math.max(0, (player.protectUntil - world.tick) / TICK_HZ),
-      lowPower: false,
     })
     this.reticleState.x = aim.x
     this.reticleState.y = aim.y
@@ -304,12 +276,11 @@ export class FrontierHud {
   private paintMinimap(player: Player, shooter: boolean, challenger: Player | null): void {
     const now = performance.now()
     const last = this.mapPaint
-    // Keep panning and rotation responsive. While they are steady, paint the live markers at 10 Hz.
     if (
       last &&
-      now - last.at < MAP_IDLE_INTERVAL_MS &&
-      Math.abs(last.x - player.x) < MAP_IDLE_POSITION_EPSILON &&
-      Math.abs(last.z - player.z) < MAP_IDLE_POSITION_EPSILON &&
+      now - last.at < 100 &&
+      Math.abs(last.x - player.x) < 0.001 &&
+      Math.abs(last.z - player.z) < 0.001 &&
       last.aim === player.aim &&
       last.shooter === shooter
     ) {
@@ -321,8 +292,8 @@ export class FrontierHud {
     this.minimap.draw(
       {
         self: { x: player.x, z: player.z, aim: player.aim },
-        others: world.players.flatMap((person) =>
-          person && person.id !== selfSlot && person.alive ? [{ x: person.x, z: person.z }] : [],
+        others: world.players.flatMap((p) =>
+          p && p.id !== selfSlot && p.alive ? [{ x: p.x, z: p.z }] : [],
         ),
         bags: world.bags,
         strongbox: world.strongbox
@@ -341,49 +312,34 @@ export class FrontierHud {
   private event(event: SimEvent): void {
     const { selfSlot, world } = this.session
     this.rounds.event(event)
-    switch (event.type) {
-      case 'damage':
-        if (event.victim === selfSlot) {
-          this.hud.hurt(event.amount)
-        }
-        if (event.attacker === selfSlot) {
-          this.hud.hit(false)
-        }
-        break
-      case 'kill': {
-        const killer = world.players[event.killer]?.name ?? 'The frontier'
-        const victim = world.players[event.victim]?.name ?? 'A rider'
-        this.scoreboard.kill(event.killer, event.victim)
-        this.hud.feed(
-          `${escaped(killer)} shot ${escaped(victim)}`,
-          event.killer === selfSlot ? 'you' : 'kill',
-        )
-        if (event.victim === selfSlot) {
-          this.killer = killer
-        }
-        if (event.killer === selfSlot) {
-          this.hud.hit(true)
-          this.hud.killBanner(victim, event.bounty, false)
-        }
-        break
+    if (event.type === 'damage') {
+      if (event.victim === selfSlot) {
+        this.hud.hurt(event.amount)
       }
-      case 'deposit':
-        if (event.player === selfSlot) {
-          this.hud.toast(`Banked $${event.amount}`, 'gold')
-        }
-        break
-      case 'showdown_call':
-        break
-      case 'showdown_end':
-        this.hud.banner(null)
-        break
-      case 'left':
-        if (event.player === selfSlot) {
-          this.hud.toast('Left town')
-        }
-        break
-      default:
-        break
+      if (event.attacker === selfSlot) {
+        this.hud.hit(false)
+      }
+    } else if (event.type === 'kill') {
+      const killer = world.players[event.killer]?.name ?? 'The frontier'
+      const victim = world.players[event.victim]?.name ?? 'A rider'
+      this.scoreboard.kill(event.killer, event.victim)
+      this.hud.feed(
+        `${escaped(killer)} shot ${escaped(victim)}`,
+        event.killer === selfSlot ? 'you' : 'kill',
+      )
+      if (event.victim === selfSlot) {
+        this.killer = killer
+      }
+      if (event.killer === selfSlot) {
+        this.hud.hit(true)
+        this.hud.killBanner(victim, event.bounty, false)
+      }
+    } else if (event.type === 'deposit' && event.player === selfSlot) {
+      this.hud.toast(`Banked $${event.amount}`, 'gold')
+    } else if (event.type === 'showdown_end') {
+      this.hud.banner(null)
+    } else if (event.type === 'left' && event.player === selfSlot) {
+      this.hud.toast('Left town')
     }
   }
   destroy(): void {
