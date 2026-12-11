@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" role="img" aria-labelledby="title description">
+  <title id="title">Why process-tree tracing breaks across desktop operating systems</title>
+  <desc id="description">Direct children like compilers stay inside a traced PID tree, while macOS launchd and XPC, Linux systemd and D-Bus, and Windows COM and WinRT brokers execute host-side outside the traced hierarchy and bypass PID-based egress steering.</desc>
+  <defs>
+    <linearGradient id="background" x2="0" y2="1">
+      <stop stop-color="#161e2d"/>
+      <stop offset="1" stop-color="#0c1422"/>
+    </linearGradient>
+    <marker id="amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#ffcd80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#72ead1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#fda4af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #f1f5fa; }
+      .title { font-size: 25px; font-weight: 750; }
+      .subtitle { font-size: 13.5px; fill: #9fb0c7; }
+      .heading { font-size: 16px; font-weight: 700; }
+      .body { font-size: 12.8px; fill: #bbc8d9; }
+      .label { font-size: 13.5px; font-weight: 650; }
+      .line { fill: none; stroke-width: 2; }
+      .amber { fill: #ffcd80; }
+      .mint { fill: #72ead1; }
+      .violet { fill: #c4b5fd; }
+      .rose { fill: #fda4af; }
+      .anim-dot, .anim-ring { pointer-events: none; opacity: 0; }
+      @keyframes dash-flow {
+        from { stroke-dashoffset: 0; }
+        to { stroke-dashoffset: -16; }
+      }
+      @keyframes child-stay {
+        0%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        10% { transform: translate(0px, 0px); opacity: 1; }
+        70% { transform: translate(0px, 26px); opacity: 1; }
+        85%, 99% { transform: translate(0px, 26px); opacity: 0; }
+      }
+      @keyframes esc-in-1 {
+        0%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        4% { transform: translate(0px, 0px); opacity: 1; }
+        22% { transform: translate(36px, 0px); opacity: 1; }
+        26%, 99% { transform: translate(36px, 0px); opacity: 0; }
+      }
+      @keyframes esc-in-2 {
+        0%, 30%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        34% { transform: translate(0px, 0px); opacity: 1; }
+        52% { transform: translate(36px, 0px); opacity: 1; }
+        56%, 99% { transform: translate(36px, 0px); opacity: 0; }
+      }
+      @keyframes esc-in-3 {
+        0%, 60%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        64% { transform: translate(0px, 0px); opacity: 1; }
+        82% { transform: translate(36px, 0px); opacity: 1; }
+        86%, 99% { transform: translate(36px, 0px); opacity: 0; }
+      }
+      @keyframes esc-out-1 {
+        0%, 16%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        20% { transform: translate(0px, 0px); opacity: 1; }
+        38% { transform: translate(36px, 0px); opacity: 1; }
+        42%, 99% { transform: translate(36px, 0px); opacity: 0; }
+      }
+      @keyframes esc-out-2 {
+        0%, 46%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        50% { transform: translate(0px, 0px); opacity: 1; }
+        68% { transform: translate(36px, 0px); opacity: 1; }
+        72%, 99% { transform: translate(36px, 0px); opacity: 0; }
+      }
+      @keyframes esc-out-3 {
+        0%, 76%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        80% { transform: translate(0px, 0px); opacity: 1; }
+        95% { transform: translate(36px, 0px); opacity: 1; }
+        98%, 99% { transform: translate(36px, 0px); opacity: 0; }
+      }
+      @keyframes egress-warn {
+        0%, 30%, 46%, 60%, 76%, 100% { opacity: 0; }
+        38%, 68%, 93% { opacity: 0.78; }
+      }
+      .tree-dash { animation: dash-flow 5s linear infinite; }
+      .dot-child { animation: child-stay 3.6s ease-in-out infinite; }
+      .dot-in-1 { animation: esc-in-1 6.5s ease-in-out infinite; }
+      .dot-in-2 { animation: esc-in-2 6.5s ease-in-out infinite; }
+      .dot-in-3 { animation: esc-in-3 6.5s ease-in-out infinite; }
+      .dot-out-1 { animation: esc-out-1 6.5s ease-in-out infinite; }
+      .dot-out-2 { animation: esc-out-2 6.5s ease-in-out infinite; }
+      .dot-out-3 { animation: esc-out-3 6.5s ease-in-out infinite; }
+      .ring-egress { animation: egress-warn 6.5s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .anim-dot, .anim-ring { display: none; }
+      }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="798" height="408" rx="22" fill="url(#background)" stroke="#354359"/>
+  <text x="28" y="42" class="title">Why process-tree tracing breaks across desktop OSes</text>
+  <text x="28" y="65" class="subtitle">IPC and system brokers hand work to host daemons outside the traced PID hierarchy.</text>
+
+  <!-- Left: Traced PID Tree -->
+  <rect x="24" y="92" width="208" height="288" rx="15" fill="#14292d" stroke="#386663" stroke-dasharray="5 3" class="tree-dash"/>
+  <text x="40" y="120" class="heading mint">Traced PID Tree</text>
+
+  <rect x="38" y="140" width="180" height="72" rx="10" fill="#172437" stroke="#414f67"/>
+  <text x="50" y="166" class="label">Sandboxed Agent</text>
+  <text x="50" y="187" class="body">Tracked parent process</text>
+
+  <path d="M128 212V244" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+  <circle cx="128" cy="214" r="3" fill="#72ead1" class="anim-dot dot-child"/>
+
+  <rect x="38" y="250" width="180" height="80" rx="10" fill="#0c2025" stroke="#3b716d"/>
+  <text x="50" y="276" class="label mint">Direct Child Tools</text>
+  <text x="50" y="297" class="body">git, compilers, tests stay</text>
+  <text x="50" y="315" class="body">inside the traced PID tree</text>
+
+  <!-- IPC Escape Arrows Left -> Center -->
+  <path d="M232 136H272" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+  <circle cx="232" cy="136" r="3" fill="#ffcd80" class="anim-dot dot-in-1"/>
+  <path d="M232 236H272" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+  <circle cx="232" cy="236" r="3" fill="#ffcd80" class="anim-dot dot-in-2"/>
+  <path d="M232 336H272" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+  <circle cx="232" cy="336" r="3" fill="#ffcd80" class="anim-dot dot-in-3"/>
+
+  <!-- Center: Out-of-tree OS Brokers -->
+  <rect x="278" y="92" width="268" height="88" rx="12" fill="#2b2319" stroke="#8a663d"/>
+  <text x="294" y="118" class="label amber">macOS Brokers (PID 1)</text>
+  <text x="294" y="140" class="body">launchd, XPC, LaunchServices,</text>
+  <text x="294" y="159" class="body">CoreSimulator, AppleEvents</text>
+
+  <rect x="278" y="192" width="268" height="88" rx="12" fill="#211e35" stroke="#635688"/>
+  <text x="294" y="218" class="label violet">Linux Daemons &amp; Sockets</text>
+  <text x="294" y="240" class="body">systemd --user, D-Bus activation,</text>
+  <text x="294" y="259" class="body">Docker or editor Unix sockets</text>
+
+  <rect x="278" y="292" width="268" height="88" rx="12" fill="#172437" stroke="#414f67"/>
+  <text x="294" y="318" class="label">Windows System Hosts</text>
+  <text x="294" y="340" class="body">COM / DCOM, WinRT app brokers,</text>
+  <text x="294" y="359" class="body">Windows Services, Task Scheduler</text>
+
+  <!-- Escape Arrows Center -> Right -->
+  <path d="M546 136H586" class="line" stroke="#fda4af" marker-end="url(#rose)"/>
+  <circle cx="546" cy="136" r="3" fill="#fda4af" class="anim-dot dot-out-1"/>
+  <path d="M546 236H586" class="line" stroke="#fda4af" marker-end="url(#rose)"/>
+  <circle cx="546" cy="236" r="3" fill="#fda4af" class="anim-dot dot-out-2"/>
+  <path d="M546 336H586" class="line" stroke="#fda4af" marker-end="url(#rose)"/>
+  <circle cx="546" cy="336" r="3" fill="#fda4af" class="anim-dot dot-out-3"/>
+
+  <!-- Right: Out-of-Tree Egress -->
+  <rect x="592" y="92" width="184" height="288" rx="15" fill="#2c161b" stroke="#99434d"/>
+  <rect x="592" y="92" width="184" height="288" rx="15" fill="none" stroke="#fda4af" stroke-width="2" class="anim-ring ring-egress"/>
+  <text x="608" y="122" class="heading rose">Out-of-Tree Egress</text>
+
+  <rect x="606" y="144" width="156" height="92" rx="10" fill="#1f1419" stroke="#7d3b43"/>
+  <text x="618" y="170" class="label rose">Host Context</text>
+  <text x="618" y="191" class="body">Runs under host PID,</text>
+  <text x="618" y="210" class="body">host firewall, &amp; token</text>
+
+  <rect x="606" y="252" width="156" height="92" rx="10" fill="#2b2319" stroke="#8a663d" stroke-dasharray="4 4"/>
+  <text x="618" y="278" class="label amber">Proxy Bypassed</text>
+  <text x="618" y="299" class="body">Packets never touch</text>
+  <text x="618" y="318" class="body">PID-tree egress rules</text>
+</svg>

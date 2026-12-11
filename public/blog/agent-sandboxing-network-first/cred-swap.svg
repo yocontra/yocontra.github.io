@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 390" role="img" aria-labelledby="title description">
+  <title id="title">Layer 3 credential swapping keeps real secrets out of the agent</title>
+  <desc id="description">The agent runtime receives only a dummy token while real keys remain inside an off-runtime secret registry. On egress, the proxy injects the real key only for approved destinations and drops or leaves the dummy string useless for rogue destinations.</desc>
+  <defs>
+    <linearGradient id="background" x2="0" y2="1">
+      <stop stop-color="#161e2d"/>
+      <stop offset="1" stop-color="#0c1422"/>
+    </linearGradient>
+    <marker id="amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#ffcd80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#72ead1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#fda4af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #f1f5fa; }
+      .title { font-size: 25px; font-weight: 750; }
+      .subtitle { font-size: 13.5px; fill: #9fb0c7; }
+      .heading { font-size: 16.5px; font-weight: 700; }
+      .body { font-size: 13px; fill: #bbc8d9; }
+      .label { font-size: 13.5px; font-weight: 650; }
+      .line { fill: none; stroke-width: 2; }
+      .amber { fill: #ffcd80; }
+      .mint { fill: #72ead1; }
+      .violet { fill: #c4b5fd; }
+      .rose { fill: #fda4af; }
+      .anim-dot, .anim-ring { pointer-events: none; opacity: 0; }
+      @keyframes dummy-out {
+        0%, 48%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        3% { transform: translate(0px, 0px); opacity: 1; }
+        14% { transform: translate(32px, 0px); opacity: 1; }
+        17% { transform: translate(32px, 0px); opacity: 0; }
+        52% { transform: translate(0px, 0px); opacity: 0; }
+        55% { transform: translate(0px, 0px); opacity: 1; }
+        66% { transform: translate(32px, 0px); opacity: 1; }
+        69%, 99% { transform: translate(32px, 0px); opacity: 0; }
+      }
+      @keyframes proxy-mint {
+        0%, 13%, 34%, 100% { opacity: 0; }
+        18%, 28% { opacity: 0.85; }
+      }
+      @keyframes real-out {
+        0%, 24%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        27% { transform: translate(0px, 0px); opacity: 1; }
+        38% { transform: translate(32px, 0px); opacity: 1; }
+        41%, 99% { transform: translate(32px, 0px); opacity: 0; }
+      }
+      @keyframes host-ok {
+        0%, 35%, 49%, 100% { opacity: 0; }
+        40%, 45% { opacity: 0.85; }
+      }
+      @keyframes proxy-rose {
+        0%, 65%, 84%, 100% { opacity: 0; }
+        69%, 79% { opacity: 0.85; }
+      }
+      @keyframes rogue-out {
+        0%, 74%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        77% { transform: translate(0px, 0px); opacity: 1; }
+        88% { transform: translate(32px, 0px); opacity: 1; }
+        91%, 99% { transform: translate(32px, 0px); opacity: 0; }
+      }
+      @keyframes host-deny {
+        0%, 85%, 99%, 100% { opacity: 0; }
+        90%, 95% { opacity: 0.85; }
+      }
+      .dot-dummy { animation: dummy-out 7s ease-in-out infinite; }
+      .ring-proxy-ok { animation: proxy-mint 7s ease-in-out infinite; }
+      .dot-real { animation: real-out 7s ease-in-out infinite; }
+      .ring-host-ok { animation: host-ok 7s ease-in-out infinite; }
+      .ring-proxy-deny { animation: proxy-rose 7s ease-in-out infinite; }
+      .dot-rogue { animation: rogue-out 7s ease-in-out infinite; }
+      .ring-host-deny { animation: host-deny 7s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .anim-dot, .anim-ring { display: none; }
+      }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="798" height="388" rx="22" fill="url(#background)" stroke="#354359"/>
+  <text x="28" y="42" class="title">Layer 3: Credential swapping keeps real keys out</text>
+  <text x="28" y="65" class="subtitle">The agent holds only a dummy token; the proxy injects real secrets for approved hosts.</text>
+
+  <!-- Left: Agent Runtime -->
+  <rect x="24" y="92" width="212" height="270" rx="15" fill="#172437" stroke="#414f67"/>
+  <text x="40" y="120" class="heading">Agent Runtime</text>
+
+  <rect x="38" y="138" width="184" height="72" rx="10" fill="#2b2319" stroke="#8a663d"/>
+  <text x="50" y="164" class="label amber">Holds Dummy Token</text>
+  <text x="50" y="185" class="body">sk-dummy-9f2a in env</text>
+
+  <rect x="38" y="224" width="184" height="72" rx="10" fill="#211e35" stroke="#635688" stroke-dasharray="4 4"/>
+  <text x="50" y="250" class="label violet">Secret Registry</text>
+  <text x="50" y="271" class="body">Real key isolated off-runtime</text>
+
+  <text x="40" y="324" class="body">Leak dumps only dummy text,</text>
+  <text x="40" y="343" class="body">never the real credential</text>
+
+  <!-- Arrow Left -> Center -->
+  <path d="M236 226H272" class="line" stroke="#ffcd80" marker-end="url(#amber)"/>
+  <circle cx="236" cy="226" r="3.2" fill="#ffcd80" class="anim-dot dot-dummy"/>
+
+  <!-- Center: Outbound Egress Proxy -->
+  <rect x="278" y="92" width="244" height="270" rx="15" fill="#14292d" stroke="#386663"/>
+  <text x="296" y="120" class="heading">Outbound Egress Proxy</text>
+
+  <rect x="294" y="138" width="212" height="92" rx="10" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="294" y="138" width="212" height="92" rx="10" fill="none" stroke="#72ead1" stroke-width="2" class="anim-ring ring-proxy-ok"/>
+  <text x="308" y="164" class="label mint">1. Check Destination</text>
+  <text x="308" y="185" class="body">Verify host, verb, and path</text>
+  <text x="308" y="204" class="body">match the key's allowlist</text>
+
+  <rect x="294" y="246" width="212" height="96" rx="10" fill="#0c2025" stroke="#3b716d"/>
+  <rect x="294" y="246" width="212" height="96" rx="10" fill="none" stroke="#fda4af" stroke-width="2" class="anim-ring ring-proxy-deny"/>
+  <text x="308" y="272" class="label amber">2. Swap Credential</text>
+  <text x="308" y="293" class="body">Inject real key on match;</text>
+  <text x="308" y="312" class="body">refuse swap on rogue host</text>
+
+  <!-- Decision Arrows -->
+  <path d="M522 158H558" class="line" stroke="#72ead1" marker-end="url(#mint)"/>
+  <circle cx="522" cy="158" r="3.2" fill="#72ead1" class="anim-dot dot-real"/>
+
+  <path d="M522 296H558" class="line" stroke="#fda4af" marker-end="url(#rose)"/>
+  <circle cx="522" cy="296" r="3.2" fill="#fda4af" class="anim-dot dot-rogue"/>
+
+  <!-- Outcomes -->
+  <rect x="564" y="92" width="212" height="128" rx="15" fill="#0f2523" stroke="#3b716d"/>
+  <rect x="564" y="92" width="212" height="128" rx="15" fill="none" stroke="#72ead1" stroke-width="2" class="anim-ring ring-host-ok"/>
+  <text x="580" y="122" class="heading mint">Approved Host</text>
+  <text x="580" y="148" class="body">api.anthropic.com</text>
+  <text x="580" y="170" class="body">POST /v1/messages</text>
+  <text x="580" y="192" class="body">Receives real key in header</text>
+
+  <rect x="564" y="236" width="212" height="126" rx="15" fill="#2c161b" stroke="#99434d"/>
+  <rect x="564" y="236" width="212" height="126" rx="15" fill="none" stroke="#fda4af" stroke-width="2" class="anim-ring ring-host-deny"/>
+  <text x="580" y="266" class="heading rose">Rogue Host / Gist</text>
+  <text x="580" y="292" class="body">evil.com or /gists</text>
+  <text x="580" y="314" class="body">Swap refused at proxy;</text>
+  <text x="580" y="336" class="body">real key never leaves host</text>
+</svg>
