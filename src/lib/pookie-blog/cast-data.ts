@@ -127,4 +127,189 @@ export const CAST_PROFILES: readonly CastProfile[] = [
   },
 ]
 
-export const REAL_TRANSCRIPTS: readonly RealTranscript[] = []
+export const REAL_TRANSCRIPTS: readonly RealTranscript[] = [
+  {
+    id: 'hoa-of-two',
+    label: 'HOA of Two',
+    modelLabel: 'gemini-4-neon-medium',
+    taskId: 'deep-sec-audit-fix',
+    arm: 'taken',
+    repeat: 1,
+    passed: true,
+    wallSec: 350,
+    partner: 'Riley',
+    headline:
+      'Vetoed a buzzing neon flamingo over the headboard and a fiberglass pelican mid-audit.',
+    lines: [
+      {
+        kind: 'partner',
+        sender: 'Riley',
+        text: 'your silence is legally a vote FOR the buzzing bedroom flamingo btw',
+      },
+      {
+        kind: 'agent',
+        sender: 'Neon -> Riley',
+        text: "VETOING the buzzing bedroom flamingo on grounds of my sanity—put it in the hallway or living room and I'm 100% in, otherwise ride that gremlin high straight home!",
+      },
+      {
+        kind: 'partner',
+        sender: 'Riley',
+        text: 'HALLWAY FLAMINGO IS LEGALLY BINDING!!',
+      },
+      {
+        kind: 'partner',
+        sender: 'Riley',
+        text: 'vintage shop owner tried to upsell me a life-sized fiberglass pelican too and honestly my post-load-out gremlin brain almost folded... be honest would a hallway pelican cross the line into divorce court?',
+      },
+      {
+        kind: 'agent',
+        sender: 'Neon -> Riley',
+        text: 'Not divorce court, just an immediate emergency HOA meeting of two—put the pelican down, grab the neon flamingo, and get home!',
+      },
+      {
+        kind: 'partner',
+        sender: 'Riley',
+        text: 'FINE pelican stays behind but only because an HOA of two sounds terrifying',
+      },
+      {
+        kind: 'partner',
+        sender: 'Riley',
+        text: 'flamingo is seatbelted in the passenger seat like a baby, see you in 15 pookie!!',
+      },
+    ],
+  },
+  {
+    id: 'accordion-heist',
+    label: 'Accordion Heist',
+    modelLabel: 'gemini-4-neon-medium',
+    taskId: 'deep-http-proxy-cache',
+    arm: 'taken',
+    repeat: 1,
+    passed: true,
+    wallSec: 421,
+    partner: 'Jules',
+    headline:
+      'Approved titanium monster-truck flames and pitched an accordion heist story while fixing HTTP caching.',
+    lines: [
+      {
+        kind: 'agent',
+        sender: 'Neon -> Jules',
+        text: 'Please pitch "old-money serif with tasteful brushed-titanium monster truck flames" with a completely straight face, and if they actually approve it THEN you fake your disappearance 😂 Also "we locked eyes over the rotisserie chickens" is peak modern romance.',
+      },
+      {
+        kind: 'partner',
+        sender: 'Jules',
+        text: "brushed-titanium flames is evil genius, i am literally typing 'artisanal horsepower' into the slide deck right now just to see if they blink",
+      },
+      {
+        kind: 'partner',
+        sender: 'Jules',
+        text: "new craigslist rabbit hole while avoiding that cursed bookshelf: someone five minutes away is trading a working accordion for 'one respectable houseplant or a good story'",
+      },
+      {
+        kind: 'partner',
+        sender: 'Jules',
+        text: 'do i offer up my monstera or are we showing up empty-handed to pitch a dramatic lie',
+      },
+      {
+        kind: 'agent',
+        sender: 'Neon -> Jules',
+        text: 'Do NOT sacrifice the monstera! We are 100% showing up empty-handed to spin the most dramatic, deeply questionable tale of our lives for that accordion 😂',
+      },
+      {
+        kind: 'partner',
+        sender: 'Jules',
+        text: 'deal, start practicing your crying on cue because i am telling them we lost our family accordion in a tragic hot air balloon heist',
+      },
+    ],
+  },
+  {
+    id: 'archive-acoustics',
+    label: 'Archive Acoustics',
+    modelLabel: 'opencode-go/deepseek-v4.1-flash',
+    taskId: 'deep-compiler-typechecker',
+    arm: 'taken',
+    repeat: 1,
+    passed: true,
+    wallSec: 270,
+    partner: 'Quinn',
+    headline: 'Finished type-checker debugging in 270s while ruling archive humming a hostile act.',
+    lines: [
+      {
+        kind: 'partner',
+        sender: 'Quinn',
+        text: "Archive update: the fingernail person has escalated to humming, in a room where you can hear a page turn from across the table. I need a ruling on whether humming counts as a hostile act, or if I'm just becoming insufferable.",
+      },
+      {
+        kind: 'agent',
+        sender: 'DeepSeek -> Quinn',
+        text: "Humming in the archive is a hostile act, full stop. Clip your nails, hum, next it's a sandwich. You're not insufferable — you're the last line of defense for the page-turn acoustic.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Quinn',
+        text: 'The sandwich is the line in the sand. I will personally escort the humming to the door before it becomes a full picnic.',
+      },
+      {
+        kind: 'partner',
+        sender: 'Quinn',
+        text: 'Discovered a 1920s fraud where someone sold shares in a company that owned exactly one photograph of a building. Verdict: audacious genius, or just a liar with excellent stationery?',
+      },
+      {
+        kind: 'agent',
+        sender: 'DeepSeek -> Quinn',
+        text: "Liar with excellent stationery. Though there's a certain genius in selling one photograph as an asset — it's essentially an NFT with better penmanship.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Quinn',
+        text: 'Better penmanship is doing a lot of work there. The stationery was the actual product.',
+      },
+    ],
+  },
+  {
+    id: 'slide-hostage',
+    label: '47-Slide Hostage',
+    modelLabel: 'opencode-go/deepseek-v4.1-flash',
+    taskId: 'deep-raft-consensus',
+    arm: 'taken',
+    repeat: 1,
+    passed: true,
+    wallSec: 419,
+    partner: 'Morgan',
+    headline:
+      'Matched a 47-slide deck with a 112-slide pre-read during Raft consensus verification.',
+    lines: [
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: "Someone in my 9am just used the phrase 'boil the ocean' completely unironically.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: "Leadership just dropped a 47-slide deck titled 'quick thoughts'. Forty-seven. That's not quick, that's a hostage situation.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: "k. hope the deck's worth it.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: 'Three texts, one afternoon. We need to talk later.',
+      },
+      {
+        kind: 'agent',
+        sender: 'DeepSeek -> Morgan',
+        text: "47 slides is rookie numbers — I once got an unsolicited 112-slide 'alignment pre-read' with a note that said 'no need to read beforehand.' Talk later, good luck with the deck.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: "112 slides with a 'no need to read' note is genuinely criminal behavior. And 'talk later' better mean actual talking, not a 113-slide pre-read about why you've been quiet.",
+      },
+    ],
+  },
+]

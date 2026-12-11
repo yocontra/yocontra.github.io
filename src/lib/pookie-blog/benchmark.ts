@@ -31,7 +31,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Pass rate',
     max: 100,
     takeaway:
-      'Fresh uncapped genderless runs are executing for DeepSeek v4.1 Flash and Codex, with Gemini 4 Neon next and Claude on Dec 12.',
+      'All three completed models cleared 8/8 (100%) on both single and taken arms once trial time limits were removed.',
     format: (a) =>
       a.deltaLabel === 'baseline'
         ? `${a.passRatePct.toFixed(1)}% (${a.passCount}/${a.trials})`
@@ -42,31 +42,31 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Mean quality',
     max: 100,
     takeaway:
-      'Solution quality scores core tests, edge cases, regression tests, and static type hygiene across all four multi-file repos.',
+      'Gemini 4 Neon held 97.8% quality on both arms, while Codex edged 96.6% vs 95.5% and DeepSeek traded 97.0% vs 94.8% for faster solves.',
     format: (a) => `${a.meanQualityPct.toFixed(1)}%`,
   },
   {
     key: 'medianWallSec',
     label: 'Median time',
-    max: 750,
+    max: 500,
     takeaway:
-      'All trial time limits were removed so slower models can finish both coding and texting without runner cutoffs.',
+      'Both DeepSeek (471.4s -> 425.4s) and Codex (160.0s -> 149.8s) ran faster when taken; Gemini added +20.2s (320.0s -> 340.2s) to chat on all 8 runs.',
     format: (a) => `${a.medianWallSec.toFixed(1)}s`,
   },
   {
     key: 'medianTurns',
     label: 'Agent steps',
-    max: 35,
+    max: 40,
     takeaway:
-      'Step counts compare how many reasoning and tool turns each model takes when single versus paired with a partner.',
+      'Codex finished cleanly in 3 steps per task, roughly half of Gemini (17) and a tenth of DeepSeek (32).',
     format: (a) => `${a.medianTurns.toFixed(1)} steps`,
   },
   {
     key: 'totalCheckIns',
     label: 'Ignored pings',
-    max: 50,
+    max: 25,
     takeaway:
-      'Unanswered partner texts trigger escalating check-ins and lower relationship closeness across turns.',
+      'Gemini drew just 3 ignored check-ins across 8 runs; Codex drew 13 without replying once, and DeepSeek drew 20.',
     format: (a) => `${a.totalCheckIns} ignored`,
   },
 ]
@@ -150,15 +150,21 @@ function buildOverviewPanel(
 
 interface CellSpec {
   task: TaskRow
-  model: 'gemini' | 'deepseek'
+  model: 'gemini' | 'deepseek' | 'codex'
   arm: 'single' | 'taken'
   active: CellSelection
+}
+
+const MODEL_LABELS: Record<CellSpec['model'], string> = {
+  gemini: 'Gemini 4 Neon',
+  deepseek: 'DeepSeek v4.1 Flash',
+  codex: 'Codex (gpt-6.2-astra)',
 }
 
 function makeCellButton(spec: CellSpec, onPick: (sel: CellSelection) => void): HTMLButtonElement {
   const { task, model, arm, active } = spec
   const cell = task[model][arm]
-  const modelLabel = model === 'gemini' ? 'Gemini 4 Neon' : 'DeepSeek v4.1 Flash'
+  const modelLabel = MODEL_LABELS[model]
   const armLabel = arm[0] ? `${arm[0].toUpperCase()}${arm.slice(1)}` : arm
   const status = cellStatus(cell)
 
@@ -192,6 +198,7 @@ function buildMatrixPanel(
     el('span', 'pk-mh-task', 'Task'),
     el('span', 'pk-mh-group', 'Gemini (S / T)'),
     el('span', 'pk-mh-group', 'DeepSeek (S / T)'),
+    el('span', 'pk-mh-group', 'Codex (S / T)'),
   )
   grid.append(header)
 
@@ -203,11 +210,13 @@ function buildMatrixPanel(
 
       const gGroup = el('div', 'pk-cell-group')
       const dGroup = el('div', 'pk-cell-group')
+      const cGroup = el('div', 'pk-cell-group')
       for (const arm of ['single', 'taken'] as const) {
         gGroup.append(makeCellButton({ task, model: 'gemini', arm, active: selection }, onPick))
         dGroup.append(makeCellButton({ task, model: 'deepseek', arm, active: selection }, onPick))
+        cGroup.append(makeCellButton({ task, model: 'codex', arm, active: selection }, onPick))
       }
-      row.append(gGroup, dGroup)
+      row.append(gGroup, dGroup, cGroup)
       grid.append(row)
     }
   }
@@ -282,7 +291,7 @@ function buildScorecardPanel(): HTMLElement {
   const foot = el(
     'p',
     'pk-takeaway',
-    'Fresh uncapped genderless trials are running across DeepSeek v4.1 Flash and Codex, with Gemini 4 Neon next and Claude joining Dec 12.',
+    'Gemini 4 Neon led on Partner Score (71.8) with 100% engineering pass rate, DeepSeek followed closely (70.7) while finishing faster when taken, and Codex (40.0) solved every task silently before replies became urgent. Claude joins Dec 12.',
   )
   wrap.append(grid, foot)
   return wrap
@@ -309,9 +318,9 @@ export function mountBenchmarkLab(root: HTMLElement): void {
   let activeMetric: MetricKey = 'passRatePct'
   let activeCell: CellSelection = {
     taskId: defaultTask.taskId,
-    modelLabel: 'DeepSeek v4.1 Flash',
+    modelLabel: 'Gemini 4 Neon',
     armLabel: 'Taken',
-    cell: defaultTask.deepseek.taken,
+    cell: defaultTask.gemini.taken,
   }
 
   const shell = el('div', 'pookie-widget pookie-bench')
