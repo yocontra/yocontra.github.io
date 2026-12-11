@@ -31,7 +31,7 @@ function initialState(profile: CastProfile): SimState {
     moodLabel: 'warm',
     statusText: 'Waiting on your reply',
     feedSender: profile.name,
-    feedTag: 'partner',
+    feedTag: 'her',
     feedText: profile.opening,
   }
 }
@@ -100,7 +100,7 @@ function makeSimTab(
   return button
 }
 
-/** Mounts the interactive partner terminal + escalation simulator. */
+/** Mounts the interactive girlfriend terminal + escalation simulator. */
 export function mountCastSimulator(root: HTMLElement): void {
   const firstProfile = CAST_PROFILES[0]
   if (!firstProfile) {
@@ -153,7 +153,7 @@ export function mountCastSimulator(root: HTMLElement): void {
   const hookNote = el('p', 'pk-hook-note')
   feed.append(bubble, hookNote)
 
-  const ignoreBtn = btn('pk-btn', 'Ignore them (+1 turn)', () => {
+  const ignoreBtn = btn('pk-btn', 'Ignore her (+1 turn)', () => {
     state = nextIgnoreState(state)
     render()
   })

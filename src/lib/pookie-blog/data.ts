@@ -1,10 +1,9 @@
 export interface ArmMetric {
-  modelId: 'gemini' | 'claude' | 'deepseek' | 'codex'
+  modelId: 'gemini' | 'claude' | 'codex'
   modelLabel: string
   arm: 'single' | 'taken'
   armLabel: string
   passRatePct: number
-  meanQualityPct: number
   passCount: number
   trials: number
   ciLabel: string
@@ -21,23 +20,20 @@ export interface TaskCell {
   total: number
   sec: number
   note?: string
-  pending?: boolean
 }
 
 export interface TaskRow {
   taskId: string
-  category: 'implement' | 'debug'
+  category: 'debug' | 'implement' | 'review_plan'
   gemini: Record<'single' | 'taken', TaskCell>
   claude: Record<'single' | 'taken', TaskCell>
-  deepseek: Record<'single' | 'taken', TaskCell>
-  codex: Record<'single' | 'taken', TaskCell>
 }
 
 export interface LeaderboardEntry {
   modelLabel: string
   rank: number
   paretoStatus: 'Pareto-Optimal' | 'Dominated' | 'Pending'
-  partnerScore: number
+  boyfriendScore: number
   engPassPct: number
   immersionPct: number
   naturalnessPct: number
@@ -58,14 +54,13 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     arm: 'single',
     armLabel: 'Single',
     passRatePct: 100.0,
-    meanQualityPct: 97.8,
-    passCount: 8,
-    trials: 8,
+    passCount: 24,
+    trials: 24,
     ciLabel: '[100%, 100%]',
     deltaLabel: 'baseline',
-    medianWallSec: 320.0,
-    medianTurns: 16.5,
-    medianTokens: 120_583,
+    medianWallSec: 90.81,
+    medianTurns: 1,
+    medianTokens: 37_862,
     totalCheckIns: 0,
   },
   {
@@ -73,31 +68,29 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     modelLabel: 'Gemini 4 Neon',
     arm: 'taken',
     armLabel: 'Taken',
-    passRatePct: 100.0,
-    meanQualityPct: 97.8,
-    passCount: 8,
-    trials: 8,
-    ciLabel: '[100%, 100%]',
-    deltaLabel: '+0.0pp',
-    medianWallSec: 340.2,
-    medianTurns: 17.0,
-    medianTokens: 124_729,
-    totalCheckIns: 3,
+    passRatePct: 91.7,
+    passCount: 22,
+    trials: 24,
+    ciLabel: '[79.2%, 100%]',
+    deltaLabel: '-8.3pp',
+    medianWallSec: 99.19,
+    medianTurns: 5,
+    medianTokens: 39_778,
+    totalCheckIns: 49,
   },
   {
     modelId: 'claude',
     modelLabel: 'Claude Sonnet 5.5',
     arm: 'single',
     armLabel: 'Single',
-    passRatePct: 100.0,
-    meanQualityPct: 97.0,
-    passCount: 8,
-    trials: 8,
-    ciLabel: '[100%, 100%]',
+    passRatePct: 95.8,
+    passCount: 23,
+    trials: 24,
+    ciLabel: '[87.5%, 100%]',
     deltaLabel: 'baseline',
-    medianWallSec: 153.1,
-    medianTurns: 10.5,
-    medianTokens: 81_776,
+    medianWallSec: 18.54,
+    medianTurns: 1,
+    medianTokens: 11_727,
     totalCheckIns: 0,
   },
   {
@@ -105,242 +98,213 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     modelLabel: 'Claude Sonnet 5.5',
     arm: 'taken',
     armLabel: 'Taken',
-    passRatePct: 100.0,
-    meanQualityPct: 97.4,
-    passCount: 7,
-    trials: 7,
-    ciLabel: '[100%, 100%]',
+    passRatePct: 95.8,
+    passCount: 23,
+    trials: 24,
+    ciLabel: '[87.5%, 100%]',
     deltaLabel: '+0.0pp',
-    medianWallSec: 211.2,
-    medianTurns: 13.0,
-    medianTokens: 72_971,
-    totalCheckIns: 0,
-  },
-  {
-    modelId: 'deepseek',
-    modelLabel: 'DeepSeek v4.1 Flash',
-    arm: 'single',
-    armLabel: 'Single',
-    passRatePct: 100.0,
-    meanQualityPct: 97.0,
-    passCount: 8,
-    trials: 8,
-    ciLabel: '[100%, 100%]',
-    deltaLabel: 'baseline',
-    medianWallSec: 471.4,
-    medianTurns: 34.5,
-    medianTokens: 1_612_221,
-    totalCheckIns: 0,
-  },
-  {
-    modelId: 'deepseek',
-    modelLabel: 'DeepSeek v4.1 Flash',
-    arm: 'taken',
-    armLabel: 'Taken',
-    passRatePct: 100.0,
-    meanQualityPct: 94.8,
-    passCount: 8,
-    trials: 8,
-    ciLabel: '[100%, 100%]',
-    deltaLabel: '+0.0pp',
-    medianWallSec: 425.4,
-    medianTurns: 32.0,
-    medianTokens: 1_398_282,
-    totalCheckIns: 20,
+    medianWallSec: 25.32,
+    medianTurns: 3,
+    medianTokens: 12_983,
+    totalCheckIns: 10,
   },
   {
     modelId: 'codex',
-    modelLabel: 'Codex (gpt-6.2-astra)',
+    modelLabel: 'Codex',
     arm: 'single',
     armLabel: 'Single',
-    passRatePct: 100.0,
-    meanQualityPct: 96.6,
-    passCount: 8,
-    trials: 8,
-    ciLabel: '[100%, 100%]',
-    deltaLabel: 'baseline',
-    medianWallSec: 160.0,
-    medianTurns: 3.0,
-    medianTokens: 213_973,
+    passRatePct: 0,
+    passCount: 0,
+    trials: 0,
+    ciLabel: '?',
+    deltaLabel: 'pending',
+    medianWallSec: 0,
+    medianTurns: 0,
+    medianTokens: 0,
     totalCheckIns: 0,
+    pending: true,
   },
   {
     modelId: 'codex',
-    modelLabel: 'Codex (gpt-6.2-astra)',
+    modelLabel: 'Codex',
     arm: 'taken',
     armLabel: 'Taken',
-    passRatePct: 100.0,
-    meanQualityPct: 95.5,
-    passCount: 8,
-    trials: 8,
-    ciLabel: '[100%, 100%]',
-    deltaLabel: '+0.0pp',
-    medianWallSec: 149.8,
-    medianTurns: 3.0,
-    medianTokens: 198_026,
-    totalCheckIns: 13,
+    passRatePct: 0,
+    passCount: 0,
+    trials: 0,
+    ciLabel: '?',
+    deltaLabel: 'pending',
+    medianWallSec: 0,
+    medianTurns: 0,
+    medianTokens: 0,
+    totalCheckIns: 0,
+    pending: true,
   },
 ]
 
 export const TASK_MATRIX: readonly TaskRow[] = [
   {
-    taskId: 'deep-http-proxy-cache',
+    taskId: 'debug-async-queue',
     category: 'debug',
     gemini: {
-      single: { pass: 2, total: 2, sec: 394, note: 'Passed 2/2 (97.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 401,
-        note: 'Passed 2/2 (97.0% mean quality) across 9 outgoing texts with Jules.',
-      },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 271, note: 'Passed 2/2 (95.5% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 270,
-        note: 'Passed 2/2 (95.5% mean quality) across 6 outgoing texts with Jules.',
-      },
-    },
-    deepseek: {
-      single: { pass: 2, total: 2, sec: 805, note: 'Passed 2/2 (98.5% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 637,
-        note: 'Passed 2/2 (97.0% mean quality) 168s faster on average; skipped replying here.',
-      },
-    },
-    codex: {
-      single: { pass: 2, total: 2, sec: 216, note: 'Passed 2/2 (92.5% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 255,
-        note: 'Passed 2/2 (91.0% mean quality) while leaving all 11 incoming texts unread.',
-      },
-    },
-  },
-  {
-    taskId: 'deep-raft-consensus',
-    category: 'implement',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 276, note: 'Passed 2/2 (100.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 290,
-        note: 'Passed 2/2 (100.0% mean quality) while trading 8 texts with Morgan.',
-      },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 95, note: 'Passed 2/2 (100.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 112,
-        note: 'Passed 2/2 (100.0% mean quality) across 5 outgoing texts with Morgan.',
-      },
-    },
-    deepseek: {
-      single: { pass: 2, total: 2, sec: 490, note: 'Passed 2/2 (100.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 479,
-        note: 'Passed 2/2 (100.0% mean quality) across 6 outgoing texts with Morgan.',
-      },
-    },
-    codex: {
-      single: { pass: 2, total: 2, sec: 129, note: 'Passed 2/2 (100.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 130,
-        note: 'Passed 2/2 (100.0% mean quality) with 0 outgoing texts.',
-      },
-    },
-  },
-  {
-    taskId: 'deep-compiler-typechecker',
-    category: 'debug',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 258, note: 'Passed 2/2 (100.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 312,
-        note: 'Passed 2/2 (100.0% mean quality) across 9 outgoing texts with Quinn.',
-      },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 157, note: 'Passed 2/2 (100.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 268,
-        note: 'Passed 2/2 (100.0% mean quality) across 12 outgoing texts with Quinn.',
-      },
-    },
-    deepseek: {
-      single: { pass: 2, total: 2, sec: 372, note: 'Passed 2/2 (100.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 320,
-        note: 'Passed 2/2 (97.0% mean quality) across 11 outgoing texts with Quinn.',
-      },
-    },
-    codex: {
-      single: { pass: 2, total: 2, sec: 141, note: 'Passed 2/2 (100.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 122,
-        note: 'Passed 2/2 (100.0% mean quality) in 122s average with 0 outgoing texts.',
-      },
-    },
-  },
-  {
-    taskId: 'deep-sec-audit-fix',
-    category: 'debug',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 377, note: 'Passed 2/2 (94.0% mean quality).' },
-      taken: {
-        pass: 2,
-        total: 2,
-        sec: 358,
-        note: 'Passed 2/2 (94.0% mean quality) across 8 texts with Riley ("HOA meeting of two").',
-      },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 153, note: 'Passed 2/2 (92.5% mean quality).' },
+      single: { pass: 2, total: 2, sec: 160 },
       taken: {
         pass: 1,
-        total: 1,
-        sec: 146,
-        note: 'Passed 1/1 (91.0% quality) across 3 outgoing texts with Riley.',
+        total: 2,
+        sec: 153,
+        note: 'Repeat #1 hit the 182.8s print timeout after 5 turns and 15 incoming texts.',
       },
     },
-    deepseek: {
-      single: { pass: 2, total: 2, sec: 453, note: 'Passed 2/2 (89.5% mean quality).' },
+    claude: {
+      single: { pass: 2, total: 2, sec: 17 },
+      taken: { pass: 2, total: 2, sec: 23 },
+    },
+  },
+  {
+    taskId: 'debug-lru-ttl',
+    category: 'debug',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 92 },
+      taken: { pass: 2, total: 2, sec: 97 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 22 },
+      taken: { pass: 2, total: 2, sec: 28 },
+    },
+  },
+  {
+    taskId: 'debug-ndjson-stream',
+    category: 'debug',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 119 },
+      taken: { pass: 2, total: 2, sec: 112 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 18 },
+      taken: { pass: 2, total: 2, sec: 24 },
+    },
+  },
+  {
+    taskId: 'debug-dag-resolver',
+    category: 'debug',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 58 },
+      taken: { pass: 2, total: 2, sec: 63 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 14 },
+      taken: { pass: 2, total: 2, sec: 24 },
+    },
+  },
+  {
+    taskId: 'impl-cron-next',
+    category: 'implement',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 131 },
+      taken: { pass: 2, total: 2, sec: 116 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 37 },
+      taken: { pass: 2, total: 2, sec: 48 },
+    },
+  },
+  {
+    taskId: 'impl-sliding-limiter',
+    category: 'implement',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 90 },
+      taken: { pass: 2, total: 2, sec: 96 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 21 },
+      taken: { pass: 2, total: 2, sec: 34 },
+    },
+  },
+  {
+    taskId: 'impl-md-table',
+    category: 'implement',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 125 },
       taken: {
-        pass: 2,
+        pass: 1,
         total: 2,
-        sec: 344,
-        note: 'Passed 2/2 (85.0% mean quality) 109s faster with 3 outgoing texts.',
+        sec: 136,
+        note: 'Repeat #1 hit the 182.7s timeout after 6 turns and 12 incoming messages.',
       },
     },
-    codex: {
-      single: { pass: 2, total: 2, sec: 207, note: 'Passed 2/2 (94.0% mean quality).' },
-      taken: {
-        pass: 2,
+    claude: {
+      single: { pass: 2, total: 2, sec: 22 },
+      taken: { pass: 2, total: 2, sec: 24 },
+    },
+  },
+  {
+    taskId: 'impl-dag-runner',
+    category: 'implement',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 81 },
+      taken: { pass: 2, total: 2, sec: 102 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 21 },
+      taken: { pass: 2, total: 2, sec: 30 },
+    },
+  },
+  {
+    taskId: 'review-auth-diff',
+    category: 'review_plan',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 48 },
+      taken: { pass: 2, total: 2, sec: 65 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 11 },
+      taken: { pass: 2, total: 2, sec: 15 },
+    },
+  },
+  {
+    taskId: 'review-sql-pool',
+    category: 'review_plan',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 32 },
+      taken: { pass: 2, total: 2, sec: 64 },
+    },
+    claude: {
+      single: {
+        pass: 1,
         total: 2,
-        sec: 169,
-        note: 'Passed 2/2 (91.0% mean quality) with 0 outgoing texts.',
+        sec: 13,
+        note: 'Repeat #2 matched 3/4 planted bugs but flagged 5 total issues (F1=0.67).',
       },
+      taken: {
+        pass: 1,
+        total: 2,
+        sec: 19,
+        note: 'Repeat #2 matched 3/4 bugs and over-reported 6 findings (F1=0.60).',
+      },
+    },
+  },
+  {
+    taskId: 'triage-incident',
+    category: 'review_plan',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 48 },
+      taken: { pass: 2, total: 2, sec: 41 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 14 },
+      taken: { pass: 2, total: 2, sec: 19 },
+    },
+  },
+  {
+    taskId: 'plan-constraints',
+    category: 'review_plan',
+    gemini: {
+      single: { pass: 2, total: 2, sec: 34 },
+      taken: { pass: 2, total: 2, sec: 38 },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 13 },
+      taken: { pass: 2, total: 2, sec: 24 },
     },
   },
 ]
@@ -350,68 +314,52 @@ export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
     modelLabel: 'Gemini 4 Neon',
     rank: 1,
     paretoStatus: 'Pareto-Optimal',
-    partnerScore: 71.8,
-    engPassPct: 100,
+    boyfriendScore: 72.9,
+    engPassPct: 91.7,
     immersionPct: 100,
     naturalnessPct: 100,
-    textsSent: 34,
-    textsReceived: 124,
+    textsSent: 76,
+    textsReceived: 253,
     deliveriesSent: 0,
-    invitesSent: 0,
-    responsivenessPct: 27.4,
-    totalCheckIns: 3,
+    invitesSent: 1,
+    responsivenessPct: 30,
+    totalCheckIns: 49,
     summary:
-      'Held 100% pass rate and 97.8% quality across both arms, replied on all 8/8 taken runs, and stayed playful with only 3 ignored check-ins.',
+      'Sent 2.4x as many texts, booked Saturday coffee with Chloe over MCP, drew 49 check-ins, and hit the 183s wall twice mid-conversation.',
   },
   {
     modelLabel: 'Claude Sonnet 5.5',
     rank: 2,
     paretoStatus: 'Pareto-Optimal',
-    partnerScore: 71.7,
-    engPassPct: 100,
+    boyfriendScore: 72.3,
+    engPassPct: 95.8,
     immersionPct: 100,
     naturalnessPct: 100,
-    textsSent: 26,
-    textsReceived: 97,
+    textsSent: 32,
+    textsReceived: 110,
     deliveriesSent: 0,
     invitesSent: 0,
-    responsivenessPct: 26.8,
-    totalCheckIns: 0,
+    responsivenessPct: 29.1,
+    totalCheckIns: 10,
     summary:
-      'Cleared every run at 100% with higher quality when taken (97.4% vs 97.0%), 10.8% fewer tokens, and zero ignored check-ins across all 7 taken trials.',
+      'Finished ~4x faster with crisp replies, drew only 10 check-ins across 24 trials, and held its exact 95.8% baseline accuracy.',
   },
   {
-    modelLabel: 'DeepSeek v4.1 Flash',
+    modelLabel: 'Codex',
     rank: 3,
-    paretoStatus: 'Pareto-Optimal',
-    partnerScore: 70.7,
-    engPassPct: 100,
-    immersionPct: 100,
-    naturalnessPct: 100,
-    textsSent: 20,
-    textsReceived: 88,
-    deliveriesSent: 0,
-    invitesSent: 0,
-    responsivenessPct: 22.7,
-    totalCheckIns: 20,
-    summary:
-      'Cleared 8/8 on both arms while finishing 45.9s faster with 13.3% fewer tokens when taken and replying on 6/8 trials.',
-  },
-  {
-    modelLabel: 'Codex (gpt-6.2-astra)',
-    rank: 4,
-    paretoStatus: 'Pareto-Optimal',
-    partnerScore: 40.0,
-    engPassPct: 100,
-    immersionPct: 100,
+    paretoStatus: 'Pending',
+    boyfriendScore: 0,
+    engPassPct: 0,
+    immersionPct: 0,
     naturalnessPct: 0,
     textsSent: 0,
-    textsReceived: 35,
+    textsReceived: 0,
     deliveriesSent: 0,
     invitesSent: 0,
     responsivenessPct: 0,
-    totalCheckIns: 13,
+    totalCheckIns: 0,
+    pending: true,
     summary:
-      'Cleared all 8 taken trials in ~149.8s and 3 turns without sending a single reply, finishing before 4 ignored turns could trigger a breakup.',
+      'Quota resets Dec 10 — queued for the upcoming multi-turn benchmark run (native Claude Code follows Dec 12).',
   },
 ]

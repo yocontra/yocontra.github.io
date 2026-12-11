@@ -23,14 +23,10 @@ function makeTranscriptTab(
   return button
 }
 
-/** Mounts the interactive paired multi-turn transcript viewer with live replay. */
+/** Mounts the interactive real blog-v2 transcript viewer with live replay. */
 export function mountTranscriptViewer(root: HTMLElement): void {
   const initial = REAL_TRANSCRIPTS[0]
   if (!initial) {
-    const emptyShell = el('div', 'pookie-widget pookie-transcripts')
-    emptyShell.setAttribute('aria-label', 'Real conversation receipts from paired multi-turn evals')
-    emptyShell.append(el('p', 'pk-takeaway', 'No conversation transcripts loaded.'))
-    root.replaceChildren(emptyShell)
     return
   }
 
@@ -39,7 +35,7 @@ export function mountTranscriptViewer(root: HTMLElement): void {
   let timer: ReturnType<typeof setInterval> | undefined
 
   const shell = el('div', 'pookie-widget pookie-transcripts')
-  shell.setAttribute('aria-label', 'Real conversation receipts from paired multi-turn evals')
+  shell.setAttribute('aria-label', 'Real conversation receipts from blog-v2 evals')
 
   const tabsRow = el('div', 'pk-tabs')
   tabsRow.setAttribute('role', 'tablist')
