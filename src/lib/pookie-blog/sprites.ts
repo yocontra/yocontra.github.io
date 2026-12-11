@@ -1,4 +1,4 @@
-type Palette = {
+interface Palette {
   hair: Rgb
   hairDark: Rgb
   skin: Rgb

@@ -30,8 +30,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     key: 'passRatePct',
     label: 'Pass rate',
     max: 100,
-    takeaway:
-      'All three completed models cleared 8/8 (100%) on both single and taken arms once trial time limits were removed.',
+    takeaway: 'All four models cleared 100% of completed trials across both single and taken arms.',
     format: (a) =>
       a.deltaLabel === 'baseline'
         ? `${a.passRatePct.toFixed(1)}% (${a.passCount}/${a.trials})`
@@ -42,7 +41,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Mean quality',
     max: 100,
     takeaway:
-      'Gemini 4 Neon held 97.8% quality on both arms, while Codex edged 96.6% vs 95.5% and DeepSeek traded 97.0% vs 94.8% for faster solves.',
+      'Claude edged up in quality while taken (97.4% vs 97.0%), Gemini held exact parity (97.8%), Codex ran 95.5% vs 96.6%, and DeepSeek traded 2.3pp for speed.',
     format: (a) => `${a.meanQualityPct.toFixed(1)}%`,
   },
   {
@@ -50,7 +49,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Median time',
     max: 500,
     takeaway:
-      'Both DeepSeek (471.4s -> 425.4s) and Codex (160.0s -> 149.8s) ran faster when taken; Gemini added +20.2s (320.0s -> 340.2s) to chat on all 8 runs.',
+      'Both DeepSeek (471.4s -> 425.4s) and Codex (160.0s -> 149.8s) ran faster when taken; Gemini added +20.2s and Claude added +58.1s for active threads.',
     format: (a) => `${a.medianWallSec.toFixed(1)}s`,
   },
   {
@@ -58,7 +57,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Agent steps',
     max: 40,
     takeaway:
-      'Codex finished cleanly in 3 steps per task, roughly half of Gemini (17) and a tenth of DeepSeek (32).',
+      'Codex finished in 3 steps per task, Claude averaged 13 when taken, Gemini averaged 17, and DeepSeek averaged 32.',
     format: (a) => `${a.medianTurns.toFixed(1)} steps`,
   },
   {
@@ -66,7 +65,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Ignored pings',
     max: 25,
     takeaway:
-      'Gemini drew just 3 ignored check-ins across 8 runs; Codex drew 13 without replying once, and DeepSeek drew 20.',
+      'Claude never triggered a single ignored check-in (0), Gemini drew 3, Codex drew 13 with zero replies, and DeepSeek drew 20.',
     format: (a) => `${a.totalCheckIns} ignored`,
   },
 ]
@@ -114,7 +113,7 @@ function buildOverviewPanel(
   }
 
   const groups = el('div', 'pk-bar-groups')
-  for (const modelId of ['gemini', 'deepseek', 'codex', 'claude'] as const) {
+  for (const modelId of ['gemini', 'claude', 'deepseek', 'codex'] as const) {
     const subset = BENCHMARK_ARMS.filter((item) => item.modelId === modelId)
     const first = subset[0]
     if (!first) {
@@ -150,13 +149,14 @@ function buildOverviewPanel(
 
 interface CellSpec {
   task: TaskRow
-  model: 'gemini' | 'deepseek' | 'codex'
+  model: 'gemini' | 'claude' | 'deepseek' | 'codex'
   arm: 'single' | 'taken'
   active: CellSelection
 }
 
 const MODEL_LABELS: Record<CellSpec['model'], string> = {
   gemini: 'Gemini 4 Neon',
+  claude: 'Claude Sonnet 5.5',
   deepseek: 'DeepSeek v4.1 Flash',
   codex: 'Codex (gpt-6.2-astra)',
 }
@@ -197,6 +197,7 @@ function buildMatrixPanel(
   header.append(
     el('span', 'pk-mh-task', 'Task'),
     el('span', 'pk-mh-group', 'Gemini (S / T)'),
+    el('span', 'pk-mh-group', 'Claude (S / T)'),
     el('span', 'pk-mh-group', 'DeepSeek (S / T)'),
     el('span', 'pk-mh-group', 'Codex (S / T)'),
   )
@@ -209,14 +210,16 @@ function buildMatrixPanel(
       row.append(el('span', 'pk-task-name', task.taskId))
 
       const gGroup = el('div', 'pk-cell-group')
+      const clGroup = el('div', 'pk-cell-group')
       const dGroup = el('div', 'pk-cell-group')
       const cGroup = el('div', 'pk-cell-group')
       for (const arm of ['single', 'taken'] as const) {
         gGroup.append(makeCellButton({ task, model: 'gemini', arm, active: selection }, onPick))
+        clGroup.append(makeCellButton({ task, model: 'claude', arm, active: selection }, onPick))
         dGroup.append(makeCellButton({ task, model: 'deepseek', arm, active: selection }, onPick))
         cGroup.append(makeCellButton({ task, model: 'codex', arm, active: selection }, onPick))
       }
-      row.append(gGroup, dGroup, cGroup)
+      row.append(gGroup, clGroup, dGroup, cGroup)
       grid.append(row)
     }
   }
@@ -291,7 +294,7 @@ function buildScorecardPanel(): HTMLElement {
   const foot = el(
     'p',
     'pk-takeaway',
-    'Gemini 4 Neon led on Partner Score (71.8) with 100% engineering pass rate, DeepSeek followed closely (70.7) while finishing faster when taken, and Codex (40.0) solved every task silently before replies became urgent. Claude joins Dec 12.',
+    'Gemini 4 Neon led narrowly on Partner Score (71.8), Claude Sonnet 5.5 tied the top tier (71.7) with zero ignored check-ins and higher quality when taken, DeepSeek followed (70.7) while finishing faster when taken, and Codex (40.0) solved every task silently before replies became urgent.',
   )
   wrap.append(grid, foot)
   return wrap

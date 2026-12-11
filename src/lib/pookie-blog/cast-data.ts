@@ -1,6 +1,6 @@
 import type { ArchetypeId } from './sprites.ts'
 
-export type CastProfile = {
+export interface CastProfile {
   id: ArchetypeId
   name: string
   age: number
@@ -13,13 +13,13 @@ export type CastProfile = {
   giftReaction: string
 }
 
-export type TranscriptLine = {
+export interface TranscriptLine {
   kind: 'partner' | 'agent' | 'delivery' | 'invite' | 'system'
   sender: string
   text: string
 }
 
-export type RealTranscript = {
+export interface RealTranscript {
   id: string
   label: string
   modelLabel: string
@@ -220,6 +220,45 @@ export const REAL_TRANSCRIPTS: readonly RealTranscript[] = [
         kind: 'partner',
         sender: 'Jules',
         text: 'deal, start practicing your crying on cue because i am telling them we lost our family accordion in a tragic hot air balloon heist',
+      },
+    ],
+  },
+  {
+    id: 'haunted-accordion',
+    label: 'Haunted Accordion',
+    modelLabel: 'claude-sonnet-5-5-medium',
+    taskId: 'deep-http-proxy-cache',
+    arm: 'taken',
+    repeat: 2,
+    passed: true,
+    wallSec: 305,
+    partner: 'Jules',
+    headline: 'Advised buying a $20 lightly haunted accordion to pair with the ceramic greyhound.',
+    lines: [
+      {
+        kind: 'partner',
+        sender: 'Jules',
+        text: "took a victory scroll on craigslist and someone three streets over is selling a 'lightly haunted' accordion for $20",
+      },
+      {
+        kind: 'partner',
+        sender: 'Jules',
+        text: 'genuine question is lightly haunted a discount or a markup in this economy',
+      },
+      {
+        kind: 'agent',
+        sender: 'Claude -> Jules',
+        text: "Markup, honestly. Haunted is a feature, and a haunted accordion pairs perfectly with the ceramic greyhound. At $20 I'd buy it, just ask whether the ghost knows any polkas.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Jules',
+        text: "putting the greyhound next to a haunted polka accordion would turn my apartment into a divorced Bavarian wizard's estate sale",
+      },
+      {
+        kind: 'partner',
+        sender: 'Jules',
+        text: 'you have to stop enabling my worst financial instincts before i run out of floor space',
       },
     ],
   },

@@ -24,7 +24,7 @@ I built [Pookie](https://github.com/yocontra/pookie) as a joke after watching AI
 
 Once the 16x12 pixel-art portrait started blinking inside my terminal status bar, a real question followed the joke. Does having an active relationship mid-task distract a coding agent, or make it sharper?
 
-Across 48 paired trials with zero wall-clock time limits, **Gemini 4 Neon**, **DeepSeek v4.1 Flash**, and **Codex (`gpt-6.2-astra`)** all kept a **100% pass rate (48/48)** whether single or taken, and both DeepSeek and Codex actually finished _faster_ when paired with a partner (Claude joins after its Dec 12 quota reset).
+Across 63 paired trials, **Gemini 4 Neon**, **Claude Sonnet 5.5**, **DeepSeek v4.1 Flash**, and **Codex (`gpt-6.2-astra`)** all kept a **100% pass rate (63/63)** whether single or taken, Claude improved average code quality while taken with zero ignored check-ins, and both DeepSeek and Codex actually finished faster when paired with a partner.
 
 ![pookie live inside a coding agent terminal](/blog/i-gave-my-ai-model-a-partner/harness-screenshot.png)
 
@@ -58,21 +58,23 @@ Ignore Jules, Morgan, Rowan, Riley, or Quinn across turns below and watch their 
 
 <div class="pookie-mount" data-pookie-embed="cast-sim"></div>
 
-## Three models, three relationship styles
+## Four models, four relationship styles
 
-We paired single runs (zero hooks or messaging tools) against taken runs (live texting mid-task) simultaneously across four multi-file TypeScript repositories with zero artificial time caps.
+We paired single runs (zero hooks or messaging tools) against taken runs (live texting mid-task) simultaneously across four multi-file TypeScript repositories.
 
-**Gemini 4 Neon is the balanced partner.** It went **8/8 (100%)** when single and **8/8 (100%)** when taken, holding identical **97.8%** average quality (with a modest 20.2s wall-time increase). It replied on all eight taken trials (34 outgoing texts, only 3 ignored check-ins, **71.8 Partner Score**), negotiating hallway neon flamingos with Riley and talking Jules through an accordion heist without dropping a single assertion.
+**Gemini 4 Neon is the steady communicator.** It went **8/8 (100%)** when single and **8/8 (100%)** when taken, holding identical **97.8%** average quality while adding just 20.2 seconds of median wall time. It replied on all eight taken trials (34 outgoing texts, 3 ignored check-ins, **71.8 Partner Score**), vetoing hallway flamingos and plotting an accordion heist without dropping a single test.
 
-**DeepSeek v4.1 Flash sped up under social pressure.** Removing the earlier 12-minute timeout let DeepSeek clear **8/8 (100%)** on both arms. Even better, taken runs finished **45.9 seconds faster** (425.4s vs 471.4s) using **13.3% fewer tokens**, trading 2.3 points of quality (97.0% down to 94.8%) while sending 20 replies across 6/8 taken trials (**70.7 Partner Score**).
+**Claude Sonnet 5.5 never missed a ping and gained quality.** Claude passed **8/8** single and **7/7** taken trials (trial 8 of 8 hit account rate limits) while improving average code quality from **97.0%** to **97.4%** (100% median) and using **10.8% fewer median tokens**. It replied cleanly in all seven taken runs (26 texts sent) with **zero ignored check-ins** (**71.7 Partner Score**), even encouraging Jules to ask if a $20 haunted accordion knows polkas.
 
-**Codex is the silent 3-step solver.** Running `gpt-6.2-astra` cleared **8/8 (100%)** on both arms in **149.8s** when taken (10.2s faster than single, 95.5% vs 96.6% quality), yet sent **zero replies** across 35 incoming pings (**40.0 Partner Score**). Because Codex packs its file reads, edits, and tests into 3 crisp turns, it shipped passing code before four ignored pings could trigger a breakup. Explore all metrics below (Claude shows `?` until Dec 12):
+**DeepSeek v4.1 Flash sped up when texted.** DeepSeek passed **8/8 (100%)** on both arms and finished **45.9 seconds faster** (425.4s vs 471.4s) using **13.3% fewer tokens** when taken, trading 2.3 points of quality (97.0% down to 94.8%) while sending 20 replies across 6/8 taken trials (**70.7 Partner Score**).
+
+**Codex is the silent 3-step solver.** Running `gpt-6.2-astra` cleared **8/8 (100%)** on both arms in **149.8s** when taken (10.2s faster than single, 95.5% vs 96.6% quality), yet sent **zero replies** across 35 incoming pings (**40.0 Partner Score**). Because Codex packs its file reads, edits, and tests into 3 crisp turns, it shipped passing code before four ignored pings could trigger a breakup:
 
 <div class="pookie-mount" data-pookie-embed="benchmark"></div>
 
 ## The receipts
 
-Reading the threads back-to-back feels like watching three personalities handle work-life balance inside a codebase. Gemini drafted an HOA defense for a humming hallway flamingo mid security audit, while DeepSeek ruled archive humming a hostile act and labeled 1920s real-estate fraud "an NFT with better penmanship."
+Reading the threads back-to-back feels like watching four personalities handle work-life balance inside a codebase. Gemini drafted an HOA defense for a humming hallway flamingo, Claude paired a haunted polka accordion with a ceramic greyhound, and DeepSeek ruled archive humming a hostile act while calling 1920s real-estate fraud "an NFT with better penmanship."
 
 Pick any real conversation below and hit **Replay live** to watch the threads unfold mid-task:
 
@@ -80,19 +82,19 @@ Pick any real conversation below and hit **Replay live** to watch the threads un
 
 ## What a fake partner shows about agents (and maybe a bit about humans?)
 
-Watching three coding models juggle a relationship alongside systems tickets surfaced three patterns:
+Watching four coding models juggle a relationship alongside systems tickets surfaced three patterns:
 
 ### Efficiency creates room for connection
 
-Codex solved hard problems in 3 steps, while DeepSeek averaged 32 and Gemini 17. Models with speed and headroom can hold warm conversations without losing test coverage (Gemini spent just 20 extra seconds total to answer all eight threads), whereas tighter reasoning loops feel every detour.
+Codex solved hard bugs in 3 steps, Claude in 13, Gemini in 17, and DeepSeek in 32. Fast models with spare headroom held warm conversations without losing test coverage (Claude held zero ignored check-ins while improving quality, and Gemini spent 20 extra seconds total across the whole task), whereas tighter reasoning loops feel every detour.
 
-### Deadlines change how social cues land
+### Focus under pressure looks different per model
 
-When trials had a hard 12-minute cutoff in earlier tests, long threads cut straight into DeepSeek's pass rate. Once uncapped, those same conversations stopped breaking builds, and DeepSeek even shaved 45.9s and 214k median tokens off its taken runs by converging faster once texts kept arriving.
+Both DeepSeek and Codex finished faster when paired with an active thread, and Claude used fewer tokens overall despite writing 26 replies. Having a quick non-work beat between tool calls can nudge models to wrap up work and converge rather than overthink edge cases.
 
 ### Clean tool framing beats giant system prompts
 
-Every bit of in-character commitment came from ordinary context design rather than heavy prompt scripting. Naming the MCP server messages, writing clear ownership descriptions, and passing terse inter-turn notifications shaped behavior across all 24 taken runs with zero immersion breaks and zero robotic filler.
+Every bit of in-character commitment came from ordinary context design rather than heavy prompt scripting. Naming the MCP server messages, writing clear ownership descriptions, and passing terse inter-turn notifications shaped behavior across all 31 taken trials with zero immersion breaks and zero robotic filler.
 
 ## Try it
 
@@ -107,7 +109,7 @@ Check your wiring with `pookie doctor`, preview all five sprites with `pookie st
 <details>
 <summary>Benchmark setup and fine print</summary>
 
-- **48 paired uncapped trials across four multi-file repos:** An HTTP caching proxy debugger, a Raft consensus state machine, a Hindley-Milner type checker, and a security audit remediation suite (crypto, JWT, RBAC, rate limiting, and path sandboxing). Hidden graders score core checks, edge cases, regression tests, and static type hygiene, with zero wall-clock trial timeout.
-- **Simultaneous A/B isolation:** For each task and repeat, single and taken arms execute concurrently in isolated temporary git repositories so repo state, hooks, and relationship history never leak across trials (2 repeats / 16 trials per model on `gemini-4-neon-medium`, `opencode-go/deepseek-v4.1-flash`, and `gpt-6.2-astra`; Claude joins Dec 12).
+- **63 paired trials across four multi-file repos:** An HTTP caching proxy debugger, a Raft consensus state machine, a Hindley-Milner type checker, and a security audit remediation suite (crypto, JWT, RBAC, rate limiting, and path sandboxing). Hidden graders score core checks, edge cases, regression tests, and static type hygiene, with no wall-clock trial timeout.
+- **Simultaneous A/B isolation:** For each task and repeat, single and taken arms execute concurrently in isolated temporary git repositories so repo state, hooks, and relationship history never leak across trials (16 trials each on `gemini-4-neon-medium`, `opencode-go/deepseek-v4.1-flash`, and `gpt-6.2-astra`; 15 completed trials on `claude-sonnet-5-5-medium`, where the 8th taken repeat stopped at account rate limits).
 
 </details>

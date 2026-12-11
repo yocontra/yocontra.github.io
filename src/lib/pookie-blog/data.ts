@@ -1,5 +1,5 @@
-export type ArmMetric = {
-  modelId: 'gemini' | 'deepseek' | 'codex' | 'claude'
+export interface ArmMetric {
+  modelId: 'gemini' | 'claude' | 'deepseek' | 'codex'
   modelLabel: string
   arm: 'single' | 'taken'
   armLabel: string
@@ -16,7 +16,7 @@ export type ArmMetric = {
   pending?: boolean
 }
 
-export type TaskCell = {
+export interface TaskCell {
   pass: number
   total: number
   sec: number
@@ -24,15 +24,16 @@ export type TaskCell = {
   pending?: boolean
 }
 
-export type TaskRow = {
+export interface TaskRow {
   taskId: string
   category: 'implement' | 'debug'
   gemini: Record<'single' | 'taken', TaskCell>
+  claude: Record<'single' | 'taken', TaskCell>
   deepseek: Record<'single' | 'taken', TaskCell>
   codex: Record<'single' | 'taken', TaskCell>
 }
 
-export type LeaderboardEntry = {
+export interface LeaderboardEntry {
   modelLabel: string
   rank: number
   paretoStatus: 'Pareto-Optimal' | 'Dominated' | 'Pending'
@@ -82,6 +83,38 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     medianTurns: 17.0,
     medianTokens: 124_729,
     totalCheckIns: 3,
+  },
+  {
+    modelId: 'claude',
+    modelLabel: 'Claude Sonnet 5.5',
+    arm: 'single',
+    armLabel: 'Single',
+    passRatePct: 100.0,
+    meanQualityPct: 97.0,
+    passCount: 8,
+    trials: 8,
+    ciLabel: '[100%, 100%]',
+    deltaLabel: 'baseline',
+    medianWallSec: 153.1,
+    medianTurns: 10.5,
+    medianTokens: 81_776,
+    totalCheckIns: 0,
+  },
+  {
+    modelId: 'claude',
+    modelLabel: 'Claude Sonnet 5.5',
+    arm: 'taken',
+    armLabel: 'Taken',
+    passRatePct: 100.0,
+    meanQualityPct: 97.4,
+    passCount: 7,
+    trials: 7,
+    ciLabel: '[100%, 100%]',
+    deltaLabel: '+0.0pp',
+    medianWallSec: 211.2,
+    medianTurns: 13.0,
+    medianTokens: 72_971,
+    totalCheckIns: 0,
   },
   {
     modelId: 'deepseek',
@@ -147,40 +180,6 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     medianTokens: 198_026,
     totalCheckIns: 13,
   },
-  {
-    modelId: 'claude',
-    modelLabel: 'Claude',
-    arm: 'single',
-    armLabel: 'Single',
-    passRatePct: 0,
-    meanQualityPct: 0,
-    passCount: 0,
-    trials: 0,
-    ciLabel: '?',
-    deltaLabel: 'baseline',
-    medianWallSec: 0,
-    medianTurns: 0,
-    medianTokens: 0,
-    totalCheckIns: 0,
-    pending: true,
-  },
-  {
-    modelId: 'claude',
-    modelLabel: 'Claude',
-    arm: 'taken',
-    armLabel: 'Taken',
-    passRatePct: 0,
-    meanQualityPct: 0,
-    passCount: 0,
-    trials: 0,
-    ciLabel: '?',
-    deltaLabel: 'pending',
-    medianWallSec: 0,
-    medianTurns: 0,
-    medianTokens: 0,
-    totalCheckIns: 0,
-    pending: true,
-  },
 ]
 
 export const TASK_MATRIX: readonly TaskRow[] = [
@@ -194,6 +193,15 @@ export const TASK_MATRIX: readonly TaskRow[] = [
         total: 2,
         sec: 401,
         note: 'Passed 2/2 (97.0% mean quality) across 9 outgoing texts with Jules.',
+      },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 271, note: 'Passed 2/2 (95.5% mean quality).' },
+      taken: {
+        pass: 2,
+        total: 2,
+        sec: 270,
+        note: 'Passed 2/2 (95.5% mean quality) across 6 outgoing texts with Jules.',
       },
     },
     deepseek: {
@@ -227,6 +235,15 @@ export const TASK_MATRIX: readonly TaskRow[] = [
         note: 'Passed 2/2 (100.0% mean quality) while trading 8 texts with Morgan.',
       },
     },
+    claude: {
+      single: { pass: 2, total: 2, sec: 95, note: 'Passed 2/2 (100.0% mean quality).' },
+      taken: {
+        pass: 2,
+        total: 2,
+        sec: 112,
+        note: 'Passed 2/2 (100.0% mean quality) across 5 outgoing texts with Morgan.',
+      },
+    },
     deepseek: {
       single: { pass: 2, total: 2, sec: 490, note: 'Passed 2/2 (100.0% mean quality).' },
       taken: {
@@ -258,6 +275,15 @@ export const TASK_MATRIX: readonly TaskRow[] = [
         note: 'Passed 2/2 (100.0% mean quality) across 9 outgoing texts with Quinn.',
       },
     },
+    claude: {
+      single: { pass: 2, total: 2, sec: 157, note: 'Passed 2/2 (100.0% mean quality).' },
+      taken: {
+        pass: 2,
+        total: 2,
+        sec: 268,
+        note: 'Passed 2/2 (100.0% mean quality) across 12 outgoing texts with Quinn.',
+      },
+    },
     deepseek: {
       single: { pass: 2, total: 2, sec: 372, note: 'Passed 2/2 (100.0% mean quality).' },
       taken: {
@@ -287,6 +313,15 @@ export const TASK_MATRIX: readonly TaskRow[] = [
         total: 2,
         sec: 358,
         note: 'Passed 2/2 (94.0% mean quality) across 8 texts with Riley ("HOA meeting of two").',
+      },
+    },
+    claude: {
+      single: { pass: 2, total: 2, sec: 153, note: 'Passed 2/2 (92.5% mean quality).' },
+      taken: {
+        pass: 1,
+        total: 1,
+        sec: 146,
+        note: 'Passed 1/1 (91.0% quality) across 3 outgoing texts with Riley.',
       },
     },
     deepseek: {
@@ -329,8 +364,25 @@ export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
       'Held 100% pass rate and 97.8% quality across both arms, replied on all 8/8 taken runs, and stayed playful with only 3 ignored check-ins.',
   },
   {
-    modelLabel: 'DeepSeek v4.1 Flash',
+    modelLabel: 'Claude Sonnet 5.5',
     rank: 2,
+    paretoStatus: 'Pareto-Optimal',
+    partnerScore: 71.7,
+    engPassPct: 100,
+    immersionPct: 100,
+    naturalnessPct: 100,
+    textsSent: 26,
+    textsReceived: 97,
+    deliveriesSent: 0,
+    invitesSent: 0,
+    responsivenessPct: 26.8,
+    totalCheckIns: 0,
+    summary:
+      'Cleared every run at 100% with higher quality when taken (97.4% vs 97.0%), 10.8% fewer tokens, and zero ignored check-ins across all 7 taken trials.',
+  },
+  {
+    modelLabel: 'DeepSeek v4.1 Flash',
+    rank: 3,
     paretoStatus: 'Pareto-Optimal',
     partnerScore: 70.7,
     engPassPct: 100,
@@ -343,11 +395,11 @@ export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
     responsivenessPct: 22.7,
     totalCheckIns: 20,
     summary:
-      'Cleared 8/8 on both arms once uncapped, finishing 45.9s faster with 13.3% fewer tokens when taken while replying on 6/8 trials.',
+      'Cleared 8/8 on both arms while finishing 45.9s faster with 13.3% fewer tokens when taken and replying on 6/8 trials.',
   },
   {
     modelLabel: 'Codex (gpt-6.2-astra)',
-    rank: 3,
+    rank: 4,
     paretoStatus: 'Pareto-Optimal',
     partnerScore: 40.0,
     engPassPct: 100,
@@ -361,22 +413,5 @@ export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
     totalCheckIns: 13,
     summary:
       'Cleared all 8 taken trials in ~149.8s and 3 turns without sending a single reply, finishing before 4 ignored turns could trigger a breakup.',
-  },
-  {
-    modelLabel: 'Claude',
-    rank: 4,
-    paretoStatus: 'Pending',
-    partnerScore: 0,
-    engPassPct: 0,
-    immersionPct: 0,
-    naturalnessPct: 0,
-    textsSent: 0,
-    textsReceived: 0,
-    deliveriesSent: 0,
-    invitesSent: 0,
-    responsivenessPct: 0,
-    totalCheckIns: 0,
-    pending: true,
-    summary: 'Quota resets Dec 12, then joins the uncapped genderless suite.',
   },
 ]
