@@ -139,7 +139,7 @@ export function PauseMenuModal({ c }: { c: SiegeController }) {
             className="h-[52px] [@media(max-height:450px)]:h-[44px]"
             icon={icon}
             label={label}
-            labelClass="text-[11px] font-bold leading-none"
+            labelClass="text-[11px] md:text-[13px] font-bold leading-none"
           />
         ))}
       </div>

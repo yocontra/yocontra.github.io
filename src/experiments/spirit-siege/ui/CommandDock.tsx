@@ -22,7 +22,7 @@ import { TowerHeaderStrip, TowerInspector, UpgradePreviewCard } from './TowerIns
 const hkBadge = (key: string, tone: string, showTouch: boolean) =>
   showTouch ? undefined : (
     <span
-      className={`px-1 py-[1px] rounded bg-black/75 border ${tone} text-[8px] font-black leading-none`}
+      className={`px-1 py-[1px] rounded bg-black/75 border ${tone} text-[8px] md:text-[10px] font-black leading-none`}
     >
       {key}
     </span>
@@ -95,9 +95,9 @@ function PowersAndWaveRail({
   } else if (hud.boostCooldown > 0) {
     boostOv = ring(1 - hud.boostCooldown / Math.max(1, hud.boostMaxCooldown), '#c084fc')
   }
-  const tile = 'shrink-0 h-[50px] sm:h-[68px] [@media(max-height:450px)]:h-[56px]'
-  const lbl = 'text-[10px] font-bold leading-none tabular-nums whitespace-nowrap'
-  const wBtn = `${tile} w-[54px] sm:w-[58px] [@media(max-height:450px)]:w-[50px] px-1`
+  const tile = 'shrink-0 h-[50px] sm:h-[68px] md:h-[76px] [@media(max-height:450px)]:h-[56px]'
+  const lbl = 'text-[10px] md:text-xs font-bold leading-none tabular-nums whitespace-nowrap'
+  const wBtn = `${tile} w-[54px] sm:w-[58px] md:w-[66px] [@media(max-height:450px)]:w-[50px] px-1`
   const api = () => gameApiRef.current
   const shockOv =
     hud.shockCooldown > 0
@@ -105,7 +105,7 @@ function PowersAndWaveRail({
       : undefined
   const earlyBadge =
     hud.earlyWaveBonus > 0 && hud.canCallWaveEarly ? (
-      <span className="px-1 py-[1px] rounded bg-[#072620]/95 border border-[#7ee6cc]/70 text-[8.5px] font-extrabold text-[#fef08a] leading-none tabular-nums">
+      <span className="px-1 py-[1px] rounded bg-[#072620]/95 border border-[#7ee6cc]/70 text-[8.5px] md:text-[10.5px] font-extrabold text-[#fef08a] leading-none tabular-nums">
         +{formatNumber(hud.earlyWaveBonus)}
       </span>
     ) : undefined
@@ -146,28 +146,28 @@ function PowersAndWaveRail({
         badge={earlyBadge}
         title={getWaveTitle(hud)}
         onClick={() => api()?.sendNextWave()}
-        className={`flex-1 sm:flex-initial ${tile} sm:w-[88px] px-2 ${onboardingStep === 'send_wave' ? 'ring-2 ring-amber-200 animate-pulse' : ''}`}
+        className={`flex-1 sm:flex-initial ${tile} sm:w-[88px] md:w-[104px] px-2 ${onboardingStep === 'send_wave' ? 'ring-2 ring-amber-200 animate-pulse' : ''}`}
         icon={<PlayWaveIcon size={22} color="#f8fffd" />}
         label="Next Round"
-        labelClass="text-[10px] font-extrabold whitespace-nowrap leading-none"
+        labelClass="text-[10px] md:text-xs font-extrabold whitespace-nowrap leading-none"
       />
       <Tile
         variant={hud.autoNextWave ? 'emerald' : 'iron'}
         title={`Auto-Next Round: ${hud.autoNextWave ? 'ON' : 'OFF'} — automatically sends the next round shortly after clearing`}
         onClick={() => api()?.toggleAutoNextWave()}
-        className={`${tile} w-[58px] sm:w-[60px] [@media(max-height:450px)]:w-[52px] px-1`}
+        className={`${tile} w-[58px] sm:w-[60px] md:w-[70px] [@media(max-height:450px)]:w-[52px] px-1`}
         icon={<AutoLoopIcon size={21} active={hud.autoNextWave} />}
         label={hud.autoNextWave ? 'Auto ON' : 'Auto'}
-        labelClass="text-[10px] font-bold whitespace-nowrap leading-none"
+        labelClass="text-[10px] md:text-xs font-bold whitespace-nowrap leading-none"
       />
       <Tile
         variant={SPEED_VARIANTS[hud.speedMult]}
         title={`Game Speed [X]: ${hud.speedMult}x — click to cycle between 1x, 2x, and 3x fast-forward`}
         onClick={() => api()?.toggleSpeed()}
-        className={`${tile} w-[50px] sm:w-[54px] [@media(max-height:450px)]:w-[46px] px-1`}
+        className={`${tile} w-[50px] sm:w-[54px] md:w-[60px] [@media(max-height:450px)]:w-[46px] px-1`}
         icon={<SpeedChevronsIcon speed={hud.speedMult} size={21} />}
         label={`${hud.speedMult}x`}
-        labelClass="text-[10px] font-extrabold leading-none tabular-nums"
+        labelClass="text-[10px] md:text-xs font-extrabold leading-none tabular-nums"
       />
     </div>
   )
@@ -202,7 +202,7 @@ export function CommandDock({ c }: { c: SiegeController }) {
         style={GAME_DOCK_STYLE}
       >
         <OrnamentalCorners color="#d4af37" />
-        <div className="h-[62px] sm:w-[450px] sm:h-[68px] [@media(max-height:450px)]:h-[56px] [@media(max-height:450px)]:sm:w-[378px] flex items-center justify-center sm:justify-start min-w-0 shrink-0">
+        <div className="h-[62px] sm:w-[450px] sm:h-[68px] md:w-[498px] md:h-[76px] [@media(max-height:450px)]:h-[56px] [@media(max-height:450px)]:sm:w-[378px] flex items-center justify-center sm:justify-start min-w-0 shrink-0">
           {hud.selectedTower ? (
             <TowerInspector
               tower={hud.selectedTower}

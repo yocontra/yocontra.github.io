@@ -129,7 +129,7 @@ export function IllustratedTowerCard({
       onClick={onClick}
       title={resolvedTitle}
       aria-label={resolvedTitle}
-      className={`ss-tower-card ss-ui ${disabled || !canAfford ? 'cursor-not-allowed' : 'cursor-pointer'} disabled:cursor-not-allowed relative overflow-hidden shrink-0 h-[62px] sm:h-[68px] [@media(max-height:450px)]:h-[56px] w-[56px] sm:w-[70px] [@media(max-height:450px)]:w-[58px] px-[3px] py-[3px] rounded-[9px] border-2 font-bold text-[10px] sm:text-[11px] flex flex-col items-center justify-between touch-manipulation ${ringClass} ${canAfford ? '' : 'opacity-72 saturate-[0.45]'}`}
+      className={`ss-tower-card ss-ui ${disabled || !canAfford ? 'cursor-not-allowed' : 'cursor-pointer'} disabled:cursor-not-allowed relative overflow-hidden shrink-0 h-[62px] sm:h-[68px] md:h-[76px] [@media(max-height:450px)]:h-[56px] w-[56px] sm:w-[70px] md:w-[78px] [@media(max-height:450px)]:w-[58px] px-[3px] py-[3px] rounded-[9px] border-2 font-bold text-[10px] sm:text-[11px] md:text-xs flex flex-col items-center justify-between touch-manipulation ${ringClass} ${canAfford ? '' : 'opacity-72 saturate-[0.45]'}`}
       style={{
         borderColor: selected ? '#fef08a' : '#b8903c',
         backgroundColor: '#130e19',
@@ -148,18 +148,18 @@ export function IllustratedTowerCard({
         className="pointer-events-none absolute top-1 left-1 w-1 h-1 rounded-full bg-[#e8cf8a]/75 z-10"
       />
       {showHotkey && hotkey ? (
-        <span className="absolute top-1 right-1 z-20 px-1 py-[1px] rounded-[4px] bg-[#09070d]/85 border border-[#c9a24b]/45 text-[8px] text-[#f0dba3] font-bold leading-none shadow">
+        <span className="absolute top-1 right-1 z-20 px-1 py-[1px] rounded-[4px] bg-[#09070d]/85 border border-[#c9a24b]/45 text-[8px] md:text-[10px] text-[#f0dba3] font-bold leading-none shadow">
           {hotkey}
         </span>
       ) : null}
       <div className="relative z-10 flex items-center justify-center w-[22px] h-[22px] sm:w-[26px] sm:h-[26px] [@media(max-height:450px)]:w-[19px] [@media(max-height:450px)]:h-[19px] drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)] [&>svg]:w-full [&>svg]:h-full">
         <TowerArtIcon type={type} size={26} />
       </div>
-      <span className="relative z-10 text-[10px] sm:text-[11px] font-bold text-[#fff9ec] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] whitespace-nowrap">
+      <span className="relative z-10 text-[10px] sm:text-[11px] md:text-xs font-bold text-[#fff9ec] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] whitespace-nowrap">
         {label}
       </span>
       <span
-        className={`relative z-10 w-full h-[16px] px-0.5 sm:px-1 rounded-[5px] bg-gradient-to-b from-[#3b290f] to-[#1a1106] border border-[#c9a24b]/65 inline-flex items-center justify-center gap-0.5 text-[10px] font-extrabold leading-none tabular-nums ${canAfford ? 'text-[#fef08a]' : 'text-[#fda4af]'}`}
+        className={`relative z-10 w-full h-[16px] md:h-[20px] px-0.5 sm:px-1 rounded-[5px] bg-gradient-to-b from-[#3b290f] to-[#1a1106] border border-[#c9a24b]/65 inline-flex items-center justify-center gap-0.5 text-[10px] md:text-xs font-extrabold leading-none tabular-nums ${canAfford ? 'text-[#fef08a]' : 'text-[#fda4af]'}`}
         style={{ boxShadow: 'inset 0 1px 0 rgba(255,244,206,0.24)' }}
       >
         <GhostCoinIcon size={9} />

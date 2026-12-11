@@ -44,7 +44,7 @@ function PostMatchStatsGrid({
           className="ss-card h-[56px] p-2 rounded-[8px] border flex flex-col items-center justify-center gap-1.5 leading-none"
         >
           <div
-            className="ss-disp text-[10px] font-semibold uppercase tracking-wide leading-none"
+            className="ss-disp text-[10px] md:text-xs font-semibold uppercase tracking-wide leading-none"
             style={{ color: labelColor }}
           >
             {label}

@@ -11,7 +11,7 @@ import { GAME_HEADER_STYLE } from './chrome/Styles.ts'
 import { GhostCoinIcon, InfinityBadgeIcon } from './icons/HudActionIcons.tsx'
 
 const CHIP_BASE =
-  'ss-chip ss-ui inline-flex items-center justify-center h-[34px] rounded-[8px] border font-bold text-[11px] sm:text-xs whitespace-nowrap leading-none'
+  'ss-chip ss-ui inline-flex items-center justify-center h-[34px] md:h-[38px] rounded-[8px] border font-bold text-[11px] sm:text-xs md:text-sm whitespace-nowrap leading-none'
 
 const chipBox = (grad: string) => ({
   backgroundImage: `linear-gradient(180deg, ${grad})`,
@@ -108,10 +108,10 @@ export function TopHudBar({ c }: { c: SiegeController }) {
         style={{
           boxShadow: 'inset 0 1px 0 rgba(245,228,179,0.26), inset 0 -1.5px 4px rgba(0,0,0,0.75)',
         }}
-        className="shrink-0 h-[34px] min-w-[66px] sm:min-w-[82px] px-2 sm:px-3"
+        className="shrink-0 h-[34px] md:h-[38px] min-w-[66px] sm:min-w-[82px] px-2 sm:px-3"
       >
         <Pause size={13} className="text-amber-300" />
-        <span className="text-[11px] sm:text-xs font-bold">Menu</span>
+        <span className="text-[11px] sm:text-xs md:text-sm font-bold">Menu</span>
       </GameButton>
 
       {Boolean(hud.waveActive) && (

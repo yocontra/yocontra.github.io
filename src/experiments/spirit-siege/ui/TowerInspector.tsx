@@ -71,13 +71,13 @@ export function UpgradePreviewCard({
             >
               Lv.{up.nextLevel} {up.name}
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-black/55 border border-[#c9a24b]/40 text-[9px] font-bold text-[#e8cf8a] uppercase">
+            <span className="px-1.5 py-0.5 rounded bg-black/55 border border-[#c9a24b]/40 text-[9px] md:text-[11px] font-bold text-[#e8cf8a] uppercase">
               {up.branch && up.nextLevel === 3 ? 'Path Choice' : 'Upgrade'}
             </span>
           </div>
-          <p className="text-[12px] text-[#e8d9b5] leading-snug mt-1">{up.desc}</p>
+          <p className="text-[12px] md:text-sm text-[#e8d9b5] leading-snug mt-1">{up.desc}</p>
           {canAfford ? null : (
-            <div className="text-[10.5px] font-bold text-[#f59ea8] mt-0.5">
+            <div className="text-[10.5px] md:text-xs font-bold text-[#f59ea8] mt-0.5">
               Need {formatNumber(deficit)} more Coins
             </div>
           )}
@@ -98,7 +98,7 @@ export function UpgradePreviewCard({
           className="h-[48px] min-w-[66px] px-2.5"
           icon={<UpgradeArrowIcon size={18} />}
           label={
-            <span className="inline-flex items-center justify-center gap-0.5 text-[9.5px] font-black leading-none tabular-nums">
+            <span className="inline-flex items-center justify-center gap-0.5 text-[9.5px] md:text-xs font-black leading-none tabular-nums">
               <GhostCoinIcon size={9} />
               <span>{formatNumber(up.cost)}</span>
             </span>
@@ -140,7 +140,7 @@ export function TowerHeaderStrip({
       <div className="flex items-center gap-2">
         <TowerArtIcon type={tower.type} size={22} />
         <span
-          className="ss-disp font-bold text-xs sm:text-[13px] tracking-[0.02em] leading-none whitespace-nowrap"
+          className="ss-disp font-bold text-xs sm:text-[13px] md:text-sm tracking-[0.02em] leading-none whitespace-nowrap"
           style={{ color: TOWER_SPECS[tower.type].color }}
         >
           {getTowerDisplayName(tower.type, tower.level, tower.branch)}
@@ -150,7 +150,7 @@ export function TowerHeaderStrip({
             <MasteryStarIcon key={pip} filled={pip <= tower.level} size={9} />
           ))}
         </div>
-        <span className="ss-ui text-[11px] font-bold text-[#fef08a] leading-none whitespace-nowrap">
+        <span className="ss-ui text-[11px] md:text-[13px] font-bold text-[#fef08a] leading-none whitespace-nowrap">
           {formatNumber(tower.pops)} stops
         </span>
       </div>
@@ -193,7 +193,7 @@ const getBadge = (inspect: boolean, afford: boolean, lvl: string, border: string
     : `bg-[#09070d]/90 text-[#fef08a] ${border}`
   return (
     <span
-      className={`px-1.5 py-[1.5px] rounded text-[8.5px] font-extrabold leading-none border ${cls}`}
+      className={`px-1.5 py-[1.5px] rounded text-[8.5px] md:text-[10.5px] font-extrabold leading-none border ${cls}`}
     >
       {buy ? 'BUY' : <span>{lvl}</span>}
     </span>
@@ -202,7 +202,7 @@ const getBadge = (inspect: boolean, afford: boolean, lvl: string, border: string
 
 const coinPill = (cost: number, afford: boolean, compact: boolean) => (
   <span
-    className={`inline-flex items-center justify-center ${compact ? 'gap-0.5 text-[9.5px]' : 'gap-1 text-[10px]'} px-1.5 py-[2px] rounded bg-black/45 border border-amber-300/35 font-extrabold leading-none tabular-nums ${afford ? 'text-[#fef08a]' : 'text-[#fda4af]'}`}
+    className={`inline-flex items-center justify-center ${compact ? 'gap-0.5 text-[9.5px] md:text-[11.5px]' : 'gap-1 text-[10px] md:text-xs'} px-1.5 py-[2px] rounded bg-black/45 border border-amber-300/35 font-extrabold leading-none tabular-nums ${afford ? 'text-[#fef08a]' : 'text-[#fda4af]'}`}
   >
     <GhostCoinIcon size={compact ? 9 : 10} />
     <span>{formatNumber(cost)}</span>
@@ -289,7 +289,7 @@ function LinearUpgradeSlot(p: TowerInspectorProps) {
           )}
         </span>
         <div className="flex flex-col items-start justify-center gap-1 min-w-0">
-          <span className="text-[11px] font-bold text-[#ffffff] leading-[1.12] text-left">
+          <span className="text-[11px] md:text-[13px] font-bold text-[#ffffff] leading-[1.12] text-left">
             {nextUp.name}
           </span>
           {coinPill(scaledCost, canAfford, false)}
@@ -311,11 +311,11 @@ export function TowerInspector(p: TowerInspectorProps) {
         size="tile"
         title={`Targeting: ${tower.targetRule.toUpperCase()} — ${RULE_DESC[tower.targetRule]}. Click to cycle.`}
         onClick={() => p.onCycleTargetRule(tower.id)}
-        className="shrink-0 h-full w-[64px] sm:w-[70px] px-1"
+        className="shrink-0 h-full w-[64px] sm:w-[70px] md:w-[78px] px-1"
         icon={<TargetRuleIcon rule={tower.targetRule} size={18} />}
         label={tower.targetRule}
         iconClass="h-[20px]"
-        labelClass="text-[10px] font-extrabold uppercase tracking-[0.02em] leading-none"
+        labelClass="text-[10px] md:text-xs font-extrabold uppercase tracking-[0.02em] leading-none"
       />
       <div className="flex-1 min-w-0 h-full flex items-center gap-1.5">
         {tower.level === 1 || tower.level === 3 || tower.level === 4 ? (
@@ -351,7 +351,7 @@ export function TowerInspector(p: TowerInspectorProps) {
                         className="w-2 h-2 rounded-full shrink-0 border border-white/40"
                         style={{ backgroundColor: br.accentColor }}
                       />
-                      <span className="text-[10px] font-bold text-[#ffffff] leading-[1.1] text-center">
+                      <span className="text-[10px] md:text-xs font-bold text-[#ffffff] leading-[1.1] text-center">
                         {br.name}
                       </span>
                     </div>
@@ -364,7 +364,7 @@ export function TowerInspector(p: TowerInspectorProps) {
         {tower.level === 5 ? (
           <span
             title="Maximum Level 5 Apex Tower reached"
-            className="ss-chip ss-disp flex-1 h-full inline-flex items-center justify-center gap-2 px-3 rounded-[9px] bg-[#2a1f0f]/95 border-2 border-[#d4af37]/75 text-[#fef08a] font-bold text-xs leading-none"
+            className="ss-chip ss-disp flex-1 h-full inline-flex items-center justify-center gap-2 px-3 rounded-[9px] bg-[#2a1f0f]/95 border-2 border-[#d4af37]/75 text-[#fef08a] font-bold text-xs md:text-sm leading-none"
           >
             <MasteryStarIcon filled size={20} />
             <span className="leading-none">APEX MAX</span>
@@ -377,11 +377,11 @@ export function TowerInspector(p: TowerInspectorProps) {
         size="tile"
         title={`Sell this tower and recover +${formatNumber(refund)} Ghost Coins (72% refund)`}
         onClick={() => p.onSellTower(tower.id)}
-        className="shrink-0 h-full w-[56px] px-1"
+        className="shrink-0 h-full w-[56px] md:w-[66px] px-1"
         icon={<SellCoinBagIcon size={20} />}
         label={`+${formatNumber(refund)}`}
         iconClass="h-[20px]"
-        labelClass="text-[10px] font-extrabold text-[#fef08a] leading-none tabular-nums"
+        labelClass="text-[10px] md:text-xs font-extrabold text-[#fef08a] leading-none tabular-nums"
       />
       <StackBtn
         ui
@@ -389,11 +389,11 @@ export function TowerInspector(p: TowerInspectorProps) {
         size="tile"
         title="Close tower inspector and return to the 6-tower picker"
         onClick={p.onClearSelection}
-        className="shrink-0 h-full w-[48px] px-1"
+        className="shrink-0 h-full w-[48px] md:w-[58px] px-1"
         icon={<TowerGridIcon size={18} />}
         label="Back"
         iconClass="h-[20px]"
-        labelClass="text-[10px] font-bold leading-none"
+        labelClass="text-[10px] md:text-xs font-bold leading-none"
       />
     </div>
   )

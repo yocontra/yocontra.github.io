@@ -57,11 +57,11 @@ ironBrass | #2d2336,#1c1524,#100b17|rgba(218, 176, 82, 0.72)|#060409|rgba(245, 2
 
 const BASE_H_RE = /(?:^|\s)h-(?:\[[^\]]+\]|full|auto|screen|fit|min|max|\d+)/u
 const SIZE_CLS: Record<GameButtonSize, string> = {
-  xs: 'px-2.5 py-0.5 rounded-[7px] text-[10px] font-bold tracking-[0.06em]',
-  sm: 'px-3 py-0.5 rounded-[8px] text-[11px] font-bold tracking-[0.05em]',
-  md: 'px-3.5 py-1 rounded-[9px] text-xs sm:text-[13px] font-bold tracking-[0.04em]',
-  lg: 'px-5 py-1.5 rounded-[10px] text-sm sm:text-[15px] font-extrabold tracking-[0.08em]',
-  tile: 'px-1.5 py-1 rounded-[9px] text-[11px] font-bold tracking-[0.04em]',
+  xs: 'px-2.5 py-0.5 rounded-[7px] text-[10px] md:text-xs font-bold tracking-[0.06em]',
+  sm: 'px-3 py-0.5 rounded-[8px] text-[11px] md:text-[13px] font-bold tracking-[0.05em]',
+  md: 'px-3.5 py-1 rounded-[9px] text-xs sm:text-[13px] md:text-sm font-bold tracking-[0.04em]',
+  lg: 'px-5 py-1.5 rounded-[10px] text-sm sm:text-[15px] md:text-base font-extrabold tracking-[0.08em]',
+  tile: 'px-1.5 py-1 rounded-[9px] text-[11px] md:text-[13px] font-bold tracking-[0.04em]',
 }
 const SIZE_H: Record<GameButtonSize, string> = {
   xs: 'h-[28px]',
@@ -143,7 +143,7 @@ export function ButtonStack({
   icon,
   label,
   iconClass = 'h-[18px]',
-  labelClass = 'text-[10.5px] font-bold leading-none whitespace-nowrap',
+  labelClass = 'text-[10.5px] sm:text-xs md:text-[13px] font-bold leading-none whitespace-nowrap',
 }: {
   readonly icon: ReactNode
   readonly label: ReactNode

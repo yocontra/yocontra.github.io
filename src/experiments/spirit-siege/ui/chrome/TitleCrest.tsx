@@ -38,7 +38,7 @@ export function ViewportGothicFrame() {
 }
 
 const CREST_CHIP =
-  'ss-chip ss-disp inline-flex items-center justify-center gap-1 h-[22px] px-2 rounded-[6px] leading-none border'
+  'ss-chip ss-disp inline-flex items-center justify-center gap-1 h-[22px] md:h-[26px] px-2 md:px-2.5 rounded-[6px] leading-none border'
 
 export function GameTitleCrestBanner({
   title,
@@ -67,7 +67,7 @@ export function GameTitleCrestBanner({
         <h1 className="ss-disp text-xl sm:text-3xl [@media(max-height:450px)]:text-lg font-black tracking-[0.04em] leading-[1.06] bg-gradient-to-b from-[#fdf5dc] via-[#e8cf8a] to-[#b5872f] bg-clip-text text-transparent drop-shadow-[0_3px_10px_rgba(0,0,0,0.92)]">
           {title}
         </h1>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums leading-none">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] md:text-[13px] font-bold tabular-nums leading-none">
           <span
             className={`${CREST_CHIP} min-w-[52px] bg-[#142230]/90 border-[#79a7c7]/45 text-[#c8e0f0]`}
             title="Star Gems earned by defending sanctuaries and contracts — spend on Sanctuary Upgrades"
@@ -91,7 +91,7 @@ export function GameTitleCrestBanner({
           ) : null}
           {centuryUnlocked ? (
             <span
-              className="ss-chip ss-ui inline-flex items-center justify-center gap-1 h-[22px] px-2 rounded-[6px] border border-[#fef08a] text-[#140b02] font-extrabold leading-none shadow-[0_0_12px_rgba(250,204,21,0.5)]"
+              className="ss-chip ss-ui inline-flex items-center justify-center gap-1 h-[22px] md:h-[26px] px-2 md:px-2.5 rounded-[6px] border border-[#fef08a] text-[#140b02] font-extrabold leading-none shadow-[0_0_12px_rgba(250,204,21,0.5)]"
               style={{ backgroundImage: 'linear-gradient(180deg, #fef08a 0%, #d4af37 100%)' }}
               title="Round 100 Conquered! Astral Century Crown active (+15% Tower DMG & SPD permanently!)"
             >

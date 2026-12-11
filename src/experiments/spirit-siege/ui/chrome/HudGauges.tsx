@@ -18,11 +18,11 @@ export function ManorHealthGauge({ hp, maxHp }: { hp: number; maxHp: number }) {
   return (
     <div
       title={`Sanctuary Health: ${formatNumber(hp)} of ${formatNumber(maxHp)} remaining`}
-      className={`ss-chip inline-flex items-center gap-1 sm:gap-1.5 h-[34px] min-w-[78px] sm:min-w-[98px] shrink-0 px-2 rounded-[8px] border tabular-nums ${isLow ? 'bg-[#300b14]/90 border-[#d45d72]/75 animate-pulse' : 'ss-chip-bg border-[#c9a24b]/45'}`}
+      className={`ss-chip inline-flex items-center gap-1 sm:gap-1.5 h-[34px] md:h-[38px] min-w-[78px] sm:min-w-[98px] md:min-w-[108px] shrink-0 px-2 rounded-[8px] border tabular-nums ${isLow ? 'bg-[#300b14]/90 border-[#d45d72]/75 animate-pulse' : 'ss-chip-bg border-[#c9a24b]/45'}`}
     >
       <HouseHeartIcon size={14} />
       <div className="flex-1 min-w-0 flex flex-col justify-center gap-[3px]">
-        <div className="ss-ui flex items-center justify-center text-[10.5px] sm:text-[11.5px] font-bold leading-none text-[#fff6e0] whitespace-nowrap">
+        <div className="ss-ui flex items-center justify-center text-[10.5px] sm:text-[11.5px] md:text-[13px] font-bold leading-none text-[#fff6e0] whitespace-nowrap">
           <span>{formatNumber(hp)}</span>
           <span className="text-[#d6c8a8]">/{formatNumber(maxHp)}</span>
         </div>
@@ -51,9 +51,9 @@ export function TowerStatGauge({
   return (
     <div
       title={`${label}: ${valueText}`}
-      className="flex flex-col justify-center w-[68px] shrink-0 gap-[3px]"
+      className="flex flex-col justify-center w-[68px] md:w-[78px] shrink-0 gap-[3px]"
     >
-      <div className="ss-ui flex items-center justify-between text-[10px] font-bold leading-none">
+      <div className="ss-ui flex items-center justify-between text-[10px] md:text-xs font-bold leading-none">
         <span className="text-[#d4c4a2]">{label}</span>
         <span className="text-[#fff8e6] tabular-nums">{valueText}</span>
       </div>
@@ -120,7 +120,7 @@ export function GothicWaveRibbonBanner({
             {title}
           </div>
           <div
-            className={`ss-ui text-[10px] sm:text-[11px] font-bold tracking-[0.08em] uppercase mt-0.5 sm:mt-1 leading-tight text-center max-w-[80vw] ${isBoss ? 'text-[#ffd6de]' : 'text-[#a7f3e0]'}`}
+            className={`ss-ui text-[10px] sm:text-[11px] md:text-[13px] font-bold tracking-[0.08em] uppercase mt-0.5 sm:mt-1 leading-tight text-center max-w-[80vw] ${isBoss ? 'text-[#ffd6de]' : 'text-[#a7f3e0]'}`}
           >
             {subtitle}
           </div>
@@ -155,7 +155,7 @@ export function SovereignBossBar({
         <GhostPortraitIcon type={iconType} size={32} />
       </div>
       <div className="relative z-10 flex-1 min-w-0 flex flex-col justify-center">
-        <div className="ss-ui flex items-center justify-between gap-2 text-[11px] font-bold tracking-[0.03em] leading-none">
+        <div className="ss-ui flex items-center justify-between gap-2 text-[11px] md:text-[13px] font-bold tracking-[0.03em] leading-none">
           <span className="text-[#fff2f5] uppercase whitespace-nowrap drop-shadow">{label}</span>
           <span className="text-[#fef08a] shrink-0 tabular-nums">
             {formatNumber(hp)}/{formatNumber(maxHp)}

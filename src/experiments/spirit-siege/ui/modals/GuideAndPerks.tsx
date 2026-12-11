@@ -32,7 +32,7 @@ export function CenturyCrownModal({ onClaim }: { onClaim: () => void }) {
           <div className="[@media(max-height:450px)]:hidden">
             <CenturyCrownCrest size={72} />
           </div>
-          <span className="ss-ui px-2.5 py-1 rounded-full bg-[#3b290b] border border-[#fef08a]/75 text-[#fef08a] text-[10px] font-extrabold uppercase tracking-[0.14em] leading-none">
+          <span className="ss-ui px-2.5 py-1 rounded-full bg-[#3b290b] border border-[#fef08a]/75 text-[#fef08a] text-[10px] md:text-xs font-extrabold uppercase tracking-[0.14em] leading-none">
             Round 100 Conquered
           </span>
         </>
@@ -108,11 +108,13 @@ export function PerkDraftModal({
                     <div className="font-bold text-sm text-[#f7ecd0] leading-tight">
                       {perk.name}
                     </div>
-                    <div className="ss-serif text-xs text-[#cbbca0] font-medium">{perk.desc}</div>
+                    <div className="ss-serif text-xs md:text-sm text-[#cbbca0] font-medium">
+                      {perk.desc}
+                    </div>
                   </div>
                 </div>
                 <span
-                  className="ss-chip shrink-0 inline-flex items-center justify-center h-[24px] px-2 rounded-[6px] bg-[#0a070e]/85 border border-[#c9a24b]/40 font-bold text-[10px] leading-none"
+                  className="ss-chip shrink-0 inline-flex items-center justify-center h-[24px] px-2 rounded-[6px] bg-[#0a070e]/85 border border-[#c9a24b]/40 font-bold text-[10px] md:text-xs leading-none"
                   style={{ color: perk.color }}
                 >
                   <span>{perk.badge}</span>

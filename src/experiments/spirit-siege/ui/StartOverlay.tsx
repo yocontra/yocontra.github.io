@@ -53,7 +53,7 @@ function StartHeaderBar({ c }: { c: SiegeController }) {
       hasClaim ? (
         <span
           key="b"
-          className="px-1 py-[1px] rounded bg-[#072620]/95 border border-[#7ee6cc]/70 text-[8.5px] font-extrabold text-[#fef08a] leading-none tabular-nums"
+          className="px-1 py-[1px] rounded bg-[#072620]/95 border border-[#7ee6cc]/70 text-[8.5px] md:text-[10.5px] font-extrabold text-[#fef08a] leading-none tabular-nums"
         >
           {formatNumber(claimableGoalsCount)}
         </span>
@@ -100,7 +100,7 @@ function StartHeaderBar({ c }: { c: SiegeController }) {
               clickFeedback()
               onClick()
             }}
-            className="h-[48px] sm:w-[76px] px-1.5"
+            className="h-[48px] sm:w-[76px] md:w-[88px] md:h-[52px] px-1.5"
             icon={icon}
             label={label}
           />
@@ -133,12 +133,12 @@ function StartMapCard({ c }: { c: SiegeController }) {
       <div className="min-w-0 flex-1 flex flex-col justify-center">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
           <span
-            className="ss-ui shrink-0 inline-flex items-center justify-center h-[20px] px-2 rounded-[5px] text-[10px] font-bold uppercase tracking-[0.04em] leading-none border bg-[#120d1a]"
+            className="ss-ui shrink-0 inline-flex items-center justify-center h-[20px] md:h-[24px] px-2 rounded-[5px] text-[10px] md:text-xs font-bold uppercase tracking-[0.04em] leading-none border bg-[#120d1a]"
             style={{ borderColor: `${tierSpec.color}88`, color: tierSpec.color }}
           >
             {tierSpec.label}
           </span>
-          <span className="ss-ui text-xs font-semibold text-[#dfd2b4] leading-none">
+          <span className="ss-ui text-xs md:text-sm font-semibold text-[#dfd2b4] leading-none">
             {BIOME_PALETTES[selectedStartMap.biome].name}
           </span>
           <div className="flex items-center gap-0.5 ml-auto shrink-0">
@@ -151,10 +151,10 @@ function StartMapCard({ c }: { c: SiegeController }) {
             ))}
           </div>
         </div>
-        <div className="ss-disp font-bold text-sm sm:text-base text-[#fff7e2] mt-1 leading-tight tracking-[0.02em]">
+        <div className="ss-disp font-bold text-sm sm:text-base md:text-lg text-[#fff7e2] mt-1 leading-tight tracking-[0.02em]">
           #{selectedStartMap.level} {selectedStartMap.name}
         </div>
-        <div className="[@media(max-height:450px)]:hidden text-[12.5px] text-[#dcd0b6] leading-snug mt-0.5">
+        <div className="[@media(max-height:450px)]:hidden text-[12.5px] md:text-sm text-[#dcd0b6] leading-snug mt-0.5">
           {selectedStartMap.tacticalNote}
         </div>
         <div className="flex items-center gap-1.5 mt-1.5">
@@ -242,7 +242,7 @@ export function StartOverlay({ c }: { c: SiegeController }) {
                         meta: { ...prev.meta, difficulty: did },
                       }))
                     }}
-                    className={`ss-ui cursor-pointer h-[32px] px-1.5 rounded-[6px] border-2 inline-flex items-center justify-center text-[11px] font-bold tracking-[0.03em] uppercase leading-none transition-colors ${active ? '' : 'text-[#d9cba8] hover:text-[#ffffff] border-transparent'}`}
+                    className={`ss-ui cursor-pointer h-[32px] md:h-[36px] px-1.5 rounded-[6px] border-2 inline-flex items-center justify-center text-[11px] md:text-[13px] font-bold tracking-[0.03em] uppercase leading-none transition-colors ${active ? '' : 'text-[#d9cba8] hover:text-[#ffffff] border-transparent'}`}
                     style={
                       active
                         ? {

@@ -104,17 +104,17 @@ function EstateMapCard({
           className="w-full h-[92px] [@media(max-height:450px)]:h-[72px]"
         />
         <span
-          className="ss-disp absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] text-[9px] font-bold uppercase tracking-[0.08em] backdrop-blur-sm border border-[#c9a24b]/35 bg-[#0d0912]/88"
+          className="ss-disp absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] text-[9px] md:text-[11px] font-bold uppercase tracking-[0.08em] backdrop-blur-sm border border-[#c9a24b]/35 bg-[#0d0912]/88"
           style={{ color: tSpec.color }}
         >
           {tSpec.label}
         </span>
-        <span className="ss-disp absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-[5px] bg-[#0d0912]/88 text-[9px] font-bold text-[#c8e0f0] border border-[#c9a24b]/30">
+        <span className="ss-disp absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-[5px] bg-[#0d0912]/88 text-[9px] md:text-[11px] font-bold text-[#c8e0f0] border border-[#c9a24b]/30">
           {map.paths.length} {map.paths.length === 1 ? 'Lane' : 'Lanes'}
         </span>
       </div>
       <div className="flex items-start justify-between gap-1.5 leading-snug">
-        <span className="ss-disp font-bold text-xs text-[#fff7e2]">
+        <span className="ss-disp font-bold text-xs md:text-sm text-[#fff7e2]">
           #{map.level} {map.name}
         </span>
         <div className="flex items-center gap-0.5 shrink-0 mt-0.5">
@@ -123,8 +123,12 @@ function EstateMapCard({
           ))}
         </div>
       </div>
-      <div className="ss-ui text-[11px] font-semibold text-[#d4c4a2]">{bSpec.name}</div>
-      <div className="text-[12px] text-[#e8dcc2] leading-snug">{map.tacticalNote}</div>
+      <div className="ss-ui text-[11px] md:text-[13px] font-semibold text-[#d4c4a2]">
+        {bSpec.name}
+      </div>
+      <div className="text-[12px] md:text-[13px] text-[#e8dcc2] leading-snug">
+        {map.tacticalNote}
+      </div>
     </button>
   )
 }

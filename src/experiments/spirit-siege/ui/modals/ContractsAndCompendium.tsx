@@ -62,7 +62,7 @@ function DailyGoalRow({ goal, onClaim }: { goal: DailyGoal; onClaim: () => void 
             }}
           />
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-[#b8a786] mt-1 leading-none tabular-nums">
+        <div className="flex items-center gap-2 text-[11px] md:text-[13px] text-[#b8a786] mt-1 leading-none tabular-nums">
           <span className="leading-none">
             {formatNumber(goal.progress)} / {formatNumber(goal.target)}
           </span>
@@ -84,7 +84,7 @@ function DailyGoalRow({ goal, onClaim }: { goal: DailyGoal; onClaim: () => void 
           icon={goal.claimed ? <CheckSealIcon size={16} /> : <StarGemIcon size={16} />}
           label={goal.claimed ? 'Done' : 'Claim'}
           iconClass="h-[16px]"
-          labelClass="text-[9px] leading-none"
+          labelClass="text-[9px] md:text-[11px] leading-none"
         />
       ) : (
         <GameButton
@@ -95,7 +95,7 @@ function DailyGoalRow({ goal, onClaim }: { goal: DailyGoal; onClaim: () => void 
           onClick={onClaim}
           className="shrink-0 h-[46px] w-[72px] px-1"
         >
-          <span className="text-[10px] leading-none tabular-nums">
+          <span className="text-[10px] md:text-xs leading-none tabular-nums">
             {formatNumber(goal.progress)}/{formatNumber(goal.target)}
           </span>
         </GameButton>
@@ -115,7 +115,7 @@ export function DailyContractsModal({ c }: { c: SiegeController }) {
       headerRight={<GemChip starGems={starGems} />}
     >
       <div className="ss-card w-full p-2.5 rounded-[9px] border">
-        <div className="ss-disp text-[11px] font-bold text-[#d4c4a2] mb-2 flex items-center justify-between leading-none">
+        <div className="ss-disp text-[11px] md:text-[13px] font-bold text-[#d4c4a2] mb-2 flex items-center justify-between leading-none">
           <span className="ss-opt-text">7-Night Vigil</span>
           <span className="ss-opt-text text-[#e8cf8a]">Day {dailyStreak} / 7</span>
         </div>
@@ -124,7 +124,7 @@ export function DailyContractsModal({ c }: { c: SiegeController }) {
             <div
               key={day}
               title={`Night ${day} of 7${day <= dailyStreak ? ' — Completed' : ''}`}
-              className={`ss-disp h-[28px] rounded-[5px] flex items-center justify-center text-[10px] font-bold leading-none border ${day <= dailyStreak ? 'text-[#1b1104] border-[#f5e4b3]' : 'bg-[#120d17] text-[#8a7c62] border-[#c9a24b]/25'}`}
+              className={`ss-disp h-[28px] rounded-[5px] flex items-center justify-center text-[10px] md:text-xs font-bold leading-none border ${day <= dailyStreak ? 'text-[#1b1104] border-[#f5e4b3]' : 'bg-[#120d17] text-[#8a7c62] border-[#c9a24b]/25'}`}
               style={
                 day <= dailyStreak
                   ? { backgroundImage: 'linear-gradient(180deg, #ebd28f 0%, #b88b32 100%)' }
@@ -205,7 +205,7 @@ export function SpectralCompendiumModal({ c }: { c: SiegeController }) {
       <EntrySection
         heading="Special Traits (Round 3+)"
         entries={TRAIT_ENTRIES}
-        className="text-[12px]"
+        className="text-[12px] md:text-sm"
       />
       <div className="w-full grid grid-cols-1 min-[370px]:grid-cols-2 md:grid-cols-3 gap-1.5">
         {(Object.keys(GHOST_SPECS) as GhostType[]).map((gt) => {
@@ -220,7 +220,7 @@ export function SpectralCompendiumModal({ c }: { c: SiegeController }) {
                 >
                   {seen ? sp.name : 'Unknown Spirit'}
                 </div>
-                <div className="text-[11px] text-[#cbbca0] leading-snug mt-0.5">
+                <div className="text-[11px] md:text-[13px] text-[#cbbca0] leading-snug mt-0.5">
                   {seen ? sp.tip : 'Play more rounds to log this spirit.'}
                 </div>
               </div>

@@ -62,7 +62,7 @@ function OnboardingCoachCard({
         <OrnamentalCorners color="#d4af37" />
         <div className="min-w-0 flex-1 relative z-10">
           <div className="flex items-center gap-2 leading-none">
-            <span className="ss-disp text-[10px] font-bold uppercase tracking-[0.1em] leading-none text-[#d4af37]">
+            <span className="ss-disp text-[10px] md:text-xs font-bold uppercase tracking-[0.1em] leading-none text-[#d4af37]">
               Step {onboardingMeta.index}/5
             </span>
             <div className="flex items-center gap-1">
@@ -74,10 +74,10 @@ function OnboardingCoachCard({
               ))}
             </div>
           </div>
-          <div className="ss-disp text-xs sm:text-[13px] font-bold text-[#f7ecd0] leading-tight mt-0.5">
+          <div className="ss-disp text-xs sm:text-[13px] md:text-[15px] font-bold text-[#f7ecd0] leading-tight mt-0.5">
             {onboardingMeta.title}
           </div>
-          <div className="text-[12px] text-[#cbbca0] leading-snug mt-0.5">
+          <div className="text-[12px] md:text-sm text-[#cbbca0] leading-snug mt-0.5">
             {onboardingMeta.body}
           </div>
         </div>
@@ -120,7 +120,7 @@ function WaveScoutOverlay({ hud, hideScout }: { hud: HudSnapshot; hideScout: boo
     >
       {!hud.waveActive && hud.nextWavePreview.length > 0 ? (
         <div className="ss-chip-bg inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[#c9a24b]/45 backdrop-blur-sm shadow">
-          <span className="ss-disp ss-opt-text text-[10px] font-bold text-[#d4af37] uppercase tracking-[0.08em]">
+          <span className="ss-disp ss-opt-text text-[10px] md:text-xs font-bold text-[#d4af37] uppercase tracking-[0.08em]">
             Next:
           </span>
           <div className="flex items-center gap-1.5">
@@ -131,7 +131,7 @@ function WaveScoutOverlay({ hud, hideScout }: { hud: HudSnapshot; hideScout: boo
                 title={`${GHOST_SPECS[item.type].name} x${formatNumber(item.count)} — ${GHOST_SPECS[item.type].tip}`}
               >
                 <GhostPortraitIcon type={item.type} size={20} />
-                <span className="text-[10.5px] font-bold text-[#f3e7ca] tabular-nums leading-none">
+                <span className="text-[10.5px] md:text-xs font-bold text-[#f3e7ca] tabular-nums leading-none">
                   x{formatNumber(item.count)}
                 </span>
               </div>
@@ -147,7 +147,7 @@ function WaveScoutOverlay({ hud, hideScout }: { hud: HudSnapshot; hideScout: boo
               <span
                 key={pid}
                 title={`${perk.name}: ${perk.desc}`}
-                className="ss-chip-bg ss-disp inline-flex items-center justify-center h-[22px] px-2 rounded-[6px] border border-[#c9a24b]/40 text-[10px] font-bold leading-none shadow"
+                className="ss-chip-bg ss-disp inline-flex items-center justify-center h-[22px] md:h-[26px] px-2 md:px-2.5 rounded-[6px] border border-[#c9a24b]/40 text-[10px] md:text-xs font-bold leading-none shadow"
                 style={{ color: perk.color }}
               >
                 {perk.badge}
@@ -172,7 +172,7 @@ function TopPromptPill({
   return (
     <div className="ss-banner-in absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none w-[calc(100%-16px)] max-w-[430px] flex justify-center">
       <div
-        className={`ss-chip px-3 py-1.5 rounded-xl font-bold text-[11px] sm:text-xs shadow-xl border-2 flex flex-wrap items-center justify-center gap-2 pointer-events-auto text-center ${className}`}
+        className={`ss-chip px-3 py-1.5 rounded-xl font-bold text-[11px] sm:text-xs md:text-sm shadow-xl border-2 flex flex-wrap items-center justify-center gap-2 pointer-events-auto text-center ${className}`}
         style={style}
       >
         {children}
@@ -267,7 +267,7 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
           {hud.comboStreak >= 2 ? (
             <span
               title={`Active Elemental Combo Streak x${hud.comboStreak} (bonus Coins & Score!)`}
-              className="ss-banner-in ss-chip ss-disp pointer-events-auto inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] bg-[#0f2c27]/95 border border-[#52bfa4]/65 text-[#9ce5d1] font-bold text-[11px] whitespace-nowrap leading-none shadow-lg tabular-nums"
+              className="ss-banner-in ss-chip ss-disp pointer-events-auto inline-flex items-center justify-center h-[30px] md:h-[34px] px-2.5 md:px-3 rounded-[8px] bg-[#0f2c27]/95 border border-[#52bfa4]/65 text-[#9ce5d1] font-bold text-[11px] md:text-[13px] whitespace-nowrap leading-none shadow-lg tabular-nums"
             >
               <span className="leading-none">COMBO x{hud.comboStreak}</span>
             </span>

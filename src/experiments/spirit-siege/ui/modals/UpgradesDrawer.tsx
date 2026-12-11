@@ -44,13 +44,13 @@ function HomeUpgradeRow({
             <span className="ss-disp ss-opt-text" style={{ color: upgrade.color }}>
               {upgrade.name}
             </span>
-            <span className="ss-chip ss-disp inline-flex items-center justify-center h-[18px] px-1.5 rounded-[4px] bg-[#0a070f] border border-[#c9a24b]/35 text-[9.5px] text-[#d4c4a2] tabular-nums leading-none">
+            <span className="ss-chip ss-disp inline-flex items-center justify-center h-[18px] md:h-[22px] px-1.5 rounded-[4px] bg-[#0a070f] border border-[#c9a24b]/35 text-[9.5px] md:text-xs text-[#d4c4a2] tabular-nums leading-none">
               <span>
                 Lv.{level}/{upgrade.maxLevel}
               </span>
             </span>
           </div>
-          <div className="text-xs text-[#cbbca0] leading-snug">{upgrade.desc}</div>
+          <div className="text-xs md:text-sm text-[#cbbca0] leading-snug">{upgrade.desc}</div>
         </div>
       </div>
       <StackBtn
@@ -66,14 +66,14 @@ function HomeUpgradeRow({
           maxed ? (
             'MAX'
           ) : (
-            <span className="inline-flex items-center justify-center gap-0.5 text-[10px] leading-none tabular-nums">
+            <span className="inline-flex items-center justify-center gap-0.5 text-[10px] md:text-xs leading-none tabular-nums">
               <StarGemIcon size={10} />
               <span>{formatNumber(cost)}</span>
             </span>
           )
         }
         iconClass="h-[16px]"
-        labelClass="text-[9px] leading-none"
+        labelClass="text-[9px] md:text-[11px] leading-none"
       />
     </div>
   )
@@ -110,7 +110,7 @@ export function SanctuaryUpgradesDrawer({ c }: { c: SiegeController }) {
             <div className="ss-disp text-xs sm:text-sm font-black text-[#f5e1a4] leading-none">
               {c.currentMapName}
             </div>
-            <div className="text-[10px] text-[#cbbca0] mt-0.5">
+            <div className="text-[10px] md:text-xs text-[#cbbca0] mt-0.5">
               Live 3D Sanctuary Preview — upgrades appear immediately!
             </div>
           </div>
