@@ -178,7 +178,7 @@ export function EstateBenchesAndMoths({ tileLayout }: { tileLayout: MapTileLayou
       {[-7, 7].map((bx) => (
         <group key={`bn-${bx}`} position={[bx, 0, 12.35]} rotation={[0, Math.PI, 0]}>
           {P.m(m)`
-            ${[-0.72, 0.72].map((lx) => `g ${assets.benchSideGeom} | ${lx},0.44,0 | ir | 0,${-P.HPI},0 | 1`)}
+            ${[-0.72, 0.72].map((lx) => P.t`g ${assets.benchSideGeom} | ${lx},0.44,0 | ir | 0,${-P.HPI},0 | 1`)}
             ${[-0.14, 0.02, 0.18].map((sz) => `b 1.56,0.045,0.12 | 0,0.42,${sz} | wd | - | 3`)}
             ${[0.64, 0.8].map((by, bi) => `b 1.56,0.11,0.045 | 0,${by},${-0.22 - bi * 0.02} | wd | 0.16,0,0 | 1`)}
           `}

@@ -33,7 +33,10 @@
   }
 }
 /* printer's corners */
-:is(.ow-title, .ow-title-sheet):is(::before, ::after) {
+.ow-title::before,
+.ow-title::after,
+.ow-title-sheet::before,
+.ow-title-sheet::after {
   content: "";
   position: absolute;
   width: clamp(56px, 12vmin, 120px);
@@ -133,6 +136,7 @@
     color: var(--ow-ink);
     font: inherit;
     font-weight: 600;
+    font-variant-caps: all-small-caps;
     letter-spacing: var(--ow-track-label);
     font-size: var(--ow-fs-body);
     background: none;
@@ -204,7 +208,8 @@
     width: min(40rem, 100% - 8px);
     aspect-ratio: 7 / 5;
   }
-  .ow-title-sheet:is(::before, ::after) {
+  .ow-title-sheet::before,
+  .ow-title-sheet::after {
     bottom: calc(max(var(--ow-s3), var(--ow-sai-b)) + var(--ow-s6));
   }
 }

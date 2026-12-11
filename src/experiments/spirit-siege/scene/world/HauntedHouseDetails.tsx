@@ -47,7 +47,7 @@ export function VictorianWindow({
         ${shutters && `b ${shutterW},${height + 0.02},0.045 | ${sx},${crookedRightShutter ? -0.02 : 0},0.03 | wdB:b=.04,c=#3a3357 | 0,0,${crookedRightShutter ? -0.085 : 0} | 1`}
         ${flowerBox && `b ${width + 0.12},0.13,0.16 | 0,${-halfH - 0.12},0.11 | wdB:b=.04,r=.86 | - | 1`}
         g ${a.gothicWindowHoodGeom} | 0,${halfH + 0.01},0.04 | hood | - | 1 | ${width / 0.52},0.82,0.9
-        ${flowerBox && [-0.17, 0, 0.17].map((fx) => `g ${a.flowerBloomGeom} | ${fx},${-halfH - 0.055},0.11 | ${fx === 0 ? 'fl1' : 'fl0'} | - | - | 0.88`)}
+        ${flowerBox && [-0.17, 0, 0.17].map((fx) => P.t`g ${a.flowerBloomGeom} | ${fx},${-halfH - 0.055},0.11 | ${fx === 0 ? 'fl1' : 'fl0'} | - | - | 0.88`)}
       `}
       <mesh position={[0, 0, 0.025]}>
         <boxGeometry args={[width, height, 0.03]} />
@@ -145,7 +145,7 @@ export function MansionPorch({
           b 0.42,0.05,0.42 | 0,0.24,0 | wd | - | 1
           ${[-0.16, -0.05, 0.05, 0.16].map((sx) => `c 0.018,0.02,0.56,8 | ${sx},0.54,-0.18 | wd | -0.12,0,0 | 1`)}
           b 0.44,0.09,0.05 | 0,0.82,-0.22 | wd | -0.12,0,0 | 1
-          ${[-0.18, 0.18].map((rx) => `g ${a.rockerRunnerGeom} | ${rx},0.06,0 | wd:r=.88 | 0,${P.HPI},0 | 1`)}
+          ${[-0.18, 0.18].map((rx) => P.t`g ${a.rockerRunnerGeom} | ${rx},0.06,0 | wd:r=.88 | 0,${P.HPI},0 | 1`)}
         `}
       </group>
     </>

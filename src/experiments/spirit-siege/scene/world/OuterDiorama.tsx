@@ -60,7 +60,7 @@ function ConservatoryGazeboLandmark({
           b 0.82,0.022,0.022 | - | ${ch}
           b 0.82,0.022,0.022 | - | ${ch} | 0,${P.HPI},0
           ${P.rN(4, (_, _ang, c, s) => `c 0.024,0.028,0.12,8 | ${c * 0.42},0.1,${s * 0.42} | bn`)}
-          ${P.rN(4, (_, _ang, c, s) => `g ${a.flameGeom} | ${c * 0.42},0.17,${s * 0.42} | #fef08a | - | - | 0.22`)}
+          ${P.rN(4, (_, _ang, c, s) => P.t`g ${a.flameGeom} | ${c * 0.42},0.17,${s * 0.42} | #fef08a | - | - | 0.22`)}
         `}
       </group>
     </group>
@@ -99,8 +99,8 @@ function ScarecrowAndSignpostLandmark({
         {P.m(m)`
           b 0.74,0.64,0.7 | -0.75,0.32,-0.45 | w86 | - | 3
           ${pumpkins.flatMap(([p, s, glow]) => [
-            `g ${a.pumpkinGeom} | ${p} | ${glow ? 'pkGlow' : 'pkDim'} | - | 1 | ${s}`,
-            `g ${a.pumpkinStemGeom} | ${p} | stem | - | - | ${s}`,
+            P.t`g ${a.pumpkinGeom} | ${p} | ${glow ? 'pkGlow' : 'pkDim'} | - | 1 | ${s}`,
+            P.t`g ${a.pumpkinStemGeom} | ${p} | stem | - | - | ${s}`,
           ])}
         `}
         <group position={[0.78, 0, 0.28]}>
@@ -158,7 +158,7 @@ export function FenceWroughtIronSwags() {
     }
     return list
   }, [])
-  return P.x`${cables.map((c) => `g ${c.geom} | - | ir:c=#25283a,r=.44,m=.72`)}`
+  return P.x`${cables.map((c) => P.t`g ${c.geom} | - | ir:c=#25283a,r=.44,m=.72`)}`
 }
 
 export function GrandOuterDioramaLandmarks({

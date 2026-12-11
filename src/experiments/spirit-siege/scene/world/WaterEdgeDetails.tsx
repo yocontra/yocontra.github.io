@@ -109,7 +109,7 @@ export function WaterEdgeStorytelling({
         >
           {P.m(m)`
             g ${assets.lilyPadGeom} | - | pad
-            ${l.hasFlower && `g ${assets.flowerBloomGeom} | 0,0.02,0 | flw | - | - | 1.1`}
+            ${l.hasFlower && P.t`g ${assets.flowerBloomGeom} | 0,0.02,0 | flw | - | - | 1.1`}
           `}
         </group>
       ))}

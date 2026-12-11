@@ -40,7 +40,7 @@ function PineTreeBody({ pineMat, sh }: { pineMat: ShaderMaterial; sh: number }) 
       <group position={[0, 1.02, 0]}>
         {P.m(
           m,
-        )`${PINE_TIERS.map(([p, r, s]) => `g ${a.pineCrownGeom} | ${p} | pm | ${r} | ${sh} | ${s}`)}`}
+        )`${PINE_TIERS.map(([p, r, s]) => P.t`g ${a.pineCrownGeom} | ${p} | pm | ${r} | ${sh} | ${s}`)}`}
       </group>
     </group>
   )
@@ -89,8 +89,8 @@ function WillowTreeBody({
         {P.m(m)`${P.rF(
           5,
           (wi, ang, ca, sa) => [
-            `g ${a.spanishMossGeom} | ${ca * 0.96},0.22,${sa * 0.96} | ms | 0,${ang + 0.4},0 | ${sh} | 1.05,${1.25 + (wi % 2) * 0.22},1.05`,
-            `g ${a.spanishMossGeom} | ${ca * 0.62 - sa * 0.28},0.32,${sa * 0.62 + ca * 0.28} | ms2 | 0,${ang + 1.6},0 | - | 0.86,${1.02 + ((wi + 1) % 2) * 0.2},0.86`,
+            P.t`g ${a.spanishMossGeom} | ${ca * 0.96},0.22,${sa * 0.96} | ms | 0,${ang + 0.4},0 | ${sh} | 1.05,${1.25 + (wi % 2) * 0.22},1.05`,
+            P.t`g ${a.spanishMossGeom} | ${ca * 0.62 - sa * 0.28},0.32,${sa * 0.62 + ca * 0.28} | ms2 | 0,${ang + 1.6},0 | - | 0.86,${1.02 + ((wi + 1) % 2) * 0.2},0.86`,
           ],
           0.25,
         )}`}
@@ -126,15 +126,15 @@ function OakTreeBody({
       `}
       <group position={[0, 2.12, 0]}>
         {P.m(m)`
-          ${[a.treeBranchLGeom, a.treeBranchRGeom, a.treeBranchBackGeom].map((g) => `g ${g} | - | bk | - | ${sh}`)}
+          ${[a.treeBranchLGeom, a.treeBranchRGeom, a.treeBranchBackGeom].map((g) => P.t`g ${g} | - | bk | - | ${sh}`)}
           g ${a.treeBranchTwigGeom} | -0.68,0.5,0.18 | bk | 0.1,2.2,0.1 | ${sh}
           g ${a.treeBranchTwigGeom} | 0.65,0.42,0.08 | bk | -0.1,-0.35,-0.15 | ${sh}
-          ${OAK_CLUSTERS.map(([p, s]) => `g ${a.foliageClusterGeom} | ${p} | lf | - | ${sh} | ${s}`)}
+          ${OAK_CLUSTERS.map(([p, s]) => P.t`g ${a.foliageClusterGeom} | ${p} | lf | - | ${sh} | ${s}`)}
         `}
         <group ref={mossSwayRef}>
           {P.m(
             m,
-          )`${OAK_MOSS.map(([p, s, r], mi) => `g ${a.spanishMossGeom} | ${p} | m${mi % 2} | 0,${r},0 | - | ${s}`)}`}
+          )`${OAK_MOSS.map(([p, s, r], mi) => P.t`g ${a.spanishMossGeom} | ${p} | m${mi % 2} | 0,${r},0 | - | ${s}`)}`}
         </group>
       </group>
     </group>

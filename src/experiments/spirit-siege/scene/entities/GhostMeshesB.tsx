@@ -137,7 +137,7 @@ export const EmberGhostMesh = memo(function EmberGhostMeshImpl({
         ${P.s((s) => `bs 0.072,8,8 | ${s * 0.12},1.24,-0.365 | #fef9c3`)}
       `}
       <group ref={rigRefs.ornamentRef} position={[0, 1.56, 0]}>
-        {P.x`${P.rN(4, (_, _ang, c, s) => `g ${a.flameGeom} | ${c * 0.34},0,${s * 0.34} | #fef08a,e=#f97316,ei=2.3 | - | - | 0.75`)}`}
+        {P.x`${P.rN(4, (_, _ang, c, s) => P.t`g ${a.flameGeom} | ${c * 0.34},0,${s * 0.34} | #fef08a,e=#f97316,ei=2.3 | - | - | 0.75`)}`}
       </group>
     </group>
   )

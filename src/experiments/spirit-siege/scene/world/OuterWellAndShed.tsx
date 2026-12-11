@@ -41,9 +41,9 @@ export function MourningCoachLandmark({ y }: { y: number }) {
         b 1.48,0.14,2.75 | 0,0.6,0.02 | wdB:b=.04,c=#543825,r=.86 | - | 1
         ${P.s((s) => `c 0.04,0.055,1.9,10 | ${s * 0.52},0.44,2.28 | wd:r=.86 | ${P.HPI + 0.14},0,0 | 1`)}
         b 1.26,0.06,0.08 | 0,0.54,1.56 | i74
-        ${SPRINGS.map(([sx, sy, sz, r]) => `g ${a.coachSpringGeom} | ${sx},${sy},${sz} | i78 | 0,${r},0 | 1`)}
+        ${SPRINGS.map(([sx, sy, sz, r]) => P.t`g ${a.coachSpringGeom} | ${sx},${sy},${sz} | i78 | 0,${r},0 | 1`)}
         g ${a.carriageCabinGeom} | 0,1.56,-0.24 | cab | 0,${P.HPI},0 | 3
-        ${URN_FINIALS.map((fp) => `g ${a.urnGeom} | ${fp} | br | - | - | 0.58`)}
+        ${URN_FINIALS.map((fp) => P.t`g ${a.urnGeom} | ${fp} | br | - | - | 0.58`)}
         b 1.64,0.055,2.16 | 0,1.32,-0.24 | br
         ${P.sF((s) => [
           `b 0.24,0.05,0.42 | ${s * 0.86},0.68,-0.24 | ir | - | 1`,
@@ -153,7 +153,7 @@ export function WishingWellLandmark({
           `b 0.04,0.18,0.14 | ${s * 0.77},1.66,0 | ir`,
           `b 2.06,0.1,0.1 | 0,2.22,${s * 0.78} | wd | - | 1`,
           `b 2.18,0.1,1.38 | 0,2.58,${s * 0.53} | slate:c=${roofTint},r=.78 | ${s * 0.654},0,0 | 3`,
-          `g ${a.wellGableGeom} | ${s * 0.86},2.24,0 | wdB:r=.86,b=.04,c=#7c563a | 0,${P.HPI},0`,
+          P.t`g ${a.wellGableGeom} | ${s * 0.86},2.24,0 | wdB:r=.86,b=.04,c=#7c563a | 0,${P.HPI},0`,
         ])}
         b 1.94,0.14,0.16 | 0,2.24,0 | wd | - | 1
         c 0.085,0.085,1.66,12 | 0,1.66,0 | w84 | 0,0,${P.HPI}

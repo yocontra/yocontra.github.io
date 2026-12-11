@@ -64,7 +64,7 @@ export const SunTowerBody = memo(function SunTowerBodyImpl({
         c 0.96,1.08,0.28,8 | 0,0.14,0 | moss:b=.06,r=.88 | - | 3
         c 0.78,0.88,0.2,8 | 0,0.36,0 | b2 | - | 3
         c 0.46,0.62,0.48,8 | 0,0.66,0 | st82:c=${isTeam ? '#d8d2e0' : '#475569'} | - | 3
-        ${P.rF(4, (_, __, c, s) => [`c 0.085,0.07,0.04,8 | ${c * 0.9},0.3,${s * 0.9} | ir`, `c 0.048,0.056,0.24,8 | ${c * 0.9},0.44,${s * 0.9} | bn | - | 1`, `g ${a.flameGeom} | ${c * 0.9},0.57,${s * 0.9} | fl | - | - | 0.34`], Math.PI / 4)}
+        ${P.rF(4, (_, __, c, s) => [`c 0.085,0.07,0.04,8 | ${c * 0.9},0.3,${s * 0.9} | ir`, `c 0.048,0.056,0.24,8 | ${c * 0.9},0.44,${s * 0.9} | bn | - | 1`, P.t`g ${a.flameGeom} | ${c * 0.9},0.57,${s * 0.9} | fl | - | - | 0.34`], Math.PI / 4)}
         c 0.68,0.56,0.16,8 | 0,0.92,0 | ir:c=#262438,m=.72,r=.34 | - | 1
         t 0.56,0.052,8,24 | 0,1.36,0 | br | ${P.HPI},0,0 | 1
         ${P.rN(nozzleCount, (_, ang, c, s) => `c 0.048,0.072,0.22,8 | ${c * 0.64},1.36,${s * 0.64} | br | 0,${-ang},${-P.HPI} | 1`)}
@@ -77,7 +77,7 @@ export const SunTowerBody = memo(function SunTowerBodyImpl({
             const ang = (pi * Math.PI * 2) / pillarCount
             return [
               `b 0.24,0.03,0.03 | ${Math.cos(ang) * 0.6},${colH * 0.82 + 0.1},${Math.sin(ang) * 0.6} | ir | 0,${-ang},0`,
-              `g ${a.victorianLanternGeom} | ${Math.cos(ang) * 0.72},${colH * 0.82},${Math.sin(ang) * 0.72} | ln | - | - | 0.5`,
+              P.t`g ${a.victorianLanternGeom} | ${Math.cos(ang) * 0.72},${colH * 0.82},${Math.sin(ang) * 0.72} | ln | - | - | 0.5`,
             ]
           })}
           c 0.35,0.38,0.88,12 | 0,0.54,0 | ${isTeam ? '#a7f3d0' : '#fef08a'},e=${isTeam ? '#34d399' : '#f59e0b'},ei=1.25,op=.34,dw

@@ -23,7 +23,7 @@ function FireCoinKettleTurret({
         c ${0.33 * ks},${0.33 * ks},0.07,14 | 0,${-0.18 + 0.65 * ks},-0.16 | #fef08a,e=#eab308,ei=2.3
         g ${a.cauldronGeom} | 0,-0.18,-0.16 | mt:c=#475569,m=.8,r=.28 | - | 1 | ${ks}
         g ${a.cannonBarrelGeom} | 0,0.16,0.54 | br | ${P.HPI - 0.1},0,0 | 1 | 1.15,0.85,1.15
-        ${level >= 4 && P.s((s) => `g ${a.cannonBarrelGeom} | ${s * 0.36},0.18,0.42 | #facc15,r=.18,m=.88 | ${P.HPI - 0.1},0,0 | 1 | 0.58,0.72,0.58`)}
+        ${level >= 4 && P.s((s) => P.t`g ${a.cannonBarrelGeom} | ${s * 0.36},0.18,0.42 | #facc15,r=.18,m=.88 | ${P.HPI - 0.1},0,0 | 1 | 0.58,0.72,0.58`)}
       `}
       {level >= 5 ? (
         <group ref={spinARef} position={[0, 0.86, -0.16]}>
@@ -53,7 +53,7 @@ function FireStandardCannonTurret({
     <group>
       {P.m(m)`
         ${barrelXs.flatMap((bxPos) => [
-          `g ${a.cannonBarrelGeom} | ${bxPos},${baseY},${baseZ} | brl | ${P.HPI - tilt},0,0 | 1 | ${bW},${scaleY},${bW}`,
+          P.t`g ${a.cannonBarrelGeom} | ${bxPos},${baseY},${baseZ} | brl | ${P.HPI - tilt},0,0 | 1 | ${bW},${scaleY},${bW}`,
           `t ${level === 1 ? 0.2 : 0.175},0.036,8,16 | ${bxPos},${mY},${mZ} | br | ${-tilt},0,0`,
           `bs ${level === 1 ? 0.11 : 0.095},10,10 | ${bxPos},${mY},${mZ - 0.02} | #fef08a`,
         ])}
@@ -91,7 +91,7 @@ export const FireTowerBody = memo(function FireTowerBodyImpl({
         ${P.sF((s) => [
           `c 0.14,0.18,0.28,8 | ${s * 0.84},0.14,0.62 | st:r=.86 | - | 3`,
           `c 0.04,0.06,0.2,6 | ${s * 0.84},0.36,0.62 | ir | - | 1`,
-          `g ${a.flameGeom} | ${s * 0.84},0.46,0.62 | fl | - | - | 0.42`,
+          P.t`g ${a.flameGeom} | ${s * 0.84},0.46,0.62 | fl | - | - | 0.42`,
         ])}
         ${
           isCoin
@@ -108,7 +108,7 @@ export const FireTowerBody = memo(function FireTowerBodyImpl({
       `}
       <group ref={animRefs.turretRef} position={[0, 0.27, 0]}>
         {P.m(m)`
-          ${P.s((s) => `g ${a.carriageCheekGeom} | ${s * 0.36},0.38,-0.04 | ch | 0,${P.HPI},0`)}
+          ${P.s((s) => P.t`g ${a.carriageCheekGeom} | ${s * 0.36},0.38,-0.04 | ch | 0,${P.HPI},0`)}
           b 0.88,0.12,0.14 | 0,0.28,0.26 | wd | - | 1
           b 0.88,0.12,0.14 | 0,0.25,-0.36 | wd | - | 1
           ${level >= 2 && 'b 0.96,0.54,0.08 | 0,0.64,0.36 | shd | -0.18,0,0'}

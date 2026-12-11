@@ -81,6 +81,7 @@
 .ow-feat-mw-step {
   padding: 0 var(--ow-s1) var(--ow-lift-sc);
   font: 600 var(--ow-fs-body) var(--ow-font-text);
+  font-variant-caps: all-small-caps;
   &.next {
     margin-left: auto;
   }

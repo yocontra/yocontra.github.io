@@ -150,29 +150,57 @@ function Gm({ g, pos, rot, scale, mat, castShadow, receiveShadow }: GmSpec) {
   )
 }
 
+const REBASE_RE = /@@OBJ:(?<idx>\d+)@@/gu
+
+export interface PartFragment {
+  readonly isPartFrag: true
+  readonly src: string
+  readonly objs: unknown[]
+}
+
+function appendTagVal(v: unknown, out: { src: string; objs: unknown[] }): void {
+  if (v === false || v === null || v === undefined) {
+    return
+  }
+  if (Array.isArray(v)) {
+    for (const item of v) {
+      if (item !== false && item !== null && item !== undefined) {
+        appendTagVal(item, out)
+        out.src += '\n'
+      }
+    }
+    return
+  }
+  if (typeof v === 'object' && 'isPartFrag' in v) {
+    const frag = v as PartFragment
+    const base = out.objs.length
+    out.src += frag.src.replace(REBASE_RE, (_, idx: string) => `@@OBJ:${base + Number(idx)}@@`)
+    out.objs.push(...frag.objs)
+    return
+  }
+  if (typeof v === 'object') {
+    out.src += `@@OBJ:${out.objs.length}@@`
+    out.objs.push(v)
+    return
+  }
+  out.src += String(v)
+}
+
 function joinPartTag(strings: TemplateStringsArray, vals: unknown[]) {
-  const objs: unknown[] = []
-  let src = ''
+  const out = { src: '', objs: [] as unknown[] }
   for (let i = 0; i < strings.length; i++) {
-    src += strings[i]
-    if (i >= vals.length) {
-      continue
-    }
-    const v = vals[i]
-    if (v === false || v === null || v === undefined) {
-      continue
-    }
-    if (Array.isArray(v) && (v.length === 0 || typeof v[0] === 'string')) {
-      src += v.join('\n')
-    } else if (typeof v === 'object') {
-      src += `@@OBJ:${objs.length}@@`
-      objs.push(v)
-    } else {
-      src += String(v)
+    out.src += strings[i]
+    if (i < vals.length) {
+      appendTagVal(vals[i], out)
     }
   }
-  return { src, objs }
+  return out
 }
+
+const fragTag = (strings: TemplateStringsArray, ...vals: unknown[]): PartFragment => ({
+  isPartFrag: true,
+  ...joinPartTag(strings, vals),
+})
 
 const tokOr = <T,>(
   raw: string | undefined,
@@ -433,6 +461,7 @@ export const P = {
   Gm,
   m,
   mt,
+  t: fragTag,
   x,
   Sh,
   s,

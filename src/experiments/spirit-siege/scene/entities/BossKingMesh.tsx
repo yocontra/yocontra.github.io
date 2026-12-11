@@ -107,7 +107,7 @@ function KingBossArmsAndWisps({ rigRefs }: { rigRefs: GhostMeshProps['rigRefs'] 
       <group ref={rigRefs.ornamentRef} position={[0, 1.24, 0]}>
         {P.x`
           t 1.12,0.044,8,28 | - | #f43f5e,e=#e11d48,ei=1.65 | ${P.HPI},0,0
-          ${P.rN(3, (_, __, c, s) => `g ${a.flameGeom} | ${c * 1.12},0.15,${s * 1.12} | #fef08a,e=#fbbf24,ei=2.2 | - | - | 0.78`)}
+          ${P.rN(3, (_, __, c, s) => P.t`g ${a.flameGeom} | ${c * 1.12},0.15,${s * 1.12} | #fef08a,e=#fbbf24,ei=2.2 | - | - | 0.78`)}
         `}
       </group>
     </group>

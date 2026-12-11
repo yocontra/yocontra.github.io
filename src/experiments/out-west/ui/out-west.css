@@ -28,6 +28,9 @@ body {
   touch-action: none;
   outline: none;
 }
+.touch-only {
+  display: none;
+}
 @media (hover: none) and (pointer: coarse) {
   .desktop-only {
     display: none;

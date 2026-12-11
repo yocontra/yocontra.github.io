@@ -217,7 +217,7 @@ export const SneakyGhostMesh = memo(function SneakyGhostMeshImpl({
         mat={mat}
       />
       <group ref={rigRefs.tailOrShawlRef} position={[0, 1.15, 0.16]}>
-        {P.x`${P.s((s) => `g ${a.shawlRibbonGeom} | ${s * 0.18},${s > 0 ? -0.04 : 0},0 | ${shawl} | 0,${s * 0.18},0`)}`}
+        {P.x`${P.s((s) => P.t`g ${a.shawlRibbonGeom} | ${s * 0.18},${s > 0 ? -0.04 : 0},0 | ${shawl} | 0,${s * 0.18},0`)}`}
       </group>
       <group ref={rigRefs.ornamentRef} position={[0, 0.85, 0]}>
         {P.x`t 0.6,0.032,8,22 | - | #d8b4fe,e=#a855f7,ei=1.6,op=${opacity} | ${Math.PI / 2.1},0.2,0`}

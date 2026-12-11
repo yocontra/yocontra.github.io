@@ -36,7 +36,7 @@ export function YardBridge({ br }: { br: YardBridgeDef }) {
           ]),
         ])}
         ${PLANKS.map((px) => `b 0.28,0.08,1.92 | ${px},${0.24 + (1 - (px / 1.15) ** 2) * 0.14},0 | wdB | 0,0,${-px * 0.16} | 3`)}
-        ${[-0.82, 0.82].map((rz) => `g ${a.bridgeArchRibGeom} | 0,0.02,${rz} | wd:c=#5b3a22,r=.84 | - | 3 | 1,0.64,1`)}
+        ${[-0.82, 0.82].map((rz) => P.t`g ${a.bridgeArchRibGeom} | 0,0.02,${rz} | wd:c=#5b3a22,r=.84 | - | 3 | 1,0.64,1`)}
       `}
     </group>
   )
@@ -73,7 +73,7 @@ export function SculptedCrypt({ x, z, rotY }: { x: number; z: number; rotY: numb
         g ${a.cryptPedimentGeom} | 0,1.79,0.02 | stB:r=.82 | - | 1
         g ${a.urnGeom} | 0,2.52,0.72 | pl:c=#aeb8c7,r=.68 | - | 1 | 0.82
         g ${a.gothicWindowHoodGeom} | 0,1.32,0.68 | pl | - | 1 | 1.1,0.78,1.1
-        ${P.sF((s) => [`g ${a.cauldronGeom} | ${s * 0.5},0.54,0.94 | ir | - | - | 0.24`, `g ${a.flameGeom} | ${s * 0.5},0.66,0.94 | #e9d5ff,e=#a855f7,ei=2.2 | - | - | 0.52`])}
+        ${P.sF((s) => [P.t`g ${a.cauldronGeom} | ${s * 0.5},0.54,0.94 | ir | - | - | 0.24`, P.t`g ${a.flameGeom} | ${s * 0.5},0.66,0.94 | #e9d5ff,e=#a855f7,ei=2.2 | - | - | 0.52`])}
         g ${a.ivyVineGeom} | -0.74,0.24,0.38 | ivy | 0,${-P.HPI},0 | - | 0.6,0.42,0.6
       `}
     </group>
@@ -151,7 +151,7 @@ export function YardPropItem({
       <group position={[prop.x, 0, prop.z]} rotation={[0, prop.rotY, 0]} scale={0.86}>
         {P.m({ fl: mFl })`
           b 1.76,0.24,1.44 | 0,0.12,0 | stB | - | 3
-          ${[-0.42, 0, 0.42].map((fx) => `g ${a.flowerBloomGeom} | ${fx},1.12,0.1 | fl | - | - | 1.15`)}
+          ${[-0.42, 0, 0.42].map((fx) => P.t`g ${a.flowerBloomGeom} | ${fx},1.12,0.1 | fl | - | - | 1.15`)}
         `}
         {[-0.36, 0.36].map((hx, hi) => (
           <mesh

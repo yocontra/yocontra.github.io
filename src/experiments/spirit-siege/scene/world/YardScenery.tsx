@@ -56,7 +56,7 @@ function EstatePerimeterWall() {
       return [
         `b 0.72,1.7,0.72 | ${sx * 18},0.85,${pz} | cs | - | 3`,
         `b 0.88,0.16,0.88 | ${sx * 18},1.76,${pz} | cc | - | 1`,
-        `g ${a.urnGeom} | ${sx * 18},1.84,${pz} | urn | - | 1 | 1.25`,
+        P.t`g ${a.urnGeom} | ${sx * 18},1.84,${pz} | urn | - | 1 | 1.25`,
       ]
     })}
   `

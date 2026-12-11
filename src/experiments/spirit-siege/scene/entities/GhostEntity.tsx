@@ -111,11 +111,11 @@ function GhostStatusOverlays({
         ${(type === 'boss' || type === 'dreadnought') && `br 1.45,1.62,32 | 0,${0.106 + ringZOff},0 | #fbbf24,op=.42,ds,dw | ${-P.HPI},0,0`}
         ${hpRatio < 0.99 && `bp ${barWidth + 0.08},0.16 | 0,${barY},-0.015 | #020617,op=.85,ds`}
         ${hpRatio < 0.99 && `bp ${barWidth * fill},0.1 | ${-(barWidth * (1 - fill)) * 0.5},${barY},0.01 | ${hpColor},ds`}
-        ${isFrozen && `g ${a.iceCrystalClusterGeom} | 0,0.96,0 | #e0f2fe,e=#38bdf8,ei=1.15,r=.14,m=.12,op=.48`}
+        ${isFrozen && P.t`g ${a.iceCrystalClusterGeom} | 0,0.96,0 | #e0f2fe,e=#38bdf8,ei=1.15,r=.14,m=.12,op=.48`}
       `}
       {isBurning ? (
         <group ref={burnFlamesRef} position={[0, 0.35, 0]}>
-          {P.x`${P.rN(3, (_, ang) => `g ${a.flameGeom} | ${Math.cos(ang) * 0.4},0,${Math.sin(ang) * 0.4} | #fef08a,e=#f97316,ei=2.2 | - | - | 0.72`)}`}
+          {P.x`${P.rN(3, (_, ang) => P.t`g ${a.flameGeom} | ${Math.cos(ang) * 0.4},0,${Math.sin(ang) * 0.4} | #fef08a,e=#f97316,ei=2.2 | - | - | 0.72`)}`}
         </group>
       ) : null}
     </>
