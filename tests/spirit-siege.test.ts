@@ -108,6 +108,44 @@ describe('spirit-siege maps, terrain, and daily challenge', () => {
       expect(map.paths.length).toBeGreaterThanOrEqual(1)
       for (const path of map.paths) {
         expect(path.length).toBeGreaterThanOrEqual(2)
+        const start = path[0]
+        const end = path[path.length - 1]
+        if (!(start && end)) {
+          throw new Error(`Invalid path endpoints on ${map.name}`)
+        }
+        const [pCol, pRow] = [Math.round(start[0] / TILE_SIZE), Math.round(start[1] / TILE_SIZE)]
+        const [dCol, dRow] = [Math.round(end[0] / TILE_SIZE), Math.round(end[1] / TILE_SIZE)]
+        // At least 5 full tiles strictly between every portal and front door.
+        expect(Math.hypot(pCol - dCol, pRow - dRow)).toBeGreaterThanOrEqual(6)
+        const walkableTiles = path
+          .slice(1)
+          .reduce(
+            (acc, pt, idx) =>
+              acc +
+              (Math.abs(pt[0] - (path[idx]?.[0] ?? 0)) + Math.abs(pt[1] - (path[idx]?.[1] ?? 0))) /
+                TILE_SIZE,
+            0,
+          )
+        expect(walkableTiles).toBeGreaterThanOrEqual(10)
+      }
+      for (const ov of map.overpasses ?? []) {
+        const path = map.paths[ov.upperPathIndex]
+        const a = path?.[ov.upperSegmentIndex]
+        const b = path?.[ov.upperSegmentIndex + 1]
+        if (!(a && b)) {
+          throw new Error(`Invalid overpass segment on ${map.name}`)
+        }
+        const onSeg =
+          ov.axis === 'ns'
+            ? a[0] === ov.x &&
+              b[0] === ov.x &&
+              Math.min(a[1], b[1]) <= ov.z &&
+              ov.z <= Math.max(a[1], b[1])
+            : a[1] === ov.z &&
+              b[1] === ov.z &&
+              Math.min(a[0], b[0]) <= ov.x &&
+              ov.x <= Math.max(a[0], b[0])
+        expect(onSeg).toBe(true)
       }
       const layout = buildMapTileLayout(map)
       expect(layout.tiles.size).toBeGreaterThan(0)

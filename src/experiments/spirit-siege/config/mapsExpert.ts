@@ -27,14 +27,14 @@ Ultimate 4-way siege! Build a Seance Shrine core to supercharge all 4 bridges.
 Three fast swamp lanes race across glowing marsh canals straight for the east sanctuary.
 The center lane sprints straight across! Hold the east canal & central merge immediately.
 ===
-23|Eclipse Overpass|crimson|423|0,0,-8|0|courtyard|3|-|0,2:ns:2,0
--16,2 8,2 8,-4 0,-4 0,-6 ; 16,-6 10,-6 10,6 4,6 4,-4 0,-4 0,-6 ; 0,10 0,-6
+23|Eclipse Overpass|crimson|423|0,0,-8|0|courtyard|3|-|0,2:ns:2,1
+-16,2 8,2 8,-4 0,-4 0,-6 ; 16,-6 10,-6 10,6 4,6 4,-4 0,-4 0,-6 ; -12,10 0,10 0,-6
 -5,-3:crypt -5,3:fountain 7,4:tree -7,-4:tree -2,-1:lamp 3,-1:lamp 7,1:grave -3,4:grave
 Three ruthless crimson portals storm the northern sanctuary—one charging straight over a stone viaduct.
 Watch the south sprint lane racing straight over the viaduct—freeze & burst early!
 ===
 24|Grand Obsidian Keep|moonlit|424|0,0,0|0|courtyard|4|-5,-3,-5,3 5,-3,5,3 -4,-3,4,-3 -4,3,4,3
--16,0 -4,0 -4,4 0,4 0,2 ; 16,0 4,0 4,4 0,4 0,2 ; 0,-10 0,-4 -4,-4 -4,4 0,4 0,2 ; 0,10 0,2
+-16,0 -4,0 -4,4 0,4 0,2 ; 16,0 4,0 4,4 0,4 0,2 ; -12,-10 0,-10 0,-4 -4,-4 -4,4 0,4 0,2 ; 14,10 0,10 0,2
 -7,-3:crypt 7,-3:crypt -7,3:fountain 7,3:fountain -3,-1:lamp 3,-1:lamp -3,4:grave 3,4:grave
 Four cardinal gates assault a central moated island keep across four wooden drawbridges.
 The ultimate 4-bridge fortress! Pack the inner moat island with Seance Shrine & Elixir Brewer auras.
