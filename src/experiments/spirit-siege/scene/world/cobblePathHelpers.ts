@@ -96,7 +96,9 @@ function paintSingleCobbleStone(
     ctx,
     [st.x, st.y, st.x + st.w * 0.35, st.y + st.h],
     `0:rgb(${clampB(cr + 28)}, ${clampB(cg + 28)}, ${clampB(cb + 28)})|0.52:rgb(${cr}, ${cg}, ${cb})|1:rgb(${clampB(cr - 32)}, ${clampB(cg - 32)}, ${clampB(cb - 32)})`,
+    false,
   )
+  ctx.fill()
   ctx.save()
   ctx.clip()
   rects(ctx, 6, (g) => [

@@ -120,17 +120,35 @@ const shadowFlags = (sh?: number) => ({
   ...(sh === 1 || sh === 3 ? { castShadow: true } : {}),
   ...(sh === 2 || sh === 3 ? { receiveShadow: true } : {}),
 })
+const lookupMapMat = (mat: string, map?: MatMap): MatDef | undefined => {
+  if (Array.isArray(map) && mat.startsWith('#')) {
+    const idx = Number(mat.slice(1))
+    if (Number.isInteger(idx) && idx >= 0 && idx < map.length) {
+      return map[idx]
+    }
+  }
+  return (map as Record<string, MatDef> | undefined)?.[mat]
+}
 const resolveMat = (mat: MatDef | string | undefined, map?: MatMap): MatDef | undefined => {
   if (typeof mat !== 'string') {
     return mat
   }
-  const found = (map as Record<string, MatDef> | undefined)?.[mat] ?? baseMatMap()[mat]
+  const found = lookupMapMat(mat, map) ?? baseMatMap()[mat]
   if (found) {
     return found
   }
   return mat.startsWith('#') || mat.includes(':') || mat.includes(',')
     ? parseMatSpec(mat)
     : undefined
+}
+const resolveBasicMat = (
+  mat: MatDef | MatBasicProps | string | undefined,
+  map?: MatMap,
+): MatBasicProps | MatDef => {
+  if (typeof mat !== 'string') {
+    return mat ?? { color: '#ffffff' }
+  }
+  return lookupMapMat(mat, map) ?? (mat.startsWith('#') ? parseMatSpec(mat, true) : { color: mat })
 }
 
 function Gm({ g, pos, rot, scale, mat, castShadow, receiveShadow }: GmSpec) {
@@ -163,6 +181,10 @@ function appendTagVal(v: unknown, out: { src: string; objs: unknown[] }): void {
     return
   }
   if (Array.isArray(v)) {
+    if (v.length > 0 && typeof v[0] === 'number') {
+      out.src += v.join(',')
+      return
+    }
     for (const item of v) {
       if (item !== false && item !== null && item !== undefined) {
         appendTagVal(item, out)
@@ -310,13 +332,7 @@ function parseLineInto(line: string, ctx: PartContext) {
   const basicKey = BASIC_GEO[row.kind]
   if (basicKey) {
     spec[basicKey] = args
-    if (typeof row.mat === 'string') {
-      spec.basic =
-        (ctx.mats as Record<string, MatBasicProps> | undefined)?.[row.mat] ??
-        (row.mat.startsWith('#') ? parseMatSpec(row.mat, true) : { color: row.mat })
-    } else {
-      spec.basic = row.mat ?? { color: '#ffffff' }
-    }
+    spec.basic = resolveBasicMat(row.mat, ctx.mats)
   } else {
     spec[ROW_GEO[row.kind] ?? 'box'] = args
     const resolved = resolveMat(row.mat as MatDef | string | undefined, ctx.mats)

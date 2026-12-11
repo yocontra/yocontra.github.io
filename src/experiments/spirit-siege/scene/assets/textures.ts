@@ -80,8 +80,11 @@ const applyGrad = (ctx: Ctx2D, g: CanvasGradient, spec: string) => {
   ctx.fillStyle = g
 }
 
-export const linGrad = (ctx: Ctx2D, c: R4, spec: string, rect?: R4) => {
+export const linGrad = (ctx: Ctx2D, c: R4, spec: string, rect?: R4 | false) => {
   applyGrad(ctx, ctx.createLinearGradient(c[0], c[1], c[2], c[3]), spec)
+  if (rect === false) {
+    return
+  }
   const r = rect ?? [0, 0, ctx.canvas.width, ctx.canvas.height]
   ctx.fillRect(r[0], r[1], r[2], r[3])
 }
