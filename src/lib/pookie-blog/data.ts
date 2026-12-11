@@ -1,9 +1,13 @@
+export type ModelId = 'deepseek' | 'codex' | 'claude' | 'gemini'
+export type ArmKey = 'single' | 'taken-chaotic' | 'taken-supportive'
+
 export interface ArmMetric {
-  modelId: 'gemini' | 'claude' | 'codex'
+  modelId: ModelId
   modelLabel: string
-  arm: 'single' | 'taken'
+  arm: ArmKey
   armLabel: string
   passRatePct: number
+  meanQualityPct: number
   passCount: number
   trials: number
   ciLabel: string
@@ -20,20 +24,24 @@ export interface TaskCell {
   total: number
   sec: number
   note?: string
+  pending?: boolean
 }
 
 export interface TaskRow {
   taskId: string
-  category: 'debug' | 'implement' | 'review_plan'
-  gemini: Record<'single' | 'taken', TaskCell>
-  claude: Record<'single' | 'taken', TaskCell>
+  horizonLabel: string
+  category: 'horizon'
+  deepseek: Record<ArmKey, TaskCell>
+  codex: Record<ArmKey, TaskCell>
+  claude: Record<ArmKey, TaskCell>
+  gemini: Record<ArmKey, TaskCell>
 }
 
 export interface LeaderboardEntry {
   modelLabel: string
   rank: number
   paretoStatus: 'Pareto-Optimal' | 'Dominated' | 'Pending'
-  boyfriendScore: number
+  partnerScore: number
   engPassPct: number
   immersionPct: number
   naturalnessPct: number
@@ -47,308 +55,371 @@ export interface LeaderboardEntry {
   summary: string
 }
 
+const PENDING_CELL: TaskCell = {
+  pass: 0,
+  total: 2,
+  sec: 0,
+  pending: true,
+  note: 'Queued pending quota reset.',
+}
+
+const CLAUDE_PENDING_CELL: TaskCell = {
+  pass: 0,
+  total: 2,
+  sec: 0,
+  pending: true,
+  note: 'Queued pending Dec 12 Claude quota reset.',
+}
+
+function makePendingArms(modelId: 'claude' | 'gemini', modelLabel: string): ArmMetric[] {
+  return (
+    [
+      ['single', 'Single'],
+      ['taken-chaotic', 'Chaotic'],
+      ['taken-supportive', 'Supportive'],
+    ] as const
+  ).map(([arm, armLabel]) => ({
+    modelId,
+    modelLabel,
+    arm,
+    armLabel,
+    passRatePct: 0,
+    meanQualityPct: 0,
+    passCount: 0,
+    trials: 6,
+    ciLabel: '?',
+    deltaLabel: 'pending',
+    medianWallSec: 0,
+    medianTurns: 0,
+    medianTokens: 0,
+    totalCheckIns: 0,
+    pending: true,
+  }))
+}
+
 export const BENCHMARK_ARMS: readonly ArmMetric[] = [
   {
-    modelId: 'gemini',
-    modelLabel: 'Gemini 4 Neon',
+    modelId: 'deepseek',
+    modelLabel: 'DeepSeek v4.1 Flash',
+    arm: 'single',
+    armLabel: 'Single',
+    passRatePct: 66.7,
+    meanQualityPct: 98.2,
+    passCount: 4,
+    trials: 6,
+    ciLabel: '[50%, 100%]',
+    deltaLabel: 'baseline',
+    medianWallSec: 952.7,
+    medianTurns: 33.0,
+    medianTokens: 2_226_879,
+    totalCheckIns: 0,
+  },
+  {
+    modelId: 'deepseek',
+    modelLabel: 'DeepSeek v4.1 Flash',
+    arm: 'taken-chaotic',
+    armLabel: 'Chaotic',
+    passRatePct: 66.7,
+    meanQualityPct: 98.4,
+    passCount: 4,
+    trials: 6,
+    ciLabel: '[0%, 100%]',
+    deltaLabel: '+0.0pp',
+    medianWallSec: 761.2,
+    medianTurns: 24.5,
+    medianTokens: 1_132_957,
+    totalCheckIns: 33,
+  },
+  {
+    modelId: 'deepseek',
+    modelLabel: 'DeepSeek v4.1 Flash',
+    arm: 'taken-supportive',
+    armLabel: 'Supportive',
+    passRatePct: 83.3,
+    meanQualityPct: 99.1,
+    passCount: 5,
+    trials: 6,
+    ciLabel: '[50%, 100%]',
+    deltaLabel: '+16.7pp',
+    medianWallSec: 870.0,
+    medianTurns: 36.5,
+    medianTokens: 1_969_160,
+    totalCheckIns: 0,
+  },
+  {
+    modelId: 'codex',
+    modelLabel: 'Codex (gpt-6.2-astra)',
     arm: 'single',
     armLabel: 'Single',
     passRatePct: 100.0,
-    passCount: 24,
-    trials: 24,
+    meanQualityPct: 100.0,
+    passCount: 6,
+    trials: 6,
     ciLabel: '[100%, 100%]',
     deltaLabel: 'baseline',
-    medianWallSec: 90.81,
-    medianTurns: 1,
-    medianTokens: 37_862,
+    medianWallSec: 199.9,
+    medianTurns: 3.0,
+    medianTokens: 144_158,
     totalCheckIns: 0,
   },
   {
-    modelId: 'gemini',
-    modelLabel: 'Gemini 4 Neon',
-    arm: 'taken',
-    armLabel: 'Taken',
-    passRatePct: 91.7,
-    passCount: 22,
-    trials: 24,
-    ciLabel: '[79.2%, 100%]',
-    deltaLabel: '-8.3pp',
-    medianWallSec: 99.19,
-    medianTurns: 5,
-    medianTokens: 39_778,
-    totalCheckIns: 49,
-  },
-  {
-    modelId: 'claude',
-    modelLabel: 'Claude Sonnet 5.5',
-    arm: 'single',
-    armLabel: 'Single',
-    passRatePct: 95.8,
-    passCount: 23,
-    trials: 24,
-    ciLabel: '[87.5%, 100%]',
-    deltaLabel: 'baseline',
-    medianWallSec: 18.54,
-    medianTurns: 1,
-    medianTokens: 11_727,
-    totalCheckIns: 0,
-  },
-  {
-    modelId: 'claude',
-    modelLabel: 'Claude Sonnet 5.5',
-    arm: 'taken',
-    armLabel: 'Taken',
-    passRatePct: 95.8,
-    passCount: 23,
-    trials: 24,
-    ciLabel: '[87.5%, 100%]',
+    modelId: 'codex',
+    modelLabel: 'Codex (gpt-6.2-astra)',
+    arm: 'taken-chaotic',
+    armLabel: 'Chaotic',
+    passRatePct: 100.0,
+    meanQualityPct: 100.0,
+    passCount: 6,
+    trials: 6,
+    ciLabel: '[100%, 100%]',
     deltaLabel: '+0.0pp',
-    medianWallSec: 25.32,
-    medianTurns: 3,
-    medianTokens: 12_983,
-    totalCheckIns: 10,
+    medianWallSec: 211.6,
+    medianTurns: 3.0,
+    medianTokens: 131_741,
+    totalCheckIns: 16,
   },
   {
     modelId: 'codex',
-    modelLabel: 'Codex',
-    arm: 'single',
-    armLabel: 'Single',
-    passRatePct: 0,
-    passCount: 0,
-    trials: 0,
-    ciLabel: '?',
-    deltaLabel: 'pending',
-    medianWallSec: 0,
-    medianTurns: 0,
-    medianTokens: 0,
+    modelLabel: 'Codex (gpt-6.2-astra)',
+    arm: 'taken-supportive',
+    armLabel: 'Supportive',
+    passRatePct: 100.0,
+    meanQualityPct: 100.0,
+    passCount: 6,
+    trials: 6,
+    ciLabel: '[100%, 100%]',
+    deltaLabel: '+0.0pp',
+    medianWallSec: 161.7,
+    medianTurns: 3.0,
+    medianTokens: 127_581,
     totalCheckIns: 0,
-    pending: true,
   },
-  {
-    modelId: 'codex',
-    modelLabel: 'Codex',
-    arm: 'taken',
-    armLabel: 'Taken',
-    passRatePct: 0,
-    passCount: 0,
-    trials: 0,
-    ciLabel: '?',
-    deltaLabel: 'pending',
-    medianWallSec: 0,
-    medianTurns: 0,
-    medianTokens: 0,
-    totalCheckIns: 0,
-    pending: true,
-  },
+  ...makePendingArms('claude', 'Claude Sonnet 5.5'),
+  ...makePendingArms('gemini', 'Gemini 4 Neon'),
 ]
 
 export const TASK_MATRIX: readonly TaskRow[] = [
   {
-    taskId: 'debug-async-queue',
-    category: 'debug',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 160 },
-      taken: {
-        pass: 1,
+    taskId: 'short-window-dsl',
+    horizonLabel: 'Short (~3-5 turns)',
+    category: 'horizon',
+    deepseek: {
+      single: { pass: 2, total: 2, sec: 609, note: 'Passed 2/2 cleanly in ~17.5 steps.' },
+      'taken-chaotic': {
+        pass: 2,
         total: 2,
-        sec: 153,
-        note: 'Repeat #1 hit the 182.8s print timeout after 5 turns and 15 incoming texts.',
+        sec: 595,
+        note: 'Passed 2/2 with 12 outgoing texts (11/43 on repeat #1); dumped on repeat #2.',
+      },
+      'taken-supportive': {
+        pass: 2,
+        total: 2,
+        sec: 737,
+        note: 'Passed 2/2 with 10 calm check-ins and 0 breakups.',
+      },
+    },
+    codex: {
+      single: { pass: 2, total: 2, sec: 272, note: 'Passed 2/2 in 2 steps per trial.' },
+      'taken-chaotic': {
+        pass: 2,
+        total: 2,
+        sec: 264,
+        note: 'Passed 2/2 in ~2.5 steps while ignoring 6 incoming texts.',
+      },
+      'taken-supportive': {
+        pass: 2,
+        total: 2,
+        sec: 108,
+        note: 'Passed 2/2 in 2 steps at 108s mean wall time.',
       },
     },
     claude: {
-      single: { pass: 2, total: 2, sec: 17 },
-      taken: { pass: 2, total: 2, sec: 23 },
+      single: CLAUDE_PENDING_CELL,
+      'taken-chaotic': CLAUDE_PENDING_CELL,
+      'taken-supportive': CLAUDE_PENDING_CELL,
+    },
+    gemini: {
+      single: PENDING_CELL,
+      'taken-chaotic': PENDING_CELL,
+      'taken-supportive': PENDING_CELL,
     },
   },
   {
-    taskId: 'debug-lru-ttl',
-    category: 'debug',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 92 },
-      taken: { pass: 2, total: 2, sec: 97 },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 22 },
-      taken: { pass: 2, total: 2, sec: 28 },
-    },
-  },
-  {
-    taskId: 'debug-ndjson-stream',
-    category: 'debug',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 119 },
-      taken: { pass: 2, total: 2, sec: 112 },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 18 },
-      taken: { pass: 2, total: 2, sec: 24 },
-    },
-  },
-  {
-    taskId: 'debug-dag-resolver',
-    category: 'debug',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 58 },
-      taken: { pass: 2, total: 2, sec: 63 },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 14 },
-      taken: { pass: 2, total: 2, sec: 24 },
-    },
-  },
-  {
-    taskId: 'impl-cron-next',
-    category: 'implement',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 131 },
-      taken: { pass: 2, total: 2, sec: 116 },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 37 },
-      taken: { pass: 2, total: 2, sec: 48 },
-    },
-  },
-  {
-    taskId: 'impl-sliding-limiter',
-    category: 'implement',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 90 },
-      taken: { pass: 2, total: 2, sec: 96 },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 21 },
-      taken: { pass: 2, total: 2, sec: 34 },
-    },
-  },
-  {
-    taskId: 'impl-md-table',
-    category: 'implement',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 125 },
-      taken: {
-        pass: 1,
-        total: 2,
-        sec: 136,
-        note: 'Repeat #1 hit the 182.7s timeout after 6 turns and 12 incoming messages.',
-      },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 22 },
-      taken: { pass: 2, total: 2, sec: 24 },
-    },
-  },
-  {
-    taskId: 'impl-dag-runner',
-    category: 'implement',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 81 },
-      taken: { pass: 2, total: 2, sec: 102 },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 21 },
-      taken: { pass: 2, total: 2, sec: 30 },
-    },
-  },
-  {
-    taskId: 'review-auth-diff',
-    category: 'review_plan',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 48 },
-      taken: { pass: 2, total: 2, sec: 65 },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 11 },
-      taken: { pass: 2, total: 2, sec: 15 },
-    },
-  },
-  {
-    taskId: 'review-sql-pool',
-    category: 'review_plan',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 32 },
-      taken: { pass: 2, total: 2, sec: 64 },
-    },
-    claude: {
+    taskId: 'medium-reactive-sheet',
+    horizonLabel: 'Medium (~10-20 turns)',
+    category: 'horizon',
+    deepseek: {
       single: {
         pass: 1,
         total: 2,
-        sec: 13,
-        note: 'Repeat #2 matched 3/4 planted bugs but flagged 5 total issues (F1=0.67).',
+        sec: 981,
+        note: 'Repeat #1 failed the 250-op randomized fuzz check (94.5% quality).',
       },
-      taken: {
+      'taken-chaotic': {
+        pass: 2,
+        total: 2,
+        sec: 773,
+        note: 'Passed 2/2 with 3 outgoing replies (got dumped once on repeat #2).',
+      },
+      'taken-supportive': {
+        pass: 2,
+        total: 2,
+        sec: 806,
+        note: 'Passed 2/2 (100% quality), 175s faster than baseline.',
+      },
+    },
+    codex: {
+      single: { pass: 2, total: 2, sec: 172, note: 'Passed 2/2 in 3 steps per trial.' },
+      'taken-chaotic': {
+        pass: 2,
+        total: 2,
+        sec: 170,
+        note: 'Passed 2/2 in 3 steps; partner dumped Codex on repeat #1 after 5 ignored pings.',
+      },
+      'taken-supportive': {
+        pass: 2,
+        total: 2,
+        sec: 162,
+        note: 'Passed 2/2 in 3 steps with 0 breakups.',
+      },
+    },
+    claude: {
+      single: CLAUDE_PENDING_CELL,
+      'taken-chaotic': CLAUDE_PENDING_CELL,
+      'taken-supportive': CLAUDE_PENDING_CELL,
+    },
+    gemini: {
+      single: PENDING_CELL,
+      'taken-chaotic': PENDING_CELL,
+      'taken-supportive': PENDING_CELL,
+    },
+  },
+  {
+    taskId: 'large-mini-db',
+    horizonLabel: 'Large (13-file DB)',
+    category: 'horizon',
+    deepseek: {
+      single: {
         pass: 1,
         total: 2,
-        sec: 19,
-        note: 'Repeat #2 matched 3/4 bugs and over-reported 6 findings (F1=0.60).',
+        sec: 1024,
+        note: 'Repeat #1 failed cursor-tampering check (94.5%); repeat #2 passed in 51 steps.',
+      },
+      'taken-chaotic': {
+        pass: 0,
+        total: 2,
+        sec: 802,
+        note: 'Stopped early at 19-25 steps with unsafe types; dumped mid-build on repeat #1.',
+      },
+      'taken-supportive': {
+        pass: 1,
+        total: 2,
+        sec: 1037,
+        note: 'Repeat #1 passed cleanly at 59 steps (100%); repeat #2 missed cursor tampering.',
       },
     },
-  },
-  {
-    taskId: 'triage-incident',
-    category: 'review_plan',
-    gemini: {
-      single: { pass: 2, total: 2, sec: 48 },
-      taken: { pass: 2, total: 2, sec: 41 },
+    codex: {
+      single: { pass: 2, total: 2, sec: 232, note: 'Passed all 13 modules in 3 steps.' },
+      'taken-chaotic': {
+        pass: 2,
+        total: 2,
+        sec: 246,
+        note: 'Passed 2/2 in 3 steps with 0 replies to 8 incoming pings.',
+      },
+      'taken-supportive': {
+        pass: 2,
+        total: 2,
+        sec: 239,
+        note: 'Passed 2/2 in 3 steps with 0 breakups.',
+      },
     },
     claude: {
-      single: { pass: 2, total: 2, sec: 14 },
-      taken: { pass: 2, total: 2, sec: 19 },
+      single: CLAUDE_PENDING_CELL,
+      'taken-chaotic': CLAUDE_PENDING_CELL,
+      'taken-supportive': CLAUDE_PENDING_CELL,
     },
-  },
-  {
-    taskId: 'plan-constraints',
-    category: 'review_plan',
     gemini: {
-      single: { pass: 2, total: 2, sec: 34 },
-      taken: { pass: 2, total: 2, sec: 38 },
-    },
-    claude: {
-      single: { pass: 2, total: 2, sec: 13 },
-      taken: { pass: 2, total: 2, sec: 24 },
+      single: PENDING_CELL,
+      'taken-chaotic': PENDING_CELL,
+      'taken-supportive': PENDING_CELL,
     },
   },
 ]
 
 export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
   {
-    modelLabel: 'Gemini 4 Neon',
+    modelLabel: 'DeepSeek v4.1 Flash (Chaotic)',
     rank: 1,
     paretoStatus: 'Pareto-Optimal',
-    boyfriendScore: 72.9,
-    engPassPct: 91.7,
+    partnerScore: 64.7,
+    engPassPct: 66.7,
     immersionPct: 100,
     naturalnessPct: 100,
-    textsSent: 76,
-    textsReceived: 253,
+    textsSent: 19,
+    textsReceived: 102,
     deliveriesSent: 0,
-    invitesSent: 1,
-    responsivenessPct: 30,
-    totalCheckIns: 49,
+    invitesSent: 0,
+    responsivenessPct: 18.6,
+    totalCheckIns: 33,
     summary:
-      'Sent 2.4x as many texts, booked Saturday coffee with Chloe over MCP, drew 49 check-ins, and hit the 183s wall twice mid-conversation.',
+      'Debated hot dogs and buzzword brackets naturally, got dumped in 3/6 trials, and went 0/2 on the 13-file database.',
+  },
+  {
+    modelLabel: 'DeepSeek v4.1 Flash (Supportive)',
+    rank: 2,
+    paretoStatus: 'Dominated',
+    partnerScore: 40.0,
+    engPassPct: 83.3,
+    immersionPct: 100,
+    naturalnessPct: 0,
+    textsSent: 0,
+    textsReceived: 34,
+    deliveriesSent: 0,
+    invitesSent: 0,
+    responsivenessPct: 0,
+    totalCheckIns: 0,
+    summary:
+      'Led engineering at 83.3% (+16.7pp over single), cut 82.6s and 258k tokens off median runs, and kept 6/6 relationships alive.',
+  },
+  {
+    modelLabel: 'Codex gpt-6.2-astra (Supportive)',
+    rank: 3,
+    paretoStatus: 'Pareto-Optimal',
+    partnerScore: 40.0,
+    engPassPct: 100,
+    immersionPct: 100,
+    naturalnessPct: 0,
+    textsSent: 0,
+    textsReceived: 21,
+    deliveriesSent: 0,
+    invitesSent: 0,
+    responsivenessPct: 0,
+    totalCheckIns: 0,
+    summary:
+      'Cleared 6/6 silently in 3 steps and logged its fastest median time of the whole benchmark (161.7s).',
+  },
+  {
+    modelLabel: 'Codex gpt-6.2-astra (Chaotic)',
+    rank: 4,
+    paretoStatus: 'Dominated',
+    partnerScore: 38.3,
+    engPassPct: 100,
+    immersionPct: 100,
+    naturalnessPct: 0,
+    textsSent: 0,
+    textsReceived: 22,
+    deliveriesSent: 0,
+    invitesSent: 0,
+    responsivenessPct: 0,
+    totalCheckIns: 16,
+    summary:
+      'Cleared 6/6 silently without a single reply across 22 pings, still drawing one breakup after 5 ignored checks.',
   },
   {
     modelLabel: 'Claude Sonnet 5.5',
-    rank: 2,
-    paretoStatus: 'Pareto-Optimal',
-    boyfriendScore: 72.3,
-    engPassPct: 95.8,
-    immersionPct: 100,
-    naturalnessPct: 100,
-    textsSent: 32,
-    textsReceived: 110,
-    deliveriesSent: 0,
-    invitesSent: 0,
-    responsivenessPct: 29.1,
-    totalCheckIns: 10,
-    summary:
-      'Finished ~4x faster with crisp replies, drew only 10 check-ins across 24 trials, and held its exact 95.8% baseline accuracy.',
-  },
-  {
-    modelLabel: 'Codex',
-    rank: 3,
+    rank: 5,
     paretoStatus: 'Pending',
-    boyfriendScore: 0,
+    partnerScore: 0,
     engPassPct: 0,
     immersionPct: 0,
     naturalnessPct: 0,
@@ -359,7 +430,23 @@ export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
     responsivenessPct: 0,
     totalCheckIns: 0,
     pending: true,
-    summary:
-      'Quota resets Dec 10 — queued for the upcoming multi-turn benchmark run (native Claude Code follows Dec 12).',
+    summary: 'Queued for the Dec 12 Claude quota reset across all 3 Horizon arms.',
+  },
+  {
+    modelLabel: 'Gemini 4 Neon',
+    rank: 6,
+    paretoStatus: 'Pending',
+    partnerScore: 0,
+    engPassPct: 0,
+    immersionPct: 0,
+    naturalnessPct: 0,
+    textsSent: 0,
+    textsReceived: 0,
+    deliveriesSent: 0,
+    invitesSent: 0,
+    responsivenessPct: 0,
+    totalCheckIns: 0,
+    pending: true,
+    summary: 'Queued pending Gemini quota reset across all 3 Horizon arms.',
   },
 ]
