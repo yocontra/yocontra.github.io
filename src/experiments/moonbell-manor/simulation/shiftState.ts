@@ -1,5 +1,12 @@
 import { getConfig, SHIFT_CONFIGS, type ShiftConfig } from '../config/rules.ts'
-import type { HudTelemetry, InnUpgrades, ShiftSummary } from '../types.ts'
+import type {
+  CareerStats,
+  DailyContract,
+  HudTelemetry,
+  InnUpgrades,
+  ProgressEvent,
+  ShiftSummary,
+} from '../types.ts'
 
 /** Returns the clamped ShiftConfig for a 1-based shift level. */
 export function getShiftConfig(level: number): ShiftConfig {
@@ -139,5 +146,37 @@ export function getEffectiveStationCapacity(shift: number, upgrades?: Partial<In
     cauldronCount: 3,
     tableCount: 4,
     familiarPounceRange: cat > 0 ? 4.0 + cat * 0.55 : 0,
+  }
+}
+
+const CONTRACT_CAREER_KEY: Record<ProgressEvent, keyof CareerStats | null> = {
+  serve_teas: 'totalServed',
+  bless_offerings: null,
+  deliver_blessed: 'totalBlessed',
+  complete_duos: 'totalDuos',
+  reunite_keepsakes: 'totalKeepsakes',
+  calm_props: 'totalCalmed',
+  cleanse_ecto: 'totalCleansed',
+}
+
+// The daily Hearth task counts the ritual. Career trophies count deliveries.
+export function advanceGoals(
+  { career, dailyContracts }: { career: CareerStats; dailyContracts: DailyContract[] },
+  kind: ProgressEvent,
+  streak = 0,
+) {
+  const key = CONTRACT_CAREER_KEY[kind]
+  return {
+    career: key
+      ? {
+          ...career,
+          [key]: career[key] + 1,
+          bestStreak: Math.max(career.bestStreak, streak),
+          ...(kind === 'reunite_keepsakes' ? { totalServed: career.totalServed + 1 } : {}),
+        }
+      : career,
+    dailyContracts: dailyContracts.map((e) =>
+      e.id === kind ? { ...e, progress: Math.min(e.target, e.progress + 1) } : e,
+    ),
   }
 }

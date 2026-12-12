@@ -24,7 +24,12 @@ import {
   type SceneRenderState,
   SceneWorld,
 } from './SceneWorld.tsx'
-import { computeCameraRig, tickTransientEffects, updateSceneCamera } from './sceneEffects.ts'
+import {
+  computeCameraRig,
+  setToast,
+  tickTransientEffects,
+  updateSceneCamera,
+} from './sceneEffects.ts'
 import {
   checkShiftEnd,
   spawnPatronOrder,
@@ -150,6 +155,9 @@ function handleActAndBellInput(
   touch.taps.ping = 0
   const pingHeld = Boolean(touch.held.ping || input.actions.ping)
   if (pingTap || (pingHeld && !trackers.lastPingKey) || (pingHeld && s.bellCooldown <= 0)) {
+    if (pingTap && preview.label === 'Bell' && preview.prompt) {
+      setToast(s, preview.prompt)
+    }
     performBellPing(ctx)
   }
   trackers.lastPingKey = pingHeld

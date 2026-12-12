@@ -10,7 +10,10 @@ import {
   buildMoonbellOnboardingMeta,
   resolveMoonbellOnboardingStep,
 } from '../src/experiments/moonbell-manor/platform/onboarding.ts'
-import { moonbellSaveStore } from '../src/experiments/moonbell-manor/platform/save.ts'
+import {
+  DEFAULT_CAREER,
+  moonbellSaveStore,
+} from '../src/experiments/moonbell-manor/platform/save.ts'
 import {
   computeFeverState,
   computeNeededTeaMap,
@@ -20,6 +23,7 @@ import {
   findTrayMatchForOrder,
 } from '../src/experiments/moonbell-manor/simulation/orders.ts'
 import {
+  advanceGoals,
   clampHarmony,
   computeShiftCompletionBonus,
   computeShiftStars,
@@ -180,6 +184,43 @@ describe('moonbell-manor order simulation', () => {
       moonmint: false,
       starberry: true,
     })
+  })
+
+  it('blesses spare offerings while giving unmet guest requests priority', () => {
+    const plain: TrayItem = { kind: 'tea', tea: 'starberry' }
+    const amber: TrayItem = { kind: 'tea', tea: 'amber' }
+    const order = makeOrder({ orderKind: 'blessed', teaType: 'amber' })
+    expect(findBlessableTrayIndex([plain], [])).toBe(0)
+    expect(findBlessableTrayIndex([plain], [], true)).toBe(-1)
+    expect(findBlessableTrayIndex([plain, amber], [order])).toBe(1)
+    expect(findBlessableTrayIndex([plain, amber], [{ ...order, departTimer: 1 }])).toBe(0)
+    const blessed = { ...amber, blessed: true }
+    expect(findBlessableTrayIndex([blessed, amber], [order], true)).toBe(-1)
+    expect(findBlessableTrayIndex([blessed, amber], [order])).toBe(1)
+    expect(findBlessableTrayIndex([blessed], [])).toBe(-1)
+    expect(findBlessableTrayIndex([], [])).toBe(-1)
+    expect(findTrayMatchForOrder(makeOrder({ teaType: 'amber' }), [blessed]).matchIndex).toBe(0)
+  })
+
+  it('credits the daily ritual at the Hearth and the trophy only on delivery', () => {
+    const daily = {
+      id: 'bless_offerings' as const,
+      label: 'Bless',
+      target: 2,
+      progress: 0,
+      rewardShards: 1,
+      rewardScore: 0,
+      claimed: false,
+    }
+    const ritual = advanceGoals(
+      { career: DEFAULT_CAREER, dailyContracts: [daily] },
+      'bless_offerings',
+    )
+    expect(ritual.dailyContracts[0]?.progress).toBe(1)
+    expect(ritual.career.totalBlessed).toBe(0)
+    const delivered = advanceGoals(ritual, 'deliver_blessed')
+    expect(delivered.dailyContracts[0]?.progress).toBe(1)
+    expect(delivered.career.totalBlessed).toBe(1)
   })
 
   it('creates seeded guest orders and scores serves cleanly', () => {

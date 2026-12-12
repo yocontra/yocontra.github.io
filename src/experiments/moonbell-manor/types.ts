@@ -187,6 +187,8 @@ export type ContractKind =
   | 'complete_duos'
   | 'cleanse_ecto'
 
+export type ProgressEvent = ContractKind | 'deliver_blessed'
+
 export interface DailyContract {
   id: ContractKind
   label: string

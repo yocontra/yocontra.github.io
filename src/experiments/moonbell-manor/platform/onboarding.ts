@@ -31,7 +31,7 @@ const ONBOARDING_COPY: Record<
   ring_bell: [
     4,
     'Ring the Spectral Bell',
-    'Tap Bell to soothe impatient guests, clear puddles, and reveal keepsakes.',
+    'Tap Bell when Act changes to Bell. It soothes guests, clears puddles, and reveals keepsakes.',
     'Press F to ring the Bell—soothing guests, clearing puddles, and revealing keepsakes.',
   ],
   serve_streak: [

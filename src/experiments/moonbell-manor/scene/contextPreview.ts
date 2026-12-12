@@ -117,24 +117,49 @@ export function findKeepsakeHit(
 
 export function findBlessHit(
   ctx: SceneActionContext,
-  [px, pz]: readonly [number, number],
   blessReach: number,
   altarHit: ClosestAltarHit,
+  canOffer: boolean,
 ) {
+  const { x: px, z: pz } = ctx.refs.playerPosRef.current
   const bPos = ctx.config.mapLayout.blessPos
   const dist = Math.hypot(bPos[0] - px, bPos[2] - pz)
-  const idx = findBlessableTrayIndex(ctx.refs.trayRef.current, ctx.refs.ordersRef.current)
-  return idx < 0 || dist > blessReach || (altarHit.tea && dist > altarHit.dist + 0.15)
-    ? null
-    : { idx, pos: bPos }
+  if (dist > blessReach || (altarHit.tea && dist > altarHit.dist + 0.15)) {
+    return null
+  }
+  const tray = ctx.refs.trayRef.current
+  const orders = ctx.refs.ordersRef.current
+  const requested = findBlessableTrayIndex(tray, orders, true)
+  if (requested >= 0) {
+    return { idx: requested, pos: bPos, requested: true }
+  }
+  // An optional blessing must not intercept a delivery or a brew.
+  if (canOffer || altarHit.tea) {
+    return null
+  }
+  const idx = findBlessableTrayIndex(tray, orders)
+  return idx < 0 ? null : { idx, pos: bPos, requested: false }
+}
+
+export function hearthHint(ctx: SceneActionContext, reach: number) {
+  const { x, z } = ctx.refs.playerPosRef.current
+  const pos = ctx.config.mapLayout.blessPos
+  if (Math.hypot(x - pos[0], z - pos[2]) > reach) {
+    return ''
+  }
+  return ctx.refs.trayRef.current.some((it) => it.kind === 'tea')
+    ? 'Hearth Blessed'
+    : 'Conjure an Offering'
 }
 
 function previewPriorityTargets(
   ctx: SceneActionContext,
-  pos: readonly [number, number],
   reaches: InteractionReaches,
   altarHit: ClosestAltarHit,
+  canOffer: boolean,
 ): Partial<SceneContextPreview> | null {
+  const { x, z } = ctx.refs.playerPosRef.current
+  const pos = [x, z] as const
   if (findHauntedChairHit(ctx, pos, reaches.chairReach)) {
     return { label: 'Calm', tone: 'violet', prompt: 'Settle Floating Chair' }
   }
@@ -155,7 +180,7 @@ function previewPriorityTargets(
       prompt: `Take ${KEEPSAKE_META[ks.state.keepsakeType].label}`,
     }
   }
-  const bl = findBlessHit(ctx, pos, reaches.blessReach, altarHit)
+  const bl = findBlessHit(ctx, reaches.blessReach, altarHit, canOffer)
   const item = bl ? ctx.refs.trayRef.current[bl.idx] : undefined
   return item?.kind === 'tea'
     ? {
@@ -189,7 +214,12 @@ export function evaluateContextTarget(
     closestAltar: altarHit.tea,
   }
 
-  const earlyHit = previewPriorityTargets(ctx, [px, pz], reaches, altarHit)
+  const earlyHit = previewPriorityTargets(
+    ctx,
+    reaches,
+    altarHit,
+    Boolean(orderHit.closestMatchOrder),
+  )
   if (earlyHit) {
     return { ...preview, ...earlyHit }
   }
@@ -207,7 +237,8 @@ export function evaluateContextTarget(
 
   if (
     altarHit.tea &&
-    computeNeededTeaMap(ctx.refs.trayRef.current, ctx.refs.ordersRef.current)[altarHit.tea]
+    (usingTouch ||
+      computeNeededTeaMap(ctx.refs.trayRef.current, ctx.refs.ordersRef.current)[altarHit.tea])
   ) {
     const tm = TEA_META[altarHit.tea]
     return {
@@ -219,6 +250,9 @@ export function evaluateContextTarget(
     }
   }
 
+  if (usingTouch) {
+    return { ...preview, label: 'Bell', tone: 'teal', prompt: hearthHint(ctx, reaches.blessReach) }
+  }
   const cur = altarHit.tea ? null : orderHit.closestOrder
   if (cur) {
     const kCur = ctx.refs.keepsakeRef.current
@@ -242,5 +276,6 @@ export function evaluateContextTarget(
       }
     }
   }
-  return preview
+  const hint = hearthHint(ctx, reaches.blessReach)
+  return hint ? { ...preview, prompt: hint } : preview
 }

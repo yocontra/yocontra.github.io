@@ -22,7 +22,7 @@ const HUD_SHADOW = 'shadow-[inset_0_1px_0_rgba(246,218,146,0.22),0_4px_12px_rgba
 const DARK_PILL = 'bg-gradient-to-b from-[#261a3c]/95 to-[#140e24]/95'
 const SCORE_STYLE = { ...DISPLAY_FONT_STYLE, textShadow: '0 1px 2px rgba(0,0,0,0.75)' }
 const EMBLEM_BOX =
-  'max-[379px]:hidden w-6 h-6 rounded-[7px] bg-[#100a1d]/90 border border-[#c89643]/45 flex items-center justify-center shrink-0'
+  'mb-emblem w-6 h-6 rounded-[7px] bg-[#100a1d]/90 border border-[#c89643]/45 flex items-center justify-center shrink-0'
 
 export function GameHudNightPlaque(pr: {
   shift: number
@@ -34,28 +34,31 @@ export function GameHudNightPlaque(pr: {
   return (
     <div
       title={`Moon Cycle ${pr.moonCycle} · Night ${pr.shift} — ${pr.roomName} (Score: ${formatNumber(pr.score)})`}
-      className={`${HUD_PILL} pl-1.5 pr-2.5 sm:pr-3 ${DARK_PILL} border-[#c89643]/55 ${HUD_SHADOW} gap-1.5 sm:gap-2`}
+      className={`${HUD_PILL} mb-night min-w-0 pl-1.5 pr-2.5 sm:pr-3 ${DARK_PILL} border-[#c89643]/55 ${HUD_SHADOW} gap-1.5 sm:gap-2`}
     >
       <span className={EMBLEM_BOX}>
         <WingEmblemIcon shift={pr.shift} size={15} className="block" />
       </span>
-      <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-[12px] font-bold tracking-wide">
-        <span className="leading-none text-[#f6da92]" style={DISPLAY_FONT_STYLE}>
-          <span className={cyc ? 'max-[440px]:hidden' : 'max-[390px]:hidden'}>
+      <div className="min-w-0 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-[12px] font-bold tracking-wide">
+        <span
+          className="mb-night-label shrink-0 leading-none text-[#f6da92]"
+          style={DISPLAY_FONT_STYLE}
+        >
+          <span className={cyc ? 'mb-cycle-full' : 'mb-night-full'}>
             {cyc ? `C${pr.moonCycle} · N${pr.shift}` : `Night ${pr.shift}`}
           </span>
-          <span className={cyc ? 'hidden max-[440px]:inline' : 'hidden max-[390px]:inline'}>
+          <span className={cyc ? 'mb-cycle-short' : 'mb-night-short'}>
             {cyc ? `C${pr.moonCycle}·N${pr.shift}` : `N${pr.shift}`}
           </span>
         </span>
-        <span className="max-[680px]:hidden text-[#c89643]/50 leading-none">·</span>
-        <span className="max-[680px]:hidden leading-none text-[#e6d7b8]/85 font-medium text-[12px]">
+        <span className="mb-room text-[#c89643]/50 leading-none">·</span>
+        <span className="mb-room truncate leading-none text-[#e6d7b8]/85 font-medium text-[12px]">
           {pr.roomName}
         </span>
       </div>
       <span className="h-3.5 w-px bg-[#c89643]/30 shrink-0" />
       <span
-        className="leading-none min-w-[46px] sm:min-w-[54px] text-right text-[11.5px] sm:text-[13px] font-bold text-[#fef3c7] tabular-nums"
+        className="mb-score shrink-0 leading-none min-w-[46px] sm:min-w-[54px] text-right text-[11.5px] sm:text-[13px] font-bold text-[#fef3c7] tabular-nums"
         style={SCORE_STYLE}
       >
         {formatNumber(pr.score)}
@@ -89,14 +92,14 @@ export function GameHudHarmonyMeter(pr: {
   return (
     <div
       title={`Manor Harmony: ${formatPercent(pct)}${haunt}`}
-      className={`${HUD_PILL} px-2 sm:px-2.5 bg-gradient-to-b from-[#261634]/95 to-[#140d21]/95 gap-1.5 sm:gap-2 ${bdr}`}
+      className={`${HUD_PILL} shrink-0 mb-meter px-2 sm:px-2.5 bg-gradient-to-b from-[#261634]/95 to-[#140d21]/95 gap-1.5 sm:gap-2 ${bdr}`}
     >
       <span
         className={`flex items-center justify-center shrink-0 ${low ? 'animate-pulse text-[#f47292]' : 'text-[#e06c86]'}`}
       >
         <HarmonyHeartIcon size={14} filled className="block" />
       </span>
-      <div className="relative w-9 min-[380px]:w-11 sm:w-16 h-2 sm:h-2.5 rounded-full bg-[#0c0714] border border-[#c89643]/35 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] shrink-0">
+      <div className="mb-health relative w-11 sm:w-16 h-2 sm:h-2.5 rounded-full bg-[#0c0714] border border-[#c89643]/35 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] shrink-0">
         <div
           className={`h-full rounded-full transition-all duration-200 bg-gradient-to-r ${grad}`}
           style={{ width: `${pct}%` }}
@@ -104,7 +107,7 @@ export function GameHudHarmonyMeter(pr: {
         <div className="pointer-events-none absolute inset-x-1 top-[1px] h-[2px] rounded-full bg-white/30" />
       </div>
       <span
-        className="max-[420px]:hidden leading-none min-w-[34px] text-right text-[11px] font-bold text-[#f7e7c4] tabular-nums"
+        className="mb-percent leading-none min-w-[34px] text-right text-[11px] font-bold text-[#f7e7c4] tabular-nums"
         style={DISPLAY_FONT_STYLE}
       >
         {formatPercent(pct)}
@@ -165,10 +168,17 @@ export function GameHudMidnightClock(pr: {
     ...CLOCK_HAND_SHAPES,
   ]
   return (
-    <div title={title} className={`${HUD_PILL} px-2 sm:px-2.5 gap-1.5 ${HUD_SHADOW} ${boxCls}`}>
-      <IconSvg size={19} className="block shrink-0 sm:w-[21px] sm:h-[21px]" shapes={shapes} />
+    <div
+      title={title}
+      className={`${HUD_PILL} shrink-0 mb-meter px-2 sm:px-2.5 gap-1.5 ${HUD_SHADOW} ${boxCls}`}
+    >
+      <IconSvg
+        size={19}
+        className="mb-clock block shrink-0 sm:w-[21px] sm:h-[21px]"
+        shapes={shapes}
+      />
       <span
-        className="leading-none min-w-[32px] sm:min-w-[36px] text-right text-[11px] sm:text-[12px] font-bold tabular-nums"
+        className="mb-time leading-none min-w-[32px] sm:min-w-[36px] text-right text-[11px] sm:text-[12px] font-bold tabular-nums"
         style={DISPLAY_FONT_STYLE}
       >
         {clockStr}
@@ -190,7 +200,7 @@ const TRAY_SLOTS = ['slot-primary', 'slot-secondary'] as const
 export const GameHudTrayPlatter = ({ tray }: { tray: TrayItem[] }) => (
   <div
     title="2-Slot Serving Platter"
-    className={`${HUD_PILL} px-1.5 sm:px-2 bg-gradient-to-b from-[#261b3b]/95 to-[#140e24]/95 border-[#c89643]/45 ${HUD_SHADOW} gap-1.5`}
+    className={`${HUD_PILL} shrink-0 mb-tray px-1.5 sm:px-2 bg-gradient-to-b from-[#261b3b]/95 to-[#140e24]/95 border-[#c89643]/45 ${HUD_SHADOW} gap-1.5`}
   >
     {TRAY_SLOTS.map((key, idx) => {
       const item = tray[idx]

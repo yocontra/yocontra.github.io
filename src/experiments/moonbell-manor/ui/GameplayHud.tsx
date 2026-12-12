@@ -21,7 +21,7 @@ import { InnTouchControls, type TouchState } from './TouchControls.tsx'
 
 const SAFE_TOP = 'max(6px, var(--game-safe-top, env(safe-area-inset-top, 0px)))'
 const HEADER_CLS =
-  'absolute top-0 inset-x-0 w-full max-w-full overflow-x-hidden flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/92 backdrop-blur-xl border-b border-[#c89643]/40 shadow-[0_6px_24px_rgba(0,0,0,0.55)] z-20'
+  'absolute top-0 inset-x-0 w-full max-w-full mb-shift-bar flex items-center justify-between gap-1.5 bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/92 backdrop-blur-xl border-b border-[#c89643]/40 shadow-[0_6px_24px_rgba(0,0,0,0.55)] z-20'
 const HEADER_STYLE = {
   paddingTop: SAFE_TOP,
   paddingBottom: '6px',
@@ -29,7 +29,7 @@ const HEADER_STYLE = {
   paddingRight: 'max(10px, var(--game-safe-right, env(safe-area-inset-right, 0px)))',
 }
 const MENU_BTN_CLS =
-  'mb-btn-secondary shrink-0 h-[32px] sm:h-[34px] px-2.5 sm:px-3.5 rounded-[8px] sm:rounded-[9px] active:translate-y-[1px] font-bold text-[11px] sm:text-[12px] tracking-[0.06em] uppercase border border-[#d4a24c]/65 hover:border-[#fae4a4] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f6da92]'
+  'mb-btn-secondary shrink-0 h-[32px] sm:h-[34px] mb-menu-face px-3 sm:px-3.5 rounded-[8px] sm:rounded-[9px] active:translate-y-[1px] font-bold text-[11px] sm:text-[12px] tracking-[0.06em] uppercase border border-[#d4a24c]/65 hover:border-[#fae4a4] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f6da92]'
 const SURGE_PILL_CLS =
   'h-[28px] sm:h-[30px] px-2.5 rounded-[8px] bg-gradient-to-b from-[#452811]/95 to-[#241308]/95 border border-[#e6b04c]/65 text-[10px] sm:text-[10.5px] font-bold tracking-[0.05em] text-[#f6da92] whitespace-nowrap flex items-center justify-center gap-1.5 shadow-[inset_0_1px_0_rgba(246,218,146,0.24),0_4px_12px_rgba(0,0,0,0.48)]'
 const PROMPT_BOX_CLS =
@@ -53,8 +53,7 @@ const KEYCAP_HINTS: readonly [string, string][] = [
 const BOTTOM_STYLE = {
   bottom: 'calc(12px + var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)))',
 }
-const TOP_ONBOARD =
-  'top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+186px)] min-[480px]:top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+146px)]'
+const TOP_ONBOARD = 'top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+146px)]'
 const TOP_BASE = 'top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+84px)]'
 const OB_STEPS = [1, 2, 3, 4, 5] as const
 const OB_COACH_CLS =
@@ -64,7 +63,7 @@ const OB_DONE_CLS =
 const OB_SKIP_CLS =
   'mb-btn-muted shrink-0 h-[28px] px-2.5 rounded-[7px] border border-[#d4a24c]/45 hover:border-[#f6da92]/75 text-[10.5px] font-bold uppercase tracking-[0.06em] flex items-center justify-center whitespace-nowrap cursor-pointer disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f6da92]'
 const OB_SLOT_CLS =
-  'pointer-events-none absolute inset-x-2.5 top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+92px)] min-[480px]:top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+52px)] z-20 flex justify-center'
+  'pointer-events-none absolute inset-x-2.5 top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+52px)] z-20 flex justify-center'
 
 const pipCls = (pip: number, cur: number) => {
   let tone = 'w-1.5 bg-[#d4a24c]/25'
@@ -132,7 +131,7 @@ export function GameplayHud(p: GameplayHudProps) {
   return (
     <>
       <header className={HEADER_CLS} style={HEADER_STYLE}>
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+        <div className="mb-shift-panels flex items-center gap-1.5 min-w-0 flex-1">
           <GameHudNightPlaque
             shift={p.level}
             moonCycle={p.moonCycle}
@@ -158,10 +157,12 @@ export function GameplayHud(p: GameplayHudProps) {
           aria-label="Open Game Menu"
           title="Open pause menu and settings (Esc)"
           style={DISPLAY_FONT_STYLE}
-          className={MENU_BTN_CLS}
+          className="mb-menu-hit flex items-center justify-center shrink-0 min-w-[44px] h-[44px] -my-[6px] sm:-my-[5px]"
         >
-          <MenuBarsIcon size={13} className="text-[#f6da92]" />
-          <Dt c="max-[330px]:hidden">Menu</Dt>
+          <span className={MENU_BTN_CLS}>
+            <MenuBarsIcon size={13} className="text-[#f6da92]" />
+            <Dt c="mb-menu-label">Menu</Dt>
+          </span>
         </button>
       </header>
       {!p.isOverlayPaused && (

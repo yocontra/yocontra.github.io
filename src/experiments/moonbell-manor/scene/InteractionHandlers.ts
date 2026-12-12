@@ -7,6 +7,7 @@ import {
   computeFeverState,
   computeServeScore,
   findTrayMatchForOrder,
+  getNeededOrderLabel,
 } from '../simulation/orders.ts'
 import { clampHarmony } from '../simulation/shiftState.ts'
 import type {
@@ -26,6 +27,7 @@ import {
   findHauntedChairHit,
   findKeepsakeHit,
   findSpillHit,
+  hearthHint,
 } from './contextPreview.ts'
 import type { SceneActionContext, SceneRenderState } from './SceneWorld.tsx'
 import {
@@ -62,18 +64,6 @@ function fx(
   if (kick) {
     kickCamera(ctx.refs.simRef.current, kick[0], kick[1])
   }
-}
-
-function getNeededOrderLabel(o: ActiveGhostOrder): string {
-  if (o.orderKind === 'keepsake') {
-    return KEEPSAKE_META[o.keepsakeType].label
-  }
-  if (o.orderKind === 'blessed') {
-    return `Blessed ${TEA_META[o.teaType].label}`
-  }
-  const tea =
-    o.orderKind === 'duo' && o.firstDelivered && o.secondTeaType ? o.secondTeaType : o.teaType
-  return TEA_META[tea].label
 }
 
 function scoreOrder(
@@ -191,9 +181,6 @@ function playServePayoffEffects(
   }
   spawnPopup(ctx, [gPos[0], 2.05, gPos[2]], label, tone)
   ctx.callbacks.onContractEvent('serve_teas', order.archetype, s.streak)
-  if (isBlessed) {
-    ctx.callbacks.onContractEvent('bless_offerings', undefined, s.streak)
-  }
   if (isDuo) {
     ctx.callbacks.onContractEvent('complete_duos', undefined, s.streak)
   }
@@ -242,6 +229,7 @@ function tryServeMatchingGuest(
     s.keepsakesReunited += 1
   }
   if (isBlessed) {
+    ctx.callbacks.onContractEvent('deliver_blessed', undefined, s.streak)
     s.blessedServed += 1
   }
   if (isDuo) {
@@ -423,13 +411,7 @@ function tryPickupRevealedKeepsake(
   return true
 }
 
-function handleBlessOrBrew(
-  ctx: SceneActionContext,
-  pos: readonly [number, number],
-  reaches: ReturnType<typeof computeInteractionReaches>,
-  altarHit: ClosestAltarHit,
-) {
-  const hit = findBlessHit(ctx, pos, reaches.blessReach, altarHit)
+function tryBless(ctx: SceneActionContext, hit: ReturnType<typeof findBlessHit>) {
   if (hit) {
     const blessed = ctx.refs.trayRef.current.map((it, idx) =>
       idx === hit.idx && it.kind === 'tea' ? { ...it, blessed: true } : it,
@@ -440,7 +422,8 @@ function handleBlessOrBrew(
     const [bx, , bz] = hit.pos
     fx(ctx, ['brew', 0.45], [[bx, 1.35, bz], '#fde047', 22])
     const s = ctx.refs.simRef.current
-    const soulfire = s.surgeEvent === 'soulfire' && s.surgeTimer > 0
+    ctx.callbacks.onContractEvent('bless_offerings', undefined, s.streak)
+    const soulfire = hit.requested && s.surgeEvent === 'soulfire' && s.surgeTimer > 0
     if (soulfire) {
       s.harmony = clampHarmony(s.harmony + 12, s.maxHarmony)
       const bonus = 100 * (s.witchingTriggered ? 2 : 1)
@@ -499,11 +482,12 @@ export function executeContextAction(ctx: SceneActionContext, usingTouch: boolea
     return
   }
   const altarHit = findClosestAltar(ctx, px, pz, reaches.altarReach)
-  if (handleBlessOrBrew(ctx, pos, reaches, altarHit)) {
-    return
-  }
   const orderHit = findClosestOrders(ctx, px, pz, reaches.ghostReach)
   const match = orderHit.closestMatchOrder
+  const hearth = findBlessHit(ctx, reaches.blessReach, altarHit, Boolean(match))
+  if (tryBless(ctx, hearth)) {
+    return
+  }
   if (
     match &&
     (!altarHit.tea || orderHit.closestMatchDist <= altarHit.dist + 0.35) &&
@@ -516,6 +500,10 @@ export function executeContextAction(ctx: SceneActionContext, usingTouch: boolea
   }
   if (orderHit.closestOrder && handleNonMatchingGuestHint(ctx, orderHit.closestOrder)) {
     return
+  }
+  const hint = hearthHint(ctx, reaches.blessReach)
+  if (hint) {
+    setToast(ctx.refs.simRef.current, hint)
   }
   gameAudio.playCrispClick()
   haptics.trigger('tap')

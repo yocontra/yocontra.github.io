@@ -46,7 +46,7 @@ export interface GameProps {
   assistOnRef: { current: boolean }
   onHudUpdate: (hud: T.HudTelemetry) => void
   onShiftComplete: (summary: T.ShiftSummary) => void
-  onContractEvent: (kind: T.ContractKind, archetype?: T.GhostArchetypeId, streak?: number) => void
+  onContractEvent: (kind: T.ProgressEvent, archetype?: T.GhostArchetypeId, streak?: number) => void
   onLaunchCountdown: (label: string | null) => void
 }
 
@@ -228,7 +228,11 @@ export interface SceneActionContext {
     onToggleMenu: () => void
     onHudUpdate: (hud: T.HudTelemetry) => void
     onShiftComplete: (summary: T.ShiftSummary) => void
-    onContractEvent: (kind: T.ContractKind, archetype?: T.GhostArchetypeId, streak?: number) => void
+    onContractEvent: (
+      kind: T.ProgressEvent,
+      archetype?: T.GhostArchetypeId,
+      streak?: number,
+    ) => void
     onLaunchCountdown: (label: string | null) => void
   }
 }

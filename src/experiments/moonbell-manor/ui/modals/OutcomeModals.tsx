@@ -445,7 +445,7 @@ export const InnkeeperGuideModal = ({
       ))}
       <div className="px-3 py-2 text-[12px] italic text-[#cbb692] text-center">
         {isMobile
-          ? 'Left brass compass stick moves · Right medallions trigger Act, Bell, and Dash.'
+          ? 'Left stick to move · Dash or Act on the right. Act becomes Bell away from tasks. Hold Bell to repeat.'
           : 'Move: WASD / Arrows · Act: Space / Click · Bell: F · Dash: Shift'}
       </div>
     </div>

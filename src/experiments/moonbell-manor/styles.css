@@ -121,3 +121,90 @@
 .mb-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(246, 218, 146, 0.72);
 }
+
+/* The container excludes the safe-area padding. Its breakpoints are Exact's
+   barSpace thresholds less the two 10px minimum gutters. */
+.mb-shift-bar {
+  container: shift / inline-size;
+  column-gap: clamp(3px, calc(100vw - 517px), 6px);
+}
+.mb-cycle-short,
+.mb-night-short {
+  display: none;
+}
+@container shift (width <= 660px) {
+  .mb-room {
+    display: none;
+  }
+}
+@container shift (width < 540px) {
+  .mb-percent {
+    display: none;
+  }
+}
+@container shift (width < 500px) {
+  .mb-shift-panels,
+  .mb-meter,
+  .mb-tray {
+    gap: 3px;
+  }
+  .mb-meter {
+    padding-inline: 4px;
+  }
+  .mb-health {
+    width: 34px;
+  }
+  .mb-clock {
+    width: 15px;
+    height: 15px;
+  }
+  .mb-time {
+    min-width: 26px;
+  }
+  .mb-tray {
+    padding-inline: 3px;
+  }
+  .mb-menu-face {
+    padding-inline: 8px;
+  }
+  .mb-menu-face svg {
+    width: 17px;
+    height: 17px;
+  }
+  .mb-menu-label,
+  .mb-cycle-full {
+    display: none;
+  }
+  .mb-cycle-short {
+    display: inline;
+  }
+}
+@container shift (width < 380px) {
+  .mb-night {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  .mb-emblem {
+    display: none;
+  }
+  .mb-score {
+    min-width: 37px;
+  }
+}
+@container shift (width < 370px) {
+  .mb-night-full {
+    display: none;
+  }
+  .mb-night-short {
+    display: inline;
+  }
+}
+@container shift (width < 348px) {
+  .mb-score {
+    min-width: 26px;
+    font-size: 10px;
+  }
+  .mb-health {
+    width: 22px;
+  }
+}

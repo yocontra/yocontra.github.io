@@ -1,4 +1,10 @@
-import { GHOST_CATALOG, STANDARD_GHOST_ARCHETYPES, TEA_KEYS } from '../config/catalog.ts'
+import {
+  GHOST_CATALOG,
+  KEEPSAKE_META,
+  STANDARD_GHOST_ARCHETYPES,
+  TEA_KEYS,
+  TEA_META,
+} from '../config/catalog.ts'
 import { getConfig } from '../config/rules.ts'
 import type {
   ActiveGhostOrder,
@@ -61,21 +67,23 @@ function countActiveNeededTeas(
   return needed
 }
 
-/** Returns the tray index of an unblessed offering only when a patron wants that blessed tea. */
+/** Reserve plain tea for unmet blessed orders before blessing a spare offering. */
 export function findBlessableTrayIndex(
   tray: readonly TrayItem[],
   orders: readonly ActiveGhostOrder[],
+  requestedOnly = false,
 ): number {
   const needed = countActiveNeededTeas(orders, true)
-  if (needed.amber + needed.moonmint + needed.starberry === 0) {
-    return -1
-  }
   for (const it of tray) {
     if (it.kind === 'tea' && it.blessed) {
       needed[it.tea] -= 1
     }
   }
-  return tray.findIndex((it) => it.kind === 'tea' && !it.blessed && needed[it.tea] > 0)
+  const requested = tray.findIndex((it) => it.kind === 'tea' && !it.blessed && needed[it.tea] > 0)
+  if (requestedOnly || requested >= 0) {
+    return requested
+  }
+  return tray.findIndex((it) => it.kind === 'tea' && !it.blessed)
 }
 
 /** Computes which altars are currently helpful to conjure from. */
@@ -299,4 +307,16 @@ export function computeServeScore(p: {
     baseHeal = 15
   }
   return { points, shards, harmonyHeal: baseHeal + (tongs ? 10 : 0) }
+}
+
+export function getNeededOrderLabel(o: ActiveGhostOrder): string {
+  if (o.orderKind === 'keepsake') {
+    return KEEPSAKE_META[o.keepsakeType].label
+  }
+  if (o.orderKind === 'blessed') {
+    return `Blessed ${TEA_META[o.teaType].label}`
+  }
+  const tea =
+    o.orderKind === 'duo' && o.firstDelivered && o.secondTeaType ? o.secondTeaType : o.teaType
+  return TEA_META[tea].label
 }

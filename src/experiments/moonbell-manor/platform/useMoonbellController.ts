@@ -17,7 +17,7 @@ import {
   SHIFT_CONFIGS,
   TOTAL_SHIFTS,
 } from '../config/rules.ts'
-import { createInitialHud } from '../simulation/shiftState.ts'
+import { advanceGoals, createInitialHud } from '../simulation/shiftState.ts'
 import type * as T from '../types.ts'
 import { createTouchState, useTouchMode, useTouchReset } from '../ui/TouchControls.tsx'
 import { gameAudio } from './audio.ts'
@@ -39,15 +39,6 @@ interface RunState {
 const tapUi = (haptic: 'tap' | 'detent' = 'tap') => {
   gameAudio.playCrispClick()
   haptics.trigger(haptic)
-}
-
-const CONTRACT_CAREER_KEY: Record<T.ContractKind, keyof T.CareerStats> = {
-  serve_teas: 'totalServed',
-  bless_offerings: 'totalBlessed',
-  complete_duos: 'totalDuos',
-  reunite_keepsakes: 'totalKeepsakes',
-  calm_props: 'totalCalmed',
-  cleanse_ecto: 'totalCleansed',
 }
 
 const STATUS_AUDIO: Partial<Record<T.GameState['status'], () => void>> = {
@@ -153,25 +144,13 @@ function useMetaActions(p: {
   )
 
   const handleContractEvent = useCallback(
-    (kind: T.ContractKind, archetype?: T.GhostArchetypeId, streak?: number) =>
-      patchMeta(updateSave, (m) => {
-        const c = m.career
-        const f = CONTRACT_CAREER_KEY[kind]
-        return {
-          bonds: archetype
-            ? { ...m.bonds, [archetype]: Math.min(MAX_BOND_LEVEL, (m.bonds[archetype] ?? 0) + 1) }
-            : m.bonds,
-          career: {
-            ...c,
-            [f]: c[f] + 1,
-            bestStreak: Math.max(c.bestStreak, streak ?? 0),
-            ...(kind === 'reunite_keepsakes' ? { totalServed: c.totalServed + 1 } : {}),
-          },
-          dailyContracts: m.dailyContracts.map((e) =>
-            e.id === kind ? { ...e, progress: Math.min(e.target, e.progress + 1) } : e,
-          ),
-        }
-      }),
+    (kind: T.ProgressEvent, archetype?: T.GhostArchetypeId, streak?: number) =>
+      patchMeta(updateSave, (m) => ({
+        bonds: archetype
+          ? { ...m.bonds, [archetype]: Math.min(MAX_BOND_LEVEL, (m.bonds[archetype] ?? 0) + 1) }
+          : m.bonds,
+        ...advanceGoals(m, kind, streak),
+      })),
     [updateSave],
   )
 

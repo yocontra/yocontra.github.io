@@ -178,7 +178,6 @@ export function FloatingStick({
 
 const BTN_ICONS: Record<string, typeof SparkleActIcon> = {
   dash: DashWindIcon,
-  ping: SpectralBellIcon,
   Bless: HearthBlessIcon,
   Calm: PoltergeistIcon,
   Bell: SpectralBellIcon,
@@ -187,47 +186,51 @@ const BTN_ICONS: Record<string, typeof SparkleActIcon> = {
 function TouchBtn({
   t,
   name,
-  hold = false,
   tip,
   cls,
   label,
 }: {
   t: RefObject<TouchState>
   name: string
-  hold?: boolean
   tip: string
   cls: string
   label: string
 }) {
+  // Capture the action on press. Moving away from a station while holding
+  // Brew must never turn the same press into an automatic bell.
   const pid = useRef<number | null>(null)
   useEffect(
     () => () => {
-      if (hold) {
-        t.current.held[name] = false
+      if (pid.current !== null) {
+        t.current.held.ping = false
       }
     },
-    [hold, t, name],
+    [t],
   )
   const release = (e: PE<HTMLButtonElement>) => {
-    if (hold && e.pointerId !== pid.current) {
+    if (e.pointerId !== pid.current) {
       return
     }
-    if (hold) {
-      pid.current = null
-      t.current.held[name] = false
+    pid.current = null
+    if (name === 'act') {
+      t.current.held.ping = false
     }
     setCss(e.currentTarget, RELEASED)
   }
   const onDown = (e: PE<HTMLButtonElement>) => {
     e.stopPropagation()
-    if (hold) {
-      pid.current = e.pointerId
-      t.current.held[name] = true
+    if (pid.current !== null) {
+      return
+    }
+    pid.current = e.pointerId
+    const action = label === 'Bell' ? 'ping' : name
+    if (action === 'ping') {
+      t.current.held.ping = true
     }
     capturePtr(e.currentTarget, e.pointerId)
-    t.current.taps[name] = (t.current.taps[name] ?? 0) + 1
+    t.current.taps[action] = (t.current.taps[action] ?? 0) + 1
     setCss(e.currentTarget, PRESSED)
-    haptics.trigger(HAPTIC_FOR[name] ?? 'tap')
+    haptics.trigger(HAPTIC_FOR[action] ?? 'tap')
   }
 
   const Icon = BTN_ICONS[name] ?? BTN_ICONS[label] ?? SparkleActIcon
@@ -244,7 +247,7 @@ function TouchBtn({
     <button
       type="button"
       title={tip}
-      aria-label={name === 'ping' ? 'Ring Spectral Bell' : label}
+      aria-label={label}
       className={cls}
       style={NO_CALLOUT}
       onPointerDown={onDown}
@@ -279,8 +282,6 @@ const ACTION_TONES: Record<ActionTone, string> = {
 const OFF_CLS = 'border-[#c89643]/35 bg-[#181229]/90 text-[#c2b8d6]'
 const DASH_ON =
   'border-[#f08aa3]/80 bg-gradient-to-b from-[#541932] to-[#2e0d1e] text-[#fff2f5] shadow-[inset_0_1px_0_rgba(253,164,175,0.32),0_6px_18px_rgba(0,0,0,0.58)]'
-const BELL_ON =
-  'border-[#5eead4]/75 bg-gradient-to-b from-[#14474f] to-[#0b282e] text-[#f0fdfa] shadow-[inset_0_1px_0_rgba(153,246,228,0.3),0_6px_18px_rgba(0,0,0,0.58)]'
 const BELL_URGENT =
   'border-[#fef3c7] bg-gradient-to-b from-[#166664] to-[#0b383b] text-[#ffffff] shadow-[0_0_24px_rgba(74,212,196,0.68),0_6px_18px_rgba(0,0,0,0.6)] ring-2 ring-[#f6da92]/80 animate-pulse'
 
@@ -299,9 +300,13 @@ export function InnTouchControls({
   actionTone?: ActionTone
   keepsakeNeedsPing?: boolean
 }) {
-  let bellCls = OFF_CLS
-  if (bellReady) {
-    bellCls = keepsakeNeedsPing ? BELL_URGENT : BELL_ON
+  let actionClass = ACTION_TONES[actionTone]
+  if (actionLabel === 'Bell') {
+    if (!bellReady) {
+      actionClass = OFF_CLS
+    } else if (keepsakeNeedsPing) {
+      actionClass = BELL_URGENT
+    }
   }
   const bellTip = bellReady
     ? 'Ring Spectral Bell to soothe guests, clear puddles, and reveal keepsakes'
@@ -315,31 +320,21 @@ export function InnTouchControls({
         style={{ bottom: SAFE_B, marginLeft: 'env(safe-area-inset-left, 0px)' }}
       />
       <div
-        className="absolute right-8 flex flex-col min-[500px]:flex-row items-end gap-2 min-[500px]:gap-2.5 sm:gap-3"
+        className="absolute right-8 flex items-end gap-2 min-[500px]:gap-2.5 sm:gap-3"
         style={{ bottom: SAFE_B, marginRight: 'env(safe-area-inset-right, 0px)' }}
       >
-        <div className="flex items-end gap-2 min-[500px]:gap-2.5 sm:gap-3">
-          <TouchBtn
-            t={t}
-            name="dash"
-            tip={dashReady ? 'Dash forward and cleanse Ectoplasm puddles' : 'Dash recharging'}
-            cls={`${SMALL_BTN_CLS} ${dashReady ? DASH_ON : OFF_CLS}`}
-            label="Dash"
-          />
-          <TouchBtn
-            t={t}
-            name="ping"
-            hold
-            tip={bellTip}
-            cls={`${SMALL_BTN_CLS} ${bellCls}`}
-            label="Bell"
-          />
-        </div>
+        <TouchBtn
+          t={t}
+          name="dash"
+          tip={dashReady ? 'Dash forward and cleanse Ectoplasm puddles' : 'Dash recharging'}
+          cls={`${SMALL_BTN_CLS} ${dashReady ? DASH_ON : OFF_CLS}`}
+          label="Dash"
+        />
         <TouchBtn
           t={t}
           name="act"
-          tip={`Perform context action: ${actionLabel}`}
-          cls={`${ACT_BTN_CLS} ${ACTION_TONES[actionTone]}`}
+          tip={actionLabel === 'Bell' ? bellTip : `Perform context action: ${actionLabel}`}
+          cls={`${ACT_BTN_CLS} ${actionClass}`}
           label={actionLabel}
         />
       </div>

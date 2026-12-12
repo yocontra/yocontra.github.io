@@ -24,6 +24,12 @@ The game ships at [`/experiments/moonbell-manor/`](../../pages/experiments/moonb
 
 Touch controls appear automatically on phones, tablets, and coarse-pointer viewports.
 
+On touch screens, use Dash and the context button. It shows Bell away from nearby tasks. Tap to ring or hold to repeat. Brew any tea and take it to the Hearth to bless it. Requested teas take priority. The daily task counts each blessing once. The trophy counts fulfilled blessed orders.
+
+## Paired development
+
+Keep this game and the sibling Exact project (`../moonbell-manor` from the repository root) in sync. For every Moonbell change, update both versions together, including controls, instructions and regression tests. Compare the same scenes in headless Chrome at small portrait and landscape widths. Check that the upper controls stay in one row, Bell remains available without an extra button, and the same actions produce the same results.
+
 ## Layout
 
 | Path          | What                                                                 |
