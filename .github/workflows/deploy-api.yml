@@ -31,6 +31,11 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      # Runner tuning: nodiscard, writeback, parallel checkout, apt (no Docker).
+      - name: Runner tuning
+        uses: lockyer-labs/github-actions-hacks@7a1f3a535ebb66865d9def85babd6c4c68ce01a7
+        with:
+          docker: false
       - if: ${{ inputs.skip_check }}
         uses: actions/checkout@v5
         with:

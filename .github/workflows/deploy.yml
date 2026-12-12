@@ -25,6 +25,11 @@ jobs:
     outputs:
       api_changed: ${{ steps.api-filter.outputs.changed }}
     steps:
+      # Runner tuning: nodiscard, writeback, parallel checkout, apt (no Docker).
+      - name: Runner tuning
+        uses: lockyer-labs/github-actions-hacks@7a1f3a535ebb66865d9def85babd6c4c68ce01a7
+        with:
+          docker: false
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
@@ -86,6 +91,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      - name: Runner tuning
+        uses: lockyer-labs/github-actions-hacks@7a1f3a535ebb66865d9def85babd6c4c68ce01a7
+        with:
+          docker: false
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
@@ -107,6 +116,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Runner tuning
+        uses: lockyer-labs/github-actions-hacks@7a1f3a535ebb66865d9def85babd6c4c68ce01a7
+        with:
+          docker: false
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
@@ -159,6 +172,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Runner tuning
+        uses: lockyer-labs/github-actions-hacks@7a1f3a535ebb66865d9def85babd6c4c68ce01a7
+        with:
+          docker: false
       - id: deployment
         uses: actions/deploy-pages@v4
         with:

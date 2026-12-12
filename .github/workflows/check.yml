@@ -20,6 +20,11 @@ jobs:
   static:
     runs-on: ubuntu-latest
     steps:
+      # Runner tuning: nodiscard, writeback, parallel checkout, apt (no Docker).
+      - name: Runner tuning
+        uses: lockyer-labs/github-actions-hacks@7a1f3a535ebb66865d9def85babd6c4c68ce01a7
+        with:
+          docker: false
       - uses: actions/checkout@v5
         with:
           sparse-checkout-cone-mode: false
@@ -55,6 +60,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      - name: Runner tuning
+        uses: lockyer-labs/github-actions-hacks@7a1f3a535ebb66865d9def85babd6c4c68ce01a7
+        with:
+          docker: false
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
         with:
