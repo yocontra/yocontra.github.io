@@ -44,6 +44,7 @@ export default function App() {
       }}
     >
       <HauntedMusic
+        isHome={c.gameState.status === 'START'}
         isPlaying={c.isMusicPlaying}
         isMuted={c.save.settings.musicMuted}
         volume={getConfig('defaultMusicVolume')}

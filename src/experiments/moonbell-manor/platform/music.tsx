@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useAppLifecycle } from '../../shared/platform/device.ts'
 import { createNoiseBuffer, playTone } from '../../shared/platform/synth.ts'
 import { createEchoBus } from './audio.ts'
+import { titleMusic } from './titleMusic.ts'
 
 interface HauntedMusicProps {
+  isHome: boolean
   isPlaying: boolean
   isMuted: boolean
   volume?: number
@@ -47,6 +49,7 @@ interface MusicAudioNodes {
   ctx: AudioContext
   master: GainNode
   echoSend: GainNode
+  title: ReturnType<typeof titleMusic>
 }
 
 function createMusicAudioGraph(): MusicAudioNodes | null {
@@ -72,7 +75,7 @@ function createMusicAudioGraph(): MusicAudioNodes | null {
   windGain.gain.setValueAtTime(0.018, now)
   noiseSrc.connect(windFilter).connect(windGain).connect(master)
   noiseSrc.start()
-  return { ctx, master, echoSend }
+  return { ctx, master, echoSend, title: titleMusic(ctx) }
 }
 
 const CUTOFF: Partial<Record<OscillatorType, number>> = { sawtooth: 950, square: 1400 }
@@ -148,10 +151,11 @@ function scheduleBarStep(nodes: MusicAudioNodes, stepIndex: number, lvl: number)
 }
 
 const safeAudioState = (promise: Promise<void>) => void promise.catch(() => undefined)
-const INPUT_EVS = ['pointerdown', 'keydown'] as const
+const INPUT_EVS = ['pointerdown', 'keydown', 'touchend', 'click'] as const
 
 /** Procedural Web Audio haunted-house midnight waltz. */
 export function HauntedMusic({
+  isHome,
   isPlaying,
   isMuted,
   volume = 0.34,
@@ -160,41 +164,46 @@ export function HauntedMusic({
 }: HauntedMusicProps): null {
   const nodesRef = useRef<MusicAudioNodes | null>(null)
   const stepRef = useRef(0)
-  const stateRef = useRef({ isPlaying, isMuted, volume, shiftLevel, witchingHour })
-  stateRef.current = { isPlaying, isMuted, volume, shiftLevel, witchingHour }
+  const stateRef = useRef({ isHome, isPlaying, isMuted, volume, shiftLevel, witchingHour })
+  stateRef.current = { isHome, isPlaying, isMuted, volume, shiftLevel, witchingHour }
+
+  const background = useRef(false)
+  const sync = useCallback(() => {
+    const nodes = nodesRef.current
+    if (!nodes) {
+      return
+    }
+    const s = stateRef.current
+    const music = !s.isMuted && (s.isPlaying || s.isHome)
+    if (music && !background.current && !document.hidden && nodes.ctx.state !== 'running') {
+      safeAudioState(nodes.ctx.resume())
+    }
+    nodes.title.set(s.isHome && music ? s.volume : 0, s.isPlaying)
+    const target = music && !s.isHome ? s.volume * 0.72 : 0
+    nodes.master.gain.setTargetAtTime(target, nodes.ctx.currentTime, 0.025)
+  }, [])
 
   useAppLifecycle(
     useCallback(() => {
+      background.current = true
       if (nodesRef.current?.ctx.state === 'running') {
         safeAudioState(nodesRef.current.ctx.suspend())
       }
     }, []),
     useCallback(() => {
-      const ctx = nodesRef.current?.ctx
-      if (
-        ctx &&
-        stateRef.current.isPlaying &&
-        !stateRef.current.isMuted &&
-        ctx.state !== 'running'
-      ) {
-        safeAudioState(ctx.resume())
-      }
-    }, []),
+      background.current = false
+      sync()
+    }, [sync]),
   )
 
   useEffect(() => {
     let timerId: ReturnType<typeof globalThis.setTimeout> | null = null
     let disposed = false
-    const ensureAudio = (): MusicAudioNodes | null => {
-      if (disposed) {
-        return null
+    const unlock = () => {
+      if (!disposed && !background.current && !document.hidden) {
+        nodesRef.current ??= createMusicAudioGraph()
+        sync()
       }
-      nodesRef.current ??= createMusicAudioGraph()
-      const nodes = nodesRef.current
-      if (nodes?.ctx.state === 'suspended') {
-        safeAudioState(nodes.ctx.resume())
-      }
-      return nodes
     }
     const tick = (): void => {
       if (disposed) {
@@ -202,11 +211,15 @@ export function HauntedMusic({
       }
       const s = stateRef.current
       const nodes = nodesRef.current
-      if (nodes) {
-        const gain = s.isPlaying && !s.isMuted ? Math.max(0.001, s.volume * 0.72) : 0.0001
-        nodes.master.gain.setTargetAtTime(gain, nodes.ctx.currentTime, 0.12)
-      }
-      if (s.isPlaying && !s.isMuted && nodes?.ctx.state === 'running') {
+      if (
+        !background.current &&
+        !document.hidden &&
+        s.isPlaying &&
+        !s.isHome &&
+        !s.isMuted &&
+        nodes?.ctx.state === 'running' &&
+        nodes.title.silent()
+      ) {
         scheduleBarStep(nodes, stepRef.current++, s.shiftLevel)
       }
       const baseStepMs = Math.max(265, 322 - (s.shiftLevel - 1) * 12)
@@ -215,12 +228,11 @@ export function HauntedMusic({
         s.witchingHour ? Math.max(205, baseStepMs - 52) : baseStepMs,
       )
     }
-    const unlock = () => void ensureAudio()
     for (const ev of INPUT_EVS) {
-      globalThis.addEventListener(ev, unlock, { passive: true })
+      globalThis.addEventListener(ev, unlock, { passive: true, capture: true })
     }
-    if (stateRef.current.isPlaying && !stateRef.current.isMuted) {
-      ensureAudio()
+    if (navigator.userActivation?.hasBeenActive) {
+      unlock()
     }
     timerId = globalThis.setTimeout(tick, 180)
     return () => {
@@ -229,26 +241,16 @@ export function HauntedMusic({
         globalThis.clearTimeout(timerId)
       }
       for (const ev of INPUT_EVS) {
-        globalThis.removeEventListener(ev, unlock)
+        globalThis.removeEventListener(ev, unlock, true)
       }
       if (nodesRef.current) {
+        nodesRef.current.title.close()
         safeAudioState(nodesRef.current.ctx.close())
         nodesRef.current = null
       }
     }
-  }, [])
+  }, [sync])
 
-  useEffect(() => {
-    const nodes = nodesRef.current
-    if (!nodes) {
-      return
-    }
-    if (isPlaying && !isMuted && nodes.ctx.state === 'suspended') {
-      safeAudioState(nodes.ctx.resume())
-    }
-    const target = isPlaying && !isMuted ? Math.max(0.001, volume * 0.72) : 0.0001
-    nodes.master.gain.setTargetAtTime(target, nodes.ctx.currentTime, 0.1)
-  }, [isPlaying, isMuted, volume])
-
+  useEffect(sync, [sync, isPlaying, isHome, isMuted, volume])
   return null
 }
