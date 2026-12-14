@@ -95,7 +95,11 @@ export function stepPlayerDashAndEcto(
 
 function readMoveDirection(input: InputSnapshot, touch: TouchState): boolean {
   const a = input.actions
-  _moveDir.set((a.right ? 1 : 0) - (a.left ? 1 : 0), 0, (a.down ? 1 : 0) - (a.up ? 1 : 0))
+  _moveDir.set(
+    input.x + (a.right ? 1 : 0) - (a.left ? 1 : 0),
+    0,
+    input.y + (a.down ? 1 : 0) - (a.up ? 1 : 0),
+  )
   if (touch.stickActive) {
     const shaped = shapeStick(
       touch.stickX,

@@ -5,7 +5,7 @@ import { getMapLayout } from '../config/maps.ts'
 import { getConfig } from '../config/rules.ts'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics, isBodyAlive, toVec3 } from '../platform/haptics.ts'
-import type { InputSnapshot } from '../platform/input.ts'
+import { consumeInput, type InputSnapshot } from '../platform/input.ts'
 import { computeNeededTeaMap, findBlessableTrayIndex } from '../simulation/orders.ts'
 import { getShiftConfig } from '../simulation/shiftState.ts'
 import type { GameState } from '../types.ts'
@@ -68,6 +68,7 @@ function stepLaunchBeat(p: StepFrameParams, dt: number): boolean {
   const { left, right, up, down } = p.input.actions
   const moving =
     (p.touch.stickActive && Math.hypot(p.touch.stickX, p.touch.stickY) > 0.25) ||
+    Math.hypot(p.input.x, p.input.y) > 0.25 ||
     left ||
     right ||
     up ||
@@ -133,25 +134,20 @@ function handleActAndBellInput(
     steppingInEcto,
   }: { input: InputSnapshot; touch: TouchState; steppingInEcto: boolean },
 ): void {
-  const preview = evaluateContextTarget(ctx, touch.usingTouch, steppingInEcto)
+  const smart = touch.usingTouch || input.actions.tap
+  const preview = evaluateContextTarget(ctx, smart, steppingInEcto)
   syncContextPreviewState(ctx, preview)
   const [s, trackers] = [ctx.refs.simRef.current, ctx.refs.trackersRef.current]
   const actTap = touch.taps.act > 0
   touch.taps.act = 0
   const actKey = input.actions.act || input.actions.confirm
-  const mouseTap = !touch.usingTouch && input.actions.tap
-  const mouseEdge = mouseTap && !trackers.lastMouseTap
-  trackers.lastMouseTap = mouseTap
-  if (
-    actTap ||
-    (actKey && !trackers.lastActKey) ||
-    (mouseEdge && (preview.tone !== 'idle' || preview.closestAltar !== null))
-  ) {
-    executeContextAction(ctx, touch.usingTouch)
+  const ring = input.actions.tap && preview.label === 'Bell'
+  if (actTap || (actKey && !trackers.lastActKey) || (input.actions.tap && !ring)) {
+    executeContextAction(ctx, smart)
   }
   trackers.lastActKey = actKey
   s.bellCooldown = Math.max(0, s.bellCooldown - dt)
-  const pingTap = touch.taps.ping > 0
+  const pingTap = ring || touch.taps.ping > 0
   touch.taps.ping = 0
   const pingHeld = Boolean(touch.held.ping || input.actions.ping)
   if (pingTap || (pingHeld && !trackers.lastPingKey) || (pingHeld && s.bellCooldown <= 0)) {
@@ -316,7 +312,7 @@ export function SceneController(props: SceneControllerProps) {
       ctx: actionContext,
       delta,
       elapsedTime: clock.getElapsedTime(),
-      input: props.inputRef.current,
+      input: consumeInput(props.inputRef.current),
       touch: props.touchRef.current,
       gameStateRef: props.gameStateRef,
       isPaused: props.isPaused,

@@ -22,7 +22,7 @@ import type * as T from '../types.ts'
 import { createTouchState, useTouchMode, useTouchReset } from '../ui/TouchControls.tsx'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
-import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
+import { type ControlMode, createInitialInputSnapshot, type InputSnapshot } from './input.ts'
 import { buildMoonbellOnboardingMeta, resolveMoonbellOnboardingStep } from './onboarding.ts'
 import { DEFAULT_UPGRADES, type MoonbellSaveData, moonbellSaveStore } from './save.ts'
 
@@ -250,6 +250,13 @@ function useMoonbellSync(p: {
   const { gameState, sfxMuted, hapticsOn, updateSave, setOpenModal, initGame, modalRef } = p
   const { gameStateRef, runRef } = p
   useEffect(() => {
+    const closeOverlay = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && modalRef.current !== 'none') {
+        event.preventDefault()
+        if (!event.repeat) setOpenModal('none')
+      }
+    }
+    globalThis.addEventListener('keydown', closeOverlay, true)
     const u1 = subscribeBackPress(() => {
       if (modalRef.current !== 'none') {
         setOpenModal('none')
@@ -265,6 +272,7 @@ function useMoonbellSync(p: {
       updateSave((prev) => ({ ...prev, settings: { ...prev.settings, ...next } })),
     )
     return () => {
+      globalThis.removeEventListener('keydown', closeOverlay, true)
       u1()
       u2()
     }
@@ -312,6 +320,7 @@ export function useMoonbellController() {
   const isMobile = useIsMobile()
   const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot())
   const touchRef = useRef(createTouchState())
+  const [controlMode, setControlMode] = useState<ControlMode>('keyboard')
   const showTouchControls = useTouchMode(touchRef)
   const [save, updateSave] = useGameSave(moonbellSaveStore)
   const dailyProfile = useMemo(() => getDailyHauntProfile(), [])
@@ -426,6 +435,8 @@ export function useMoonbellController() {
     isMobile,
     sharedInputRef,
     touchRef,
+    controlMode,
+    setControlMode,
     showTouchControls,
     save,
     updateSave,

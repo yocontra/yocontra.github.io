@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import type { ControlMode } from '../platform/input.ts'
 import type { MoonbellOnboardingMeta } from '../platform/onboarding.ts'
 import type { ContextActionTone, HudTelemetry } from '../types.ts'
 import {
@@ -44,11 +45,19 @@ const PROMPT_TONE: Record<ContextActionTone, string> = {
   rose: 'bg-gradient-to-b from-[#4d1429] to-[#290a16] border-[#f08aa3]/75 text-[#fff2f5]',
   idle: 'bg-gradient-to-b from-[#281c42] to-[#140e24] border-[#d4a24c]/60 text-[#fff8ea]',
 }
-const KEYCAP_HINTS: readonly [string, string][] = [
-  ['WASD', 'Move'],
-  ['Space', 'Act'],
-  ['F', 'Bell'],
-  ['Shift', 'Dash'],
+const KEYCAP_HINTS = {
+  keyboard: ['WASD', 'Space', 'F', 'Shift'],
+  mouse: ['Drag', 'Click', 'Middle', 'Right'],
+  gamepad: ['Stick', 'A', 'X', 'B'],
+} as const
+const KEYCAP_ACTIONS = ['Move', 'Act', 'Bell', 'Dash']
+const ACTION_COACH = [
+  '',
+  'Move to a glowing cauldron and use Act to pick up tea.',
+  'Move to the matching table and use Act to deliver tea.',
+  'Dash while moving to zip between tables or cleanse puddles.',
+  'Ring the Bell to soothe guests, clear puddles and reveal keepsakes.',
+  'Serve another guest and use Act near floating chairs to calm them.',
 ]
 const BOTTOM_STYLE = {
   bottom: 'calc(12px + var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)))',
@@ -76,6 +85,7 @@ const pipCls = (pip: number, cur: number) => {
 }
 
 export interface GameplayHudProps {
+  readonly mode: ControlMode
   readonly level: number
   readonly moonCycle: number
   readonly roomName: string
@@ -92,8 +102,9 @@ export interface GameplayHudProps {
   readonly onToggleMenu: () => void
 }
 
-function DesktopActionBar({ hud }: { hud: HudTelemetry }) {
-  const key = hud.contextActionLabel === 'Bell' ? 'F' : 'Space'
+function DesktopActionBar({ hud, mode }: { hud: HudTelemetry; mode: ControlMode }) {
+  const hints = KEYCAP_HINTS[mode]
+  const key = hud.contextActionLabel === 'Bell' ? hints[2] : hints[1]
   return (
     <div
       className="absolute inset-x-0 flex flex-col items-center gap-1.5 pointer-events-none z-10 px-4"
@@ -110,12 +121,12 @@ function DesktopActionBar({ hud }: { hud: HudTelemetry }) {
         </div>
       )}
       <div className={KEYCAP_BAR_CLS}>
-        {KEYCAP_HINTS.map(([cap, label]) => (
+        {hints.map((cap, index) => (
           <span key={cap} className="inline-flex items-center gap-1.5">
             <kbd className={VICTORIAN_KBD_CAP} style={DISPLAY_FONT_STYLE}>
               <Dt>{cap}</Dt>
             </kbd>
-            <span className="mb-body-inline">{label}</span>
+            <span className="mb-body-inline">{KEYCAP_ACTIONS[index]}</span>
           </span>
         ))}
       </div>
@@ -192,7 +203,9 @@ export function GameplayHud(p: GameplayHudProps) {
                     {om.title}
                   </div>
                   <div className="text-[11.5px] sm:text-[12px] text-[#ded6eb] leading-snug mt-0.5">
-                    {om.body}
+                    {p.showTouchControls || p.mode === 'keyboard'
+                      ? om.body
+                      : ACTION_COACH[om.index]}
                   </div>
                 </div>
                 <button
@@ -262,7 +275,7 @@ export function GameplayHud(p: GameplayHudProps) {
               keepsakeNeedsPing={h.keepsakeActive && !h.keepsakeRevealed}
             />
           ) : (
-            <DesktopActionBar hud={h} />
+            <DesktopActionBar mode={p.mode} hud={h} />
           )}
         </>
       )}

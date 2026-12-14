@@ -55,7 +55,7 @@ export function StartModal(p: {
   const { dp, ri, rm } = p
   return (
     <VictorianModalFrame tone="manor" home>
-      <div className="text-center flex flex-col items-center w-full">
+      <div className="mb-home-heading text-center flex flex-col items-center w-full">
         <MoonbellTitleArtwork moonPhase={dp.moonPhaseName} forecast={dp.forecastName} />
         <h1
           className="hidden [@media(max-height:450px)]:block text-[21px] font-bold text-[#f6da92] leading-tight tracking-[0.06em]"
@@ -69,7 +69,7 @@ export function StartModal(p: {
         </p>
         <VictorianRule className="hidden [@media(min-height:740px)]:flex max-w-[230px] mt-2.5" />
       </div>
-      <div className="[@media(max-height:450px)]:hidden w-full flex flex-col gap-2 sm:gap-2.5">
+      <div className="w-full flex flex-col gap-2 sm:gap-2.5">
         <CarouselSelectorCard
           noun="Manor Wing"
           onStep={p.onStepWing}
@@ -81,7 +81,7 @@ export function StartModal(p: {
         />
         <RelicSelectorCard relic={p.relic} onCycle={p.onCycleRelic} />
       </div>
-      <div className="w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 sm:gap-3 pt-0.5 items-stretch">
+      <div className="mb-home-actions w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 sm:gap-3 pt-0.5 items-stretch">
         {mBtn([
           'Begin Shift',
           `Begin Night ${rm.shift} in ${rm.roomName}`,
@@ -106,7 +106,7 @@ export function StartModal(p: {
           ])}
         </div>
       </div>
-      <div className="[@media(max-height:450px)]:hidden w-full pt-1 sm:pt-1.5">
+      <div className="mb-home-contracts w-full pt-1 sm:pt-1.5">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 mb-2 text-[11px] sm:text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#e6d5b8]">
           <Dt>Daily Contracts · {formatShortDate(dp.dateKey)}</Dt>
           <span className="text-[#89f2e4] normal-case tracking-normal text-[11.5px] sm:text-[12.5px] font-semibold leading-snug">
@@ -446,7 +446,7 @@ export const InnkeeperGuideModal = ({
       <div className="px-3 py-2 text-[12px] italic text-[#cbb692] text-center">
         {isMobile
           ? 'Left stick to move · Dash or Act on the right. Act becomes Bell away from tasks. Hold Bell to repeat.'
-          : 'Move: WASD / Arrows · Act: Space / Click · Bell: F · Dash: Shift'}
+          : 'Move: WASD, arrows, drag, stick or D-pad · Act: Space, click or A · Bell: F, middle click or X · Dash: Shift, right click or B · Menu: Esc or Start'}
       </div>
     </div>
     <ModalBtn

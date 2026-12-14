@@ -56,6 +56,7 @@ export default function App() {
         <Game
           sceneKey={c.gameKey}
           onRendered={setRendered}
+          onMode={c.setControlMode}
           gameStatus={c.gameState.status}
           shiftLevel={c.gameState.level}
           setGameState={c.setGameState}
@@ -77,6 +78,7 @@ export default function App() {
 
         {c.gameState.status === 'PLAYING' && (
           <GameplayHud
+            mode={c.controlMode}
             level={c.gameState.level}
             moonCycle={moonCycle}
             roomName={c.activeRoom.roomName}

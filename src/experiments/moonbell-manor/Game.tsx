@@ -14,7 +14,7 @@ import {
 } from '../shared/ui/WebGlBoundary.tsx'
 import { getMapLayout } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
-import { useInput } from './platform/input.ts'
+import { type ControlMode, useInput } from './platform/input.ts'
 import { SunLight } from './scene/props/KeepsakeAndSun.tsx'
 import { SceneController } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/SceneWorld.tsx'
@@ -61,13 +61,22 @@ function FirstFrame({ onRendered }: { onRendered: (ready: true) => void }) {
 export const Game = React.memo(function GameInner({
   sceneKey,
   onRendered,
+  onMode,
   externalInputRef,
   ...sceneProps
-}: GameProps & { sceneKey: number; onRendered: (ready: true) => void }) {
+}: GameProps & {
+  onMode: (mode: ControlMode) => void
+  sceneKey: number
+  onRendered: (ready: true) => void
+}) {
   const { gameStatus, shiftLevel, isPaused, dailyProfile } = sceneProps
   const containerRef = useRef<HTMLDivElement>(null)
   const glCleanupRef = useRef<(() => void) | null>(null)
-  const inputRef = useInput(containerRef, { enabled: true, externalInputRef })
+  const inputRef = useInput(containerRef, {
+    onMode,
+    enabled: gameStatus === 'PLAYING' && !isPaused,
+    externalInputRef,
+  })
   const [webGlAvailable, setWebGlAvailable] = useState(canCreateWebGLContext)
   const [postEnabled, setPostEnabled] = useState(false)
 
