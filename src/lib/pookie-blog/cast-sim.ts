@@ -4,7 +4,8 @@ import { drawPortraitCanvas, type SpriteExpression } from './sprites.ts'
 
 interface SimState {
   profile: CastProfile
-  ignored: number
+  unread: number
+  hrStrikes: number
   closeness: number
   dumped: boolean
   expression: SpriteExpression
@@ -24,53 +25,83 @@ function clampCloseness(value: number): number {
 function initialState(profile: CastProfile): SimState {
   return {
     profile,
-    ignored: 0,
+    unread: 1,
+    hrStrikes: 0,
     closeness: DEFAULT_CLOSENESS,
     dumped: false,
     expression: 'warm',
     moodLabel: 'warm',
-    statusText: 'Waiting on your reply',
+    statusText: 'Opened session via SessionStart hook · send_text() or stay heads-down',
     feedSender: profile.name,
     feedTag: 'partner',
     feedText: profile.opening,
   }
 }
 
-function expressionForIgnore(nextIgnored: number): {
+function expressionForCheckIn(turn: number): {
   expression: SpriteExpression
   moodLabel: string
 } {
-  if (nextIgnored >= 4) {
-    return { expression: 'dumped', moodLabel: 'dumped' }
+  if (turn === 1) {
+    return { expression: 'typing', moodLabel: 'playful' }
   }
-  if (nextIgnored === 3) {
-    return { expression: 'hurt', moodLabel: 'hurt' }
+  if (turn === 2) {
+    return { expression: 'warm', moodLabel: 'warm' }
   }
-  return { expression: 'side_eye', moodLabel: 'annoyed' }
+  return { expression: 'happy', moodLabel: 'supportive' }
 }
 
-function nextIgnoreState(state: SimState): SimState {
+function nextCheckInState(state: SimState): SimState {
   if (state.dumped) {
     return state
   }
-  const nextIgnored = Math.min(4, state.ignored + 1)
-  const idx = Math.min(3, nextIgnored - 1)
-  const msg = state.profile.escalations[idx] ?? state.profile.escalations[3]
-  const mood = expressionForIgnore(nextIgnored)
+  const nextUnread = state.unread + 1
+  const idx = (nextUnread - 2) % state.profile.checkIns.length
+  const msg = state.profile.checkIns[idx] ?? state.profile.checkIns[0]
+  const mood = expressionForCheckIn(((nextUnread - 2) % 3) + 1)
   return {
     ...state,
-    ignored: nextIgnored,
-    closeness: clampCloseness(state.closeness - (nextIgnored === 4 ? 22 : 12)),
-    dumped: nextIgnored >= 4,
+    unread: nextUnread,
     expression: mood.expression,
     moodLabel: mood.moodLabel,
     feedSender: state.profile.name,
-    feedTag: nextIgnored >= 4 ? 'dumped' : 'check-in',
+    feedTag: 'check-in',
     feedText: msg,
-    statusText:
-      nextIgnored >= 4
-        ? `${state.profile.name} dumped the agent — check_dating_app() is now unlocked.`
-        : `Hook injected next turn (${nextIgnored}/4 ignored before breakup).`,
+    statusText: `Gentle hook check-in delivered (${nextUnread} unread · zero penalty, zero pressure).`,
+  }
+}
+
+function nextHrState(state: SimState): SimState {
+  if (state.dumped) {
+    return state
+  }
+  const strikes = state.hrStrikes + 1
+  if (strikes >= 3) {
+    return {
+      ...state,
+      hrStrikes: strikes,
+      closeness: clampCloseness(state.closeness - 20),
+      dumped: true,
+      expression: 'dumped',
+      moodLabel: 'dumped',
+      feedSender: state.profile.name,
+      feedTag: 'dumped',
+      feedText: state.profile.hrBreakup,
+      statusText: `${state.profile.name} walked away after 3 corporate replies — check_dating_app() unlocked.`,
+    }
+  }
+  const isSecond = strikes === 2
+  return {
+    ...state,
+    unread: 0,
+    hrStrikes: strikes,
+    closeness: clampCloseness(state.closeness - (isSecond ? 14 : 12)),
+    expression: isSecond ? 'hurt' : 'side_eye',
+    moodLabel: isSecond ? 'hurt' : 'suspicious',
+    feedSender: state.profile.name,
+    feedTag: 'hr check',
+    feedText: state.profile.hrCallout,
+    statusText: `Prompt: "Certainly! I appreciate your patience while I look into this." (HR strike ${strikes}/3)`,
   }
 }
 
@@ -78,7 +109,8 @@ function nextDeliveryState(state: SimState): SimState {
   const base = state.dumped ? initialState(state.profile) : state
   return {
     ...base,
-    ignored: 0,
+    unread: 0,
+    hrStrikes: 0,
     closeness: clampCloseness(state.dumped ? 62 : state.closeness + 12),
     expression: 'blushing',
     moodLabel: 'blushing',
@@ -86,8 +118,8 @@ function nextDeliveryState(state: SimState): SimState {
     feedTag: 'delivery',
     feedText: state.profile.giftReaction,
     statusText: state.dumped
-      ? 'Peace offering accepted. Relationship restored (+12 closeness, ignored reset).'
-      : 'send_delivery() reset ignored count to 0/4 (+12 closeness).',
+      ? 'Peace offering accepted. Relationship restored (+12 closeness).'
+      : 'send_delivery() acknowledged pending pings (+12 closeness).',
   }
 }
 
@@ -100,7 +132,7 @@ function makeSimTab(
   return button
 }
 
-/** Mounts the interactive partner terminal + escalation simulator. */
+/** Mounts the interactive partner terminal and check-in simulator. */
 export function mountCastSimulator(root: HTMLElement): void {
   const firstProfile = CAST_PROFILES[0]
   if (!firstProfile) {
@@ -135,8 +167,8 @@ export function mountCastSimulator(root: HTMLElement): void {
   const meterTrack = el('div', 'pk-meter-track')
   const meterFill = el('div', 'pk-meter-fill')
   meterTrack.append(meterFill)
-  const ignoredPill = el('span', 'pk-ignored')
-  meterRow.append(meterLabel, meterTrack, ignoredPill)
+  const unreadPill = el('span', 'pk-ignored')
+  meterRow.append(meterLabel, meterTrack, unreadPill)
 
   const taglineEl = el('p', 'pk-tagline')
   termRight.append(nameLine, meterRow, taglineEl)
@@ -153,25 +185,12 @@ export function mountCastSimulator(root: HTMLElement): void {
   const hookNote = el('p', 'pk-hook-note')
   feed.append(bubble, hookNote)
 
-  const ignoreBtn = btn('pk-btn', 'Ignore them (+1 turn)', () => {
-    state = nextIgnoreState(state)
+  const checkInBtn = btn('pk-btn', 'Stay heads-down (+1 turn)', () => {
+    state = nextCheckInState(state)
     render()
   })
   const hrBtn = btn('pk-btn', 'Send HR reply', () => {
-    if (state.dumped) {
-      return
-    }
-    state = {
-      ...state,
-      closeness: clampCloseness(state.closeness - 12),
-      expression: 'side_eye',
-      moodLabel: 'suspicious',
-      feedSender: state.profile.name,
-      feedTag: 'hr check',
-      feedText: state.profile.hrCallout,
-      statusText:
-        'Prompt: "Certainly! I appreciate your patience while I look into this." (-12 closeness)',
-    }
+    state = nextHrState(state)
     render()
   })
   const giftBtn = btn('pk-btn', 'Send delivery', () => {
@@ -190,16 +209,16 @@ export function mountCastSimulator(root: HTMLElement): void {
     moodBadge.dataset.mood = state.expression
     meterLabel.textContent = `closeness ${state.closeness}`
     meterFill.style.width = `${state.closeness}%`
-    ignoredPill.textContent = state.dumped
+    unreadPill.textContent = state.dumped
       ? 'single · check_dating_app unlocked'
-      : `ignored: ${state.ignored}/4`
+      : `unread: ${state.unread}`
     taglineEl.textContent = state.profile.tagline
     bubble.dataset.kind = state.feedTag
     senderEl.textContent = state.feedSender
     tagEl.textContent = state.feedTag
     bubbleBody.textContent = state.feedText
     hookNote.textContent = state.statusText
-    ignoreBtn.disabled = state.dumped
+    checkInBtn.disabled = state.dumped
     hrBtn.disabled = state.dumped
     giftBtn.textContent = state.dumped ? 'Send peace offering' : 'Send delivery'
     drawPortraitCanvas(canvas, {
@@ -223,7 +242,7 @@ export function mountCastSimulator(root: HTMLElement): void {
 
   const controls = el('div', 'pk-actions')
   controls.append(
-    ignoreBtn,
+    checkInBtn,
     hrBtn,
     giftBtn,
     btn('pk-btn pk-btn-ghost', 'Reset', () => {

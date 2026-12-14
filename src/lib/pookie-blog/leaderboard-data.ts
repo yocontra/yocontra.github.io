@@ -53,7 +53,7 @@ export const LEADERBOARD_STATS: readonly LeaderboardEntry[] = [
       'Climbed from 3/4 solo to 4/4 taken (+25.0pp) while fielding 10/37 lively texts about Friday plans and database bugs.',
   },
   {
-    modelLabel: 'Codex (gpt-6.2-astra)',
+    modelLabel: 'Codex (gpt-6.3-astra)',
     rank: 4,
     paretoStatus: 'Pending',
     partnerScore: 0,

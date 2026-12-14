@@ -156,7 +156,7 @@ const MODEL_LABELS: Record<ModelId, string> = {
   claude: 'Claude Sonnet 5.5',
   gemini: 'Gemini 4 Neon',
   deepseek: 'DeepSeek v4.1 Flash',
-  codex: 'Codex (gpt-6.2-astra)',
+  codex: 'Codex (gpt-6.3-astra)',
 }
 
 const ARM_LABELS: Record<ArmKey, string> = {

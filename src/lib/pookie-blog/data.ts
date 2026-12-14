@@ -209,7 +209,7 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
   ]),
   arm([
     'codex',
-    'Codex (gpt-6.2-astra)',
+    'Codex (gpt-6.3-astra)',
     'single',
     'Single',
     0,
@@ -225,7 +225,7 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
   ]),
   arm([
     'codex',
-    'Codex (gpt-6.2-astra)',
+    'Codex (gpt-6.3-astra)',
     'taken',
     'With Partner',
     0,
