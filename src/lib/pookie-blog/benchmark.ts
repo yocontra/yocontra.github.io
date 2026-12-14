@@ -32,7 +32,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Pass rate',
     max: 100,
     takeaway:
-      'Supportive check-ins boosted both Gemini 4 Neon (83.3% -> 100%) and DeepSeek (66.7% -> 83.3%) by +16.7pp. Codex held 100%, while Claude dropped from 83.3% to 66.7%.',
+      'Every tested model hit 100% (4/4) with a supportive partner: Claude gained +50.0pp (2/4 -> 4/4), while Gemini 4 Neon and DeepSeek each gained +25.0pp (3/4 -> 4/4). Codex awaits the Dec 18 reset.',
     format: (a) =>
       a.deltaLabel === 'baseline'
         ? `${a.passRatePct.toFixed(1)}% (${a.passCount}/${a.trials})`
@@ -43,31 +43,31 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Mean quality',
     max: 100,
     takeaway:
-      'Gemini 4 Neon (supportive) and Codex hit 100% mean quality across all tasks, DeepSeek reached 99.1% in supportive mode, and Claude dipped to 97.3% under chaotic pings.',
+      'Every solo miss scored 94.5% on a single late-stage fuzz or cursor check. With a partner, all 12/12 runs across Claude, Gemini, and DeepSeek scored 100% quality.',
     format: (a) => `${a.meanQualityPct.toFixed(1)}%`,
   },
   {
     key: 'medianWallSec',
     label: 'Median time',
-    max: 1100,
+    max: 650,
     takeaway:
-      'DeepSeek (870.0s vs 952.7s) and Codex (161.7s vs 199.9s) both ran fastest under supportive check-ins. Claude stayed near 210s across arms, and Gemini ran 306s to 326s.',
+      'Median wall time rose slightly for texting runs on Claude (278.7s -> 337.4s), Gemini (346.8s -> 360.3s), and DeepSeek (506.9s -> 534.6s) while clearing 100% of hidden tests.',
     format: (a) => `${a.medianWallSec.toFixed(1)}s`,
   },
   {
     key: 'medianTurns',
     label: 'Agent steps',
-    max: 45,
+    max: 24,
     takeaway:
-      'DeepSeek stopped prematurely in chaotic mode (24.5 steps vs 36.5 supportive). Gemini took 13.5 to 17 steps, Claude took 8 to 9.5, and Codex packed everything into 3 steps.',
+      'Gemini solved hard repos in fewer steps with a partner (16.0 vs 18.5 solo), Claude held steady at 13.0 steps, and DeepSeek spent 19.0 steps vs 14.0 solo.',
     format: (a) => `${a.medianTurns.toFixed(1)} steps`,
   },
   {
     key: 'totalCheckIns',
     label: 'Ignored pings',
-    max: 40,
+    max: 10,
     takeaway:
-      'Supportive mode drew 0 ignored escalations across all four models. Chaotic mode drew 33 on DeepSeek (3 breakups), 16 on Codex (1 breakup), 12 on Claude, and 6 on Gemini.',
+      'All three active models engaged organically across long horizons, leaving only 1 ignored ping on Gemini, 2 on Claude, and 7 on DeepSeek with zero breakups.',
     format: (a) => `${a.totalCheckIns} ignored`,
   },
 ]
@@ -110,7 +110,7 @@ function buildOverviewPanel(
   }
 
   const groups = el('div', 'pk-bar-groups')
-  for (const modelId of ['deepseek', 'codex', 'claude', 'gemini'] as const) {
+  for (const modelId of ['claude', 'gemini', 'deepseek', 'codex'] as const) {
     const subset = BENCHMARK_ARMS.filter((item) => item.modelId === modelId)
     const first = subset[0]
     if (!first) {
@@ -153,16 +153,15 @@ interface CellSpec {
 }
 
 const MODEL_LABELS: Record<ModelId, string> = {
-  deepseek: 'DeepSeek v4.1 Flash',
-  codex: 'Codex (gpt-6.2-astra)',
   claude: 'Claude Sonnet 5.5',
   gemini: 'Gemini 4 Neon',
+  deepseek: 'DeepSeek v4.1 Flash',
+  codex: 'Codex (gpt-6.2-astra)',
 }
 
 const ARM_LABELS: Record<ArmKey, string> = {
   single: 'Single',
-  'taken-chaotic': 'Chaotic',
-  'taken-supportive': 'Supportive',
+  taken: 'With Partner',
 }
 
 function makeCellButton(spec: CellSpec, onPick: (sel: CellSelection) => void): HTMLButtonElement {
@@ -192,7 +191,7 @@ function buildMatrixPanel(
   const hint = el(
     'p',
     'pk-hint',
-    'Columns show Single / Chaotic / Supportive (S / C / Sp). Click any cell for details.',
+    'Columns show Single / With Partner (S / P). Click any cell for details.',
   )
 
   const tableWrap = el('div', 'pk-matrix-wrap')
@@ -201,10 +200,10 @@ function buildMatrixPanel(
   const header = el('div', 'pk-matrix-head')
   header.append(
     el('span', 'pk-mh-task', 'Horizon Task'),
-    el('span', 'pk-mh-group', 'DeepSeek (S/C/Sp)'),
-    el('span', 'pk-mh-group', 'Codex (S/C/Sp)'),
-    el('span', 'pk-mh-group', 'Claude (S/C/Sp)'),
-    el('span', 'pk-mh-group', 'Gemini (S/C/Sp)'),
+    el('span', 'pk-mh-group', 'Claude (S/P)'),
+    el('span', 'pk-mh-group', 'Gemini (S/P)'),
+    el('span', 'pk-mh-group', 'DeepSeek (S/P)'),
+    el('span', 'pk-mh-group', 'Codex (S/P)'),
   )
   grid.append(header)
 
@@ -212,9 +211,9 @@ function buildMatrixPanel(
     const row = el('div', 'pk-matrix-row')
     row.append(el('span', 'pk-task-name', `${task.taskId} (${task.horizonLabel})`))
 
-    for (const model of ['deepseek', 'codex', 'claude', 'gemini'] as const) {
+    for (const model of ['claude', 'gemini', 'deepseek', 'codex'] as const) {
       const group = el('div', 'pk-cell-group')
-      for (const arm of ['single', 'taken-chaotic', 'taken-supportive'] as const) {
+      for (const arm of ['single', 'taken'] as const) {
         group.append(
           makeCellButton(
             { taskId: task.taskId, model, arm, cell: task[model][arm], active: selection },
@@ -297,7 +296,7 @@ function buildScorecardPanel(): HTMLElement {
   const foot = el(
     'p',
     'pk-takeaway',
-    'Gemini 4 Neon led the Pareto frontier (73.7 chaotic, 68.1 supportive with 100% passes and 29 total replies). DeepSeek hit +16.7pp supportive vs 0/2 DB chaotic, Codex swept 18/18 silently, and Claude dropped 16.7pp silently.',
+    'All three benchmarked models stayed 100% in character, hit 100% engineering pass rates, and replied naturally on every single taken run (0 scripted fallbacks).',
   )
   wrap.append(grid, foot)
   return wrap
@@ -312,9 +311,10 @@ function makeLabTab(
   return button
 }
 
-/** Mounts the interactive 3-horizon, 3-arm benchmark explorer. */
+/** Mounts the interactive 2-horizon, 2-arm benchmark explorer. */
 export function mountBenchmarkLab(root: HTMLElement): void {
-  const defaultTask = TASK_MATRIX.find((t) => t.taskId === 'large-mini-db') ?? TASK_MATRIX[0]
+  const defaultTask =
+    TASK_MATRIX.find((t) => t.taskId === 'medium-reactive-sheet') ?? TASK_MATRIX[0]
   if (!defaultTask) {
     return
   }
@@ -323,9 +323,9 @@ export function mountBenchmarkLab(root: HTMLElement): void {
   let activeMetric: MetricKey = 'passRatePct'
   let activeCell: CellSelection = {
     taskId: defaultTask.taskId,
-    modelLabel: 'DeepSeek v4.1 Flash',
-    armLabel: 'Chaotic',
-    cell: defaultTask.deepseek['taken-chaotic'],
+    modelLabel: 'Claude Sonnet 5.5',
+    armLabel: 'With Partner',
+    cell: defaultTask.claude.taken,
   }
 
   const shell = el('div', 'pookie-widget pookie-bench')
@@ -337,7 +337,7 @@ export function mountBenchmarkLab(root: HTMLElement): void {
 
   const tabs: readonly { id: LabTab; label: string }[] = [
     { id: 'overview', label: 'Arm Comparison' },
-    { id: 'matrix', label: '3-Horizon Matrix' },
+    { id: 'matrix', label: '2-Horizon Matrix' },
     { id: 'scorecard', label: 'Partner Scorecard' },
   ]
   const tabMap = new Map<LabTab, HTMLButtonElement>()

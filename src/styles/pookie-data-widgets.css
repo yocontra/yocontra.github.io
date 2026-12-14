@@ -88,14 +88,6 @@
 }
 
 .pk-arm-taken {
-  background: oklch(0.8 0.18 340);
-}
-
-.pk-arm-taken-chaotic {
-  background: oklch(0.74 0.19 12);
-}
-
-.pk-arm-taken-supportive {
   background: oklch(0.76 0.16 155);
 }
 
