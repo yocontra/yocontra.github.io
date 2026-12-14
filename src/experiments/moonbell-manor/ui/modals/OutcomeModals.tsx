@@ -54,7 +54,7 @@ export function StartModal(p: {
 }) {
   const { dp, ri, rm } = p
   return (
-    <VictorianModalFrame tone="manor">
+    <VictorianModalFrame tone="manor" home>
       <div className="text-center flex flex-col items-center w-full">
         <MoonbellTitleArtwork moonPhase={dp.moonPhaseName} forecast={dp.forecastName} />
         <h1

@@ -11,7 +11,7 @@ import { installFontFaces } from '../shared/platform/fonts.ts'
 import { installWebViewTouchHygiene } from '../shared/platform/webviewHygiene.ts'
 import App from './App.tsx'
 
-initHostBridge('moonbell-manor', { orientation: 'landscape' })
+initHostBridge('moonbell-manor', { orientation: 'any' })
 installWebViewTouchHygiene()
 ensureSafePointerLockPatch()
 installFontFaces('moonbell-manor-fonts', [

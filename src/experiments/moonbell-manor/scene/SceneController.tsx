@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Camera, PerspectiveCamera } from 'three'
 import { getMapLayout } from '../config/maps.ts'
 import { getConfig } from '../config/rules.ts'
@@ -258,14 +258,18 @@ export function SceneController(props: SceneControllerProps) {
     callbacks: { onToggleMenu, onHudUpdate, onShiftComplete, onContractEvent, onLaunchCountdown },
   }
 
-  useEffect(() => {
+  const orbit = useRef(0)
+  const firstPose = useRef(true)
+  const [motion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)'))
+  useLayoutEffect(() => {
     const { pullback, fov } = computeCameraRig(size.width, size.height)
     if (camera instanceof PerspectiveCamera) {
       refs.simRef.current.baseFov = fov
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    if (props.gameStateRef.current.status !== 'PLAYING') {
+    if (firstPose.current || props.gameStateRef.current.status !== 'PLAYING') {
+      firstPose.current = false
       camera.position.set(
         getConfig('cameraX'),
         getConfig('cameraY') * pullback,
@@ -295,6 +299,19 @@ export function SceneController(props: SceneControllerProps) {
   useEffect(() => () => onLaunchCountdown(null), [onLaunchCountdown])
 
   useFrame(({ clock }, delta) => {
+    if (props.gameStatus === 'START') {
+      if (motion.matches) orbit.current = 0
+      else orbit.current = (orbit.current + delta) % 90
+      const angle = (orbit.current * Math.PI * 2) / 90
+      const zoom = size.width < size.height ? 0.8 : 1
+      const radius = getConfig('cameraZ') * zoom
+      camera.position.set(
+        -Math.sin(angle) * radius,
+        getConfig('cameraY') * zoom,
+        Math.cos(angle) * radius,
+      )
+      camera.lookAt(0, 0.5, 0)
+    }
     stepShiftFrame({
       ctx: actionContext,
       delta,

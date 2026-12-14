@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { getConfig } from './config/rules.ts'
 import { THEME } from './config/theme.ts'
 import { Game } from './Game.tsx'
@@ -8,6 +9,28 @@ import { MoonbellModals } from './ui/modals/MoonbellModals.tsx'
 
 export default function App() {
   const c = useMoonbellController()
+  const [rendered, setRendered] = useState(false)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (!rendered) return
+    const splash = document.getElementById('manor-splash')
+    const remaining = splash
+      ? Math.max(0, 1200 - (performance.now() - Number(splash.dataset.start)))
+      : 0
+    let removal = 0
+    const timer = window.setTimeout(() => {
+      setReady(true)
+      if (splash) {
+        splash.dataset.ready = 'true'
+        splash.setAttribute('aria-hidden', 'true')
+        removal = window.setTimeout(() => splash.remove(), 240)
+      }
+    }, remaining)
+    return () => {
+      clearTimeout(timer)
+      clearTimeout(removal)
+    }
+  }, [rendered])
   const { moonCycle, activeRelic, upgrades } = c.save.meta
 
   return (
@@ -30,7 +53,8 @@ export default function App() {
 
       <div className="flex-1 w-full h-full min-h-0 relative overflow-hidden">
         <Game
-          key={c.gameKey}
+          sceneKey={c.gameKey}
+          onRendered={setRendered}
           gameStatus={c.gameState.status}
           shiftLevel={c.gameState.level}
           setGameState={c.setGameState}
@@ -70,7 +94,7 @@ export default function App() {
         )}
       </div>
 
-      <MoonbellModals c={c} />
+      {ready && <MoonbellModals c={c} />}
     </div>
   )
 }

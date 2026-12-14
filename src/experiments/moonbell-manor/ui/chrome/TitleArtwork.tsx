@@ -61,13 +61,7 @@ const LIN_GRADS = [
   ],
 ] as const
 
-export function MoonbellTitleArtwork({
-  moonPhase,
-  forecast,
-}: {
-  moonPhase: string
-  forecast: string
-}) {
+export function MoonbellCrest() {
   const uid = useId()
   const [moonGlowId, plaqueFillId, goldRimId] = [`${uid}-moon`, `${uid}-plaque`, `${uid}-gold`]
   const shapes: SvgShape[] = [
@@ -100,40 +94,54 @@ export function MoonbellTitleArtwork({
     </defs>
   )
   return (
+    <>
+      <IconSvg
+        size="100%"
+        viewBox="0 0 380 116"
+        className="block w-full h-full"
+        defs={defs}
+        shapes={shapes}
+      />
+      <svg
+        viewBox="0 0 380 116"
+        className="pointer-events-none absolute inset-0 w-full h-full"
+        fill="none"
+        aria-hidden="true"
+      >
+        {PLAQUE_TEXTS.map(
+          ([id, y, fill, fontSize, fontWeight, letterSpacing, fontFamily, label]) => (
+            <text
+              key={id}
+              x="190"
+              y={y}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={fill}
+              fontSize={fontSize}
+              fontWeight={fontWeight}
+              letterSpacing={letterSpacing}
+              style={{ fontFamily }}
+            >
+              {label}
+            </text>
+          ),
+        )}
+      </svg>
+    </>
+  )
+}
+
+export function MoonbellTitleArtwork({
+  moonPhase,
+  forecast,
+}: {
+  moonPhase: string
+  forecast: string
+}) {
+  return (
     <div className="[@media(max-height:450px)]:hidden relative w-full flex flex-col items-center">
       <div className="relative w-full max-w-[388px] sm:max-w-[412px] aspect-[380/116] drop-shadow-[0_10px_22px_rgba(0,0,0,0.7)]">
-        <IconSvg
-          size="100%"
-          viewBox="0 0 380 116"
-          className="block w-full h-full"
-          defs={defs}
-          shapes={shapes}
-        />
-        <svg
-          viewBox="0 0 380 116"
-          className="pointer-events-none absolute inset-0 w-full h-full"
-          fill="none"
-          aria-hidden="true"
-        >
-          {PLAQUE_TEXTS.map(
-            ([id, y, fill, fontSize, fontWeight, letterSpacing, fontFamily, label]) => (
-              <text
-                key={id}
-                x="190"
-                y={y}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill={fill}
-                fontSize={fontSize}
-                fontWeight={fontWeight}
-                letterSpacing={letterSpacing}
-                style={{ fontFamily }}
-              >
-                {label}
-              </text>
-            ),
-          )}
-        </svg>
+        <MoonbellCrest />
       </div>
       <div
         title={`Today's Moon Phase: ${moonPhase} · Forecast: ${forecast}`}

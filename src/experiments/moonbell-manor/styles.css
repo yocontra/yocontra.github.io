@@ -208,3 +208,22 @@
     width: 22px;
   }
 }
+
+/* Keep the animated manor in view behind the home screen only. */
+[data-game-modal]:has(.mb-home) {
+  background: rgba(8, 5, 16, 0.2);
+  backdrop-filter: none;
+}
+.mb-home {
+  backdrop-filter: blur(5px);
+}
+@media (orientation: portrait) {
+  .mb-home {
+    width: min(94%, 440px);
+    max-height: 82dvh;
+    padding: 12px;
+  }
+  .mb-home > .z-10 {
+    gap: 9px;
+  }
+}

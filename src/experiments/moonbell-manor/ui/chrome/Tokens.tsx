@@ -52,22 +52,29 @@ const FRAME_INNER =
   'relative z-10 w-full flex flex-col items-center gap-2.5 min-[370px]:gap-3 sm:gap-4 [@media(min-height:740px)]:sm:gap-5 [@media(max-height:450px)]:gap-1.5'
 
 export const VictorianModalFrame = ({
+  home = false,
   tone = 'manor',
   zIndex = 40,
   children,
 }: {
+  home?: boolean
   tone?: ModalTone
   zIndex?: 40 | 50
   children: ReactNode
 }) => {
   const [border, rgb] = FRAME_TONES[tone]
   const [c1, c2, c3, inset, halo] = rgb.split('|')
-  const bg = `linear-gradient(180deg, rgba(${c1},0.96) 0%, rgba(${c2},0.97) 55%, rgba(${c3},0.98) 100%)`
+  const bg = home
+    ? `linear-gradient(180deg,rgba(${c1},0.84),rgba(${c2},0.88) 55%,rgba(${c3},0.92))`
+    : `linear-gradient(180deg, rgba(${c1},0.96) 0%, rgba(${c2},0.97) 55%, rgba(${c3},0.98) 100%)`
   const boxShadow = `inset 0 1px 0 rgba(${inset}), 0 26px 64px rgba(0,0,0,0.82)`
   const haloBg = `radial-gradient(circle at 50% 0%, rgba(${halo}), transparent 56%)`
   return (
     <MenuOverlay tone={OVERLAY_TONES[tone]} zIndex={zIndex}>
-      <div className={`${FRAME_OUTER} ${border}`} style={{ background: bg, boxShadow }}>
+      <div
+        className={`${FRAME_OUTER} ${border} ${home ? 'mb-home' : ''}`}
+        style={{ background: bg, boxShadow }}
+      >
         <div
           className="pointer-events-none absolute inset-0 rounded-[16px] sm:rounded-[18px] opacity-40"
           style={{ background: haloBg }}

@@ -1,5 +1,5 @@
 import { Environment, Lightformer } from '@react-three/drei'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { Physics } from '@react-three/rapier'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -46,8 +46,24 @@ const GL_OPTS: WebGLContextAttributes = {
   preserveDrawingBuffer: false,
 }
 
+// Keep the server-rendered crest until the suspended world has painted.
+function FirstFrame({ onRendered }: { onRendered: (ready: true) => void }) {
+  const queued = useRef(false)
+  useFrame(() => {
+    if (queued.current) return
+    queued.current = true
+    requestAnimationFrame(() => onRendered(true))
+  })
+  return null
+}
+
 /** Thin Moonbell Manor 3D canvas wrapper with WebGL boundary, lighting, physics, and postprocessing. */
-export const Game = React.memo(function GameInner({ externalInputRef, ...sceneProps }: GameProps) {
+export const Game = React.memo(function GameInner({
+  sceneKey,
+  onRendered,
+  externalInputRef,
+  ...sceneProps
+}: GameProps & { sceneKey: number; onRendered: (ready: true) => void }) {
   const { gameStatus, shiftLevel, isPaused, dailyProfile } = sceneProps
   const containerRef = useRef<HTMLDivElement>(null)
   const glCleanupRef = useRef<(() => void) | null>(null)
@@ -154,7 +170,8 @@ export const Game = React.memo(function GameInner({ externalInputRef, ...scenePr
                 interpolate
                 paused={isPaused || gameStatus !== 'PLAYING'}
               >
-                <SceneController {...sceneProps} inputRef={inputRef} />
+                <FirstFrame onRendered={onRendered} />
+                <SceneController key={sceneKey} {...sceneProps} inputRef={inputRef} />
               </Physics>
               {Boolean(postEnabled) && (
                 <EffectComposer multisampling={isMobileDevice ? 2 : 4} enableNormalPass={false}>
