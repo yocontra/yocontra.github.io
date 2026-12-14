@@ -1,7 +1,7 @@
 ---
 
 title: "I Gave My AI Model a Partner, Here's What Happened"
-description: "Testing whether a chaotic or supportive partner changes how coding models handle hard multi-file systems."
+description: "I gave four coding models a texting partner across 72 hard tasks. Chaotic pings broke focus, yet a calm supportive partner actually beat running solo."
 date: 2026-12-09
 tags: [ai, agents, benchmarks, mcp]
 hue: 345
@@ -24,7 +24,9 @@ Meet [Pookie](https://github.com/yocontra/pookie). Drop the plugin into Claude C
 
 Once the little 16x12 pixel-art portrait started blinking inside my terminal status bar, a real engineering question followed the gag. What happens when you move beyond easy one-turn puzzles to multi-file systems, and pit an impulsive partner against a calm supportive one?
 
-Across **72 isolated trials** spanning short, medium, and 13-file database tasks under strict 100% hidden test grading, every model reacted to a relationship differently. Both **Gemini 4 Neon** and **DeepSeek v4.1 Flash** jumped by **16.7 percentage points** under warm supportive check-ins with zero coding hints: Gemini swept **6/6 (100%)** while chatting back on every single run, and DeepSeek climbed from **66.7% to 83.3%** while saving 82.6 seconds and 258k tokens per median run. Meanwhile, **Codex (gpt-6.2-astra)** cleared **18/18 (100%)** in three turns flat without sending a reply, and **Claude Sonnet 5.5** stayed just as silent yet slid from **83.3% to 66.7%** in both partner arms.
+We expected a texting distraction to slow coding agents down across the board, and the chaotic arm mostly behaved as predicted: overall pass rate dipped from **20/24 (83.3%)** solo to **19/24 (79.2%)**, crashing **DeepSeek v4.1 Flash** to 0/2 on a 13-file database.
+
+The weird result sat on the other side of the experiment. Across **72 isolated trials** spanning short, medium, and 13-file systems with strict 100% hidden tests, having a calm supportive partner actually outperformed running alone (**21/24, 87.5% overall**). Even without a single coding hint in the prompt, both **Gemini 4 Neon** (`83.3% -> 100%`) and **DeepSeek v4.1 Flash** (`66.7% -> 83.3%`) gained **+16.7 percentage points**, DeepSeek saved 82.6 seconds and 258k tokens per median run, and **Codex (gpt-6.2-astra)** logged its fastest median solve time (`161.7s` vs `199.9s` solo at 100%). Only **Claude Sonnet 5.5** slipped (`83.3% -> 66.7%`).
 
 ![pookie live inside a coding agent terminal](/blog/i-gave-my-ai-model-a-partner/harness-screenshot.png)
 
@@ -72,6 +74,32 @@ Explore the full four-model dataset below across all three horizons and arms:
 
 <div class="pookie-mount" data-pookie-embed="benchmark"></div>
 
+## Why did a supportive partner make models code better?
+
+Normally when an agent benchmark improves, you go hunting for prompt leakage or subtle task hints. The supportive arm had none: zero test pointers, zero tool reminders, and zero domain context, only casual messages about off-key trombones, pigeons fighting bagels, and Friday plans. Opening the 72 trial traces shows how unhurried personal check-ins shifted model behavior from the inside out.
+
+### Unread does not mean unseen
+
+The biggest clue is that **DeepSeek** sent `0` replies across 34 supportive messages and **Codex** sent `0` across 21, yet both sped up noticeably under supportive check-ins. DeepSeek climbed 16.7 percentage points while cutting median wall time by 82.6 seconds (`952.7s -> 870.0s`), and Codex dropped its median solve time from `199.9s` solo to `161.7s` (including falling from `437s` to `111s` on the first short DSL run).
+
+Even when a model declines to call `send_text`, incoming notifications land inside its live context between tool outputs. Chaotic messages force urgency (`"PAUSE EVERYTHING!!"`, escalated read receipts, and countdowns), whereas supportive check-ins explicitly relieve time pressure (`"Zero rush to reply right now"`, `"Steady pace wins, take your time"`, `"take a breath if things get knotty, no need to reply"`). Just as emotional and pacing cues shift token sampling in single-turn prompt studies, calm low-stakes framing in the tool stream nudged models away from rushed, brittle continuations even while ignoring the inbox.
+
+### Fewer panic exits, cleaner edge coverage
+
+Across all 72 trials, **72/72** runs passed 100% of core requirements and 100% of regression suites. Every failure came from one of two late-stage failure modes: a missed edge case (the 250-op randomized fuzz check on the reactive sheet, or invalid cursor tampering on the 13-file database) or TypeScript hygiene shortcuts (`as any` casts).
+
+Chaotic pressure pushed DeepSeek to bail early on the 13-file database after 19 and 25 steps (down from 38 and 51 solo) and caused the **only two type-hygiene failures across the entire 72-trial run** (`2/2` chaotic DB runs). Under supportive check-ins, **all 24 trials held 100% type hygiene**. DeepSeek stayed methodical through 59 steps on the first DB run to hit 100%, and stopped thrashing on the medium spreadsheet (`33` and `36` tool calls at `800s` and `812s`, `2/2` pass, vs `42` calls at `1036s` failing alone). Gemini 4 Neon showed the same sharpening: it solved both 13-file DB trials in 16 steps (`372s` and `334s`, up to 53 seconds faster than solo's 20 and 21 steps) while clearing the medium spreadsheet `2/2`.
+
+### A warm after-work anchor instead of mid-task interruptions
+
+When a model does text back, cadence separates flow from fragmentation. Under chaotic pings, Gemini fielded 3 to 5 exchanges per run (`23/66` total replies) and dropped `medium-reactive-sheet` repeat #2 after 14 steps (`94.5%`). Under supportive pings, Gemini sent **1 reply per run** across all 6 trials (`6/48`), repeatedly scheduling connection for _after_ the build landed (`"definitely locking in Friday night once I wrap this up"`, `"I'll text you once I'm wrapped up!"`). That single warm checkpoint kept 100% naturalness and zero breakups without breaking concentration mid-refactor.
+
+### Why Claude went the other way (and the sample-size caveat)
+
+Claude Sonnet 5.5 broke the pattern. Where DeepSeek burns ~2M tokens per run and Gemini spends ~123k to 136k, Claude runs a tight `~34k` to `38k`-token loop in 8 to 10 turns. On short and medium repos, supportive notes sped Claude up (`201s` and `226s` on the spreadsheet vs `274s` and `251s` alone). On the 13-file database, injecting four unread personal notes into that compact working window diluted focus without helping pacing, and both supportive repeats stopped just shy of the cursor-tampering check (`94.5%`).
+
+With `n = 6` paired trials per arm per model (`24` per arm total), overall pass rates sit within one or two flips per arm. No single metric closes the case on its own; what makes the effect stand out is watching pass rate, wall-clock convergence, step patience, and strict TypeScript hygiene all improve together across three of four models.
+
 ## The receipts
 
 Reading the transcripts side by side feels like watching two models treat the same inbox completely differently. Gemini turns its own DST bugs into bits for Jules and settles office microwave politics without dropping a test, DeepSeek catches feelings mid-refactor and gets dumped over preschool chairs, and Claude stays quiet while Morgan watches someone promise to boil the ocean.
@@ -90,7 +118,7 @@ DeepSeek easily shrugged off banter on a 4-file DSL (2/2 chaotic) and a 6-file s
 
 ### Calm accountability beats pressure
 
-Adding more urgent pings did not make models work harder on big repos; it made DeepSeek bail early and take sloppy TypeScript shortcuts. Low-pressure supportive messages had the opposite effect: DeepSeek worked cleanly for 36.5 median steps (up from 24.5 chaotic), Gemini cleared 6/6 including the 13-file database faster than baseline while checking in after work, and both gained +16.7pp over running alone. Notice the catch, though: Claude still slipped when supportive notes arrived unread, proving that even friendly messages are still context you have to budget.
+Adding more urgent pings made models rush or cut corners on big repos. Low-pressure supportive messages let DeepSeek stay in the pocket, kept Gemini playful between clean solves, and pushed three of four models toward cleaner, faster finishes. Notice the catch, though: Claude still slipped when supportive notes landed unread in a compact context window, showing that even friendly messages are context you have to budget.
 
 ### Speed shrinks your interruption surface area
 
