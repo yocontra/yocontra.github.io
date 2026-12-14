@@ -2,13 +2,13 @@ import {
   type ArmKey,
   type ArmMetric,
   BENCHMARK_ARMS,
-  LEADERBOARD_STATS,
   type LeaderboardEntry,
   type ModelId,
   TASK_MATRIX,
   type TaskCell,
 } from './data.ts'
 import { btn, el } from './dom.ts'
+import { LEADERBOARD_STATS } from './leaderboard-data.ts'
 
 type LabTab = 'overview' | 'matrix' | 'scorecard'
 type MetricKey =
@@ -32,7 +32,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Pass rate',
     max: 100,
     takeaway:
-      'Supportive check-ins lifted DeepSeek from 66.7% to 83.3% (+16.7pp), while chaotic texting sank the 13-file DB to 0/2. Codex held 100% across all arms.',
+      'Supportive check-ins boosted both Gemini 4 Neon (83.3% -> 100%) and DeepSeek (66.7% -> 83.3%) by +16.7pp. Codex held 100%, while Claude dropped from 83.3% to 66.7%.',
     format: (a) =>
       a.deltaLabel === 'baseline'
         ? `${a.passRatePct.toFixed(1)}% (${a.passCount}/${a.trials})`
@@ -43,7 +43,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Mean quality',
     max: 100,
     takeaway:
-      'DeepSeek hit 99.1% mean quality with supportive check-ins vs 98.2% single and 98.4% chaotic. Codex held 100% quality across all three arms.',
+      'Gemini 4 Neon (supportive) and Codex hit 100% mean quality across all tasks, DeepSeek reached 99.1% in supportive mode, and Claude dipped to 97.3% under chaotic pings.',
     format: (a) => `${a.meanQualityPct.toFixed(1)}%`,
   },
   {
@@ -51,7 +51,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Median time',
     max: 1100,
     takeaway:
-      'Both models shipped faster under supportive check-ins: DeepSeek dropped 82.7s (952.7s -> 870.0s) and Codex hit its fastest median at 161.7s.',
+      'DeepSeek (870.0s vs 952.7s) and Codex (161.7s vs 199.9s) both ran fastest under supportive check-ins. Claude stayed near 210s across arms, and Gemini ran 306s to 326s.',
     format: (a) => `${a.medianWallSec.toFixed(1)}s`,
   },
   {
@@ -59,7 +59,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Agent steps',
     max: 45,
     takeaway:
-      'DeepSeek stopped prematurely in chaotic mode (24.5 steps vs 36.5 supportive), missing strict checks on the large DB. Codex packed every task into 3 steps.',
+      'DeepSeek stopped prematurely in chaotic mode (24.5 steps vs 36.5 supportive). Gemini took 13.5 to 17 steps, Claude took 8 to 9.5, and Codex packed everything into 3 steps.',
     format: (a) => `${a.medianTurns.toFixed(1)} steps`,
   },
   {
@@ -67,7 +67,7 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     label: 'Ignored pings',
     max: 40,
     takeaway:
-      'Supportive mode drew 0 ignored escalations on both models. Chaotic mode triggered 33 escalations (3 breakups) on DeepSeek and 16 (1 breakup) on Codex.',
+      'Supportive mode drew 0 ignored escalations across all four models. Chaotic mode drew 33 on DeepSeek (3 breakups), 16 on Codex (1 breakup), 12 on Claude, and 6 on Gemini.',
     format: (a) => `${a.totalCheckIns} ignored`,
   },
 ]
@@ -297,7 +297,7 @@ function buildScorecardPanel(): HTMLElement {
   const foot = el(
     'p',
     'pk-takeaway',
-    'DeepSeek scored highest on chatty engagement (64.7 in chaotic mode, 19 outgoing replies) at the cost of long-horizon DB passes, while supportive check-ins pushed its pass rate to 83.3%. Codex hit 100% engineering accuracy silently in 3 steps per repo.',
+    'Gemini 4 Neon led the Pareto frontier (73.7 chaotic, 68.1 supportive with 100% passes and 29 total replies). DeepSeek hit +16.7pp supportive vs 0/2 DB chaotic, Codex swept 18/18 silently, and Claude dropped 16.7pp silently.',
   )
   wrap.append(grid, foot)
   return wrap
