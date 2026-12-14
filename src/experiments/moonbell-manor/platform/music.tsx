@@ -167,7 +167,7 @@ export function HauntedMusic({
   const stateRef = useRef({ isHome, isPlaying, isMuted, volume, shiftLevel, witchingHour })
   stateRef.current = { isHome, isPlaying, isMuted, volume, shiftLevel, witchingHour }
 
-  const background = useRef(false)
+  const background = useRef<boolean>(false)
   const sync = useCallback(
     (
       s: Pick<HauntedMusicProps, 'isHome' | 'isPlaying' | 'isMuted'> & {

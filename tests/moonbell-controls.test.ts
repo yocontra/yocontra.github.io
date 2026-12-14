@@ -27,7 +27,7 @@ it('controller ignores drift and distinguishes movement, navigation and actions'
     controllerState({
       axes,
       buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })),
-    } as Gamepad)
+    })
   expect(pad([0.03, -0.05])).toMatchObject({ arrow: '', x: 0, y: 0 })
   expect(pad([0.25, 0]).x).toBeGreaterThan(0)
   expect(pad([0, -1]).arrow).toBe('ArrowUp')

@@ -255,8 +255,8 @@ export function SceneController(props: SceneControllerProps) {
   }
 
   const orbit = useRef(0)
-  const firstPose = useRef(true)
-  const [motion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)'))
+  const firstPose = useRef<boolean>(true)
+  const [motion] = useState(() => globalThis.matchMedia('(prefers-reduced-motion: reduce)'))
   useLayoutEffect(() => {
     const { pullback, fov } = computeCameraRig(size.width, size.height)
     if (camera instanceof PerspectiveCamera) {
@@ -296,8 +296,11 @@ export function SceneController(props: SceneControllerProps) {
 
   useFrame(({ clock }, delta) => {
     if (props.gameStatus === 'START') {
-      if (motion.matches) orbit.current = 0
-      else orbit.current = (orbit.current + delta) % 90
+      if (motion.matches) {
+        orbit.current = 0
+      } else {
+        orbit.current = (orbit.current + delta) % 90
+      }
       const angle = (orbit.current * Math.PI * 2) / 90
       const zoom = size.width < size.height ? 0.8 : 1
       const radius = getConfig('cameraZ') * zoom

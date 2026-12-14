@@ -75,7 +75,10 @@ export function direction(x: number, y: number, dead: number, reach: number) {
   return { x: x * scale, y: y * scale }
 }
 
-export function controllerState(pad: Gamepad) {
+export function controllerState(pad: {
+  axes: readonly number[]
+  buttons: readonly Pick<GamepadButton, 'pressed'>[]
+}) {
   const down = (n: number) => Boolean(pad.buttons[n]?.pressed)
   const stick = direction(pad.axes[0] ?? 0, pad.axes[1] ?? 0, 0.2, 1)
   const x = Number(down(15)) - Number(down(14)) || stick.x

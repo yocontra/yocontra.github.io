@@ -253,7 +253,9 @@ function useMoonbellSync(p: {
     const closeOverlay = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && modalRef.current !== 'none') {
         event.preventDefault()
-        if (!event.repeat) setOpenModal('none')
+        if (!event.repeat) {
+          setOpenModal('none')
+        }
       }
     }
     globalThis.addEventListener('keydown', closeOverlay, true)

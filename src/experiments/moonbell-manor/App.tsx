@@ -12,18 +12,20 @@ export default function App() {
   const [rendered, setRendered] = useState(false)
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    if (!rendered) return
-    const splash = document.getElementById('manor-splash')
+    if (!rendered) {
+      return
+    }
+    const splash = document.querySelector<HTMLElement>('#manor-splash')
     const remaining = splash
       ? Math.max(0, 1200 - (performance.now() - Number(splash.dataset.start)))
       : 0
-    let removal = 0
-    const timer = window.setTimeout(() => {
+    let removal: ReturnType<typeof globalThis.setTimeout> | undefined
+    const timer = globalThis.setTimeout(() => {
       setReady(true)
       if (splash) {
         splash.dataset.ready = 'true'
         splash.setAttribute('aria-hidden', 'true')
-        removal = window.setTimeout(() => splash.remove(), 240)
+        removal = globalThis.setTimeout(() => splash.remove(), 240)
       }
     }, remaining)
     return () => {
@@ -97,7 +99,7 @@ export default function App() {
         )}
       </div>
 
-      {ready && <MoonbellModals c={c} />}
+      {ready ? <MoonbellModals c={c} /> : null}
     </div>
   )
 }

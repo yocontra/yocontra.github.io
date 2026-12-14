@@ -48,9 +48,11 @@ const GL_OPTS: WebGLContextAttributes = {
 
 // Keep the server-rendered crest until the suspended world has painted.
 function FirstFrame({ onRendered }: { onRendered: (ready: true) => void }) {
-  const queued = useRef(false)
+  const queued = useRef<boolean>(false)
   useFrame(() => {
-    if (queued.current) return
+    if (queued.current) {
+      return
+    }
     queued.current = true
     requestAnimationFrame(() => onRendered(true))
   })

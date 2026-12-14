@@ -1,8 +1,8 @@
 ---
-import cinzel from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url'
 import spectral from '@fontsource/spectral/files/spectral-latin-600-normal.woff2?url'
-import { MoonbellCrest } from '~/experiments/moonbell-manor/ui/chrome/TitleArtwork.tsx'
+import cinzel from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url'
 import Root from '~/experiments/moonbell-manor/Root.tsx'
+import { MoonbellCrest } from '~/experiments/moonbell-manor/ui/chrome/TitleArtwork.tsx'
 import Bare from '~/layouts/Bare.astro'
 ---
 
@@ -26,8 +26,11 @@ import Bare from '~/layouts/Bare.astro'
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Moonbell Manor" />
     <link rel="preload" href={cinzel} as="font" type="font/woff2" crossorigin="anonymous" />
-    <style is:inline set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}");font-weight:400 900;font-display:swap}
-      @font-face{font-family:Spectral;src:url("${spectral}");font-weight:600;font-display:swap}`} />
+    <style
+      is:inline
+      set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}");font-weight:400 900;font-display:swap}
+      @font-face{font-family:Spectral;src:url("${spectral}");font-weight:600;font-display:swap}`}
+    />
     <style is:inline>
       html,
       body {
@@ -48,15 +51,25 @@ import Bare from '~/layouts/Bare.astro'
         background: radial-gradient(ellipse at center, #2a1839, #0d0917 68%);
         transition: opacity 240ms ease-out;
       }
-      #manor-splash[data-ready] { opacity: 0; pointer-events: none; }
-      body:has([aria-label="Moonbell Manor 3D renderer fallback"]) #manor-splash { display: none; }
+      #manor-splash[data-ready] {
+        opacity: 0;
+        pointer-events: none;
+      }
+      body:has([aria-label="Moonbell Manor 3D renderer fallback"]) #manor-splash {
+        display: none;
+      }
       #manor-splash > div {
         width: min(83vw, 550px, 125dvh);
         position: relative;
-        aspect-ratio: 380/116;
+        aspect-ratio: 380 / 116;
         filter: drop-shadow(0 12px 21px #090411cc);
       }
-      #manor-splash svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #manor-splash svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
       #manor-splash span {
         position: absolute;
         top: 115%;
@@ -76,7 +89,9 @@ import Bare from '~/layouts/Bare.astro'
         transform: translate(-50%, -45%) rotate(45deg);
       }
       @media (prefers-reduced-motion: reduce) {
-        #manor-splash { transition: none; }
+        #manor-splash {
+          transition: none;
+        }
       }
     </style>
   </Fragment>
@@ -85,7 +100,7 @@ import Bare from '~/layouts/Bare.astro'
     <div><MoonbellCrest /><span aria-hidden="true"></span></div>
   </div>
   <script is:inline>
-    document.getElementById('manor-splash').dataset.start = performance.now()
+    document.querySelector('#manor-splash').dataset.start = performance.now()
   </script>
   <Root client:only="react" />
 </Bare>
