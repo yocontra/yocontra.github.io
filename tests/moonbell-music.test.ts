@@ -1,7 +1,7 @@
-import { expect, test } from 'bun:test'
+import { expect, it } from 'bun:test'
 import { titleMusic } from '../src/experiments/moonbell-manor/platform/titleMusic.ts'
 
-test('the home loop never plays over Begin, including when decoding finishes late', async () => {
+it('the home loop never plays over Begin, including when decoding finishes late', async () => {
   const starts: number[] = []
   const stops: number[] = []
   const decoded = Promise.withResolvers<AudioBuffer>()
@@ -13,18 +13,18 @@ test('the home loop never plays over Begin, including when decoding finishes lat
       return decoded.promise
     },
     createGain: () => ({
-      connect() {},
-      disconnect() {},
+      connect: () => undefined,
+      disconnect: () => undefined,
       gain: {
-        cancelScheduledValues() {},
-        linearRampToValueAtTime() {},
-        setTargetAtTime() {},
-        setValueAtTime() {},
+        cancelScheduledValues: () => undefined,
+        linearRampToValueAtTime: () => undefined,
+        setTargetAtTime: () => undefined,
+        setValueAtTime: () => undefined,
       },
     }),
     createBufferSource: () => ({
       loop: false,
-      connect() {},
+      connect: () => undefined,
       start(at: number) {
         expect(this.loop).toBe(true)
         starts.push(at)

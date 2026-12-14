@@ -168,20 +168,26 @@ export function HauntedMusic({
   stateRef.current = { isHome, isPlaying, isMuted, volume, shiftLevel, witchingHour }
 
   const background = useRef(false)
-  const sync = useCallback(() => {
-    const nodes = nodesRef.current
-    if (!nodes) {
-      return
-    }
-    const s = stateRef.current
-    const music = !s.isMuted && (s.isPlaying || s.isHome)
-    if (music && !background.current && !document.hidden && nodes.ctx.state !== 'running') {
-      safeAudioState(nodes.ctx.resume())
-    }
-    nodes.title.set(s.isHome && music ? s.volume : 0, s.isPlaying)
-    const target = music && !s.isHome ? s.volume * 0.72 : 0
-    nodes.master.gain.setTargetAtTime(target, nodes.ctx.currentTime, 0.025)
-  }, [])
+  const sync = useCallback(
+    (
+      s: Pick<HauntedMusicProps, 'isHome' | 'isPlaying' | 'isMuted'> & {
+        volume: number
+      } = stateRef.current,
+    ) => {
+      const nodes = nodesRef.current
+      if (!nodes) {
+        return
+      }
+      const music = !s.isMuted && (s.isPlaying || s.isHome)
+      if (music && !background.current && !document.hidden && nodes.ctx.state !== 'running') {
+        safeAudioState(nodes.ctx.resume())
+      }
+      nodes.title.set(s.isHome && music ? s.volume : 0, s.isPlaying)
+      const target = music && !s.isHome ? s.volume * 0.72 : 0
+      nodes.master.gain.setTargetAtTime(target, nodes.ctx.currentTime, 0.025)
+    },
+    [],
+  )
 
   useAppLifecycle(
     useCallback(() => {
@@ -200,7 +206,7 @@ export function HauntedMusic({
     let timerId: ReturnType<typeof globalThis.setTimeout> | null = null
     let disposed = false
     const unlock = () => {
-      if (!disposed && !background.current && !document.hidden) {
+      if (!(disposed || background.current || document.hidden)) {
         nodesRef.current ??= createMusicAudioGraph()
         sync()
       }
@@ -212,8 +218,7 @@ export function HauntedMusic({
       const s = stateRef.current
       const nodes = nodesRef.current
       if (
-        !background.current &&
-        !document.hidden &&
+        !(background.current || document.hidden) &&
         s.isPlaying &&
         !s.isHome &&
         !s.isMuted &&
@@ -251,6 +256,9 @@ export function HauntedMusic({
     }
   }, [sync])
 
-  useEffect(sync, [sync, isPlaying, isHome, isMuted, volume])
+  useEffect(
+    () => sync({ isHome, isPlaying, isMuted, volume }),
+    [sync, isPlaying, isHome, isMuted, volume],
+  )
   return null
 }
