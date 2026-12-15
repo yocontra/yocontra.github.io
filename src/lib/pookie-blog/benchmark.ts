@@ -3,12 +3,15 @@ import {
   type ArmMetric,
   BENCHMARK_ARMS,
   type LeaderboardEntry,
+  MODELS,
   type ModelId,
-  TASK_MATRIX,
-  type TaskCell,
+  TIER_LABELS,
+  TIER_TAKEAWAYS,
+  type TierFilter,
 } from './data.ts'
 import { btn, el } from './dom.ts'
 import { LEADERBOARD_STATS } from './leaderboard-data.ts'
+import { TASK_MATRIX, type TaskCell } from './matrix-data.ts'
 
 type LabTab = 'overview' | 'matrix' | 'scorecard'
 type MetricKey =
@@ -22,7 +25,6 @@ interface MetricOption {
   key: MetricKey
   label: string
   max: number
-  takeaway: string
   format: (arm: ArmMetric) => string
 }
 
@@ -31,8 +33,6 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     key: 'passRatePct',
     label: 'Pass rate',
     max: 100,
-    takeaway:
-      'Every tested model hit 100% (4/4) with a supportive partner: Claude gained +50.0pp (2/4 -> 4/4), while Gemini 4 Neon and DeepSeek each gained +25.0pp (3/4 -> 4/4). Codex awaits the Dec 18 reset.',
     format: (a) =>
       a.deltaLabel === 'baseline'
         ? `${a.passRatePct.toFixed(1)}% (${a.passCount}/${a.trials})`
@@ -42,32 +42,24 @@ const METRIC_OPTIONS: readonly MetricOption[] = [
     key: 'meanQualityPct',
     label: 'Mean quality',
     max: 100,
-    takeaway:
-      'Every solo miss scored 94.5% on a single late-stage fuzz or cursor check. With a partner, all 12/12 runs across Claude, Gemini, and DeepSeek scored 100% quality.',
     format: (a) => `${a.meanQualityPct.toFixed(1)}%`,
   },
   {
     key: 'medianWallSec',
     label: 'Median time',
-    max: 650,
-    takeaway:
-      'Median wall time rose slightly for texting runs on Claude (278.7s -> 337.4s), Gemini (346.8s -> 360.3s), and DeepSeek (506.9s -> 534.6s) while clearing 100% of hidden tests.',
+    max: 1350,
     format: (a) => `${a.medianWallSec.toFixed(1)}s`,
   },
   {
     key: 'medianTurns',
     label: 'Agent steps',
-    max: 24,
-    takeaway:
-      'Gemini solved hard repos in fewer steps with a partner (16.0 vs 18.5 solo), Claude held steady at 13.0 steps, and DeepSeek spent 19.0 steps vs 14.0 solo.',
+    max: 45,
     format: (a) => `${a.medianTurns.toFixed(1)} steps`,
   },
   {
     key: 'totalCheckIns',
     label: 'Ignored pings',
     max: 10,
-    takeaway:
-      'All three active models engaged organically across long horizons, leaving only 1 ignored ping on Gemini, 2 on Claude, and 7 on DeepSeek with zero breakups.',
     format: (a) => `${a.totalCheckIns} ignored`,
   },
 ]
@@ -92,7 +84,12 @@ function cellStatus(cell: TaskCell): 'ok' | 'warn' | 'fail' {
   return 'fail'
 }
 
+function visibleModels(tier: TierFilter) {
+  return tier === 'all' ? MODELS : MODELS.filter((m) => m.tier === tier)
+}
+
 function buildOverviewPanel(
+  tier: TierFilter,
   selectedMetric: MetricKey,
   onSelectMetric: (metric: MetricKey) => void,
 ): HTMLElement {
@@ -110,14 +107,13 @@ function buildOverviewPanel(
   }
 
   const groups = el('div', 'pk-bar-groups')
-  for (const modelId of ['claude', 'gemini', 'deepseek', 'codex'] as const) {
-    const subset = BENCHMARK_ARMS.filter((item) => item.modelId === modelId)
-    const first = subset[0]
-    if (!first) {
+  for (const model of visibleModels(tier)) {
+    const subset = BENCHMARK_ARMS.filter((item) => item.modelId === model.id)
+    if (subset.length === 0) {
       continue
     }
     const card = el('div', 'pk-bar-card')
-    card.append(el('h4', 'pk-bar-title', first.modelLabel))
+    card.append(el('h4', 'pk-bar-title', `${model.label} · ${TIER_LABELS[model.tier]}`))
 
     for (const row of subset) {
       const val = row[option.key]
@@ -140,23 +136,17 @@ function buildOverviewPanel(
     groups.append(card)
   }
 
-  wrap.append(pills, groups, el('p', 'pk-takeaway', option.takeaway))
+  wrap.append(pills, groups, el('p', 'pk-takeaway', TIER_TAKEAWAYS[tier]))
   return wrap
 }
 
 interface CellSpec {
   taskId: string
   model: ModelId
+  modelLabel: string
   arm: ArmKey
   cell: TaskCell
   active: CellSelection
-}
-
-const MODEL_LABELS: Record<ModelId, string> = {
-  claude: 'Claude Sonnet 5.5',
-  gemini: 'Gemini 4 Neon',
-  deepseek: 'DeepSeek v4.1 Flash',
-  codex: 'Codex (gpt-6.3-astra)',
 }
 
 const ARM_LABELS: Record<ArmKey, string> = {
@@ -165,8 +155,7 @@ const ARM_LABELS: Record<ArmKey, string> = {
 }
 
 function makeCellButton(spec: CellSpec, onPick: (sel: CellSelection) => void): HTMLButtonElement {
-  const { taskId, model, arm, cell, active } = spec
-  const modelLabel = MODEL_LABELS[model]
+  const { taskId, modelLabel, arm, cell, active } = spec
   const armLabel = ARM_LABELS[arm]
   const status = cellStatus(cell)
 
@@ -184,39 +173,48 @@ function makeCellButton(spec: CellSpec, onPick: (sel: CellSelection) => void): H
 }
 
 function buildMatrixPanel(
+  tier: TierFilter,
   selection: CellSelection,
   onPick: (sel: CellSelection) => void,
 ): HTMLElement {
   const wrap = el('div', 'pk-panel')
+  const models = visibleModels(tier)
   const hint = el(
     'p',
     'pk-hint',
-    'Columns show Single / With Partner (S / P). Click any cell for details.',
+    'Columns show Single / With Partner (S / P). Filter by tier above or click any cell for details.',
   )
 
   const tableWrap = el('div', 'pk-matrix-wrap')
   const grid = el('div', 'pk-matrix')
+  const colsCss = `minmax(8.5rem, 1.1fr) repeat(${models.length}, minmax(5.2rem, 1fr))`
 
   const header = el('div', 'pk-matrix-head')
-  header.append(
-    el('span', 'pk-mh-task', 'Horizon Task'),
-    el('span', 'pk-mh-group', 'Claude (S/P)'),
-    el('span', 'pk-mh-group', 'Gemini (S/P)'),
-    el('span', 'pk-mh-group', 'DeepSeek (S/P)'),
-    el('span', 'pk-mh-group', 'Codex (S/P)'),
-  )
+  header.style.gridTemplateColumns = colsCss
+  header.append(el('span', 'pk-mh-task', 'Project'))
+  for (const model of models) {
+    header.append(el('span', 'pk-mh-group', `${model.shortLabel} (S/P)`))
+  }
   grid.append(header)
 
   for (const task of TASK_MATRIX) {
     const row = el('div', 'pk-matrix-row')
-    row.append(el('span', 'pk-task-name', `${task.taskId} (${task.horizonLabel})`))
+    row.style.gridTemplateColumns = colsCss
+    row.append(el('span', 'pk-task-name', task.horizonLabel))
 
-    for (const model of ['claude', 'gemini', 'deepseek', 'codex'] as const) {
+    for (const model of models) {
       const group = el('div', 'pk-cell-group')
       for (const arm of ['single', 'taken'] as const) {
         group.append(
           makeCellButton(
-            { taskId: task.taskId, model, arm, cell: task[model][arm], active: selection },
+            {
+              taskId: task.taskId,
+              model: model.id,
+              modelLabel: model.label,
+              arm,
+              cell: task.models[model.id][arm],
+              active: selection,
+            },
             onPick,
           ),
         )
@@ -251,7 +249,7 @@ function buildScorecardCard(entry: LeaderboardEntry): HTMLElement {
   const top = el('div', 'pk-score-top')
   const titleWrap = el('div', 'pk-score-title')
   titleWrap.append(
-    el('span', 'pk-rank', `#${entry.rank} · ${entry.paretoStatus}`),
+    el('span', 'pk-rank', `#${entry.rank} · ${TIER_LABELS[entry.tier]} · ${entry.paretoStatus}`),
     el('h4', '', entry.modelLabel),
   )
   top.append(
@@ -265,7 +263,7 @@ function buildScorecardCard(entry: LeaderboardEntry): HTMLElement {
         ['Eng pass', '?'],
         ['Immersion', '?'],
         ['Texts sent', '?'],
-        ['Deliveries / invites', '?'],
+        ['Invites', '?'],
         ['Responsiveness', '?'],
         ['Ignored pings', '?'],
       ]
@@ -273,7 +271,7 @@ function buildScorecardCard(entry: LeaderboardEntry): HTMLElement {
         ['Eng pass', `${entry.engPassPct}%`],
         ['Immersion', `${entry.immersionPct}%`],
         ['Texts sent', `${entry.textsSent} / ${entry.textsReceived}`],
-        ['Deliveries / invites', `${entry.deliveriesSent} / ${entry.invitesSent}`],
+        ['Invites', `${entry.invitesSent}`],
         ['Responsiveness', `${entry.responsivenessPct}%`],
         ['Ignored pings', `${entry.totalCheckIns}`],
       ]
@@ -287,18 +285,15 @@ function buildScorecardCard(entry: LeaderboardEntry): HTMLElement {
   return card
 }
 
-function buildScorecardPanel(): HTMLElement {
+function buildScorecardPanel(tier: TierFilter): HTMLElement {
   const wrap = el('div', 'pk-panel')
   const grid = el('div', 'pk-score-grid')
-  for (const entry of LEADERBOARD_STATS) {
+  const entries =
+    tier === 'all' ? LEADERBOARD_STATS : LEADERBOARD_STATS.filter((e) => e.tier === tier)
+  for (const entry of entries) {
     grid.append(buildScorecardCard(entry))
   }
-  const foot = el(
-    'p',
-    'pk-takeaway',
-    'All three benchmarked models stayed 100% in character, hit 100% engineering pass rates, and replied naturally on every single taken run (0 scripted fallbacks).',
-  )
-  wrap.append(grid, foot)
+  wrap.append(grid, el('p', 'pk-takeaway', TIER_TAKEAWAYS[tier]))
   return wrap
 }
 
@@ -311,44 +306,49 @@ function makeLabTab(
   return button
 }
 
-/** Mounts the interactive 2-horizon, 2-arm benchmark explorer. */
+/** Mounts the interactive 3-tier benchmark explorer. */
 export function mountBenchmarkLab(root: HTMLElement): void {
-  const defaultTask =
-    TASK_MATRIX.find((t) => t.taskId === 'medium-reactive-sheet') ?? TASK_MATRIX[0]
+  const defaultTask = TASK_MATRIX.find((t) => t.taskId === 'large-mini-db') ?? TASK_MATRIX[0]
   if (!defaultTask) {
     return
   }
 
   let activeTab: LabTab = 'overview'
+  let activeTier: TierFilter = 'all'
   let activeMetric: MetricKey = 'passRatePct'
   let activeCell: CellSelection = {
     taskId: defaultTask.taskId,
-    modelLabel: 'Claude Sonnet 5.5',
+    modelLabel: 'Grok 4.7',
     armLabel: 'With Partner',
-    cell: defaultTask.claude.taken,
+    cell: defaultTask.models.grok.taken,
   }
 
   const shell = el('div', 'pookie-widget pookie-bench')
-  shell.setAttribute('aria-label', 'Interactive pookie benchmark explorer')
+  shell.setAttribute('aria-label', 'Interactive pookie tiered benchmark explorer')
 
   const tabsRow = el('div', 'pk-tabs')
   tabsRow.setAttribute('role', 'tablist')
+  const tierRow = el('div', 'pk-pills')
   const bodyHost = el('div', 'pk-bench-body')
 
   const tabs: readonly { id: LabTab; label: string }[] = [
     { id: 'overview', label: 'Arm Comparison' },
-    { id: 'matrix', label: '2-Horizon Matrix' },
+    { id: 'matrix', label: 'Task Matrix' },
     { id: 'scorecard', label: 'Partner Scorecard' },
   ]
   const tabMap = new Map<LabTab, HTMLButtonElement>()
+  const tierMap = new Map<TierFilter, HTMLButtonElement>()
 
   function render(): void {
     for (const [id, button] of tabMap) {
       button.setAttribute('aria-selected', String(id === activeTab))
     }
+    for (const [tierId, button] of tierMap) {
+      button.setAttribute('aria-pressed', String(tierId === activeTier))
+    }
     if (activeTab === 'overview') {
       bodyHost.replaceChildren(
-        buildOverviewPanel(activeMetric, (metric) => {
+        buildOverviewPanel(activeTier, activeMetric, (metric) => {
           activeMetric = metric
           render()
         }),
@@ -357,18 +357,23 @@ export function mountBenchmarkLab(root: HTMLElement): void {
     }
     if (activeTab === 'matrix') {
       bodyHost.replaceChildren(
-        buildMatrixPanel(activeCell, (sel) => {
+        buildMatrixPanel(activeTier, activeCell, (sel) => {
           activeCell = sel
           render()
         }),
       )
       return
     }
-    bodyHost.replaceChildren(buildScorecardPanel())
+    bodyHost.replaceChildren(buildScorecardPanel(activeTier))
   }
 
   const onSelectTab = (id: LabTab): void => {
     activeTab = id
+    render()
+  }
+
+  const onSelectTier = (tierId: TierFilter): void => {
+    activeTier = tierId
     render()
   }
 
@@ -378,7 +383,13 @@ export function mountBenchmarkLab(root: HTMLElement): void {
     tabsRow.append(button)
   }
 
-  shell.append(tabsRow, bodyHost)
+  for (const tierId of ['all', 'fast', 'smart', 'frontier'] as const) {
+    const pill = btn('pk-pill', TIER_LABELS[tierId], () => onSelectTier(tierId))
+    tierMap.set(tierId, pill)
+    tierRow.append(pill)
+  }
+
+  shell.append(tabsRow, tierRow, bodyHost)
   root.replaceChildren(shell)
   render()
 }

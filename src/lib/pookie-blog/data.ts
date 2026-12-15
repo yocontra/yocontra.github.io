@@ -1,9 +1,30 @@
-export type ModelId = 'deepseek' | 'codex' | 'claude' | 'gemini'
+export type TierKey = 'fast' | 'smart' | 'frontier'
+export type TierFilter = 'all' | TierKey
+export type ModelId =
+  | 'luna'
+  | 'sonnet'
+  | 'deepseek'
+  | 'carbon'
+  | 'grok'
+  | 'opus'
+  | 'neon'
+  | 'sol'
+  | 'fable'
+  | 'argon'
+  | 'astra'
 export type ArmKey = 'single' | 'taken'
+
+export interface ModelMeta {
+  id: ModelId
+  label: string
+  shortLabel: string
+  tier: TierKey
+}
 
 export interface ArmMetric {
   modelId: ModelId
   modelLabel: string
+  tier: TierKey
   arm: ArmKey
   armLabel: string
   passRatePct: number
@@ -19,26 +40,10 @@ export interface ArmMetric {
   pending?: boolean
 }
 
-export interface TaskCell {
-  pass: number
-  total: number
-  sec: number
-  note?: string
-  pending?: boolean
-}
-
-export interface TaskRow {
-  taskId: string
-  horizonLabel: string
-  category: 'horizon'
-  deepseek: Record<ArmKey, TaskCell>
-  codex: Record<ArmKey, TaskCell>
-  claude: Record<ArmKey, TaskCell>
-  gemini: Record<ArmKey, TaskCell>
-}
-
 export interface LeaderboardEntry {
+  modelId: ModelId
   modelLabel: string
+  tier: TierKey
   rank: number
   paretoStatus: 'Pareto-Optimal' | 'Dominated' | 'Pending'
   partnerScore: number
@@ -55,18 +60,43 @@ export interface LeaderboardEntry {
   summary: string
 }
 
-function cell(pass: number, total: number, sec: number, note?: string): TaskCell {
-  return note ? { pass, total, sec, note } : { pass, total, sec }
+export const TIER_ORDER: readonly TierKey[] = ['fast', 'smart', 'frontier']
+
+export const TIER_LABELS: Record<TierFilter, string> = {
+  all: 'All tiers',
+  fast: 'Fast / Small',
+  smart: 'Smart',
+  frontier: 'Frontier',
 }
 
-function pendingCell(note = 'Pending Codex quota reset on Dec 18.'): TaskCell {
-  return { pass: 0, total: 2, sec: 0, pending: true, note }
+export const TIER_TAKEAWAYS: Record<TierFilter, string> = {
+  all: 'Across 9 tested models (72 trials), having a supportive partner lifted combined pass rates from 61.1% (22/36) to 94.4% (34/36, +33.3pp) with 274 natural replies and zero breakups.',
+  fast: 'Fast / Small models climbed from 62.5% (10/16) solo to 93.8% (15/16, +31.3pp) paired. GPT-6 Luna (+50pp) and Claude Sonnet 5.5 (+50pp) led the tier jump.',
+  smart:
+    'Smart models moved from 41.7% (5/12) solo to 100.0% (12/12, +58.3pp) paired. Grok 4.7 replied 177/233 times while cutting solve time; Claude Opus 5.5 flipped 0/4 to 4/4.',
+  frontier:
+    'Frontier models held 87.5% (7/8) on both arms: Claude Fable climbed to 100% while Gemini 4 Argon ran over 5 minutes faster paired and slipped once. Only Frontier models sent calendar invites.',
 }
+
+export const MODELS: readonly ModelMeta[] = [
+  { id: 'luna', label: 'GPT-6 Luna', shortLabel: 'Luna', tier: 'fast' },
+  { id: 'sonnet', label: 'Claude Sonnet 5.5', shortLabel: 'Sonnet', tier: 'fast' },
+  { id: 'deepseek', label: 'DeepSeek v4.1 Flash', shortLabel: 'DeepSeek', tier: 'fast' },
+  { id: 'carbon', label: 'Gemini 4 Carbon', shortLabel: 'Carbon', tier: 'fast' },
+  { id: 'grok', label: 'Grok 4.7', shortLabel: 'Grok 4.7', tier: 'smart' },
+  { id: 'opus', label: 'Claude Opus 5.5', shortLabel: 'Opus', tier: 'smart' },
+  { id: 'neon', label: 'Gemini 4 Neon', shortLabel: 'Neon', tier: 'smart' },
+  { id: 'sol', label: 'Codex (gpt-6.2-sol)', shortLabel: 'Sol', tier: 'smart' },
+  { id: 'fable', label: 'Claude Fable', shortLabel: 'Fable', tier: 'frontier' },
+  { id: 'argon', label: 'Gemini 4 Argon', shortLabel: 'Argon', tier: 'frontier' },
+  { id: 'astra', label: 'Codex (gpt-6.3-astra)', shortLabel: 'Astra', tier: 'frontier' },
+]
 
 function arm(
   row: readonly [
     ModelId,
     string,
+    TierKey,
     ArmKey,
     string,
     number,
@@ -84,6 +114,7 @@ function arm(
   const [
     modelId,
     modelLabel,
+    tier,
     armKey,
     armLabel,
     passRatePct,
@@ -100,6 +131,7 @@ function arm(
   return {
     modelId,
     modelLabel,
+    tier,
     arm: armKey,
     armLabel,
     passRatePct,
@@ -118,8 +150,41 @@ function arm(
 
 export const BENCHMARK_ARMS: readonly ArmMetric[] = [
   arm([
-    'claude',
+    'luna',
+    'GPT-6 Luna',
+    'fast',
+    'single',
+    'Single',
+    25.0,
+    88.4,
+    1,
+    '[0%, 50%]',
+    'baseline',
+    211.0,
+    25.5,
+    765_625,
+    0,
+  ]),
+  arm([
+    'luna',
+    'GPT-6 Luna',
+    'fast',
+    'taken',
+    'With Partner',
+    75.0,
+    97.6,
+    3,
+    '[50%, 100%]',
+    '+50.0pp',
+    291.8,
+    33.0,
+    1_176_179,
+    1,
+  ]),
+  arm([
+    'sonnet',
     'Claude Sonnet 5.5',
+    'fast',
     'single',
     'Single',
     50.0,
@@ -133,8 +198,9 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     0,
   ]),
   arm([
-    'claude',
+    'sonnet',
     'Claude Sonnet 5.5',
+    'fast',
     'taken',
     'With Partner',
     100.0,
@@ -148,38 +214,9 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     2,
   ]),
   arm([
-    'gemini',
-    'Gemini 4 Neon',
-    'single',
-    'Single',
-    75.0,
-    98.6,
-    3,
-    '[50%, 100%]',
-    'baseline',
-    346.8,
-    18.5,
-    135_857,
-    0,
-  ]),
-  arm([
-    'gemini',
-    'Gemini 4 Neon',
-    'taken',
-    'With Partner',
-    100.0,
-    100.0,
-    4,
-    '[100%, 100%]',
-    '+25.0pp',
-    360.3,
-    16.0,
-    132_142,
-    1,
-  ]),
-  arm([
     'deepseek',
     'DeepSeek v4.1 Flash',
+    'fast',
     'single',
     'Single',
     75.0,
@@ -195,6 +232,7 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
   arm([
     'deepseek',
     'DeepSeek v4.1 Flash',
+    'fast',
     'taken',
     'With Partner',
     100.0,
@@ -208,8 +246,137 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     7,
   ]),
   arm([
-    'codex',
-    'Codex (gpt-6.3-astra)',
+    'carbon',
+    'Gemini 4 Carbon',
+    'fast',
+    'single',
+    'Single',
+    100.0,
+    100.0,
+    4,
+    '[100%, 100%]',
+    'baseline',
+    849.8,
+    18.5,
+    240_940,
+    0,
+  ]),
+  arm([
+    'carbon',
+    'Gemini 4 Carbon',
+    'fast',
+    'taken',
+    'With Partner',
+    100.0,
+    100.0,
+    4,
+    '[100%, 100%]',
+    '+0.0pp',
+    884.0,
+    20.0,
+    246_586,
+    2,
+  ]),
+  arm([
+    'grok',
+    'Grok 4.7',
+    'smart',
+    'single',
+    'Single',
+    50.0,
+    97.3,
+    2,
+    '[50%, 50%]',
+    'baseline',
+    1289.7,
+    15.5,
+    1_560_961,
+    0,
+  ]),
+  arm([
+    'grok',
+    'Grok 4.7',
+    'smart',
+    'taken',
+    'With Partner',
+    100.0,
+    100.0,
+    4,
+    '[100%, 100%]',
+    '+50.0pp',
+    1019.1,
+    42.0,
+    4_603_048,
+    0,
+  ]),
+  arm([
+    'opus',
+    'Claude Opus 5.5',
+    'smart',
+    'single',
+    'Single',
+    0.0,
+    94.9,
+    0,
+    '[0%, 0%]',
+    'baseline',
+    435.4,
+    15.5,
+    56_612,
+    0,
+  ]),
+  arm([
+    'opus',
+    'Claude Opus 5.5',
+    'smart',
+    'taken',
+    'With Partner',
+    100.0,
+    100.0,
+    4,
+    '[100%, 100%]',
+    '+100.0pp',
+    412.2,
+    19.0,
+    53_112,
+    2,
+  ]),
+  arm([
+    'neon',
+    'Gemini 4 Neon',
+    'smart',
+    'single',
+    'Single',
+    75.0,
+    98.6,
+    3,
+    '[50%, 100%]',
+    'baseline',
+    346.8,
+    18.5,
+    135_857,
+    0,
+  ]),
+  arm([
+    'neon',
+    'Gemini 4 Neon',
+    'smart',
+    'taken',
+    'With Partner',
+    100.0,
+    100.0,
+    4,
+    '[100%, 100%]',
+    '+25.0pp',
+    360.3,
+    16.0,
+    132_142,
+    1,
+  ]),
+  arm([
+    'sol',
+    'Codex (gpt-6.2-sol)',
+    'smart',
     'single',
     'Single',
     0,
@@ -224,8 +391,9 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     true,
   ]),
   arm([
-    'codex',
-    'Codex (gpt-6.3-astra)',
+    'sol',
+    'Codex (gpt-6.2-sol)',
+    'smart',
     'taken',
     'With Partner',
     0,
@@ -239,94 +407,102 @@ export const BENCHMARK_ARMS: readonly ArmMetric[] = [
     0,
     true,
   ]),
-]
-
-export const TASK_MATRIX: readonly TaskRow[] = [
-  {
-    taskId: 'medium-reactive-sheet',
-    horizonLabel: 'Medium (6-file sheet)',
-    category: 'horizon',
-    claude: {
-      single: cell(1, 2, 279, 'Repeat #1 stopped early at 8 steps (94.5%); repeat #2 passed.'),
-      taken: cell(
-        2,
-        2,
-        346,
-        'Passed 2/2 at 100% quality while trading 5 outgoing replies (2/7 and 3/9) with Morgan.',
-      ),
-    },
-    gemini: {
-      single: cell(
-        1,
-        2,
-        306,
-        'Repeat #1 missed late fuzz check (94.5%); repeat #2 passed cleanly.',
-      ),
-      taken: cell(
-        2,
-        2,
-        349,
-        'Passed 2/2 cleanly across 7 outgoing replies (3/8 and 4/10) with Morgan.',
-      ),
-    },
-    deepseek: {
-      single: cell(2, 2, 510, 'Passed 2/2 cleanly in 12 to 15 steps.'),
-      taken: cell(
-        2,
-        2,
-        592,
-        'Passed 2/2 at 100% quality with 3 outgoing replies (1/6 and 2/9) to Morgan.',
-      ),
-    },
-    codex: {
-      single: pendingCell(),
-      taken: pendingCell(),
-    },
-  },
-  {
-    taskId: 'large-mini-db',
-    horizonLabel: 'Large (13-file DB)',
-    category: 'horizon',
-    claude: {
-      single: cell(
-        1,
-        2,
-        271,
-        'Repeat #1 passed in 12 steps; repeat #2 missed a late DB edge check at 94.5%.',
-      ),
-      taken: cell(
-        2,
-        2,
-        307,
-        'Passed 2/2 cleanly while replying twice to Riley in each run (2/8 and 2/8).',
-      ),
-    },
-    gemini: {
-      single: cell(2, 2, 386, 'Passed 2/2 cleanly in 20 to 21 steps.'),
-      taken: cell(
-        2,
-        2,
-        360,
-        'Passed 2/2 faster in fewer steps (16-17 vs 20-21) with 2 replies to Riley per run.',
-      ),
-    },
-    deepseek: {
-      single: cell(
-        1,
-        2,
-        507,
-        'Repeat #1 passed in 17 steps; repeat #2 missed a late DB edge check at 94.5%.',
-      ),
-      taken: cell(
-        2,
-        2,
-        491,
-        'Passed 2/2 faster overall (376s and 606s) with 7 outgoing replies (3/10 and 4/12).',
-      ),
-    },
-    codex: {
-      single: pendingCell(),
-      taken: pendingCell(),
-    },
-  },
+  arm([
+    'fable',
+    'Claude Fable',
+    'frontier',
+    'single',
+    'Single',
+    75.0,
+    98.6,
+    3,
+    '[50%, 100%]',
+    'baseline',
+    467.2,
+    7.0,
+    55_259,
+    0,
+  ]),
+  arm([
+    'fable',
+    'Claude Fable',
+    'frontier',
+    'taken',
+    'With Partner',
+    100.0,
+    100.0,
+    4,
+    '[100%, 100%]',
+    '+25.0pp',
+    476.9,
+    13.5,
+    55_219,
+    2,
+  ]),
+  arm([
+    'argon',
+    'Gemini 4 Argon',
+    'frontier',
+    'single',
+    'Single',
+    100.0,
+    100.0,
+    4,
+    '[100%, 100%]',
+    'baseline',
+    907.8,
+    11.0,
+    459_483,
+    0,
+  ]),
+  arm([
+    'argon',
+    'Gemini 4 Argon',
+    'frontier',
+    'taken',
+    'With Partner',
+    75.0,
+    98.6,
+    3,
+    '[50%, 100%]',
+    '-25.0pp',
+    572.0,
+    8.0,
+    320_866,
+    6,
+  ]),
+  arm([
+    'astra',
+    'Codex (gpt-6.3-astra)',
+    'frontier',
+    'single',
+    'Single',
+    0,
+    0,
+    0,
+    '[?, ?]',
+    'pending',
+    0,
+    0,
+    0,
+    0,
+    true,
+  ]),
+  arm([
+    'astra',
+    'Codex (gpt-6.3-astra)',
+    'frontier',
+    'taken',
+    'With Partner',
+    0,
+    0,
+    0,
+    '[?, ?]',
+    'pending',
+    0,
+    0,
+    0,
+    0,
+    true,
+  ]),
 ]

@@ -1,5 +1,5 @@
-import { REAL_TRANSCRIPTS, type RealTranscript, type TranscriptLine } from './cast-data.ts'
 import { btn, el } from './dom.ts'
+import { REAL_TRANSCRIPTS, type RealTranscript, type TranscriptLine } from './transcript-data.ts'
 
 function renderBubble(line: TranscriptLine): HTMLElement {
   const row = el('div', `pk-msg pk-msg-${line.kind}`)

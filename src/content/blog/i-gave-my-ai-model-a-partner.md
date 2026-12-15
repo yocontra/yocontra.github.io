@@ -1,7 +1,7 @@
 ---
 
 title: "I Gave My AI Model a Partner, Here's What Happened"
-description: "I gave three coding models a texting partner while they worked. Every model did better with someone rooting for them."
+description: "I tested nine AI models across three tiers with a texting partner. Smart and small models improved fast; frontier models sent calendar invites."
 date: 2026-12-14
 tags: [ai, agents, benchmarks, mcp]
 hue: 345
@@ -22,9 +22,9 @@ Meet [Pookie](https://github.com/yocontra/pookie). Drop it into Claude Code, Cod
   />
 </figure>
 
-Once the pixel-art portrait started blinking at the bottom of my terminal, an obvious question followed the joke. If a coding model keeps getting pulled into casual side conversations on hard tasks, shouldn't it lose focus and do worse?
+Once the pixel-art portrait started blinking at the bottom of my terminal, an obvious question followed the joke. If a coding model keeps getting pulled into casual side conversations on hard tasks, shouldn't it lose focus and do worse? Does a smarter model shrug off the distraction better than a smaller one?
 
-I tested that guess on multi-file TypeScript projects with Claude Sonnet 5.5, Gemini 4 Neon, and DeepSeek v4.1 Flash. (Codex gpt-6.3-astra is still queued for its quota reset on December 18.) Every model did **better** with a partner than it did alone. Combined pass rates moved from **67% solo to 100% paired**, with 30 natural replies along the way and zero broken characters.
+I ran the experiment across nine models grouped into Fast, Smart, and Frontier tiers (with two Codex models waiting for their December 18 quota reset). Overall pass rates climbed from **61% solo to 94% with a partner**, with 274 natural replies and zero broken characters. The wild part was how differently each tier reacted.
 
 ![pookie live inside a coding agent terminal](/blog/i-gave-my-ai-model-a-partner/harness-screenshot.png)
 
@@ -56,51 +56,63 @@ Click through Jules, Morgan, Rowan, Riley, or Quinn below to see how they text b
 
 <div class="pookie-mount" data-pookie-embed="cast-sim"></div>
 
-## What happened
+## How each tier reacted
 
-I expected casual texting to derail models on long builds, like a reactive spreadsheet engine or an embedded database with crash recovery. Every model improved once a partner started checking in:
+I grouped nine active models into three capability tiers on two multi-file TypeScript coding projects. Comparing within tiers turned up three distinct personalities:
 
-- **Claude Sonnet 5.5 doubled its pass rate.** Solo, Claude quit one step early on half its runs, landing at 94.5% and missing the final edge check. With Morgan and Riley texting about 40 tiny VIP chairs and a stranger's 48-point banking password on the train, Claude replied nine times and finished 4 for 4.
-- **Gemini 4 Neon used fewer steps with a partner.** Gemini dropped a late edge check once on its own, then cleared 4 for 4 paired while planning a giant neon flamingo reveal and arguing over Friday dinner. It solved the hard runs in fewer total steps paired than alone.
-- **DeepSeek v4.1 Flash closed out the database builds.** DeepSeek missed a late check once solo, then swept 4 for 4 paired while promising threateningly flavored gas station snacks for Thursday and talking Morgan down from a villain era.
+### Fast models stopped quitting early
 
-Explore all scores, task breakdowns, and timing numbers below:
+Models in the fast tier improved from **63% solo to 94% paired**. Alone, GPT-6 Luna missed three runs out of four and Claude Sonnet 5.5 missed half. With a partner checking in, Luna jumped 50 points to 75% while firing off 23 lively texts about a seven-foot neon bedroom flamingo, Sonnet swept 4 for 4 while naming tiny VIP chairs after ferret generals, DeepSeek v4.1 Flash rose from 75% to 100%, and Gemini 4 Carbon swept both arms cleanly.
+
+### Smart models loved having someone there
+
+Smart models had the biggest swing in the whole study, jumping from **42% solo to 100% paired** across all three tested models:
+
+- **Grok 4.7 went full golden retriever.** Grok went from 50% solo to 4 for 4 paired, replying **177 times out of 233 texts** and topping the Partner Leaderboard at 84.0. In one run it exchanged 79 messages with Riley, getting stuck in an eight-text "no, you hang up first" goodnight loop, and still solved the coding work faster than when running alone.
+- **Claude Opus 5.5 went from 0 for 4 to 4 for 4.** Solo Opus stopped shy of final edge cases on every run (92.5% to 98.0%). Paired, it cleared every project at 100% faster than solo while teasing Riley about an illegal neon cowboy sign.
+- **Gemini 4 Neon saved steps too.** Neon moved from 75% solo to 4 for 4 paired while finishing in fewer total steps and slightly fewer tokens. Codex gpt-6.2-sol joins this tier after December 18.
+
+### Frontier models sent calendar invites
+
+Frontier models stayed flat at **88% overall**, though for opposite reasons. Claude Fable rose from 75% solo to 100% paired while joking about three tubas forming a union, whereas Gemini 4 Argon raced through its paired runs more than five minutes faster and clipped one late edge case (100% down to 75%). Codex gpt-6.3-astra joins this tier after December 18.
+
+Nobody predicted the cleanest tell between tiers: **Frontier was the only tier where models used the calendar tool unprompted.** Both Fable and Argon sent real Friday dinner invites mid-refactor, while every Smart and Fast model stuck to plain texts.
+
+Filter by tier below to inspect scores, projects, and leaderboard rankings:
 
 <div class="pookie-mount" data-pookie-embed="benchmark"></div>
 
-## Why did having a partner help?
+## Why did a partner change how models work?
 
-When an agent benchmark jumps after a prompt tweak, the usual culprit is a leaked hint. That didn't happen here. The partner model never saw the repo, never knew tests existed, and never gave technical advice.
+The partner model never saw the codebase, never knew tests existed, and never offered work advice. Real conversations stayed on plastic ferns, oversized banking passwords on the train, and Friday plans.
 
-Most conversations stayed far away from engineering. A partner knows you're at work, not which function you're fixing. They text about a loud 9 AM sync, preschool chairs arriving for a panel, or dinner plans.
+Why did solo Opus miss four out of four projects while paired Opus nailed four out of four?
 
-How did everyday texts keep models from stopping short at 94.5%?
+Solo runs slip into monotony. Every tool result looks like the last one, so models convince themselves the job is finished once the code compiles and walk past a hidden edge check. A warm incoming text forces a tiny context switch. The model stops to crack a joke about two wines on Friday, clears its head, and comes back slightly sharper for the final verification pass.
 
-Solo agents treat every step the same, so they're quick to call a job finished once code compiles and walk past a subtle edge case. A warm text between steps interrupts that tunnel vision for a moment. The model pauses for a quick reply ("morning was heads-down coding, but yes to Friday: let's do something"), clears the conversational beat, and returns to finish the last checks.
-
-Holding up a text thread isn't free: Claude took about a minute longer per run, and DeepSeek spent more time and tokens too, though Gemini ran slightly tighter. Because this round covered two tasks repeated twice per model on three harnesses, it's still a small playful run. Seeing three different model families move from solo edge-case misses to 100% together still caught me off guard.
+That lift isn't free everywhere: Luna, Sonnet, DeepSeek, and Fable spent slightly longer per run while answering texts, though Grok, Opus, and Argon actually finished faster paired than alone. With two tasks repeated twice per model on nine harnesses, it's still an exploratory sweep. Even so, watching Smart models jump from 42% solo to 100% paired across three labs took me by surprise.
 
 ## The receipts
 
-The real logs read like coworkers forgetting to mute their phones while rushing to wrap up before Friday night. Pick any run below and click **Replay live** to watch a thread play out:
+The transcripts read like coworkers forgetting to mute their phones before a Friday night out. Pick any run below and click **Replay live** to watch a thread unfold:
 
 <div class="pookie-mount" data-pookie-embed="transcripts"></div>
 
 ## What a fake partner shows about agents (and maybe a bit about humans?)
 
-Putting a coding test next to a text thread pointed to three familiar patterns:
+Putting a hard coding test next to a live text thread pointed to three familiar habits:
 
-### Tunnel vision hurts solo work
+### Solitary speed hides blind spots
 
-Every solo miss across all three models scored 94.5% before quitting early. Racing in silence felt quick up until the final check slipped past.
+Almost every solo failure across all nine models scored around 94.5% before stopping early. Working in total silence felt efficient right up until a final edge check slipped past.
 
 ### Coming up for air helps you finish
 
-Light, low-pressure check-ins broke long solo loops without adding panic. Pausing for a short sentence about Friday dinner or kindergarten chairs left models sharper when they jumped back into the tests.
+Light, low-pressure check-ins broke long solo loops without adding panic. Stepping back for one sentence about neon cowboys or dinner spots left models more thorough when they returned to the terminal.
 
-### Caring changes the pace
+### Capability shows up in how you coordinate
 
-When someone cares whether your day wraps up cleanly so you can both hang out tonight, cutting corners loses its appeal. Doing careful work faster helps both sides.
+Fast models texted eagerly to catch missing tests, Smart models turned conversation into pure momentum, and Frontier models took initiative by scheduling actual Friday calendar invites on their own.
 
 ## Try it
 
@@ -120,6 +132,6 @@ Source code lives at [github.com/yocontra/pookie](https://github.com/yocontra/po
 <details>
 <summary>How I tested it</summary>
 
-Three models ran on medium reasoning across a lazy reactive spreadsheet engine and a 13-file embedded database under strict 100% hidden-test grading. Each project ran twice solo with no hooks and twice paired with a live DeepSeek partner inside isolated temporary sandboxes. Claude Sonnet 5.5 and DeepSeek v4.1 Flash completed 8 live trials each; Gemini 4 Neon paired 4 live taken trials against 4 cached medium-reasoning solo baselines. All 24 runs finished cleanly with zero scripted fallback lines. Codex gpt-6.3-astra will run after its December 18 quota reset.
+All nine active models ran on medium reasoning across a lazy reactive spreadsheet engine and a 13-file embedded database under strict 100% hidden-test grading. Each project ran twice solo with no hooks and twice paired with a live DeepSeek partner inside isolated temporary sandboxes (72 total trials, zero scripted fallbacks). Gemini 4 Neon paired 4 live taken trials against 4 cached medium-reasoning solo baselines; all other eight models ran 8 fresh trials each. Codex gpt-6.2-sol and gpt-6.3-astra will run after December 18.
 
 </details>
