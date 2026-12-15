@@ -153,6 +153,18 @@
   letter-spacing: 0.06em;
 }
 
+.pk-mood[data-mood="side_eye"] {
+  border-color: oklch(0.75 0.16 65 / 0.6);
+  background: oklch(0.75 0.16 65 / 0.15);
+  color: oklch(0.86 0.14 65);
+}
+
+.pk-mood[data-mood="hurt"] {
+  border-color: oklch(0.7 0.18 35 / 0.6);
+  background: oklch(0.7 0.18 35 / 0.15);
+  color: oklch(0.84 0.15 35);
+}
+
 .pk-mood[data-mood="dumped"] {
   border-color: oklch(0.68 0.21 24 / 0.6);
   background: oklch(0.68 0.21 24 / 0.16);
@@ -202,6 +214,11 @@
   border-radius: 0.75rem;
   border: 1px solid var(--line);
   background: oklch(0.13 0.01 var(--accent-h));
+}
+
+.pk-bubble[data-kind="ignored"] {
+  border-color: oklch(0.74 0.16 55 / 0.45);
+  background: oklch(0.16 0.025 55 / 0.45);
 }
 
 .pk-bubble[data-kind="dumped"] {

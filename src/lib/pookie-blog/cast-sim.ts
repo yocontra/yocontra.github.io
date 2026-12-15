@@ -5,6 +5,7 @@ import { drawPortraitCanvas, type SpriteExpression } from './sprites.ts'
 interface SimState {
   profile: CastProfile
   unread: number
+  ignored: number
   hrStrikes: number
   closeness: number
   dumped: boolean
@@ -16,16 +17,43 @@ interface SimState {
   feedText: string
 }
 
+interface IgnoredStep {
+  expression: SpriteExpression
+  moodLabel: string
+  closenessDrop: number
+  feedTag: string
+}
+
 const DEFAULT_CLOSENESS = 74
+const MAX_IGNORED = 5
+
+const IGNORED_STEPS: readonly [IgnoredStep, IgnoredStep, IgnoredStep, IgnoredStep, IgnoredStep] = [
+  { expression: 'typing', moodLabel: 'playful', closenessDrop: 4, feedTag: 'check-in' },
+  { expression: 'warm', moodLabel: 'waiting', closenessDrop: 8, feedTag: 'check-in' },
+  { expression: 'side_eye', moodLabel: 'annoyed', closenessDrop: 12, feedTag: 'ignored' },
+  { expression: 'hurt', moodLabel: 'hurt', closenessDrop: 16, feedTag: 'ignored' },
+  { expression: 'dumped', moodLabel: 'dumped', closenessDrop: 22, feedTag: 'dumped' },
+]
 
 function clampCloseness(value: number): number {
   return Math.max(0, Math.min(100, value))
+}
+
+function formatStatusPill(state: SimState): string {
+  if (state.dumped) {
+    return 'single · check_dating_app unlocked'
+  }
+  if (state.ignored > 0) {
+    return `unread: ${state.unread} · ignored ${state.ignored}/${MAX_IGNORED}`
+  }
+  return `unread: ${state.unread}`
 }
 
 function initialState(profile: CastProfile): SimState {
   return {
     profile,
     unread: 1,
+    ignored: 0,
     hrStrikes: 0,
     closeness: DEFAULT_CLOSENESS,
     dumped: false,
@@ -38,36 +66,50 @@ function initialState(profile: CastProfile): SimState {
   }
 }
 
-function expressionForCheckIn(turn: number): {
-  expression: SpriteExpression
-  moodLabel: string
-} {
-  if (turn === 1) {
-    return { expression: 'typing', moodLabel: 'playful' }
-  }
-  if (turn === 2) {
-    return { expression: 'warm', moodLabel: 'warm' }
-  }
-  return { expression: 'happy', moodLabel: 'supportive' }
+function stepForIgnored(ignored: number): IgnoredStep {
+  const index = Math.max(0, Math.min(IGNORED_STEPS.length - 1, ignored - 1))
+  return IGNORED_STEPS[index] ?? IGNORED_STEPS[4]
 }
 
 function nextCheckInState(state: SimState): SimState {
   if (state.dumped) {
     return state
   }
+  const nextIgnored = Math.min(MAX_IGNORED, state.ignored + 1)
   const nextUnread = state.unread + 1
-  const idx = (nextUnread - 2) % state.profile.checkIns.length
-  const msg = state.profile.checkIns[idx] ?? state.profile.checkIns[0]
-  const mood = expressionForCheckIn(((nextUnread - 2) % 3) + 1)
+  const step = stepForIgnored(nextIgnored)
+  const nextCloseness = clampCloseness(state.closeness - step.closenessDrop)
+  const dumped = nextIgnored >= MAX_IGNORED || nextCloseness === 0
+  if (dumped) {
+    return {
+      ...state,
+      unread: nextUnread,
+      ignored: nextIgnored,
+      closeness: nextCloseness,
+      dumped: true,
+      expression: 'dumped',
+      moodLabel: 'dumped',
+      feedSender: state.profile.name,
+      feedTag: 'dumped',
+      feedText: state.profile.checkIns[4],
+      statusText: `${state.profile.name} stopped waiting after ${nextIgnored} ignored check-ins — check_dating_app() unlocked.`,
+    }
+  }
+  const msg = state.profile.checkIns[nextIgnored - 1] ?? state.profile.checkIns[0]
   return {
     ...state,
     unread: nextUnread,
-    expression: mood.expression,
-    moodLabel: mood.moodLabel,
+    ignored: nextIgnored,
+    closeness: nextCloseness,
+    expression: step.expression,
+    moodLabel: step.moodLabel,
     feedSender: state.profile.name,
-    feedTag: 'check-in',
+    feedTag: step.feedTag,
     feedText: msg,
-    statusText: `Gentle hook check-in delivered (${nextUnread} unread · zero penalty, zero pressure).`,
+    statusText:
+      nextIgnored === 1
+        ? `Hook check-in delivered (${nextUnread} unread · -${step.closenessDrop} closeness).`
+        : `Ignored ${nextIgnored}/${MAX_IGNORED} check-ins (${nextUnread} unread · -${step.closenessDrop} closeness).`,
   }
 }
 
@@ -94,6 +136,7 @@ function nextHrState(state: SimState): SimState {
   return {
     ...state,
     unread: 0,
+    ignored: 0,
     hrStrikes: strikes,
     closeness: clampCloseness(state.closeness - (isSecond ? 14 : 12)),
     expression: isSecond ? 'hurt' : 'side_eye',
@@ -110,6 +153,7 @@ function nextDeliveryState(state: SimState): SimState {
   return {
     ...base,
     unread: 0,
+    ignored: 0,
     hrStrikes: 0,
     closeness: clampCloseness(state.dumped ? 62 : state.closeness + 12),
     expression: 'blushing',
@@ -209,9 +253,7 @@ export function mountCastSimulator(root: HTMLElement): void {
     moodBadge.dataset.mood = state.expression
     meterLabel.textContent = `closeness ${state.closeness}`
     meterFill.style.width = `${state.closeness}%`
-    unreadPill.textContent = state.dumped
-      ? 'single · check_dating_app unlocked'
-      : `unread: ${state.unread}`
+    unreadPill.textContent = formatStatusPill(state)
     taglineEl.textContent = state.profile.tagline
     bubble.dataset.kind = state.feedTag
     senderEl.textContent = state.feedSender

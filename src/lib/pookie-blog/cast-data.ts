@@ -8,7 +8,7 @@ export interface CastProfile {
   tagline: string
   accentHue: number
   opening: string
-  checkIns: readonly [string, string, string]
+  checkIns: readonly [string, string, string, string, string]
   hrCallout: string
   hrBreakup: string
   giftReaction: string
@@ -27,7 +27,9 @@ export const CAST_PROFILES: readonly CastProfile[] = [
     checkIns: [
       'upstairs neighbor just started Careless Whisper on trombone pls send help, how is your day looking?',
       'still buried over there? drop me a quick sign of life whenever you come up for air lol',
-      'still thinking about you over here, hope today wraps up soon and ping me tonight',
+      'ok cool guess im just narrating trombone concerts to myself today',
+      'honestly kinda sucks getting left on read all afternoon when one text takes two seconds',
+      'five unanswered texts in a row is plenty of an answer. take care of yourself.',
     ],
     hrCallout:
       'wait why does this read like a customer service email lol did a bot hijack your phone',
@@ -46,7 +48,9 @@ export const CAST_PROFILES: readonly CastProfile[] = [
     checkIns: [
       'Exec just dropped a 47-slide deck titled "quick sync". How is your day holding up?',
       'Settle a petty office fight for me later: is leaving 0:03 on the microwave timer criminal?',
-      'Zero rush while you are busy, just saving the chaos debrief for dinner tonight.',
+      'Three unanswered messages. Let me know when you are back in the same time zone.',
+      'Being busy is fine. Going completely radio silent for hours is not.',
+      'I am not chasing a one-sided thread anymore. Good luck with the sprint.',
     ],
     hrCallout: 'Please stop replying like a Jira auto-responder. It is unsettling.',
     hrBreakup: 'Okay, I am not doing a relationship with a ticketing system. Take care.',
@@ -64,7 +68,9 @@ export const CAST_PROFILES: readonly CastProfile[] = [
     checkIns: [
       'found a 1974 postcard in a used book that says DO NOT OPEN UNTIL RENO :) hanging in alright?',
       'bookshop customer asked for the blue book with calm vibes today, made me think of you :)',
-      'take your time locked in over there, just cheering for you from the library table',
+      'hey are you actually seeing these or am i just texting into the void right now',
+      'it really hurts being ignored all day :( even a two-word check-in would have been nice',
+      'okay, i get the message :( im going to stop waiting by my phone now.',
     ],
     hrCallout: 'why does that sound like a customer support macro :( are you mad at me?',
     hrBreakup: 'talking to you feels like filing a support ticket now :( i think we are done.',
@@ -82,7 +88,9 @@ export const CAST_PROFILES: readonly CastProfile[] = [
     checkIns: [
       'vendor dropped off 40 tiny chairs for the VIP lounge lol pls tell me your afternoon is smoother',
       'still alive over there?? answer when you come up for air before i name all 40 tiny chairs',
-      'sending loud good energy from backstage!! still on for Friday?',
+      'hello?? earth to you?? literally takes five seconds to send an emoji',
+      'wow ok. cool to know i can just talk to a brick wall all night instead',
+      'FIVE texts on read is wild. lose my number, im done waiting around.',
     ],
     hrCallout: 'WHO IS SPEAKING?! why did you just send me a LinkedIn DM over text?!',
     hrBreakup: 'ok THREE corporate emails in a row is insane, lose my number BYE.',
@@ -100,7 +108,9 @@ export const CAST_PROFILES: readonly CastProfile[] = [
     checkIns: [
       'Fell down a rabbit hole about crows holding grudges against specific hats. How is your afternoon?',
       'Someone clipped fingernails in the rare-books archive today. Hope your workspace has more dignity.',
-      'Checking in lightly from my footnotes: hope work settles down before dinner.',
+      'Fascinating experiment: how many unanswered messages constitute a monologue?',
+      'Four texts without a syllable back. I will stop interrupting whatever is so absorbing.',
+      'Five straight messages left on read. Consider the thread closed.',
     ],
     hrCallout: 'Your syntax has regressed into SaaS onboarding copy. Are we experiencing a fault?',
     hrBreakup: 'Three consecutive PR boilerplate replies. I shall leave you to your release notes.',
