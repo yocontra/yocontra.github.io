@@ -1,6 +1,6 @@
 import { getHostBridge, initHostBridge } from '../shared/host/bridge.ts'
+import { attachWebGlContextLossReporter } from '../shared/platform/webgl.ts'
 import { installWebViewTouchHygiene } from '../shared/platform/webviewHygiene.ts'
-import { attachWebGlContextLossReporter } from '../shared/ui/WebGlBoundary.tsx'
 import { AudioEngine } from './audio/audio.ts'
 import { startupFailure } from './client/startup-error.ts'
 import { OUTLAWS } from './data/outlaws.ts'

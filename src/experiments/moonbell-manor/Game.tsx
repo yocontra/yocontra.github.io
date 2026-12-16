@@ -6,12 +6,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, Color, PCFShadowMap, WebGLRenderer } from 'three'
 import { getHostBridge } from '../shared/host/bridge.ts'
 import { isCoarsePointer } from '../shared/platform/device.ts'
-import {
-  attachWebGlContextLossReporter,
-  CanvasErrorBoundary,
-  canCreateWebGLContext,
-  WebGlUnavailableFallback,
-} from '../shared/ui/WebGlBoundary.tsx'
+import { attachWebGlContextLossReporter, canCreateWebGLContext } from '../shared/platform/webgl.ts'
+import { CanvasErrorBoundary, WebGlUnavailableFallback } from '../shared/ui/WebGlBoundary.tsx'
 import { getMapLayout } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { type ControlMode, useInput } from './platform/input.ts'

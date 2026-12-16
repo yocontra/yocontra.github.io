@@ -4,12 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, PCFShadowMap, WebGLRenderer } from 'three'
 import { getHostBridge } from '../shared/host/bridge.ts'
 import { isCoarsePointer } from '../shared/platform/device.ts'
-import {
-  attachWebGlContextLossReporter,
-  CanvasErrorBoundary,
-  canCreateWebGLContext,
-  WebGlUnavailableFallback,
-} from '../shared/ui/WebGlBoundary.tsx'
+import { attachWebGlContextLossReporter, canCreateWebGLContext } from '../shared/platform/webgl.ts'
+import { CanvasErrorBoundary, WebGlUnavailableFallback } from '../shared/ui/WebGlBoundary.tsx'
 import { BIOME_PALETTES } from './config/biomes.ts'
 import { getMapForLevel } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
