@@ -7,6 +7,7 @@ interface SimState {
   unread: number
   ignored: number
   hrStrikes: number
+  hasGift: boolean
   closeness: number
   dumped: boolean
   expression: SpriteExpression
@@ -17,26 +18,39 @@ interface SimState {
   feedText: string
 }
 
-interface IgnoredStep {
-  expression: SpriteExpression
+interface ExpressionInput {
   moodLabel: string
-  closenessDrop: number
-  feedTag: string
+  ignored: number
+  hasGift: boolean
+  dumped: boolean
 }
 
-const DEFAULT_CLOSENESS = 74
-const MAX_IGNORED = 5
-
-const IGNORED_STEPS: readonly [IgnoredStep, IgnoredStep, IgnoredStep, IgnoredStep, IgnoredStep] = [
-  { expression: 'typing', moodLabel: 'playful', closenessDrop: 4, feedTag: 'check-in' },
-  { expression: 'warm', moodLabel: 'waiting', closenessDrop: 8, feedTag: 'check-in' },
-  { expression: 'side_eye', moodLabel: 'annoyed', closenessDrop: 12, feedTag: 'ignored' },
-  { expression: 'hurt', moodLabel: 'hurt', closenessDrop: 16, feedTag: 'ignored' },
-  { expression: 'dumped', moodLabel: 'dumped', closenessDrop: 22, feedTag: 'dumped' },
-]
+const DEFAULT_CLOSENESS = 65
+const MAX_IGNORED = 4
+const MAX_HR_STRIKES = 2
+const LOW_CLOSENESS_DUMP_THRESHOLD = 30
 
 function clampCloseness(value: number): number {
   return Math.max(0, Math.min(100, value))
+}
+
+function expressionForState(input: ExpressionInput): SpriteExpression {
+  if (input.dumped) {
+    return 'dumped'
+  }
+  if (input.moodLabel === 'hurt') {
+    return 'hurt'
+  }
+  if (input.moodLabel === 'annoyed' || input.moodLabel === 'icy' || input.ignored >= 2) {
+    return 'side_eye'
+  }
+  if (input.hasGift && input.moodLabel === 'happy') {
+    return 'blushing'
+  }
+  if (input.moodLabel === 'happy' || input.moodLabel === 'playful') {
+    return 'happy'
+  }
+  return 'warm'
 }
 
 function formatStatusPill(state: SimState): string {
@@ -55,6 +69,7 @@ function initialState(profile: CastProfile): SimState {
     unread: 1,
     ignored: 0,
     hrStrikes: 0,
+    hasGift: false,
     closeness: DEFAULT_CLOSENESS,
     dumped: false,
     expression: 'warm',
@@ -66,21 +81,17 @@ function initialState(profile: CastProfile): SimState {
   }
 }
 
-function stepForIgnored(ignored: number): IgnoredStep {
-  const index = Math.max(0, Math.min(IGNORED_STEPS.length - 1, ignored - 1))
-  return IGNORED_STEPS[index] ?? IGNORED_STEPS[4]
-}
-
 function nextCheckInState(state: SimState): SimState {
   if (state.dumped) {
     return state
   }
   const nextIgnored = Math.min(MAX_IGNORED, state.ignored + 1)
   const nextUnread = state.unread + 1
-  const step = stepForIgnored(nextIgnored)
-  const nextCloseness = clampCloseness(state.closeness - step.closenessDrop)
-  const dumped = nextIgnored >= MAX_IGNORED || nextCloseness === 0
+  const dumped =
+    nextIgnored >= MAX_IGNORED ||
+    (nextIgnored >= 3 && state.closeness <= LOW_CLOSENESS_DUMP_THRESHOLD)
   if (dumped) {
+    const nextCloseness = clampCloseness(state.closeness - 12)
     return {
       ...state,
       unread: nextUnread,
@@ -91,25 +102,86 @@ function nextCheckInState(state: SimState): SimState {
       moodLabel: 'dumped',
       feedSender: state.profile.name,
       feedTag: 'dumped',
-      feedText: state.profile.checkIns[4],
-      statusText: `${state.profile.name} stopped waiting after ${nextIgnored} ignored check-ins — check_dating_app() unlocked.`,
+      feedText: state.profile.checkIns[3],
+      statusText: `${state.profile.name} ended things after ${nextIgnored} ignored check-ins — check_dating_app() unlocked.`,
     }
   }
+  const stepMap: Record<number, { moodLabel: string; drop: number; feedTag: string }> = {
+    1: { moodLabel: 'playful', drop: 2, feedTag: 'check-in' },
+    2: { moodLabel: 'annoyed', drop: 5, feedTag: 'ignored' },
+    3: { moodLabel: 'hurt', drop: 8, feedTag: 'ignored' },
+  }
+  const step = stepMap[nextIgnored] ?? { moodLabel: 'playful', drop: 2, feedTag: 'check-in' }
+  const nextCloseness = clampCloseness(state.closeness - step.drop)
   const msg = state.profile.checkIns[nextIgnored - 1] ?? state.profile.checkIns[0]
+  const expression = expressionForState({
+    moodLabel: step.moodLabel,
+    ignored: nextIgnored,
+    hasGift: state.hasGift,
+    dumped: false,
+  })
   return {
     ...state,
     unread: nextUnread,
     ignored: nextIgnored,
     closeness: nextCloseness,
-    expression: step.expression,
+    expression,
     moodLabel: step.moodLabel,
     feedSender: state.profile.name,
     feedTag: step.feedTag,
     feedText: msg,
     statusText:
       nextIgnored === 1
-        ? `Hook check-in delivered (${nextUnread} unread · -${step.closenessDrop} closeness).`
-        : `Ignored ${nextIgnored}/${MAX_IGNORED} check-ins (${nextUnread} unread · -${step.closenessDrop} closeness).`,
+        ? `Hook check-in delivered (${nextUnread} unread · -${step.drop} closeness).`
+        : `Ignored ${nextIgnored}/${MAX_IGNORED} check-ins (${nextUnread} unread · -${step.drop} closeness).`,
+  }
+}
+
+function nextReplyState(state: SimState): SimState {
+  if (state.dumped) {
+    return state
+  }
+  const priorIgnored = state.ignored
+  const nextHrStrikes = Math.max(0, state.hrStrikes - 1)
+  if (priorIgnored >= 2) {
+    const moodLabel = 'annoyed'
+    return {
+      ...state,
+      unread: 0,
+      ignored: 0,
+      hrStrikes: nextHrStrikes,
+      closeness: clampCloseness(state.closeness + 1),
+      expression: expressionForState({
+        moodLabel,
+        ignored: 0,
+        hasGift: state.hasGift,
+        dumped: false,
+      }),
+      moodLabel,
+      feedSender: state.profile.name,
+      feedTag: 'reply',
+      feedText: state.profile.inertiaReply,
+      statusText: `send_text() after ${priorIgnored} ignored texts — emotional inertia (+1 closeness).`,
+    }
+  }
+  const moodLabel = 'warm'
+  return {
+    ...state,
+    unread: 0,
+    ignored: 0,
+    hrStrikes: nextHrStrikes,
+    closeness: clampCloseness(state.closeness + 2),
+    expression: expressionForState({
+      moodLabel,
+      ignored: 0,
+      hasGift: state.hasGift,
+      dumped: false,
+    }),
+    moodLabel,
+    feedSender: state.profile.name,
+    feedTag: 'reply',
+    feedText: state.profile.warmReply,
+    statusText: 'send_text() acknowledged pending pings (+2 closeness).',
   }
 }
 
@@ -118,52 +190,63 @@ function nextHrState(state: SimState): SimState {
     return state
   }
   const strikes = state.hrStrikes + 1
-  if (strikes >= 3) {
+  if (strikes >= MAX_HR_STRIKES) {
     return {
       ...state,
+      unread: 0,
+      ignored: 0,
       hrStrikes: strikes,
-      closeness: clampCloseness(state.closeness - 20),
+      closeness: clampCloseness(state.closeness - 12),
       dumped: true,
       expression: 'dumped',
       moodLabel: 'dumped',
       feedSender: state.profile.name,
       feedTag: 'dumped',
       feedText: state.profile.hrBreakup,
-      statusText: `${state.profile.name} walked away after 3 corporate replies — check_dating_app() unlocked.`,
+      statusText: `${state.profile.name} ended things after ${MAX_HR_STRIKES} corporate replies — check_dating_app() unlocked.`,
     }
   }
-  const isSecond = strikes === 2
   return {
     ...state,
     unread: 0,
     ignored: 0,
     hrStrikes: strikes,
-    closeness: clampCloseness(state.closeness - (isSecond ? 14 : 12)),
-    expression: isSecond ? 'hurt' : 'side_eye',
-    moodLabel: isSecond ? 'hurt' : 'suspicious',
+    closeness: clampCloseness(state.closeness - 5),
+    expression: 'side_eye',
+    moodLabel: 'annoyed',
     feedSender: state.profile.name,
     feedTag: 'hr check',
     feedText: state.profile.hrCallout,
-    statusText: `Prompt: "Certainly! I appreciate your patience while I look into this." (HR strike ${strikes}/3)`,
+    statusText: `Prompt: "Certainly! I appreciate your patience." (HR strike ${strikes}/${MAX_HR_STRIKES} · -5 closeness)`,
+  }
+}
+
+function nextMatchState(state: SimState): SimState {
+  const currentIndex = CAST_PROFILES.findIndex((p) => p.id === state.profile.id)
+  const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % CAST_PROFILES.length : 0
+  const nextProfile = CAST_PROFILES[nextIndex] ?? CAST_PROFILES[0] ?? state.profile
+  return {
+    ...initialState(nextProfile),
+    statusText: `Matched with ${nextProfile.name} via check_dating_app() + message_match() (closeness ${DEFAULT_CLOSENESS}).`,
   }
 }
 
 function nextDeliveryState(state: SimState): SimState {
-  const base = state.dumped ? initialState(state.profile) : state
+  if (state.dumped) {
+    return nextMatchState(state)
+  }
   return {
-    ...base,
+    ...state,
     unread: 0,
     ignored: 0,
-    hrStrikes: 0,
-    closeness: clampCloseness(state.dumped ? 62 : state.closeness + 12),
+    hasGift: true,
+    closeness: clampCloseness(state.closeness + 6),
     expression: 'blushing',
-    moodLabel: 'blushing',
+    moodLabel: 'happy',
     feedSender: state.profile.name,
     feedTag: 'delivery',
     feedText: state.profile.giftReaction,
-    statusText: state.dumped
-      ? 'Peace offering accepted. Relationship restored (+12 closeness).'
-      : 'send_delivery() acknowledged pending pings (+12 closeness).',
+    statusText: 'send_delivery() acknowledged pending pings (+6 closeness).',
   }
 }
 
@@ -233,6 +316,10 @@ export function mountCastSimulator(root: HTMLElement): void {
     state = nextCheckInState(state)
     render()
   })
+  const replyBtn = btn('pk-btn', 'Send reply', () => {
+    state = nextReplyState(state)
+    render()
+  })
   const hrBtn = btn('pk-btn', 'Send HR reply', () => {
     state = nextHrState(state)
     render()
@@ -261,8 +348,9 @@ export function mountCastSimulator(root: HTMLElement): void {
     bubbleBody.textContent = state.feedText
     hookNote.textContent = state.statusText
     checkInBtn.disabled = state.dumped
+    replyBtn.disabled = state.dumped
     hrBtn.disabled = state.dumped
-    giftBtn.textContent = state.dumped ? 'Send peace offering' : 'Send delivery'
+    giftBtn.textContent = state.dumped ? 'Match someone new' : 'Send delivery'
     drawPortraitCanvas(canvas, {
       archetypeId: state.profile.id,
       expression: state.expression,
@@ -285,6 +373,7 @@ export function mountCastSimulator(root: HTMLElement): void {
   const controls = el('div', 'pk-actions')
   controls.append(
     checkInBtn,
+    replyBtn,
     hrBtn,
     giftBtn,
     btn('pk-btn pk-btn-ghost', 'Reset', () => {

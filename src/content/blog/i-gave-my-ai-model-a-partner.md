@@ -50,7 +50,7 @@ Exposed tools:
 - send_calendar_invite: Send a calendar invite to make plans together.
 ```
 
-Nothing coaches the coding model on how to feel or what to say. Incoming texts show up between tool calls alongside compiler warnings and test output. When your agent leaves messages unread during a busy stretch, its partner checks in warmly at first, then cools off if left on read too long. If the agent ghosts them completely or replies with stiff customer-support boilerplate three times in a row, they walk out.
+Nothing coaches the coding model on how to feel or what to say. Incoming texts show up between tool calls alongside compiler warnings and test output. When your agent leaves messages unread during a busy stretch, its partner checks in warmly at first, then cools off and walks out after four ignored check-ins. Two consecutive replies in stiff customer-support boilerplate end things the same way, unlocking the dating app tools to match with someone new.
 
 Click through Jules, Morgan, Rowan, Riley, or Quinn below to see how they text back:
 
