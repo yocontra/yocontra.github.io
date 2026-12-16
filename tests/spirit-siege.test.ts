@@ -96,6 +96,40 @@ function makeTower(overrides: Partial<PlacedTower> = {}): PlacedTower {
   }
 }
 
+type StoryMap = (typeof STORY_MAPS)[number]
+
+/** Interior road tiles crossed by two perpendicular segments with no overpass declared there. */
+function findUnbridgedCrossings(map: StoryMap): string[] {
+  const axesAt = new Map<string, Set<string>>()
+  for (const path of map.paths) {
+    path.slice(1).forEach((b, i) => {
+      const a = path[i] ?? b
+      const axis = a[0] === b[0] ? 'ns' : 'ew'
+      const steps = (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1])) / TILE_SIZE
+      const [dx, dz] = [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])]
+      for (let s = 1; s < steps; s++) {
+        const key = `${a[0] + dx * s * TILE_SIZE},${a[1] + dz * s * TILE_SIZE}`
+        axesAt.set(key, (axesAt.get(key) ?? new Set()).add(axis))
+      }
+    })
+  }
+  const bridged = new Set((map.overpasses ?? []).map((ov) => `${ov.x},${ov.z}`))
+  return [...axesAt]
+    .filter(([key, axes]) => axes.size === 2 && !bridged.has(key))
+    .map(([key]) => `L${map.level}@${key}`)
+}
+
+/** Distance from each overpass crossing to the ends of its upper segment (ramp room). */
+function overpassRampRooms(map: StoryMap): number[] {
+  return (map.overpasses ?? []).map((ov) => {
+    const path = map.paths[ov.upperPathIndex] ?? []
+    const origin: [number, number] = [0, 0]
+    const [a, b] = [path[ov.upperSegmentIndex] ?? origin, path[ov.upperSegmentIndex + 1] ?? origin]
+    const [p, q, at] = ov.axis === 'ns' ? [a[1], b[1], ov.z] : [a[0], b[0], ov.x]
+    return Math.min(at - Math.min(p, q), Math.max(p, q) - at)
+  })
+}
+
 afterEach(() => {
   resetHostBridgeForTests()
 })
@@ -156,6 +190,22 @@ describe('spirit-siege maps, terrain, and daily challenge', () => {
       expect(Number.isFinite(doorRot)).toBe(true)
       const terrainY = getTerrainHeightAt(map.level, TILE_SIZE, -TILE_SIZE)
       expect(Number.isFinite(terrainY)).toBe(true)
+    }
+  })
+
+  it('keeps every story map visually sound: props placed, house inside the fence, crossings bridged', () => {
+    for (const map of STORY_MAPS) {
+      // Every authored landmark renders; invalid tiles are silently dropped otherwise.
+      expect(`${map.level}:${buildMapTileLayout(map).props.length}`).toBe(
+        `${map.level}:${map.landmarks.length}`,
+      )
+      // The 3x3 house footprint clips the fence on the outer two rings.
+      const [hc, hr] = [map.housePos[0] / TILE_SIZE, map.housePos[2] / TILE_SIZE]
+      expect(Math.abs(hc) <= 6 && Math.abs(hr) <= 3).toBe(true)
+      expect(findUnbridgedCrossings(map)).toEqual([])
+      for (const room of overpassRampRooms(map)) {
+        expect(room).toBeGreaterThanOrEqual(3.75)
+      }
     }
   })
 
