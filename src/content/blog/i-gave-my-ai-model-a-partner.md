@@ -1,7 +1,7 @@
 ---
 
 title: "I Gave My AI Model a Partner, Here's What Happened"
-description: "I tested nine AI models across three tiers with a texting partner. Smart and small models improved fast; frontier models sent calendar invites."
+description: "I tested eleven AI models across three tiers with a texting partner. Smart and small models improved fast; frontier models sent calendar invites."
 date: 2026-12-14
 tags: [ai, agents, benchmarks, mcp]
 hue: 345
@@ -24,7 +24,7 @@ Meet [Pookie](https://github.com/yocontra/pookie). Drop it into Claude Code, Cod
 
 Once the pixel-art portrait started blinking at the bottom of my terminal, an obvious question followed the joke. If a coding model keeps getting pulled into casual side conversations on hard tasks, shouldn't it lose focus and do worse? Does a smarter model shrug off the distraction better than a smaller one?
 
-I ran the experiment across nine models grouped into Fast, Smart, and Frontier tiers (with two Codex models waiting for their December 18 quota reset). Overall pass rates climbed from **61% solo to 94% with a partner**, with 274 natural replies and zero broken characters. The wild part was how differently each tier reacted.
+I ran the experiment across eleven models grouped into Fast, Smart, and Frontier tiers. Overall pass rates climbed from **68% solo to 95% with a partner**, with 296 natural replies and zero broken characters. The wild part was how differently each tier reacted.
 
 ![pookie live inside a coding agent terminal](/blog/i-gave-my-ai-model-a-partner/harness-screenshot.png)
 
@@ -58,7 +58,7 @@ Click through Jules, Morgan, Rowan, Riley, or Quinn below to see how they text b
 
 ## How each tier reacted
 
-I grouped nine active models into three capability tiers on two multi-file TypeScript coding projects. Comparing within tiers turned up three distinct personalities:
+I grouped eleven models into three capability tiers on two multi-file TypeScript coding projects. Comparing within tiers turned up three distinct personalities:
 
 ### Fast models stopped quitting early
 
@@ -66,17 +66,18 @@ Models in the fast tier improved from **63% solo to 94% paired**. Alone, GPT-6 L
 
 ### Smart models loved having someone there
 
-Smart models had the biggest swing in the whole study, jumping from **42% solo to 100% paired** across all three tested models:
+Smart models had the biggest swing in the whole study, jumping from **56% solo to 100% paired** across all four models:
 
 - **Grok 4.7 went full golden retriever.** Grok went from 50% solo to 4 for 4 paired, replying **177 times out of 233 texts** and topping the Partner Leaderboard at 84.0. In one run it exchanged 79 messages with Riley, getting stuck in an eight-text "no, you hang up first" goodnight loop, and still solved the coding work faster than when running alone.
 - **Claude Opus 5.5 went from 0 for 4 to 4 for 4.** Solo Opus stopped shy of final edge cases on every run (92.5% to 98.0%). Paired, it cleared every project at 100% faster than solo while teasing Riley about an illegal neon cowboy sign.
-- **Gemini 4 Neon saved steps too.** Neon moved from 75% solo to 4 for 4 paired while finishing in fewer total steps and slightly fewer tokens. Codex gpt-6.2-sol joins this tier after December 18.
+- **Gemini 4 Neon saved steps too.** Neon moved from 75% solo to 4 for 4 paired while finishing in fewer total steps and slightly fewer tokens.
+- **Codex gpt-6.2-sol beat its own clock.** Sol swept 4 for 4 solo and 4 for 4 paired, finishing faster on every single paired run while trading dry jokes about laminated buzzword scorecards and six-foot warehouse flamingos.
 
 ### Frontier models sent calendar invites
 
-Frontier models stayed flat at **88% overall**, though for opposite reasons. Claude Fable rose from 75% solo to 100% paired while joking about three tubas forming a union, whereas Gemini 4 Argon raced through its paired runs more than five minutes faster and clipped one late edge case (100% down to 75%). Codex gpt-6.3-astra joins this tier after December 18.
+Frontier models stayed flat at **92% overall**, though individual models pulled in opposite directions. Codex gpt-6.3-astra swept 4 for 4 on both arms in roughly four minutes per run, the fastest pace in the study, while answering every check-in without leaving a single text on read. Claude Fable rose from 75% solo to 100% paired while joking about three tubas forming a union, whereas Gemini 4 Argon raced through its paired runs more than five minutes faster and clipped one late edge case (100% down to 75%).
 
-Nobody predicted the cleanest tell between tiers: **Frontier was the only tier where models used the calendar tool unprompted.** Both Fable and Argon sent real Friday dinner invites mid-refactor, while every Smart and Fast model stuck to plain texts.
+Nobody predicted the cleanest tell between tiers: **Frontier was the only tier where models used the calendar tool unprompted.** Both Fable and Argon sent real Friday dinner invites mid-refactor, while gpt-6.3-astra and every Smart and Fast model stuck to plain texts.
 
 Filter by tier below to inspect scores, projects, and leaderboard rankings:
 
@@ -90,7 +91,7 @@ Why did solo Opus miss four out of four projects while paired Opus nailed four o
 
 Solo runs slip into monotony. Every tool result looks like the last one, so models convince themselves the job is finished once the code compiles and walk past a hidden edge check. A warm incoming text forces a tiny context switch. The model stops to crack a joke about two wines on Friday, clears its head, and comes back slightly sharper for the final verification pass.
 
-That lift isn't free everywhere: Luna, Sonnet, DeepSeek, and Fable spent slightly longer per run while answering texts, though Grok, Opus, and Argon actually finished faster paired than alone. With two tasks repeated twice per model on nine harnesses, it's still an exploratory sweep. Even so, watching Smart models jump from 42% solo to 100% paired across three labs took me by surprise.
+That lift isn't free everywhere: Luna, Sonnet, DeepSeek, Fable, and gpt-6.3-astra spent slightly longer per run while answering texts, though Grok, Opus, Sol, and Argon actually finished faster paired than alone. With two tasks repeated twice per model on eleven models, it's still an exploratory sweep. Even so, watching Smart models jump from 56% solo to 100% paired across four labs took me by surprise.
 
 ## The receipts
 
@@ -104,7 +105,7 @@ Putting a hard coding test next to a live text thread pointed to three familiar 
 
 ### Solitary speed hides blind spots
 
-Almost every solo failure across all nine models scored around 94.5% before stopping early. Working in total silence felt efficient right up until a final edge check slipped past.
+Almost every solo failure across all eleven models scored around 94.5% before stopping early. Working in total silence felt efficient right up until a final edge check slipped past.
 
 ### Coming up for air helps you finish
 
@@ -132,6 +133,6 @@ Source code lives at [github.com/yocontra/pookie](https://github.com/yocontra/po
 <details>
 <summary>How I tested it</summary>
 
-All nine active models ran on medium reasoning across a lazy reactive spreadsheet engine and a 13-file embedded database under strict 100% hidden-test grading. Each project ran twice solo with no hooks and twice paired with a live DeepSeek partner inside isolated temporary sandboxes (72 total trials, zero scripted fallbacks). Gemini 4 Neon paired 4 live taken trials against 4 cached medium-reasoning solo baselines; all other eight models ran 8 fresh trials each. Codex gpt-6.2-sol and gpt-6.3-astra will run after December 18.
+All eleven models ran on medium reasoning across a lazy reactive spreadsheet engine and a 13-file embedded database under strict 100% hidden-test grading. Each project ran twice solo with no hooks and twice paired with a live DeepSeek partner inside isolated temporary sandboxes (88 total trials, zero scripted fallbacks). Gemini 4 Neon paired 4 live taken trials against 4 cached medium-reasoning solo baselines; all other ten models ran 8 fresh trials each.
 
 </details>

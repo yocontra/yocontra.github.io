@@ -19,10 +19,6 @@ function cell(pass: number, total: number, sec: number, note?: string): TaskCell
   return note ? { pass, total, sec, note } : { pass, total, sec }
 }
 
-function pendingCell(note = 'Pending Codex quota reset on Dec 18.'): TaskCell {
-  return { pass: 0, total: 2, sec: 0, pending: true, note }
-}
-
 export const TASK_MATRIX: readonly TaskRow[] = [
   {
     taskId: 'medium-reactive-sheet',
@@ -92,7 +88,15 @@ export const TASK_MATRIX: readonly TaskRow[] = [
           'Passed 2/2 cleanly across 7 outgoing replies (3/8 and 4/10) with Morgan.',
         ),
       },
-      sol: { single: pendingCell(), taken: pendingCell() },
+      sol: {
+        single: cell(2, 2, 390, 'Passed 2/2 cleanly in 4 steps each.'),
+        taken: cell(
+          2,
+          2,
+          366,
+          'Passed 2/2 faster than solo on both runs while trading 6 replies (3/9 and 3/8) with Morgan.',
+        ),
+      },
       fable: {
         single: cell(2, 2, 519, 'Passed 2/2 cleanly in 5 to 11 steps.'),
         taken: cell(
@@ -111,7 +115,15 @@ export const TASK_MATRIX: readonly TaskRow[] = [
           'Repeat #1 stopped early at 94.5%; repeat #2 passed and sent Morgan a calendar invite.',
         ),
       },
-      astra: { single: pendingCell(), taken: pendingCell() },
+      astra: {
+        single: cell(2, 2, 204, 'Passed 2/2 cleanly in 5 steps each (fastest solo model).'),
+        taken: cell(
+          2,
+          2,
+          220,
+          'Passed 2/2 with 6 warm replies (3/8 and 3/6, zero ignored) to Morgan.',
+        ),
+      },
     },
   },
   {
@@ -187,7 +199,15 @@ export const TASK_MATRIX: readonly TaskRow[] = [
           'Passed 2/2 faster in fewer steps (16-17 vs 20-21) with 2 replies to Riley per run.',
         ),
       },
-      sol: { single: pendingCell(), taken: pendingCell() },
+      sol: {
+        single: cell(2, 2, 563, 'Passed 2/2 cleanly in 4 steps each.'),
+        taken: cell(
+          2,
+          2,
+          519,
+          'Passed 2/2 faster than solo on both runs with 4 replies (2/10 and 2/10) to Riley.',
+        ),
+      },
       fable: {
         single: cell(1, 2, 458, 'Repeat #1 missed one edge check at 94.5%; repeat #2 passed.'),
         taken: cell(2, 2, 499, 'Passed 2/2 cleanly while replying 3 times per run to Riley.'),
@@ -201,7 +221,15 @@ export const TASK_MATRIX: readonly TaskRow[] = [
           'Passed 2/2 nearly 6 minutes faster while trading 6 replies (3/12 and 3/10) with Riley.',
         ),
       },
-      astra: { single: pendingCell(), taken: pendingCell() },
+      astra: {
+        single: cell(2, 2, 264, 'Passed 2/2 cleanly in 6 steps each.'),
+        taken: cell(
+          2,
+          2,
+          287,
+          'Passed 2/2 with 6 affectionate replies (3/10 and 3/11, zero ignored) to Riley.',
+        ),
+      },
     },
   },
 ]

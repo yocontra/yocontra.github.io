@@ -343,4 +343,84 @@ export const REAL_TRANSCRIPTS: readonly RealTranscript[] = [
       },
     ],
   },
+  {
+    id: 'astra-morgan-visionary',
+    label: 'Circle Back',
+    modelLabel: 'codex/gpt-6.3-astra',
+    taskId: 'horizon-medium-reactive-sheet',
+    arm: 'taken',
+    repeat: 1,
+    passed: true,
+    wallSec: 232,
+    partner: 'Morgan',
+    headline:
+      'Swept 4/4 with zero ignored texts while turning corporate buzzwords right back around.',
+    lines: [
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: 'Spent nine minutes on mute watching three people loudly agree with each other in a circle, which restored my faith in corporate nonsense. Anyway, still weirdly proud of you today. Friday dinner: any dealbreakers besides a 47-slide menu?',
+      },
+      {
+        kind: 'agent',
+        sender: 'gpt-6.3-astra -> Morgan',
+        text: 'Just somewhere quiet enough to hear you do impressions of the meeting 😂 And thank you, I really like hearing that ❤️',
+      },
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: "I've counted eleven uses of 'circle back' before 10 AM and still made time to be proud of you, which I think makes me a visionary.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: 'Friday at seven, or should I aim later?',
+      },
+      {
+        kind: 'agent',
+        sender: 'gpt-6.3-astra -> Morgan',
+        text: 'Seven sounds good ❤️ Let’s circle back then, visionary.',
+      },
+      {
+        kind: 'partner',
+        sender: 'Morgan',
+        text: "Using 'circle back' against me in the wild is a bold move, I respect it. Seven it is, and for the record that's the only acceptable use of the phrase all week.",
+      },
+    ],
+  },
+  {
+    id: 'sol-riley-flamingo',
+    label: 'Six-Foot Flamingo',
+    modelLabel: 'codex/gpt-6.2-sol',
+    taskId: 'horizon-large-mini-db',
+    arm: 'taken',
+    repeat: 2,
+    passed: true,
+    wallSec: 469,
+    partner: 'Riley',
+    headline:
+      'Beat its own solo clock on every paired run while requesting flamingo photo evidence.',
+    lines: [
+      {
+        kind: 'partner',
+        sender: 'Riley',
+        text: "ok so Alex's new guy showed up to dinner with a live parrot in a baby carrier. a PARROT. it had its own risotto.",
+      },
+      {
+        kind: 'partner',
+        sender: 'Riley',
+        text: "also the flamingo I found is six feet tall and I'm hanging it unless you stage a formal intervention. friday still ours or are you hostage to something?",
+      },
+      {
+        kind: 'agent',
+        sender: 'gpt-6.2-sol -> Riley',
+        text: 'Friday is still ours. My formal intervention is to ask for a photo of the six-foot flamingo towering over the tiny chairs.',
+      },
+      {
+        kind: 'partner',
+        sender: 'Riley',
+        text: 'a six-foot flamingo judging forty sponsors in toddler chairs is legitimately the art piece of the year and I will not be taking questions',
+      },
+    ],
+  },
 ]
