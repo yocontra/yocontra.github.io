@@ -168,7 +168,7 @@ export function GameplayAtmosphereFrame({
   ]
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-[5] transition-opacity duration-500"
+      className="pointer-events-none absolute inset-0 z-[5] transition-opacity duration-500"
       style={{ boxShadow: glow }}
       aria-hidden="true"
     >

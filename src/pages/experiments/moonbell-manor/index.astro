@@ -13,7 +13,7 @@ import Bare from '~/layouts/Bare.astro'
   imageAlt="Moonbell Manor — 3D haunted manor game"
   imageWidth={1200}
   imageHeight={630}
-  viewport="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+  viewport="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
   staticFavicon
   icon="/experiments/moonbell-manor/icon.svg"
   appleIcon="/experiments/moonbell-manor/apple-touch-icon.png"
@@ -34,16 +34,17 @@ import Bare from '~/layouts/Bare.astro'
     <style is:inline>
       html,
       body {
-        height: 100%;
-      }
-      body {
         margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
         overflow: hidden;
         overscroll-behavior: none;
+        touch-action: none;
         background: #0f0c1d;
       }
       #manor-splash {
-        position: fixed;
+        position: absolute;
         inset: 0;
         z-index: 100;
         display: grid;

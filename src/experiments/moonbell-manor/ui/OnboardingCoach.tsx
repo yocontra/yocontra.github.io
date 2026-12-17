@@ -157,13 +157,29 @@ function AnchoredCoachPointer({ pointer }: { pointer: MoonbellOnboardingPointer 
     if (!container) {
       return
     }
+    const timers: ReturnType<typeof setTimeout>[] = []
+    const onViewportChange = () => {
+      refresh()
+      for (const timer of timers.splice(0)) {
+        globalThis.clearTimeout(timer)
+      }
+      timers.push(globalThis.setTimeout(refresh, 180))
+      timers.push(globalThis.setTimeout(refresh, 450))
+    }
     const observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => refresh())
     observer?.observe(container)
-    globalThis.addEventListener('resize', refresh)
+    globalThis.addEventListener('resize', onViewportChange)
+    globalThis.addEventListener('orientationchange', onViewportChange)
+    globalThis.visualViewport?.addEventListener('resize', onViewportChange)
     return () => {
       observer?.disconnect()
-      globalThis.removeEventListener('resize', refresh)
+      for (const timer of timers.splice(0)) {
+        globalThis.clearTimeout(timer)
+      }
+      globalThis.removeEventListener('resize', onViewportChange)
+      globalThis.removeEventListener('orientationchange', onViewportChange)
+      globalThis.visualViewport?.removeEventListener('resize', onViewportChange)
     }
   }, [refresh])
 

@@ -8,11 +8,13 @@ import lora from '@fontsource-variable/lora/files/lora-latin-wght-normal.woff2'
 import { initHostBridge } from '../shared/host/bridge.ts'
 import { ensureSafePointerLockPatch } from '../shared/platform/device.ts'
 import { installFontFaces } from '../shared/platform/fonts.ts'
+import { installStandaloneViewportSync } from '../shared/platform/viewportSync.ts'
 import { installWebViewTouchHygiene } from '../shared/platform/webviewHygiene.ts'
 import App from './App.tsx'
 
 initHostBridge('moonbell-manor', { orientation: 'any' })
 installWebViewTouchHygiene()
+installStandaloneViewportSync()
 ensureSafePointerLockPatch()
 installFontFaces('moonbell-manor-fonts', [
   { family: 'Cinzel', url: cinzel, weight: '400 900' },

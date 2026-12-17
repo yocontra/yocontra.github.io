@@ -37,7 +37,7 @@ export default function App() {
 
   return (
     <div
-      className="fixed inset-0 overflow-hidden touch-none flex flex-col bg-[#0f0c1d] text-white/95 select-none antialiased"
+      className="relative w-full h-full overflow-hidden touch-none flex flex-col bg-[#0f0c1d] text-white/95 select-none antialiased"
       style={{
         fontFamily: THEME.fontFamily,
         WebkitFontSmoothing: 'antialiased',
