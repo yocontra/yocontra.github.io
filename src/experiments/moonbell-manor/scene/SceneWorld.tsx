@@ -245,6 +245,7 @@ export interface SceneActionContext {
     moonCycle: number
     dailyProfile: T.DailyHauntProfile
     assistOnRef: { current: boolean }
+    onboardingStep: T.MoonbellOnboardingStep
   }
   callbacks: {
     onToggleMenu: () => void

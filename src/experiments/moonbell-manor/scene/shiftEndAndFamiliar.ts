@@ -345,7 +345,8 @@ export function syncHudTelemetry(
     .map((it) => (it.kind === 'tea' ? `${it.tea}${it.blessed ? 'B' : ''}` : `K:${it.keepsake}`))
     .join(',')
   const ectoCount = ctx.refs.spillsRef.current.length
-  const hudSig = `${harmony}|${timeLeft}|${s.served}|${s.streak}|${traySig}|${s.toast}|${s.toastTone}|${Number(bellReady)}|${Number(dashReady)}|${activeHauntsCount}|${Number(keepsakeActive)}|${Number(keepsakeRevealed)}|${s.contextActionLabel}|${s.contextActionTone}|${s.contextPrompt}|${Number(s.witchingTriggered)}|${Number(s.lastCall)}|${Number(s.feverActive)}|${ectoCount}|${surgeEventName}`
+  const bellNeeded = (keepsakeActive && !keepsakeRevealed) || activeHauntsCount > 0 || ectoCount > 0
+  const hudSig = `${harmony}|${timeLeft}|${s.served}|${s.streak}|${traySig}|${s.toast}|${s.toastTone}|${Number(bellReady)}|${Number(bellNeeded)}|${Number(dashReady)}|${activeHauntsCount}|${Number(keepsakeActive)}|${Number(keepsakeRevealed)}|${s.contextActionLabel}|${s.contextActionTone}|${s.contextPrompt}|${Number(s.witchingTriggered)}|${Number(s.lastCall)}|${Number(s.feverActive)}|${ectoCount}|${surgeEventName}`
   if (hudSig === trackers.lastHudSig) {
     return
   }
@@ -362,6 +363,7 @@ export function syncHudTelemetry(
     toast: s.toast,
     toastTone: s.toastTone,
     bellReady,
+    bellNeeded,
     dashReady,
     activeHaunts: activeHauntsCount,
     keepsakeActive,

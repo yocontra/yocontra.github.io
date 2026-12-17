@@ -104,7 +104,7 @@ export function StartModal(p: {
       </div>
       <div className="mb-home-contracts w-full pt-1 sm:pt-1.5">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 mb-2 text-[11px] sm:text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#e6d5b8]">
-          <Dt>Daily Contracts · {formatShortDate(dp.dateKey)}</Dt>
+          <Dt>Daily Challenges · {formatShortDate(dp.dateKey)}</Dt>
         </div>
         <div className={`${VICTORIAN_PANEL} divide-y divide-[#c89643]/25 overflow-hidden`}>
           {p.contracts.map((c) => (

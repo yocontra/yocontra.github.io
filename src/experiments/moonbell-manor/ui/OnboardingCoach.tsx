@@ -125,7 +125,7 @@ function measureTargetAnchor(container: HTMLElement, targetId: string): AnchorRe
   const clampedCenter = Math.max(pillHalf + 8, Math.min(cRect.width - pillHalf - 8, centerX))
   return {
     boxLeft: clampedCenter,
-    arrowOffset: Math.max(-44, Math.min(44, centerX - clampedCenter)),
+    arrowOffset: Math.max(-32, Math.min(32, centerX - clampedCenter)),
     bottom: Math.max(16, cRect.bottom - tRect.top + 10),
   }
 }
@@ -192,14 +192,17 @@ function AnchoredCoachPointer({ pointer }: { pointer: MoonbellOnboardingPointer 
           className="absolute -translate-x-1/2 pointer-events-none"
           style={{ left: `${rect.boxLeft}px`, bottom: `${rect.bottom}px` }}
         >
-          <div className="mb-coach-bob relative flex flex-col items-center">
+          <div
+            className="mb-coach-bob relative flex flex-col items-center"
+            style={{ filter: 'drop-shadow(0 6px 14px rgba(0,0,0,0.55))' }}
+          >
             <div
-              className="px-3 py-1 rounded-full border-2 flex items-center gap-1.5 shadow-2xl whitespace-nowrap"
+              className="px-3 py-1.5 rounded-[12px] border-2 flex items-center gap-1.5 whitespace-nowrap"
               style={{
                 backgroundImage: theme.bg,
                 borderColor: theme.border,
                 color: theme.text,
-                boxShadow: '0 8px 22px rgba(0,0,0,0.72)',
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22)',
               }}
             >
               <span
@@ -209,18 +212,29 @@ function AnchoredCoachPointer({ pointer }: { pointer: MoonbellOnboardingPointer 
                 {pointer.label}
               </span>
               {pointer.hotkey ? (
-                <span className="px-1.5 py-[2px] rounded bg-black/75 border border-white/30 text-[9px] font-black text-[#fff7e2] leading-none">
+                <span className="px-1.5 py-[2px] rounded-[5px] bg-black/75 border border-white/30 text-[9px] font-black text-[#fff7e2] leading-none">
                   {pointer.hotkey}
                 </span>
               ) : null}
             </div>
-            <div
-              className="w-0 h-0 border-l-[7px] border-r-[7px] border-t-[8px] border-l-transparent border-r-transparent -mt-[1px]"
-              style={{
-                borderTopColor: theme.arrow,
-                transform: `translateX(${rect.arrowOffset}px)`,
-              }}
-            />
+            <svg
+              width="18"
+              height="10"
+              viewBox="0 0 18 10"
+              aria-hidden="true"
+              className="-mt-[2px] block shrink-0"
+              style={{ transform: `translateX(${rect.arrowOffset}px)` }}
+            >
+              <path d="M1 0 L9 8.5 L17 0 Z" fill={theme.arrow} />
+              <path
+                d="M1.5 0.5 L9 8.5 L16.5 0.5"
+                fill="none"
+                stroke={theme.border}
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </div>
         </div>
       ) : null}

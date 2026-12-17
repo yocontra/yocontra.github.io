@@ -23,7 +23,7 @@ import { InnTouchControls, type TouchState } from './TouchControls.tsx'
 
 const SAFE_TOP = 'max(6px, var(--game-safe-top, env(safe-area-inset-top, 0px)))'
 const HEADER_CLS =
-  'absolute top-0 inset-x-0 w-full max-w-full mb-shift-bar flex items-center justify-between gap-1.5 bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/92 backdrop-blur-xl border-b border-[#c89643]/40 shadow-[0_6px_24px_rgba(0,0,0,0.55)] z-20'
+  'absolute top-0 inset-x-0 w-full max-w-full mb-shift-bar flex items-center justify-between min-[900px]:grid min-[900px]:grid-cols-[1fr_auto_1fr] gap-1.5 bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/92 backdrop-blur-xl border-b border-[#c89643]/40 shadow-[0_6px_24px_rgba(0,0,0,0.55)] z-20'
 const HEADER_STYLE = {
   paddingTop: SAFE_TOP,
   paddingBottom: '6px',
@@ -78,12 +78,21 @@ export interface GameplayHudProps {
   readonly onToggleMenu: () => void
 }
 
-function DesktopActionBar({ hud, mode }: { hud: HudTelemetry; mode: ControlMode }) {
+function DesktopActionBar({
+  hud,
+  mode,
+  ringStep,
+}: {
+  hud: HudTelemetry
+  mode: ControlMode
+  ringStep: boolean
+}) {
   const hints = KEYCAP_HINTS[mode]
   const key = hud.contextActionLabel === 'Bell' ? hints[2] : hints[1]
   const actLabel =
     hud.contextActionLabel && hud.contextActionLabel !== 'Bell' ? hud.contextActionLabel : 'Act'
   const actActive = actLabel !== 'Act' && hud.contextActionTone !== 'idle'
+  const bellUsable = hud.bellReady && (hud.bellNeeded || ringStep)
   return (
     <div
       className="absolute inset-x-0 flex flex-col items-center gap-1.5 pointer-events-none z-10 px-4"
@@ -102,11 +111,14 @@ function DesktopActionBar({ hud, mode }: { hud: HudTelemetry; mode: ControlMode 
       <div className={KEYCAP_BAR_CLS}>
         {hints.map((cap, index) => {
           const isAct = index === 1
+          const isBell = index === 2
           const label = isAct ? actLabel : KEYCAP_ACTIONS[index]
+          const dimmed = isBell && !bellUsable
           return (
             <span
               key={cap}
-              className="inline-flex items-center gap-1.5"
+              aria-disabled={dimmed || undefined}
+              className={`inline-flex items-center gap-1.5 transition-opacity${dimmed ? ' opacity-45' : ''}`}
               data-onboarding-target={KEYCAP_TARGETS[index]}
             >
               <kbd
@@ -138,7 +150,8 @@ export function GameplayHud(p: GameplayHudProps) {
   return (
     <>
       <header className={HEADER_CLS} style={HEADER_STYLE}>
-        <div className="mb-shift-panels flex items-center gap-1.5 min-w-0 flex-1">
+        <div className="hidden min-[900px]:block" aria-hidden="true" />
+        <div className="mb-shift-panels flex items-center gap-1.5 min-w-0 flex-1 min-[900px]:flex-initial min-[900px]:justify-center">
           <GameHudNightPlaque
             shift={p.level}
             moonCycle={p.moonCycle}
@@ -164,7 +177,7 @@ export function GameplayHud(p: GameplayHudProps) {
           aria-label="Open Game Menu"
           title="Open pause menu and settings (Esc)"
           style={DISPLAY_FONT_STYLE}
-          className="mb-menu-hit flex items-center justify-center shrink-0 min-w-[44px] h-[44px] -my-[6px] sm:-my-[5px]"
+          className="mb-menu-hit flex items-center justify-center shrink-0 min-[900px]:justify-self-end min-w-[44px] h-[44px] -my-[6px] sm:-my-[5px]"
         >
           <span className={MENU_BTN_CLS}>
             <MenuBarsIcon size={13} className="text-[#f6da92]" />
@@ -213,13 +226,15 @@ export function GameplayHud(p: GameplayHudProps) {
               touchRef={p.touchRef}
               useJoystick={p.useJoystick}
               bellReady={h.bellReady}
+              bellNeeded={h.bellNeeded}
+              ringStep={om?.step === 'ring_bell'}
               dashReady={h.dashReady}
               actionLabel={h.contextActionLabel}
               actionTone={h.contextActionTone}
               keepsakeNeedsPing={h.keepsakeActive && !h.keepsakeRevealed}
             />
           ) : (
-            <DesktopActionBar mode={p.mode} hud={h} />
+            <DesktopActionBar mode={p.mode} hud={h} ringStep={om?.step === 'ring_bell'} />
           )}
         </>
       )}

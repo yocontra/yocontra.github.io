@@ -268,6 +268,7 @@ export interface HudTelemetry {
   toast: string
   toastTone: ToastTone
   bellReady: boolean
+  bellNeeded: boolean
   dashReady: boolean
   activeHaunts: number
   keepsakeActive: boolean

@@ -34,8 +34,7 @@ const STATIC_TITLE_SHAPES: readonly SvgShape[] = [
 ]
 
 const PLAQUE_TEXTS = [
-  ['title', 77, '#f7e7c4', '20.5', '700', '1.4', THEME.crestFont, 'MOONBELL MANOR'],
-  ['sub', 96.5, '#6ee7d8', '8.8', '600', '1.8', THEME.displayFont, 'MIDNIGHT MANOR HOSPITALITY'],
+  ['title', 82.5, '#f7e7c4', '22', '700', '1.4', THEME.crestFont, 'MOONBELL MANOR'],
 ] as const
 
 const LIN_GRADS = [

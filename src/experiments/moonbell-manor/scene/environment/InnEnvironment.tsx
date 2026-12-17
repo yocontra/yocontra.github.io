@@ -79,13 +79,38 @@ const PED_PTS = [0, 0.08, 0.18, 0.12, 0.14, 0.26, 0.22, 0.44, 0.12, 0.66, 0.28, 
 const CLAW_PTS = [0.12, 0.24, 0, 0.34, 0.18, 0, 0.52, 0.08, 0, 0.58, 0.02, 0]
 const ARM_PTS = [-0.2, 0.16, 0, -0.14, 0.08, 0, 0, 0.11, 0, 0.14, 0.08, 0, 0.2, 0.16, 0]
 
-function buildDynamicMapTextures(
+interface DynamicMapTextures {
+  readonly floorTex: CanvasTexture
+  readonly floorBump: CanvasTexture
+  readonly wallpaperTex: CanvasTexture
+  readonly rugTex: CanvasTexture
+}
+
+const WING_TEXTURE_CACHE = new Map<string, DynamicMapTextures>()
+
+function getWingMapTextures(
   floorStyle: MapLayoutDef['floorStyle'],
   wallColor: string,
   rugColor: string,
   rugBorderColor: string,
-) {
+): DynamicMapTextures {
+  const key = `${floorStyle}|${wallColor}|${rugColor}|${rugBorderColor}`
+  const cached = WING_TEXTURE_CACHE.get(key)
+  if (cached) {
+    return cached
+  }
   const { albedo: floorTex, bump: floorBump } = buildFloorTextures(floorStyle)
+  const created: DynamicMapTextures = {
+    floorTex,
+    floorBump,
+    wallpaperTex: createVictorianDamaskTexture(wallColor),
+    rugTex: createOrnateManorRugTexture(rugColor, rugBorderColor),
+  }
+  WING_TEXTURE_CACHE.set(key, created)
+  return created
+}
+
+function buildStaticProcTextures() {
   const g = (bg: string, inset: number, shades: readonly string[], srgb: boolean) =>
     drawTex(
       512,
@@ -147,12 +172,8 @@ function buildDynamicMapTextures(
     { wrap: RepeatWrapping, repeat: [1, 1] },
   )
   return {
-    floorTex,
-    floorBump,
-    wallpaperTex: createVictorianDamaskTexture(wallColor),
     stoneTex: g('#1f1d26', 4, ['#413e4a', '#35323d', '#4b4754', '#2e2b36'], true),
     stoneBump: g('#141414', 5, ['#d0d0d0'], false),
-    rugTex: createOrnateManorRugTexture(rugColor, rugBorderColor),
     marbleTex,
     cobwebTex,
     windowPaneTex: createGothicWindowPaneTexture(),
@@ -163,11 +184,12 @@ function buildDynamicMapTextures(
 function useInnEnvironmentAssets(layout: MapLayoutDef) {
   const { floorStyle, wallColor, rugColor, rugBorderColor } = layout
   const dynamic = useMemo(
-    () => buildDynamicMapTextures(floorStyle, wallColor, rugColor, rugBorderColor),
+    () => getWingMapTextures(floorStyle, wallColor, rugColor, rugBorderColor),
     [floorStyle, rugBorderColor, rugColor, wallColor],
   )
   const staticAssets = useMemo(
     () => ({
+      ...buildStaticProcTextures(),
       tablePedestalGeo: env.lathe(PED_PTS, { curveSteps: 6, radialSegments: 10 }),
       tableClawLegGeo: env.tube(CLAW_PTS, 0.06, 0.028, [5, 5]),
       candelabraArmGeo: env.tube(ARM_PTS, 0.018, 0.018, [8, 5]),
@@ -192,7 +214,6 @@ function useInnEnvironmentAssets(layout: MapLayoutDef) {
     }),
     [],
   )
-  useDispose(dynamic)
   useDispose(staticAssets)
   return { ...dynamic, ...staticAssets }
 }

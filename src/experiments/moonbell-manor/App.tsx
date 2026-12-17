@@ -11,6 +11,15 @@ export default function App() {
   const c = useMoonbellController()
   const [rendered, setRendered] = useState(false)
   const [ready, setReady] = useState(false)
+  const [sceneLevel, setSceneLevel] = useState(c.gameState.level)
+  useEffect(() => {
+    if (c.gameState.status !== 'START') {
+      setSceneLevel(c.gameState.level)
+      return
+    }
+    const timer = globalThis.setTimeout(() => setSceneLevel(c.gameState.level), 180)
+    return () => globalThis.clearTimeout(timer)
+  }, [c.gameState.level, c.gameState.status])
   useEffect(() => {
     if (!rendered) {
       return
@@ -60,7 +69,7 @@ export default function App() {
           onRendered={setRendered}
           onMode={c.setControlMode}
           gameStatus={c.gameState.status}
-          shiftLevel={c.gameState.level}
+          shiftLevel={sceneLevel}
           setGameState={c.setGameState}
           gameStateRef={c.gameStateRef}
           externalInputRef={c.sharedInputRef}

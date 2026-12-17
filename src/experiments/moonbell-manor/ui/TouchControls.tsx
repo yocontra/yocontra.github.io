@@ -202,16 +202,26 @@ function TouchBtn({
   tip,
   cls,
   label,
+  disabled = false,
 }: {
   t: RefObject<TouchState>
   name: string
   tip: string
   cls: string
   label: string
+  disabled?: boolean
 }) {
   // Capture the action on press. Moving away from a station while holding
   // Brew must never turn the same press into an automatic bell.
   const pid = useRef<number | null>(null)
+  useEffect(() => {
+    if (disabled && pid.current !== null) {
+      pid.current = null
+      if (name === 'act') {
+        t.current.held.ping = false
+      }
+    }
+  }, [disabled, name, t])
   useEffect(
     () => () => {
       if (pid.current !== null) {
@@ -232,7 +242,7 @@ function TouchBtn({
   }
   const onDown = (e: PE<HTMLButtonElement>) => {
     e.stopPropagation()
-    if (pid.current !== null) {
+    if (disabled || pid.current !== null) {
       return
     }
     pid.current = e.pointerId
@@ -261,6 +271,7 @@ function TouchBtn({
       type="button"
       title={tip}
       aria-label={label}
+      disabled={disabled}
       data-onboarding-target={name}
       className={cls}
       style={NO_CALLOUT}
@@ -303,6 +314,8 @@ export function InnTouchControls({
   touchRef: t,
   useJoystick = false,
   bellReady,
+  bellNeeded = false,
+  ringStep = false,
   dashReady,
   actionLabel = 'Act',
   actionTone = 'idle',
@@ -311,22 +324,29 @@ export function InnTouchControls({
   touchRef: RefObject<TouchState>
   useJoystick?: boolean
   bellReady: boolean
+  bellNeeded?: boolean
+  ringStep?: boolean
   dashReady: boolean
   actionLabel?: string
   actionTone?: ActionTone
   keepsakeNeedsPing?: boolean
 }) {
+  const bellUsable = bellReady && (bellNeeded || ringStep)
+  const actDisabled = actionLabel === 'Bell' && !bellUsable
   let actionClass = ACTION_TONES[actionTone]
   if (actionLabel === 'Bell') {
-    if (!bellReady) {
-      actionClass = OFF_CLS
+    if (!bellUsable) {
+      actionClass = `${OFF_CLS} opacity-50`
     } else if (keepsakeNeedsPing) {
       actionClass = BELL_URGENT
     }
   }
-  const bellTip = bellReady
-    ? 'Ring Spectral Bell to soothe guests, clear puddles, and reveal keepsakes'
-    : 'Spectral Bell recharging'
+  let bellTip = 'Nothing needs the Spectral Bell right now'
+  if (!bellReady) {
+    bellTip = 'Spectral Bell recharging'
+  } else if (bellNeeded || ringStep) {
+    bellTip = 'Ring Spectral Bell to soothe guests, clear puddles, and reveal keepsakes'
+  }
   return (
     <div className="absolute inset-0 z-30 pointer-events-none select-none">
       {useJoystick ? (
@@ -354,6 +374,7 @@ export function InnTouchControls({
           tip={actionLabel === 'Bell' ? bellTip : `Perform context action: ${actionLabel}`}
           cls={`${ACT_BTN_CLS} ${actionClass}`}
           label={actionLabel}
+          disabled={actDisabled}
         />
       </div>
     </div>

@@ -44,6 +44,7 @@ export function createInitialHud(level: number): HudTelemetry {
     toast: '',
     toastTone: 'gold',
     bellReady: true,
+    bellNeeded: false,
     dashReady: true,
     activeHaunts: 0,
     keepsakeActive: false,

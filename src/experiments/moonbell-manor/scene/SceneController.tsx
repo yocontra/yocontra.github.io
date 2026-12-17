@@ -162,7 +162,15 @@ function handleActAndBellInput(
   const pingTap = ring || touch.taps.ping > 0
   touch.taps.ping = 0
   const pingHeld = Boolean(touch.held.ping || input.actions.ping)
-  if (pingTap || (pingHeld && !trackers.lastPingKey) || (pingHeld && s.bellCooldown <= 0)) {
+  const bellNeeded =
+    (ctx.refs.keepsakeRef.current.active && ctx.refs.keepsakeRef.current.revealedTimer <= 0) ||
+    ctx.refs.propsRef.current.some((p) => p.haunted) ||
+    ctx.refs.spillsRef.current.length > 0 ||
+    ctx.config.onboardingStep === 'ring_bell'
+  if (
+    bellNeeded &&
+    (pingTap || (pingHeld && !trackers.lastPingKey) || (pingHeld && s.bellCooldown <= 0))
+  ) {
     if (pingTap && preview.label === 'Bell' && preview.prompt) {
       setToast(s, preview.prompt)
     }
@@ -267,7 +275,16 @@ export function SceneController(props: SceneControllerProps) {
     refs,
     patch,
     setGameState: props.setGameState,
-    config: { shiftCfg, mapLayout, upgrades, activeRelic, moonCycle, dailyProfile, assistOnRef },
+    config: {
+      shiftCfg,
+      mapLayout,
+      upgrades,
+      activeRelic,
+      moonCycle,
+      dailyProfile,
+      assistOnRef,
+      onboardingStep: props.onboardingStep,
+    },
     callbacks: { onToggleMenu, onHudUpdate, onShiftComplete, onContractEvent, onLaunchCountdown },
   }
 
