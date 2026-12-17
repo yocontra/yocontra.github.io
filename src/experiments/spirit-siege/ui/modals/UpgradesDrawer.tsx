@@ -97,6 +97,7 @@ export function SanctuaryUpgradesDrawer({ c }: { c: SiegeController }) {
       className="absolute inset-0 z-50 pointer-events-none flex flex-col md:flex-row justify-between"
       role="dialog"
       aria-modal="true"
+      data-overlay-container=""
       data-game-modal="true"
       style={SAFE_PAD_STYLE}
     >

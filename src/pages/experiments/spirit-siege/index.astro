@@ -1,4 +1,7 @@
 ---
+import cinzel from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url'
+import crimsonProItalic from '@fontsource-variable/crimson-pro/files/crimson-pro-latin-wght-italic.woff2?url'
+import crimsonPro from '@fontsource-variable/crimson-pro/files/crimson-pro-latin-wght-normal.woff2?url'
 import Root from '~/experiments/spirit-siege/Root.tsx'
 import Bare from '~/layouts/Bare.astro'
 ---
@@ -22,6 +25,13 @@ import Bare from '~/layouts/Bare.astro'
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Spirit Siege" />
+    <link rel="preload" href={cinzel} as="font" type="font/woff2" crossorigin="anonymous" />
+    <style
+      is:inline
+      set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}");font-weight:400 900;font-display:swap}
+      @font-face{font-family:"Crimson Pro";src:url("${crimsonPro}");font-weight:400 700;font-display:swap}
+      @font-face{font-family:"Crimson Pro";src:url("${crimsonProItalic}");font-weight:400 700;font-style:italic;font-display:swap}`}
+    />
     <style is:inline>
       html,
       body {
@@ -34,8 +44,142 @@ import Bare from '~/layouts/Bare.astro'
         touch-action: none;
         background: #0d0912;
       }
+      #siege-splash {
+        position: absolute;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(ellipse at center, #211635, #0d0912 68%);
+        transition: opacity 240ms ease-out;
+      }
+      #siege-splash[data-ready] {
+        opacity: 0;
+        pointer-events: none;
+      }
+      body:has([aria-label="Spirit Siege 3D renderer fallback"]) #siege-splash {
+        display: none;
+      }
+      #siege-splash > div {
+        width: min(74vw, 340px, 82dvh);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        filter: drop-shadow(0 12px 24px #06030bcc);
+      }
+      #siege-splash .ss-splash-title {
+        font-family: Cinzel, Georgia, serif;
+        font-weight: 900;
+        font-size: clamp(22px, 4.4vw, 34px);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #f5e1a4;
+        text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9);
+        margin: 0;
+      }
+      #siege-splash span {
+        position: relative;
+        display: block;
+        width: 62%;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, #c9a24b, transparent);
+      }
+      #siege-splash span::after {
+        content: "";
+        position: absolute;
+        width: 7px;
+        height: 7px;
+        background: #fde68a;
+        box-shadow: 0 0 10px #fbbf24a3;
+        left: 50%;
+        transform: translate(-50%, -45%) rotate(45deg);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #siege-splash {
+          transition: none;
+        }
+      }
     </style>
   </Fragment>
 
+  <div id="siege-splash" role="status" aria-label="Loading Spirit Siege">
+    <div>
+      <svg viewBox="0 0 64 64" width="76" height="76" aria-hidden="true">
+        <defs>
+          <radialGradient id="ss-splash-sky" cx="50%" cy="34%" r="60%">
+            <stop offset="0%" stop-color="#3730a3" />
+            <stop offset="60%" stop-color="#172554" />
+            <stop offset="100%" stop-color="#090e1c" />
+          </radialGradient>
+          <linearGradient
+            id="ss-splash-gold"
+            x1="0"
+            y1="0"
+            x2="64"
+            y2="64"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stop-color="#fef9c3" />
+            <stop offset="48%" stop-color="#f59e0b" />
+            <stop offset="100%" stop-color="#92400e" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M32 3.5L56.5 11.8V31.2C56.5 46 45.4 56 32 60.5C18.6 56 7.5 46 7.5 31.2V11.8L32 3.5Z"
+          fill="url(#ss-splash-sky)"
+          stroke="url(#ss-splash-gold)"
+          stroke-width="2.6"
+        />
+        <path
+          d="M32 7.8L52.2 14.6V30.8C52.2 43.2 43 52 32 55.8C21 52 11.8 43.2 11.8 30.8V14.6L32 7.8Z"
+          fill="none"
+          stroke="#93c5fd"
+          stroke-width="1"
+          stroke-opacity="0.4"
+        />
+        <circle cx="41.5" cy="20.5" r="7.8" fill="#fef08a" fill-opacity="0.95" />
+        <circle cx="44.8" cy="18.8" r="6" fill="#1e2a5a" />
+        <path
+          d="M17.5 45V29L24.5 22L31.5 29V45H17.5Z"
+          fill="#0f172a"
+          stroke="#94a3b8"
+          stroke-width="1"
+        />
+        <path
+          d="M23.5 22L31.5 12.5L39.5 22H23.5Z"
+          fill="#1e1b4b"
+          stroke="url(#ss-splash-gold)"
+          stroke-width="1.25"
+        />
+        <path d="M29.5 45V26H45.5V45H29.5Z" fill="#1e293b" stroke="#94a3b8" stroke-width="1" />
+        <path
+          d="M28.5 26L37.5 17.5L46.5 26H28.5Z"
+          fill="#312e81"
+          stroke="url(#ss-splash-gold)"
+          stroke-width="1.25"
+        />
+        <rect x="21.5" y="32" width="4.2" height="5.5" rx="1" fill="#fde047" />
+        <rect x="33.5" y="29.5" width="4.2" height="5.5" rx="1" fill="#fde047" />
+        <rect x="40" y="29.5" width="3.8" height="5.5" rx="1" fill="#fb923c" />
+        <rect
+          x="35.2"
+          y="37.5"
+          width="4.6"
+          height="7.5"
+          rx="1.2"
+          fill="#78350f"
+          stroke="#fbbf24"
+          stroke-width="0.9"
+        />
+        <polygon points="32,1 35,5 32,8 29,5" fill="#fef08a" stroke="#b45309" stroke-width="0.8" />
+      </svg>
+      <p class="ss-splash-title">Spirit Siege</p>
+      <span aria-hidden="true"></span>
+    </div>
+  </div>
+  <script is:inline>
+    document.querySelector('#siege-splash').dataset.start = performance.now()
+  </script>
   <Root client:only="react" />
 </Bare>

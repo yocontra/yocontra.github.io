@@ -1,5 +1,4 @@
-import { Canvas } from '@react-three/fiber'
-import { Physics } from '@react-three/rapier'
+import { Canvas, useFrame } from '@react-three/fiber'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, PCFShadowMap, WebGLRenderer } from 'three'
 import { getHostBridge } from '../shared/host/bridge.ts'
@@ -9,7 +8,7 @@ import { CanvasErrorBoundary, WebGlUnavailableFallback } from '../shared/ui/WebG
 import { BIOME_PALETTES } from './config/biomes.ts'
 import { getMapForLevel } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
-import { useInput } from './platform/input.ts'
+import { type ControlMode, type InputPulse, useInput } from './platform/input.ts'
 import { SceneController, SceneLighting, ScenePostProcessing } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/sceneTypes.ts'
 import { useCanvasGestures } from './scene/useCanvasGestures.ts'
@@ -34,11 +33,35 @@ const CANVAS_CAMERA = {
   ],
 }
 
-export function Game(props: GameProps) {
+// Keep the server-rendered crest until the suspended world has painted.
+function FirstFrame({ onRendered }: { onRendered?: (ready: true) => void }) {
+  const queued = useRef<boolean>(false)
+  useFrame(() => {
+    if (queued.current) {
+      return
+    }
+    queued.current = true
+    requestAnimationFrame(() => onRendered?.(true))
+  })
+  return null
+}
+
+export function Game({
+  onRendered,
+  onMode,
+  onPulse,
+  ...props
+}: GameProps & {
+  onRendered?: (ready: true) => void
+  onMode?: (mode: ControlMode) => void
+  onPulse?: (pulse: InputPulse) => void
+}) {
   const containerRef = useRef<HTMLDivElement>(null)
   const glCleanupRef = useRef<(() => void) | null>(null)
   const inputRef = useInput(containerRef, {
-    enabled: true,
+    onMode,
+    onPulse,
+    enabled: props.gameState.status === 'PLAYING' && !props.isPaused,
     externalInputRef: props.externalInputRef,
   })
   const [webGlAvailable, setWebGlAvailable] = useState(canCreateWebGLContext)
@@ -122,22 +145,16 @@ export function Game(props: GameProps) {
             <fog attach="fog" args={[bgColor, fogNear, fogFar]} />
             <React.Suspense fallback={null}>
               <SceneLighting activeBiome={activeBiome} shadowMapSize={SHADOW_MAP_SIZE} />
-              <Physics
-                gravity={[0, getConfig('gravity'), 0]}
-                timeStep={1 / 60}
-                interpolate={false}
-                paused={props.isPaused || props.gameState.status !== 'PLAYING'}
-              >
-                <SceneController
-                  {...props}
-                  inputRef={inputRef}
-                  panOffsetRef={panOffsetRef}
-                  zoomRef={zoomRef}
-                  dragMovedRef={dragMovedRef}
-                  baseFogNear={fogNear}
-                  baseFogFar={fogFar}
-                />
-              </Physics>
+              <FirstFrame onRendered={onRendered} />
+              <SceneController
+                {...props}
+                inputRef={inputRef}
+                panOffsetRef={panOffsetRef}
+                zoomRef={zoomRef}
+                dragMovedRef={dragMovedRef}
+                baseFogNear={fogNear}
+                baseFogFar={fogFar}
+              />
               <ScenePostProcessing />
             </React.Suspense>
           </Canvas>

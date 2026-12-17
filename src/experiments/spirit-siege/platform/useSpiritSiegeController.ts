@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { subscribeBackPress } from '../../shared/host/bridge.ts'
 import { createBaseTouchState, useTouchMode, useTouchReset } from '../../shared/input/touch.ts'
 import { useIsMobile } from '../../shared/platform/device.ts'
@@ -6,6 +6,7 @@ import { useGameSave } from '../../shared/platform/storage.ts'
 import { getTodayDateKey } from '../../shared/utils/random.ts'
 import { getDailyChallengeInfo } from '../config/progression.ts'
 import { TOTAL_STORY_LEVELS } from '../config/rules.ts'
+import { TOWER_ORDER } from '../config/towers.ts'
 import type { GameControlApi } from '../simulation/types.ts'
 import type {
   ActiveSubModal,
@@ -19,7 +20,13 @@ import type {
   TouchState,
   TowerType,
 } from '../types.ts'
-import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
+import { gameAudio } from './audio.ts'
+import {
+  type ControlMode,
+  createInitialInputSnapshot,
+  type InputPulse,
+  type InputSnapshot,
+} from './input.ts'
 import { spiritSiegeSaveStore } from './save.ts'
 import { isModalBlocking, useGameplayShortcuts } from './shortcuts.ts'
 import { deriveSiegeViewState, INITIAL_HUD, useSiegeRunActions } from './useSpiritSiegeActions.ts'
@@ -107,6 +114,7 @@ export type SiegeController = ReturnType<typeof useSpiritSiegeController>
 
 export function useSpiritSiegeController() {
   const isMobile = useIsMobile()
+  const [controlMode, setControlMode] = useState<ControlMode>('mouse')
   const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot())
   const touchRef = useRef<TouchState>(createBaseTouchState())
   const showTouchControls = useTouchMode(touchRef)
@@ -207,6 +215,40 @@ export function useSpiritSiegeController() {
     onToggleQuickBuild: (type) => st.setQuickBuildType((prev) => (prev === type ? null : type)),
   })
 
+  const handleControlPulse = useCallback(
+    (pulse: InputPulse) => {
+      if (pulse === 'cancel') {
+        actions.handleCancelKey()
+        return
+      }
+      if (st.gameStateRef.current.status !== 'PLAYING' || isSimPaused) {
+        return
+      }
+      const api = gameApiRef.current
+      if (pulse === 'shock') {
+        api?.activateShockBellMode()
+      } else if (pulse === 'boost') {
+        api?.castSpeedBoost()
+      } else if (pulse === 'wave') {
+        api?.sendNextWave()
+      } else if (pulse === 'speed') {
+        api?.toggleSpeed()
+      } else if (pulse === 'prevTower' || pulse === 'nextTower') {
+        const delta = pulse === 'nextTower' ? 1 : -1
+        st.setQuickBuildType((prev) => {
+          if (prev === null) {
+            return (delta > 0 ? TOWER_ORDER[0] : TOWER_ORDER.at(-1)) ?? null
+          }
+          const idx = TOWER_ORDER.indexOf(prev)
+          const nextIdx = (idx + delta + TOWER_ORDER.length) % TOWER_ORDER.length
+          return TOWER_ORDER[nextIdx] ?? null
+        })
+        gameAudio.playCrispClick()
+      }
+    },
+    [actions.handleCancelKey, isSimPaused, st.gameStateRef, st.setQuickBuildType],
+  )
+
   const metaHandlers = useSpiritSiegeMetaHandlers({
     dailyGoals: save.meta.dailyGoals,
     homeUpgrades: save.meta.homeUpgrades,
@@ -220,6 +262,9 @@ export function useSpiritSiegeController() {
 
   return {
     isMobile,
+    controlMode,
+    setControlMode,
+    handleControlPulse,
     sharedInputRef,
     touchRef,
     showTouchControls,

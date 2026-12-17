@@ -1,5 +1,4 @@
 import { useFrame } from '@react-three/fiber'
-import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import {
   BackSide,
@@ -167,14 +166,6 @@ function buildTerrainGeometry(seed: number): PlaneGeometry {
   return geom
 }
 
-const COLLIDERS: readonly [string, [number, number, number], [number, number, number]][] = [
-  ['floor', [45, 0.75, 45], [0, -0.75, 0]],
-  ['n', [45, 4, 1], [0, 3, -38]],
-  ['s', [45, 4, 1], [0, 3, 38]],
-  ['w', [1, 4, 45], [-38, 3, 0]],
-  ['e', [1, 4, 45], [38, 3, 0]],
-]
-
 function MoonlitTerrainImpl({
   seed,
   biome,
@@ -193,11 +184,6 @@ function MoonlitTerrainImpl({
   )
   return (
     <group>
-      <RigidBody type="fixed" colliders={false} name="yard_ground">
-        {COLLIDERS.map(([k, args, pos]) => (
-          <CuboidCollider key={k} args={args} position={pos} />
-        ))}
-      </RigidBody>
       <mesh
         geometry={geometry}
         rotation={[-P.HPI, 0, 0]}

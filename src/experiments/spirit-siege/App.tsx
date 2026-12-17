@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { getConfig } from './config/rules.ts'
 import { Game } from './Game.tsx'
 import { gameAudio } from './platform/audio.ts'
@@ -16,7 +17,13 @@ import { GameplayOverlays } from './ui/OnboardingCoach.tsx'
 import { StartOverlay } from './ui/StartOverlay.tsx'
 import { TopHudBar } from './ui/TopHudBar.tsx'
 
-function SiegeViewport({ c }: { c: SiegeController }) {
+function SiegeViewport({
+  c,
+  onRendered,
+}: {
+  c: SiegeController
+  onRendered: (ready: true) => void
+}) {
   const { homeUpgrades, centuryUnlocked, difficulty } = c.save.meta
   const pushSeen = (field: 'seenGhosts' | 'seenCombos', val: string) =>
     c.updateSave((prev) =>
@@ -30,6 +37,9 @@ function SiegeViewport({ c }: { c: SiegeController }) {
     <div className="flex-1 w-full min-h-0 relative bg-[#120d19] overflow-hidden">
       <Game
         key={c.gameKey}
+        onRendered={onRendered}
+        onMode={c.setControlMode}
+        onPulse={c.handleControlPulse}
         gameState={c.gameState}
         setGameState={c.setGameState}
         gameStateRef={c.gameStateRef}
@@ -81,6 +91,29 @@ function SiegeViewport({ c }: { c: SiegeController }) {
 
 export default function App() {
   const c = useSpiritSiegeController()
+  const [rendered, setRendered] = useState(false)
+  useEffect(() => {
+    if (!rendered) {
+      return
+    }
+    const splash = document.querySelector<HTMLElement>('#siege-splash')
+    const start = Number(splash?.dataset.start)
+    const remaining =
+      splash && Number.isFinite(start) ? Math.max(0, 800 - (performance.now() - start)) : 0
+    let removal: ReturnType<typeof globalThis.setTimeout> | undefined
+    const timer = globalThis.setTimeout(() => {
+      if (splash) {
+        splash.dataset.ready = 'true'
+        splash.setAttribute('aria-hidden', 'true')
+        removal = globalThis.setTimeout(() => splash.remove(), 240)
+      }
+    }, remaining)
+    return () => {
+      clearTimeout(timer)
+      clearTimeout(removal)
+    }
+  }, [rendered])
+
   return (
     <div className="ss-serif relative w-full h-full overflow-hidden touch-none flex flex-col bg-[#0d0912] text-[#f3e7ca] select-none antialiased">
       <AdaptiveMusic
@@ -91,7 +124,7 @@ export default function App() {
         boosted={c.hud.boostActiveTimer > 0}
       />
       {c.gameState.status === 'PLAYING' && <TopHudBar c={c} />}
-      <SiegeViewport c={c} />
+      <SiegeViewport c={c} onRendered={setRendered} />
       {c.gameState.status === 'START' &&
         c.activeSubModal !== 'upgrades' &&
         c.selectedStartMap !== undefined && <StartOverlay c={c} />}

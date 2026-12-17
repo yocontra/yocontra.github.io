@@ -147,7 +147,7 @@ describe('spirit-siege maps, terrain, and daily challenge', () => {
       for (const path of map.paths) {
         expect(path.length).toBeGreaterThanOrEqual(2)
         const start = path[0]
-        const end = path[path.length - 1]
+        const end = path.at(-1)
         if (!(start && end)) {
           throw new Error(`Invalid path endpoints on ${map.name}`)
         }

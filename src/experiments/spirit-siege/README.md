@@ -6,10 +6,14 @@ The game ships at [`/experiments/spirit-siege/`](../../pages/experiments/spirit-
 
 ## How it plays
 
-- **Story** spans 20 handcrafted estates (`STORY_MAPS` in `config/maps.ts`) across 4 tiers and 6 biomes. **Normal / Hard / Nightmare** scale enemy health, speed, and rewards; **Endless** stacks infinite rounds; **Daily** seeds a layout and twist from the local calendar date.
+- **Story** spans 24 handcrafted estates (`STORY_MAPS` in `config/maps.ts`) across 4 tiers and 6 biomes, with 20 story rounds per estate. **Normal / Hard / Nightmare** scale enemy health, speed, and rewards; **Endless** stacks infinite rounds; **Daily** seeds a layout and twist from the local calendar date.
 - Six tower families (`fire`, `ice`, `zap`, `sun`, `sniper`, `alch`) upgrade across five tiers with branching tier-3+ specializations, stacked with perks and manor upgrades.
 - Fourteen ghost classes range from fast wisps and splitters to armored knights, cloaked phantoms, and dreadnought bosses with elemental combos.
 - Two active powers (**Shock Bell** and **Speed Boost**), fast-forward speed (`1x`/`2x`/`3x`), early round bonuses, and a 5-step interactive onboarding coach round out the loop.
+
+## Paired development
+
+Keep this game and the sibling Exact project (`../spirit-siege` from the repository root) in sync. For every Spirit Siege change, update both versions together, including gameplay rules, controls, visuals, and regression tests. Compare the same scenes in headless Chrome at desktop (`1280×720`) and phone landscape (`874×402`, `800×360`) viewports.
 
 ## Controls
 

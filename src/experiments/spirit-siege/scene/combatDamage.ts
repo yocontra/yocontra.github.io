@@ -1,100 +1,10 @@
-import { GHOST_SPECS } from '../config/ghosts.ts'
+import type { Dispatch, SetStateAction } from 'react'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics } from '../platform/haptics.ts'
-import { type DamageEvalOpts, evaluateGhostDamage } from '../simulation/combat.ts'
-import { computeKillCoins } from '../simulation/economy.ts'
-import {
-  spawnBeamInPool,
-  spawnBurstInPool,
-  spawnMuzzleInPool,
-  spawnPoolInPool,
-  spawnRingInPool,
-} from '../simulation/engine.ts'
-import type { SimulationState } from '../simulation/types.ts'
-import type {
-  CalloutKind,
-  ComboCallout,
-  GameState,
-  GhostInstance,
-  GhostMetaItem,
-  GhostType,
-  TowerBranch,
-} from '../types.ts'
+import { buildGhostMetaSnapshot } from '../simulation/snapshots.ts'
+import type { SimAudioCue, SimEvent, SimHapticCue } from '../simulation/types.ts'
+import type { GameState } from '../types.ts'
 import type { SceneRuntimeRefs, SceneStateSetters } from './sceneTypes.ts'
-import type { WaveControlEnv } from './waveControl.ts'
-
-export interface SpawnGhostParams {
-  type: GhostType
-  pathIndex: number
-  overridePos?: { x: number; z: number; waypointIndex: number; progress?: number }
-  mods?: { armored?: boolean; cloaked?: boolean; isChildSpawn?: boolean }
-}
-export interface GhostDamageContext {
-  runtime: SceneRuntimeRefs
-  setters: SceneStateSetters
-  spawnGhost: (params: SpawnGhostParams) => void
-}
-export interface ApplyGhostDamageOpts extends DamageEvalOpts {
-  fromIceBreak?: boolean
-  fromCoinFlame?: boolean
-  coinFlameLevel?: number
-  sourceColor?: string
-  sourceTowerId?: string
-}
-
-const BLOCKED_KIND: Record<
-  'fire_immune' | 'ice_immune' | 'iron_immune',
-  readonly [CalloutKind, string]
-> = {
-  fire_immune: ['immune_fire', '#fb923c'],
-  ice_immune: ['immune_ice', '#7dd3fc'],
-  iron_immune: ['immune_iron', '#cbd5e1'],
-}
-
-const NOISY_CALLOUT_KINDS = new Set<CalloutKind>([
-  'armor',
-  'shock',
-  'ice',
-  'immune_fire',
-  'immune_ice',
-  'immune_iron',
-  'reveal',
-  'shatter',
-])
-
-export function pushCombatCallout(
-  sim: SimulationState,
-  setCallouts: SceneStateSetters['setComboCallouts'],
-  [text, color, x, y, z, kind]: readonly [string, string, number, number, number, CalloutKind?],
-): void {
-  if (kind && NOISY_CALLOUT_KINDS.has(kind)) {
-    const existing = sim.callouts.find(
-      (c) => c.kind === kind && (c.life > 0.36 || Math.hypot(c.x - x, c.z - z) < 3.5),
-    )
-    if (existing) {
-      existing.text = text
-      existing.color = color
-      existing.x = x
-      existing.y = y
-      existing.z = z
-      existing.life = 0.72
-      setCallouts([...sim.callouts])
-      return
-    }
-  }
-  const item: ComboCallout = {
-    id: sim.nextCalloutId++,
-    text,
-    color,
-    ...(kind ? { kind } : {}),
-    x,
-    y,
-    z,
-    life: 0.72,
-  }
-  sim.callouts = [...sim.callouts.slice(-2), item]
-  setCallouts([...sim.callouts])
-}
 
 export function triggerCombatLightFlash(
   runtime: Pick<SceneRuntimeRefs, 'combatFlashRef' | 'camShakeRef'>,
@@ -119,286 +29,214 @@ export function triggerCombatLightFlash(
   }
 }
 
-export const buildGhostMetaSnapshot = (sim: SimulationState): GhostMetaItem[] =>
-  sim.ghosts.map((g) => ({
-    id: g.id,
-    type: g.type,
-    isChilled: g.chillTimer > 0,
-    isFrozen: g.freezeTimer > 0,
-    isBurning: g.burnTimer > 0,
-    isAcid: g.acidTimer > 0,
-    isWeak: g.weakTimer > 0,
-    isHidden: g.isHidden,
-    isArmored: g.isArmored && g.armorIntact,
-    isHitFlash: false,
-    hpBucket: Math.max(0, Math.min(10, Math.ceil((g.hp / g.maxHp) * 10))),
-  }))
-
-export function registerComboStreakInSim(
-  sim: SimulationState,
-  setGameState: (updater: (prev: GameState) => GameState) => void,
-): void {
-  sim.totalCombosTriggered += 1
-  sim.comboStreak = Math.min(5, sim.comboStreak + 1)
-  sim.comboStreakTimer = 7
-  if (sim.comboStreak >= 2) {
-    sim.coins += sim.comboStreak * 2
-    setGameState((prev) => ({ ...prev, score: prev.score + sim.comboStreak * 30 }))
-  }
+type AudioHandlerMap = {
+  [K in SimAudioCue['kind']]: (cue: Extract<SimAudioCue, { kind: K }>) => void
+}
+const AUDIO_HANDLERS: AudioHandlerMap = {
+  crisp_click: () => gameAudio.playCrispClick(),
+  error_buzz: () => gameAudio.playErrorBuzz(),
+  tower_build: (c) => gameAudio.playTowerBuild(c.towerType),
+  tower_upgrade: (c) => gameAudio.playTowerUpgrade(c.level),
+  tower_sell: () => gameAudio.playTowerSell(),
+  sun_cast: () => gameAudio.playSunCast(),
+  fire_cast: (c) => gameAudio.playFireCast(c.level),
+  alch_splash: (c) => gameAudio.playAlchSplash(c.level),
+  zap_arc: (c) => gameAudio.playZapArc(c.chains),
+  ice_chime: (c) => gameAudio.playIceChime(c.level),
+  sniper_crack: (c) => gameAudio.playSniperCrack(c.level),
+  hit_impact: (c) => gameAudio.playHitImpact(c.towerType, c.blocked),
+  sword_clash: () => gameAudio.playSwordClash(),
+  ghost_banish: (c) => gameAudio.playGhostBanish(c.isGiant, c.ghostType),
+  boss_roar: () => gameAudio.playBossRoar(),
+  wave_horn: () => gameAudio.playWaveHorn(),
+  wave_clear: () => gameAudio.playWaveClear(),
+  house_alarm: () => gameAudio.playHouseAlarm(),
+  shock_bell: () => gameAudio.playShockBellPower(),
+  speed_boost: () => gameAudio.playSpeedBoostPower(),
+  perk_pick: () => gameAudio.playPerkPick(),
+  golden_wisp: () => gameAudio.playGoldenWispCatch(),
+  powerup_chime: () => gameAudio.playPowerupChime(),
+  coin_pickup: () => gameAudio.playCoinPickup(),
+  ice_break_combo: (c) => gameAudio.playIceBreakCombo(c.streak),
+  shock_chain_combo: (c) => gameAudio.playShockChainCombo(c.streak),
 }
 
-export function triggerElementalCombo(
-  env: WaveControlEnv,
-  o: {
-    kind: CalloutKind
-    discover: string
-    color: string
-    calloutColor?: string
-    x: number
-    y?: number
-    z: number
-    intensity: number
-    shake: number
-    playAudio: (streak: number) => void
+type HapticHandlerMap = {
+  [K in SimHapticCue['kind']]: (cue: Extract<SimHapticCue, { kind: K }>) => void
+}
+const HAPTIC_HANDLERS: HapticHandlerMap = {
+  tap: () => haptics.tap(),
+  tick: () => haptics.tick(),
+  error: () => haptics.error(),
+  build: () => haptics.build(),
+  upgrade: (c) => haptics.upgrade(c.level),
+  sell: () => haptics.sell(),
+  power: () => haptics.power(),
+  wave_start: () => haptics.waveStart(),
+  wave_clear: () => haptics.waveClear(),
+  house_hit: () => haptics.houseHit(),
+  boss_spawn: () => haptics.bossSpawn(),
+  boss_kill: () => haptics.bossKill(),
+  pop: (c) => haptics.pop(c.streak),
+  combo: (c) => haptics.combo(c.streak),
+  jackpot: () => haptics.jackpot(),
+}
+
+export const playSimAudioCue = <K extends SimAudioCue['kind']>(
+  cue: Extract<SimAudioCue, { kind: K }>,
+): void => AUDIO_HANDLERS[cue.kind](cue)
+
+export const playSimHapticCue = <K extends SimHapticCue['kind']>(
+  cue: Extract<SimHapticCue, { kind: K }>,
+): void => HAPTIC_HANDLERS[cue.kind](cue)
+
+export interface SimEventDispatchTarget {
+  runtime: SceneRuntimeRefs
+  setters: SceneStateSetters
+  setGameState: Dispatch<SetStateAction<GameState>>
+  onSyncHud: () => void
+}
+
+interface BatchFlags {
+  scoreDelta: number
+  terminalStatus: 'VICTORY' | 'LEVEL_COMPLETE' | 'GAME_OVER' | null
+  syncTowers: boolean
+  syncGhostMeta: boolean
+  syncCallouts: boolean
+  syncHud: boolean
+}
+
+type EventHandlerMap = {
+  [K in SimEvent['type']]: (
+    ev: Extract<SimEvent, { type: K }>,
+    target: SimEventDispatchTarget,
+    flags: BatchFlags,
+  ) => void
+}
+
+const EVENT_HANDLERS: EventHandlerMap = {
+  audio: (ev) => playSimAudioCue(ev.cue),
+  haptic: (ev) => playSimHapticCue(ev.cue),
+  light_flash: (ev, t) => triggerCombatLightFlash(t.runtime, ev.args),
+  screen_flash: (ev, t) => t.runtime.callbacksRef.current.onScreenFlash?.(ev.kind),
+  cam_shake: (ev, t) => {
+    t.runtime.camShakeRef.current = Math.max(t.runtime.camShakeRef.current, ev.minShake)
   },
+  goal_progress: (ev, t) => t.runtime.callbacksRef.current.onGoalProgress(ev.kind, ev.amount),
+  discover_ghost: (ev, t) => t.runtime.callbacksRef.current.onDiscoverGhost(ev.ghostType),
+  discover_combo: (ev, t) => t.runtime.callbacksRef.current.onDiscoverCombo(ev.combo),
+  score_delta: (ev, _t, f) => {
+    f.scoreDelta += ev.delta
+  },
+  bonus_gems: (ev, t) => t.runtime.callbacksRef.current.onBonusGems?.(ev.gems),
+  round_banner: (ev, t) => t.runtime.callbacksRef.current.onRoundBanner?.(ev.banner),
+  perk_draft: (ev, t) => t.runtime.callbacksRef.current.onRequestPerkDraft(ev.choices),
+  century_reached: (_ev, t) => t.runtime.callbacksRef.current.onCenturyReached?.(),
+  stage_win: (ev, t, f) => {
+    t.runtime.callbacksRef.current.onStageWin(ev.reward)
+    f.scoreDelta += ev.finalScoreDelta
+    f.terminalStatus = ev.isFinal ? 'VICTORY' : 'LEVEL_COMPLETE'
+  },
+  stage_lose: (ev, _t, f) => {
+    f.scoreDelta += ev.finalScoreDelta
+    f.terminalStatus = 'GAME_OVER'
+  },
+  house_hit: (ev, t) => {
+    t.runtime.lastHouseRatioRef.current = ev.ratio
+    t.runtime.houseHitPulseRef.current = 1
+  },
+  sync_towers: (_ev, _t, f) => {
+    f.syncTowers = true
+  },
+  sync_ghost_meta: (_ev, _t, f) => {
+    f.syncGhostMeta = true
+  },
+  sync_callouts: (_ev, _t, f) => {
+    f.syncCallouts = true
+  },
+  sync_hud: (_ev, _t, f) => {
+    f.syncHud = true
+  },
+  wave_active: (ev, t) => t.setters.setWaveActiveState(ev.active),
+  boost_visual: (ev, t) => t.setters.setBoostActiveVisual(ev.active),
+  wisp_visible: (ev, t) => t.setters.setGoldenWispVisible(ev.visible),
+  power_mode: (ev, t) => {
+    t.setters.setActivePowerMode(ev.mode)
+    t.runtime.callbacksRef.current = { ...t.runtime.callbacksRef.current, activePowerMode: ev.mode }
+  },
+  select_pad: (ev, t) => {
+    t.setters.setSelectedPadId(ev.padId)
+    t.runtime.callbacksRef.current = { ...t.runtime.callbacksRef.current, selectedPadId: ev.padId }
+  },
+  select_tower: (ev, t) => {
+    t.setters.setSelectedTowerId(ev.towerId)
+    t.runtime.callbacksRef.current = {
+      ...t.runtime.callbacksRef.current,
+      selectedTowerId: ev.towerId,
+    }
+  },
+  tower_anim: (ev, t) => {
+    const map = t.runtime.towerAnimMapRef.current
+    const anim = map.get(ev.towerId) ?? { aimYaw: ev.aimYaw, recoil: 0 }
+    anim.aimYaw = ev.aimYaw
+    if (ev.recoil !== undefined) {
+      anim.recoil = ev.recoil
+    }
+    if (ev.shotCount !== undefined) {
+      anim.shotCount = ev.shotCount
+    }
+    map.set(ev.towerId, anim)
+  },
+  tower_anim_delete: (ev, t) => {
+    t.runtime.towerAnimMapRef.current.delete(ev.towerId)
+  },
+}
+
+function applySingleSimEvent<K extends SimEvent['type']>(
+  ev: Extract<SimEvent, { type: K }>,
+  target: SimEventDispatchTarget,
+  flags: BatchFlags,
 ): void {
-  const [sim, cb] = [env.runtime.simRef.current, env.runtime.callbacksRef.current]
-  registerComboStreakInSim(sim, env.setGameState)
-  o.playAudio(sim.comboStreak)
-  haptics.combo(sim.comboStreak)
-  triggerCombatLightFlash(env.runtime, [o.x, 1.8, o.z, o.color, o.intensity, o.shake])
-  cb.onScreenFlash?.('combo')
-  cb.onGoalProgress('trigger_combos', 1)
-  cb.onDiscoverCombo(o.discover)
-  const suffix = sim.comboStreak >= 2 ? `x${sim.comboStreak}` : ''
-  pushCombatCallout(sim, env.setters.setComboCallouts, [
-    suffix,
-    o.calloutColor ?? o.color,
-    o.x,
-    o.y ?? 2.35,
-    o.z,
-    o.kind,
-  ])
+  EVENT_HANDLERS[ev.type](ev, target, flags)
 }
 
-export const emitBurstParticles = (
-  sim: SimulationState,
-  a: readonly [number, number, number, string, number?, number?],
-) => spawnBurstInPool(sim.particles, a)
-export const emitMuzzleVec = (
-  sim: SimulationState,
-  p: readonly [number, number, number],
-  d: readonly [number, number, number],
-  c: readonly [string, number, number],
-) => spawnMuzzleInPool(sim.particles, p, d, c)
-export const emitBeam = (
-  sim: SimulationState,
-  a: readonly [number, number, number, number, number, number, string, boolean?],
-) => spawnBeamInPool(sim.beams, a)
-export const emitShockRing = (sim: SimulationState, a: readonly [number, number, number, string]) =>
-  spawnRingInPool(sim.rings, a)
-export const emitAcidPool = (
-  sim: SimulationState,
-  a: readonly [number, number, number, number, number, string, TowerBranch, number, string],
-) => spawnPoolInPool(sim.pools, a)
-
-export function spliceGhostById(sim: SimulationState, id: number): void {
-  const idx = sim.ghosts.findIndex((gg) => gg.id === id)
-  if (idx !== -1) {
-    sim.ghosts.splice(idx, 1)
-  }
-}
-
-function spawnTwinPair(
-  ctx: GhostDamageContext,
-  parent: GhostInstance,
-  type: GhostType,
-  offsets: readonly [number, number][],
+export function dispatchSimEvents(
+  events: readonly SimEvent[],
+  target: SimEventDispatchTarget,
 ): void {
-  const base = { waypointIndex: parent.waypointIndex, progress: parent.progress }
-  for (const [dx, dz] of offsets) {
-    ctx.spawnGhost({
-      type,
-      pathIndex: parent.pathIndex,
-      overridePos: { ...base, x: parent.x + dx, z: parent.z + dz },
-      mods: { isChildSpawn: true },
-    })
+  if (events.length === 0) {
+    return
   }
-}
-
-function spawnDeathChildren(
-  g: GhostInstance,
-  fromIceBreak: boolean | undefined,
-  sim: SimulationState,
-  ctx: GhostDamageContext,
-): void {
-  const note = (text: string, col: string, dy: number, kind: CalloutKind) =>
-    pushCombatCallout(sim, ctx.setters.setComboCallouts, [text, col, g.x, g.y + dy, g.z, kind])
-  const pair = (t: GhostType, a: number, b: number) =>
-    spawnTwinPair(ctx, g, t, [
-      [-a, b],
-      [a, -b],
-    ])
-  if (g.type === 'dreadnought') {
-    note('2 SHIPS', '#fb7185', 3.1, 'shatter')
-    pair('ship', 0.55, 0.45)
-  } else if (g.type === 'ship') {
-    note('CREW', '#2dd4bf', 2.9, 'shatter')
-    spawnTwinPair(ctx, g, 'heavy', [[0, 0]])
-    pair('fast', Math.cos(0.5) * 0.6, -Math.sin(0.5) * 0.6)
-  } else if (!fromIceBreak) {
-    if (g.type === 'boss' && sim.wave >= 20) {
-      spawnTwinPair(ctx, g, 'ship', [[0, 0]])
-      pair('wraith_knight', 0.5, 0.35)
-    } else if (g.type === 'porcelain') {
-      note('', '#e7d7c1', 2.3, 'shatter')
-      pair('split', 0.42, 0.3)
-    } else if (g.type === 'split') {
-      pair('fast', 0.35, 0.25)
-    }
+  const flags: BatchFlags = {
+    scoreDelta: 0,
+    terminalStatus: null,
+    syncTowers: false,
+    syncGhostMeta: false,
+    syncCallouts: false,
+    syncHud: false,
   }
-}
-
-function handleGhostBanished(
-  ghost: GhostInstance,
-  opts: ApplyGhostDamageOpts | undefined,
-  ctx: GhostDamageContext,
-): void {
-  const { runtime, setters } = ctx
-  const [sim, cb] = [runtime.simRef.current, runtime.callbacksRef.current]
-  sim.totalGhostsStopped += 1
-  const srcTower = opts?.sourceTowerId
-    ? sim.towers.find((t) => t.id === opts.sourceTowerId)
-    : undefined
-  if (srcTower) {
-    srcTower.pops += 1
+  for (const ev of events) {
+    applySingleSimEvent(ev, target, flags)
   }
-  sim.coins += computeKillCoins({
-    baseReward: ghost.reward,
-    isBurning: ghost.burnTimer > 0,
-    isChildSpawn: ghost.isChildSpawn,
-    fromCoinFlame: opts?.fromCoinFlame,
-    coinFlameLevel: opts?.coinFlameLevel,
-  })
-  sim.pendingScore += ghost.scoreValue
-  cb.onGoalProgress('stop_ghosts', 1)
-  if (ghost.burnTimer > 0) {
-    cb.onDiscoverCombo('Coin Burn')
+  const sim = target.runtime.simRef.current
+  if (flags.scoreDelta !== 0 || flags.terminalStatus !== null) {
+    const { scoreDelta, terminalStatus } = flags
+    target.setGameState((prev) => ({
+      ...prev,
+      score: prev.score + scoreDelta,
+      ...(terminalStatus ? { status: terminalStatus } : {}),
+    }))
   }
-  const [isBoss, isShip, isDread] = [
-    ghost.type === 'boss',
-    ghost.type === 'ship',
-    ghost.type === 'dreadnought',
-  ]
-  const isGiant = isBoss || isShip || isDread
-  emitBurstParticles(sim, [
-    ghost.x,
-    ghost.y + 1.1,
-    ghost.z,
-    opts?.sourceColor ?? GHOST_SPECS[ghost.type].color,
-    isGiant ? 36 : 12,
-    isGiant ? 6.2 : 3.4,
-  ])
-  gameAudio.playGhostBanish(isGiant, ghost.type)
-  if (isGiant) {
-    haptics.bossKill()
-    sim.hitStopTimer = isDread || isBoss ? 0.06 : 0.045
-    let ringColor = '#fbbf24'
-    if (isDread) {
-      ringColor = '#ef4444'
-    } else if (isShip) {
-      ringColor = '#2dd4bf'
-    }
-    emitShockRing(sim, [ghost.x, ghost.z, isDread ? 5.2 : 4.2, ringColor])
-    triggerCombatLightFlash(runtime, [ghost.x, 2.2, ghost.z, ringColor, 56, 1.1])
-    cb.onScreenFlash?.('power')
-    if (sim.isEndless && (isBoss || isDread)) {
-      cb.onBonusGems?.(5)
-      pushCombatCallout(sim, setters.setComboCallouts, [
-        '+5',
-        '#fde047',
-        ghost.x,
-        2.7,
-        ghost.z,
-        'gems',
-      ])
-    }
-  } else {
-    haptics.pop(sim.comboStreak)
+  if (flags.syncTowers) {
+    target.setters.setTowers([...sim.towers])
   }
-  spawnDeathChildren(ghost, opts?.fromIceBreak, sim, ctx)
-}
-
-export function applyGhostDamage(
-  ghost: GhostInstance,
-  rawDamage: number,
-  ctx: GhostDamageContext,
-  opts?: ApplyGhostDamageOpts,
-): boolean {
-  if (ghost.hp <= 0) {
-    return false
+  if (flags.syncGhostMeta) {
+    target.setters.setGhostMetaList(buildGhostMetaSnapshot(sim))
   }
-  const [sim, res] = [ctx.runtime.simRef.current, evaluateGhostDamage(ghost, rawDamage, opts)]
-  if (res.blockedReason) {
-    gameAudio.playHitImpact(res.blockedReason === 'ice_immune' ? 'ice' : 'fire', true)
-    if (ghost.hitFlash <= 0) {
-      ghost.hitFlash = 0.18
-      const [kind, color] = BLOCKED_KIND[res.blockedReason]
-      pushCombatCallout(sim, ctx.setters.setComboCallouts, [
-        '',
-        color,
-        ghost.x,
-        ghost.y + 2.1,
-        ghost.z,
-        kind,
-      ])
-    }
-    return false
+  if (flags.syncCallouts) {
+    target.setters.setComboCallouts([...sim.callouts])
   }
-  if (res.armorBlocked) {
-    gameAudio.playHitImpact('fire', true)
+  if (flags.syncHud) {
+    target.onSyncHud()
   }
-  if (res.armorCracked) {
-    emitBurstParticles(sim, [ghost.x, ghost.y + 1.1, ghost.z, '#cbd5e1', 12, 4])
-    gameAudio.playSwordClash()
-    pushCombatCallout(sim, ctx.setters.setComboCallouts, [
-      '',
-      '#fde047',
-      ghost.x,
-      ghost.y + 2.2,
-      ghost.z,
-      'armor',
-    ])
-  }
-  if (!res.killed) {
-    return false
-  }
-  handleGhostBanished(ghost, opts, ctx)
-  return true
-}
-
-export function damageGhostsInRadius(
-  sim: SimulationState,
-  zone: { x: number; z: number; radius: number },
-  dmgCtx: GhostDamageContext,
-  onHit: (g: GhostInstance) => { damage: number; opts: ApplyGhostDamageOpts } | null,
-): { structuralDirty: boolean; statusDirty: boolean } {
-  let [structuralDirty, statusDirty] = [false, false]
-  for (let i = sim.ghosts.length - 1; i >= 0; i--) {
-    const g = sim.ghosts[i]
-    if (!g || Math.hypot(g.x - zone.x, g.z - zone.z) > zone.radius) {
-      continue
-    }
-    const hit = onHit(g)
-    if (!hit) {
-      continue
-    }
-    if (applyGhostDamage(g, hit.damage, dmgCtx, hit.opts)) {
-      sim.ghosts.splice(i, 1)
-      structuralDirty = true
-    } else {
-      statusDirty = true
-    }
-  }
-  return { structuralDirty, statusDirty }
 }

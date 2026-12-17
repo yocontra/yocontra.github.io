@@ -5,10 +5,15 @@ import { getMapForLevel } from '../config/maps.ts'
 import type { InputSnapshot } from '../platform/input.ts'
 import { getEffectiveTowerStats } from '../simulation/combat.ts'
 import { getInitialRunResources } from '../simulation/economy.ts'
-import { createInitialSimulationState } from '../simulation/engine.ts'
+import {
+  createInitialSimulationState,
+  nextSimRandom,
+  spawnBurstInPool,
+  spawnRingInPool,
+} from '../simulation/engine.ts'
 import { buildMapTileLayout, pickRecommendedOpenTile } from '../simulation/paths.ts'
 import type { ComboCallout, GhostMetaItem, HouseMapDef, PlacedTower } from '../types.ts'
-import { emitBurstParticles, emitShockRing, triggerCombatLightFlash } from './combatDamage.ts'
+import { triggerCombatLightFlash } from './combatDamage.ts'
 import { syncShowcasePoolVisuals } from './poolSync.ts'
 import type {
   SceneCallbacks,
@@ -237,8 +242,9 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
     if (cnt > prevPulseRef.current) {
       prevPulseRef.current = cnt
       const [hx, , hz] = mapDef.housePos
-      emitShockRing(runtime.simRef.current, [hx, hz, 5.4, '#fde047'])
-      emitBurstParticles(runtime.simRef.current, [hx, 3.2, hz, '#fde047', 28, 4.8])
+      const sim = runtime.simRef.current
+      spawnRingInPool(sim.rings, [hx, hz, 5.4, '#fde047'])
+      spawnBurstInPool(sim.particles, [hx, 3.2, hz, '#fde047', 28, 4.8], () => nextSimRandom(sim))
       triggerCombatLightFlash(runtime, [hx, 3.6, hz, '#fde047', 58, 0.25])
     }
   }, [props.upgradePulseCount, mapDef.housePos, runtime])

@@ -1,0 +1,123 @@
+import { describe, expect, test as it } from 'bun:test'
+import {
+  consumeInput,
+  controllerState,
+  createInitialInputSnapshot,
+  direction,
+} from '../src/experiments/spirit-siege/platform/input.ts'
+
+describe('spirit-siege controls', () => {
+  it('direction respects deadzone, scales smoothly, and caps diagonal magnitude at 1', () => {
+    expect(direction(4, 4, 6, 55)).toEqual({ x: 0, y: 0 })
+    expect(direction(0.12, -0.14, 0.2, 1)).toEqual({ x: 0, y: 0 })
+
+    const ramp = direction(0.6, 0, 0.2, 1)
+    expect(ramp.x).toBeCloseTo(0.5)
+    expect(ramp.y).toBe(0)
+
+    const diag = direction(-70, 90, 6, 55)
+    expect(diag.x).toBeLessThan(0)
+    expect(diag.y).toBeGreaterThan(0)
+    expect(Math.hypot(diag.x, diag.y)).toBeCloseTo(1)
+  })
+
+  it('consumeInput drains one-frame pulses without dropping held movement actions', () => {
+    const input = createInitialInputSnapshot()
+    expect(consumeInput(input)).toBe(input)
+
+    input.actions.left = true
+    input.actions.up = true
+    input.pulses = {
+      confirm: true,
+      shock: true,
+      boost: true,
+      wave: true,
+      speed: true,
+      prevTower: true,
+      nextTower: true,
+    }
+
+    const frame1 = consumeInput(input)
+    expect(frame1.actions).toMatchObject({ left: true, up: true, confirm: true, cancel: false })
+    expect(frame1.pulses).toEqual({
+      confirm: true,
+      shock: true,
+      boost: true,
+      wave: true,
+      speed: true,
+      prevTower: true,
+      nextTower: true,
+    })
+
+    const frame2 = consumeInput(input)
+    expect(frame2.actions).toMatchObject({ left: true, up: true, confirm: false, cancel: false })
+    expect(frame2.pulses).toEqual({})
+  })
+
+  it('controllerState ignores drift and distinguishes stick, D-pad, and gameplay actions', () => {
+    const pad = (axes: number[], ...pressed: number[]) =>
+      controllerState({
+        axes,
+        buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })),
+      })
+
+    expect(pad([0.05, -0.08])).toMatchObject({
+      x: 0,
+      y: 0,
+      arrow: '',
+      accept: false,
+      back: false,
+      shock: false,
+      boost: false,
+      prevTower: false,
+      nextTower: false,
+      speed: false,
+      pause: false,
+    })
+
+    const slight = pad([0.28, 0])
+    expect(slight.x).toBeGreaterThan(0)
+    expect(slight.arrow).toBe('')
+
+    expect(pad([0, -1]).arrow).toBe('ArrowUp')
+    expect(pad([0.9, 0.2]).arrow).toBe('ArrowRight')
+    expect(pad([-0.2, 0.9]).arrow).toBe('ArrowDown')
+
+    expect(pad([0, 0], 14).arrow).toBe('ArrowLeft')
+    expect(pad([-1, 0], 15)).toMatchObject({ x: 1, arrow: 'ArrowRight' })
+
+    expect(pad([], 15, 0, 2, 4, 8)).toMatchObject({
+      x: 1,
+      arrow: 'ArrowRight',
+      accept: true,
+      back: false,
+      shock: true,
+      boost: false,
+      prevTower: true,
+      nextTower: false,
+      speed: true,
+      pause: false,
+    })
+
+    expect(pad([], 13, 1, 3, 5, 9)).toMatchObject({
+      y: 1,
+      arrow: 'ArrowDown',
+      accept: false,
+      back: true,
+      shock: false,
+      boost: true,
+      prevTower: false,
+      nextTower: true,
+      speed: false,
+      pause: true,
+    })
+
+    expect(controllerState({ axes: [], buttons: [] })).toMatchObject({
+      x: 0,
+      y: 0,
+      arrow: '',
+      accept: false,
+      pause: false,
+    })
+  })
+})

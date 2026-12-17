@@ -1,3 +1,4 @@
+import { mulberry32 } from '../../shared/utils/random.ts'
 import { GHOST_SPECS } from '../config/ghosts.ts'
 import { CENTURY_MILESTONE_ROUND, DIFFICULTY_SPECS, getConfig } from '../config/rules.ts'
 import type {
@@ -86,6 +87,7 @@ export interface CreateGhostParams {
   armored?: boolean
   cloaked?: boolean
   isChildSpawn?: boolean
+  rng?: () => number
 }
 
 const GHOST_ZEROS = Object.fromEntries(
@@ -109,6 +111,7 @@ export function createGhostInstance(p: CreateGhostParams): GhostInstance {
     type !== 'dreadnought' &&
     type !== 'boss'
   const maxHp = Math.round(spec.hp * waveHpScale * (isArmored ? 1.42 : 1))
+  const phaseRand = p.rng ?? mulberry32((id * 2_654_435_761 + wave * 31) | 0)
   return {
     ...GHOST_ZEROS,
     id,
@@ -138,7 +141,7 @@ export function createGhostInstance(p: CreateGhostParams): GhostInstance {
     scoreValue: Math.round(spec.score * (isArmored ? 1.35 : 1) * diffSpec.scoreMult),
     damageToHouse: spec.damage + (isArmored ? 1 : 0),
     isChildSpawn,
-    sneakPhase: Math.random() * Math.PI * 2,
+    sneakPhase: phaseRand() * Math.PI * 2,
     isHidden: isCloaked,
     isArmored,
     armorIntact: isArmored,

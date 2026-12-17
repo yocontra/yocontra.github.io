@@ -17,7 +17,7 @@ import {
 const zeros = (keys: string) => Object.fromEntries(keys.split(' ').map((k) => [k, 0]))
 const mkProj = (): ProjectileItem =>
   ({
-    ...zeros('sx sz x z vx vy vz tx tz t traveled targetId splashRadius'),
+    ...zeros('sx sz x z prevX prevY prevZ vx vy vz tx tz t traveled targetId splashRadius'),
     active: false,
     mode: 'linear',
     towerId: '',
@@ -80,15 +80,25 @@ const mkRing = (): ShockRingItem =>
     color: '#fde047',
   }) as unknown as ShockRingItem
 
+/** Advances the simulation's deterministic mulberry32 PRNG and returns a float in [0, 1). */
+export function nextSimRandom(sim: SimulationState): number {
+  let state = (sim.rngState + 0x6d_2b_79_f5) | 0
+  sim.rngState = state
+  state = Math.imul(state ^ (state >>> 15), state | 1)
+  state ^= state + Math.imul(state ^ (state >>> 7), state | 61)
+  return ((state ^ (state >>> 14)) >>> 0) / 4_294_967_296
+}
+
 /** Allocates a fresh zero-GC simulation pool state for a match. */
 export function createInitialSimulationState(
   initialCoins: number,
   initialMaxHp: number,
   startEndless: boolean,
+  rngSeed = 1337,
 ): SimulationState {
   return {
     ...zeros(
-      'wave waveCountdown shockCooldown boostCooldown boostActiveTimer spawnTimer comboStreak comboStreakTimer hudSyncTimer metaSyncTimer pendingScore lastWaveGhostsTotal totalGhostsStopped totalCombosTriggered powersUsedCount wavesCleared hitStopTimer',
+      'wave waveCountdown shockCooldown boostCooldown boostActiveTimer spawnTimer comboStreak comboStreakTimer hudSyncTimer metaSyncTimer pendingScore lastWaveGhostsTotal totalGhostsStopped totalCombosTriggered powersUsedCount wavesCleared hitStopTimer simAccumulator elapsedSimTime',
     ),
     coins: initialCoins,
     houseHealth: initialMaxHp,
@@ -99,7 +109,10 @@ export function createInitialSimulationState(
     speedMult: 1,
     spawnQueue: [],
     nextGhostId: 1,
+    nextTowerId: 1,
     nextCalloutId: 1,
+    rngState: rngSeed | 0,
+    towerShotCounts: {},
     ghosts: [],
     towers: [],
     perks: [],
@@ -158,18 +171,19 @@ export function spawnBurstInPool(
     number?,
     number?,
   ],
+  rng: () => number = Math.random,
 ): void {
   fillParticleSlots(particles, count, (pt) => {
-    const [a, sp] = [Math.random() * Math.PI * 2, (0.35 + Math.random() * 0.65) * speed]
+    const [a, sp] = [rng() * Math.PI * 2, (0.35 + rng() * 0.65) * speed]
     Object.assign(pt, {
       x,
       y,
       z,
       vx: Math.cos(a) * sp,
-      vy: 1.6 + Math.random() * 2.8,
+      vy: 1.6 + rng() * 2.8,
       vz: Math.sin(a) * sp,
-      life: 0.35 + Math.random() * 0.35,
-      size: 0.12 + Math.random() * 0.12,
+      life: 0.35 + rng() * 0.35,
+      size: 0.12 + rng() * 0.12,
       color,
     })
   })
@@ -193,21 +207,26 @@ export function spawnMuzzleInPool(
   particles: readonly ParticleItem[],
   [x, y, z]: Pt3,
   [dirX, dirY, dirZ]: Pt3,
-  [color, count = 5, speed = 3.6]: readonly [string, number?, number?],
+  [color, count = 5, speed = 3.6, rng = Math.random]: readonly [
+    string,
+    number?,
+    number?,
+    (() => number)?,
+  ],
 ): void {
   const len = Math.max(0.001, Math.hypot(dirX, dirY, dirZ))
   const [nx, ny, nz] = [dirX / len, dirY / len, dirZ / len]
   fillParticleSlots(particles, count, (pt) => {
-    const sp = (0.55 + Math.random() * 0.55) * speed
+    const sp = (0.55 + rng() * 0.55) * speed
     Object.assign(pt, {
       x,
       y,
       z,
-      vx: (nx + (Math.random() - 0.5) * 0.45) * sp,
-      vy: (ny + (Math.random() - 0.3) * 0.45) * sp + 0.6,
-      vz: (nz + (Math.random() - 0.5) * 0.45) * sp,
-      life: 0.18 + Math.random() * 0.18,
-      size: 0.1 + Math.random() * 0.08,
+      vx: (nx + (rng() - 0.5) * 0.45) * sp,
+      vy: (ny + (rng() - 0.3) * 0.45) * sp + 0.6,
+      vz: (nz + (rng() - 0.5) * 0.45) * sp,
+      life: 0.18 + rng() * 0.18,
+      size: 0.1 + rng() * 0.08,
       color,
     })
   })
@@ -216,6 +235,7 @@ export function spawnMuzzleInPool(
 export function spawnBeamInPool(
   beams: readonly BeamItem[],
   [ax, ay, az, bx, by, bz, color, straight = false]: BeamSpec,
+  rng: () => number = Math.random,
 ): void {
   if (straight) {
     const beam = beams.find((b) => !b.active)
@@ -241,9 +261,9 @@ export function spawnBeamInPool(
     const [frac, isLast] = [sIdx / segCount, sIdx === segCount]
     const jitter = isLast ? 0 : 0.46
     const [nx, ny, nz] = [
-      ax + (bx - ax) * frac + (Math.random() - 0.5) * jitter,
-      ay + (by - ay) * frac + (isLast ? 0 : 0.22 + (Math.random() - 0.5) * 0.36),
-      az + (bz - az) * frac + (Math.random() - 0.5) * jitter,
+      ax + (bx - ax) * frac + (rng() - 0.5) * jitter,
+      ay + (by - ay) * frac + (isLast ? 0 : 0.22 + (rng() - 0.5) * 0.36),
+      az + (bz - az) * frac + (rng() - 0.5) * jitter,
     ]
     const beam = beams.find((b) => !b.active)
     if (beam) {
@@ -312,7 +332,10 @@ export function spawnPoolInPool(
     maxLife: duration,
     tickTimer: 0.1,
   }
-  Object.assign(pools[Math.max(0, targetIdx)], patch)
+  const slot = pools[Math.max(0, targetIdx)]
+  if (slot) {
+    Object.assign(slot, patch)
+  }
 }
 
 export function stepArcedProjectilePosition(p: ProjectileItem): void {
