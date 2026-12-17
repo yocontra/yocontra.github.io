@@ -91,7 +91,7 @@ export function resolveOnboardingPointer(p: {
   if (step === 'pick_tower') {
     return {
       targetId: 'pick_fire',
-      label: showTouchControls ? 'Tap Brazier' : 'Pick Brazier',
+      label: showTouchControls ? 'Tap Flame' : 'Pick Flame',
       ...(showTouchControls ? {} : { hotkey: '1' }),
       tone: 'gold',
     }

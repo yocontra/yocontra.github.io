@@ -111,7 +111,7 @@ export function SanctuaryUpgradesDrawer({ c }: { c: SiegeController }) {
               {c.currentMapName}
             </div>
             <div className="text-[10px] md:text-xs text-[#cbbca0] mt-0.5">
-              Live 3D Sanctuary Preview — upgrades appear immediately!
+              Live 3D House Preview — upgrades appear immediately!
             </div>
           </div>
         </div>
@@ -125,7 +125,7 @@ export function SanctuaryUpgradesDrawer({ c }: { c: SiegeController }) {
           <OrnamentalCorners color="#d4af37" />
           <div className="w-full flex items-center justify-between gap-2">
             <h2 className="ss-disp text-lg sm:text-2xl font-black text-[#e8cf8a] tracking-[0.04em] leading-none">
-              Sanctuary Upgrades
+              House Upgrades
             </h2>
             <GemChip starGems={starGems} />
           </div>
@@ -146,7 +146,7 @@ export function SanctuaryUpgradesDrawer({ c }: { c: SiegeController }) {
           <GameButton
             variant="ironBrass"
             size="md"
-            title="Return from Sanctuary Upgrades"
+            title="Return from House Upgrades"
             onClick={() => {
               gameAudio.playCrispClick()
               c.setActiveSubModal('none')

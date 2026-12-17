@@ -32,13 +32,15 @@ export function TopHudBar({ c }: { c: SiegeController }) {
 
   return (
     <header
-      className="ss-safe-x8 relative w-full max-w-full overflow-x-hidden flex flex-wrap items-center justify-between gap-x-1 sm:gap-x-1.5 gap-y-1 py-1.5 backdrop-blur-xl border-b border-[#c9a24b]/45 z-20 shrink-0"
+      className="relative w-full max-w-full overflow-x-hidden flex flex-wrap items-center justify-between sm:justify-center gap-x-1.5 sm:gap-x-2 gap-y-1 py-1.5 backdrop-blur-xl border-b border-[#c9a24b]/45 z-20 shrink-0"
       style={{
         ...GAME_HEADER_STYLE,
-        paddingTop: 'max(6px, var(--game-safe-top, env(safe-area-inset-top, 0px)))',
+        paddingTop: 'max(8px, var(--game-safe-top, env(safe-area-inset-top, 0px)))',
+        paddingLeft: 'max(14px, var(--game-safe-left, env(safe-area-inset-left, 0px)))',
+        paddingRight: 'max(14px, var(--game-safe-right, env(safe-area-inset-right, 0px)))',
       }}
     >
-      <div className="flex flex-wrap min-w-0 items-center gap-1 sm:gap-1.5 tabular-nums leading-none">
+      <div className="flex flex-wrap min-w-0 items-center justify-center gap-1 sm:gap-1.5 tabular-nums leading-none">
         <ManorHealthGauge hp={hud.houseHealth} maxHp={hud.maxHouseHealth} />
         <span
           title={`Ghost Coins: ${formatNumber(hud.coins)} — spend to build & upgrade towers`}

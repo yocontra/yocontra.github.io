@@ -49,11 +49,12 @@ function stepGoldenWisp(env: WaveControlEnv, rawDt: number, elapsed: number): vo
     })
     env.setters.setGoldenWispVisible(true)
     pushCombatCallout(sim, env.setters.setComboCallouts, [
-      'GOLDEN WISP! TAP IT!',
+      'WISP!',
       '#fde047',
       gw.x * 0.5,
       2.8,
       gw.z,
+      'wisp',
     ])
   }
   if (!gw.active) {
@@ -95,11 +96,12 @@ function stepSingleGhostBossRally(ghost: GhostInstance, env: WaveControlEnv, dt:
   haptics.bossSpawn()
   emitShockRing(sim, [ghost.x, ghost.z, 3.8, '#f43f5e'])
   pushCombatCallout(sim, env.setters.setComboCallouts, [
-    'BOSS SUMMON!',
+    'BOSS',
     '#fb7185',
     ghost.x,
     2.9,
     ghost.z,
+    'boss',
   ])
   const [escortType, armored]: [GhostType, boolean] = [
     sim.wave >= 15 ? 'sneaky' : 'fast',
@@ -341,7 +343,7 @@ export function stepSimulationFrame(env: WaveControlEnv, delta: number, elapsed:
     stepAcidPools(env, dmgCtx, dt, elapsed),
   ]
   syncActiveParticles(sim.particles, env.runtime.poolRefs.particleMeshRef.current, rawDt)
-  syncActiveBeams(sim.beams, env.runtime.poolRefs.beamMeshRefs.current, rawDt)
+  syncActiveBeams(sim.beams, env.runtime.poolRefs.beamSlotRefs.current, rawDt)
   syncActiveRings(sim.rings, env.runtime.poolRefs.ringMeshRefs.current, rawDt)
   syncCalloutsAndPeriodicHud(
     env,

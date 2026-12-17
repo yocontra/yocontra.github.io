@@ -248,10 +248,26 @@ export interface HouseMapDef {
   waterRects?: WaterRect[]
   waves: WaveDef[]
 }
+export type CalloutKind =
+  | 'armor'
+  | 'shock'
+  | 'ice'
+  | 'immune_fire'
+  | 'immune_ice'
+  | 'immune_iron'
+  | 'reveal'
+  | 'shatter'
+  | 'coins'
+  | 'gems'
+  | 'boss'
+  | 'wisp'
+  | 'power'
+
 export interface ComboCallout {
   id: number
   text: string
   color: string
+  kind?: CalloutKind
   x: number
   y: number
   z: number

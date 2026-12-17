@@ -37,16 +37,16 @@ function StartHeaderBar({ c }: { c: SiegeController }) {
   const hasClaim = claimableGoalsCount > 0
   const buttons = [
     [
-      'Sanctuary',
+      'House',
       'ironBrass',
-      'Sanctuary Upgrades — inspect your 3D manor up close & spend Star Gems on permanent visual upgrades',
+      'House Upgrades — inspect your 3D house up close & spend Star Gems on permanent visual upgrades',
       <Home key="h" size={18} className="text-amber-300" />,
       () => setActiveSubModal('upgrades'),
     ],
     [
-      'Goals',
+      'Challenges',
       hasClaim ? 'emerald' : 'ironBrass',
-      'Daily Contracts & 7-Night Vigil Streak — complete tasks to earn Star Gems',
+      'Daily Challenges & 7-Night Vigil Streak — complete tasks to earn Star Gems',
       <Trophy key="g" size={18} className={hasClaim ? 'text-[#fef08a]' : 'text-emerald-300'} />,
       () => setActiveSubModal('goals'),
       hasClaim ? undefined : 'rgba(52,211,153,0.58)',
@@ -100,7 +100,7 @@ function StartHeaderBar({ c }: { c: SiegeController }) {
               clickFeedback()
               onClick()
             }}
-            className="h-[48px] sm:w-[76px] md:w-[88px] md:h-[52px] px-1.5"
+            className="h-[48px] sm:w-[84px] md:w-[94px] md:h-[52px] px-1.5"
             icon={icon}
             label={label}
           />
@@ -234,7 +234,7 @@ export function StartOverlay({ c }: { c: SiegeController }) {
                   <button
                     key={did}
                     type="button"
-                    title={`${dSpec.label} Mode: ${Math.round(getConfig('startingHouseHealth') * dSpec.houseHpScale)} Sanctuary HP, ${dSpec.scoreMult}x Score & ${dSpec.gemMult}x Star Gems`}
+                    title={`${dSpec.label} Mode: ${Math.round(getConfig('startingHouseHealth') * dSpec.houseHpScale)} House HP, ${dSpec.scoreMult}x Score & ${dSpec.gemMult}x Star Gems`}
                     onClick={() => {
                       clickFeedback()
                       c.updateSave((prev) => ({

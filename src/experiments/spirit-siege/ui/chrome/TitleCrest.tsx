@@ -70,7 +70,7 @@ export function GameTitleCrestBanner({
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] md:text-[13px] font-bold tabular-nums leading-none">
           <span
             className={`${CREST_CHIP} min-w-[52px] bg-[#142230]/90 border-[#79a7c7]/45 text-[#c8e0f0]`}
-            title="Star Gems earned by defending sanctuaries and contracts — spend on Sanctuary Upgrades"
+            title="Star Gems earned by defending houses and challenges — spend on House Upgrades"
           >
             <IconSvg size={11} viewBox="0 0 20 20" shapes={GEM_SHAPES} />
             <span>{formatNumber(starGems)}</span>

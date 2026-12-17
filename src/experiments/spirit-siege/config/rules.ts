@@ -33,7 +33,7 @@ export const CONFIG = {
   title: fld('Spirit Siege', 'string', 'Game Title', 'Game'),
   baseCanvasWidth: num(1280, 'Base Canvas Width', 'Game'),
   baseCanvasHeight: num(720, 'Base Canvas Height', 'Game'),
-  startingHouseHealth: num(20, 'Sanctuary Health', 'Rules', [5, 30, 1]),
+  startingHouseHealth: num(20, 'House Health', 'Rules', [5, 30, 1]),
   startingCoins: num(140, 'Starting Ghost Coins', 'Rules', [90, 260, 10]),
   ghostSpeedScale: num(1.0, 'Ghost Speed', 'Rules', [0.6, 1.6, 0.1]),
   towerDamageScale: num(1.0, 'Tower Power', 'Rules', [0.6, 1.8, 0.1]),

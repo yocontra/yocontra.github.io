@@ -47,7 +47,9 @@ function triggerTerminalDetonation(
   dmgCtx: GhostDamageContext,
 ): boolean {
   emitShockRing(sim, [p.x, p.z, p.splashRadius, p.color])
-  emitBurstParticles(sim, [p.x, 1, p.z, p.color, 14, 4.2])
+  emitShockRing(sim, [p.x, p.z, p.splashRadius * 0.56, '#fef9c3'])
+  emitBurstParticles(sim, [p.x, 1, p.z, p.color, 16, 4.4])
+  emitBurstParticles(sim, [p.x, 1.15, p.z, '#fef9c3', 8, 3.2])
   if (p.type === 'sun') {
     gameAudio.playSunBlast(p.towerLevel)
   }
@@ -100,7 +102,7 @@ function applyLinearProjectileImpact(params: {
   const isIceBreak = p.type === 'sun' && (g.chillTimer > 0 || g.freezeTimer > 0)
   if (isIceBreak) {
     triggerElementalCombo(env, {
-      label: 'ICE BREAK!',
+      kind: 'ice',
       discover: 'Ice Break',
       color: '#67e8f9',
       x: g.x,
@@ -151,9 +153,11 @@ function handleArcedFlaskImpact(
 ): boolean {
   const radius = p.splashRadius || 2.15
   emitShockRing(sim, [p.tx, p.tz, radius, p.color])
+  emitShockRing(sim, [p.tx, p.tz, radius * 0.58, '#dcfce7'])
   gameAudio.playAlchSplash(p.towerLevel)
   triggerCombatLightFlash(env.runtime, [p.tx, 1.4, p.tz, p.color, 22, 0.1])
-  emitBurstParticles(sim, [p.tx, 0.7, p.tz, p.color, 16, 3.8])
+  emitBurstParticles(sim, [p.tx, 0.7, p.tz, p.color, 14, 3.9])
+  emitBurstParticles(sim, [p.tx, 0.9, p.tz, '#dcfce7', 6, 3.0])
   emitAcidPool(sim, [
     p.tx,
     p.tz,
@@ -255,9 +259,10 @@ export function stepProjectiles(
       continue
     }
     p.trailTimer += rawDt
-    if (p.trailTimer >= 0.04) {
+    if (p.trailTimer >= 0.026) {
       p.trailTimer = 0
       emitBurstParticles(sim, [p.x, p.y, p.z, p.color, 1, 0.85])
+      emitBurstParticles(sim, [p.x, p.y, p.z, p.coreColor, 1, 0.45])
     }
     syncProjectileMeshTransform(p, i, prev, poolRefs)
   }

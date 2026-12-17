@@ -157,16 +157,20 @@ export function buildRunesAndOverlays() {
     const [cx, cy, rad] = [w / 2, h / 2, w * 0.47]
     rg(
       ctx,
-      [cx, cy, rad * 0.42, rad, rad],
-      '0:rgba(255,255,255,0)|0.55:rgba(255,255,255,0.22)|0.84:rgba(255,255,255,0.92)|0.95:rgba(255,255,255,0.35)|1:rgba(255,255,255,0)',
+      [cx, cy, rad * 0.16, rad, rad],
+      '0:rgba(255,255,255,0.12)|0.42:rgba(255,255,255,0.3)|0.72:rgba(255,255,255,0.96)|0.86:rgba(255,255,255,0.58)|0.96:rgba(255,255,255,0.15)|1:rgba(255,255,255,0)',
     )
+    arc(ctx, [cx, cy, rad * 0.72], 'rgba(255,255,255,0.95)', 5.5)
+    ctx.setLineDash([16, 12])
+    arc(ctx, [cx, cy, rad * 0.54], 'rgba(255,255,255,0.65)', 3)
+    ctx.setLineDash([])
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)'
-    ctx.lineWidth = 4
     ctx.lineCap = 'round'
     drawSpokes(
       ctx,
-      [cx, cy, 16],
-      [(i) => rad * (i % 2 === 0 ? 0.56 : 0.7), (i) => rad * (i % 2 === 0 ? 0.96 : 0.88)],
+      [cx, cy, 24],
+      [(i) => rad * (i % 2 === 0 ? 0.44 : 0.64), (i) => rad * (i % 2 === 0 ? 0.97 : 0.87)],
+      (i) => ['rgba(255, 255, 255, 0.94)', i % 2 === 0 ? 4.5 : 2.5],
     )
   })
   const acidPoolTex = mk((ctx, w, h) => {
@@ -175,21 +179,30 @@ export function buildRunesAndOverlays() {
     rg(
       ctx,
       [cx, cy, rad * 0.1, rad, rad],
-      '0:rgba(220, 252, 231, 0.85)|0.42:rgba(52, 211, 153, 0.78)|0.78:rgba(16, 185, 129, 0.55)|1:rgba(6, 78, 59, 0)',
+      '0:rgba(236, 253, 245, 0.92)|0.36:rgba(110, 231, 183, 0.84)|0.72:rgba(16, 185, 129, 0.64)|0.9:rgba(6, 95, 70, 0.35)|1:rgba(6, 78, 59, 0)',
       false,
     )
-    polyPath(ctx, 25, (i) => {
-      const a = (i / 24) * Math.PI * 2
-      const wobble = rad * (0.78 + Math.sin(a * 5) * 0.1 + Math.cos(a * 3) * 0.08)
+    polyPath(ctx, 28, (i) => {
+      const a = (i / 28) * Math.PI * 2
+      const wobble = rad * (0.8 + Math.sin(a * 5) * 0.09 + Math.cos(a * 3) * 0.07)
       return [cx + Math.cos(a) * wobble, cy + Math.sin(a) * wobble]
     })
     ctx.fill()
-    sp(14, () => {
-      const [ba, br, sz] = [rng() * Math.PI * 2, rng() * rad * 0.62, 5 + rng() * 11]
+    ctx.strokeStyle = 'rgba(190, 242, 100, 0.72)'
+    ctx.lineWidth = 4
+    ctx.stroke()
+    sp(3, (ringIdx) => {
+      const r = rad * (0.28 + ringIdx * 0.2)
+      ctx.setLineDash([28, 22])
+      arc(ctx, [cx, cy, r], 'rgba(220, 252, 231, 0.42)', 2.5)
+    })
+    ctx.setLineDash([])
+    sp(18, () => {
+      const [ba, br, sz] = [rng() * Math.PI * 2, rng() * rad * 0.66, 5 + rng() * 12]
       const [bx, by] = [cx + Math.cos(ba) * br, cy + Math.sin(ba) * br]
-      arc(ctx, [bx, by, sz], 'rgba(236, 253, 245, 0.78)', 2.4)
-      ctx.fillStyle = 'rgba(190, 242, 100, 0.45)'
-      dot(ctx, bx - sz * 0.28, by - sz * 0.28, sz * 0.3)
+      arc(ctx, [bx, by, sz], 'rgba(236, 253, 245, 0.86)', 2.4)
+      ctx.fillStyle = 'rgba(217, 249, 157, 0.56)'
+      dot(ctx, bx - sz * 0.28, by - sz * 0.28, sz * 0.34)
     })
   })
   const spanishMossTex = clampEdge(

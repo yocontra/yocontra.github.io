@@ -99,9 +99,9 @@ export function PauseMenuModal({ c }: { c: SiegeController }) {
     ],
     [
       'ironBrass',
-      'View Daily Contracts & 7-Night Vigil streak rewards',
+      'View Daily Challenges & 7-Night Vigil streak rewards',
       <Trophy key="c" size={18} className="text-emerald-300" />,
-      'Contracts',
+      'Challenges',
       () => openModal(() => c.setActiveSubModal('goals')),
       undefined,
       'rgba(52,211,153,0.58)',
@@ -118,7 +118,7 @@ export function PauseMenuModal({ c }: { c: SiegeController }) {
         variant="gold"
         size="lg"
         rivets
-        title="Resume defending your sanctuary"
+        title="Resume defending your house"
         onClick={() => openModal(() => c.setIsGameMenuOpen(false))}
         className="w-full"
       >

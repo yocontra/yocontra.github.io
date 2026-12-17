@@ -5,7 +5,7 @@ import { useIsMobile } from '../../shared/platform/device.ts'
 import { useGameSave } from '../../shared/platform/storage.ts'
 import { getTodayDateKey } from '../../shared/utils/random.ts'
 import { getDailyChallengeInfo } from '../config/progression.ts'
-import { getConfig, STORY_CAMPAIGN_ROUNDS, TOTAL_STORY_LEVELS } from '../config/rules.ts'
+import { TOTAL_STORY_LEVELS } from '../config/rules.ts'
 import type { GameControlApi } from '../simulation/types.ts'
 import type {
   ActiveSubModal,
@@ -22,44 +22,13 @@ import type {
 import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
 import { spiritSiegeSaveStore } from './save.ts'
 import { isModalBlocking, useGameplayShortcuts } from './shortcuts.ts'
-import { deriveSiegeViewState, useSiegeRunActions } from './useSpiritSiegeActions.ts'
+import { deriveSiegeViewState, INITIAL_HUD, useSiegeRunActions } from './useSpiritSiegeActions.ts'
 import {
   type SiegeFlags,
   useSiegeLifecycleSync,
   useSiegeTransientFeedback,
 } from './useSpiritSiegeFeedback.ts'
 import { useSpiritSiegeMetaHandlers } from './useSpiritSiegeMeta.ts'
-
-export const INITIAL_HUD: HudSnapshot = {
-  ...Object.fromEntries(
-    'ghostsRemaining shockCooldown boostCooldown boostActiveTimer earlyWaveBonus waveCountdown comboStreak towerCount maxTowerLevel powersUsedCount wavesCleared'
-      .split(' ')
-      .map((k) => [k, 0]),
-  ),
-  coins: getConfig('startingCoins'),
-  houseHealth: getConfig('startingHouseHealth'),
-  maxHouseHealth: getConfig('startingHouseHealth'),
-  wave: 1,
-  totalWaves: STORY_CAMPAIGN_ROUNDS,
-  isEndless: false,
-  autoNextWave: false,
-  waveActive: false,
-  speedMult: 1,
-  shockMaxCooldown: getConfig('shockBellCooldown'),
-  boostMaxCooldown: getConfig('speedBoostCooldown'),
-  selectedPadId: null,
-  selectedTower: null,
-  activePowerMode: 'none',
-  nextWavePreview: [],
-  canCallWaveEarly: true,
-  activePerks: [],
-  goldenWispActive: false,
-  difficulty: 'normal',
-  waveTotalGhosts: 1,
-  bossHud: null,
-  selectedTowerStats: null,
-  runStats: { ghostsStopped: 0, combosTriggered: 0, mvpTower: null },
-} as unknown as HudSnapshot
 
 const createTouchResetState = (usingTouch: boolean): TouchState => createBaseTouchState(usingTouch)
 
@@ -167,6 +136,9 @@ export function useSpiritSiegeController() {
     st,
     dailyTwistInfo: dailyInfo.twist,
     initialHasRun,
+    homeUpgrades: save.meta.homeUpgrades,
+    difficulty: save.meta.difficulty,
+    assistOnRef,
     sharedInputRef,
     levelStartScoreRef,
     prevLevelRef,

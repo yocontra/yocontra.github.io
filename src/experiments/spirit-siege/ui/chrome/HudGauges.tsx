@@ -17,7 +17,7 @@ export function ManorHealthGauge({ hp, maxHp }: { hp: number; maxHp: number }) {
   }
   return (
     <div
-      title={`Sanctuary Health: ${formatNumber(hp)} of ${formatNumber(maxHp)} remaining`}
+      title={`House Health: ${formatNumber(hp)} of ${formatNumber(maxHp)} remaining`}
       className={`ss-chip inline-flex items-center gap-1 sm:gap-1.5 h-[34px] md:h-[38px] min-w-[78px] sm:min-w-[98px] md:min-w-[108px] shrink-0 px-2 rounded-[8px] border tabular-nums ${isLow ? 'bg-[#300b14]/90 border-[#d45d72]/75 animate-pulse' : 'ss-chip-bg border-[#c9a24b]/45'}`}
     >
       <HouseHeartIcon size={14} />
@@ -67,6 +67,54 @@ export function TowerStatGauge({
   )
 }
 
+function RibbonSwallowtailWing({
+  gradId,
+  fillTop,
+  fillBot,
+  rim,
+  flipped = false,
+}: {
+  gradId: string
+  fillTop: string
+  fillBot: string
+  rim: string
+  flipped?: boolean
+}) {
+  return (
+    <svg
+      viewBox="0 0 28 76"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className={`w-5 sm:w-7 shrink-0 overflow-visible ${flipped ? '-ml-px -scale-x-100' : '-mr-px'}`}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={fillTop} />
+          <stop offset="100%" stopColor={fillBot} />
+        </linearGradient>
+      </defs>
+      <path d="M28 1H2L22 38L2 75H28Z" fill={`url(#${gradId})`} />
+      <path
+        d="M28 1H2L22 38L2 75H28"
+        fill="none"
+        stroke={rim}
+        strokeWidth="2"
+        vectorEffect="non-scaling-stroke"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M28 6H8L25 38L8 70H28"
+        fill="none"
+        stroke={rim}
+        strokeOpacity="0.42"
+        strokeWidth="1"
+        vectorEffect="non-scaling-stroke"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function GothicWaveRibbonBanner({
   title,
   subtitle,
@@ -78,54 +126,62 @@ export function GothicWaveRibbonBanner({
   isBoss: boolean
   bossType?: 'boss' | 'ship' | 'dreadnought'
 }) {
-  const bannerFillId = useId()
+  const [leftGradId, rightGradId] = [useId(), useId()]
   const rim = isBoss ? '#d46a7a' : '#d4af37'
-  const [fillTop, fillBot] = isBoss ? ['#4a0d1d', '#21050c'] : ['#241a2e', '#100c17']
+  const [fillTop, fillBot] = isBoss
+    ? ['rgba(74, 13, 29, 0.97)', 'rgba(33, 5, 12, 0.97)']
+    : ['rgba(36, 26, 46, 0.97)', 'rgba(16, 12, 23, 0.97)']
   return (
-    <div className="pointer-events-none relative flex items-center justify-center max-w-[92vw] px-6 sm:px-8 py-2 [@media(max-height:450px)]:py-1.5 drop-shadow-[0_14px_28px_rgba(0,0,0,0.85)]">
-      <svg
-        viewBox="0 0 340 76"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full"
+    <div
+      data-testid="round-banner"
+      className="pointer-events-none relative inline-flex items-stretch justify-center max-w-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.85)]"
+    >
+      <RibbonSwallowtailWing gradId={leftGradId} fillTop={fillTop} fillBot={fillBot} rim={rim} />
+      <div
+        data-testid="round-banner-plaque"
+        className="relative z-10 flex items-center justify-center gap-3 min-w-[230px] sm:min-w-[320px] max-w-[min(calc(94vw-44px),600px)] px-6 sm:px-9 py-3.5 sm:py-4 [@media(max-height:450px)]:py-2.5 border-y-2"
+        style={{
+          borderColor: rim,
+          backgroundImage: `linear-gradient(180deg, ${fillTop} 0%, ${fillBot} 100%)`,
+        }}
       >
-        <defs>
-          <linearGradient id={bannerFillId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={fillTop} stopOpacity="0.97" />
-            <stop offset="100%" stopColor={fillBot} stopOpacity="0.97" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M4 12L26 38L4 64H336L314 38L336 12H4Z"
-          fill={`url(#${bannerFillId})`}
-          stroke={rim}
-          strokeWidth="2.2"
-          strokeLinejoin="round"
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 inset-y-[5px] border-y opacity-[0.42]"
+          style={{ borderColor: rim }}
         />
-        <path
-          d="M17 18L33 38L17 58H323L307 38L323 18H17Z"
-          fill="none"
-          stroke={rim}
-          strokeOpacity="0.42"
-          strokeWidth="1"
-        />
-        <polygon points="170,3 177,12 170,21 163,12" fill={rim} />
-      </svg>
-      <div className="relative z-10 flex items-center gap-2.5 sm:gap-3 px-1.5 sm:px-2">
-        {bossType ? <GhostPortraitIcon type={bossType} size={32} /> : null}
-        <div className="text-center flex flex-col items-center min-w-0">
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 -top-[9px] -translate-x-1/2 w-4 h-4"
+        >
+          <polygon points="8,1 15,8 8,15 1,8" fill={rim} />
+        </svg>
+        {bossType ? (
+          <div className="relative z-10 shrink-0">
+            <GhostPortraitIcon type={bossType} size={32} />
+          </div>
+        ) : null}
+        <div className="relative z-10 text-center flex flex-col items-center min-w-0">
           <div
-            className={`ss-disp text-base sm:text-2xl [@media(max-height:450px)]:text-base font-black tracking-[0.08em] leading-none drop-shadow ${isBoss ? 'bg-gradient-to-b from-[#fdf2d0] to-[#e0798b] bg-clip-text text-transparent' : 'bg-gradient-to-b from-[#fdf5dc] to-[#d4af37] bg-clip-text text-transparent'}`}
+            className={`ss-disp text-base sm:text-2xl [@media(max-height:450px)]:text-base font-black tracking-[0.08em] leading-tight text-center drop-shadow ${isBoss ? 'bg-gradient-to-b from-[#fdf2d0] to-[#e0798b] bg-clip-text text-transparent' : 'bg-gradient-to-b from-[#fdf5dc] to-[#d4af37] bg-clip-text text-transparent'}`}
           >
             {title}
           </div>
           <div
-            className={`ss-ui text-[10px] sm:text-[11px] md:text-[13px] font-bold tracking-[0.08em] uppercase mt-0.5 sm:mt-1 leading-tight text-center max-w-[80vw] ${isBoss ? 'text-[#ffd6de]' : 'text-[#a7f3e0]'}`}
+            className={`ss-ui text-[11px] sm:text-xs md:text-[13px] font-bold tracking-[0.06em] uppercase mt-1 leading-snug text-center break-words ${isBoss ? 'text-[#ffd6de]' : 'text-[#a7f3e0]'}`}
           >
             {subtitle}
           </div>
         </div>
       </div>
+      <RibbonSwallowtailWing
+        gradId={rightGradId}
+        fillTop={fillTop}
+        fillBot={fillBot}
+        rim={rim}
+        flipped
+      />
     </div>
   )
 }

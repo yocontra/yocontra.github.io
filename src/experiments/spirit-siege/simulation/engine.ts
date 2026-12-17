@@ -176,7 +176,7 @@ export function spawnBurstInPool(
 }
 
 type Pt3 = readonly [number, number, number]
-type BeamSpec = readonly [...Pt3, ...Pt3, string]
+type BeamSpec = readonly [...Pt3, ...Pt3, string, boolean?]
 type PoolSpec = readonly [
   number,
   number,
@@ -215,20 +215,39 @@ export function spawnMuzzleInPool(
 
 export function spawnBeamInPool(
   beams: readonly BeamItem[],
-  [ax, ay, az, bx, by, bz, color]: BeamSpec,
+  [ax, ay, az, bx, by, bz, color, straight = false]: BeamSpec,
 ): void {
+  if (straight) {
+    const beam = beams.find((b) => !b.active)
+    if (beam) {
+      Object.assign(beam, {
+        active: true,
+        ax,
+        ay,
+        az,
+        bx,
+        by,
+        bz,
+        life: 0.24,
+        maxLife: 0.24,
+        color,
+      })
+    }
+    return
+  }
+  const segCount = 5
   let [px, py, pz] = [ax, ay, az]
-  for (let sIdx = 1; sIdx <= 3; sIdx++) {
-    const [frac, isLast] = [sIdx / 3, sIdx === 3]
-    const jitter = isLast ? 0 : 0.42
+  for (let sIdx = 1; sIdx <= segCount; sIdx++) {
+    const [frac, isLast] = [sIdx / segCount, sIdx === segCount]
+    const jitter = isLast ? 0 : 0.46
     const [nx, ny, nz] = [
       ax + (bx - ax) * frac + (Math.random() - 0.5) * jitter,
-      ay + (by - ay) * frac + (isLast ? 0 : 0.25 + (Math.random() - 0.5) * 0.35),
+      ay + (by - ay) * frac + (isLast ? 0 : 0.22 + (Math.random() - 0.5) * 0.36),
       az + (bz - az) * frac + (Math.random() - 0.5) * jitter,
     ]
     const beam = beams.find((b) => !b.active)
     if (beam) {
-      const col = sIdx === 2 ? '#ffffff' : color
+      const col = sIdx === 2 || sIdx === 4 ? '#ffffff' : color
       Object.assign(beam, {
         active: true,
         ax: px,
@@ -237,8 +256,8 @@ export function spawnBeamInPool(
         bx: nx,
         by: ny,
         bz: nz,
-        life: 0.2,
-        maxLife: 0.2,
+        life: 0.22,
+        maxLife: 0.22,
         color: col,
       })
     }

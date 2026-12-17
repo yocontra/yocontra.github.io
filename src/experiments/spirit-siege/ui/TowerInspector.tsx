@@ -29,7 +29,7 @@ import {
 import { TowerArtIcon } from './icons/TowerIcons.tsx'
 
 const RULE_DESC: Record<TargetRule, string> = {
-  first: 'Targets the ghost closest to your sanctuary',
+  first: 'Targets the ghost closest to your house',
   last: 'Targets the ghost furthest back on the path',
   close: 'Targets the ghost closest to this tower',
   strong: 'Targets the highest-HP ghost in range',
@@ -282,19 +282,19 @@ function LinearUpgradeSlot(p: TowerInspectorProps) {
         lvl: `L${payload.nextLevel}`,
         border: 'border-[#d4af37]/60',
         title: `Lv.${payload.nextLevel} ${nextUp.name} (${formatNumber(scaledCost)} Coins${miss}) — ${nextUp.desc}. Click or hold to inspect; click again to upgrade.`,
-        className: `px-2.5 ${hl}`,
+        className: `px-1.5 sm:px-2.5 ${hl}`,
       })}
     >
-      <div className="flex items-center justify-center gap-2 leading-tight w-full min-w-0 pr-5">
-        <span className="h-[26px] flex items-center justify-center shrink-0">
+      <div className="flex items-center justify-center gap-1.5 sm:gap-2 leading-tight w-full min-w-0 pr-4 sm:pr-5">
+        <span className="h-[24px] sm:h-[26px] flex items-center justify-center shrink-0">
           {tower.branch === 'none' ? (
-            <TowerArtIcon type={tower.type} size={26} />
+            <TowerArtIcon type={tower.type} size={24} />
           ) : (
-            <BranchArtIcon branch={tower.branch} size={26} />
+            <BranchArtIcon branch={tower.branch} size={24} />
           )}
         </span>
-        <div className="flex flex-col items-start justify-center gap-1 min-w-0">
-          <span className="text-[11px] md:text-[13px] font-bold text-[#ffffff] leading-[1.12] text-left">
+        <div className="flex flex-col items-start justify-center gap-0.5 sm:gap-1 min-w-0">
+          <span className="text-[10px] sm:text-[11px] md:text-[13px] font-bold text-[#ffffff] leading-[1.1] text-left">
             {nextUp.name}
           </span>
           {coinPill(scaledCost, canAfford, false)}
@@ -309,20 +309,20 @@ export function TowerInspector(p: TowerInspectorProps) {
   const refund = Math.round(tower.totalSpent * 0.72)
 
   return (
-    <div className="w-full h-full flex items-center justify-between gap-1.5 min-w-0">
+    <div className="w-full h-full flex items-center justify-between gap-1 sm:gap-1.5 min-w-0">
       <StackBtn
         ui
         variant="sky"
         size="tile"
         title={`Targeting: ${tower.targetRule.toUpperCase()} — ${RULE_DESC[tower.targetRule]}. Click to cycle.`}
         onClick={() => p.onCycleTargetRule(tower.id)}
-        className="shrink-0 h-full w-[64px] sm:w-[70px] md:w-[78px] px-1"
+        className="shrink-0 h-full w-[48px] min-[375px]:w-[52px] min-[860px]:w-[68px] px-0.5 sm:px-1"
         icon={<TargetRuleIcon rule={tower.targetRule} size={18} />}
         label={tower.targetRule}
-        iconClass="h-[20px]"
-        labelClass="text-[10px] md:text-xs font-extrabold uppercase tracking-[0.02em] leading-none"
+        iconClass="h-[19px] sm:h-[20px]"
+        labelClass="text-[9px] min-[375px]:text-[9.5px] min-[860px]:text-xs font-extrabold uppercase tracking-[0.02em] leading-none"
       />
-      <div className="flex-1 min-w-0 h-full flex items-center gap-1.5">
+      <div className="flex-1 min-w-0 h-full flex items-center gap-1 sm:gap-1.5">
         {tower.level === 1 || tower.level === 3 || tower.level === 4 ? (
           <LinearUpgradeSlot {...p} />
         ) : null}
@@ -347,7 +347,7 @@ export function TowerInspector(p: TowerInspectorProps) {
                     lvl: 'L3',
                     border: 'border-[#d4af37]/55',
                     title: `Lv.3 Path: ${br.name} (${formatNumber(cost)} Coins${miss}) — ${payload.desc}. Click or hold to inspect; click again to choose path.`,
-                    className: `px-1.5 ${inspect ? 'ring-2 ring-[#fef08a]' : ''}`,
+                    className: `px-1 sm:px-1.5 ${inspect ? 'ring-2 ring-[#fef08a]' : ''}`,
                   })}
                 >
                   <div className="flex flex-col items-center justify-center gap-1 leading-none w-full min-w-0">
@@ -356,7 +356,7 @@ export function TowerInspector(p: TowerInspectorProps) {
                         className="w-2 h-2 rounded-full shrink-0 border border-white/40"
                         style={{ backgroundColor: br.accentColor }}
                       />
-                      <span className="text-[10px] md:text-xs font-bold text-[#ffffff] leading-[1.1] text-center">
+                      <span className="text-[9.5px] sm:text-[10px] md:text-xs font-bold text-[#ffffff] leading-[1.08] text-center break-words">
                         {br.name}
                       </span>
                     </div>
@@ -382,11 +382,11 @@ export function TowerInspector(p: TowerInspectorProps) {
         size="tile"
         title={`Sell this tower and recover +${formatNumber(refund)} Ghost Coins (72% refund)`}
         onClick={() => p.onSellTower(tower.id)}
-        className="shrink-0 h-full w-[56px] md:w-[66px] px-1"
-        icon={<SellCoinBagIcon size={20} />}
+        className="shrink-0 h-full w-[46px] min-[375px]:w-[50px] min-[860px]:w-[64px] px-0.5 sm:px-1"
+        icon={<SellCoinBagIcon size={19} />}
         label={`+${formatNumber(refund)}`}
-        iconClass="h-[20px]"
-        labelClass="text-[10px] md:text-xs font-extrabold text-[#fef08a] leading-none tabular-nums"
+        iconClass="h-[19px] sm:h-[20px]"
+        labelClass="text-[9px] min-[375px]:text-[9.5px] min-[860px]:text-xs font-extrabold text-[#fef08a] leading-none tabular-nums"
       />
       <StackBtn
         ui
@@ -394,11 +394,11 @@ export function TowerInspector(p: TowerInspectorProps) {
         size="tile"
         title="Close tower inspector and return to the 6-tower picker"
         onClick={p.onClearSelection}
-        className="shrink-0 h-full w-[48px] md:w-[58px] px-1"
+        className="shrink-0 h-full w-[40px] min-[375px]:w-[44px] min-[860px]:w-[56px] px-0.5 sm:px-1"
         icon={<TowerGridIcon size={18} />}
         label="Back"
-        iconClass="h-[20px]"
-        labelClass="text-[10px] md:text-xs font-bold leading-none"
+        iconClass="h-[19px] sm:h-[20px]"
+        labelClass="text-[9px] min-[375px]:text-[9.5px] min-[860px]:text-xs font-bold leading-none"
       />
     </div>
   )

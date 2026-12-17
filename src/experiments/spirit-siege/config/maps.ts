@@ -5,7 +5,7 @@ import { EXPERT_MAPS } from './mapsExpert.ts'
 import { INTERMEDIATE_MAPS } from './mapsIntermediate.ts'
 
 /**
- * 24 Handcrafted, Structurally Unique Sanctuary Estates across 4 Difficulty Tiers & 6 Biomes.
+ * 24 Handcrafted, Structurally Unique Haunted House Estates across 4 Difficulty Tiers & 6 Biomes.
  * Every waypoint sits on exact even grid coordinates (col * 2, row * 2) in [-16..16] x [-10..10].
  */
 export const STORY_MAPS: HouseMapDef[] = [

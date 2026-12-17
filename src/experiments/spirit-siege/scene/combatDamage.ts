@@ -12,6 +12,7 @@ import {
 } from '../simulation/engine.ts'
 import type { SimulationState } from '../simulation/types.ts'
 import type {
+  CalloutKind,
   ComboCallout,
   GameState,
   GhostInstance,
@@ -41,19 +42,57 @@ export interface ApplyGhostDamageOpts extends DamageEvalOpts {
   sourceTowerId?: string
 }
 
-const BLOCKED_MSGS = {
-  fire_immune: ['FIRE IMMUNE!', '#fb923c'],
-  ice_immune: ['ICE IMMUNE!', '#7dd3fc'],
-  iron_immune: ['IRON! USE LANTERN/ALCH', '#cbd5e1'],
-} as const
+const BLOCKED_KIND: Record<
+  'fire_immune' | 'ice_immune' | 'iron_immune',
+  readonly [CalloutKind, string]
+> = {
+  fire_immune: ['immune_fire', '#fb923c'],
+  ice_immune: ['immune_ice', '#7dd3fc'],
+  iron_immune: ['immune_iron', '#cbd5e1'],
+}
+
+const NOISY_CALLOUT_KINDS = new Set<CalloutKind>([
+  'armor',
+  'shock',
+  'ice',
+  'immune_fire',
+  'immune_ice',
+  'immune_iron',
+  'reveal',
+  'shatter',
+])
 
 export function pushCombatCallout(
   sim: SimulationState,
   setCallouts: SceneStateSetters['setComboCallouts'],
-  [text, color, x, y, z]: readonly [string, string, number, number, number],
+  [text, color, x, y, z, kind]: readonly [string, string, number, number, number, CalloutKind?],
 ): void {
-  const item: ComboCallout = { id: sim.nextCalloutId++, text, color, x, y, z, life: 1.05 }
-  sim.callouts = [...sim.callouts.slice(-5), item]
+  if (kind && NOISY_CALLOUT_KINDS.has(kind)) {
+    const existing = sim.callouts.find(
+      (c) => c.kind === kind && (c.life > 0.36 || Math.hypot(c.x - x, c.z - z) < 3.5),
+    )
+    if (existing) {
+      existing.text = text
+      existing.color = color
+      existing.x = x
+      existing.y = y
+      existing.z = z
+      existing.life = 0.72
+      setCallouts([...sim.callouts])
+      return
+    }
+  }
+  const item: ComboCallout = {
+    id: sim.nextCalloutId++,
+    text,
+    color,
+    ...(kind ? { kind } : {}),
+    x,
+    y,
+    z,
+    life: 0.72,
+  }
+  sim.callouts = [...sim.callouts.slice(-2), item]
   setCallouts([...sim.callouts])
 }
 
@@ -111,7 +150,7 @@ export function registerComboStreakInSim(
 export function triggerElementalCombo(
   env: WaveControlEnv,
   o: {
-    label: string
+    kind: CalloutKind
     discover: string
     color: string
     calloutColor?: string
@@ -131,13 +170,14 @@ export function triggerElementalCombo(
   cb.onScreenFlash?.('combo')
   cb.onGoalProgress('trigger_combos', 1)
   cb.onDiscoverCombo(o.discover)
-  const suffix = sim.comboStreak >= 2 ? ` x${sim.comboStreak}` : ''
+  const suffix = sim.comboStreak >= 2 ? `x${sim.comboStreak}` : ''
   pushCombatCallout(sim, env.setters.setComboCallouts, [
-    `${o.label}${suffix}`,
+    suffix,
     o.calloutColor ?? o.color,
     o.x,
     o.y ?? 2.35,
     o.z,
+    o.kind,
   ])
 }
 
@@ -153,7 +193,7 @@ export const emitMuzzleVec = (
 ) => spawnMuzzleInPool(sim.particles, p, d, c)
 export const emitBeam = (
   sim: SimulationState,
-  a: readonly [number, number, number, number, number, number, string],
+  a: readonly [number, number, number, number, number, number, string, boolean?],
 ) => spawnBeamInPool(sim.beams, a)
 export const emitShockRing = (sim: SimulationState, a: readonly [number, number, number, string]) =>
   spawnRingInPool(sim.rings, a)
@@ -192,18 +232,18 @@ function spawnDeathChildren(
   sim: SimulationState,
   ctx: GhostDamageContext,
 ): void {
-  const note = (text: string, col: string, dy: number) =>
-    pushCombatCallout(sim, ctx.setters.setComboCallouts, [text, col, g.x, g.y + dy, g.z])
+  const note = (text: string, col: string, dy: number, kind: CalloutKind) =>
+    pushCombatCallout(sim, ctx.setters.setComboCallouts, [text, col, g.x, g.y + dy, g.z, kind])
   const pair = (t: GhostType, a: number, b: number) =>
     spawnTwinPair(ctx, g, t, [
       [-a, b],
       [a, -b],
     ])
   if (g.type === 'dreadnought') {
-    note('DREADNOUGHT CRACKED! 2 SHIPS!', '#fb7185', 3.1)
+    note('2 SHIPS', '#fb7185', 3.1, 'shatter')
     pair('ship', 0.55, 0.45)
   } else if (g.type === 'ship') {
-    note('SHIP SUNK! CREW ESCAPED!', '#2dd4bf', 2.9)
+    note('CREW', '#2dd4bf', 2.9, 'shatter')
     spawnTwinPair(ctx, g, 'heavy', [[0, 0]])
     pair('fast', Math.cos(0.5) * 0.6, -Math.sin(0.5) * 0.6)
   } else if (!fromIceBreak) {
@@ -211,7 +251,7 @@ function spawnDeathChildren(
       spawnTwinPair(ctx, g, 'ship', [[0, 0]])
       pair('wraith_knight', 0.5, 0.35)
     } else if (g.type === 'porcelain') {
-      note('SHELL SHATTERED!', '#e7d7c1', 2.3)
+      note('', '#e7d7c1', 2.3, 'shatter')
       pair('split', 0.42, 0.3)
     } else if (g.type === 'split') {
       pair('fast', 0.35, 0.25)
@@ -275,11 +315,12 @@ function handleGhostBanished(
     if (sim.isEndless && (isBoss || isDread)) {
       cb.onBonusGems?.(5)
       pushCombatCallout(sim, setters.setComboCallouts, [
-        '+5 GEMS!',
+        '+5',
         '#fde047',
         ghost.x,
         2.7,
         ghost.z,
+        'gems',
       ])
     }
   } else {
@@ -302,13 +343,14 @@ export function applyGhostDamage(
     gameAudio.playHitImpact(res.blockedReason === 'ice_immune' ? 'ice' : 'fire', true)
     if (ghost.hitFlash <= 0) {
       ghost.hitFlash = 0.18
-      const [text, color] = BLOCKED_MSGS[res.blockedReason]
+      const [kind, color] = BLOCKED_KIND[res.blockedReason]
       pushCombatCallout(sim, ctx.setters.setComboCallouts, [
-        text,
+        '',
         color,
         ghost.x,
         ghost.y + 2.1,
         ghost.z,
+        kind,
       ])
     }
     return false
@@ -320,11 +362,12 @@ export function applyGhostDamage(
     emitBurstParticles(sim, [ghost.x, ghost.y + 1.1, ghost.z, '#cbd5e1', 12, 4])
     gameAudio.playSwordClash()
     pushCombatCallout(sim, ctx.setters.setComboCallouts, [
-      'ARMOR CRACKED!',
+      '',
       '#fde047',
       ghost.x,
       ghost.y + 2.2,
       ghost.z,
+      'armor',
     ])
   }
   if (!res.killed) {

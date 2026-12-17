@@ -394,13 +394,13 @@ describe('spirit-siege onboarding auto-advance', () => {
 
     expect(ptr('pick_tower')).toEqual({
       targetId: 'pick_fire',
-      label: 'Pick Brazier',
+      label: 'Pick Flame',
       hotkey: '1',
       tone: 'gold',
     })
     expect(ptr('pick_tower', makeHud(), { showTouchControls: true })).toEqual({
       targetId: 'pick_fire',
-      label: 'Tap Brazier',
+      label: 'Tap Flame',
       tone: 'gold',
     })
     expect(ptr('place_tower', makeHud(), { quickBuildType: 'fire' })).toBeNull()

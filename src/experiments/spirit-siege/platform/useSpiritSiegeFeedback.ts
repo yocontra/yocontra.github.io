@@ -180,6 +180,14 @@ export function useSiegeTransientFeedback({
     if (prevGameKeyRef.current !== gameKey) {
       prevGameKeyRef.current = gameKey
       rewardedMilestonesRef.current.clear()
+      for (const key of ['banner', 'flash', 'coin', 'hold'] as const) {
+        globalThis.clearTimeout(timers.current[key])
+        timers.current[key] = undefined
+      }
+      setRoundBanner(null)
+      setScreenFlash('none')
+      setInspectedUpgrade(null)
+      setCoinPop(false)
     }
   }, [gameKey])
 

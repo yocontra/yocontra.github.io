@@ -16,7 +16,7 @@ import {
   type ShockRingItem,
   type SimulationState,
 } from '../simulation/types.ts'
-import type { PoolVisualRefs } from './sceneTypes.ts'
+import type { BeamVisualSlot, PoolVisualRefs } from './sceneTypes.ts'
 
 const [_dummyObj, _tmpColor, _quat] = [new Object3D(), new Color(), new Quaternion()]
 const [_vecA, _vecB, _upVec] = [new Vector3(), new Vector3(), new Vector3(0, 1, 0)]
@@ -123,24 +123,47 @@ function stepActivePool<T extends { active: boolean; life: number }>(
 
 export function syncActiveBeams(
   beams: readonly BeamItem[],
-  beamRefs: (Mesh | null)[],
+  beamSlots: readonly BeamVisualSlot[],
   rawDt: number,
 ): void {
-  stepActivePool(beams, beamRefs, rawDt, (b, m) => {
+  for (let i = 0; i < beams.length; i++) {
+    const [b, slot] = [beams[i], beamSlots[i]]
+    const grp = slot?.group
+    if (!(b && grp)) {
+      continue
+    }
+    if (!b.active) {
+      grp.visible = false
+      continue
+    }
+    b.life -= rawDt
+    if (b.life <= 0) {
+      b.active = false
+      grp.visible = false
+      continue
+    }
     _vecA.set(b.ax, b.ay, b.az)
     _vecB.set(b.bx, b.by, b.bz)
     const len = _vecA.distanceTo(_vecB)
     if (len > 0.002) {
-      m.position.copy(_vecA).lerp(_vecB, 0.5)
-      m.quaternion.copy(_quat.setFromUnitVectors(_upVec, _vecB.sub(_vecA).divideScalar(len)))
-      m.scale.set(1, Math.max(0.1, len), 1)
+      grp.visible = true
+      grp.position.copy(_vecA).lerp(_vecB, 0.5)
+      grp.quaternion.copy(_quat.setFromUnitVectors(_upVec, _vecB.sub(_vecA).divideScalar(len)))
+      grp.scale.set(1, Math.max(0.1, len), 1)
     } else {
-      m.visible = false
+      grp.visible = false
+      continue
     }
-    const mat = m.material as MeshBasicMaterial
-    mat.color.set(b.color)
-    mat.opacity = b.life / b.maxLife
-  })
+    const alpha = b.life / b.maxLife
+    if (slot.coreMat) {
+      slot.coreMat.color.set('#ffffff')
+      slot.coreMat.opacity = Math.min(1, alpha * 1.15)
+    }
+    if (slot.glowMat) {
+      slot.glowMat.color.set(b.color)
+      slot.glowMat.opacity = alpha * 0.88
+    }
+  }
 }
 
 export function syncActiveRings(
@@ -185,20 +208,51 @@ export function syncProjectileMeshTransform(
   prev: { x: number; y: number; z: number },
   refs: PoolVisualRefs,
 ): void {
-  const grp = refs.projGroupRefs.current[idx]
+  const [grp, slot] = [refs.projGroupRefs.current[idx], refs.projSlotRefs.current[idx]]
   if (!grp) {
     return
   }
   grp.visible = true
   grp.position.set(p.x, p.y, p.z)
   grp.scale.setScalar(p.size)
-  _vecA.set(p.x - prev.x, p.y - prev.y, p.z - prev.z)
-  if (_vecA.lengthSq() > 0.000_01) {
-    grp.quaternion.copy(_quat.setFromUnitVectors(_upVec, _vecA.normalize()))
+  if (p.type === 'alch') {
+    grp.rotation.set(p.t * Math.PI * 5, p.t * Math.PI * 3, 0)
+  } else {
+    _vecA.set(p.x - prev.x, p.y - prev.y, p.z - prev.z)
+    if (_vecA.lengthSq() > 0.000_01) {
+      grp.quaternion.copy(_quat.setFromUnitVectors(_upVec, _vecA.normalize()))
+    }
   }
-  refs.projCoreMatRefs.current[idx]?.color.set(p.coreColor)
-  refs.projShellMatRefs.current[idx]?.color.set(p.color)
-  refs.projTailMatRefs.current[idx]?.color.set(p.color)
+  if (!slot) {
+    return
+  }
+  const [isSun, isAlch] = [p.type === 'sun', p.type === 'alch']
+  if (slot.fireGroup) {
+    slot.fireGroup.visible = !(isSun || isAlch)
+    if (slot.fireGroup.visible) {
+      slot.fireGroup.rotation.y = p.traveled * 3.2
+    }
+  }
+  if (slot.sunGroup) {
+    slot.sunGroup.visible = isSun
+    if (isSun) {
+      slot.sunGroup.rotation.y = p.traveled * 4.5
+    }
+  }
+  if (slot.alchGroup) {
+    slot.alchGroup.visible = isAlch
+  }
+  if (isAlch) {
+    slot.alchLiquidMat?.color.set(p.color)
+    slot.alchGlowMat?.color.set(p.coreColor)
+  } else if (isSun) {
+    slot.sunCoreMat?.color.set(p.coreColor)
+    slot.sunGlowMat?.color.set(p.color)
+  } else {
+    slot.fireCoreMat?.color.set(p.coreColor)
+    slot.fireShellMat?.color.set(p.color)
+    slot.fireTailMat?.color.set(p.color)
+  }
 }
 
 export function syncAcidPoolMeshTransform(

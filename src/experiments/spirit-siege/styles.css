@@ -87,16 +87,6 @@
   transform: translateY(0.05em);
 }
 
-.ss-btn::before {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  border-radius: inherit;
-  pointer-events: none;
-  border: 1px solid var(--ss-inner, rgba(232, 207, 138, 0.28));
-  z-index: 1;
-}
-
 .ss-btn::after {
   content: "";
   position: absolute;
@@ -128,11 +118,11 @@
 }
 
 .ss-btn:active:not(:disabled) {
-  transform: translateY(2.5px) scale(0.988);
+  transform: translateY(3px);
   box-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.55),
+    inset 0 1.5px 4px rgba(0, 0, 0, 0.5),
     0 1px 0 var(--ss-lip, #0a070d),
-    0 2px 6px rgba(0, 0, 0, 0.6);
+    0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
 .ss-btn:focus-visible {
@@ -150,7 +140,7 @@
 }
 
 .ss-tower-card:active:not(:disabled) {
-  transform: translateY(2px) scale(0.97);
+  transform: translateY(2.5px);
 }
 .ss-no-scrollbar {
   scrollbar-width: none;
@@ -215,6 +205,27 @@
 .ss-coach-glow {
   animation: ssCoachGlow 1.15s ease-in-out infinite;
 }
+@keyframes ssCalloutRise {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.84);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  75% {
+    opacity: 0.92;
+    transform: translateY(-9px) scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.92);
+  }
+}
+.ss-callout-rise {
+  animation: ssCalloutRise 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 .ss-ui {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -260,5 +271,157 @@
   }
   .ss-safe-b12 {
     padding-bottom: calc(12px + var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+
+  .ss-dock-host {
+    container: ss-dock / inline-size;
+    width: 100%;
+    max-width: 1060px;
+  }
+
+  .ss-dock-shell {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+    pointer-events: none;
+  }
+
+  .ss-dock-segment {
+    position: relative;
+    pointer-events: auto;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 2px solid rgba(201, 162, 75, 0.55);
+    border-radius: 12px;
+    padding: 6px;
+    background-image: var(--ss-dock-bg);
+    box-shadow: var(--ss-dock-shadow);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+  }
+
+  .ss-dock-tower-row {
+    height: 62px;
+  }
+
+  .ss-dock-action-row {
+    height: 50px;
+  }
+
+  .ss-dock-divider,
+  .ss-dock-inner-divider,
+  .ss-dock-corners-merged {
+    display: none;
+  }
+
+  @container ss-dock (min-width: 620px) {
+    .ss-dock-shell {
+      position: relative;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      overflow: hidden;
+      border: 2px solid rgba(201, 162, 75, 0.55);
+      border-radius: 12px;
+      padding: 6px 8px;
+      background-image: var(--ss-dock-bg);
+      box-shadow: var(--ss-dock-shadow);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+    }
+
+    .ss-dock-segment {
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      background-image: none;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      width: auto;
+      overflow: visible;
+    }
+
+    .ss-dock-towers {
+      flex: 6 1 0%;
+    }
+
+    .ss-dock-actions {
+      flex: 5 1 0%;
+    }
+
+    .ss-dock-tower-row,
+    .ss-dock-action-row {
+      height: 64px;
+    }
+
+    .ss-dock-divider,
+    .ss-dock-corners-merged {
+      display: block;
+    }
+
+    .ss-dock-corners-split {
+      display: none;
+    }
+  }
+
+  @container ss-dock (min-width: 740px) {
+    .ss-dock-tower-row,
+    .ss-dock-action-row {
+      height: 68px;
+    }
+  }
+
+  @container ss-dock (min-width: 860px) {
+    .ss-dock-shell {
+      gap: 8px;
+      padding: 6px 10px;
+    }
+
+    .ss-dock-tower-row,
+    .ss-dock-action-row {
+      height: 76px;
+    }
+
+    .ss-dock-inner-divider {
+      display: block;
+    }
+  }
+
+  @media (max-height: 450px) {
+    .ss-dock-shell {
+      gap: 4px;
+    }
+
+    .ss-dock-segment {
+      padding: 4px 6px;
+    }
+
+    .ss-dock-tower-row {
+      height: 52px;
+    }
+
+    .ss-dock-action-row {
+      height: 46px;
+    }
+
+    @container ss-dock (min-width: 620px) {
+      .ss-dock-shell {
+        padding: 4px 8px;
+      }
+
+      .ss-dock-segment {
+        padding: 0;
+      }
+
+      .ss-dock-tower-row,
+      .ss-dock-action-row {
+        height: 54px;
+      }
+    }
   }
 }

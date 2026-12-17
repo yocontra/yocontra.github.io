@@ -1,8 +1,15 @@
 import { type RefObject, useCallback, useRef } from 'react'
-import { STORY_MAPS } from '../config/maps.ts'
-import { TOTAL_STORY_LEVELS } from '../config/rules.ts'
+import { getMapForLevel, STORY_MAPS } from '../config/maps.ts'
+import { getConfig, STORY_CAMPAIGN_ROUNDS, TOTAL_STORY_LEVELS } from '../config/rules.ts'
+import { getInitialRunResources } from '../simulation/economy.ts'
 import type { GameControlApi } from '../simulation/types.ts'
-import type { DailyTwistId, GameState, HudSnapshot } from '../types.ts'
+import type {
+  DailyTwistId,
+  DifficultyId,
+  GameState,
+  HomeUpgradesState,
+  HudSnapshot,
+} from '../types.ts'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
 import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
@@ -11,6 +18,63 @@ import { getOnboardingStepRibbon, resolveOnboardingPointer } from './onboarding.
 import type { SpiritSiegeSaveData } from './save.ts'
 import type { SiegeStateHooks } from './useSpiritSiegeController.ts'
 import type { SiegeFlags } from './useSpiritSiegeFeedback.ts'
+
+export const INITIAL_HUD: HudSnapshot = {
+  ...Object.fromEntries(
+    'ghostsRemaining shockCooldown boostCooldown boostActiveTimer earlyWaveBonus waveCountdown comboStreak towerCount maxTowerLevel powersUsedCount wavesCleared'
+      .split(' ')
+      .map((k) => [k, 0]),
+  ),
+  coins: getConfig('startingCoins'),
+  houseHealth: getConfig('startingHouseHealth'),
+  maxHouseHealth: getConfig('startingHouseHealth'),
+  wave: 1,
+  totalWaves: STORY_CAMPAIGN_ROUNDS,
+  isEndless: false,
+  autoNextWave: false,
+  waveActive: false,
+  speedMult: 1,
+  shockMaxCooldown: getConfig('shockBellCooldown'),
+  boostMaxCooldown: getConfig('speedBoostCooldown'),
+  selectedPadId: null,
+  selectedTower: null,
+  activePowerMode: 'none',
+  nextWavePreview: [],
+  canCallWaveEarly: true,
+  activePerks: [],
+  goldenWispActive: false,
+  difficulty: 'normal',
+  waveTotalGhosts: 1,
+  bossHud: null,
+  selectedTowerStats: null,
+  runStats: { ghostsStopped: 0, combosTriggered: 0, mvpTower: null },
+} as unknown as HudSnapshot
+
+export function buildFreshHud(p: {
+  level: number
+  difficulty: DifficultyId
+  homeUpgrades: HomeUpgradesState
+  assistOn: boolean
+  dailyTwist: DailyTwistId
+  isEndless: boolean
+}): HudSnapshot {
+  const mapDef = getMapForLevel(p.level, p.dailyTwist)
+  const { initialCoins, initialMaxHp } = getInitialRunResources({
+    mapDef,
+    difficulty: p.difficulty,
+    porchLampsLevel: p.homeUpgrades.porch_lamps,
+    sturdyRoofLevel: p.homeUpgrades.sturdy_roof,
+    assistOn: p.assistOn,
+  })
+  return {
+    ...INITIAL_HUD,
+    coins: initialCoins,
+    houseHealth: initialMaxHp,
+    maxHouseHealth: initialMaxHp,
+    difficulty: p.difficulty,
+    isEndless: p.isEndless,
+  }
+}
 
 export function resolveMusicIntensity(
   status: GameState['status'],
@@ -56,6 +120,9 @@ export interface SiegeActionsParams {
   st: SiegeStateHooks
   dailyTwistInfo: DailyTwistId
   initialHasRun: boolean
+  homeUpgrades: HomeUpgradesState
+  difficulty: DifficultyId
+  assistOnRef: RefObject<boolean>
   sharedInputRef: RefObject<InputSnapshot>
   levelStartScoreRef: RefObject<number>
   prevLevelRef: RefObject<number>
@@ -105,10 +172,21 @@ export function useSiegeRunActions(params: SiegeActionsParams) {
       p.flagsRef.current.won = false
       Object.assign(p.sharedInputRef.current, createInitialInputSnapshot())
       closeOverlays()
+      const nextTwist: DailyTwistId = daily ? p.dailyTwistInfo : 'none'
       st.setLastStageReward(null)
       st.setIsDailyMode(daily)
       st.setStartEndlessMode(endless)
-      st.setDailyTwist(daily ? p.dailyTwistInfo : 'none')
+      st.setDailyTwist(nextTwist)
+      st.setHud(
+        buildFreshHud({
+          level: clampedLevel,
+          difficulty: p.difficulty,
+          homeUpgrades: p.homeUpgrades,
+          assistOn: p.assistOnRef.current,
+          dailyTwist: nextTwist,
+          isEndless: endless,
+        }),
+      )
       st.setGameState((prev) => ({ ...prev, status: 'PLAYING', level: clampedLevel, score }))
       st.setGameKey((prev) => prev + 1)
     },
@@ -137,7 +215,9 @@ export function useSiegeRunActions(params: SiegeActionsParams) {
     gameAudio.playCrispClick()
     haptics.tick()
     closeOverlays()
+    ref.current.st.setHud(INITIAL_HUD)
     ref.current.st.setGameState((prev) => ({ ...prev, status: 'START' }))
+    ref.current.st.setGameKey((prev) => prev + 1)
   }, [closeOverlays])
 
   const handleCancelKey = useCallback(() => {

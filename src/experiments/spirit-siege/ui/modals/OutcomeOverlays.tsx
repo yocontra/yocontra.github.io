@@ -134,7 +134,7 @@ function OutcomeCard(p: OutcomeCardProps) {
             <MasteryStarIcon
               key={s}
               filled={s <= (p.stars ?? 3)}
-              size={p.title === 'Sanctuary Safe!' ? 34 : 36}
+              size={p.title === 'House Safe!' ? 34 : 36}
             />
           ))}
         </div>
@@ -144,7 +144,7 @@ function OutcomeCard(p: OutcomeCardProps) {
       >
         <span
           className="inline-flex items-center justify-center gap-1.5 leading-none"
-          title={p.title === 'Sanctuary Safe!' ? 'Run Score' : 'Final Score'}
+          title={p.title === 'House Safe!' ? 'Run Score' : 'Final Score'}
         >
           <Trophy size={14} className="text-[#d4af37]" />
           <span className="ss-opt-text">{formatNumber(p.score)}</span>
@@ -221,7 +221,7 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
     spec = {
       tone: 'victory',
       theme: THEMES.safe,
-      title: 'Sanctuary Safe!',
+      title: 'House Safe!',
       crest: <HouseProtectedShield size={54} />,
       score: gameState.score,
       stars: lastStageReward?.stars ?? 3,
@@ -229,7 +229,7 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
       runStats: hud.runStats,
       primary: [
         'emerald',
-        'Advance to the next sanctuary estate in the campaign',
+        'Advance to the next house estate in the campaign',
         () => {
           const nextLvl = Math.min(TOTAL_STORY_LEVELS, c.gameStateRef.current.level + 1)
           c.setSelectedStartLevel(nextLvl)
@@ -237,19 +237,19 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
           c.startRun(nextLvl, c.gameStateRef.current.score, false)
         },
         'play',
-        'NEXT SANCTUARY',
+        'NEXT HOUSE',
       ],
       secondaries: [
         [
           'sky',
-          'Keep defending this sanctuary into infinite Endless rounds',
+          'Keep defending this house into infinite Endless rounds',
           continueEndless,
           'inf18',
           'Endless',
         ],
         [
           'ironBrass',
-          'Preview your 3D Sanctuary & spend Star Gems on Sanctuary Upgrades',
+          'Preview your 3D House & spend Star Gems on House Upgrades',
           () => {
             gameAudio.playCrispClick()
             c.setActiveSubModal('upgrades')
@@ -263,7 +263,7 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
     spec = {
       tone: 'victory',
       theme: THEMES.victory,
-      title: isDailyMode ? 'Daily Challenge Won!' : 'All Sanctuaries Safe!',
+      title: isDailyMode ? 'Daily Challenge Won!' : 'All Houses Safe!',
       crest: <VictoryTrophyCrest size={58} />,
       score: gameState.score,
       stars: lastStageReward?.stars ?? 3,
@@ -295,7 +295,7 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
     spec = {
       tone: 'danger',
       theme: THEMES.defeat,
-      title: 'Sanctuary Breached!',
+      title: 'House Breached!',
       crest: <DefeatLanternCrest size={54} />,
       score: gameState.score,
       labelColor: '#c99aa3',
@@ -308,8 +308,17 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
       runStats: hud.runStats,
       primary: [
         'crimson',
-        'Retry defending this sanctuary from Round 1',
-        c.initGame,
+        'Retry defending this house from Round 1',
+        () => {
+          gameAudio.playConfirmSelect()
+          haptics.tap()
+          c.startRun(
+            c.gameStateRef.current.level,
+            c.levelStartScoreRef.current,
+            c.isDailyMode,
+            c.startEndlessMode,
+          )
+        },
         'rot20',
         'TRY AGAIN',
       ],

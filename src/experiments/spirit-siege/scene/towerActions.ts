@@ -34,6 +34,7 @@ import {
   triggerCombatLightFlash,
 } from './combatDamage.ts'
 import type { SceneRuntimeRefs, SceneStateSetters } from './sceneTypes.ts'
+import { MAX_CAMERA_ZOOM, MIN_CAMERA_ZOOM } from './useCanvasGestures.ts'
 import { pushHudSnapshotFromSim, startNextWaveInSim, type WaveControlEnv } from './waveControl.ts'
 
 export interface TowerActionsCtx {
@@ -175,6 +176,7 @@ function upgradeTowerInSim(ctx: TowerActionsCtx, towerId: string, branch?: Tower
       tx,
       tier.nextLvl === 3 ? 2.8 : 3,
       tz,
+      'power',
     ])
   }
   if (tier.nextLvl === 3) {
@@ -247,11 +249,12 @@ function catchGoldenWispInSim(ctx: TowerActionsCtx): void {
   haptics.jackpot()
   ctx.runtime.callbacksRef.current.onScreenFlash?.('power')
   pushCombatCallout(s, ctx.setters.setComboCallouts, [
-    `+${formatNumber(bonus)} BONUS COINS!`,
+    `+${formatNumber(bonus)}`,
     '#fde047',
     wx,
     2.6,
     wz,
+    'coins',
   ])
   pushHudSnapshotFromSim(ctx.waveEnvRef.current)
 }
@@ -287,7 +290,7 @@ function buildPowerAndUtilityApi(
       s.isEndless = true
       s.stageEnded = false
       s.waveCountdown = s.autoNextWave ? 2 : 0
-      pushCombatCallout(s, setters.setComboCallouts, ['ENDLESS FREEPLAY!', '#fde047', 0, 3, 0])
+      pushCombatCallout(s, setters.setComboCallouts, ['ENDLESS!', '#fde047', 0, 3, 0, 'power'])
       gameAudio.playPowerupChime()
       haptics.upgrade()
       syncHud()
@@ -314,7 +317,7 @@ function buildPowerAndUtilityApi(
       haptics.power()
       triggerCombatLightFlash(runtime, [0, 4, 0, '#fde047', 46, 0.35])
       cb.onScreenFlash?.('power')
-      pushCombatCallout(s, setters.setComboCallouts, ['SPEED BOOST!', '#fde047', 0, 2.8, 0])
+      pushCombatCallout(s, setters.setComboCallouts, ['BOOST', '#fde047', 0, 2.8, 0, 'power'])
       cb.onGoalProgress('use_powers', 1)
       syncHud()
     },
@@ -346,7 +349,7 @@ function buildPowerAndUtilityApi(
       syncHud()
     },
     adjustZoom: (delta: number) => {
-      zoomRef.current = MathUtils.clamp(zoomRef.current + delta, 0.62, 1.32)
+      zoomRef.current = MathUtils.clamp(zoomRef.current + delta, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM)
     },
     grantBonusCoins: (amount: number, callout?: string) => {
       if (amount <= 0) {
@@ -360,7 +363,7 @@ function buildPowerAndUtilityApi(
       emitBurstParticles(s, [tx, 1.4, tz, '#fde047', 18, 4.2])
       triggerCombatLightFlash(runtime, [tx, 2.2, tz, '#fde047', 40, 0.28])
       if (callout) {
-        pushCombatCallout(s, setters.setComboCallouts, [callout, '#fde047', tx, 2.6, tz])
+        pushCombatCallout(s, setters.setComboCallouts, [callout, '#fde047', tx, 2.6, tz, 'coins'])
       }
       gameAudio.playCoinPickup()
       haptics.upgrade()

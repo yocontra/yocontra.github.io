@@ -272,16 +272,23 @@ export function TacticalCameraController(p: {
     }
     if (!p.isPaused) {
       const [a, spd] = [p.inputRef.current.actions, getConfig('cameraPanSpeed') * dt]
+      const panRoom = 1 / Math.max(0.65, Math.min(1, p.zoomRef.current))
       p.panOffsetRef.current.x = MathUtils.clamp(
         p.panOffsetRef.current.x + (Number(a.right) - Number(a.left)) * spd,
-        -13,
-        13,
+        -13 * panRoom,
+        13 * panRoom,
       )
       p.panOffsetRef.current.z = MathUtils.clamp(
         p.panOffsetRef.current.z + (Number(a.down) - Number(a.up)) * spd,
-        -8.5,
-        8.5,
+        -8.5 * panRoom,
+        8.5 * panRoom,
       )
+    }
+    if (scene.fog instanceof Fog) {
+      const fogZoom = Math.max(1, p.zoomRef.current)
+      const fogPull = computeAspectPull(aspect, 1.55, 0.22) * fogZoom
+      scene.fog.near = p.baseFogNear * fogPull
+      scene.fog.far = p.baseFogFar * fogPull
     }
     p.camShakeRef.current = Math.max(0, p.camShakeRef.current - dt * 3.8)
     const shake = p.camShakeRef.current

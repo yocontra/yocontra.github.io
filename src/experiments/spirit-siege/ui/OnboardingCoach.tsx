@@ -384,7 +384,7 @@ function TopRightStatusRail({ c }: { c: SiegeController }) {
           variant="emerald"
           size="xs"
           rivets={false}
-          title="Open Daily Contracts to claim your completed Star Gem rewards"
+          title="Open Daily Challenges to claim your completed Star Gem rewards"
           onClick={() => {
             gameAudio.playCrispClick()
             haptics.tap()
@@ -443,7 +443,7 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
 
       {roundBanner ? (
         <div
-          className={`ss-banner-in pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 ${hud.bossHud || hasRibbon ? 'top-14 [@media(max-height:450px)]:top-12' : 'top-3 [@media(max-height:450px)]:top-2'}`}
+          className={`ss-banner-in pointer-events-none absolute inset-x-0 flex justify-center px-3 z-20 ${hud.bossHud || hasRibbon ? 'top-14 [@media(max-height:450px)]:top-12' : 'top-3 [@media(max-height:450px)]:top-2'}`}
         >
           <GothicWaveRibbonBanner {...roundBanner} />
         </div>
@@ -466,7 +466,7 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
           style={{ backgroundImage: 'linear-gradient(180deg, #1f7d67 0%, #0b382d 100%)' }}
         >
           <CheckSealIcon size={15} />
-          <span>Sanctuary Ready!</span>
+          <span>House Ready!</span>
         </TopPromptPill>
       ) : null}
 

@@ -16,13 +16,13 @@ const splitRows = (s: string) =>
   ])[]
 
 const COMBO_ENTRIES = splitRows(
-  `Ice Break|#79a7c7|Spirit Lantern bolts shatter chilled ghosts for +50% burst & stop Split Ghosts!
-Shock Chain|#9d75b8|Aether Coil hits chilled ghost for +2 extra lightning jumps!
+  `Ice Break|#79a7c7|Sun Lantern bolts shatter chilled ghosts for +50% burst & stop Split Ghosts!
+Shock Chain|#9d75b8|Tesla Coil hits chilled ghost for +2 extra lightning jumps!
 Coin Burn|#d4af37|Burning ghosts drop extra Coins & cuts Heart Ghost healing in half!`,
 )
 const TRAIT_ENTRIES = splitRows(
   `Armored Bands|#cbd5e1|+42% HP & takes less damage until cracked below 50% HP!
-Cloaked Shimmer|#c084fc|Hidden from standard towers—reveal with Chilling Belfry, Seance Shrine, Relic Rifle, or Shock Bell!`,
+Cloaked Shimmer|#c084fc|Hidden from standard towers—reveal with Frost Bell, Beacon Tower, Heavy Rifle, or Shock Bell!`,
 )
 
 const ModalBackBtn = ({ title, c }: { title: string; c: SiegeController }) => (
@@ -45,7 +45,7 @@ function DailyGoalRow({ goal, onClaim }: { goal: DailyGoal; onClaim: () => void 
   const done = goal.progress >= goal.target
   let buttonTitle = `Progress: ${formatNumber(goal.progress)} / ${formatNumber(goal.target)}`
   if (goal.claimed) {
-    buttonTitle = 'Contract reward already claimed'
+    buttonTitle = 'Challenge reward already claimed'
   } else if (done) {
     buttonTitle = `Claim +${formatNumber(goal.rewardGems)} Star Gems`
   }
@@ -108,7 +108,7 @@ export function DailyContractsModal({ c }: { c: SiegeController }) {
   const { starGems, dailyStreak, dailyGoals } = c.save.meta
   return (
     <ModalShell
-      title="Daily Contracts"
+      title="Daily Challenges"
       titleClass="text-xl sm:text-2xl text-[#8fe0cb]"
       accent="#52bfa4"
       borderClass="border-[#52bfa4]/55"
@@ -141,7 +141,7 @@ export function DailyContractsModal({ c }: { c: SiegeController }) {
           <DailyGoalRow key={goal.id} goal={goal} onClaim={() => c.claimGoal(goal.id)} />
         ))}
       </div>
-      <ModalBackBtn title="Close Daily Contracts" c={c} />
+      <ModalBackBtn title="Close Daily Challenges" c={c} />
     </ModalShell>
   )
 }

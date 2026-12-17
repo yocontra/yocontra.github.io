@@ -87,30 +87,41 @@ function readBrowserStorage(): Storage | null {
 function createIosSwitchHapticTrigger(): () => void {
   let iosLabel: HTMLLabelElement | null = null
   return () => {
-    const coarse =
-      typeof globalThis.matchMedia === 'function' &&
-      globalThis.matchMedia('(pointer: coarse)').matches
-    if (typeof document === 'undefined' || !coarse) {
+    const hasTouch =
+      (typeof globalThis.matchMedia === 'function' &&
+        (globalThis.matchMedia('(pointer: coarse)').matches ||
+          globalThis.matchMedia('(any-pointer: coarse)').matches)) ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)
+    if (typeof document === 'undefined' || !hasTouch) {
       return
     }
     try {
       if (!iosLabel?.isConnected) {
+        const switchId = '__contra_ios_haptic_switch'
         const label = document.createElement('label')
         label.setAttribute('aria-hidden', 'true')
+        label.htmlFor = switchId
         Object.assign(label.style, {
           position: 'fixed',
-          left: '0',
+          left: '-9999px',
           top: '0',
-          width: '0',
-          height: '0',
-          overflow: 'hidden',
-          opacity: '0',
+          width: '52px',
+          height: '32px',
+          opacity: '0.01',
           pointerEvents: 'none',
+          zIndex: '-1',
         })
         const input = document.createElement('input')
+        input.id = switchId
         input.type = 'checkbox'
         input.setAttribute('switch', '')
         input.tabIndex = -1
+        Object.assign(input.style, {
+          width: '51px',
+          height: '31px',
+          margin: '0',
+          pointerEvents: 'none',
+        })
         label.appendChild(input)
         document.body.appendChild(label)
         iosLabel = label

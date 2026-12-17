@@ -188,8 +188,10 @@ export function castShockBellInSim(env: WaveControlEnv, x: number, z: number): v
   triggerCombatLightFlash(runtime, [x, 2.2, z, '#fde047', 55, 1])
   cb.onScreenFlash?.('power')
   emitShockRing(s, [x, z, 4.4, '#fde047'])
-  emitBurstParticles(s, [x, 0.8, z, '#fde047', 28, 5.2])
-  pushCombatCallout(s, setters.setComboCallouts, ['SHOCK BELL!', '#fde047', x, 2.2, z])
+  emitShockRing(s, [x, z, 2.8, '#fffbeb'])
+  emitShockRing(s, [x, z, 1.5, '#fbbf24'])
+  emitBurstParticles(s, [x, 0.8, z, '#fde047', 36, 5.4])
+  pushCombatCallout(s, setters.setComboCallouts, ['SHOCK!', '#fde047', x, 2.2, z, 'power'])
   cb.onGoalProgress('use_powers', 1)
   const { structuralDirty } = damageGhostsInRadius(
     s,
@@ -231,11 +233,12 @@ export function startNextWaveInSim(env: WaveControlEnv): void {
     setGameState((prev) => ({ ...prev, score: prev.score + bonus * 2 }))
     cb.onGoalProgress('early_wave', 1)
     pushCombatCallout(s, setters.setComboCallouts, [
-      `+${formatNumber(bonus)} EARLY!`,
+      `+${formatNumber(bonus)}`,
       '#4ade80',
       0,
       2.2,
       2,
+      'coins',
     ])
   }
   const nextRoundNum = s.wave + 1
@@ -289,23 +292,18 @@ function handleWaveClearMilestones(env: WaveControlEnv): void {
     cb.onScreenFlash?.('power')
     cb.onBonusGems?.(250)
     setGameState((prev) => ({ ...prev, score: prev.score + 25_000 }))
-    pushCombatCallout(s, setters.setComboCallouts, [
-      'ROUND 100 CONQUERED! ASTRAL CROWN!',
-      '#fef08a',
-      0,
-      3.2,
-      0,
-    ])
+    pushCombatCallout(s, setters.setComboCallouts, ['R100 CROWN!', '#fef08a', 0, 3.2, 0, 'boss'])
     cb.onCenturyReached?.()
   } else if (s.isEndless && s.wave % 5 === 0) {
     const milestoneGems = 10 + Math.min(40, Math.floor(s.wave / 5) * 2)
     cb.onBonusGems?.(milestoneGems)
     pushCombatCallout(s, setters.setComboCallouts, [
-      `ROUND ${s.wave} CLEAR! +${milestoneGems} GEMS`,
+      `+${milestoneGems}`,
       '#fde047',
       0,
       2.8,
       0,
+      'gems',
     ])
   }
 }
@@ -363,11 +361,12 @@ export function handleWaveClearedInSim(env: WaveControlEnv): void {
     )
   } else {
     pushCombatCallout(s, setters.setComboCallouts, [
-      `ROUND ${s.wave} CLEAR! +${formatNumber(clearCoins)}c`,
+      `+${formatNumber(clearCoins)}`,
       '#4ade80',
       0,
       2.5,
       0,
+      'coins',
     ])
   }
   if (s.autoNextWave) {

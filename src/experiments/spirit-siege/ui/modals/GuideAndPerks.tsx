@@ -15,7 +15,7 @@ import {
 import { TowerArtIcon } from '../icons/TowerIcons.tsx'
 
 const CENTURY_REWARDS = [
-  '#fef08a|Astral Century Crown (3D Relic):|A radiant hovering golden halo & starlight beam now permanently crowns your 3D Sanctuary!',
+  '#fef08a|Astral Century Crown (3D Relic):|A radiant hovering golden halo & starlight beam now permanently crowns your 3D House!',
   "#6ee7b7|Centurion's Ward Blessing:|Permanently grants +15% Tower Damage & +15% Attack Speed across every estate!",
   '#93c5fd|Mythic Jackpot & Crest:|Awarded +250 Star Gems, +25,000 Score & the permanent R100 CENTURION crest!',
 ].map((s) => s.split('|'))
@@ -44,12 +44,12 @@ export function CenturyCrownModal({ onClaim }: { onClaim: () => void }) {
           </span>
         </>
       }
-      title="Centurion of the Sanctuary!"
+      title="Centurion of the House!"
       titleClass="text-2xl sm:text-3xl [@media(max-height:450px)]:text-xl bg-gradient-to-b from-[#fffbeb] via-[#fef08a] to-[#d4af37] bg-clip-text text-transparent"
     >
       <p className="text-xs sm:text-sm text-[#f3e7ca] leading-snug">
-        You survived the impossible and conquered <strong>The Century Reckoning</strong>! Your
-        Sanctuary is permanently crowned with a mythic relic:
+        You survived the impossible and conquered <strong>The Century Reckoning</strong>! Your House
+        is permanently crowned with a mythic relic:
       </p>
       <div className="ss-card w-full p-3 rounded-[10px] border text-left space-y-2 text-xs">
         {CENTURY_REWARDS.map(([color, title, desc]) => (
@@ -214,7 +214,7 @@ export function HowToPlayModal({
               Ice Break
             </div>
             <div className="ss-ui text-[10px] text-[#cbbca0] leading-none mt-0.5">
-              Belfry + Lantern
+              Frost + Lantern
             </div>
           </div>
         </div>
@@ -228,7 +228,7 @@ export function HowToPlayModal({
               Shock Chain
             </div>
             <div className="ss-ui text-[10px] text-[#cbbca0] leading-none mt-0.5">
-              Belfry + Aether
+              Frost + Tesla
             </div>
           </div>
         </div>

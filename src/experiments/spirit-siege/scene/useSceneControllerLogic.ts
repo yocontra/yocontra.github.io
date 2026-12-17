@@ -97,11 +97,9 @@ function useSceneRuntimeBundle(
       callbacksRef: { current: callbacks },
       poolRefs: {
         projGroupRefs: { current: [] },
-        projCoreMatRefs: { current: [] },
-        projShellMatRefs: { current: [] },
-        projTailMatRefs: { current: [] },
+        projSlotRefs: { current: [] },
         particleMeshRef: { current: null },
-        beamMeshRefs: { current: [] },
+        beamSlotRefs: { current: [] },
         ringMeshRefs: { current: [] },
         poolMeshRefs: { current: [] },
         goldenWispGroupRef: { current: null },

@@ -80,7 +80,7 @@ export function fireZapTower(p: FiringShotParams): {
   emitMuzzleVec(sim, muzzle, aimDir, [beamColor, 5, 3.2])
   if (isShockChain) {
     triggerElementalCombo(env, {
-      label: 'SHOCK CHAIN!',
+      kind: 'shock',
       discover: 'Shock Chain',
       color: '#67e8f9',
       calloutColor: '#c084fc',
@@ -130,8 +130,8 @@ export function fireIceTower(p: FiringShotParams): {
   const tollColor = BRANCH_COLORS[tower.branch] ?? '#38bdf8'
   const [tx, , tz] = tower.position
   emitShockRing(sim, [tx, tz, stats.range, tollColor])
-  emitShockRing(sim, [tx, tz, stats.range * 0.55, '#f0f9ff'])
-  emitBurstParticles(sim, [muzzle[0], muzzle[1], muzzle[2], tollColor, 12, 3.6])
+  emitShockRing(sim, [tx, tz, stats.range * 0.62, '#e0f2fe'])
+  emitBurstParticles(sim, [muzzle[0], muzzle[1], muzzle[2], tollColor, 16, 3.8])
   gameAudio.playIceChime(tower.level)
   triggerCombatLightFlash(env.runtime, [tx, 1.8, tz, tollColor, 26, 0.14])
   const chillDur = (2.9 + tower.level * 0.55) * (sim.perks.includes('stronger_ice') ? 1.5 : 1)
@@ -139,11 +139,12 @@ export function fireIceTower(p: FiringShotParams): {
     if (g.isCloaked) {
       revealGhost(g)
       pushCombatCallout(sim, env.setters.setComboCallouts, [
-        'REVEALED!',
+        '',
         '#67e8f9',
         g.x,
         g.y + 2,
         g.z,
+        'reveal',
       ])
     } else if (g.type === 'sneaky') {
       g.isHidden = false
@@ -178,9 +179,10 @@ export function fireIceTower(p: FiringShotParams): {
 export function fireSniperTower(p: FiringShotParams): boolean {
   const { tower, best, stats, muzzle, aimDir, sim, env, dmgCtx } = p
   const tracerColor = BRANCH_COLORS[tower.branch] ?? '#e2e8f0'
-  emitBeam(sim, [muzzle[0], muzzle[1], muzzle[2], best.x, best.y + 1.15, best.z, tracerColor])
-  emitMuzzleVec(sim, muzzle, aimDir, [tracerColor, 6, 4.4])
-  emitBurstParticles(sim, [best.x, best.y + 1.1, best.z, tracerColor, 10, 3.6])
+  emitBeam(sim, [muzzle[0], muzzle[1], muzzle[2], best.x, best.y + 1.15, best.z, tracerColor, true])
+  emitMuzzleVec(sim, muzzle, aimDir, [tracerColor, 8, 4.6])
+  emitBurstParticles(sim, [best.x, best.y + 1.1, best.z, tracerColor, 12, 3.8])
+  emitShockRing(sim, [best.x, best.z, 1.35, tracerColor])
   gameAudio.playSniperCrack(tower.level)
   triggerCombatLightFlash(env.runtime, [
     best.x,

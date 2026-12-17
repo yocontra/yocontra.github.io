@@ -95,13 +95,30 @@ export interface CombatFlashState {
   color: string
 }
 
+export interface ProjectileVisualSlot {
+  fireGroup: Group | null
+  sunGroup: Group | null
+  alchGroup: Group | null
+  fireCoreMat: MeshBasicMaterial | null
+  fireShellMat: MeshBasicMaterial | null
+  fireTailMat: MeshBasicMaterial | null
+  sunCoreMat: MeshBasicMaterial | null
+  sunGlowMat: MeshBasicMaterial | null
+  alchLiquidMat: MeshBasicMaterial | null
+  alchGlowMat: MeshBasicMaterial | null
+}
+
+export interface BeamVisualSlot {
+  group: Group | null
+  coreMat: MeshBasicMaterial | null
+  glowMat: MeshBasicMaterial | null
+}
+
 export interface PoolVisualRefs {
   projGroupRefs: RefObject<(Group | null)[]>
-  projCoreMatRefs: RefObject<(MeshBasicMaterial | null)[]>
-  projShellMatRefs: RefObject<(MeshBasicMaterial | null)[]>
-  projTailMatRefs: RefObject<(MeshBasicMaterial | null)[]>
+  projSlotRefs: RefObject<ProjectileVisualSlot[]>
   particleMeshRef: RefObject<InstancedMesh | null>
-  beamMeshRefs: RefObject<(Mesh | null)[]>
+  beamSlotRefs: RefObject<BeamVisualSlot[]>
   ringMeshRefs: RefObject<(Mesh | null)[]>
   poolMeshRefs: RefObject<(Mesh | null)[]>
   goldenWispGroupRef: RefObject<Group | null>

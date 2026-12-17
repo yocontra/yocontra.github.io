@@ -39,7 +39,7 @@ export interface InitialRunResourcesParams {
   assistOn: boolean
 }
 
-/** Computes starting Ghost Coins and Sanctuary Health for a stage run. */
+/** Computes starting Ghost Coins and House Health for a stage run. */
 export function getInitialRunResources(p: InitialRunResourcesParams): {
   initialCoins: number
   initialMaxHp: number

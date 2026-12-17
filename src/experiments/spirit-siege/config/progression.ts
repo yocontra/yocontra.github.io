@@ -31,7 +31,7 @@ wave_coins|Wave Bonus Coins|+40 Coins/Wave|#fbbf24|Get +40 extra Ghost Coins aft
 stronger_ice|Stronger Ice|Combo Boost|#67e8f9|Ice slows last 50% longer and Ice Break hits +25% harder.
 hot_sparks|Hot Sparks|2x Fire Burn|#fb923c|Fire burn deals double damage and lights up nearby ghosts.
 fast_recharge|Fast Recharge|-30% Cooldown|#c084fc|Shock Bell and Speed Boost recharge 30% faster.
-house_repair|Sanctuary Ward|+4 HP & +15% DMG|#4ade80|Restore +4 Sanctuary Health right now and gain +15% tower damage.
+house_repair|House Repair|+4 HP & +15% DMG|#4ade80|Restore +4 House Health right now and gain +15% tower damage.
 `
   .trim()
   .split('\n')
@@ -41,9 +41,9 @@ house_repair|Sanctuary Ward|+4 HP & +15% DMG|#4ade80|Restore +4 Sanctuary Health
   })
 
 export const HOME_UPGRADES: HomeUpgradeSpec[] = `
-porch_lamps|Porch Lamps|15|#fbbf24|+20 starting Ghost Coins & lights warm globe lamps around your sanctuary.
-sturdy_roof|Sanctuary Wards|15|#4ade80|+2 max Sanctuary Health & crowns your roof with protective arcane spires.
-bright_windows|Hearth Windows|20|#fb923c|+10% tower damage & brightens your sanctuary stained-glass windows.
+porch_lamps|Porch Lamps|15|#fbbf24|+20 starting Ghost Coins & lights warm globe lamps around your house.
+sturdy_roof|Sturdy Roof|15|#4ade80|+2 max House Health & crowns your roof with protective arcane spires.
+bright_windows|Hearth Windows|20|#fb923c|+10% tower damage & brightens your house stained-glass windows.
 lucky_bells|Yard Gaslamps|20|#c084fc|-10% special power recharge time & empowers your yard gaslamps.
 `
   .trim()
@@ -58,7 +58,7 @@ export const DAILY_TWISTS = Object.fromEntries(
   [
     'none|Clear Moonlight|#60a5fa|Classic spirit siege against the midnight horde.',
     'fast_ghosts|Fast Ghosts|#38bdf8|Ghosts move 20% faster, but drop +20% Ghost Coins!',
-    'foggy_night|Foggy Night|#c084fc|More Sneaky Ghosts appear — use Chilling Belfries, Seance Shrines, or Shock Bell!',
+    'foggy_night|Foggy Night|#c084fc|More Sneaky Ghosts appear — use Frost Bells, Beacon Towers, or Shock Bell!',
     'double_boss|Double Boss|#f87171|Two Ghost Bosses march in the final wave for big Star Gem rewards!',
   ].map((row) => {
     const [id, name, badgeColor, desc] = row.split('|')

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode, RefObject } from 'react'
+import type { ComponentProps, CSSProperties, ReactNode, RefObject } from 'react'
 import { formatNumber } from '../../shared/utils/format.ts'
 import { getScaledCost, TOWER_ORDER, TOWER_SPECS } from '../config/towers.ts'
 import { gameAudio } from '../platform/audio.ts'
@@ -67,7 +67,7 @@ const getWaveTitle = (hud: HudSnapshot) => {
 
 const SPEED_VARIANTS = { 1: 'iron', 2: 'sky', 3: 'gold' } as const
 const Tile = (p: ComponentProps<typeof StackBtn>) => (
-  <StackBtn ui size="tile" iconClass="h-[22px]" {...p} />
+  <StackBtn ui size="tile" iconClass="h-[19px] sm:h-[21px]" {...p} />
 )
 
 function PowersAndWaveRail({
@@ -95,9 +95,8 @@ function PowersAndWaveRail({
   } else if (hud.boostCooldown > 0) {
     boostOv = ring(1 - hud.boostCooldown / Math.max(1, hud.boostMaxCooldown), '#c084fc')
   }
-  const tile = 'shrink-0 h-[50px] sm:h-[68px] md:h-[76px] [@media(max-height:450px)]:h-[56px]'
-  const lbl = 'text-[10px] md:text-xs font-bold leading-none tabular-nums whitespace-nowrap'
-  const wBtn = `${tile} w-[54px] sm:w-[58px] md:w-[66px] [@media(max-height:450px)]:w-[50px] px-1`
+  const lbl =
+    'text-[9.5px] min-[740px]:text-[10.5px] min-[900px]:text-xs font-bold leading-none tabular-nums whitespace-nowrap'
   const api = () => gameApiRef.current
   const shockOv =
     hud.shockCooldown > 0
@@ -110,7 +109,7 @@ function PowersAndWaveRail({
       </span>
     ) : undefined
   return (
-    <div className="flex items-center gap-1 sm:gap-1.5 [@media(max-height:450px)]:gap-1 shrink-0">
+    <div className="ss-dock-action-row w-full flex items-center gap-1 sm:gap-1.5 [@media(max-height:450px)]:gap-1 min-w-0">
       <Tile
         variant={shock.variant}
         overlay={shockOv}
@@ -119,7 +118,7 @@ function PowersAndWaveRail({
         accentBorder={shock.accent}
         data-onboarding-target="shock_bell"
         onClick={() => api()?.activateShockBellMode()}
-        className={`${wBtn} ${shock.ring}`}
+        className={`flex-1 min-w-0 h-full px-0.5 sm:px-1 ${shock.ring}`}
         icon={<ShockBellPowerIcon size={21} dark={hud.activePowerMode === 'shock_bell'} />}
         label={hud.shockCooldown > 0 ? `${Math.ceil(hud.shockCooldown)}s` : 'Shock'}
         labelClass={lbl}
@@ -134,12 +133,12 @@ function PowersAndWaveRail({
             : "Speed Boost [E] — Overcharges every tower's fire rate for 6 seconds"
         }
         onClick={() => api()?.castSpeedBoost()}
-        className={`${wBtn} ${boostActive ? 'ring-2 ring-yellow-200' : ''}`}
+        className={`flex-1 min-w-0 h-full px-0.5 sm:px-1 ${boostActive ? 'ring-2 ring-yellow-200' : ''}`}
         icon={<SpeedBoostPowerIcon size={21} dark={boostActive} />}
         label={boostLabel}
         labelClass={lbl}
       />
-      <div className="hidden min-[880px]:block w-px h-10 bg-[#c9a24b]/28 shrink-0" />
+      <div className="ss-dock-inner-divider w-px h-10 bg-[#c9a24b]/28 shrink-0" />
       <Tile
         variant="emerald"
         rivets
@@ -148,28 +147,28 @@ function PowersAndWaveRail({
         title={getWaveTitle(hud)}
         data-onboarding-target="send_wave"
         onClick={() => api()?.sendNextWave()}
-        className={`flex-1 min-[880px]:flex-initial ${tile} min-[880px]:w-[92px] lg:w-[104px] px-2 ${onboardingStep === 'send_wave' ? 'ring-2 ring-amber-200 ss-coach-glow' : ''}`}
+        className={`flex-[1.55] min-w-0 h-full px-1 sm:px-1.5 ${onboardingStep === 'send_wave' ? 'ring-2 ring-amber-200 ss-coach-glow' : ''}`}
         icon={<PlayWaveIcon size={22} color="#f8fffd" />}
         label="Next Round"
-        labelClass="text-[10px] md:text-xs font-extrabold whitespace-nowrap leading-none"
+        labelClass="text-[9.5px] min-[740px]:text-[10.5px] min-[900px]:text-xs font-extrabold whitespace-nowrap leading-none"
       />
       <Tile
         variant={hud.autoNextWave ? 'emerald' : 'iron'}
         title={`Auto-Next Round: ${hud.autoNextWave ? 'ON' : 'OFF'} — automatically sends the next round shortly after clearing`}
         onClick={() => api()?.toggleAutoNextWave()}
-        className={`${tile} w-[58px] sm:w-[60px] md:w-[70px] [@media(max-height:450px)]:w-[52px] px-1`}
+        className="flex-[1.12] min-w-0 h-full px-0.5 sm:px-1"
         icon={<AutoLoopIcon size={21} active={hud.autoNextWave} />}
         label={hud.autoNextWave ? 'Auto ON' : 'Auto'}
-        labelClass="text-[10px] md:text-xs font-bold whitespace-nowrap leading-none"
+        labelClass="text-[9.5px] min-[740px]:text-[10.5px] min-[900px]:text-xs font-bold whitespace-nowrap leading-none"
       />
       <Tile
         variant={SPEED_VARIANTS[hud.speedMult]}
         title={`Game Speed [X]: ${hud.speedMult}x — click to cycle between 1x, 2x, and 3x fast-forward`}
         onClick={() => api()?.toggleSpeed()}
-        className={`${tile} w-[50px] sm:w-[54px] md:w-[60px] [@media(max-height:450px)]:w-[46px] px-1`}
+        className="flex-[0.83] min-w-0 h-full px-0.5 sm:px-1"
         icon={<SpeedChevronsIcon speed={hud.speedMult} size={21} />}
         label={`${hud.speedMult}x`}
-        labelClass="text-[10px] md:text-xs font-extrabold leading-none tabular-nums"
+        labelClass="text-[9.5px] min-[740px]:text-[10.5px] min-[900px]:text-xs font-extrabold leading-none tabular-nums"
       />
     </div>
   )
@@ -183,6 +182,11 @@ export function CommandDock({ c }: { c: SiegeController }) {
       c.setInspectedUpgrade(null)
     }
   }
+  const dockVars = {
+    '--ss-dock-bg': GAME_DOCK_STYLE.backgroundImage,
+    '--ss-dock-shadow': GAME_DOCK_STYLE.boxShadow,
+  } as CSSProperties
+
   return (
     <div
       className="ss-safe-x8 absolute inset-x-0 z-20 pointer-events-none flex flex-col items-center gap-1.5"
@@ -202,74 +206,84 @@ export function CommandDock({ c }: { c: SiegeController }) {
       !(onboardingStep === 'upgrade_tower' && hud.selectedTower.level === 1) ? (
         <TowerHeaderStrip tower={hud.selectedTower} stats={hud.selectedTowerStats} />
       ) : null}
-      <div
-        data-onboarding-dock="true"
-        className="relative pointer-events-auto w-full min-[880px]:w-auto max-w-full overflow-x-auto ss-no-scrollbar touch-auto backdrop-blur-xl border-2 border-[#c9a24b]/55 rounded-xl px-1.5 sm:px-2.5 py-1.5 [@media(max-height:450px)]:py-1 flex flex-col-reverse min-[880px]:flex-row items-stretch min-[880px]:items-center gap-1.5 [@media(max-height:450px)]:gap-1 tabular-nums"
-        style={GAME_DOCK_STYLE}
-      >
-        <OrnamentalCorners color="#d4af37" />
-        <div className="h-[62px] sm:h-[68px] md:h-[76px] min-[880px]:w-[498px] [@media(max-height:450px)]:h-[56px] [@media(max-height:450px)]:min-[880px]:w-[378px] flex items-center justify-center min-[880px]:justify-start min-w-0 shrink-0">
-          {hud.selectedTower ? (
-            <TowerInspector
-              tower={hud.selectedTower}
-              coins={hud.coins}
-              difficulty={difficulty}
-              onboardingStep={onboardingStep}
-              inspectedUpgrade={inspectedUpgrade}
-              onCycleTargetRule={(id) => gameApiRef.current?.cycleTargetRule(id)}
-              onSellTower={(id) => gameApiRef.current?.sellTower(id)}
-              onClearSelection={() => gameApiRef.current?.clearSelection()}
-              onStartUpgradeHold={c.startUpgradeHold}
-              onCancelUpgradeHold={c.cancelUpgradeHold}
-              onUpgradeButtonClick={c.handleUpgradeButtonClick}
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-between min-[880px]:justify-start gap-1 sm:gap-1.5 [@media(max-height:450px)]:gap-1 overflow-x-auto ss-no-scrollbar">
-              {TOWER_ORDER.map((tType) => {
-                const [sp, isPad] = [TOWER_SPECS[tType], Boolean(hud.selectedPadId)]
-                const cost = getScaledCost(sp.cost, difficulty)
-                const canAfford = hud.coins >= cost
-                const needStr = `Need ${formatNumber(cost - hud.coins)} more Ghost Coins`
-                const pickFire =
-                  onboardingStep === 'pick_tower' || (isPad && onboardingStep === 'place_tower')
-                const highlighted = canAfford && pickFire && tType === 'fire'
-                return (
-                  <IllustratedTowerCard
-                    key={tType}
-                    type={tType}
-                    label={sp.shortName}
-                    cost={cost}
-                    hotkey={sp.hotkey}
-                    title={`${sp.name} [${sp.hotkey}] (${formatNumber(cost)} Coins) — ${canAfford ? sp.summary : needStr}`}
-                    accentColor={sp.color}
-                    canAfford={canAfford}
-                    disabled={isPad && !canAfford}
-                    selected={!isPad && quickBuildType === tType}
-                    showHotkey={!(showTouchControls || isPad)}
-                    highlighted={highlighted}
-                    data-onboarding-target={tType === 'fire' ? 'pick_fire' : undefined}
-                    onClick={() => {
-                      if (hud.selectedPadId) {
-                        gameApiRef.current?.buildTower(hud.selectedPadId, tType)
-                      } else {
-                        gameAudio.playCrispClick()
-                        haptics.tap()
-                        c.setQuickBuildType((prev) => (prev === tType ? null : tType))
-                      }
-                    }}
-                  />
-                )
-              })}
+      <div className="ss-dock-host" style={dockVars}>
+        <div data-onboarding-dock="true" className="ss-dock-shell tabular-nums">
+          <div className="ss-dock-corners-merged pointer-events-none absolute inset-0 rounded-[inherit]">
+            <OrnamentalCorners color="#d4af37" />
+          </div>
+          <div className="ss-dock-segment ss-dock-towers">
+            <div className="ss-dock-corners-split pointer-events-none absolute inset-0 rounded-[inherit]">
+              <OrnamentalCorners color="#d4af37" />
             </div>
-          )}
+            <div className="ss-dock-tower-row w-full flex items-center min-w-0">
+              {hud.selectedTower ? (
+                <TowerInspector
+                  tower={hud.selectedTower}
+                  coins={hud.coins}
+                  difficulty={difficulty}
+                  onboardingStep={onboardingStep}
+                  inspectedUpgrade={inspectedUpgrade}
+                  onCycleTargetRule={(id) => gameApiRef.current?.cycleTargetRule(id)}
+                  onSellTower={(id) => gameApiRef.current?.sellTower(id)}
+                  onClearSelection={() => gameApiRef.current?.clearSelection()}
+                  onStartUpgradeHold={c.startUpgradeHold}
+                  onCancelUpgradeHold={c.cancelUpgradeHold}
+                  onUpgradeButtonClick={c.handleUpgradeButtonClick}
+                />
+              ) : (
+                <div className="w-full h-full grid grid-cols-6 gap-1 sm:gap-1.5 [@media(max-height:450px)]:gap-1">
+                  {TOWER_ORDER.map((tType) => {
+                    const [sp, isPad] = [TOWER_SPECS[tType], Boolean(hud.selectedPadId)]
+                    const cost = getScaledCost(sp.cost, difficulty)
+                    const canAfford = hud.coins >= cost
+                    const needStr = `Need ${formatNumber(cost - hud.coins)} more Ghost Coins`
+                    const pickFire =
+                      onboardingStep === 'pick_tower' || (isPad && onboardingStep === 'place_tower')
+                    const highlighted = canAfford && pickFire && tType === 'fire'
+                    return (
+                      <IllustratedTowerCard
+                        key={tType}
+                        type={tType}
+                        label={sp.shortName}
+                        cost={cost}
+                        hotkey={sp.hotkey}
+                        title={`${sp.name} [${sp.hotkey}] (${formatNumber(cost)} Coins) — ${canAfford ? sp.summary : needStr}`}
+                        accentColor={sp.color}
+                        canAfford={canAfford}
+                        disabled={isPad && !canAfford}
+                        selected={!isPad && quickBuildType === tType}
+                        showHotkey={!(showTouchControls || isPad)}
+                        highlighted={highlighted}
+                        data-onboarding-target={tType === 'fire' ? 'pick_fire' : undefined}
+                        onClick={() => {
+                          if (hud.selectedPadId) {
+                            gameApiRef.current?.buildTower(hud.selectedPadId, tType)
+                          } else {
+                            gameAudio.playCrispClick()
+                            haptics.tap()
+                            c.setQuickBuildType((prev) => (prev === tType ? null : tType))
+                          }
+                        }}
+                      />
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="ss-dock-divider w-px h-10 bg-[#c9a24b]/30 shrink-0" />
+          <div className="ss-dock-segment ss-dock-actions">
+            <div className="ss-dock-corners-split pointer-events-none absolute inset-0 rounded-[inherit]">
+              <OrnamentalCorners color="#d4af37" />
+            </div>
+            <PowersAndWaveRail
+              hud={hud}
+              onboardingStep={onboardingStep}
+              showTouchControls={showTouchControls}
+              gameApiRef={gameApiRef}
+            />
+          </div>
         </div>
-        <div className="hidden min-[880px]:block w-px h-10 bg-[#c9a24b]/30 shrink-0" />
-        <PowersAndWaveRail
-          hud={hud}
-          onboardingStep={onboardingStep}
-          showTouchControls={showTouchControls}
-          gameApiRef={gameApiRef}
-        />
       </div>
     </div>
   )

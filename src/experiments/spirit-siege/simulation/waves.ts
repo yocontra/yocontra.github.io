@@ -183,9 +183,9 @@ function getWaveSubtitle(roundNum: number, queue: readonly SpawnQueueEntry[]): s
     [has('ember') && has('frost'), 'EMBER & FROST IMMUNITY WAVE!'],
     [queue.some((q) => q.cloaked) && queue.some((q) => q.armored), 'CLOAKED & ARMORED ASSAULT!'],
     [has('regen'), 'HEART GHOSTS REGENERATE — BURST THEM!'],
-    [has('iron'), 'IRON GHOSTS — USE CULVERIN, LANTERN OR ALCH!'],
+    [has('iron'), 'IRON GHOSTS — USE FLAME, LANTERN OR ACID!'],
   ]
-  return rules.find(([cond]) => cond)?.[1] ?? 'DEFEND YOUR SANCTUARY'
+  return rules.find(([cond]) => cond)?.[1] ?? 'DEFEND YOUR HOUSE'
 }
 
 export function computeNextWaveBanner(
@@ -233,7 +233,7 @@ export function computeBossHud(ghosts: readonly GhostInstance[]): HudSnapshot['b
   return { hp: Math.ceil(bossHp), maxHp: Math.max(1, bossMaxHp), count: bossCount, label, iconType }
 }
 
-/** Advances a ghost along its polyline path and updates yaw + overpass elevation. Returns true if it reached the sanctuary. */
+/** Advances a ghost along its polyline path and updates yaw + overpass elevation. Returns true if it reached the house. */
 export function advanceGhostAlongPath(
   ghost: GhostInstance,
   mapDef: HouseMapDef,

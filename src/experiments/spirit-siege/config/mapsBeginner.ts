@@ -25,18 +25,18 @@ Place towers on the inner ring to fire outward across every turn.
 -16,8 -12,8 -12,-8 -6,-8 -6,6 8,6 8,-6 10,-6
 -1,-3:crypt 2,-4:fountain 6,1:tree 6,4:tree -5,3:lamp 2,1:lamp -7,-1:grave -2,-4:grave
 A winding marshland lane circles a glowing lily pond and crosses a timber creek bridge.
-Line the pond banks with Belfries & Lanterns to cover both sides of the loop!
+Line the pond banks with Frost Bells & Sun Lanterns to cover both sides of the loop!
 ===
 5|Crimson Promenade|crimson|105|12,0,6|-h|twin|1
 -16,-8 12,-8 12,-2 -12,-2 -12,6 10,6
 0,1:fountain -4,1:crypt -7,-2:tree 7,0:tree -4,-3:lamp 4,1:lamp -4,5:grave 4,5:grave
 Three sweeping grand avenues under a blood moon with wide straightaways and sharp turns.
-Aim Soul Culverins straight down the three long avenues to pierce entire columns!
+Aim Flame Cannons straight down the three long avenues to pierce entire columns!
 ===
 6|Crypt Cloister|crypt|106|12,0,-6|-h|courtyard|1|-|0,0:ew:0,4
 -16,-6 0,-6 0,8 -10,8 -10,0 12,0 12,-4
 -3,2:fountain 3,3:crypt 7,3:tree -7,3:tree 3,-2:lamp -3,-2:lamp 7,1:grave -7,-5:grave
 An ancient ashen cloister where an east-west stone viaduct arches over the courtyard lane.
-Tuck Spirit Lanterns & Alchemists beside the central viaduct to strike both decks!
+Tuck Sun Lanterns & Acid Labs beside the central viaduct to strike both decks!
 `,
 )

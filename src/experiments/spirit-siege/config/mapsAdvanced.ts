@@ -7,7 +7,7 @@ export const ADVANCED_MAPS = buildMapsFromText(
 -16,-8 -12,-8 -12,-2 2,-2 2,-8 8,-8 8,0 10,0 ; -16,8 -12,8 -12,2 2,2 2,8 8,8 8,0 10,0
 -7,0:crypt -1,-3:fountain -1,3:hedge -3,-3:lamp -3,3:lamp 6,-4:tree 6,4:tree 7,-5:grave
 Two frozen canals divide the snowy yard into three tight bridge islands.
-Long-range Aether Coils & Silver Marksmen shoot right across both icy canals!
+Long-range Tesla Coils & Snipers shoot right across both icy canals!
 ===
 14|Crimson Courtyard|crimson|308|0,0,-6|0|courtyard|2
 -14,10 -14,-6 -10,-6 -10,8 -4,8 -4,-2 0,-2 0,-4 ; 14,10 14,-6 10,-6 10,8 4,8 4,-2 0,-2 0,-4
@@ -31,12 +31,12 @@ Lock down the northern stone promenade where both causeway lanes funnel together
 -16,-6 -6,-6 -6,6 2,6 2,-6 8,-6 8,0 10,0 ; -16,8 -10,8 -10,4 -14,4 -14,0 10,0
 -1,-3:fountain 3,4:crypt 6,4:tree 6,-4:tree -1,2:lamp 1,-4:lamp 3,5:grave -6,-5:grave
 Two braided autumn viaducts weave over and under each other in a double-bridge gauntlet.
-Twin overpasses! Place Belfries & Lanterns beside both bridges for massive double coverage.
+Twin overpasses! Place Frost Bells & Sun Lanterns beside both bridges for massive double coverage.
 ===
 18|Glacier Switchyard|winter|318|12,0,6|-h|hill|3|-2,-5,-2,2
 -16,-8 -8,-8 -8,-4 6,-4 6,6 10,6 ; -16,0 2,0 2,6 10,6 ; -16,4 -8,4 -8,8 0,8 0,6 10,6
 0,-4:crypt 6,-3:fountain -7,4:tree 4,-4:tree -4,1:lamp 8,-1:lamp -6,-1:grave 3,5:grave
-Two icy lanes bridge a frozen northern fissure while a third skirts it, all converging on the southeast sanctuary.
-Three lanes merge along the south avenue—stack Alchemists & Culverins on the final stretch!
+Two icy lanes bridge a frozen northern fissure while a third skirts it, all converging on the southeast house.
+Three lanes merge along the south avenue—stack Acid Labs & Flame Cannons on the final stretch!
 `,
 )

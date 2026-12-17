@@ -1,4 +1,5 @@
 import type {
+  CalloutKind,
   GhostInstance,
   GhostType,
   PerkId,
@@ -8,9 +9,9 @@ import type {
 } from '../types.ts'
 
 export const MAX_PROJECTILES = 96
-export const MAX_PARTICLES = 240
-export const MAX_BEAMS = 36
-export const MAX_RINGS = 18
+export const MAX_PARTICLES = 360
+export const MAX_BEAMS = 64
+export const MAX_RINGS = 32
 export const MAX_POOLS = 12
 
 export interface ProjectileItem {
@@ -155,6 +156,7 @@ export interface SimulationState {
     id: number
     text: string
     color: string
+    kind?: CalloutKind
     x: number
     y: number
     z: number
