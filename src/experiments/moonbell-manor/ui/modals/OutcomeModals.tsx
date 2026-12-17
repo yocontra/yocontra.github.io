@@ -168,6 +168,8 @@ export function PauseModal(p: {
   isMusicMuted: boolean
   hapticsOn: boolean
   assistOn: boolean
+  showTouchControls?: boolean
+  useJoystick?: boolean
   onResume: () => void
   onTryAgain: () => void
   onQuitToMenu: () => void
@@ -175,6 +177,7 @@ export function PauseModal(p: {
   onToggleMusic: () => void
   onToggleHaptics: () => void
   onToggleAssist: () => void
+  onToggleTouchMove?: () => void
   onOpenGuide: () => void
 }) {
   const toggles = [
@@ -250,6 +253,21 @@ export function PauseModal(p: {
           ic(Info, 14, 'text-[#4ad4c4]'),
           p.onOpenGuide,
         ])}
+        {p.showTouchControls && p.onToggleTouchMove ? (
+          <button
+            type="button"
+            title={
+              p.useJoystick
+                ? 'Switch to Tap-to-Move with automatic pathfinding'
+                : 'Switch to Virtual Joystick movement'
+            }
+            onClick={p.onToggleTouchMove}
+            style={DISPLAY_FONT_STYLE}
+            className={`col-span-2 ${VICTORIAN_BTN_SECONDARY}`}
+          >
+            <Dt>Move: {p.useJoystick ? 'Stick' : 'Tap'}</Dt>
+          </button>
+        ) : null}
       </div>
     </VictorianModalFrame>
   )

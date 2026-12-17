@@ -1,15 +1,19 @@
+import type { ThreeEvent } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import {
   CapsuleCollider,
   CoefficientCombineRule,
   type RapierRigidBody,
   RigidBody,
 } from '@react-three/rapier'
-import type { Dispatch, SetStateAction } from 'react'
-import { type Group, Vector3 } from 'three'
+import { type Dispatch, type SetStateAction, useRef } from 'react'
+import { DoubleSide, type Group, type Mesh, Vector3 } from 'three'
 import type { MapLayoutDef } from '../config/maps.ts'
 import { getConfig, type ShiftConfig } from '../config/rules.ts'
+import { haptics } from '../platform/haptics.ts'
 import type { InputSnapshot } from '../platform/input.ts'
 import { findTrayMatchForOrder } from '../simulation/orders.ts'
+import { resolveTapTarget } from '../simulation/tapTarget.ts'
 import type * as T from '../types.ts'
 import type { TouchState } from '../ui/TouchControls.tsx'
 import { GhostGuestMesh } from './characters/GhostMesh.tsx'
@@ -43,6 +47,8 @@ export interface GameProps {
   gameStateRef: { current: T.GameState }
   externalInputRef?: { current: InputSnapshot }
   touchRef: { current: TouchState }
+  showTouchControls: boolean
+  useJoystick: boolean
   isPaused: boolean
   onToggleMenu: () => void
   upgrades: T.InnUpgrades
@@ -152,6 +158,11 @@ export function createInitialSimState(durationBonus: number) {
     catCooldown: 0,
     stepTimer: 0,
     hearthTickTimer: 1.2,
+    tapPath: [] as [number, number][],
+    tapGoal: null as [number, number] | null,
+    tapAutoAct: false,
+    tapStallTimer: 0,
+    tapLastDist: 0,
     contextActionLabel: 'Act',
     contextActionTone: 'idle' as T.ContextActionTone,
     contextPrompt: '',
@@ -180,6 +191,7 @@ export function createInitialEdgeTrackers() {
     prevKeepsakeKey: 'false:0:compass:false',
     prevCtxKey: 'Act:idle',
     prevDashReady: true,
+    lastTapSeq: 0,
     lastHudSig: '',
     hasPrevPhys: false,
     prevPhysX: 0,
@@ -263,6 +275,9 @@ export interface SceneWorldProps {
   upgrades: T.InnUpgrades
   isPaused: boolean
   isPlaying: boolean
+  showTouchControls: boolean
+  useJoystick: boolean
+  touchRef: { current: TouchState }
   onboardingStep: T.MoonbellOnboardingStep
   showWorldHtml: boolean
   htmlScale: number
@@ -273,11 +288,112 @@ export interface SceneWorldProps {
   refs: SceneRefs
 }
 
+function TapDestinationMarker({
+  touchRef,
+  active,
+}: {
+  touchRef: { current: TouchState }
+  active: boolean
+}) {
+  const ringRef = useRef<Mesh>(null)
+  useFrame(({ clock }) => {
+    const ring = ringRef.current
+    if (!ring) {
+      return
+    }
+    const target = active ? touchRef.current.tapTarget : null
+    ring.visible = Boolean(target)
+    if (target) {
+      const s = 1 + Math.sin(clock.getElapsedTime() * 5.2) * 0.14
+      ring.position.set(target[0], 0.045, target[1])
+      ring.scale.set(s, s, 1)
+    }
+  })
+  return (
+    <mesh ref={ringRef} visible={false} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      <ringGeometry args={[0.3, 0.45, 28]} />
+      <meshBasicMaterial color="#f6da92" transparent opacity={0.78} side={DoubleSide} />
+    </mesh>
+  )
+}
+
+function TapFloorHitPlane({ p }: { p: SceneWorldProps }) {
+  const tapPtr = useRef<number | null>(null)
+  const tapEnabled = p.isPlaying && !p.isPaused && p.showTouchControls && !p.useJoystick
+  if (!tapEnabled) {
+    return null
+  }
+  const routeTap = (e: ThreeEvent<PointerEvent>, triggerHaptic: boolean) => {
+    e.stopPropagation()
+    const { refs, mapLayout } = p
+    const waitingTableIds = refs.ordersRef.current
+      .filter((o) => o.happyTimer <= 0 && o.departTimer <= 0)
+      .map((o) => o.tableId)
+    const hauntedTableIds = refs.propsRef.current
+      .filter((prop) => prop.haunted)
+      .map((prop) => prop.tableId)
+    const ks = refs.keepsakeRef.current
+    const alcove = ks.active && ks.revealedTimer > 0 ? mapLayout.alcoves[ks.alcoveIndex] : undefined
+    const revealedAlcovePos: readonly [number, number] | null = alcove
+      ? [alcove[0], alcove[2]]
+      : null
+    const holdingPlainTea = refs.trayRef.current.some(
+      (item) => item.kind === 'tea' && !item.blessed,
+    )
+    const pl = refs.playerPosRef.current
+    const resolved = resolveTapTarget(mapLayout, [e.point.x, e.point.z], {
+      playerPos: [pl.x, pl.z],
+      hasGramophone: p.upgrades.gramophone > 0,
+      holdingPlainTea,
+      waitingTableIds,
+      hauntedTableIds,
+      revealedAlcovePos,
+    })
+    p.touchRef.current.tapTarget = resolved.destination
+    p.touchRef.current.tapAutoAct = resolved.autoAct
+    p.touchRef.current.tapSeq += 1
+    if (triggerHaptic) {
+      haptics.trigger('tap')
+    }
+  }
+  return (
+    <mesh
+      position={[0, 0.01, 0]}
+      rotation={[-Math.PI / 2, 0, 0]}
+      onPointerDown={(e) => {
+        tapPtr.current = e.pointerId
+        routeTap(e, true)
+      }}
+      onPointerMove={(e) => {
+        if (tapPtr.current === e.pointerId && e.buttons > 0) {
+          routeTap(e, false)
+        }
+      }}
+      onPointerUp={(e) => {
+        if (tapPtr.current === e.pointerId) {
+          tapPtr.current = null
+        }
+      }}
+      onPointerCancel={(e) => {
+        if (tapPtr.current === e.pointerId) {
+          tapPtr.current = null
+        }
+      }}
+    >
+      <planeGeometry args={[18, 18]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+    </mesh>
+  )
+}
+
 /** Pure 3D scene graph rendering the manor environment, guests, effects, and Caretaker rig. */
 export function SceneWorld(p: SceneWorldProps) {
   const { state, refs, mapLayout, showWorldHtml, htmlScale } = p
+  const tapEnabled = p.isPlaying && !p.isPaused && p.showTouchControls && !p.useJoystick
   return (
     <group>
+      <TapFloorHitPlane p={p} />
+      <TapDestinationMarker touchRef={p.touchRef} active={tapEnabled} />
       <InnEnvironment
         layout={mapLayout}
         upgrades={p.upgrades}

@@ -63,46 +63,62 @@ export function resolveMoonbellOnboardingStep(
   return current
 }
 
-function buildPointer(
-  step: Exclude<MoonbellOnboardingStep, 'complete'>,
-  showTouchControls: boolean,
-  mode: ControlMode,
-  hud?: HudTelemetry,
+function buildMoveOrActionPointer(
+  step: 'move_brew' | 'serve_guest',
+  opts: {
+    showTouchControls: boolean
+    mode: ControlMode
+    hud?: HudTelemetry | undefined
+    useJoystick: boolean
+  },
 ): MoonbellOnboardingPointer {
+  const { showTouchControls, mode, hud, useJoystick } = opts
   const keys = KEYS[mode]
   if (step === 'move_brew') {
-    const atCauldron = Boolean(hud && TEA_LABELS.has(hud.contextActionLabel))
-    if (atCauldron) {
+    if (hud && TEA_LABELS.has(hud.contextActionLabel)) {
       return showTouchControls
         ? { targetId: 'act', label: 'TAP BREW', tone: 'gold' }
         : { targetId: 'act', label: 'BREW TEA', hotkey: keys.act, tone: 'gold' }
     }
     return showTouchControls
-      ? { targetId: 'move', label: 'DRAG TO CAULDRON', tone: 'gold' }
+      ? { targetId: 'move', label: useJoystick ? 'DRAG TO CAULDRON' : 'TAP CAULDRON', tone: 'gold' }
       : { targetId: 'move', label: 'GO TO CAULDRON', hotkey: keys.move, tone: 'gold' }
   }
-  if (step === 'serve_guest') {
-    const canOffer = hud?.contextActionLabel === 'Offer' || hud?.contextActionLabel === 'Bless'
-    if (canOffer) {
-      return showTouchControls
-        ? { targetId: 'act', label: `TAP ${hud.contextActionLabel.toUpperCase()}`, tone: 'emerald' }
-        : {
-            targetId: 'act',
-            label: hud.contextActionLabel.toUpperCase(),
-            hotkey: keys.act,
-            tone: 'emerald',
-          }
-    }
+  const canOffer = hud?.contextActionLabel === 'Offer' || hud?.contextActionLabel === 'Bless'
+  if (canOffer && hud) {
     return showTouchControls
-      ? { targetId: 'move', label: 'WALK TO GUEST', tone: 'emerald' }
-      : { targetId: 'move', label: 'GO TO GUEST', hotkey: keys.move, tone: 'emerald' }
+      ? { targetId: 'act', label: `TAP ${hud.contextActionLabel.toUpperCase()}`, tone: 'emerald' }
+      : {
+          targetId: 'act',
+          label: hud.contextActionLabel.toUpperCase(),
+          hotkey: keys.act,
+          tone: 'emerald',
+        }
   }
+  return showTouchControls
+    ? { targetId: 'move', label: useJoystick ? 'WALK TO GUEST' : 'TAP GUEST', tone: 'emerald' }
+    : { targetId: 'move', label: 'GO TO GUEST', hotkey: keys.move, tone: 'emerald' }
+}
+
+function buildPointer(
+  step: Exclude<MoonbellOnboardingStep, 'complete'>,
+  opts: {
+    showTouchControls: boolean
+    mode: ControlMode
+    hud?: HudTelemetry | undefined
+    useJoystick: boolean
+  },
+): MoonbellOnboardingPointer {
+  if (step === 'move_brew' || step === 'serve_guest') {
+    return buildMoveOrActionPointer(step, opts)
+  }
+  const keys = KEYS[opts.mode]
   if (step === 'dash_move') {
-    return showTouchControls
+    return opts.showTouchControls
       ? { targetId: 'dash', label: 'TAP DASH', tone: 'rose' }
       : { targetId: 'dash', label: 'DASH', hotkey: keys.dash, tone: 'rose' }
   }
-  return showTouchControls
+  return opts.showTouchControls
     ? { targetId: 'act', label: 'TAP BELL', tone: 'teal' }
     : { targetId: 'bell', label: 'RING BELL', hotkey: keys.bell, tone: 'teal' }
 }
@@ -110,13 +126,29 @@ function buildPointer(
 /** Builds compact interactive onboarding ribbon and live HUD pointer metadata. */
 export function buildMoonbellOnboardingMeta(
   step: MoonbellOnboardingStep,
-  showTouchControls: boolean,
+  optsOrTouch:
+    | boolean
+    | {
+        readonly showTouchControls: boolean
+        readonly mode?: ControlMode | undefined
+        readonly hud?: HudTelemetry | undefined
+        readonly useJoystick?: boolean | undefined
+      },
   mode: ControlMode = 'keyboard',
-  hud?: HudTelemetry,
+  hud?: HudTelemetry | undefined,
 ): MoonbellOnboardingMeta | null {
   if (step === 'complete') {
     return null
   }
+  const opts =
+    typeof optsOrTouch === 'boolean'
+      ? { showTouchControls: optsOrTouch, mode, hud, useJoystick: false }
+      : {
+          showTouchControls: optsOrTouch.showTouchControls,
+          mode: optsOrTouch.mode ?? 'keyboard',
+          hud: optsOrTouch.hud,
+          useJoystick: optsOrTouch.useJoystick ?? false,
+        }
   const [index, tag, tone] = STEP_META[step]
   return {
     step,
@@ -124,6 +156,6 @@ export function buildMoonbellOnboardingMeta(
     total: 4,
     tag,
     tone,
-    pointer: buildPointer(step, showTouchControls, mode, hud),
+    pointer: buildPointer(step, opts),
   }
 }

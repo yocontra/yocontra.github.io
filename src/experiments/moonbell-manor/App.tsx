@@ -65,6 +65,8 @@ export default function App() {
           gameStateRef={c.gameStateRef}
           externalInputRef={c.sharedInputRef}
           touchRef={c.touchRef}
+          showTouchControls={c.showTouchControls}
+          useJoystick={c.useJoystick}
           isPaused={c.isOverlayPaused}
           onToggleMenu={c.handleToggleMenu}
           upgrades={upgrades}
@@ -90,6 +92,7 @@ export default function App() {
             hud={c.hud}
             isOverlayPaused={c.isOverlayPaused}
             showTouchControls={c.showTouchControls}
+            useJoystick={c.useJoystick}
             touchRef={c.touchRef}
             launchBadge={c.launchBadge}
             onboardingMeta={c.onboardingMeta}

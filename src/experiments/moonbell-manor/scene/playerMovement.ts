@@ -7,6 +7,7 @@ import { haptics, isBodyAlive, toVec3 } from '../platform/haptics.ts'
 import type { InputSnapshot } from '../platform/input.ts'
 import { computeCornerGlideAssist } from '../simulation/movementAssist.ts'
 import { computeFeverState } from '../simulation/orders.ts'
+import { findFloorPath } from '../simulation/pathfinding.ts'
 import type { TouchState } from '../ui/TouchControls.tsx'
 import type { SceneActionContext, SceneRenderState } from './SceneWorld.tsx'
 import { cleanseSpill, kickCamera, spawnSparks } from './sceneEffects.ts'
@@ -92,7 +93,92 @@ export function stepPlayerDashAndEcto(
   return { steppingInEcto, canDashCleanse, prevPlayerX, prevPlayerZ }
 }
 
-function readMoveDirection(input: InputSnapshot, touch: TouchState): boolean {
+function clearTapNavigation(ctx: SceneActionContext, touch: TouchState): void {
+  const s = ctx.refs.simRef.current
+  s.tapPath.length = 0
+  s.tapGoal = null
+  s.tapAutoAct = false
+  s.tapStallTimer = 0
+  touch.tapTarget = null
+  touch.tapAutoAct = false
+}
+
+function readTapMoveDirection(
+  ctx: SceneActionContext,
+  dt: number,
+  touch: TouchState,
+): { moving: boolean; arrivedAutoAct: boolean } {
+  const [s, trackers] = [ctx.refs.simRef.current, ctx.refs.trackersRef.current]
+  if (touch.useJoystick) {
+    if (s.tapPath.length > 0 || s.tapGoal) {
+      clearTapNavigation(ctx, touch)
+    }
+    return { moving: false, arrivedAutoAct: false }
+  }
+  const hasGramophone = ctx.config.upgrades.gramophone > 0
+  const p = ctx.refs.playerPosRef.current
+  if (touch.tapSeq !== trackers.lastTapSeq) {
+    trackers.lastTapSeq = touch.tapSeq
+    if (touch.tapTarget) {
+      s.tapPath = findFloorPath(ctx.config.mapLayout, [p.x, p.z], touch.tapTarget, hasGramophone)
+      s.tapGoal = touch.tapTarget
+      s.tapAutoAct = touch.tapAutoAct
+      s.tapStallTimer = 0
+      s.tapLastDist = Number.POSITIVE_INFINITY
+    } else {
+      clearTapNavigation(ctx, touch)
+    }
+  }
+  while (s.tapPath.length > 0) {
+    const wp = s.tapPath[0]
+    if (!wp) {
+      break
+    }
+    const dist = Math.hypot(wp[0] - p.x, wp[1] - p.z)
+    const threshold = s.tapPath.length === 1 ? 0.24 : 0.34
+    if (dist <= threshold) {
+      s.tapPath.shift()
+      s.tapStallTimer = 0
+      s.tapLastDist = Number.POSITIVE_INFINITY
+    } else {
+      break
+    }
+  }
+  const target = s.tapPath[0]
+  if (!target) {
+    if (s.tapGoal) {
+      const autoAct = s.tapAutoAct
+      clearTapNavigation(ctx, touch)
+      return { moving: false, arrivedAutoAct: autoAct }
+    }
+    return { moving: false, arrivedAutoAct: false }
+  }
+  const dx = target[0] - p.x
+  const dz = target[1] - p.z
+  const dist = Math.hypot(dx, dz)
+  if (dist >= s.tapLastDist - 0.015) {
+    s.tapStallTimer += dt
+    if (s.tapStallTimer > 0.45) {
+      clearTapNavigation(ctx, touch)
+      return { moving: false, arrivedAutoAct: false }
+    }
+  } else {
+    s.tapStallTimer = 0
+    s.tapLastDist = dist
+  }
+  if (dist > 0.001) {
+    _moveDir.set(dx / dist, 0, dz / dist)
+    return { moving: true, arrivedAutoAct: false }
+  }
+  return { moving: false, arrivedAutoAct: false }
+}
+
+function readMoveDirection(
+  ctx: SceneActionContext,
+  dt: number,
+  input: InputSnapshot,
+  touch: TouchState,
+): { isMoving: boolean; arrivedAutoAct: boolean } {
   const a = input.actions
   _moveDir.set(
     input.x + (a.right ? 1 : 0) - (a.left ? 1 : 0),
@@ -110,10 +196,17 @@ function readMoveDirection(input: InputSnapshot, touch: TouchState): boolean {
     _moveDir.z += shaped.y
   }
   const lenSq = _moveDir.lengthSq()
-  if (lenSq > 1) {
-    _moveDir.normalize()
+  if (lenSq > 0.0025) {
+    if (lenSq > 1) {
+      _moveDir.normalize()
+    }
+    if (ctx.refs.simRef.current.tapGoal || touch.tapTarget) {
+      clearTapNavigation(ctx, touch)
+    }
+    return { isMoving: true, arrivedAutoAct: false }
   }
-  return lenSq > 0.0025
+  const tap = readTapMoveDirection(ctx, dt, touch)
+  return { isMoving: tap.moving, arrivedAutoAct: tap.arrivedAutoAct }
 }
 
 function advanceFootstepsAndTrail(
@@ -268,13 +361,16 @@ export function stepPlayerMovement(
   dt: number,
   controls: { input: InputSnapshot; touch: TouchState },
   ecto: DashEctoStepResult,
-): void {
+): boolean {
   const trackers = ctx.refs.trackersRef.current
   const body = ctx.refs.bodyRef.current
   const visual = ctx.refs.playerVisualRef.current
+  let arrivedAutoAct = false
 
   if (body && visual && isBodyAlive(body)) {
-    const isMoving = readMoveDirection(controls.input, controls.touch)
+    const move = readMoveDirection(ctx, dt, controls.input, controls.touch)
+    const isMoving = move.isMoving
+    arrivedAutoAct = move.arrivedAutoAct
     advanceFootstepsAndTrail(ctx, dt, isMoving, ecto.steppingInEcto)
     const pos = stepPhysicsBody(ctx, body, dt, [isMoving, ecto.steppingInEcto])
     ctx.refs.playerPosRef.current.set(pos.x, pos.y, pos.z)
@@ -289,4 +385,5 @@ export function stepPlayerMovement(
       haptics.trigger('ectoSquelch')
     }
   }
+  return arrivedAutoAct
 }

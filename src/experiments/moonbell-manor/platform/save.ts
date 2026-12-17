@@ -27,6 +27,7 @@ export interface MoonbellSaveData {
     readonly dailyDateKey: string
     readonly dailyContracts: DailyContract[]
     readonly onboardingComplete: boolean
+    readonly useJoystick: boolean
   }
   readonly settings: GameSettings
 }
@@ -137,6 +138,7 @@ function createInitialMoonbellSave(date = new Date()): MoonbellSaveData {
       dailyDateKey: profile.dateKey,
       dailyContracts: profile.contracts.map((c) => ({ ...c })),
       onboardingComplete: false,
+      useJoystick: false,
     },
     settings: { ...DEFAULT_SETTINGS },
   }
@@ -183,6 +185,7 @@ function validateMoonbellSave(raw: unknown): MoonbellSaveData {
       dailyDateKey,
       dailyContracts,
       onboardingComplete: readBool(metaRec?.onboardingComplete, career.totalServed >= 3),
+      useJoystick: readBool(metaRec?.useJoystick, false),
     },
     settings,
   }

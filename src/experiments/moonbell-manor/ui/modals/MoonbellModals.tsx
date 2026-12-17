@@ -255,6 +255,8 @@ export function MoonbellModals({ c }: { c: Controller }) {
           isMusicMuted={musicMuted}
           hapticsOn={hapticsOn}
           assistOn={assistOn}
+          showTouchControls={c.showTouchControls}
+          useJoystick={c.useJoystick}
           onResume={tap(() => {
             c.setOpenModal('none')
             blurActiveElement()
@@ -276,6 +278,7 @@ export function MoonbellModals({ c }: { c: Controller }) {
             c.updateSave((prev) => ({ ...prev, settings: { ...prev.settings, hapticsOn: next } }))
           }}
           onToggleAssist={toggleBool('assistOn')}
+          onToggleTouchMove={c.toggleTouchMove}
           onOpenGuide={tap(() => c.setOpenModal('guide'))}
         />
       )}

@@ -21,14 +21,26 @@ export interface TouchState {
   stickX: number
   stickY: number
   stickActive: boolean
+  tapTarget: [number, number] | null
+  tapAutoAct: boolean
+  tapSeq: number
+  useJoystick: boolean
   held: Record<string, boolean>
   taps: Record<string, number>
   usingTouch: boolean
 }
 
-const ZERO = { stickX: 0, stickY: 0, stickActive: false }
+const ZERO = {
+  stickX: 0,
+  stickY: 0,
+  stickActive: false,
+  tapTarget: null as [number, number] | null,
+  tapAutoAct: false,
+}
 export const createTouchState = (usingTouch = isCoarsePointer()): TouchState => ({
   ...ZERO,
+  tapSeq: 0,
+  useJoystick: false,
   held: {},
   taps: {},
   usingTouch,
@@ -289,6 +301,7 @@ const BELL_URGENT =
 
 export function InnTouchControls({
   touchRef: t,
+  useJoystick = false,
   bellReady,
   dashReady,
   actionLabel = 'Act',
@@ -296,6 +309,7 @@ export function InnTouchControls({
   keepsakeNeedsPing = false,
 }: {
   touchRef: RefObject<TouchState>
+  useJoystick?: boolean
   bellReady: boolean
   dashReady: boolean
   actionLabel?: string
@@ -315,12 +329,14 @@ export function InnTouchControls({
     : 'Spectral Bell recharging'
   return (
     <div className="absolute inset-0 z-30 pointer-events-none select-none">
-      <FloatingStick
-        touch={t}
-        radius={getConfig('stickRadiusPx')}
-        axis="xy"
-        style={{ bottom: SAFE_B, marginLeft: 'env(safe-area-inset-left, 0px)' }}
-      />
+      {useJoystick ? (
+        <FloatingStick
+          touch={t}
+          radius={getConfig('stickRadiusPx')}
+          axis="xy"
+          style={{ bottom: SAFE_B, marginLeft: 'env(safe-area-inset-left, 0px)' }}
+        />
+      ) : null}
       <div
         className="absolute right-8 flex items-end gap-2 min-[500px]:gap-2.5 sm:gap-3"
         style={{ bottom: SAFE_B, marginRight: 'env(safe-area-inset-right, 0px)' }}

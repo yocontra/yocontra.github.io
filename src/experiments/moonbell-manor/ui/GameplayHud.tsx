@@ -69,6 +69,7 @@ export interface GameplayHudProps {
   readonly hud: HudTelemetry
   readonly isOverlayPaused: boolean
   readonly showTouchControls: boolean
+  readonly useJoystick: boolean
   readonly touchRef: RefObject<TouchState>
   readonly launchBadge: string | null
   readonly onboardingMeta: MoonbellOnboardingMeta | null
@@ -210,6 +211,7 @@ export function GameplayHud(p: GameplayHudProps) {
           {p.showTouchControls ? (
             <InnTouchControls
               touchRef={p.touchRef}
+              useJoystick={p.useJoystick}
               bellReady={h.bellReady}
               dashReady={h.dashReady}
               actionLabel={h.contextActionLabel}

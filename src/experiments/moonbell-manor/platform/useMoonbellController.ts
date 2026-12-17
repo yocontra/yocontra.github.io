@@ -19,7 +19,12 @@ import {
 } from '../config/rules.ts'
 import { advanceGoals, createInitialHud } from '../simulation/shiftState.ts'
 import type * as T from '../types.ts'
-import { createTouchState, useTouchMode, useTouchReset } from '../ui/TouchControls.tsx'
+import {
+  createTouchState,
+  type TouchState,
+  useTouchMode,
+  useTouchReset,
+} from '../ui/TouchControls.tsx'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
 import { type ControlMode, createInitialInputSnapshot, type InputSnapshot } from './input.ts'
@@ -313,6 +318,19 @@ function useMoonbellSync(p: {
   }, [initGame, runRef])
 }
 
+function applyTouchModeToggle(prev: MoonbellSaveData, touch: TouchState): MoonbellSaveData {
+  const next = !prev.meta.useJoystick
+  Object.assign(touch, {
+    useJoystick: next,
+    tapTarget: null,
+    tapAutoAct: false,
+    stickActive: false,
+    stickX: 0,
+    stickY: 0,
+  })
+  return { ...prev, meta: { ...prev.meta, useJoystick: next } }
+}
+
 export function useMoonbellController() {
   const isMobile = useIsMobile()
   const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot())
@@ -320,6 +338,8 @@ export function useMoonbellController() {
   const [controlMode, setControlMode] = useState<ControlMode>('keyboard')
   const showTouchControls = useTouchMode(touchRef)
   const [save, updateSave] = useGameSave(moonbellSaveStore)
+  const useJoystick = save.meta.useJoystick
+  touchRef.current.useJoystick = useJoystick
   const dailyProfile = useMemo(() => getDailyHauntProfile(), [])
   const assistOnRef = useRef(save.settings.assistOn)
   assistOnRef.current = save.settings.assistOn
@@ -357,6 +377,7 @@ export function useMoonbellController() {
       const clampedLevel = Math.max(1, Math.min(TOTAL_SHIFTS, level))
       Object.assign(runRef.current, { startScore: score, prevLevel: clampedLevel, won: false })
       Object.assign(sharedInputRef.current, createInitialInputSnapshot())
+      Object.assign(touchRef.current, { tapTarget: null, tapAutoAct: false })
       setOpenModal('none')
       setShiftSummary(null)
       setLaunchBadge(null)
@@ -415,9 +436,19 @@ export function useMoonbellController() {
   })
   const ob = useMoonbellOnboarding(save.meta.onboardingComplete, gameState.status, hud, updateSave)
   const onboardingMeta = useMemo(
-    () => buildMoonbellOnboardingMeta(ob.step, showTouchControls, controlMode, hud),
-    [ob.step, showTouchControls, controlMode, hud],
+    () =>
+      buildMoonbellOnboardingMeta(ob.step, {
+        showTouchControls,
+        mode: controlMode,
+        hud,
+        useJoystick,
+      }),
+    [ob.step, showTouchControls, controlMode, hud, useJoystick],
   )
+  const toggleTouchMove = useCallback(() => {
+    tapUi()
+    updateSave((prev) => applyTouchModeToggle(prev, touchRef.current))
+  }, [updateSave])
   const replayWalkthrough = useCallback(() => {
     tapUi()
     ob.replayOnboarding()
@@ -443,6 +474,8 @@ export function useMoonbellController() {
     controlMode,
     setControlMode,
     showTouchControls,
+    useJoystick,
+    toggleTouchMove,
     save,
     updateSave,
     dailyProfile,

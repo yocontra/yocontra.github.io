@@ -67,6 +67,7 @@ function stepLaunchBeat(p: StepFrameParams, dt: number): boolean {
   }
   const { left, right, up, down } = p.input.actions
   const moving =
+    Boolean(p.touch.tapTarget) ||
     (p.touch.stickActive && Math.hypot(p.touch.stickX, p.touch.stickY) > 0.25) ||
     Math.hypot(p.input.x, p.input.y) > 0.25 ||
     left ||
@@ -132,7 +133,13 @@ function handleActAndBellInput(
     input,
     touch,
     steppingInEcto,
-  }: { input: InputSnapshot; touch: TouchState; steppingInEcto: boolean },
+    autoActOnArrival,
+  }: {
+    input: InputSnapshot
+    touch: TouchState
+    steppingInEcto: boolean
+    autoActOnArrival: boolean
+  },
 ): void {
   const smart = touch.usingTouch || input.actions.tap
   const preview = evaluateContextTarget(ctx, smart, steppingInEcto)
@@ -142,7 +149,12 @@ function handleActAndBellInput(
   touch.taps.act = 0
   const actKey = input.actions.act || input.actions.confirm
   const ring = input.actions.tap && preview.label === 'Bell'
-  if (actTap || (actKey && !trackers.lastActKey) || (input.actions.tap && !ring)) {
+  const arrivedAct =
+    autoActOnArrival &&
+    preview.label !== 'Bell' &&
+    preview.label !== 'ACT' &&
+    preview.tone !== 'idle'
+  if (actTap || arrivedAct || (actKey && !trackers.lastActKey) || (input.actions.tap && !ring)) {
     executeContextAction(ctx, smart)
   }
   trackers.lastActKey = actKey
@@ -199,9 +211,14 @@ function stepShiftFrame(p: StepFrameParams): void {
     return
   }
   const ecto = stepPlayerDashAndEcto(ctx, dt, input, touch)
-  stepPlayerMovement(ctx, dt, { input, touch }, ecto)
+  const autoActOnArrival = stepPlayerMovement(ctx, dt, { input, touch }, ecto)
   stepBonusMotes(ctx, dt)
-  handleActAndBellInput(ctx, dt, { input, touch, steppingInEcto: ecto.steppingInEcto })
+  handleActAndBellInput(ctx, dt, {
+    input,
+    touch,
+    steppingInEcto: ecto.steppingInEcto,
+    autoActOnArrival,
+  })
   stepClockSurgeAndWitchingHour(ctx, dt)
   tickTransientEffects(dt, ctx)
   const countWaiting = () =>
@@ -341,6 +358,9 @@ export function SceneController(props: SceneControllerProps) {
       upgrades={upgrades}
       isPaused={props.isPaused}
       isPlaying={props.gameStatus === 'PLAYING'}
+      showTouchControls={props.showTouchControls}
+      useJoystick={props.useJoystick}
+      touchRef={props.touchRef}
       onboardingStep={props.onboardingStep}
       showWorldHtml={props.gameStatus === 'PLAYING' && !props.isPaused}
       htmlScale={computeCameraRig(size.width, size.height).pullback ** 0.84}
