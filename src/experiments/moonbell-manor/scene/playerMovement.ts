@@ -5,6 +5,7 @@ import { getConfig } from '../config/rules.ts'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics, isBodyAlive, toVec3 } from '../platform/haptics.ts'
 import type { InputSnapshot } from '../platform/input.ts'
+import { computeCornerGlideAssist } from '../simulation/movementAssist.ts'
 import { computeFeverState } from '../simulation/orders.ts'
 import type { TouchState } from '../ui/TouchControls.tsx'
 import type { SceneActionContext, SceneRenderState } from './SceneWorld.tsx'
@@ -215,6 +216,7 @@ function stepPhysicsBody(
   [isMoving, steppingInEcto]: readonly [boolean, boolean],
 ) {
   const s = ctx.refs.simRef.current
+  const trackers = ctx.refs.trackersRef.current
   const feverSpeedMult = s.feverActive
     ? computeFeverState(s.streak, s.feverActive, ctx.config.activeRelic).speedMultiplier
     : 1
@@ -239,11 +241,27 @@ function stepPhysicsBody(
     rate,
     dt,
   )
-  body.setLinvel(
-    toVec3({ x: ctx.refs.velRef.current.x, y: body.linvel().y, z: ctx.refs.velRef.current.z }),
-    true,
-  )
-  return body.translation()
+  const curPos = body.translation()
+  let vx = ctx.refs.velRef.current.x
+  let vz = ctx.refs.velRef.current.z
+  if (isMoving) {
+    const prevPos = trackers.hasPrevPhys ? { x: trackers.prevPhysX, z: trackers.prevPhysZ } : null
+    const glide = computeCornerGlideAssist({
+      pos: curPos,
+      prevPos,
+      moveDir: _moveDir,
+      dt,
+      targetSpeed,
+      layout: ctx.config.mapLayout,
+    })
+    vx += glide.vx
+    vz += glide.vz
+  }
+  trackers.hasPrevPhys = true
+  trackers.prevPhysX = curPos.x
+  trackers.prevPhysZ = curPos.z
+  body.setLinvel(toVec3({ x: vx, y: body.linvel().y, z: vz }), true)
+  return curPos
 }
 
 /** Updates Caretaker Rapier rigidbody velocity, swept Ectoplasm cleanse, rotation, and anim state. */

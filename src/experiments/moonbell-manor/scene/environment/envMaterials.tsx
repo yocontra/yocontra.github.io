@@ -368,8 +368,12 @@ export const FixedGroup = (p: {
   children?: ReactNode
 }) => (
   <RigidBody type="fixed" colliders={false} position={p.pos} rotation={p.rot}>
-    {p.col ? <CuboidCollider args={[...p.col]} position={p.colPos} /> : null}
-    {p.cylCol ? <CylinderCollider args={[...p.cylCol]} position={p.colPos} /> : null}
+    {p.col ? (
+      <CuboidCollider args={[...p.col]} position={p.colPos} friction={0} restitution={0} />
+    ) : null}
+    {p.cylCol ? (
+      <CylinderCollider args={[...p.cylCol]} position={p.colPos} friction={0} restitution={0} />
+    ) : null}
     <GroupParts parts={p.parts} defaultMat={p.defaultMat}>
       {p.children}
     </GroupParts>

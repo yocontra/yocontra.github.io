@@ -51,6 +51,7 @@ const KEYCAP_HINTS = {
   gamepad: ['Stick', 'A', 'X', 'B'],
 } as const
 const KEYCAP_ACTIONS = ['Move', 'Act', 'Bell', 'Dash']
+const KEYCAP_TARGETS = ['move', 'act', 'bell', 'dash'] as const
 const ACTION_COACH = [
   '',
   'Move to a glowing cauldron and use Act to pick up tea.',
@@ -105,6 +106,9 @@ export interface GameplayHudProps {
 function DesktopActionBar({ hud, mode }: { hud: HudTelemetry; mode: ControlMode }) {
   const hints = KEYCAP_HINTS[mode]
   const key = hud.contextActionLabel === 'Bell' ? hints[2] : hints[1]
+  const actLabel =
+    hud.contextActionLabel && hud.contextActionLabel !== 'Bell' ? hud.contextActionLabel : 'Act'
+  const actActive = actLabel !== 'Act' && hud.contextActionTone !== 'idle'
   return (
     <div
       className="absolute inset-x-0 flex flex-col items-center gap-1.5 pointer-events-none z-10 px-4"
@@ -121,14 +125,31 @@ function DesktopActionBar({ hud, mode }: { hud: HudTelemetry; mode: ControlMode 
         </div>
       )}
       <div className={KEYCAP_BAR_CLS}>
-        {hints.map((cap, index) => (
-          <span key={cap} className="inline-flex items-center gap-1.5">
-            <kbd className={VICTORIAN_KBD_CAP} style={DISPLAY_FONT_STYLE}>
-              <Dt>{cap}</Dt>
-            </kbd>
-            <span className="mb-body-inline">{KEYCAP_ACTIONS[index]}</span>
-          </span>
-        ))}
+        {hints.map((cap, index) => {
+          const isAct = index === 1
+          const label = isAct ? actLabel : KEYCAP_ACTIONS[index]
+          return (
+            <span
+              key={cap}
+              className="inline-flex items-center gap-1.5"
+              data-onboarding-target={KEYCAP_TARGETS[index]}
+            >
+              <kbd
+                className={`${VICTORIAN_KBD_CAP}${
+                  isAct && actActive ? ' border-[#f6da92]/90 text-[#fef3c7]' : ''
+                }`}
+                style={DISPLAY_FONT_STYLE}
+              >
+                <Dt>{cap}</Dt>
+              </kbd>
+              <span
+                className={`mb-body-inline${isAct && actActive ? ' font-bold text-[#fef3c7]' : ''}`}
+              >
+                {label}
+              </span>
+            </span>
+          )
+        })}
       </div>
     </div>
   )

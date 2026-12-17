@@ -149,7 +149,12 @@ export function MovingBanquetScreen(p: {
         colliders={false}
         position={[0, p.def.y, p.def.z]}
       >
-        <CuboidCollider args={[w / 2, h / 2, d / 2]} position={[0, h / 2, 0]} />
+        <CuboidCollider
+          args={[w / 2, h / 2, d / 2]}
+          position={[0, h / 2, 0]}
+          friction={0}
+          restitution={0}
+        />
         <GroupParts
           parts={[
             e.box([0, 0.22, 0], [w, 0.44, d], e.wood(p.woodTex, p.woodBump, 0.6), e.cr),

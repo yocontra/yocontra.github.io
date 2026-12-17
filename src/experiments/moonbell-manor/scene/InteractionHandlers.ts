@@ -3,6 +3,7 @@ import { KEEPSAKE_META, TEA_META } from '../config/catalog.ts'
 import { getConfig } from '../config/rules.ts'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics } from '../platform/haptics.ts'
+import { computeInteractionReaches } from '../simulation/movementAssist.ts'
 import {
   computeFeverState,
   computeServeScore,
@@ -20,7 +21,6 @@ import type {
 } from '../types.ts'
 import {
   type ClosestAltarHit,
-  computeInteractionReaches,
   findBlessHit,
   findClosestAltar,
   findClosestOrders,

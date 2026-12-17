@@ -15,6 +15,10 @@ import {
   moonbellSaveStore,
 } from '../src/experiments/moonbell-manor/platform/save.ts'
 import {
+  computeCornerGlideAssist,
+  computeInteractionReaches,
+} from '../src/experiments/moonbell-manor/simulation/movementAssist.ts'
+import {
   computeFeverState,
   computeNeededTeaMap,
   computeServeScore,
@@ -466,7 +470,46 @@ describe('moonbell-manor onboarding progression', () => {
     expect(desktopBell?.body).toContain('Press F')
     expect(touchBell?.body).toContain('Tap Bell')
 
+    const desktopStreak = buildMoonbellOnboardingMeta('serve_streak', false)
+    const touchStreak = buildMoonbellOnboardingMeta('serve_streak', true)
+    expect(desktopStreak?.index).toBe(5)
+    expect(touchStreak?.body).toContain('Calm')
+
     expect(buildMoonbellOnboardingMeta('complete', false)).toBeNull()
     expect(buildMoonbellOnboardingMeta('complete', true)).toBeNull()
+  })
+
+  it('widens chair calm reach and applies tangential corner-glide assist when stalled against furniture', () => {
+    const reaches = computeInteractionReaches(false, false)
+    expect(reaches.chairReach).toBeCloseTo(reaches.baseReach + 0.25, 4)
+
+    const layout = getMapLayout(1)
+    const [table0] = layout.tables
+    if (!table0) {
+      throw new Error('Expected table 0 on shift 1')
+    }
+    // Moving freely without impediment produces no extra slide
+    expect(
+      computeCornerGlideAssist({
+        pos: { x: 0, z: 0 },
+        prevPos: { x: 0, z: -0.1 },
+        moveDir: { x: 0, z: 1 },
+        dt: 0.016,
+        targetSpeed: 5,
+        layout,
+      }),
+    ).toEqual({ vx: 0, vz: 0 })
+
+    // Stalled clipping the right edge of table0 while walking south (+z) glides right (+x)
+    const slideRight = computeCornerGlideAssist({
+      pos: { x: table0.pos[0] + 0.4, z: table0.pos[2] - 1.1 },
+      prevPos: { x: table0.pos[0] + 0.4, z: table0.pos[2] - 1.102 },
+      moveDir: { x: 0, z: 1 },
+      dt: 0.016,
+      targetSpeed: 5,
+      layout,
+    })
+    expect(slideRight.vx).toBeGreaterThan(2)
+    expect(Math.abs(slideRight.vz)).toBeLessThan(0.01)
   })
 })

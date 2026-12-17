@@ -37,7 +37,7 @@ const ONBOARDING_COPY: Record<
   serve_streak: [
     5,
     'Keep Guests Calm',
-    'Serve another guest to build a streak, and tap Act near floating chairs to calm them.',
+    'Serve another guest to build a streak, and tap Calm near floating chairs to settle them.',
     'Serve another guest to build a streak, and press Space near floating chairs to calm them.',
   ],
 }

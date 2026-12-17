@@ -1,5 +1,5 @@
 import { KEEPSAKE_META, TEA_KEYS, TEA_META } from '../config/catalog.ts'
-import { getConfig } from '../config/rules.ts'
+import { computeInteractionReaches, type InteractionReaches } from '../simulation/movementAssist.ts'
 import {
   computeNeededTeaMap,
   findBlessableTrayIndex,
@@ -7,27 +7,6 @@ import {
 } from '../simulation/orders.ts'
 import type { ActiveGhostOrder, TeaType } from '../types.ts'
 import type { SceneActionContext, SceneContextPreview } from './SceneWorld.tsx'
-
-/** Computes unified reach radii shared 1:1 by live target preview and action execution. */
-export function computeInteractionReaches(assistOn: boolean, usingTouch: boolean) {
-  let reachScale = 1.0
-  if (assistOn) {
-    reachScale = 1.16
-  } else if (usingTouch) {
-    reachScale = 1.06
-  }
-  const baseReach = getConfig('interactRadius') * 0.8 * reachScale
-  return {
-    baseReach,
-    chairReach: baseReach + 0.15,
-    alcoveReach: baseReach + 0.2,
-    blessReach: baseReach - 0.15,
-    ghostReach: baseReach + 0.15,
-    altarReach: baseReach + 0.05,
-  }
-}
-
-export type InteractionReaches = ReturnType<typeof computeInteractionReaches>
 export type ClosestAltarHit = ReturnType<typeof findClosestAltar>
 
 export function findClosestAltar(ctx: SceneActionContext, px: number, pz: number, reach: number) {

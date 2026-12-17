@@ -1,4 +1,9 @@
-import { CapsuleCollider, type RapierRigidBody, RigidBody } from '@react-three/rapier'
+import {
+  CapsuleCollider,
+  CoefficientCombineRule,
+  type RapierRigidBody,
+  RigidBody,
+} from '@react-three/rapier'
 import type { Dispatch, SetStateAction } from 'react'
 import { type Group, Vector3 } from 'three'
 import type { MapLayoutDef } from '../config/maps.ts'
@@ -174,6 +179,9 @@ export function createInitialEdgeTrackers() {
     prevCtxKey: 'Act:idle',
     prevDashReady: true,
     lastHudSig: '',
+    hasPrevPhys: false,
+    prevPhysX: 0,
+    prevPhysZ: 0,
   }
 }
 
@@ -369,7 +377,14 @@ export function SceneWorld(p: SceneWorldProps) {
         linearDamping={0}
         lockRotations
       >
-        <CapsuleCollider args={[0.45, 0.4]} position={[0, 0.85, 0]} friction={0} />
+        <CapsuleCollider
+          args={[0.45, 0.4]}
+          position={[0, 0.85, 0]}
+          friction={0}
+          frictionCombineRule={CoefficientCombineRule.Min}
+          restitution={0}
+          restitutionCombineRule={CoefficientCombineRule.Min}
+        />
         <group ref={refs.playerVisualRef}>
           <CaretakerFloorAura feverActive={state.feverState} inEctoplasm={state.inEctoState} />
           <InnkeeperCharacter
