@@ -12,7 +12,11 @@ import {
   TOTAL_STORY_LEVELS,
 } from '../src/experiments/spirit-siege/config/rules.ts'
 import { getWaveDefForRound } from '../src/experiments/spirit-siege/config/waves.ts'
-import { resolveOnboardingStep } from '../src/experiments/spirit-siege/platform/onboarding.ts'
+import {
+  getOnboardingStepRibbon,
+  resolveOnboardingPointer,
+  resolveOnboardingStep,
+} from '../src/experiments/spirit-siege/platform/onboarding.ts'
 import { spiritSiegeSaveStore } from '../src/experiments/spirit-siege/platform/save.ts'
 import {
   canTowerSeeCloaked,
@@ -337,20 +341,21 @@ function makeHud(overrides: Partial<HudSnapshot> = {}): HudSnapshot {
 }
 
 describe('spirit-siege onboarding auto-advance', () => {
-  it('advances single steps when matching actions occur', () => {
+  it('advances single steps and falls back cleanly when un-selecting before build', () => {
     expect(resolveOnboardingStep('pick_tower', makeHud(), null)).toBe('pick_tower')
     expect(resolveOnboardingStep('pick_tower', makeHud(), 'fire')).toBe('place_tower')
+    expect(resolveOnboardingStep('place_tower', makeHud(), null)).toBe('pick_tower')
     expect(resolveOnboardingStep('pick_tower', makeHud({ selectedPadId: 'tile:0:0' }), null)).toBe(
       'place_tower',
     )
     expect(resolveOnboardingStep('place_tower', makeHud({ towerCount: 1 }), null)).toBe('send_wave')
     expect(resolveOnboardingStep('send_wave', makeHud({ waveActive: true }), null)).toBe(
-      'combat_tip',
+      'use_shock',
     )
-    expect(resolveOnboardingStep('combat_tip', makeHud({ powersUsedCount: 1 }), null)).toBe(
+    expect(resolveOnboardingStep('use_shock', makeHud({ powersUsedCount: 1 }), null)).toBe(
       'upgrade_tower',
     )
-    expect(resolveOnboardingStep('combat_tip', makeHud({ towerCount: 2 }), null)).toBe(
+    expect(resolveOnboardingStep('use_shock', makeHud({ towerCount: 2 }), null)).toBe(
       'upgrade_tower',
     )
     expect(resolveOnboardingStep('upgrade_tower', makeHud({ maxTowerLevel: 2 }), null)).toBe(
@@ -362,7 +367,7 @@ describe('spirit-siege onboarding auto-advance', () => {
     expect(resolveOnboardingStep('pick_tower', makeHud({ towerCount: 1 }), null)).toBe('send_wave')
     expect(
       resolveOnboardingStep('pick_tower', makeHud({ towerCount: 1, waveActive: true }), null),
-    ).toBe('combat_tip')
+    ).toBe('use_shock')
     expect(
       resolveOnboardingStep('pick_tower', makeHud({ towerCount: 1, wavesCleared: 1 }), null),
     ).toBe('upgrade_tower')
@@ -374,9 +379,79 @@ describe('spirit-siege onboarding auto-advance', () => {
       ),
     ).toBe('complete')
     expect(
-      resolveOnboardingStep('combat_tip', makeHud({ towerCount: 1, maxTowerLevel: 2 }), null),
+      resolveOnboardingStep('use_shock', makeHud({ towerCount: 1, maxTowerLevel: 2 }), null),
     ).toBe('complete')
     expect(resolveOnboardingStep('complete', makeHud(), null)).toBe('complete')
+  })
+
+  it('resolves anchored pointers and progress ribbons across all interactive states', () => {
+    const base = { quickBuildType: null, hasInspectedUpgrade: false, showTouchControls: false }
+    const ptr = (
+      step: Parameters<typeof resolveOnboardingPointer>[0]['step'],
+      hud = makeHud(),
+      extra = {},
+    ) => resolveOnboardingPointer({ step, hud, ...base, ...extra })
+
+    expect(ptr('pick_tower')).toEqual({
+      targetId: 'pick_fire',
+      label: 'Pick Brazier',
+      hotkey: '1',
+      tone: 'gold',
+    })
+    expect(ptr('pick_tower', makeHud(), { showTouchControls: true })).toEqual({
+      targetId: 'pick_fire',
+      label: 'Tap Brazier',
+      tone: 'gold',
+    })
+    expect(ptr('place_tower', makeHud(), { quickBuildType: 'fire' })).toBeNull()
+    expect(
+      ptr('place_tower', makeHud({ selectedPadId: 'tile:0:0' }), { showTouchControls: true }),
+    ).toEqual({ targetId: 'pick_fire', label: 'Build Here', tone: 'gold' })
+    expect(ptr('send_wave', makeHud({ towerCount: 1 }))).toEqual({
+      targetId: 'send_wave',
+      label: 'Start Wave!',
+      hotkey: 'Space',
+      tone: 'emerald',
+    })
+    expect(ptr('use_shock', makeHud({ waveActive: true }))).toEqual({
+      targetId: 'shock_bell',
+      label: 'Drop Shock!',
+      hotkey: 'Q',
+      tone: 'amber',
+    })
+    expect(
+      ptr('use_shock', makeHud({ waveActive: true, activePowerMode: 'shock_bell' })),
+    ).toBeNull()
+    expect(ptr('upgrade_tower', makeHud({ towerCount: 1, selectedTower: null }))).toBeNull()
+    expect(ptr('upgrade_tower', makeHud({ towerCount: 1, selectedTower: makeTower() }))).toEqual({
+      targetId: 'upgrade_lv2',
+      label: 'Level Up!',
+      tone: 'emerald',
+    })
+    expect(
+      ptr('upgrade_tower', makeHud({ towerCount: 1, selectedTower: makeTower() }), {
+        hasInspectedUpgrade: true,
+      }),
+    ).toEqual({ targetId: 'confirm_upgrade', label: 'Confirm!', tone: 'emerald' })
+    expect(ptr('complete')).toBeNull()
+
+    expect(getOnboardingStepRibbon('pick_tower', makeHud())).toEqual({
+      index: 1,
+      tag: 'Pick Tower',
+      tone: 'gold',
+    })
+    expect(getOnboardingStepRibbon('place_tower', makeHud())).toEqual({
+      index: 2,
+      tag: 'Place on Map',
+      tone: 'gold',
+    })
+    expect(
+      getOnboardingStepRibbon('use_shock', makeHud({ activePowerMode: 'shock_bell' })),
+    ).toEqual({ index: 4, tag: 'Tap Ghosts!', tone: 'amber' })
+    expect(
+      getOnboardingStepRibbon('upgrade_tower', makeHud({ selectedTower: makeTower() })),
+    ).toEqual({ index: 5, tag: 'Level Up!', tone: 'emerald' })
+    expect(getOnboardingStepRibbon('complete', makeHud())).toBeNull()
   })
 })
 

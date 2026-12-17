@@ -1,11 +1,18 @@
-import { Gamepad, Play, RotateCw } from 'lucide-react'
+import { ArrowRight, Gamepad, Play } from 'lucide-react'
 import { BONUS_PERKS } from '../../config/progression.ts'
 import type { PerkId } from '../../types.ts'
 import { GameButton } from '../chrome/GameButton.tsx'
 import { ModalShell } from '../chrome/ModalShell.tsx'
 import { PerkIcon } from '../icons/BranchPerkIcons.tsx'
 import { CenturyCrownCrest } from '../icons/CrestIcons.tsx'
-import { CloseCrossIcon } from '../icons/HudActionIcons.tsx'
+import {
+  CloseCrossIcon,
+  PlayWaveIcon,
+  ShockBellPowerIcon,
+  SpeedBoostPowerIcon,
+  UpgradeArrowIcon,
+} from '../icons/HudActionIcons.tsx'
+import { TowerArtIcon } from '../icons/TowerIcons.tsx'
 
 const CENTURY_REWARDS = [
   '#fef08a|Astral Century Crown (3D Relic):|A radiant hovering golden halo & starlight beam now permanently crowns your 3D Sanctuary!',
@@ -137,6 +144,20 @@ export function HowToPlayModal({
   onRestartTutorial: () => void
   onClose: () => void
 }) {
+  const controls = isMobile
+    ? ([
+        ['Drag', 'Pan'],
+        ['Pinch', 'Zoom'],
+        ['Tap Tower', 'Upgrade'],
+      ] as const)
+    : ([
+        ['1–6', 'Pick Tower'],
+        ['Space', 'Next Round'],
+        ['Q / E', 'Powers'],
+        ['X', 'Speed'],
+        ['WASD', 'Pan'],
+      ] as const)
+
   return (
     <ModalShell
       zIndex={1001}
@@ -147,49 +168,116 @@ export function HowToPlayModal({
         </h2>
       }
     >
-      <div className="ss-card w-full space-y-2 text-xs sm:text-sm text-[#e2d4b5] p-3.5 rounded-[9px] border">
-        {(
-          [
-            [
-              '1. Place for Strategic Patterns:',
-              'Line up Soul Culverins (1) down straightaways to pierce columns; tuck Chilling Belfries (2) & 8-way Spirit Lanterns (4) into tight bends & corners; cluster Aether Coils (3) & acid-pool Alchemists (6) at merges; put global Marksmen (5) on back tiles!',
-            ],
-            [
-              '2. Counter Immunities & Combos:',
-              'Mix towers to break Ember (Fire-immune), Frost (Ice-immune), Iron, Porcelain & Cloaked Phantom Steeds. Pair Belfry + Spirit Lantern/Aether for huge combo bursts!',
-            ],
-            [
-              '3. 20-Round Campaign, Endless & Round 100 Relic:',
-              'Beat 20 escalating rounds per estate to advance, then push into Endless Freeplay toward the brutal Round 80+ wall—and conquer Round 100 to unlock the permanent Astral Century Crown (+15% DMG & SPD forever)!',
-            ],
-            [
-              '4. Camera & Shortcuts:',
-              isMobile
-                ? 'Drag with one finger to pan, pinch with two fingers to zoom. External keyboards also work!'
-                : 'Drag or WASD/Arrows to pan; scroll, trackpad pinch, or +/- to zoom. Keys 1–6 pick towers, Space sends round, X cycles speed, U upgrades.',
-            ],
-          ] as const
-        ).map(([heading, body]) => (
-          <p key={heading}>
-            <strong>{heading}</strong> {body}
-          </p>
+      <GameButton
+        variant="gold"
+        size="lg"
+        rivets
+        title="Launch the interactive in-game walkthrough"
+        onClick={onRestartTutorial}
+        className="w-full"
+      >
+        <Play size={18} />
+        <span>Play Interactive Walkthrough</span>
+      </GameButton>
+
+      <div className="ss-card w-full p-2.5 rounded-[10px] border flex items-center justify-between gap-1.5">
+        <div className="flex-1 flex flex-col items-center gap-1 py-1.5 px-1 rounded-[8px] bg-[#120d19]/90 border border-[#c9a24b]/30">
+          <TowerArtIcon type="fire" size={26} />
+          <span className="ss-disp text-[10px] sm:text-xs font-bold text-[#fef08a] leading-none">
+            1. Build
+          </span>
+        </div>
+        <ArrowRight size={14} className="text-[#c9a24b]/70 shrink-0" />
+        <div className="flex-1 flex flex-col items-center gap-1 py-1.5 px-1 rounded-[8px] bg-[#120d19]/90 border border-[#52bfa4]/35">
+          <PlayWaveIcon size={26} color="#52bfa4" />
+          <span className="ss-disp text-[10px] sm:text-xs font-bold text-[#9ce5d1] leading-none">
+            2. Wave
+          </span>
+        </div>
+        <ArrowRight size={14} className="text-[#c9a24b]/70 shrink-0" />
+        <div className="flex-1 flex flex-col items-center gap-1 py-1.5 px-1 rounded-[8px] bg-[#120d19]/90 border border-[#4ade80]/35">
+          <UpgradeArrowIcon size={26} />
+          <span className="ss-disp text-[10px] sm:text-xs font-bold text-[#bbf7d0] leading-none">
+            3. Lv.5
+          </span>
+        </div>
+      </div>
+
+      <div className="w-full grid grid-cols-2 gap-2">
+        <div className="ss-card p-2 rounded-[9px] border flex items-center gap-2">
+          <div className="flex items-center -space-x-1 shrink-0">
+            <TowerArtIcon type="ice" size={20} />
+            <TowerArtIcon type="sun" size={20} />
+          </div>
+          <div className="min-w-0">
+            <div className="ss-disp text-[10.5px] font-bold text-[#67e8f9] leading-tight">
+              Ice Break
+            </div>
+            <div className="ss-ui text-[10px] text-[#cbbca0] leading-none mt-0.5">
+              Belfry + Lantern
+            </div>
+          </div>
+        </div>
+        <div className="ss-card p-2 rounded-[9px] border flex items-center gap-2">
+          <div className="flex items-center -space-x-1 shrink-0">
+            <TowerArtIcon type="ice" size={20} />
+            <TowerArtIcon type="zap" size={20} />
+          </div>
+          <div className="min-w-0">
+            <div className="ss-disp text-[10.5px] font-bold text-[#d8b4fe] leading-tight">
+              Shock Chain
+            </div>
+            <div className="ss-ui text-[10px] text-[#cbbca0] leading-none mt-0.5">
+              Belfry + Aether
+            </div>
+          </div>
+        </div>
+        <div className="ss-card p-2 rounded-[9px] border flex items-center gap-2">
+          <ShockBellPowerIcon size={20} />
+          <div className="min-w-0">
+            <div className="ss-disp text-[10.5px] font-bold text-[#fde047] leading-tight">
+              Shock Bell
+            </div>
+            <div className="ss-ui text-[10px] text-[#cbbca0] leading-none mt-0.5">
+              Stun &amp; Reveal
+            </div>
+          </div>
+        </div>
+        <div className="ss-card p-2 rounded-[9px] border flex items-center gap-2">
+          <SpeedBoostPowerIcon size={20} />
+          <div className="min-w-0">
+            <div className="ss-disp text-[10.5px] font-bold text-[#e9d5ff] leading-tight">
+              Speed Boost
+            </div>
+            <div className="ss-ui text-[10px] text-[#cbbca0] leading-none mt-0.5">Rapid Fire</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="ss-card w-full p-2 rounded-[9px] border flex flex-wrap items-center justify-center gap-1.5">
+        {controls.map(([keycap, action]) => (
+          <span
+            key={keycap}
+            className="ss-ui inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#0b0811] border border-[#c9a24b]/35 text-[10px] font-semibold text-[#e2d4b5] leading-none"
+          >
+            <strong className="px-1 py-[1px] rounded bg-[#23192f] border border-[#c9a24b]/50 text-[#fef08a] font-extrabold">
+              {keycap}
+            </strong>
+            <span>{action}</span>
+          </span>
         ))}
       </div>
-      <div className="w-full grid grid-cols-2 gap-2.5">
-        <GameButton
-          variant="sky"
-          size="md"
-          title="Restart the 5-step interactive guided tutorial"
-          onClick={onRestartTutorial}
-        >
-          <RotateCw size={16} />
-          <span>Tutorial</span>
-        </GameButton>
-        <GameButton variant="gold" size="md" title="Close How to Play" onClick={onClose}>
-          <CloseCrossIcon size={16} />
-          <span>Close</span>
-        </GameButton>
-      </div>
+
+      <GameButton
+        variant="ironBrass"
+        size="md"
+        title="Close How to Play"
+        onClick={onClose}
+        className="w-full"
+      >
+        <CloseCrossIcon size={16} />
+        <span>Close</span>
+      </GameButton>
     </ModalShell>
   )
 }

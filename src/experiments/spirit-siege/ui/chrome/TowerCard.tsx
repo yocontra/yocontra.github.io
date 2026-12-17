@@ -93,6 +93,7 @@ export function IllustratedTowerCard({
   showHotkey = true,
   disabled = false,
   onClick,
+  'data-onboarding-target': onboardingTarget,
 }: {
   type: TowerType
   label: string
@@ -106,12 +107,13 @@ export function IllustratedTowerCard({
   showHotkey?: boolean
   disabled?: boolean
   onClick: () => void
+  'data-onboarding-target'?: string
 }) {
   let ringClass = ''
   if (selected) {
     ringClass = 'ring-2 ring-[#f5e4b3] brightness-110'
   } else if (highlighted) {
-    ringClass = 'ring-2 ring-[#d4af37] animate-pulse'
+    ringClass = 'ring-2 ring-[#d4af37] ss-coach-glow'
   }
   let resolvedTitle = title ?? `${label} tower (${formatNumber(cost)} Ghost Coins)`
   if (!title && (disabled || !canAfford)) {
@@ -127,6 +129,7 @@ export function IllustratedTowerCard({
       type="button"
       disabled={disabled}
       onClick={onClick}
+      data-onboarding-target={onboardingTarget}
       title={resolvedTitle}
       aria-label={resolvedTitle}
       className={`ss-tower-card ss-ui ${disabled || !canAfford ? 'cursor-not-allowed' : 'cursor-pointer'} disabled:cursor-not-allowed relative overflow-hidden shrink-0 h-[62px] sm:h-[68px] md:h-[76px] [@media(max-height:450px)]:h-[56px] w-[56px] sm:w-[70px] md:w-[78px] [@media(max-height:450px)]:w-[58px] px-[3px] py-[3px] rounded-[9px] border-2 font-bold text-[10px] sm:text-[11px] md:text-xs flex flex-col items-center justify-between touch-manipulation ${ringClass} ${canAfford ? '' : 'opacity-72 saturate-[0.45]'}`}

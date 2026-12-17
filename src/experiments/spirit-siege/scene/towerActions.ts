@@ -348,6 +348,24 @@ function buildPowerAndUtilityApi(
     adjustZoom: (delta: number) => {
       zoomRef.current = MathUtils.clamp(zoomRef.current + delta, 0.62, 1.32)
     },
+    grantBonusCoins: (amount: number, callout?: string) => {
+      if (amount <= 0) {
+        return
+      }
+      const s = runtime.simRef.current
+      s.coins += amount
+      const firstTower = s.towers[0]
+      const [tx, tz] = firstTower ? [firstTower.position[0], firstTower.position[2]] : [0, 0]
+      emitShockRing(s, [tx, tz, 3.0, '#fde047'])
+      emitBurstParticles(s, [tx, 1.4, tz, '#fde047', 18, 4.2])
+      triggerCombatLightFlash(runtime, [tx, 2.2, tz, '#fde047', 40, 0.28])
+      if (callout) {
+        pushCombatCallout(s, setters.setComboCallouts, [callout, '#fde047', tx, 2.6, tz])
+      }
+      gameAudio.playCoinPickup()
+      haptics.upgrade()
+      syncHud()
+    },
   }
 }
 

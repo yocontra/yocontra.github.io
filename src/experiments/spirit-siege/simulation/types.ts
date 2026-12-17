@@ -190,4 +190,5 @@ export interface GameControlApi {
   selectPad: (padId: string | null) => void
   clearSelection: () => void
   adjustZoom: (delta: number) => void
+  grantBonusCoins: (amount: number, callout?: string) => void
 }

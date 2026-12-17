@@ -1,15 +1,20 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatNumber } from '../../shared/utils/format.ts'
 import { GHOST_SPECS } from '../config/ghosts.ts'
 import { BONUS_PERKS } from '../config/progression.ts'
 import { TOWER_SPECS } from '../config/towers.ts'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics } from '../platform/haptics.ts'
+import type {
+  OnboardingPointerSpec,
+  OnboardingRibbonSpec,
+  OnboardingTone,
+} from '../platform/onboarding.ts'
 import type { SiegeController } from '../platform/useSpiritSiegeController.ts'
-import type { HudSnapshot, OnboardingStep, ScreenFlashKind, TowerType } from '../types.ts'
+import type { HudSnapshot, ScreenFlashKind, TowerType } from '../types.ts'
 import { GameButton } from './chrome/GameButton.tsx'
 import { GothicWaveRibbonBanner, SovereignBossBar } from './chrome/HudGauges.tsx'
 import { GAME_DOCK_STYLE } from './chrome/Styles.ts'
-import { OrnamentalCorners } from './icons/CrestIcons.tsx'
 import { GhostPortraitIcon } from './icons/GhostIcons.tsx'
 import {
   CheckSealIcon,
@@ -31,83 +36,213 @@ const FLASH_SHADOW: Record<ScreenFlashKind, string> = {
   combo: 'inset 0 0 55px 12px rgba(103, 232, 249, 0.4)',
 }
 
-export interface OnboardingMeta {
-  readonly index: number
-  readonly title: string
-  readonly body: string
+const TONE_THEME: Record<
+  OnboardingTone,
+  { bg: string; border: string; text: string; arrow: string; dot: string }
+> = {
+  gold: {
+    bg: 'linear-gradient(180deg, #faeaaf 0%, #d4a63f 100%)',
+    border: '#fff2c2',
+    text: '#160d02',
+    arrow: '#d4a63f',
+    dot: 'bg-[#facc15]',
+  },
+  emerald: {
+    bg: 'linear-gradient(180deg, #259279 0%, #0f4739 100%)',
+    border: '#7ee6cc',
+    text: '#f8fffd',
+    arrow: '#0f4739',
+    dot: 'bg-[#52bfa4]',
+  },
+  amber: {
+    bg: 'linear-gradient(180deg, #fde68a 0%, #d97706 100%)',
+    border: '#fef3c7',
+    text: '#1a0c02',
+    arrow: '#d97706',
+    dot: 'bg-[#fbbf24]',
+  },
 }
 
-const getDotClass = (dot: number, cur: number) => {
+const getDotClass = (dot: number, cur: number, tone: OnboardingTone) => {
   if (dot < cur) {
     return 'w-1.5 bg-[#52bfa4]'
   }
-  return dot === cur ? 'w-3.5 bg-[#d4af37]' : 'w-1.5 bg-[#c9a24b]/25'
+  return dot === cur ? `w-3.5 ${TONE_THEME[tone].dot}` : 'w-1.5 bg-[#c9a24b]/25'
 }
 
-function OnboardingCoachCard({
-  onboardingMeta,
-  onboardingStep,
-  onFinishOnboarding,
+function OnboardingProgressRibbon({
+  ribbon,
+  onSkip,
 }: {
-  onboardingMeta: OnboardingMeta
-  onboardingStep: OnboardingStep
-  onFinishOnboarding: (showToast: boolean) => void
+  ribbon: OnboardingRibbonSpec
+  onSkip: () => void
 }) {
   return (
-    <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 pointer-events-none w-[92%] max-w-[368px]">
+    <div className="ss-banner-in absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[94%]">
       <div
-        className="relative pointer-events-auto px-3.5 py-2.5 rounded-xl backdrop-blur-xl border-2 border-[#c9a24b]/60 flex items-center justify-between gap-2.5"
+        className="pointer-events-auto inline-flex items-center gap-2 h-[30px] pl-2.5 pr-1.5 rounded-full backdrop-blur-xl border border-[#c9a24b]/60 shadow-xl"
         style={GAME_DOCK_STYLE}
       >
-        <OrnamentalCorners color="#d4af37" />
-        <div className="min-w-0 flex-1 relative z-10">
-          <div className="flex items-center gap-2 leading-none">
-            <span className="ss-disp text-[10px] md:text-xs font-bold uppercase tracking-[0.1em] leading-none text-[#d4af37]">
-              Step {onboardingMeta.index}/5
-            </span>
-            <div className="flex items-center gap-1">
-              {ONBOARDING_STEPS.map((dot) => (
-                <span
-                  key={dot}
-                  className={`h-1.5 rounded-[2px] transition-all ${getDotClass(dot, onboardingMeta.index)}`}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="ss-disp text-xs sm:text-[13px] md:text-[15px] font-bold text-[#f7ecd0] leading-tight mt-0.5">
-            {onboardingMeta.title}
-          </div>
-          <div className="text-[12px] md:text-sm text-[#cbbca0] leading-snug mt-0.5">
-            {onboardingMeta.body}
-          </div>
+        <div className="flex items-center gap-1">
+          {ONBOARDING_STEPS.map((dot) => (
+            <span
+              key={dot}
+              className={`h-1.5 rounded-full transition-all ${getDotClass(dot, ribbon.index, ribbon.tone)}`}
+            />
+          ))}
         </div>
-        <div className="shrink-0 flex flex-col gap-1.5 relative z-10">
-          {onboardingStep === 'upgrade_tower' ? (
-            <GameButton
-              variant="emerald"
-              size="xs"
-              rivets={false}
-              title="Complete the interactive tutorial"
-              onClick={() => onFinishOnboarding(true)}
-              className="whitespace-nowrap"
-            >
-              Got It
-            </GameButton>
-          ) : null}
-          <GameButton
-            variant="iron"
-            size="xs"
-            title="Dismiss the interactive tutorial"
-            onClick={() => {
-              gameAudio.playCrispClick()
-              onFinishOnboarding(false)
-            }}
-            className="whitespace-nowrap"
-          >
-            Skip
-          </GameButton>
-        </div>
+        <span className="ss-disp text-[11px] sm:text-xs font-bold text-[#f7ecd0] tracking-[0.04em] whitespace-nowrap leading-none">
+          {ribbon.tag}
+        </span>
+        <button
+          type="button"
+          title="Skip interactive walkthrough"
+          onClick={() => {
+            gameAudio.playCrispClick()
+            onSkip()
+          }}
+          className="ss-ui cursor-pointer h-[20px] px-2 rounded-full bg-[#1a1324] hover:bg-[#2a2038] border border-[#c9a24b]/45 text-[10px] font-bold text-[#cbbca0] hover:text-[#fff7e2] leading-none transition-colors"
+        >
+          Skip
+        </button>
       </div>
+    </div>
+  )
+}
+
+interface AnchorRect {
+  readonly boxLeft: number
+  readonly arrowOffset: number
+  readonly bottom: number
+  readonly width: number
+}
+
+function measureTargetAnchor(container: HTMLElement, targetId: string): AnchorRect | null {
+  const target = container.querySelector(`[data-onboarding-target="${targetId}"]`)
+  if (!(target instanceof HTMLElement)) {
+    return null
+  }
+  const cRect = container.getBoundingClientRect()
+  const tRect = target.getBoundingClientRect()
+  if (cRect.width <= 0 || tRect.width <= 0 || tRect.height <= 0) {
+    return null
+  }
+  const dock = target.closest('[data-onboarding-dock="true"]')
+  const dockTop = dock instanceof HTMLElement ? dock.getBoundingClientRect().top : tRect.top
+  const anchorTop = Math.min(tRect.top, dockTop)
+  const centerX = tRect.left - cRect.left + tRect.width * 0.5
+  const pillHalf = 68
+  const clampedCenter = Math.max(pillHalf + 8, Math.min(cRect.width - pillHalf - 8, centerX))
+  return {
+    boxLeft: clampedCenter,
+    arrowOffset: Math.max(-44, Math.min(44, centerX - clampedCenter)),
+    bottom: Math.max(12, cRect.bottom - anchorTop + 10),
+    width: cRect.width,
+  }
+}
+
+function AnchoredCoachPointer({ pointer }: { pointer: OnboardingPointerSpec }) {
+  const markerRef = useRef<HTMLDivElement>(null)
+  const [rect, setRect] = useState<AnchorRect | null>(null)
+
+  const refresh = useCallback(() => {
+    const container = markerRef.current?.parentElement
+    if (!container) {
+      return
+    }
+    setRect(measureTargetAnchor(container, pointer.targetId))
+  }, [pointer.targetId])
+
+  useLayoutEffect(() => {
+    const container = markerRef.current?.parentElement
+    if (!container) {
+      return
+    }
+    const target = container.querySelector(`[data-onboarding-target="${pointer.targetId}"]`)
+    if (target instanceof HTMLElement) {
+      target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    }
+    refresh()
+    const raf = globalThis.requestAnimationFrame(refresh)
+    const settle = globalThis.setTimeout(refresh, 190)
+    return () => {
+      globalThis.cancelAnimationFrame(raf)
+      globalThis.clearTimeout(settle)
+    }
+  }, [pointer.targetId, refresh])
+
+  useEffect(() => {
+    const container = markerRef.current?.parentElement
+    if (!container) {
+      return
+    }
+    const timers: ReturnType<typeof globalThis.setTimeout>[] = []
+    const scheduleRefresh = () => {
+      refresh()
+      for (const t of timers.splice(0)) {
+        globalThis.clearTimeout(t)
+      }
+      for (const ms of [180, 450]) {
+        timers.push(globalThis.setTimeout(refresh, ms))
+      }
+    }
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => refresh())
+    observer?.observe(container)
+    globalThis.addEventListener('resize', scheduleRefresh)
+    globalThis.addEventListener('orientationchange', scheduleRefresh)
+    globalThis.visualViewport?.addEventListener('resize', scheduleRefresh)
+    container.addEventListener('scroll', refresh, { capture: true, passive: true })
+    return () => {
+      for (const t of timers.splice(0)) {
+        globalThis.clearTimeout(t)
+      }
+      observer?.disconnect()
+      globalThis.removeEventListener('resize', scheduleRefresh)
+      globalThis.removeEventListener('orientationchange', scheduleRefresh)
+      globalThis.visualViewport?.removeEventListener('resize', scheduleRefresh)
+      container.removeEventListener('scroll', refresh, true)
+    }
+  }, [refresh])
+
+  const theme = TONE_THEME[pointer.tone]
+
+  return (
+    <div ref={markerRef} className="pointer-events-none absolute inset-0 z-30">
+      {rect ? (
+        <div
+          className="absolute -translate-x-1/2 pointer-events-none"
+          style={{ left: `${rect.boxLeft}px`, bottom: `${rect.bottom}px` }}
+        >
+          <div className="ss-coach-bob relative flex flex-col items-center">
+            <div
+              className="px-3 py-1.5 rounded-full border-2 flex items-center gap-1.5 shadow-2xl whitespace-nowrap"
+              style={{
+                backgroundImage: theme.bg,
+                borderColor: theme.border,
+                color: theme.text,
+                boxShadow: '0 8px 22px rgba(0,0,0,0.72)',
+              }}
+            >
+              <span className="ss-disp text-[11px] sm:text-xs font-black tracking-[0.04em] uppercase leading-none">
+                {pointer.label}
+              </span>
+              {pointer.hotkey ? (
+                <span className="px-1.5 py-[2px] rounded bg-black/75 border border-white/30 text-[9px] font-black text-[#fff7e2] leading-none">
+                  {pointer.hotkey}
+                </span>
+              ) : null}
+            </div>
+            <div
+              className="w-0 h-0 border-l-[7px] border-r-[7px] border-t-[8px] border-l-transparent border-r-transparent -mt-[1px]"
+              style={{
+                borderTopColor: theme.arrow,
+                transform: `translateX(${rect.arrowOffset}px)`,
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -226,15 +361,53 @@ function PlacementPromptBar({
   )
 }
 
+function TopRightStatusRail({ c }: { c: SiegeController }) {
+  const { hud, claimableGoalsCount } = c
+  if (hud.comboStreak < 2 && claimableGoalsCount <= 0) {
+    return null
+  }
+  return (
+    <div
+      className="absolute top-2 z-20 flex flex-col items-end gap-1.5 pointer-events-none"
+      style={{ right: 'max(8px, var(--game-safe-right, env(safe-area-inset-right, 0px)))' }}
+    >
+      {hud.comboStreak >= 2 ? (
+        <span
+          title={`Active Elemental Combo Streak x${hud.comboStreak} (bonus Coins & Score!)`}
+          className="ss-banner-in ss-chip ss-disp pointer-events-auto inline-flex items-center justify-center h-[30px] md:h-[34px] px-2.5 md:px-3 rounded-[8px] bg-[#0f2c27]/95 border border-[#52bfa4]/65 text-[#9ce5d1] font-bold text-[11px] md:text-[13px] whitespace-nowrap leading-none shadow-lg tabular-nums"
+        >
+          <span className="leading-none">COMBO x{hud.comboStreak}</span>
+        </span>
+      ) : null}
+      {claimableGoalsCount > 0 ? (
+        <GameButton
+          variant="emerald"
+          size="xs"
+          rivets={false}
+          title="Open Daily Contracts to claim your completed Star Gem rewards"
+          onClick={() => {
+            gameAudio.playCrispClick()
+            haptics.tap()
+            c.setActiveSubModal('goals')
+          }}
+          className="ss-banner-in pointer-events-auto h-[30px] px-2.5 whitespace-nowrap shadow-lg"
+        >
+          <StarGemIcon size={12} />
+          <span>Claim +{formatNumber(claimableGoalsCount)}</span>
+        </GameButton>
+      ) : null}
+    </div>
+  )
+}
+
 export function GameplayOverlays({ c }: { c: SiegeController }) {
   const {
     hud,
     isSimPaused,
-    claimableGoalsCount,
     roundBanner,
     screenFlash,
-    onboardingMeta,
-    onboardingStep,
+    onboardingRibbon,
+    onboardingPointer,
     onboardingDoneToast,
     quickBuildType,
   } = c
@@ -249,8 +422,9 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
   if (isSimPaused) {
     return flashEl
   }
+  const hasRibbon = Boolean(onboardingRibbon && hud.activePowerMode === 'none' && !hud.bossHud)
   const hideScout = Boolean(
-    onboardingMeta ||
+    onboardingRibbon ||
       hud.bossHud ||
       hud.activePowerMode === 'shock_bell' ||
       quickBuildType ||
@@ -259,38 +433,7 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
 
   return (
     <>
-      {hud.comboStreak >= 2 || claimableGoalsCount > 0 ? (
-        <div
-          className="absolute top-2 z-20 flex flex-col items-end gap-1.5 pointer-events-none"
-          style={{ right: 'max(8px, var(--game-safe-right, env(safe-area-inset-right, 0px)))' }}
-        >
-          {hud.comboStreak >= 2 ? (
-            <span
-              title={`Active Elemental Combo Streak x${hud.comboStreak} (bonus Coins & Score!)`}
-              className="ss-banner-in ss-chip ss-disp pointer-events-auto inline-flex items-center justify-center h-[30px] md:h-[34px] px-2.5 md:px-3 rounded-[8px] bg-[#0f2c27]/95 border border-[#52bfa4]/65 text-[#9ce5d1] font-bold text-[11px] md:text-[13px] whitespace-nowrap leading-none shadow-lg tabular-nums"
-            >
-              <span className="leading-none">COMBO x{hud.comboStreak}</span>
-            </span>
-          ) : null}
-          {claimableGoalsCount > 0 ? (
-            <GameButton
-              variant="emerald"
-              size="xs"
-              rivets={false}
-              title="Open Daily Contracts to claim your completed Star Gem rewards"
-              onClick={() => {
-                gameAudio.playCrispClick()
-                haptics.tap()
-                c.setActiveSubModal('goals')
-              }}
-              className="ss-banner-in pointer-events-auto h-[30px] px-2.5 whitespace-nowrap shadow-lg"
-            >
-              <StarGemIcon size={12} />
-              <span>Claim +{formatNumber(claimableGoalsCount)}</span>
-            </GameButton>
-          ) : null}
-        </div>
-      ) : null}
+      <TopRightStatusRail c={c} />
 
       {hud.bossHud && hud.activePowerMode === 'none' && !quickBuildType && !hud.selectedPadId ? (
         <div className="ss-banner-in pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 w-[min(92vw,340px)]">
@@ -300,19 +443,21 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
 
       {roundBanner ? (
         <div
-          className={`ss-banner-in pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 ${hud.bossHud ? 'top-16 [@media(max-height:450px)]:top-14' : 'top-3 [@media(max-height:450px)]:top-2'}`}
+          className={`ss-banner-in pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 ${hud.bossHud || hasRibbon ? 'top-14 [@media(max-height:450px)]:top-12' : 'top-3 [@media(max-height:450px)]:top-2'}`}
         >
           <GothicWaveRibbonBanner {...roundBanner} />
         </div>
       ) : null}
 
       {flashEl}
-      {onboardingMeta && hud.activePowerMode === 'none' && !hud.bossHud ? (
-        <OnboardingCoachCard
-          onboardingMeta={onboardingMeta}
-          onboardingStep={onboardingStep}
-          onFinishOnboarding={c.finishOnboarding}
+      {hasRibbon && onboardingRibbon ? (
+        <OnboardingProgressRibbon
+          ribbon={onboardingRibbon}
+          onSkip={() => c.finishOnboarding(false)}
         />
+      ) : null}
+      {onboardingPointer && !hud.bossHud ? (
+        <AnchoredCoachPointer pointer={onboardingPointer} />
       ) : null}
 
       {onboardingDoneToast ? (
@@ -321,7 +466,7 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
           style={{ backgroundImage: 'linear-gradient(180deg, #1f7d67 0%, #0b382d 100%)' }}
         >
           <CheckSealIcon size={15} />
-          <span>You&apos;re Ready — Protect Your Sanctuary!</span>
+          <span>Sanctuary Ready!</span>
         </TopPromptPill>
       ) : null}
 
@@ -344,7 +489,7 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
       ) : null}
 
       {hud.activePowerMode === 'none' &&
-      !onboardingMeta &&
+      !onboardingRibbon &&
       (quickBuildType || hud.selectedPadId) ? (
         <PlacementPromptBar
           quickBuildType={quickBuildType}

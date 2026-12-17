@@ -180,7 +180,9 @@ export function useSpiritSiegeController() {
     onboardingStep: st.onboardingStep,
     setOnboardingStep: st.setOnboardingStep,
     gameStatus: st.gameState.status,
+    gameKey: st.gameKey,
     quickBuildType: st.quickBuildType,
+    setQuickBuildType: st.setQuickBuildType,
     gameApiRef,
     flagsRef,
     initialCoins: INITIAL_HUD.coins,
@@ -266,6 +268,11 @@ export function useSpiritSiegeController() {
       st,
       dailyGoals: save.meta.dailyGoals,
       showTouchControls,
+      hasInspectedUpgrade: Boolean(
+        feedback.inspectedUpgrade &&
+        st.hud.selectedTower &&
+        feedback.inspectedUpgrade.towerId === st.hud.selectedTower.id,
+      ),
     }),
   }
 }

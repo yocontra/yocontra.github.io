@@ -90,6 +90,7 @@ export interface GameButtonProps
   style?: CSSProperties
   children?: ReactNode
   'data-testid'?: string
+  'data-onboarding-target'?: string
 }
 
 type ButtonCssVars = CSSProperties & Record<`--${string}`, string>

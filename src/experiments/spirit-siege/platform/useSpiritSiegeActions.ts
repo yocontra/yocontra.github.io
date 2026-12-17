@@ -2,48 +2,15 @@ import { type RefObject, useCallback, useRef } from 'react'
 import { STORY_MAPS } from '../config/maps.ts'
 import { TOTAL_STORY_LEVELS } from '../config/rules.ts'
 import type { GameControlApi } from '../simulation/types.ts'
-import type { DailyTwistId, GameState, HudSnapshot, OnboardingStep } from '../types.ts'
-import type { OnboardingMeta } from '../ui/OnboardingCoach.tsx'
+import type { DailyTwistId, GameState, HudSnapshot } from '../types.ts'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
 import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
 import type { MusicIntensity } from './music.tsx'
+import { getOnboardingStepRibbon, resolveOnboardingPointer } from './onboarding.ts'
 import type { SpiritSiegeSaveData } from './save.ts'
 import type { SiegeStateHooks } from './useSpiritSiegeController.ts'
 import type { SiegeFlags } from './useSpiritSiegeFeedback.ts'
-
-const ONBOARDING_COPY = Object.fromEntries(
-  `pick_tower|1|Pick Your First Tower|Click Brazier below (or press 1) to ready a Soul Culverin.
-place_tower|2|Line Up Your Shot|Tap the glowing beacon—Soul Culverins pierce straight through columns of ghosts!
-send_wave|3|Start Round 1|Click Next Round (or press Space) to defend your sanctuary!
-combat_tip|4|Use Powers & Combos|Try Shock (stun wave) or place a Chilling Belfry inside a bend for 360° frost tolls!
-upgrade_tower|5|Upgrade Your Tower|Tap your built tower to inspect its range and upgrade it to Level 2.`
-    .split('\n')
-    .map((r) => {
-      const [k, i, title, body] = r.split('|')
-      return [k, [Number(i), title, body]]
-    }),
-) as unknown as Record<Exclude<OnboardingStep, 'complete'>, readonly [number, string, string]>
-
-function buildOnboardingMeta(
-  step: OnboardingStep,
-  showTouch: boolean,
-  hasSelected: boolean,
-): OnboardingMeta | null {
-  if (step === 'complete') {
-    return null
-  }
-  const [index, title, baseBody] = ONBOARDING_COPY[step]
-  let body = baseBody
-  if (step === 'pick_tower' && showTouch) {
-    body = 'Tap Brazier below to ready a linear-piercing Soul Culverin.'
-  } else if (step === 'send_wave' && showTouch) {
-    body = 'Tap Next Round to launch the wave. Stop ghosts before they breach your sanctuary!'
-  } else if (step === 'upgrade_tower' && hasSelected) {
-    body = 'Tap Lv.2 to power up your tower (towers evolve up to Level 5!).'
-  }
-  return { index, title, body }
-}
 
 export function resolveMusicIntensity(
   status: GameState['status'],
@@ -59,6 +26,7 @@ export function deriveSiegeViewState(p: {
   st: SiegeStateHooks
   dailyGoals: SpiritSiegeSaveData['meta']['dailyGoals']
   showTouchControls: boolean
+  hasInspectedUpgrade: boolean
 }) {
   const { st } = p
   const clampIdx = (lvl: number): number => Math.max(0, Math.min(STORY_MAPS.length - 1, lvl - 1))
@@ -67,11 +35,14 @@ export function deriveSiegeViewState(p: {
     isMusicPlaying:
       (s === 'START' || s === 'PLAYING' || s === 'LEVEL_COMPLETE') && !st.isGameMenuOpen,
     claimableGoalsCount: p.dailyGoals.filter((g) => !g.claimed && g.progress >= g.target).length,
-    onboardingMeta: buildOnboardingMeta(
-      st.onboardingStep,
-      p.showTouchControls,
-      Boolean(st.hud.selectedTower),
-    ),
+    onboardingRibbon: getOnboardingStepRibbon(st.onboardingStep, st.hud),
+    onboardingPointer: resolveOnboardingPointer({
+      step: st.onboardingStep,
+      hud: st.hud,
+      quickBuildType: st.quickBuildType,
+      hasInspectedUpgrade: p.hasInspectedUpgrade,
+      showTouchControls: p.showTouchControls,
+    }),
     currentMapName: STORY_MAPS[clampIdx(st.gameState.level)]?.name ?? '',
     selectedStartMap: STORY_MAPS[clampIdx(st.selectedStartLevel)] ?? STORY_MAPS[0],
     filteredGalleryMaps:

@@ -82,7 +82,7 @@ function SiegeViewport({ c }: { c: SiegeController }) {
 export default function App() {
   const c = useSpiritSiegeController()
   return (
-    <div className="ss-serif fixed inset-0 overflow-hidden touch-none flex flex-col bg-[#0d0912] text-[#f3e7ca] select-none antialiased">
+    <div className="ss-serif relative w-full h-full overflow-hidden touch-none flex flex-col bg-[#0d0912] text-[#f3e7ca] select-none antialiased">
       <AdaptiveMusic
         isPlaying={c.isMusicPlaying}
         isMuted={c.save.settings.musicMuted}

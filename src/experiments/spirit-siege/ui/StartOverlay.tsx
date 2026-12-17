@@ -208,7 +208,7 @@ export function StartOverlay({ c }: { c: SiegeController }) {
   }
   return (
     <div
-      className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between"
+      className="absolute inset-0 z-40 pointer-events-none flex flex-col justify-between"
       data-game-modal="true"
       style={{
         background:

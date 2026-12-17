@@ -8,12 +8,12 @@ import { TOWER_SPECS } from '../config/towers.ts'
 import { getHouseDoorRotY } from '../simulation/paths.ts'
 import { CombatRenderer } from './CombatRenderer.tsx'
 import { TowerPlacementGhost } from './entities/TowerEntity.tsx'
+import { OnboardingSceneCues } from './OnboardingSceneCues.tsx'
 import type { SceneInnerProps } from './sceneTypes.ts'
 import {
   ArcaneRangeRing,
   getTacticalTextures,
   MoonDirectionalLight,
-  OnboardingBeacon,
   SelectedTileMarker,
   TacticalCameraController,
 } from './TacticalHelpers.tsx'
@@ -171,7 +171,10 @@ const PlacementController = memo(function PlacementControllerImpl({
     selectedTowerObj,
     selectedTowerRange,
     activePowerMode,
+    waveActiveState,
     hoverRefs,
+    mapDef,
+    runtime,
   } = ctrl
   const { rangeRingTex, shockReticleTex } = useMemo(() => getTacticalTextures(), [])
   const selectedTileCell = selectedPadId ? (tileLayout.tiles.get(selectedPadId) ?? null) : null
@@ -185,15 +188,19 @@ const PlacementController = memo(function PlacementControllerImpl({
         occupiedTileIds={occupiedTileIds}
         emphasize={Boolean(quickBuildType || selectedPadId || onboardingStep === 'place_tower')}
       />
-      {canCoach &&
-      onboardingStep === 'place_tower' &&
-      recommendedTile &&
-      !occupiedTileIds.has(recommendedTile.id) ? (
-        <OnboardingBeacon position={[recommendedTile.x, 0, recommendedTile.z]} color="#fbbf24" />
-      ) : null}
-      {canCoach && onboardingStep === 'upgrade_tower' && selectedTowerObj === null && firstTower ? (
-        <OnboardingBeacon position={firstTower.position} color="#4ade80" elevated />
-      ) : null}
+      <OnboardingSceneCues
+        canCoach={canCoach}
+        onboardingStep={onboardingStep}
+        quickBuildType={quickBuildType}
+        activePowerMode={activePowerMode}
+        waveActive={waveActiveState}
+        recommendedTile={recommendedTile}
+        occupiedTileIds={occupiedTileIds}
+        firstTower={firstTower}
+        selectedTowerObj={selectedTowerObj}
+        mapDef={mapDef}
+        runtime={runtime}
+      />
       <group ref={hoverRefs.hoverTileGroupRef} visible={false}>
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
           <planeGeometry args={[1.88, 1.88]} />

@@ -128,7 +128,9 @@ export function useSiegeTransientFeedback({
   onboardingStep,
   setOnboardingStep,
   gameStatus,
+  gameKey,
   quickBuildType,
+  setQuickBuildType,
   gameApiRef,
   flagsRef,
   initialCoins,
@@ -138,7 +140,9 @@ export function useSiegeTransientFeedback({
   readonly onboardingStep: OnboardingStep
   readonly setOnboardingStep: (step: OnboardingStep) => void
   readonly gameStatus: GameState['status']
+  readonly gameKey: number
   readonly quickBuildType: TowerType | null
+  readonly setQuickBuildType: (type: TowerType | null) => void
   readonly gameApiRef: RefObject<GameControlApi | null>
   readonly flagsRef: RefObject<SiegeFlags>
   readonly initialCoins: number
@@ -149,6 +153,8 @@ export function useSiegeTransientFeedback({
   const [coinPop, setCoinPop] = useState(false)
   const [inspectedUpgrade, setInspectedUpgrade] = useState<TowerUpgradePreview | null>(null)
   const prevCoinsRef = useRef(initialCoins)
+  const rewardedMilestonesRef = useRef<Set<string>>(new Set())
+  const prevGameKeyRef = useRef(gameKey)
   const timers = useRef<{
     [K in 'flash' | 'banner' | 'coin' | 'hold']?: ReturnType<typeof globalThis.setTimeout>
   }>({})
@@ -170,6 +176,19 @@ export function useSiegeTransientFeedback({
     [],
   )
 
+  useEffect(() => {
+    if (prevGameKeyRef.current !== gameKey) {
+      prevGameKeyRef.current = gameKey
+      rewardedMilestonesRef.current.clear()
+    }
+  }, [gameKey])
+
+  useEffect(() => {
+    if (onboardingStep === 'pick_tower' && hud.towerCount === 0) {
+      rewardedMilestonesRef.current.clear()
+    }
+  }, [onboardingStep, hud.towerCount])
+
   const towerResetKey = `${hud.selectedTower?.id ?? ''}:${hud.selectedTower?.level ?? 0}:${hud.selectedTower?.branch ?? ''}`
   useEffect(() => {
     if (towerResetKey) {
@@ -190,12 +209,49 @@ export function useSiegeTransientFeedback({
       return
     }
     const next = resolveOnboardingStep(onboardingStep, hud, quickBuildType)
+    if (next === onboardingStep) {
+      return
+    }
+    const milestones = rewardedMilestonesRef.current
+    if (onboardingStep === 'pick_tower' && next === 'place_tower') {
+      gameAudio.playConfirmSelect()
+      haptics.tick()
+    }
+    const passedPlace =
+      (onboardingStep === 'pick_tower' || onboardingStep === 'place_tower') &&
+      hud.towerCount >= 1 &&
+      !milestones.has('place')
+    if (passedPlace) {
+      milestones.add('place')
+      setQuickBuildType(null)
+      gameApiRef.current?.clearSelection()
+      gameApiRef.current?.grantBonusCoins(20, 'GREAT SPOT! +20c')
+    }
+    const passedShock =
+      onboardingStep !== 'upgrade_tower' && hud.powersUsedCount >= 1 && !milestones.has('shock')
+    if (passedShock) {
+      milestones.add('shock')
+      gameApiRef.current?.grantBonusCoins(25, 'BELL SLAM! +25c')
+    }
     if (next === 'complete') {
+      if (hud.maxTowerLevel >= 2 && !milestones.has('upgrade')) {
+        milestones.add('upgrade')
+        gameApiRef.current?.grantBonusCoins(30, 'POWERED UP! +30c')
+      }
       finishOnboarding(true)
-    } else if (next !== onboardingStep) {
+    } else {
       setOnboardingStep(next)
     }
-  }, [gameStatus, onboardingStep, setOnboardingStep, hud, quickBuildType, finishOnboarding])
+  }, [
+    gameStatus,
+    onboardingStep,
+    setOnboardingStep,
+    hud,
+    quickBuildType,
+    setQuickBuildType,
+    gameApiRef,
+    finishOnboarding,
+  ])
 
   const triggerScreenFlash = useCallback(
     (kind: ScreenFlashKind) => {

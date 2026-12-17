@@ -41,7 +41,7 @@ const getShockState = (hud: HudSnapshot, step: OnboardingStep) => {
     ;[variant, accent, ring] = [
       'ironBrass',
       '#fbbf24',
-      step === 'combat_tip' ? 'ring-2 ring-amber-300 animate-pulse' : '',
+      step === 'use_shock' ? 'ring-2 ring-amber-300 ss-coach-glow' : '',
     ]
   }
   return {
@@ -117,6 +117,7 @@ function PowersAndWaveRail({
         badge={hkBadge('Q', 'border-amber-300/35 text-amber-200', showTouchControls)}
         title={shock.title}
         accentBorder={shock.accent}
+        data-onboarding-target="shock_bell"
         onClick={() => api()?.activateShockBellMode()}
         className={`${wBtn} ${shock.ring}`}
         icon={<ShockBellPowerIcon size={21} dark={hud.activePowerMode === 'shock_bell'} />}
@@ -138,15 +139,16 @@ function PowersAndWaveRail({
         label={boostLabel}
         labelClass={lbl}
       />
-      <div className="hidden sm:block w-px h-10 bg-[#c9a24b]/28 shrink-0" />
+      <div className="hidden min-[880px]:block w-px h-10 bg-[#c9a24b]/28 shrink-0" />
       <Tile
         variant="emerald"
         rivets
         disabled={!hud.canCallWaveEarly}
         badge={earlyBadge}
         title={getWaveTitle(hud)}
+        data-onboarding-target="send_wave"
         onClick={() => api()?.sendNextWave()}
-        className={`flex-1 sm:flex-initial ${tile} sm:w-[88px] md:w-[104px] px-2 ${onboardingStep === 'send_wave' ? 'ring-2 ring-amber-200 animate-pulse' : ''}`}
+        className={`flex-1 min-[880px]:flex-initial ${tile} min-[880px]:w-[92px] lg:w-[104px] px-2 ${onboardingStep === 'send_wave' ? 'ring-2 ring-amber-200 ss-coach-glow' : ''}`}
         icon={<PlayWaveIcon size={22} color="#f8fffd" />}
         label="Next Round"
         labelClass="text-[10px] md:text-xs font-extrabold whitespace-nowrap leading-none"
@@ -190,19 +192,23 @@ export function CommandDock({ c }: { c: SiegeController }) {
         <UpgradePreviewCard
           inspectedUpgrade={inspectedUpgrade}
           coins={hud.coins}
+          onboardingStep={onboardingStep}
           onUpgrade={onUpgrade}
           onClose={() => c.setInspectedUpgrade(null)}
         />
       ) : null}
-      {hud.selectedTower && !inspectedUpgrade ? (
+      {hud.selectedTower &&
+      !inspectedUpgrade &&
+      !(onboardingStep === 'upgrade_tower' && hud.selectedTower.level === 1) ? (
         <TowerHeaderStrip tower={hud.selectedTower} stats={hud.selectedTowerStats} />
       ) : null}
       <div
-        className="relative pointer-events-auto w-full sm:w-auto max-w-full overflow-x-auto ss-no-scrollbar touch-auto backdrop-blur-xl border-2 border-[#c9a24b]/55 rounded-xl px-1.5 sm:px-2.5 py-1.5 [@media(max-height:450px)]:py-1 flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-1.5 [@media(max-height:450px)]:gap-1 tabular-nums"
+        data-onboarding-dock="true"
+        className="relative pointer-events-auto w-full min-[880px]:w-auto max-w-full overflow-x-auto ss-no-scrollbar touch-auto backdrop-blur-xl border-2 border-[#c9a24b]/55 rounded-xl px-1.5 sm:px-2.5 py-1.5 [@media(max-height:450px)]:py-1 flex flex-col-reverse min-[880px]:flex-row items-stretch min-[880px]:items-center gap-1.5 [@media(max-height:450px)]:gap-1 tabular-nums"
         style={GAME_DOCK_STYLE}
       >
         <OrnamentalCorners color="#d4af37" />
-        <div className="h-[62px] sm:w-[450px] sm:h-[68px] md:w-[498px] md:h-[76px] [@media(max-height:450px)]:h-[56px] [@media(max-height:450px)]:sm:w-[378px] flex items-center justify-center sm:justify-start min-w-0 shrink-0">
+        <div className="h-[62px] sm:h-[68px] md:h-[76px] min-[880px]:w-[498px] [@media(max-height:450px)]:h-[56px] [@media(max-height:450px)]:min-[880px]:w-[378px] flex items-center justify-center min-[880px]:justify-start min-w-0 shrink-0">
           {hud.selectedTower ? (
             <TowerInspector
               tower={hud.selectedTower}
@@ -218,7 +224,7 @@ export function CommandDock({ c }: { c: SiegeController }) {
               onUpgradeButtonClick={c.handleUpgradeButtonClick}
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 [@media(max-height:450px)]:gap-1 overflow-x-auto ss-no-scrollbar">
+            <div className="w-full h-full flex items-center justify-between min-[880px]:justify-start gap-1 sm:gap-1.5 [@media(max-height:450px)]:gap-1 overflow-x-auto ss-no-scrollbar">
               {TOWER_ORDER.map((tType) => {
                 const [sp, isPad] = [TOWER_SPECS[tType], Boolean(hud.selectedPadId)]
                 const cost = getScaledCost(sp.cost, difficulty)
@@ -226,10 +232,7 @@ export function CommandDock({ c }: { c: SiegeController }) {
                 const needStr = `Need ${formatNumber(cost - hud.coins)} more Ghost Coins`
                 const pickFire =
                   onboardingStep === 'pick_tower' || (isPad && onboardingStep === 'place_tower')
-                const highlighted =
-                  canAfford &&
-                  ((pickFire && tType === 'fire') ||
-                    (!isPad && onboardingStep === 'combat_tip' && tType === 'ice'))
+                const highlighted = canAfford && pickFire && tType === 'fire'
                 return (
                   <IllustratedTowerCard
                     key={tType}
@@ -244,6 +247,7 @@ export function CommandDock({ c }: { c: SiegeController }) {
                     selected={!isPad && quickBuildType === tType}
                     showHotkey={!(showTouchControls || isPad)}
                     highlighted={highlighted}
+                    data-onboarding-target={tType === 'fire' ? 'pick_fire' : undefined}
                     onClick={() => {
                       if (hud.selectedPadId) {
                         gameApiRef.current?.buildTower(hud.selectedPadId, tType)
@@ -259,7 +263,7 @@ export function CommandDock({ c }: { c: SiegeController }) {
             </div>
           )}
         </div>
-        <div className="hidden sm:block w-px h-10 bg-[#c9a24b]/30 shrink-0" />
+        <div className="hidden min-[880px]:block w-px h-10 bg-[#c9a24b]/30 shrink-0" />
         <PowersAndWaveRail
           hud={hud}
           onboardingStep={onboardingStep}

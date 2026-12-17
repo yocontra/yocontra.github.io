@@ -39,7 +39,7 @@ export type OnboardingStep =
   | 'pick_tower'
   | 'place_tower'
   | 'send_wave'
-  | 'combat_tip'
+  | 'use_shock'
   | 'upgrade_tower'
   | 'complete'
 export type MapBiome = 'moonlit' | 'autumn' | 'winter' | 'marsh' | 'crimson' | 'crypt'

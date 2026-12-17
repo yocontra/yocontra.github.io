@@ -39,6 +39,7 @@ const TOWER_PIPS = [1, 2, 3, 4, 5] as const
 export interface UpgradePreviewCardProps {
   readonly inspectedUpgrade: TowerUpgradePreview
   readonly coins: number
+  readonly onboardingStep?: OnboardingStep
   readonly onUpgrade: (towerId: string, branch?: TowerBranch) => void
   readonly onClose: () => void
 }
@@ -46,11 +47,13 @@ export interface UpgradePreviewCardProps {
 export function UpgradePreviewCard({
   inspectedUpgrade: up,
   coins,
+  onboardingStep,
   onUpgrade,
   onClose,
 }: UpgradePreviewCardProps) {
   const [canAfford, deficit] = [coins >= up.cost, Math.max(0, up.cost - coins)]
   const needCoins = `Need ${formatNumber(deficit)} more Ghost Coins`
+  const coachConfirm = onboardingStep === 'upgrade_tower' && canAfford
   return (
     <div
       className="ss-drawer-in relative pointer-events-auto w-full max-w-[420px] px-3 py-2.5 rounded-xl border-2 backdrop-blur-xl flex items-center justify-between gap-2.5 shadow-2xl"
@@ -89,13 +92,14 @@ export function UpgradePreviewCard({
           size="sm"
           rivets={false}
           disabled={!canAfford}
+          data-onboarding-target="confirm_upgrade"
           title={
             canAfford
               ? `Confirm upgrade to ${up.name} for ${formatNumber(up.cost)} Ghost Coins`
               : needCoins
           }
           onClick={() => onUpgrade(up.towerId, up.branch)}
-          className="h-[48px] min-w-[66px] px-2.5"
+          className={`h-[48px] min-w-[66px] px-2.5 ${coachConfirm ? 'ring-2 ring-emerald-200 ss-coach-glow' : ''}`}
           icon={<UpgradeArrowIcon size={18} />}
           label={
             <span className="inline-flex items-center justify-center gap-0.5 text-[9.5px] md:text-xs font-black leading-none tabular-nums">
@@ -267,11 +271,12 @@ function LinearUpgradeSlot(p: TowerInspectorProps) {
   if (inspectedUpgrade?.key === upKey) {
     hl = 'ring-2 ring-[#fef08a]'
   } else if (onboardingStep === 'upgrade_tower' && canAfford) {
-    hl = 'ring-2 ring-amber-300 animate-pulse'
+    hl = 'ring-2 ring-amber-300 ss-coach-glow'
   }
   const miss = canAfford ? '' : `, need ${formatNumber(scaledCost - coins)} more`
   return (
     <GameButton
+      data-onboarding-target={tower.level === 1 ? 'upgrade_lv2' : undefined}
       {...upgradeBtnProps(p, payload, canAfford ? 'emerald' : 'ironBrass', {
         rivets: false,
         lvl: `L${payload.nextLevel}`,
