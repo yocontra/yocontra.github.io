@@ -51,7 +51,6 @@ export type MoonbellOnboardingStep =
   | 'serve_guest'
   | 'dash_move'
   | 'ring_bell'
-  | 'serve_streak'
   | 'complete'
 
 export interface SparkParticle {

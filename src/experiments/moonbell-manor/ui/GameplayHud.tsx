@@ -16,8 +16,9 @@ import {
   GameplayAtmosphereFrame,
   VICTORIAN_KBD_CAP,
 } from './chrome/Tokens.tsx'
-import { CheckSealIcon, SurgeEventIcon } from './icons/GameplayIcons.tsx'
+import { SurgeEventIcon } from './icons/GameplayIcons.tsx'
 import { MenuBarsIcon } from './icons/UiChromeIcons.tsx'
+import { MoonbellOnboardingCoach } from './OnboardingCoach.tsx'
 import { InnTouchControls, type TouchState } from './TouchControls.tsx'
 
 const SAFE_TOP = 'max(6px, var(--game-safe-top, env(safe-area-inset-top, 0px)))'
@@ -52,38 +53,11 @@ const KEYCAP_HINTS = {
 } as const
 const KEYCAP_ACTIONS = ['Move', 'Act', 'Bell', 'Dash']
 const KEYCAP_TARGETS = ['move', 'act', 'bell', 'dash'] as const
-const ACTION_COACH = [
-  '',
-  'Move to a glowing cauldron and use Act to pick up tea.',
-  'Move to the matching table and use Act to deliver tea.',
-  'Dash while moving to zip between tables or cleanse puddles.',
-  'Ring the Bell to soothe guests, clear puddles and reveal keepsakes.',
-  'Serve another guest and use Act near floating chairs to calm them.',
-]
 const BOTTOM_STYLE = {
   bottom: 'calc(12px + var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)))',
 }
-const TOP_ONBOARD = 'top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+146px)]'
+const TOP_ONBOARD = 'top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+88px)]'
 const TOP_BASE = 'top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+84px)]'
-const OB_STEPS = [1, 2, 3, 4, 5] as const
-const OB_COACH_CLS =
-  'pointer-events-auto relative w-full max-w-[388px] rounded-[12px] border border-[#d4a24c]/70 bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/95 backdrop-blur-xl px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(246,218,146,0.22),0_12px_30px_rgba(0,0,0,0.65)] flex items-start justify-between gap-2.5'
-const OB_DONE_CLS =
-  'px-4 py-2 rounded-[10px] border border-[#5eead4]/80 bg-gradient-to-b from-[#14535c]/95 to-[#0a2a2e]/95 text-[#f0fdfa] font-bold text-[12px] sm:text-[12.5px] leading-tight shadow-[inset_0_1px_0_rgba(204,251,241,0.28),0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-xl flex items-center justify-center gap-2 text-center max-w-[92vw]'
-const OB_SKIP_CLS =
-  'mb-btn-muted shrink-0 h-[28px] px-2.5 rounded-[7px] border border-[#d4a24c]/45 hover:border-[#f6da92]/75 text-[10.5px] font-bold uppercase tracking-[0.06em] flex items-center justify-center whitespace-nowrap cursor-pointer disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f6da92]'
-const OB_SLOT_CLS =
-  'pointer-events-none absolute inset-x-2.5 top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+52px)] z-20 flex justify-center'
-
-const pipCls = (pip: number, cur: number) => {
-  let tone = 'w-1.5 bg-[#d4a24c]/25'
-  if (pip < cur) {
-    tone = 'w-1.5 bg-[#4ad4c4]'
-  } else if (pip === cur) {
-    tone = 'w-3.5 bg-[#f6da92]'
-  }
-  return `h-1.5 rounded-[2px] transition-all ${tone}`
-}
 
 export interface GameplayHudProps {
   readonly mode: ControlMode
@@ -200,60 +174,7 @@ export function GameplayHud(p: GameplayHudProps) {
       {!p.isOverlayPaused && (
         <>
           <GameplayAtmosphereFrame feverActive={h.feverActive} witchingHour={h.witchingHour} />
-          {Boolean(om) && om && (
-            <div className={OB_SLOT_CLS}>
-              <div className={OB_COACH_CLS} role="status" aria-live="polite">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 leading-none">
-                    <span
-                      className="text-[10px] font-bold uppercase tracking-[0.1em] leading-none text-[#d4a24c]"
-                      style={DISPLAY_FONT_STYLE}
-                    >
-                      Step {om.index}/5
-                    </span>
-                    <div className="flex items-center gap-1" aria-hidden="true">
-                      {OB_STEPS.map((pip) => (
-                        <span key={pip} className={pipCls(pip, om.index)} />
-                      ))}
-                    </div>
-                  </div>
-                  <div
-                    className="text-[12.5px] sm:text-[13px] font-bold text-[#f6da92] leading-tight mt-1"
-                    style={DISPLAY_FONT_STYLE}
-                  >
-                    {om.title}
-                  </div>
-                  <div className="text-[11.5px] sm:text-[12px] text-[#ded6eb] leading-snug mt-0.5">
-                    {p.showTouchControls || p.mode === 'keyboard'
-                      ? om.body
-                      : ACTION_COACH[om.index]}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={p.onSkipOnboarding}
-                  title="Skip the onboarding guide"
-                  style={DISPLAY_FONT_STYLE}
-                  className={OB_SKIP_CLS}
-                >
-                  <Dt>Skip</Dt>
-                </button>
-              </div>
-            </div>
-          )}
-          {Boolean(done) && (
-            <div className={OB_SLOT_CLS}>
-              <div
-                className={OB_DONE_CLS}
-                style={DISPLAY_FONT_STYLE}
-                role="status"
-                aria-live="polite"
-              >
-                <CheckSealIcon size={15} className="block shrink-0" />
-                <Dt>You&apos;re Ready — Keep the Manor Calm Until Dawn!</Dt>
-              </div>
-            </div>
-          )}
+          <MoonbellOnboardingCoach meta={om} doneToast={done} onSkip={p.onSkipOnboarding} />
           {Boolean(showStreak) && (
             <div
               className="absolute inset-x-2.5 flex flex-wrap items-center justify-center gap-1.5 pointer-events-none z-20"

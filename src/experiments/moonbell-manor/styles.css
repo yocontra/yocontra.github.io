@@ -255,3 +255,21 @@
     padding-top: 0;
   }
 }
+
+@keyframes mb-coach-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.mb-coach-bob {
+  animation: mb-coach-bob 1.25s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mb-coach-bob {
+    animation: none;
+  }
+}

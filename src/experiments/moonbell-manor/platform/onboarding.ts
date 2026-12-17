@@ -1,46 +1,42 @@
 import type { HudTelemetry, MoonbellOnboardingStep } from '../types.ts'
+import type { ControlMode } from './input.ts'
+
+export type MoonbellOnboardingTone = 'gold' | 'emerald' | 'rose' | 'teal'
+export type MoonbellOnboardingTarget = 'move' | 'act' | 'dash' | 'bell'
+
+export interface MoonbellOnboardingPointer {
+  readonly targetId: MoonbellOnboardingTarget
+  readonly label: string
+  readonly hotkey?: string
+  readonly tone: MoonbellOnboardingTone
+}
 
 export interface MoonbellOnboardingMeta {
+  readonly step: Exclude<MoonbellOnboardingStep, 'complete'>
   readonly index: number
-  readonly title: string
-  readonly body: string
+  readonly total: 4
+  readonly tag: string
+  readonly tone: MoonbellOnboardingTone
+  readonly pointer: MoonbellOnboardingPointer
 }
 
-const ONBOARDING_COPY: Record<
+const STEP_META: Record<
   Exclude<MoonbellOnboardingStep, 'complete'>,
-  readonly [index: number, title: string, touchBody: string, desktopBody: string]
+  readonly [index: number, tag: string, tone: MoonbellOnboardingTone]
 > = {
-  move_brew: [
-    1,
-    'Conjure an Offering',
-    'Use the left compass stick to reach a glowing cauldron, then tap Act to pick up tea.',
-    'Move with WASD or Arrows to a glowing cauldron, then press Space to pick up tea.',
-  ],
-  serve_guest: [
-    2,
-    'Serve a Spirit Guest',
-    'Walk to the table matching your tea and tap Act to deliver the order.',
-    'Walk to the table matching your tea and press Space to deliver the order.',
-  ],
-  dash_move: [
-    3,
-    'Dash Across the Hall',
-    'Tap Dash while moving to zip between tables or cleanse Ectoplasm puddles.',
-    'Press Shift while moving to zip between tables or cleanse Ectoplasm puddles.',
-  ],
-  ring_bell: [
-    4,
-    'Ring the Spectral Bell',
-    'Tap Bell when Act changes to Bell. It soothes guests, clears puddles, and reveals keepsakes.',
-    'Press F to ring the Bell—soothing guests, clearing puddles, and revealing keepsakes.',
-  ],
-  serve_streak: [
-    5,
-    'Keep Guests Calm',
-    'Serve another guest to build a streak, and tap Calm near floating chairs to settle them.',
-    'Serve another guest to build a streak, and press Space near floating chairs to calm them.',
-  ],
+  move_brew: [1, 'Grab Glowing Tea', 'gold'],
+  serve_guest: [2, 'Serve the Spirit', 'emerald'],
+  dash_move: [3, 'Dash Across Hall', 'rose'],
+  ring_bell: [4, 'Ring the Bell', 'teal'],
 }
+
+const KEYS: Record<ControlMode, { move: string; act: string; bell: string; dash: string }> = {
+  keyboard: { move: 'WASD', act: 'SPACE', bell: 'F', dash: 'SHIFT' },
+  mouse: { move: 'DRAG', act: 'CLICK', bell: 'MIDDLE', dash: 'RIGHT' },
+  gamepad: { move: 'STICK', act: 'A', bell: 'X', dash: 'B' },
+}
+
+const TEA_LABELS = new Set(['Soulflame', 'Ecto', 'Incense'])
 
 /**
  * Greedily resolves the current onboarding step against live HUD telemetry,
@@ -59,8 +55,6 @@ export function resolveMoonbellOnboardingStep(
     } else if (current === 'dash_move' && (!hud.dashReady || hud.served >= 2)) {
       current = 'ring_bell'
     } else if (current === 'ring_bell' && (!hud.bellReady || hud.keepsakeRevealed)) {
-      current = 'serve_streak'
-    } else if (current === 'serve_streak' && (hud.served >= 2 || hud.streak >= 2)) {
       current = 'complete'
     } else {
       break
@@ -69,14 +63,67 @@ export function resolveMoonbellOnboardingStep(
   return current
 }
 
-/** Builds platform-tailored onboarding coach copy for the active step, or null once complete. */
+function buildPointer(
+  step: Exclude<MoonbellOnboardingStep, 'complete'>,
+  showTouchControls: boolean,
+  mode: ControlMode,
+  hud?: HudTelemetry,
+): MoonbellOnboardingPointer {
+  const keys = KEYS[mode]
+  if (step === 'move_brew') {
+    const atCauldron = Boolean(hud && TEA_LABELS.has(hud.contextActionLabel))
+    if (atCauldron) {
+      return showTouchControls
+        ? { targetId: 'act', label: 'TAP BREW', tone: 'gold' }
+        : { targetId: 'act', label: 'BREW TEA', hotkey: keys.act, tone: 'gold' }
+    }
+    return showTouchControls
+      ? { targetId: 'move', label: 'DRAG TO CAULDRON', tone: 'gold' }
+      : { targetId: 'move', label: 'GO TO CAULDRON', hotkey: keys.move, tone: 'gold' }
+  }
+  if (step === 'serve_guest') {
+    const canOffer = hud?.contextActionLabel === 'Offer' || hud?.contextActionLabel === 'Bless'
+    if (canOffer) {
+      return showTouchControls
+        ? { targetId: 'act', label: `TAP ${hud.contextActionLabel.toUpperCase()}`, tone: 'emerald' }
+        : {
+            targetId: 'act',
+            label: hud.contextActionLabel.toUpperCase(),
+            hotkey: keys.act,
+            tone: 'emerald',
+          }
+    }
+    return showTouchControls
+      ? { targetId: 'move', label: 'WALK TO GUEST', tone: 'emerald' }
+      : { targetId: 'move', label: 'GO TO GUEST', hotkey: keys.move, tone: 'emerald' }
+  }
+  if (step === 'dash_move') {
+    return showTouchControls
+      ? { targetId: 'dash', label: 'TAP DASH', tone: 'rose' }
+      : { targetId: 'dash', label: 'DASH', hotkey: keys.dash, tone: 'rose' }
+  }
+  return showTouchControls
+    ? { targetId: 'act', label: 'TAP BELL', tone: 'teal' }
+    : { targetId: 'bell', label: 'RING BELL', hotkey: keys.bell, tone: 'teal' }
+}
+
+/** Builds compact interactive onboarding ribbon and live HUD pointer metadata. */
 export function buildMoonbellOnboardingMeta(
   step: MoonbellOnboardingStep,
   showTouchControls: boolean,
+  mode: ControlMode = 'keyboard',
+  hud?: HudTelemetry,
 ): MoonbellOnboardingMeta | null {
   if (step === 'complete') {
     return null
   }
-  const [index, title, touchBody, desktopBody] = ONBOARDING_COPY[step]
-  return { index, title, body: showTouchControls ? touchBody : desktopBody }
+  const [index, tag, tone] = STEP_META[step]
+  return {
+    step,
+    index,
+    total: 4,
+    tag,
+    tone,
+    pointer: buildPointer(step, showTouchControls, mode, hud),
+  }
 }

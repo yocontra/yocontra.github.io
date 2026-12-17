@@ -341,6 +341,7 @@ export function SceneController(props: SceneControllerProps) {
       upgrades={upgrades}
       isPaused={props.isPaused}
       isPlaying={props.gameStatus === 'PLAYING'}
+      onboardingStep={props.onboardingStep}
       showWorldHtml={props.gameStatus === 'PLAYING' && !props.isPaused}
       htmlScale={computeCameraRig(size.width, size.height).pullback ** 0.84}
       neededTeas={neededTeas}

@@ -418,9 +418,11 @@ const GUIDE_ROWS = [
 export const InnkeeperGuideModal = ({
   isMobile,
   onClose,
+  onReplayWalkthrough,
 }: {
   isMobile: boolean
   onClose: () => void
+  onReplayWalkthrough: () => void
 }) => (
   <VictorianModalFrame tone="manor" zIndex={50}>
     <ModalHeading title="Caretaker Guide" />
@@ -449,12 +451,21 @@ export const InnkeeperGuideModal = ({
           : 'Move: WASD, arrows, drag, stick or D-pad · Act: Space, click or A · Bell: F, middle click or X · Dash: Shift, right click or B · Menu: Esc or Start'}
       </div>
     </div>
-    <ModalBtn
-      label="Done"
-      tone="primary"
-      title="Close the Caretaker Guide"
-      onClick={onClose}
-      icon={<CheckIcon size={16} />}
-    />
+    <div className="grid grid-cols-2 gap-2.5">
+      <ModalBtn
+        label="Walkthrough"
+        tone="secondary"
+        title="Replay interactive onboarding walkthrough"
+        onClick={onReplayWalkthrough}
+        icon={<Play size={15} />}
+      />
+      <ModalBtn
+        label="Done"
+        tone="primary"
+        title="Close the Caretaker Guide"
+        onClick={onClose}
+        icon={<CheckIcon size={16} />}
+      />
+    </div>
   </VictorianModalFrame>
 )

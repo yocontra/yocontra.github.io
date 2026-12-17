@@ -160,6 +160,7 @@ export function FloatingStick({
       aria-valuemax={1}
       aria-valuenow={0}
       tabIndex={-1}
+      data-onboarding-target="move"
       className={`${STICK_AREA_CLS} ${className}`}
       style={{ ...NO_CALLOUT, ...style }}
       onPointerDown={onDown}
@@ -248,6 +249,7 @@ function TouchBtn({
       type="button"
       title={tip}
       aria-label={label}
+      data-onboarding-target={name}
       className={cls}
       style={NO_CALLOUT}
       onPointerDown={onDown}

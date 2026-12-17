@@ -76,6 +76,7 @@ export default function App() {
           onShiftComplete={c.handleShiftComplete}
           onContractEvent={c.handleContractEvent}
           onLaunchCountdown={c.setLaunchBadge}
+          onboardingStep={c.onboardingStep}
         />
 
         {c.gameState.status === 'PLAYING' && (

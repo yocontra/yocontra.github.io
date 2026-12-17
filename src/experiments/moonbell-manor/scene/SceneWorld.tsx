@@ -15,6 +15,7 @@ import type { TouchState } from '../ui/TouchControls.tsx'
 import { GhostGuestMesh } from './characters/GhostMesh.tsx'
 import { InnkeeperCharacter } from './characters/InnkeeperMesh.tsx'
 import { InnEnvironment } from './environment/InnEnvironment.tsx'
+import { OnboardingSceneCues } from './OnboardingSceneCues.tsx'
 import {
   PoltergeistChair,
   SilverServingTrayVisual,
@@ -53,6 +54,7 @@ export interface GameProps {
   onShiftComplete: (summary: T.ShiftSummary) => void
   onContractEvent: (kind: T.ProgressEvent, archetype?: T.GhostArchetypeId, streak?: number) => void
   onLaunchCountdown: (label: string | null) => void
+  onboardingStep: T.MoonbellOnboardingStep
 }
 
 export type SceneControllerProps = Omit<GameProps, 'externalInputRef'> & {
@@ -261,6 +263,7 @@ export interface SceneWorldProps {
   upgrades: T.InnUpgrades
   isPaused: boolean
   isPlaying: boolean
+  onboardingStep: T.MoonbellOnboardingStep
   showWorldHtml: boolean
   htmlScale: number
   neededTeas: Record<T.TeaType, boolean>
@@ -358,6 +361,15 @@ export function SceneWorld(p: SceneWorldProps) {
         showHtml={showWorldHtml}
         htmlScale={htmlScale}
       />
+      {p.isPlaying ? (
+        <OnboardingSceneCues
+          step={p.onboardingStep}
+          mapLayout={mapLayout}
+          state={state}
+          refs={refs}
+          showHtml={showWorldHtml}
+        />
+      ) : null}
       {state.popups.map((popup) => (
         <FloatingScorePopup
           key={popup.id}

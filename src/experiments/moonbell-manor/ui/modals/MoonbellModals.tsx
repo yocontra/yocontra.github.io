@@ -334,7 +334,11 @@ export function MoonbellModals({ c }: { c: Controller }) {
         />
       )}
       {openModal === 'guide' && (
-        <InnkeeperGuideModal isMobile={c.isMobile} onClose={tap(() => c.setOpenModal('none'))} />
+        <InnkeeperGuideModal
+          isMobile={c.isMobile}
+          onClose={tap(() => c.setOpenModal('none'))}
+          onReplayWalkthrough={c.replayWalkthrough}
+        />
       )}
       {openModal === 'ledger' && <ManorLedgerModal c={c} trophies={trophies} rankInfo={rankInfo} />}
     </>

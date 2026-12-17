@@ -109,7 +109,15 @@ function useMoonbellOnboarding(
     tapUi()
     completeOnboarding(false)
   }, [completeOnboarding])
-  return { step, onboardingDoneToast, skipOnboarding }
+  const replayOnboarding = useCallback(() => {
+    clearToast()
+    setOnboardingDoneToast(false)
+    setStep('move_brew')
+    updateSave((p) =>
+      p.meta.onboardingComplete ? { ...p, meta: { ...p.meta, onboardingComplete: false } } : p,
+    )
+  }, [clearToast, updateSave])
+  return { step, onboardingDoneToast, skipOnboarding, replayOnboarding }
 }
 
 function useMetaActions(p: {
@@ -420,9 +428,17 @@ export function useMoonbellController() {
   })
   const ob = useMoonbellOnboarding(save.meta.onboardingComplete, gameState.status, hud, updateSave)
   const onboardingMeta = useMemo(
-    () => buildMoonbellOnboardingMeta(ob.step, showTouchControls),
-    [ob.step, showTouchControls],
+    () => buildMoonbellOnboardingMeta(ob.step, showTouchControls, controlMode, hud),
+    [ob.step, showTouchControls, controlMode, hud],
   )
+  const replayWalkthrough = useCallback(() => {
+    tapUi()
+    ob.replayOnboarding()
+    setOpenModal('none')
+    if (gameStateRef.current.status !== 'PLAYING') {
+      initGame()
+    }
+  }, [ob, initGame])
   const levelStartScoreRef = useMemo(
     () => ({
       get current() {
@@ -466,9 +482,11 @@ export function useMoonbellController() {
       openModal !== 'menu',
     shiftTotalDuration: getConfig('shiftDuration') + (SHIFT_CONFIGS[shiftIdx]?.durationBonus ?? 0),
     activeRoom: getMapLayout(gameState.level || 1),
+    onboardingStep: ob.step,
     onboardingMeta,
     onboardingDoneToast: ob.onboardingDoneToast,
     skipOnboarding: ob.skipOnboarding,
+    replayWalkthrough,
     ...meta,
   }
 }

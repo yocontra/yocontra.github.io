@@ -418,24 +418,12 @@ describe('moonbell-manor onboarding progression', () => {
         served: 1,
         bellReady: false,
       }),
-    ).toBe('serve_streak')
+    ).toBe('complete')
     expect(
       resolveMoonbellOnboardingStep('ring_bell', {
         ...baseHud,
         served: 1,
         keepsakeRevealed: true,
-      }),
-    ).toBe('serve_streak')
-    expect(
-      resolveMoonbellOnboardingStep('serve_streak', {
-        ...baseHud,
-        served: 2,
-      }),
-    ).toBe('complete')
-    expect(
-      resolveMoonbellOnboardingStep('serve_streak', {
-        ...baseHud,
-        streak: 2,
       }),
     ).toBe('complete')
 
@@ -456,24 +444,29 @@ describe('moonbell-manor onboarding progression', () => {
     expect(resolveMoonbellOnboardingStep('complete', baseHud)).toBe('complete')
   })
 
-  it('builds touch- and desktop-tailored onboarding copy and returns null on complete', () => {
-    const desktopMove = buildMoonbellOnboardingMeta('move_brew', false)
+  it('builds touch- and desktop-tailored interactive onboarding pointers and returns null on complete', () => {
+    const desktopMove = buildMoonbellOnboardingMeta('move_brew', false, 'keyboard')
     const touchMove = buildMoonbellOnboardingMeta('move_brew', true)
     expect(desktopMove?.index).toBe(1)
-    expect(desktopMove?.body).toContain('WASD')
-    expect(touchMove?.index).toBe(1)
-    expect(touchMove?.body).toContain('compass stick')
+    expect(desktopMove?.total).toBe(4)
+    expect(desktopMove?.pointer.targetId).toBe('move')
+    expect(desktopMove?.pointer.hotkey).toBe('WASD')
+    expect(touchMove?.pointer.targetId).toBe('move')
 
-    const desktopBell = buildMoonbellOnboardingMeta('ring_bell', false)
+    const atCauldron = buildMoonbellOnboardingMeta('move_brew', false, 'keyboard', {
+      ...createInitialHud(1),
+      contextActionLabel: 'Soulflame',
+    })
+    expect(atCauldron?.pointer.targetId).toBe('act')
+    expect(atCauldron?.pointer.hotkey).toBe('SPACE')
+
+    const desktopBell = buildMoonbellOnboardingMeta('ring_bell', false, 'keyboard')
     const touchBell = buildMoonbellOnboardingMeta('ring_bell', true)
     expect(desktopBell?.index).toBe(4)
-    expect(desktopBell?.body).toContain('Press F')
-    expect(touchBell?.body).toContain('Tap Bell')
-
-    const desktopStreak = buildMoonbellOnboardingMeta('serve_streak', false)
-    const touchStreak = buildMoonbellOnboardingMeta('serve_streak', true)
-    expect(desktopStreak?.index).toBe(5)
-    expect(touchStreak?.body).toContain('Calm')
+    expect(desktopBell?.pointer.targetId).toBe('bell')
+    expect(desktopBell?.pointer.hotkey).toBe('F')
+    expect(touchBell?.pointer.targetId).toBe('act')
+    expect(touchBell?.pointer.label).toContain('BELL')
 
     expect(buildMoonbellOnboardingMeta('complete', false)).toBeNull()
     expect(buildMoonbellOnboardingMeta('complete', true)).toBeNull()
