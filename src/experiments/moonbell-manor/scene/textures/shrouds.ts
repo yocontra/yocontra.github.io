@@ -31,17 +31,24 @@ export const createVictorianCoatTexture = (): CanvasTexture =>
     256,
     256,
     (ctx) => {
-      fillLin(ctx, [0, 0, 256, 256], [0, '#532b82', 0.55, '#3b1d5e', 1, '#22103b'])
-      pen(ctx, 'rgba(18, 8, 34, 0.35)', 2)
+      fillLin(ctx, [0, 0, 256, 256], [0, '#4b297e', 0.55, '#301858', 1, '#1b0d35'])
+      pen(ctx, 'rgba(14, 6, 28, 0.38)', 2.5)
       for (let x = 16; x < 256; x += 32) {
         lines(ctx, [x, 0, x, 256])
       }
-      fillBox(ctx, [0, 232, 256, 5], 'rgba(217, 150, 48, 0.85)')
-      fillBox(ctx, [0, 244, 256, 3], 'rgba(217, 150, 48, 0.85)')
-      pen(ctx, 'rgba(245, 190, 90, 0.65)', 2)
+      pen(ctx, 'rgba(167, 139, 250, 0.14)', 1.5)
+      for (let x = 24; x < 256; x += 32) {
+        lines(ctx, [x, 12, x, 214])
+      }
+      fillBox(ctx, [0, 224, 256, 3], 'rgba(240, 190, 92, 0.55)')
+      fillBox(ctx, [0, 232, 256, 6], 'rgba(240, 190, 92, 0.92)')
+      fillBox(ctx, [0, 244, 256, 4], 'rgba(240, 190, 92, 0.88)')
+      pen(ctx, 'rgba(250, 210, 120, 0.78)', 2)
+      ctx.fillStyle = 'rgba(252, 211, 77, 0.85)'
       for (let x = 8; x < 256; x += 24) {
-        lines(ctx, [x, 226, x + 8, 214, x + 8, 214, x + 16, 226])
-        dot(ctx, x + 8, 238, 2.5)
+        lines(ctx, [x, 222, x + 8, 208, x + 8, 208, x + 16, 222])
+        star4(ctx, [x + 8, 202], [4.5, 1.8])
+        dot(ctx, x + 8, 235, 2.5)
       }
     },
     { wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping },

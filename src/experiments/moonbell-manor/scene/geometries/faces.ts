@@ -81,24 +81,24 @@ const FACE_PAINTERS: Record<
   (ctx: CanvasRenderingContext2D, cx: number, cy: number) => void
 > = {
   caretaker(ctx, cx, cy) {
-    bg(ctx, '#e5bfa2', '#d3a585')
-    paintBlushPair(ctx, [cx, cy + 20, 52], 'rgba(219, 112, 126, 0.55)', 22)
-    for (const dx of [-32, 32]) {
+    bg(ctx, '#ecd0b6', '#d8aa8a')
+    paintBlushPair(ctx, [cx, cy + 20, 50], 'rgba(224, 110, 126, 0.6)', 24)
+    for (const dx of [-31, 31]) {
       const x = cx + dx
       for (const [col, oy, rx, ry] of [
-        ['#f8f2eb', -2, 15, 18],
-        ['#854d1e', 0, 10.5, 13],
-        ['#181024', 1, 6, 8],
+        ['#fbf5ee', -2, 16, 19],
+        ['#9a5b22', 0, 11, 13.5],
+        ['#1b1028', 1, 6.2, 8.2],
       ] as const) {
         ctx.fillStyle = col
         oval(ctx, [x, cy + oy], [rx, ry])
       }
-      dotFill(ctx, [x - 4, cy - 5, 3.6], '#ffffff')
-      dotFill(ctx, [x + 3.5, cy + 5, 1.8], '#ffffff')
-      paintSmile(ctx, [x, cy + 1, 16, Math.PI * 1.15, Math.PI * 1.85], '#241421', 4.5)
-      paintCurve(ctx, [x - 14, cy - 24, x, cy - 30, x + 14, cy - 24], '#3b211a', 4)
+      dotFill(ctx, [x - 4.2, cy - 5.2, 3.8], '#ffffff')
+      dotFill(ctx, [x + 3.8, cy + 5.2, 1.9], '#ffffff')
+      paintSmile(ctx, [x, cy + 1, 17, Math.PI * 1.14, Math.PI * 1.86], '#261422', 4.8)
+      paintCurve(ctx, [x - 15, cy - 25, x, cy - 31, x + 15, cy - 25], '#4d281c', 4.2)
     }
-    paintSmile(ctx, [cx, cy + 22, 12, 0.2 * Math.PI, 0.8 * Math.PI], '#7d4436', 3.5)
+    paintSmile(ctx, [cx, cy + 22, 13, 0.18 * Math.PI, 0.82 * Math.PI], '#86483a', 3.6)
   },
   hollow(ctx, cx, cy) {
     bg(ctx, '#cfc7d8', '#9c92ad')

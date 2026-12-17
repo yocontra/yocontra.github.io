@@ -124,8 +124,10 @@ export function MenuOverlay({
     }
   }, [])
 
-  const safePad = (edge: 'top' | 'right' | 'bottom' | 'left'): string =>
-    `max(12px, var(--game-safe-${edge}, env(safe-area-inset-${edge}, 0px)))`
+  const safeX =
+    'max(12px, var(--game-safe-left, env(safe-area-inset-left, 0px)), var(--game-safe-right, env(safe-area-inset-right, 0px)))'
+  const safeY =
+    'max(12px, var(--game-safe-top, env(safe-area-inset-top, 0px)), var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)))'
 
   return (
     <div
@@ -140,12 +142,12 @@ export function MenuOverlay({
       style={{ zIndex }}
     >
       <div
-        className={`min-h-full flex flex-col items-center ${innerPaddingClass}`}
+        className={`box-border min-h-full w-full flex flex-col items-center ${innerPaddingClass}`}
         style={{
-          paddingTop: safePad('top'),
-          paddingRight: safePad('right'),
-          paddingBottom: safePad('bottom'),
-          paddingLeft: safePad('left'),
+          paddingTop: safeY,
+          paddingRight: safeX,
+          paddingBottom: safeY,
+          paddingLeft: safeX,
         }}
       >
         <div className={`m-auto w-full ${maxWidthClass} flex flex-col items-center`}>

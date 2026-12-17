@@ -168,7 +168,7 @@ const LAMP_PTS = [
 const HAT_CROWN_PTS = [
   0, 0, 0, 0, 0.14, 0, 0.015, 0.28, 0.025, 0.075, 0.42, 0.095, 0.165, 0.49, 0.19, 0.23, 0.45, 0.27,
 ]
-const HAT_CROWN_RADII = [0.262, 0.252, 0.21, 0.14, 0.068, 0.018]
+const HAT_CROWN_RADII = [0.272, 0.258, 0.214, 0.145, 0.072, 0.02]
 const TOQUE_PTS = [0.22, 0, 0.215, 0.13, 0.295, 0.22, 0.32, 0.34, 0.26, 0.46, 0.14, 0.51, 0, 0.5]
 const BONNET_PTS = [0.54, -0.04, 0.44, 0.025, 0.27, 0.045, 0.23, 0.14, 0.16, 0.22, 0, 0.25]
 
@@ -194,11 +194,11 @@ export const createFloralBonnetGeometry = (): BufferGeometry =>
 export const createCaretakerHatCrownGeometry = (): BufferGeometry =>
   createTaperedTube({
     points: HAT_CROWN_PTS,
-    radiusStart: 0.262,
-    radiusEnd: 0.018,
+    radiusStart: 0.272,
+    radiusEnd: 0.02,
     radii: HAT_CROWN_RADII,
-    tubularSegments: 14,
-    radialSegments: 14,
+    tubularSegments: 20,
+    radialSegments: 24,
     clampBaseY: true,
   })
 
