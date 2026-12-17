@@ -159,11 +159,15 @@ function KeepsakePickupMeshInner({
   keepsake,
   alcoves,
   showHtml,
+  canTake = false,
+  onTakeTap,
   htmlScale = 1,
 }: {
   keepsake: HiddenKeepsakeState
   alcoves: readonly Position3D[]
   showHtml: boolean
+  canTake?: boolean
+  onTakeTap?: () => void
   htmlScale?: number
 }) {
   const ref = useRef<Group>(null)
@@ -208,10 +212,28 @@ function KeepsakePickupMeshInner({
           distanceFactor={15 * htmlScale}
           zIndexRange={[10, 0]}
         >
-          <div className={BADGE_CLS} style={{ fontFamily: THEME.displayFont }}>
-            <KeepsakeIcon type={kt} size={13} className="block shrink-0" />
-            <span className="gl-display-text">{KEEPSAKE_META[kt].label}</span>
-          </div>
+          {canTake && onTakeTap ? (
+            <button
+              type="button"
+              aria-label={`Take ${KEEPSAKE_META[kt].label}`}
+              onPointerDown={(ev) => {
+                ev.stopPropagation()
+                onTakeTap()
+              }}
+              onPointerUp={(ev) => ev.stopPropagation()}
+              onClick={(ev) => ev.stopPropagation()}
+              className="pointer-events-auto cursor-pointer select-none inline-flex items-center justify-center gap-1.5 h-[28px] px-3 rounded-[9px] bg-gradient-to-b from-[#472911]/95 to-[#261508]/95 backdrop-blur-md border border-[#f6da92] text-[#fff8ea] text-[11px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.35),0_8px_20px_rgba(0,0,0,0.72)] active:scale-95 transition-transform focus:outline-none"
+              style={{ fontFamily: THEME.displayFont }}
+            >
+              <KeepsakeIcon type={kt} size={13} className="block shrink-0" />
+              <span className="gl-display-text">Take {KEEPSAKE_META[kt].label}</span>
+            </button>
+          ) : (
+            <div className={BADGE_CLS} style={{ fontFamily: THEME.displayFont }}>
+              <KeepsakeIcon type={kt} size={13} className="block shrink-0" />
+              <span className="gl-display-text">{KEEPSAKE_META[kt].label}</span>
+            </div>
+          )}
         </Html>
       ) : null}
     </group>

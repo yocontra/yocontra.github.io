@@ -69,7 +69,7 @@ describe('moonbell pathfinding', () => {
     expect(isPointWalkable(parlor, resolved.destination[0], resolved.destination[1])).toBe(true)
   })
 
-  it('resolves cauldron and waiting guest taps to interactive destinations with autoAct', () => {
+  it('resolves ghost rays and floor taps to optimal adjacent tiles without auto-acting', () => {
     const parlor = MAP_LAYOUTS[0]
     expect(parlor).toBeDefined()
     if (!parlor?.tables[0]) {
@@ -85,23 +85,51 @@ describe('moonbell pathfinding', () => {
       revealedAlcovePos: null,
     })
     expect(tapCauldron.kind).toBe('cauldron')
-    expect(tapCauldron.autoAct).toBe(true)
+    expect(tapCauldron.autoAct).toBe(false)
     expect(isPointWalkable(parlor, tapCauldron.destination[0], tapCauldron.destination[1])).toBe(
       true,
     )
 
     const tbl0 = parlor.tables[0]
-    const tapGuest = resolveTapTarget(parlor, [tbl0.ghostPos[0], tbl0.ghostPos[2]], {
-      playerPos: [0, -1.7],
+    // Simulate tapping on the ghost's upper body (y ~ 1.4) from an angled camera,
+    // whose floor intersection lands ~2.1m behind the ghost.
+    const camOrigin: [number, number, number] = [0, 12.5, 11.5]
+    const target3d: [number, number, number] = [tbl0.ghostPos[0], 1.4, tbl0.ghostPos[2]]
+    const rawDir: [number, number, number] = [
+      target3d[0] - camOrigin[0],
+      target3d[1] - camOrigin[1],
+      target3d[2] - camOrigin[2],
+    ]
+    const dirLen = Math.hypot(rawDir[0], rawDir[1], rawDir[2])
+    const dir: [number, number, number] = [
+      rawDir[0] / dirLen,
+      rawDir[1] / dirLen,
+      rawDir[2] / dirLen,
+    ]
+    const floorT = -camOrigin[1] / dir[1]
+    const floorHit: [number, number] = [
+      camOrigin[0] + dir[0] * floorT,
+      camOrigin[2] + dir[2] * floorT,
+    ]
+    const tapGuest = resolveTapTarget(parlor, floorHit, {
+      playerPos: [0, 0.8],
       hasGramophone: false,
       holdingPlainTea: false,
       waitingTableIds: [0],
       hauntedTableIds: [],
       revealedAlcovePos: null,
+      ray: { origin: camOrigin, dir },
     })
     expect(tapGuest.kind).toBe('guest')
-    expect(tapGuest.autoAct).toBe(true)
+    expect(tapGuest.autoAct).toBe(false)
     expect(isPointWalkable(parlor, tapGuest.destination[0], tapGuest.destination[1])).toBe(true)
+    const distFromGhost = Math.hypot(
+      tapGuest.destination[0] - tbl0.ghostPos[0],
+      tapGuest.destination[1] - tbl0.ghostPos[2],
+    )
+    expect(distFromGhost).toBeLessThanOrEqual(1.85)
+    // Optimal tile should be on the near/player (+X) side of seat 0.
+    expect(tapGuest.destination[0]).toBeGreaterThan(tbl0.ghostPos[0])
   })
 
   it('avoids the gramophone spot only after purchase', () => {

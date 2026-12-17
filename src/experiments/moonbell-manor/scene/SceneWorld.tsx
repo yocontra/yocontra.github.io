@@ -1,19 +1,16 @@
-import type { ThreeEvent } from '@react-three/fiber'
-import { useFrame } from '@react-three/fiber'
 import {
   CapsuleCollider,
   CoefficientCombineRule,
   type RapierRigidBody,
   RigidBody,
 } from '@react-three/rapier'
-import { type Dispatch, type SetStateAction, useRef } from 'react'
-import { DoubleSide, type Group, type Mesh, Vector3 } from 'three'
+import type { Dispatch, SetStateAction } from 'react'
+import { type Group, Vector3 } from 'three'
 import type { MapLayoutDef } from '../config/maps.ts'
 import { getConfig, type ShiftConfig } from '../config/rules.ts'
 import { haptics } from '../platform/haptics.ts'
 import type { InputSnapshot } from '../platform/input.ts'
 import { findTrayMatchForOrder } from '../simulation/orders.ts'
-import { resolveTapTarget } from '../simulation/tapTarget.ts'
 import type * as T from '../types.ts'
 import type { TouchState } from '../ui/TouchControls.tsx'
 import { GhostGuestMesh } from './characters/GhostMesh.tsx'
@@ -38,7 +35,9 @@ import {
   ServedTeaTableProp,
   SpectralRiftPortalMesh,
 } from './props/SpiritOfferings.tsx'
+import { WorldActionPopup } from './props/WorldActionPopup.tsx'
 import { createInitialSparkPool } from './sceneEffects.ts'
+import { TapDestinationMarker, TapFloorHitPlane, worldActionPopupPos } from './TapOverlay.tsx'
 
 export interface GameProps {
   gameStatus: T.GameState['status']
@@ -108,6 +107,10 @@ export function createInitialRenderState(tableIds: readonly { id: number }[]) {
     activeTeaTarget: null as T.TeaType | null,
     hearthTargetActive: false,
     targetedSpillId: -1,
+    hauntedChairTableId: -1,
+    contextActionLabel: 'Act',
+    contextActionTone: 'idle' as T.ContextActionTone,
+    contextPrompt: '',
   }
 }
 
@@ -160,7 +163,6 @@ export function createInitialSimState(durationBonus: number) {
     hearthTickTimer: 1.2,
     tapPath: [] as [number, number][],
     tapGoal: null as [number, number] | null,
-    tapAutoAct: false,
     tapStallTimer: 0,
     tapLastDist: 0,
     contextActionLabel: 'Act',
@@ -188,6 +190,10 @@ export function createInitialEdgeTrackers() {
     prevTeaTarget: null as T.TeaType | null,
     prevHearthTarget: false,
     prevTargetedSpill: -1,
+    prevHauntedChair: -1,
+    prevActionLabel: 'Act',
+    prevActionTone: 'idle' as T.ContextActionTone,
+    prevContextPrompt: '',
     prevKeepsakeKey: 'false:0:compass:false',
     prevCtxKey: 'Act:idle',
     prevDashReady: true,
@@ -268,6 +274,7 @@ export interface SceneContextPreview {
   teaHighlight: T.TeaType | null
   hearthHighlight: boolean
   spillHighlight: number
+  hauntedChairTableId: number
   closestAltar: T.TeaType | null
 }
 
@@ -289,101 +296,53 @@ export interface SceneWorldProps {
   refs: SceneRefs
 }
 
-function TapDestinationMarker({
-  touchRef,
-  active,
+function CaretakerRig({
+  refs,
+  state,
+  playerSpawn,
 }: {
-  touchRef: { current: TouchState }
-  active: boolean
+  refs: SceneRefs
+  state: SceneRenderState
+  playerSpawn: T.Position3D
 }) {
-  const ringRef = useRef<Mesh>(null)
-  useFrame(({ clock }) => {
-    const ring = ringRef.current
-    if (!ring) {
-      return
-    }
-    const target = active ? touchRef.current.tapTarget : null
-    ring.visible = Boolean(target)
-    if (target) {
-      const s = 1 + Math.sin(clock.getElapsedTime() * 5.2) * 0.14
-      ring.position.set(target[0], 0.045, target[1])
-      ring.scale.set(s, s, 1)
-    }
-  })
   return (
-    <mesh ref={ringRef} visible={false} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-      <ringGeometry args={[0.3, 0.45, 28]} />
-      <meshBasicMaterial color="#f6da92" transparent opacity={0.78} side={DoubleSide} />
-    </mesh>
-  )
-}
-
-function TapFloorHitPlane({ p }: { p: SceneWorldProps }) {
-  const tapPtr = useRef<number | null>(null)
-  const tapEnabled = p.isPlaying && !p.isPaused && p.showTouchControls && !p.useJoystick
-  if (!tapEnabled) {
-    return null
-  }
-  const routeTap = (e: ThreeEvent<PointerEvent>, triggerHaptic: boolean) => {
-    e.stopPropagation()
-    const { refs, mapLayout } = p
-    const waitingTableIds = refs.ordersRef.current
-      .filter((o) => o.happyTimer <= 0 && o.departTimer <= 0)
-      .map((o) => o.tableId)
-    const hauntedTableIds = refs.propsRef.current
-      .filter((prop) => prop.haunted)
-      .map((prop) => prop.tableId)
-    const ks = refs.keepsakeRef.current
-    const alcove = ks.active && ks.revealedTimer > 0 ? mapLayout.alcoves[ks.alcoveIndex] : undefined
-    const revealedAlcovePos: readonly [number, number] | null = alcove
-      ? [alcove[0], alcove[2]]
-      : null
-    const holdingPlainTea = refs.trayRef.current.some(
-      (item) => item.kind === 'tea' && !item.blessed,
-    )
-    const pl = refs.playerPosRef.current
-    const resolved = resolveTapTarget(mapLayout, [e.point.x, e.point.z], {
-      playerPos: [pl.x, pl.z],
-      hasGramophone: p.upgrades.gramophone > 0,
-      holdingPlainTea,
-      waitingTableIds,
-      hauntedTableIds,
-      revealedAlcovePos,
-    })
-    p.touchRef.current.tapTarget = resolved.destination
-    p.touchRef.current.tapAutoAct = resolved.autoAct
-    p.touchRef.current.tapSeq += 1
-    if (triggerHaptic) {
-      haptics.trigger('tap')
-    }
-  }
-  return (
-    <mesh
-      position={[0, 0.01, 0]}
-      rotation={[-Math.PI / 2, 0, 0]}
-      onPointerDown={(e) => {
-        tapPtr.current = e.pointerId
-        routeTap(e, true)
-      }}
-      onPointerMove={(e) => {
-        if (tapPtr.current === e.pointerId && e.buttons > 0) {
-          routeTap(e, false)
-        }
-      }}
-      onPointerUp={(e) => {
-        if (tapPtr.current === e.pointerId) {
-          tapPtr.current = null
-        }
-      }}
-      onPointerCancel={(e) => {
-        if (tapPtr.current === e.pointerId) {
-          tapPtr.current = null
-        }
-      }}
+    <RigidBody
+      ref={refs.bodyRef}
+      colliders={false}
+      mass={1}
+      type="dynamic"
+      position={playerSpawn}
+      linearDamping={0}
+      lockRotations
     >
-      <planeGeometry args={[18, 18]} />
-      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-    </mesh>
+      <CapsuleCollider
+        args={[0.45, 0.4]}
+        position={[0, 0.85, 0]}
+        friction={0}
+        frictionCombineRule={CoefficientCombineRule.Min}
+        restitution={0}
+        restitutionCombineRule={CoefficientCombineRule.Min}
+      />
+      <group ref={refs.playerVisualRef}>
+        <CaretakerFloorAura feverActive={state.feverState} inEctoplasm={state.inEctoState} />
+        <InnkeeperCharacter
+          state={state.playerAnim}
+          isHolding={state.tray.length > 0}
+          isDashing={state.isDashingState}
+          feverActive={state.feverState}
+          actionAnimRef={refs.actionAnimRef}
+        />
+        <pointLight
+          color={state.feverState ? '#2dd4bf' : '#f5b461'}
+          intensity={state.feverState ? 13 : 10.5}
+          distance={11}
+          decay={1.7}
+          position={[0.32, 1.35, -0.4]}
+          castShadow={false}
+        />
+        <SilverServingTrayVisual tray={state.tray} />
+      </group>
+    </RigidBody>
   )
 }
 
@@ -391,9 +350,28 @@ function TapFloorHitPlane({ p }: { p: SceneWorldProps }) {
 export function SceneWorld(p: SceneWorldProps) {
   const { state, refs, mapLayout, showWorldHtml, htmlScale } = p
   const tapEnabled = p.isPlaying && !p.isPaused && p.showTouchControls && !p.useJoystick
+  const triggerActTap = () => {
+    p.touchRef.current.taps.act = (p.touchRef.current.taps.act || 0) + 1
+    haptics.trigger('tap')
+  }
+  const triggerBellTap = () => {
+    p.touchRef.current.taps.ping = (p.touchRef.current.taps.ping || 0) + 1
+    haptics.trigger('bell')
+  }
+  const worldPopupPos =
+    p.isPlaying && !p.isPaused && showWorldHtml ? worldActionPopupPos(mapLayout, state) : null
   return (
     <group>
-      <TapFloorHitPlane p={p} />
+      <TapFloorHitPlane
+        isPlaying={p.isPlaying}
+        isPaused={p.isPaused}
+        showTouchControls={p.showTouchControls}
+        useJoystick={p.useJoystick}
+        touchRef={p.touchRef}
+        refs={refs}
+        mapLayout={mapLayout}
+        hasGramophone={p.upgrades.gramophone > 0}
+      />
       <TapDestinationMarker touchRef={p.touchRef} active={tapEnabled} />
       <InnEnvironment
         layout={mapLayout}
@@ -454,20 +432,28 @@ export function SceneWorld(p: SceneWorldProps) {
           state.keepsake.active &&
           state.keepsake.revealedTimer <= 0 &&
           state.keepsake.forTableId === order.tableId
+        const isNearby = state.nearbyTableId === order.tableId
+        const isHoldingMatch = findTrayMatchForOrder(order, state.tray).matchIndex >= 0
+        const seated = order.spawnAnim >= 0.85 && !leaving
+        const canTapAct =
+          isNearby && seated && (isHoldingMatch || needsBell) && p.isPlaying && !p.isPaused
+        const onActionTap = isHoldingMatch ? triggerActTap : triggerBellTap
         return (
           <GhostGuestMesh
             key={order.id}
             order={order}
             tableSlot={tableSlot}
             showHtml={showWorldHtml}
-            seated={order.spawnAnim >= 0.85 && !leaving}
+            seated={seated}
             patiencePct={patiencePct}
             firstDelivered={Boolean(order.firstDelivered)}
             secondDelivered={Boolean(order.secondDelivered)}
-            isNearby={state.nearbyTableId === order.tableId}
-            isHoldingMatch={findTrayMatchForOrder(order, state.tray).matchIndex >= 0}
+            isNearby={isNearby}
+            isHoldingMatch={isHoldingMatch}
             needsBellPing={needsBell}
             isChairHaunted={Boolean(state.propsState[order.tableId]?.haunted)}
+            canTapAct={canTapAct}
+            onActionTap={onActionTap}
             htmlScale={htmlScale}
           />
         )
@@ -476,8 +462,19 @@ export function SceneWorld(p: SceneWorldProps) {
         keepsake={state.keepsake}
         alcoves={mapLayout.alcoves}
         showHtml={showWorldHtml}
+        canTake={state.contextActionLabel === 'Take' && p.isPlaying && !p.isPaused}
+        onTakeTap={triggerActTap}
         htmlScale={htmlScale}
       />
+      {worldPopupPos ? (
+        <WorldActionPopup
+          position={worldPopupPos}
+          prompt={state.contextPrompt}
+          tone={state.contextActionTone}
+          htmlScale={htmlScale}
+          onTrigger={triggerActTap}
+        />
+      ) : null}
       {p.isPlaying ? (
         <OnboardingSceneCues
           step={p.onboardingStep}
@@ -497,43 +494,7 @@ export function SceneWorld(p: SceneWorldProps) {
       ))}
       <BellSonarWave bellWaveRef={refs.bellWaveRef} />
       <SparkBurstSystem sparksRef={refs.sparksRef} paused={p.isPaused} />
-      <RigidBody
-        ref={refs.bodyRef}
-        colliders={false}
-        mass={1}
-        type="dynamic"
-        position={mapLayout.playerSpawn}
-        linearDamping={0}
-        lockRotations
-      >
-        <CapsuleCollider
-          args={[0.45, 0.4]}
-          position={[0, 0.85, 0]}
-          friction={0}
-          frictionCombineRule={CoefficientCombineRule.Min}
-          restitution={0}
-          restitutionCombineRule={CoefficientCombineRule.Min}
-        />
-        <group ref={refs.playerVisualRef}>
-          <CaretakerFloorAura feverActive={state.feverState} inEctoplasm={state.inEctoState} />
-          <InnkeeperCharacter
-            state={state.playerAnim}
-            isHolding={state.tray.length > 0}
-            isDashing={state.isDashingState}
-            feverActive={state.feverState}
-            actionAnimRef={refs.actionAnimRef}
-          />
-          <pointLight
-            color={state.feverState ? '#2dd4bf' : '#f5b461'}
-            intensity={state.feverState ? 13 : 10.5}
-            distance={11}
-            decay={1.7}
-            position={[0.32, 1.35, -0.4]}
-            castShadow={false}
-          />
-          <SilverServingTrayVisual tray={state.tray} />
-        </group>
-      </RigidBody>
+      <CaretakerRig refs={refs} state={state} playerSpawn={mapLayout.playerSpawn} />
     </group>
   )
 }

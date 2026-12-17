@@ -347,6 +347,8 @@ interface GhostGuestMeshProps {
   isHoldingMatch: boolean
   needsBellPing: boolean
   isChairHaunted: boolean
+  canTapAct?: boolean
+  onActionTap?: () => void
   htmlScale?: number
   key?: React.Key
 }

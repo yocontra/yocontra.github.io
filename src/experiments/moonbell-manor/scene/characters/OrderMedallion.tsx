@@ -23,6 +23,9 @@ export interface OrderMedallionProps {
   secondDelivered: boolean
   isNearby: boolean
   isHoldingMatch: boolean
+  needsBellPing: boolean
+  canTapAct?: boolean
+  onActionTap?: () => void
   htmlScale: number
 }
 
@@ -92,6 +95,15 @@ function CardMedallion({
   } else if (p.urgent) {
     borderCls = 'border-[#e06c86] ring-2 ring-[#e06c86]/75'
   }
+  let labelText = isDuo ? 'Duo Ritual' : `Blessed ${p.offeringShortLabel}`
+  let labelColor = 'text-amber-200'
+  if (isHighlight) {
+    labelText = 'Serve'
+    labelColor = 'text-[#6ee7d8]'
+  } else if (p.isNearby && p.needsBellPing) {
+    labelText = 'Ring Bell'
+    labelColor = 'text-[#5eead4]'
+  }
   const dotCls = `w-1.5 h-1.5 rounded-full ${isDuo ? 'bg-amber-300/70' : 'bg-amber-300'}`
   return (
     <>
@@ -120,8 +132,10 @@ function CardMedallion({
             style={{ width: `${p.patiencePct}%`, backgroundColor: p.barColor }}
           />
         </div>
-        <span className="gl-display-text text-[10px] font-extrabold tracking-wider text-amber-200 uppercase">
-          {isDuo ? 'Duo Ritual' : `Blessed ${p.offeringShortLabel}`}
+        <span
+          className={`gl-display-text text-[10px] font-extrabold tracking-wider uppercase ${labelColor}`}
+        >
+          {labelText}
         </span>
       </div>
       {pointerTip([16, 9], isDuo ? '#120c22' : '#190f24', 1.5, isDuo ? 0.75 : undefined)}
@@ -148,6 +162,8 @@ function CircleMedallion({ p, isHighlight }: { p: OrderMedallionProps; isHighlig
   ]
   if (isHighlight) {
     ;[labelColor, labelText] = ['#6ee7d8', 'Serve']
+  } else if (p.isNearby && p.needsBellPing) {
+    ;[labelColor, labelText] = ['#5eead4', 'Ring Bell']
   }
   const shapes = [
     c(36, 36, 34.5, st(stroke, 1.6)),
@@ -190,20 +206,38 @@ function CircleMedallion({ p, isHighlight }: { p: OrderMedallionProps; isHighlig
 
 /** Ornate Handcrafted Brass-Filigree Order Medallions (Standard, Blessed, Duo & Keepsake!). */
 export function OrderMedallion(props: OrderMedallionProps) {
-  const { order, isNearby, isHoldingMatch, htmlScale } = props
+  const { order, isNearby, isHoldingMatch, htmlScale, canTapAct, onActionTap } = props
   const isHighlight = isNearby && isHoldingMatch
   const isDuo = order.orderKind === 'duo' && Boolean(order.secondTeaType)
   const isCard = isDuo || order.orderKind === 'blessed'
+  const content = isCard ? (
+    <CardMedallion p={props} isDuo={isDuo} isHighlight={isHighlight} />
+  ) : (
+    <CircleMedallion p={props} isHighlight={isHighlight} />
+  )
+  const actionAria = isHighlight
+    ? `Serve ${order.displayName}`
+    : `Ring Bell for ${order.displayName}`
 
   return (
     <Html position={[0, 2.48, 0]} center distanceFactor={11.2 * htmlScale} zIndexRange={[10, 0]}>
-      <div className="pointer-events-none select-none flex flex-col items-center">
-        {isCard ? (
-          <CardMedallion p={props} isDuo={isDuo} isHighlight={isHighlight} />
-        ) : (
-          <CircleMedallion p={props} isHighlight={isHighlight} />
-        )}
-      </div>
+      {canTapAct && onActionTap ? (
+        <button
+          type="button"
+          aria-label={actionAria}
+          onPointerDown={(e) => {
+            e.stopPropagation()
+            onActionTap()
+          }}
+          onPointerUp={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="pointer-events-auto cursor-pointer select-none flex flex-col items-center bg-transparent border-0 p-0 active:scale-95 transition-transform focus:outline-none"
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="pointer-events-none select-none flex flex-col items-center">{content}</div>
+      )}
     </Html>
   )
 }

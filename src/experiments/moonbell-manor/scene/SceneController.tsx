@@ -58,6 +58,10 @@ const PREVIEW_MAP = [
   ['teaHighlight', 'prevTeaTarget', 'activeTeaTarget'],
   ['hearthHighlight', 'prevHearthTarget', 'hearthTargetActive'],
   ['spillHighlight', 'prevTargetedSpill', 'targetedSpillId'],
+  ['hauntedChairTableId', 'prevHauntedChair', 'hauntedChairTableId'],
+  ['label', 'prevActionLabel', 'contextActionLabel'],
+  ['tone', 'prevActionTone', 'contextActionTone'],
+  ['prompt', 'prevContextPrompt', 'contextPrompt'],
 ] as const
 
 function stepLaunchBeat(p: StepFrameParams, dt: number): boolean {
@@ -133,12 +137,10 @@ function handleActAndBellInput(
     input,
     touch,
     steppingInEcto,
-    autoActOnArrival,
   }: {
     input: InputSnapshot
     touch: TouchState
     steppingInEcto: boolean
-    autoActOnArrival: boolean
   },
 ): void {
   const smart = touch.usingTouch || input.actions.tap
@@ -149,12 +151,7 @@ function handleActAndBellInput(
   touch.taps.act = 0
   const actKey = input.actions.act || input.actions.confirm
   const ring = input.actions.tap && preview.label === 'Bell'
-  const arrivedAct =
-    autoActOnArrival &&
-    preview.label !== 'Bell' &&
-    preview.label !== 'ACT' &&
-    preview.tone !== 'idle'
-  if (actTap || arrivedAct || (actKey && !trackers.lastActKey) || (input.actions.tap && !ring)) {
+  if (actTap || (actKey && !trackers.lastActKey) || (input.actions.tap && !ring)) {
     executeContextAction(ctx, smart)
   }
   trackers.lastActKey = actKey
@@ -219,13 +216,12 @@ function stepShiftFrame(p: StepFrameParams): void {
     return
   }
   const ecto = stepPlayerDashAndEcto(ctx, dt, input, touch)
-  const autoActOnArrival = stepPlayerMovement(ctx, dt, { input, touch }, ecto)
+  stepPlayerMovement(ctx, dt, { input, touch }, ecto)
   stepBonusMotes(ctx, dt)
   handleActAndBellInput(ctx, dt, {
     input,
     touch,
     steppingInEcto: ecto.steppingInEcto,
-    autoActOnArrival,
   })
   stepClockSurgeAndWitchingHour(ctx, dt)
   tickTransientEffects(dt, ctx)

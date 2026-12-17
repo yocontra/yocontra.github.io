@@ -139,8 +139,14 @@ function previewPriorityTargets(
 ): Partial<SceneContextPreview> | null {
   const { x, z } = ctx.refs.playerPosRef.current
   const pos = [x, z] as const
-  if (findHauntedChairHit(ctx, pos, reaches.chairReach)) {
-    return { label: 'Calm', tone: 'violet', prompt: 'Settle Floating Chair' }
+  const chair = findHauntedChairHit(ctx, pos, reaches.chairReach)
+  if (chair) {
+    return {
+      label: 'Calm',
+      tone: 'violet',
+      prompt: 'Settle Floating Chair',
+      hauntedChairTableId: chair.tableId,
+    }
   }
   const spill = findSpillHit(ctx, pos, reaches.baseReach)
   if (spill) {
@@ -190,6 +196,7 @@ export function evaluateContextTarget(
     teaHighlight: null,
     hearthHighlight: false,
     spillHighlight: -1,
+    hauntedChairTableId: -1,
     closestAltar: altarHit.tea,
   }
 

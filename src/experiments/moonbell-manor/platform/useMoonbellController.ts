@@ -323,7 +323,6 @@ function applyTouchModeToggle(prev: MoonbellSaveData, touch: TouchState): Moonbe
   Object.assign(touch, {
     useJoystick: next,
     tapTarget: null,
-    tapAutoAct: false,
     stickActive: false,
     stickX: 0,
     stickY: 0,
@@ -377,7 +376,7 @@ export function useMoonbellController() {
       const clampedLevel = Math.max(1, Math.min(TOTAL_SHIFTS, level))
       Object.assign(runRef.current, { startScore: score, prevLevel: clampedLevel, won: false })
       Object.assign(sharedInputRef.current, createInitialInputSnapshot())
-      Object.assign(touchRef.current, { tapTarget: null, tapAutoAct: false })
+      Object.assign(touchRef.current, { tapTarget: null })
       setOpenModal('none')
       setShiftSummary(null)
       setLaunchBadge(null)

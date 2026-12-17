@@ -78,14 +78,24 @@ export interface GameplayHudProps {
   readonly onToggleMenu: () => void
 }
 
+function triggerContextAction(touchRef: RefObject<TouchState>, label: string) {
+  if (label === 'Bell') {
+    touchRef.current.taps.ping = (touchRef.current.taps.ping || 0) + 1
+  } else {
+    touchRef.current.taps.act = (touchRef.current.taps.act || 0) + 1
+  }
+}
+
 function DesktopActionBar({
   hud,
   mode,
   ringStep,
+  touchRef,
 }: {
   hud: HudTelemetry
   mode: ControlMode
   ringStep: boolean
+  touchRef: RefObject<TouchState>
 }) {
   const hints = KEYCAP_HINTS[mode]
   const key = hud.contextActionLabel === 'Bell' ? hints[2] : hints[1]
@@ -93,20 +103,38 @@ function DesktopActionBar({
     hud.contextActionLabel && hud.contextActionLabel !== 'Bell' ? hud.contextActionLabel : 'Act'
   const actActive = actLabel !== 'Act' && hud.contextActionTone !== 'idle'
   const bellUsable = hud.bellReady && (hud.bellNeeded || ringStep)
+  const promptInteractive = Boolean(hud.contextPrompt) && hud.contextActionTone !== 'idle'
   return (
     <div
       className="absolute inset-x-0 flex flex-col items-center gap-1.5 pointer-events-none z-10 px-4"
       style={BOTTOM_STYLE}
     >
       {Boolean(hud.contextPrompt) && (
-        <div className={`${PROMPT_BOX_CLS} ${PROMPT_TONE[hud.contextActionTone]}`}>
+        <button
+          type="button"
+          disabled={!promptInteractive}
+          onPointerDown={(e) => {
+            if (!promptInteractive) {
+              return
+            }
+            e.stopPropagation()
+            triggerContextAction(touchRef, hud.contextActionLabel)
+          }}
+          onPointerUp={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className={`${PROMPT_BOX_CLS} ${PROMPT_TONE[hud.contextActionTone]} ${
+            promptInteractive
+              ? 'pointer-events-auto cursor-pointer active:scale-95 transition-transform'
+              : ''
+          }`}
+        >
           {hud.contextActionTone !== 'idle' && (
             <kbd className={`${VICTORIAN_KBD_CAP} shrink-0`} style={DISPLAY_FONT_STYLE}>
               <Dt>{key}</Dt>
             </kbd>
           )}
           <span className="leading-snug">{hud.contextPrompt}</span>
-        </div>
+        </button>
       )}
       <div className={KEYCAP_BAR_CLS}>
         {hints.map((cap, index) => {
@@ -234,7 +262,12 @@ export function GameplayHud(p: GameplayHudProps) {
               keepsakeNeedsPing={h.keepsakeActive && !h.keepsakeRevealed}
             />
           ) : (
-            <DesktopActionBar mode={p.mode} hud={h} ringStep={om?.step === 'ring_bell'} />
+            <DesktopActionBar
+              mode={p.mode}
+              hud={h}
+              ringStep={om?.step === 'ring_bell'}
+              touchRef={p.touchRef}
+            />
           )}
         </>
       )}
