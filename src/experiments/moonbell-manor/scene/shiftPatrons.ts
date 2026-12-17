@@ -247,7 +247,7 @@ export function stepAmbientHaunts(
   closingAllServed: boolean,
 ): number {
   const s = ctx.refs.simRef.current
-  s.hauntTimer -= dt * ctx.config.dailyProfile.hauntSpeedScale
+  s.hauntTimer -= dt
   maybeTriggerAmbientHaunt(ctx)
 
   let propDirty = false
@@ -267,9 +267,7 @@ export function stepAmbientHaunts(
       } else {
         activeHauntsCount++
         p.intensity = Math.min(1, p.intensity + dt * 0.14)
-        const drain =
-          (ctx.config.assistOnRef.current ? 1.2 : 2.0) *
-          (ctx.config.activeRelic === 'wardAmulet' ? 0.5 : 1)
+        const drain = ctx.config.assistOnRef.current ? 1.2 : 2.0
         s.harmony = Math.max(0, s.harmony - drain * dt)
       }
     }

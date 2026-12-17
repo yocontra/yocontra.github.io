@@ -4,7 +4,6 @@ import {
   ALL_GHOST_ARCHETYPES,
   GHOST_CATALOG,
   getCareerRankInfo,
-  getRelicById,
   KEEPSAKE_META,
   MANOR_TROPHIES,
   TEA_META,
@@ -215,10 +214,9 @@ function ManorLedgerModal({
 
 export function MoonbellModals({ c }: { c: Controller }) {
   const { gameState: gs, activeRoom: room, dailyProfile: dp, shiftSummary: ss, openModal } = c
-  const { moonShards, moonCycle: mc, activeRelic, upgrades, career, dailyContracts } = c.save.meta
+  const { moonShards, moonCycle: mc, upgrades, career, dailyContracts } = c.save.meta
   const { sfxMuted, musicMuted, hapticsOn, assistOn } = c.save.settings
   const nextRoom = getMapLayout(Math.min(TOTAL_SHIFTS, (ss?.shift ?? gs.level) + 1))
-  const relic = getRelicById(activeRelic)
   const rankInfo = getCareerRankInfo(career.xp)
   const trophies = MANOR_TROPHIES.filter((t) => t.check(career, upgrades, mc)).length
   const toggleBool = (key: 'musicMuted' | 'assistOn') =>
@@ -241,10 +239,8 @@ export function MoonbellModals({ c }: { c: Controller }) {
           ri={rankInfo}
           tr={trophies}
           rm={room}
-          relic={relic}
           contracts={dailyContracts}
           onStepWing={c.stepManorWing}
-          onCycleRelic={c.cycleRelic}
           onStart={c.initGame}
           onOpenLedger={tap(() => c.setOpenModal('ledger'))}
           onOpenGuide={tap(() => c.setOpenModal('guide'))}
@@ -290,7 +286,6 @@ export function MoonbellModals({ c }: { c: Controller }) {
           contracts={dailyContracts}
           moonShards={moonShards}
           upgrades={upgrades}
-          equippedRelic={relic}
           onStartNextShift={() => {
             gameAudio.playConfirmSelect()
             haptics.trigger('serve')
@@ -302,7 +297,6 @@ export function MoonbellModals({ c }: { c: Controller }) {
           }}
           onClaimContract={c.claimContract}
           onBuyUpgrade={c.buyUpgrade}
-          onCycleRelic={c.cycleRelic}
         />
       )}
       {gs.status === 'GAME_OVER' && (

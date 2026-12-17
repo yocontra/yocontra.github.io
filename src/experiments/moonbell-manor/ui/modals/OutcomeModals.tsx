@@ -1,6 +1,6 @@
 import { Home, Info, Play, RotateCw, Settings, Trophy, Volume2, VolumeX, Zap } from 'lucide-react'
 import { formatNumber, formatRatio } from '../../../shared/utils/format.ts'
-import { MANOR_TROPHIES, type RelicDef } from '../../config/catalog.ts'
+import { MANOR_TROPHIES } from '../../config/catalog.ts'
 import type { MapLayoutDef } from '../../config/maps.ts'
 import { getConfig } from '../../config/rules.ts'
 import type { CareerRankInfo, DailyContract, DailyHauntProfile } from '../../types.ts'
@@ -14,7 +14,6 @@ import {
   ModalBtn,
   ModalHeading,
   mBtn,
-  RelicSelectorCard,
   ShardAmount,
   StatPanel,
   VICTORIAN_BTN_SECONDARY,
@@ -44,10 +43,8 @@ export function StartModal(p: {
   ri: CareerRankInfo
   tr: number
   rm: MapLayoutDef
-  relic: RelicDef
   contracts: readonly DailyContract[]
   onStepWing: (dir: 1 | -1) => void
-  onCycleRelic: (dir: 1 | -1) => void
   onStart: () => void
   onOpenLedger: () => void
   onOpenGuide: () => void
@@ -56,7 +53,7 @@ export function StartModal(p: {
   return (
     <VictorianModalFrame tone="manor" home>
       <div className="mb-home-heading text-center flex flex-col items-center w-full">
-        <MoonbellTitleArtwork moonPhase={dp.moonPhaseName} forecast={dp.forecastName} />
+        <MoonbellTitleArtwork />
         <h1
           className="hidden [@media(max-height:450px)]:block text-[21px] font-bold text-[#f6da92] leading-tight tracking-[0.06em]"
           style={DISPLAY_FONT_STYLE}
@@ -79,7 +76,6 @@ export function StartModal(p: {
           subtitleClass="text-[#e2d3b5]"
           className="min-h-[60px] sm:min-h-[66px]"
         />
-        <RelicSelectorCard relic={p.relic} onCycle={p.onCycleRelic} />
       </div>
       <div className="mb-home-actions w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 sm:gap-3 pt-0.5 items-stretch">
         {mBtn([
@@ -109,9 +105,6 @@ export function StartModal(p: {
       <div className="mb-home-contracts w-full pt-1 sm:pt-1.5">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 mb-2 text-[11px] sm:text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#e6d5b8]">
           <Dt>Daily Contracts · {formatShortDate(dp.dateKey)}</Dt>
-          <span className="text-[#89f2e4] normal-case tracking-normal text-[11.5px] sm:text-[12.5px] font-semibold leading-snug">
-            {dp.forecastBonus}
-          </span>
         </div>
         <div className={`${VICTORIAN_PANEL} divide-y divide-[#c89643]/25 overflow-hidden`}>
           {p.contracts.map((c) => (
@@ -350,13 +343,13 @@ export function VictoryModal(p: {
       <div className="w-full flex flex-col gap-2">
         {mBtn([
           `Enter Moon Cycle ${nc}`,
-          `Advance to Moon Cycle ${nc} with all upgrades, relics, and bonds`,
+          `Advance to Moon Cycle ${nc} with all upgrades and bonds`,
           ic(Play, 15),
           p.onEnterNextCycle,
           { tone: 'primary' },
         ])}
         <p className="[@media(max-height:450px)]:hidden text-[12px] italic text-[#89e8dc]/85 text-center -mt-0.5">
-          Carries over all Manor Upgrades, Relics &amp; Spirit Bonds
+          Carries over all Manor Upgrades &amp; Spirit Bonds
         </p>
         <div className="grid grid-cols-2 gap-2">
           {mBtn([

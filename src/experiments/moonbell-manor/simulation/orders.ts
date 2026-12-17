@@ -186,7 +186,6 @@ export function createGhostOrder(p: {
     shiftCfg.patienceScale *
     Math.max(0.76, 1 - (p.moonCycle - 1) * 0.06) *
     MULTI_STEP_BUFFER[orderKind] *
-    (p.dailyProfile.forecastName === 'Eerie Stillness' ? 1.15 : 1) *
     (p.assistOn ? 1.2 : 1)
 
   return {
@@ -213,17 +212,15 @@ export function createGhostOrder(p: {
 }
 
 /** Pure evaluator for Moonbell Fever activation, ignition edge, movement boost, and shard bonus. */
-export function computeFeverState(streak: number, wasActive: boolean, activeRelic: RelicId) {
-  const isSiphon = activeRelic === 'soulSiphon'
-  const threshold = isSiphon ? 2 : 3
+export function computeFeverState(streak: number, wasActive: boolean, _activeRelic?: RelicId) {
+  const threshold = 3
   const active = streak >= threshold
-  const [actSpeed, actShards] = isSiphon ? [1.2, 4] : [1.15, 2]
   return {
     threshold,
     active,
     justIgnited: active && !wasActive,
-    speedMultiplier: active ? actSpeed : 1.0,
-    bonusShards: active ? actShards : 0,
+    speedMultiplier: active ? 1.15 : 1.0,
+    bonusShards: active ? 2 : 0,
   }
 }
 
@@ -256,12 +253,11 @@ export function computeServeScore(p: {
   const coilShard = 1 + p.copperKettleLevel * 0.12
   const cycleMult = 1 + (p.moonCycle - 1) * 0.2
   const witchMult = p.witchingHour ? 2 : 1
-  const ledgerMult = p.activeRelic === 'gildedLedger' ? 1.25 : 1
 
   if (p.partialDuo) {
     return {
       points: Math.round(getConfig('scorePerServe') * 0.7 * coilScore * cycleMult * witchMult),
-      shards: Math.round(5 * coilShard * ledgerMult * p.dailyShardMultiplier * cycleMult),
+      shards: Math.round(5 * coilShard * cycleMult),
       harmonyHeal: 0,
     }
   }
@@ -276,7 +272,6 @@ export function computeServeScore(p: {
     kindMult = 1.35
   }
   const rushMult = p.phantomRushActive ? 1.5 : 1
-  const forecastMult = isBlessed && p.dailyForecastName === 'Sacred Hearthlight' ? 1.3 : 1
   const points = Math.round(
     getConfig('scorePerServe') *
       kindMult *
@@ -285,28 +280,18 @@ export function computeServeScore(p: {
       streakMult *
       witchMult *
       rushMult *
-      forecastMult *
       cycleMult,
   )
   const baseShards = p.matchedKeepsake ? 24 : KIND_SHARDS[p.orderKind]
-  const tongs = isBlessed && p.activeRelic === 'hearthTongs'
-  const siphonBonus = p.activeRelic === 'soulSiphon' ? 4 : 2
-  const feverBonus = p.feverActive ? siphonBonus : 0
+  const feverBonus = p.feverActive ? 2 : 0
   const shards = Math.round(
-    (baseShards + feverBonus) *
-      tipMult *
-      p.dailyShardMultiplier *
-      coilShard *
-      ledgerMult *
-      (tongs ? 1.4 : 1) *
-      cycleMult *
-      (p.witchingHour ? 1.25 : 1),
+    (baseShards + feverBonus) * tipMult * coilShard * cycleMult * (p.witchingHour ? 1.25 : 1),
   )
   let baseHeal = isBlessed || p.orderKind === 'duo' ? 12 : 8
   if (p.matchedKeepsake) {
     baseHeal = 15
   }
-  return { points, shards, harmonyHeal: baseHeal + (tongs ? 10 : 0) }
+  return { points, shards, harmonyHeal: baseHeal }
 }
 
 export function getNeededOrderLabel(o: ActiveGhostOrder): string {

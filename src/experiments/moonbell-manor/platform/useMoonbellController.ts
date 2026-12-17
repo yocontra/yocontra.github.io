@@ -7,7 +7,7 @@ import {
 import { blurActiveElement } from '../../shared/input/touch.ts'
 import { useAppLifecycle, useIsMobile } from '../../shared/platform/device.ts'
 import { useGameSave } from '../../shared/platform/storage.ts'
-import { getUpgradeCost, INN_UPGRADES, MANOR_RELICS } from '../config/catalog.ts'
+import { getUpgradeCost, INN_UPGRADES } from '../config/catalog.ts'
 import { getDailyHauntProfile } from '../config/daily.ts'
 import { getMapLayout, MAP_LAYOUTS } from '../config/maps.ts'
 import {
@@ -221,24 +221,11 @@ function useMetaActions(p: {
     [save.meta.moonShards, save.meta.upgrades, updateSave],
   )
 
-  const cycleRelic = useCallback(
-    (dir: 1 | -1) => {
-      tapUi('detent')
-      patchMeta(updateSave, (m) => {
-        const idx = MANOR_RELICS.findIndex((r) => r.id === m.activeRelic)
-        const next = MANOR_RELICS[(idx + dir + MANOR_RELICS.length) % MANOR_RELICS.length]
-        return { activeRelic: next?.id ?? m.activeRelic }
-      })
-    },
-    [updateSave],
-  )
-
   return {
     handleContractEvent,
     handleShiftComplete,
     claimContract,
     buyUpgrade,
-    cycleRelic,
     handleToggleMenu,
     stepManorWing,
   }

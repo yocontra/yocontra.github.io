@@ -289,22 +289,11 @@ function applyChairCalmReward(
   haptics.trigger('calmProp')
   kickCamera(s, 0.18, 0.23)
 
-  const { moonCycle, activeRelic, dailyProfile } = ctx.config
-  const gale = dailyProfile.forecastName === 'Poltergeist Gale' ? 2 : 1
+  const { moonCycle } = ctx.config
   const surge = s.surgeEvent === 'mischief' && s.surgeTimer > 0 ? 2 : 1
-  const ward = activeRelic === 'wardAmulet' ? 1.5 : 1
   const cycle = 1 + (moonCycle - 1) * 0.2
-  const pts = Math.round(
-    ptsBase * calmedCount * gale * surge * ward * (s.witchingTriggered ? 2 : 1) * cycle,
-  )
-  const shards = Math.round(
-    shardsBase *
-      calmedCount *
-      ward *
-      dailyProfile.shardMultiplier *
-      cycle *
-      (s.witchingTriggered ? 1.25 : 1),
-  )
+  const pts = Math.round(ptsBase * calmedCount * surge * (s.witchingTriggered ? 2 : 1) * cycle)
+  const shards = Math.round(shardsBase * calmedCount * cycle * (s.witchingTriggered ? 1.25 : 1))
   s.propsCalmed += calmedCount
   s.shardsEarned += shards
   s.harmony = clampHarmony(s.harmony + 6 * calmedCount, s.maxHarmony)
@@ -347,8 +336,7 @@ export function performBellPing(ctx: SceneActionContext): void {
   if (s.bellCooldown > 0) {
     return
   }
-  const clapper = ctx.config.activeRelic === 'silverClapper'
-  s.bellCooldown = getConfig('bellCooldown') * (clapper ? 0.7 : 1.0)
+  s.bellCooldown = getConfig('bellCooldown')
   const { x: px, z: pz } = ctx.refs.playerPosRef.current
   ctx.refs.bellWaveRef.current = { active: true, x: px, z: pz, progress: 0 }
   gameAudio.playSpectralBell()
@@ -357,8 +345,7 @@ export function performBellPing(ctx: SceneActionContext): void {
 
   const ks = ctx.refs.keepsakeRef.current
   if (ks.active) {
-    const dur =
-      (ctx.config.dailyProfile.forecastName === 'Phantom Mist' ? 20 : 14) + (clapper ? 6 : 0)
+    const dur = 14
     ctx.refs.keepsakeRef.current = { ...ks, revealedTimer: dur }
     ctx.patch({ keepsake: ctx.refs.keepsakeRef.current })
     const kp = ctx.config.mapLayout.alcoves[ks.alcoveIndex]
@@ -369,7 +356,7 @@ export function performBellPing(ctx: SceneActionContext): void {
     setToast(s, `${KEEPSAKE_META[ks.keepsakeType].label} Revealed`)
   }
 
-  const radius = (ctx.config.assistOnRef.current ? 8.2 : 6.6) * (clapper ? 1.35 : 1.0)
+  const radius = ctx.config.assistOnRef.current ? 8.2 : 6.6
   for (const sp of ctx.refs.spillsRef.current.filter(
     (it) => Math.hypot(it.x - px, it.z - pz) <= radius + it.radius,
   )) {

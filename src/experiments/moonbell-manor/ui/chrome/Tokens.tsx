@@ -3,9 +3,8 @@ import type { ReactNode } from 'react'
 import { MenuOverlay } from '../../../shared/ui/MenuOverlay.tsx'
 import { IconSvg } from '../../../shared/ui/svgParts.tsx'
 import { formatNumber, formatSignedNumber } from '../../../shared/utils/format.ts'
-import type { RelicDef } from '../../config/catalog.ts'
 import { THEME } from '../../config/theme.ts'
-import { MoonShardIcon, RelicCharmIcon } from '../icons/GameplayIcons.tsx'
+import { MoonShardIcon } from '../icons/GameplayIcons.tsx'
 import { c, fl, p, pg, st } from '../icons/svgHelpers.tsx'
 import {
   ChevronLeftIcon,
@@ -354,22 +353,3 @@ export function CarouselSelectorCard(pr: {
     </div>
   )
 }
-
-export const RelicSelectorCard = ({
-  relic,
-  onCycle,
-  className = '',
-}: {
-  relic: RelicDef
-  onCycle: (dir: 1 | -1) => void
-  className?: string
-}) => (
-  <CarouselSelectorCard
-    noun="Relic"
-    onStep={onCycle}
-    icon={<RelicCharmIcon id={relic.id} size={21} color={relic.accent} className="block" />}
-    title={relic.name}
-    subtitle={relic.effect}
-    className={`min-h-[62px] sm:min-h-[66px] ${className}`}
-  />
-)

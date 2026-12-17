@@ -1,6 +1,6 @@
 import { Play } from 'lucide-react'
 import { formatNumber, formatSignedNumber } from '../../../shared/utils/format.ts'
-import { getUpgradeCost, INN_UPGRADES, type RelicDef } from '../../config/catalog.ts'
+import { getUpgradeCost, INN_UPGRADES } from '../../config/catalog.ts'
 import type { MapLayoutDef } from '../../config/maps.ts'
 import { MAX_UPGRADE_LEVEL } from '../../config/rules.ts'
 import type { DailyContract, InnUpgradeId, InnUpgrades, ShiftSummary } from '../../types.ts'
@@ -10,7 +10,6 @@ import {
   ic,
   ModalHeading,
   mBtn,
-  RelicSelectorCard,
   ShardAmount,
   StatPanel,
   VictorianModalFrame,
@@ -58,22 +57,18 @@ export function ShiftCompleteModal({
   contracts,
   moonShards,
   upgrades,
-  equippedRelic,
   onStartNextShift,
   onClaimContract,
   onBuyUpgrade,
-  onCycleRelic,
 }: {
   shiftSummary: ShiftSummary
   nextRoom: MapLayoutDef
   contracts: readonly DailyContract[]
   moonShards: number
   upgrades: InnUpgrades
-  equippedRelic: RelicDef
   onStartNextShift: () => void
   onClaimContract: (id: DailyContract['id']) => void
   onBuyUpgrade: (id: InnUpgradeId) => void
-  onCycleRelic: (dir: 1 | -1) => void
 }) {
   const ready = contracts.filter((c) => c.progress >= c.target)
   const title =
@@ -216,7 +211,6 @@ export function ShiftCompleteModal({
           })}
         </div>
       </div>
-      <RelicSelectorCard relic={equippedRelic} onCycle={onCycleRelic} className={HIDE_SM} />
     </VictorianModalFrame>
   )
 }

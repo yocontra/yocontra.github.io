@@ -45,9 +45,7 @@ function processDashTrigger(
   }
   s.dashTimer = getConfig('dashDuration')
   s.dashCleanseGrace = getConfig('dashDuration') + 0.16
-  const cdMult =
-    Math.max(0.6, 1 - ctx.config.upgrades.chandelier * 0.08) *
-    (ctx.config.activeRelic === 'quicksilverVelvet' ? 0.7 : 1)
+  const cdMult = Math.max(0.6, 1 - ctx.config.upgrades.chandelier * 0.08)
   s.dashCooldown = getConfig('dashCooldown') * cdMult
   gameAudio.playDashWhoosh()
   haptics.trigger('dash')

@@ -131,26 +131,11 @@ export function MoonbellCrest() {
   )
 }
 
-export function MoonbellTitleArtwork({
-  moonPhase,
-  forecast,
-}: {
-  moonPhase: string
-  forecast: string
-}) {
+export function MoonbellTitleArtwork() {
   return (
     <div className="[@media(max-height:450px)]:hidden relative w-full flex flex-col items-center">
       <div className="relative w-full max-w-[388px] sm:max-w-[412px] aspect-[380/116] drop-shadow-[0_10px_22px_rgba(0,0,0,0.7)]">
         <MoonbellCrest />
-      </div>
-      <div
-        title={`Today's Moon Phase: ${moonPhase} · Forecast: ${forecast}`}
-        className="mt-2 sm:mt-3 min-h-[28px] inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3 sm:px-3.5 py-1 rounded-[9px] bg-[#140e24] border border-[#d4a24c]/55 text-[11px] sm:text-[12px] font-semibold text-[#99f6e4] shadow-[inset_0_1px_0_rgba(243,209,137,0.16)] max-w-full"
-      >
-        <span className="w-1.5 h-1.5 rounded-full bg-[#4ad4c4] shadow-[0_0_6px_#4ad4c4] shrink-0" />
-        <span className="leading-snug">{moonPhase}</span>
-        <span className="text-[#e6b04c]/85 text-[9px] leading-none shrink-0">◆</span>
-        <span className="leading-snug text-[#fef0c7]">{forecast}</span>
       </div>
     </div>
   )

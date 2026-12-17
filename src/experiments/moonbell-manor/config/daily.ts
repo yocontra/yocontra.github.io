@@ -3,24 +3,6 @@ import { getTodayDateKey, hashString, mulberry32 } from '../../shared/utils/rand
 import type { ContractKind, DailyContract, DailyHauntProfile, TeaType } from '../types.ts'
 import { MANOR_RELICS } from './catalog.ts'
 
-const MOON_PHASES = [
-  'Waxing Crescent',
-  'Silver Quarter',
-  'Gibbous Glow',
-  'Harvest Full Moon',
-  'Amethyst Eclipse',
-  'Waning Veil',
-  'New Moon Shadow',
-] as const
-
-const FORECASTS = [
-  ['Blood Moon Fog', '+20% Moon-Shard Tips', '#120c21', 1.2, 1.0],
-  ['Phantom Mist', 'Longer Keepsake Shimmer', '#0b1121', 1.1, 0.92],
-  ['Poltergeist Gale', '2× Poltergeist Calm Bonus', '#170b24', 1.15, 1.12],
-  ['Eerie Stillness', '+15% Guest Patience', '#0d0f21', 1.1, 0.88],
-  ['Sacred Hearthlight', '+30% Blessed Offering Bonus', '#181024', 1.15, 0.96],
-] as const
-
 const DAILY_VIPS: readonly (readonly [string, string, string, TeaType])[] = [
   ['Eclipse Sovereign', '#1b1230', '#d97706', 'amber'],
   ['Mistress Umbra', '#102c36', '#0d9488', 'moonmint'],
@@ -56,27 +38,25 @@ function buildRotatingContract(rng: () => number): DailyContract {
       ])
 }
 
-/** Deterministic calendar-seeded Daily Moon Phase, Forecast, Featured Relic, Daily VIP & Rotating Contracts. */
+/** Deterministic calendar-seeded Daily VIP & Rotating Contracts (no confusing daily gameplay modifiers). */
 export function getDailyHauntProfile(date = new Date()): DailyHauntProfile {
   const dateKey = getTodayDateKey(date)
   const rng = mulberry32(hashString(`moonbell-manor:${dateKey}`))
   const pick = <T>(arr: readonly T[]): T => arr[Math.floor(rng() * arr.length)] ?? (arr[0] as T)
 
-  const [forecastName, forecastBonus, skyTint, shardMultiplier, hauntSpeedScale] = pick(FORECASTS)
   const [vipName, vipColor, vipAccent, vipFavoriteTea] = pick(DAILY_VIPS)
-  const moonPhaseName = pick(MOON_PHASES)
-  const featuredRelic = pick(MANOR_RELICS).id
+  const featuredRelic = MANOR_RELICS[0].id
   const teaTarget = 5 + Math.floor(rng() * 3)
   const calmTarget = 2 + Math.floor(rng() * 3)
 
   return {
     dateKey,
-    moonPhaseName,
-    forecastName,
-    forecastBonus,
-    skyTint,
-    shardMultiplier,
-    hauntSpeedScale,
+    moonPhaseName: '',
+    forecastName: '',
+    forecastBonus: '',
+    skyTint: '#120c21',
+    shardMultiplier: 1,
+    hauntSpeedScale: 1,
     vipName,
     vipColor,
     vipAccent,

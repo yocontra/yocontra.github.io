@@ -125,7 +125,10 @@ describe('moonbell-manor maps and daily profile', () => {
     const profileB = getDailyHauntProfile(new Date('2026-08-21T20:00:00.000Z'))
     expect(profileA).toEqual(profileB)
     expect(profileA.contracts.length).toBe(3)
-    expect(profileA.shardMultiplier).toBeGreaterThanOrEqual(1)
+    expect(profileA.shardMultiplier).toBe(1)
+    expect(profileA.hauntSpeedScale).toBe(1)
+    expect(profileA.forecastName).toBe('')
+    expect(profileA.moonPhaseName).toBe('')
   })
 })
 
@@ -242,35 +245,39 @@ describe('moonbell-manor order simulation', () => {
     expect(order.teaType).toBe(daily.vipFavoriteTea)
 
     expect(computeFeverState(2, false, 'hearthTongs').active).toBe(false)
+    expect(computeFeverState(2, false, 'soulSiphon').active).toBe(false)
     expect(computeFeverState(3, false, 'hearthTongs').active).toBe(true)
 
-    const baseScore = computeServeScore({
-      orderKind: 'tea',
-      archetype: 'gentleman',
+    const scoreArgs = {
+      orderKind: 'blessed' as const,
+      archetype: 'vip' as const,
       matchedKeepsake: false,
-      matchedBlessed: false,
+      matchedBlessed: true,
       streak: 1,
       feverActive: false,
       copperKettleLevel: 0,
       moonCycle: 1,
-      activeRelic: 'hearthTongs',
-      dailyForecastName: daily.forecastName,
+      activeRelic: 'hearthTongs' as const,
+      dailyForecastName: '',
       dailyShardMultiplier: 1,
       witchingHour: false,
       phantomRushActive: false,
-    })
+    }
+    const baseScore = computeServeScore(scoreArgs)
+    expect(
+      computeServeScore({
+        ...scoreArgs,
+        activeRelic: 'gildedLedger',
+        dailyForecastName: 'Sacred Hearthlight',
+        dailyShardMultiplier: 1.5,
+      }),
+    ).toEqual(baseScore)
     const boostedScore = computeServeScore({
-      orderKind: 'blessed',
-      archetype: 'vip',
-      matchedKeepsake: false,
-      matchedBlessed: true,
+      ...scoreArgs,
       streak: 4,
       feverActive: true,
       copperKettleLevel: 2,
       moonCycle: 2,
-      activeRelic: 'gildedLedger',
-      dailyForecastName: 'Sacred Hearthlight',
-      dailyShardMultiplier: 1.5,
       witchingHour: true,
       phantomRushActive: true,
     })

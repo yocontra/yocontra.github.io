@@ -212,11 +212,10 @@ export function cleanseSpill(ctx: SceneActionContext, spillId: number, refundDas
   ctx.patch({ spills: ctx.refs.spillsRef.current })
 
   const s = ctx.refs.simRef.current
-  const relicMult = ctx.config.activeRelic === 'quicksilverVelvet' ? 2 : 1
   const cycleMult = 1 + (ctx.config.moonCycle - 1) * 0.2
-  const pts = Math.round(60 * (s.witchingTriggered ? 2 : 1) * relicMult * cycleMult)
+  const pts = Math.round(60 * (s.witchingTriggered ? 2 : 1) * cycleMult)
   s.harmony = clampHarmony(s.harmony + 4, s.maxHarmony)
-  s.shardsEarned += Math.round(5 * relicMult * ctx.config.dailyProfile.shardMultiplier * cycleMult)
+  s.shardsEarned += Math.round(5 * cycleMult)
   if (refundDash) {
     s.dashCooldown = 0
   }
