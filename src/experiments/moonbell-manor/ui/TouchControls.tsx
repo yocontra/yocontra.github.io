@@ -22,6 +22,8 @@ export interface TouchState {
   stickY: number
   stickActive: boolean
   tapTarget: [number, number] | null
+  hoverTarget: [number, number] | null
+  hoverOnInteractable: boolean
   tapSeq: number
   useJoystick: boolean
   held: Record<string, boolean>
@@ -34,6 +36,8 @@ const ZERO = {
   stickY: 0,
   stickActive: false,
   tapTarget: null as [number, number] | null,
+  hoverTarget: null as [number, number] | null,
+  hoverOnInteractable: false,
 }
 export const createTouchState = (usingTouch = isCoarsePointer()): TouchState => ({
   ...ZERO,

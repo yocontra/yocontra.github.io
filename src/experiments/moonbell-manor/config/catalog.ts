@@ -4,6 +4,7 @@ import type {
   CareerRankTier,
   CareerStats,
   GhostArchetypeId,
+  GuestbookBonds,
   InnUpgradeId,
   InnUpgrades,
   KeepsakeType,
@@ -202,8 +203,18 @@ export interface TrophyDef {
   id: string
   name: string
   goal: string
-  check: (stats: CareerStats, upgrades: InnUpgrades, moonCycle: number) => boolean
-  progressText: (stats: CareerStats, upgrades: InnUpgrades, moonCycle: number) => string
+  check: (
+    stats: CareerStats,
+    upgrades: InnUpgrades,
+    moonCycle: number,
+    bonds?: GuestbookBonds,
+  ) => boolean
+  progressText: (
+    stats: CareerStats,
+    upgrades: InnUpgrades,
+    moonCycle: number,
+    bonds?: GuestbookBonds,
+  ) => string
 }
 
 const statTrophy = (row: string): TrophyDef => {
@@ -222,17 +233,25 @@ const customTrophy = (
   id: string,
   name: string,
   goal: string,
-  fn: (u: InnUpgrades, cycle: number) => readonly [number, number, string?],
+  fn: (
+    s: CareerStats,
+    u: InnUpgrades,
+    cycle: number,
+    bonds?: GuestbookBonds,
+  ) => readonly [number, number, string?],
 ): TrophyDef => ({
   id,
   name,
   goal,
-  check: (_s, u, c) => fn(u, c)[0] >= fn(u, c)[1],
-  progressText: (_s, u, c) => {
-    const [val, max, pre = ''] = fn(u, c)
+  check: (s, u, c, b) => fn(s, u, c, b)[0] >= fn(s, u, c, b)[1],
+  progressText: (s, u, c, b) => {
+    const [val, max, pre = ''] = fn(s, u, c, b)
     return `${pre}${formatRatio(Math.min(max, val), max)}`
   },
 })
+
+const upgradeTotal = (u: InnUpgrades) => u.copperKettle + u.gramophone + u.spiritCat + u.chandelier
+const bondCount = (b?: GuestbookBonds) => Object.values(b ?? {}).filter((v) => v >= 3).length
 
 export const MANOR_TROPHIES: readonly TrophyDef[] = [
   statTrophy(
@@ -242,16 +261,39 @@ export const MANOR_TROPHIES: readonly TrophyDef[] = [
   statTrophy('heirloom_finder|totalKeepsakes|4|Memory Restorer|Reunite 4 Lost Keepsakes'),
   statTrophy('fever_weaver|bestStreak|5|Moonbell Virtuoso|Reach a 5× Service Streak'),
   statTrophy('clean_sweep|totalCleansed|4|Ectoplasm Sweeper|Vaporize 4 Ectoplasm Spills'),
-  customTrophy('master_restorer', 'Manor Architect', 'Reach 6 Total Upgrade Levels', (u) => [
-    u.copperKettle + u.gramophone + u.spiritCat + u.chandelier,
+  customTrophy('master_restorer', 'Manor Architect', 'Reach 6 Total Upgrade Levels', (_s, u) => [
+    upgradeTotal(u),
     6,
   ]),
   statTrophy(
     'starlight_host|threeStarShifts|2|Three-Star Luminary|Earn 3 Stars on 2 Midnight Shifts',
   ),
-  customTrophy('endless_moon', 'Eternal Caretaker', 'Enter Moon Cycle 2+', (_u, c) => [
+  customTrophy('endless_moon', 'Eternal Caretaker', 'Enter Moon Cycle 2+', (_s, _u, c) => [
     c,
     2,
     'Cycle ',
+  ]),
+  statTrophy('first_delivery|totalServed|1|First Delivery|Deliver your first spirit offering'),
+  customTrophy('first_shift', 'First Night', 'Complete your first night', (s, _u, c) => [
+    s.threeStarShifts > 0 || c >= 2 || s.xp >= 100 ? 1 : 0,
+    1,
+  ]),
+  statTrophy('chair_whisperer|totalCalmed|5|Chair Whisperer|Calm 5 floating chairs'),
+  statTrophy('poltergeist_tamer|totalCalmed|25|Poltergeist Tamer|Calm 25 floating chairs'),
+  statTrophy('spirit_host|totalServed|25|Spirit Host|Serve 25 spirit guests'),
+  statTrophy('midnight_maitre|totalServed|100|Midnight Maître|Serve 100 spirit guests'),
+  statTrophy('fever_legend|bestStreak|10|Fever Legend|Reach a 10× service streak'),
+  statTrophy('flame_master|totalBlessed|15|Flame Master|Deliver 15 Hearth-Blessed offerings'),
+  statTrophy('banquet_conductor|totalDuos|12|Banquet Conductor|Complete 12 Two-Course Duo rituals'),
+  statTrophy('keepsake_curator|totalKeepsakes|12|Keepsake Curator|Reunite 12 lost keepsakes'),
+  customTrophy(
+    'kindred_spirit',
+    'Kindred Spirit',
+    'Reach Bond Lv. 3 with 3 spirits',
+    (_s, _u, _c, b) => [bondCount(b), 3],
+  ),
+  customTrophy('grand_restorer', 'Grand Restorer', 'Reach 12 Total Upgrade Levels', (_s, u) => [
+    upgradeTotal(u),
+    12,
   ]),
 ]

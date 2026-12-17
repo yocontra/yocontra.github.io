@@ -104,7 +104,7 @@ export function ShiftCompleteModal({
       <div className="w-full flex flex-col items-center gap-1">
         {mBtn([
           `Next: ${nextRoom.roomName}`,
-          `Begin Shift ${s.shift + 1} in ${nextRoom.roomName}`,
+          `Play Night ${s.shift + 1} in ${nextRoom.roomName}`,
           ic(Play, 15),
           onStartNextShift,
           { tone: 'primary' },

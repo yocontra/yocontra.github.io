@@ -176,11 +176,9 @@ export function useInput(
     if (!el) {
       return
     }
-    let drag: { id: number; x: number; y: number; moved: boolean } | undefined
     const input = inputRef.current
     const held = new Map<string, InputAction>()
     const reset = () => {
-      drag = undefined
       held.clear()
       Object.assign(input, createInitialInputSnapshot())
     }
@@ -228,33 +226,11 @@ export function useInput(
         e.preventDefault()
         input.pulses.ping = true
       }
-      if (e.button !== 0) {
-        return
-      }
-      el.setPointerCapture(e.pointerId)
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
     }
     const move = (e: PointerEvent) => {
-      if (!drag || drag.id !== e.pointerId) {
-        return
+      if (enabled && e.pointerType === 'mouse') {
+        onMode('mouse')
       }
-      const { x, y } = direction(e.clientX - drag.x, e.clientY - drag.y, 6, 55)
-      if (x || y) {
-        drag.moved = true
-      }
-      input.x = x
-      input.y = y
-    }
-    const up = (e: PointerEvent) => {
-      if (!drag || drag.id !== e.pointerId) {
-        return
-      }
-      if (e.type === 'pointerup' && !drag.moved) {
-        input.pulses.tap = true
-      }
-      drag = undefined
-      input.x = 0
-      input.y = 0
     }
     const visibility = () => {
       if (document.hidden) {
@@ -268,9 +244,6 @@ export function useInput(
     el.addEventListener('contextmenu', context)
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', up)
-    el.addEventListener('lostpointercapture', up)
     return () => {
       reset()
       globalThis.removeEventListener('keydown', key)
@@ -280,9 +253,6 @@ export function useInput(
       el.removeEventListener('contextmenu', context)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
-      el.removeEventListener('pointercancel', up)
-      el.removeEventListener('lostpointercapture', up)
     }
   }, [containerRef, enabled, inputRef, onMode])
 

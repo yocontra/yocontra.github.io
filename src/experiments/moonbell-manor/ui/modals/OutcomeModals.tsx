@@ -6,7 +6,6 @@ import { getConfig } from '../../config/rules.ts'
 import type { CareerRankInfo, DailyContract, DailyHauntProfile } from '../../types.ts'
 import { MoonbellTitleArtwork } from '../chrome/TitleArtwork.tsx'
 import {
-  CarouselSelectorCard,
   DISPLAY_FONT_STYLE,
   Dt,
   formatShortDate,
@@ -21,7 +20,8 @@ import {
   VictorianModalFrame,
 } from '../chrome/Tokens.tsx'
 import { ContractCrestIcon, StarMedallionIcon } from '../icons/GameplayIcons.tsx'
-import { ManorLanternCrest, VictorianRule, WingEmblemIcon } from '../icons/UiChromeIcons.tsx'
+import { LevelPreviewThumb } from '../icons/LevelPreviewThumb.tsx'
+import { ManorLanternCrest, VictorianRule } from '../icons/UiChromeIcons.tsx'
 
 const FULL_H = { extraClass: 'h-full' } as const
 const PRI_FULL_H = { tone: 'primary', extraClass: 'h-full' } as const
@@ -32,7 +32,7 @@ export function StartModal(p: {
   tr: number
   rm: MapLayoutDef
   contracts: readonly DailyContract[]
-  onStepWing: (dir: 1 | -1) => void
+  onOpenLevels: () => void
   onStart: () => void
   onOpenLedger: () => void
   onStartTutorial: () => void
@@ -50,33 +50,50 @@ export function StartModal(p: {
         </h1>
         <p className="text-[12px] sm:text-[13px] font-medium text-[#d8cbe6] mt-2 sm:mt-2.5 leading-snug">
           Rank {formatNumber(ri.current.rank)} · {ri.current.title} ·{' '}
-          {formatRatio(p.tr, MANOR_TROPHIES.length)} Trophies
+          {formatRatio(p.tr, MANOR_TROPHIES.length)} Achievements
         </p>
         <VictorianRule className="hidden [@media(min-height:740px)]:flex max-w-[230px] mt-2.5" />
       </div>
       <div className="w-full flex flex-col gap-2 sm:gap-2.5">
-        <CarouselSelectorCard
-          noun="Manor Wing"
-          onStep={p.onStepWing}
-          icon={<WingEmblemIcon shift={rm.shift} size={21} className="block" />}
-          title={`Night ${rm.shift} · ${rm.roomName}`}
-          subtitle={rm.layoutTag}
-          subtitleClass="text-[#e2d3b5]"
-          className="min-h-[60px] sm:min-h-[66px]"
-        />
+        <button
+          type="button"
+          onClick={p.onOpenLevels}
+          data-testid="open-levels"
+          title={`Choose Manor Level (current: Night ${rm.shift} · ${rm.roomName})`}
+          className={`${VICTORIAN_PANEL} w-full flex items-center gap-3 px-2.5 sm:px-3 py-2 min-h-[64px] cursor-pointer hover:border-[#fae4a4] active:translate-y-[1px] transition-all text-left`}
+        >
+          <LevelPreviewThumb map={rm} className="w-[78px] h-[49px] shrink-0" />
+          <div className="flex flex-col justify-center items-start gap-0.5 min-w-0 flex-1">
+            <span
+              className="w-full text-left text-[12px] sm:text-[13px] font-bold leading-snug tracking-[0.02em] text-[#fff8ea]"
+              style={DISPLAY_FONT_STYLE}
+            >
+              Night {rm.shift} · {rm.roomName}
+            </span>
+            <span className="w-full text-left text-[11.5px] sm:text-[12px] leading-snug text-[#e2d3b5]">
+              {rm.layoutTag}
+            </span>
+          </div>
+          <span
+            className="shrink-0 px-2.5 py-1 rounded-[8px] border border-[#d4a24c]/55 bg-[#22183a] text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#f6da92]"
+            style={DISPLAY_FONT_STYLE}
+          >
+            Levels
+          </span>
+        </button>
       </div>
       <div className="mb-home-actions w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 sm:gap-3 pt-0.5 items-stretch">
         {mBtn([
-          'Begin Shift',
-          `Begin Night ${rm.shift} in ${rm.roomName}`,
+          'Play',
+          `Play Night ${rm.shift} in ${rm.roomName}`,
           ic(Play, 15),
           p.onStart,
           { ...PRI_FULL_H, testId: 'start-button' },
         ])}
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 h-full">
           {mBtn([
-            'Ledger',
-            'Open Manor Ledger (Spirits & Trophies)',
+            'Achievements',
+            'Open Achievements and Spirits',
             ic(Trophy, 14, 'text-[#e6b04c]'),
             p.onOpenLedger,
             FULL_H,
@@ -193,13 +210,7 @@ export function PauseModal(p: {
           </span>
         </p>
       </div>
-      {mBtn([
-        'Resume Shift',
-        'Resume your current shift',
-        ic(Play, 15),
-        p.onResume,
-        { tone: 'primary' },
-      ])}
+      {mBtn(['Resume', 'Resume your current game', ic(Play, 15), p.onResume, { tone: 'primary' }])}
       <div className="w-full grid grid-cols-2 gap-2 [@media(max-height:450px)]:gap-1.5">
         {mBtn([
           'Try Level Again',
@@ -365,8 +376,8 @@ export function VictoryModal(p: {
             p.onPlayAgain,
           ])}
           {mBtn([
-            'Ledger',
-            'Open Manor Ledger (Spirits & Trophies)',
+            'Achievements',
+            'Open Achievements and Spirits',
             ic(Trophy, 14, 'text-[#e6b04c]'),
             p.onOpenLedger,
           ])}

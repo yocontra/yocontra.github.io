@@ -38,6 +38,43 @@ export function TapDestinationMarker({
   )
 }
 
+export function TapHoverMarker({
+  touchRef,
+  active,
+}: {
+  touchRef: { current: TouchState }
+  active: boolean
+}) {
+  const ringRef = useRef<Mesh>(null)
+  useFrame(({ clock }) => {
+    const ring = ringRef.current
+    if (!ring) {
+      return
+    }
+    const target = active ? touchRef.current.hoverTarget : null
+    ring.visible = Boolean(target)
+    if (target) {
+      const s = 1 + Math.sin(clock.getElapsedTime() * 3.6) * 0.06
+      ring.position.set(target[0], 0.042, target[1])
+      ring.scale.set(s, s, 1)
+      const mat = ring.material
+      if (!Array.isArray(mat) && 'color' in mat && 'opacity' in mat) {
+        const hitInteractable = touchRef.current.hoverOnInteractable
+        ;(mat as { color: { set: (hex: string) => void }; opacity: number }).color.set(
+          hitInteractable ? '#f6da92' : '#9ce9e0',
+        )
+        ;(mat as { opacity: number }).opacity = hitInteractable ? 0.82 : 0.65
+      }
+    }
+  })
+  return (
+    <mesh ref={ringRef} visible={false} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      <ringGeometry args={[0.28, 0.39, 28]} />
+      <meshBasicMaterial color="#9ce9e0" transparent opacity={0.65} side={DoubleSide} />
+    </mesh>
+  )
+}
+
 export function TapFloorHitPlane({
   isPlaying,
   isPaused,
@@ -58,12 +95,11 @@ export function TapFloorHitPlane({
   hasGramophone: boolean
 }) {
   const tapPtr = useRef<number | null>(null)
-  const tapEnabled = isPlaying && !isPaused && showTouchControls && !useJoystick
+  const tapEnabled = isPlaying && !isPaused && !(showTouchControls && useJoystick)
   if (!tapEnabled) {
     return null
   }
-  const routeTap = (e: ThreeEvent<PointerEvent>, triggerHaptic: boolean) => {
-    e.stopPropagation()
+  const resolveEvent = (e: ThreeEvent<PointerEvent>) => {
     const waitingTableIds = refs.ordersRef.current
       .filter((o) => o.happyTimer <= 0 && o.departTimer <= 0)
       .map((o) => o.tableId)
@@ -79,7 +115,7 @@ export function TapFloorHitPlane({
       (item) => item.kind === 'tea' && !item.blessed,
     )
     const pl = refs.playerPosRef.current
-    const resolved = resolveTapTarget(mapLayout, [e.point.x, e.point.z], {
+    return resolveTapTarget(mapLayout, [e.point.x, e.point.z], {
       playerPos: [pl.x, pl.z],
       hasGramophone,
       holdingPlainTea,
@@ -92,8 +128,16 @@ export function TapFloorHitPlane({
         dir: [e.ray.direction.x, e.ray.direction.y, e.ray.direction.z],
       },
     })
+  }
+  const routeTap = (e: ThreeEvent<PointerEvent>, triggerHaptic: boolean) => {
+    e.stopPropagation()
+    const resolved = resolveEvent(e)
     touchRef.current.tapTarget = resolved.destination
     touchRef.current.tapSeq += 1
+    if (e.pointerType !== 'touch') {
+      touchRef.current.hoverTarget = resolved.destination
+      touchRef.current.hoverOnInteractable = resolved.kind !== 'floor'
+    }
     if (triggerHaptic) {
       haptics.trigger('tap')
     }
@@ -103,13 +147,25 @@ export function TapFloorHitPlane({
       position={[0, 0.01, 0]}
       rotation={[-Math.PI / 2, 0, 0]}
       onPointerDown={(e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) {
+          return
+        }
         tapPtr.current = e.pointerId
         routeTap(e, true)
       }}
       onPointerMove={(e) => {
+        if (e.pointerType !== 'touch') {
+          const resolved = resolveEvent(e)
+          touchRef.current.hoverTarget = resolved.destination
+          touchRef.current.hoverOnInteractable = resolved.kind !== 'floor'
+        }
         if (tapPtr.current === e.pointerId && e.buttons > 0) {
           routeTap(e, false)
         }
+      }}
+      onPointerOut={() => {
+        touchRef.current.hoverTarget = null
+        touchRef.current.hoverOnInteractable = false
       }}
       onPointerUp={(e) => {
         if (tapPtr.current === e.pointerId) {

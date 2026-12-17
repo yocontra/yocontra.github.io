@@ -32,7 +32,7 @@ const STEP_META: Record<
 
 const KEYS: Record<ControlMode, { move: string; act: string; bell: string; dash: string }> = {
   keyboard: { move: 'WASD', act: 'SPACE', bell: 'F', dash: 'SHIFT' },
-  mouse: { move: 'DRAG', act: 'CLICK', bell: 'MIDDLE', dash: 'RIGHT' },
+  mouse: { move: 'CLICK', act: 'SPACE', bell: 'MIDDLE', dash: 'RIGHT' },
   gamepad: { move: 'STICK', act: 'A', bell: 'X', dash: 'B' },
 }
 

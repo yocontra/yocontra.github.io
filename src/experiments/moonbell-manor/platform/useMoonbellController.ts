@@ -31,7 +31,7 @@ import { type ControlMode, createInitialInputSnapshot, type InputSnapshot } from
 import { buildMoonbellOnboardingMeta, resolveMoonbellOnboardingStep } from './onboarding.ts'
 import { DEFAULT_UPGRADES, type MoonbellSaveData, moonbellSaveStore } from './save.ts'
 
-export type ModalKind = 'none' | 'menu' | 'ledger'
+export type ModalKind = 'none' | 'menu' | 'ledger' | 'levels'
 type UpdateSave = ReturnType<typeof useGameSave<MoonbellSaveData>>[1]
 interface RunState {
   won: boolean
@@ -148,13 +148,13 @@ function useMetaActions(p: {
     })
   }, [setOpenModal])
 
-  const stepManorWing = useCallback(
-    (dir: 1 | -1) => {
+  const selectManorWing = useCallback(
+    (level: number) => {
       tapUi('detent')
       runRef.current.pickedRoom = true
       setGameState((prev) => ({
         ...prev,
-        level: ((prev.level - 1 + dir + MAP_LAYOUTS.length) % MAP_LAYOUTS.length) + 1,
+        level: Math.max(1, Math.min(MAP_LAYOUTS.length, level)),
       }))
     },
     [runRef, setGameState],
@@ -236,7 +236,7 @@ function useMetaActions(p: {
     claimContract,
     buyUpgrade,
     handleToggleMenu,
-    stepManorWing,
+    selectManorWing,
   }
 }
 
@@ -349,7 +349,7 @@ export function useMoonbellController() {
 
   const [shiftSummary, setShiftSummary] = useState<T.ShiftSummary | null>(null)
   const [openModal, setOpenModal] = useState<ModalKind>('none')
-  const [ledgerTab, setLedgerTab] = useState<T.LedgerTab>('guests')
+  const [ledgerTab, setLedgerTab] = useState<T.LedgerTab>('trophies')
   const [launchBadge, setLaunchBadge] = useState<string | null>(null)
 
   const initialHasRun = save.run.level > 1 || save.run.score > 0

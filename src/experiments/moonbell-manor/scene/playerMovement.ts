@@ -194,6 +194,8 @@ function readMoveDirection(
     if (ctx.refs.simRef.current.tapGoal || touch.tapTarget) {
       clearTapNavigation(ctx, touch)
     }
+    touch.hoverTarget = null
+    touch.hoverOnInteractable = false
     return true
   }
   return readTapMoveDirection(ctx, dt, touch)

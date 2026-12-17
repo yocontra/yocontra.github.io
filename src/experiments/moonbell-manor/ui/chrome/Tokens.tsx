@@ -6,12 +6,7 @@ import { formatNumber, formatSignedNumber } from '../../../shared/utils/format.t
 import { THEME } from '../../config/theme.ts'
 import { MoonShardIcon } from '../icons/GameplayIcons.tsx'
 import { c, fl, p, pg, st } from '../icons/svgHelpers.tsx'
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  SheetCornerFiligree,
-  VictorianRule,
-} from '../icons/UiChromeIcons.tsx'
+import { SheetCornerFiligree, VictorianRule } from '../icons/UiChromeIcons.tsx'
 
 export const DISPLAY_FONT_STYLE = { fontFamily: THEME.displayFont }
 
@@ -31,8 +26,6 @@ export const VICTORIAN_BTN_PRIMARY = `mb-btn-primary relative w-full min-h-[46px
 export const VICTORIAN_BTN_SECONDARY = `mb-btn-secondary ${SEC_BTN} border-[#d4a24c]/60 hover:border-[#fae4a4] focus-visible:ring-[#f6da92]`
 export const VICTORIAN_BTN_DANGER = `mb-btn-danger ${SEC_BTN} border-[#f08aa3]/70 hover:border-[#fecdd3] focus-visible:ring-[#fda4af]`
 export const VICTORIAN_BTN_TEAL = `mb-btn-teal ${SEC_BTN} border-[#5eead4]/75 hover:border-[#ccfbf1] focus-visible:ring-[#5eead4]`
-export const VICTORIAN_BTN_STEPPER =
-  'mb-btn-secondary w-9 h-9 min-[370px]:w-10 min-[370px]:h-10 sm:w-11 sm:h-11 shrink-0 rounded-[10px] active:translate-y-[1px] border border-[#d4a24c]/60 hover:border-[#fae4a4] transition-all flex items-center justify-center cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f6da92]'
 export const VICTORIAN_KBD_CAP =
   'inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-[5px] bg-gradient-to-b from-[#33244c] to-[#1a112b] border border-[#c89643]/55 text-[10px] font-bold leading-none tracking-wide text-[#f7e7c4] shadow-[inset_0_1px_0_rgba(243,209,137,0.25),0_1px_2px_rgba(0,0,0,0.65)]'
 
@@ -46,17 +39,21 @@ const FRAME_TONES: Record<ModalTone, readonly [string, string]> = {
   manor: ['border-[#c89643]/60', '32,22,52|21,15,36|14,10,25|246,218,146,0.24|200,150,67,0.2'],
 }
 const FRAME_OUTER =
-  'mb-scroll relative w-full max-w-[424px] sm:max-w-[480px] md:max-w-[504px] max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)] overflow-y-auto flex flex-col items-center backdrop-blur-xl border rounded-[16px] sm:rounded-[18px] p-3.5 min-[370px]:p-4 sm:p-6 [@media(min-height:740px)]:sm:p-7 [@media(max-height:450px)]:p-2.5 [@media(max-height:360px)]:p-2'
+  'mb-scroll relative w-full max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)] overflow-y-auto flex flex-col items-center backdrop-blur-xl border rounded-[16px] sm:rounded-[18px] p-3.5 min-[370px]:p-4 sm:p-6 [@media(min-height:740px)]:sm:p-7 [@media(max-height:450px)]:p-2.5 [@media(max-height:360px)]:p-2'
+const FRAME_WIDTH_DEFAULT = 'max-w-[424px] sm:max-w-[480px] md:max-w-[504px]'
+const FRAME_WIDTH_WIDE = 'max-w-[900px]'
 const FRAME_INNER =
   'relative z-10 w-full flex flex-col items-center gap-2.5 min-[370px]:gap-3 sm:gap-4 [@media(min-height:740px)]:sm:gap-5 [@media(max-height:450px)]:gap-1.5'
 
 export const VictorianModalFrame = ({
   home = false,
+  wide = false,
   tone = 'manor',
   zIndex = 40,
   children,
 }: {
   home?: boolean
+  wide?: boolean
   tone?: ModalTone
   zIndex?: 40 | 50
   children: ReactNode
@@ -71,7 +68,7 @@ export const VictorianModalFrame = ({
   return (
     <MenuOverlay tone={OVERLAY_TONES[tone]} zIndex={zIndex}>
       <div
-        className={`${FRAME_OUTER} ${border} ${home ? 'mb-home' : ''}`}
+        className={`${FRAME_OUTER} ${wide ? FRAME_WIDTH_WIDE : FRAME_WIDTH_DEFAULT} ${border} ${home ? 'mb-home' : ''}`}
         style={{ background: bg, boxShadow }}
       >
         <div
@@ -190,10 +187,6 @@ const BTN_CLS = {
   secondary: VICTORIAN_BTN_SECONDARY,
   danger: VICTORIAN_BTN_DANGER,
 } as const
-const ICON_BOX =
-  'max-[350px]:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-[#1d1433] border border-[#d4a24c]/50 flex items-center justify-center shrink-0'
-const STEP_TITLE =
-  'w-full text-left text-[12px] sm:text-[13px] font-bold leading-snug tracking-[0.02em] text-[#fff8ea]'
 const HEAD_DEF = 'text-[22px] [@media(max-height:450px)]:text-[18px] text-[#f6da92]'
 const RULE_DEF = '[@media(max-height:450px)]:hidden max-w-[200px] -mt-1'
 
@@ -306,50 +299,3 @@ export const StatPanel = (pr: {
     ))}
   </div>
 )
-
-export function CarouselSelectorCard(pr: {
-  noun: string
-  onStep: (dir: 1 | -1) => void
-  icon: ReactNode
-  title: string
-  subtitle: string
-  subtitleClass?: string
-  className?: string
-}) {
-  const stepEdge = (dir: -1 | 1) => {
-    const Icon = dir < 0 ? ChevronLeftIcon : ChevronRightIcon
-    const dirLabel = dir < 0 ? 'Previous' : 'Next'
-    return (
-      <button
-        type="button"
-        aria-label={`${dirLabel} ${pr.noun}`}
-        title={`${dirLabel} ${pr.noun} (current: ${pr.title})`}
-        onClick={() => pr.onStep(dir)}
-        className={VICTORIAN_BTN_STEPPER}
-      >
-        <Icon size={17} className="text-[#fae4a4]" />
-      </button>
-    )
-  }
-  return (
-    <div
-      className={`${VICTORIAN_PANEL} flex items-center justify-between gap-2 sm:gap-3 px-2 sm:px-3 py-2 ${pr.className ?? ''}`}
-    >
-      {stepEdge(-1)}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-        <span className={ICON_BOX}>{pr.icon}</span>
-        <div className="flex flex-col justify-center items-start gap-0.5 min-w-0 flex-1">
-          <span className={STEP_TITLE} style={DISPLAY_FONT_STYLE}>
-            {pr.title}
-          </span>
-          <span
-            className={`w-full text-left text-[11.5px] sm:text-[12px] leading-snug ${pr.subtitleClass ?? 'text-[#ded6eb]'}`}
-          >
-            {pr.subtitle}
-          </span>
-        </div>
-      </div>
-      {stepEdge(1)}
-    </div>
-  )
-}

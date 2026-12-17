@@ -37,7 +37,12 @@ import {
 } from './props/SpiritOfferings.tsx'
 import { WorldActionPopup } from './props/WorldActionPopup.tsx'
 import { createInitialSparkPool } from './sceneEffects.ts'
-import { TapDestinationMarker, TapFloorHitPlane, worldActionPopupPos } from './TapOverlay.tsx'
+import {
+  TapDestinationMarker,
+  TapFloorHitPlane,
+  TapHoverMarker,
+  worldActionPopupPos,
+} from './TapOverlay.tsx'
 
 export interface GameProps {
   gameStatus: T.GameState['status']
@@ -349,7 +354,8 @@ function CaretakerRig({
 /** Pure 3D scene graph rendering the manor environment, guests, effects, and Caretaker rig. */
 export function SceneWorld(p: SceneWorldProps) {
   const { state, refs, mapLayout, showWorldHtml, htmlScale } = p
-  const tapEnabled = p.isPlaying && !p.isPaused && p.showTouchControls && !p.useJoystick
+  const tapEnabled = p.isPlaying && !p.isPaused && !(p.showTouchControls && p.useJoystick)
+  const hoverEnabled = p.isPlaying && !p.isPaused && !p.showTouchControls
   const triggerActTap = () => {
     p.touchRef.current.taps.act = (p.touchRef.current.taps.act || 0) + 1
     haptics.trigger('tap')
@@ -373,6 +379,7 @@ export function SceneWorld(p: SceneWorldProps) {
         hasGramophone={p.upgrades.gramophone > 0}
       />
       <TapDestinationMarker touchRef={p.touchRef} active={tapEnabled} />
+      <TapHoverMarker touchRef={p.touchRef} active={hoverEnabled} />
       <InnEnvironment
         layout={mapLayout}
         upgrades={p.upgrades}

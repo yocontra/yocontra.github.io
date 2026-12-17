@@ -48,7 +48,7 @@ const PROMPT_TONE: Record<ContextActionTone, string> = {
 }
 const KEYCAP_HINTS = {
   keyboard: ['WASD', 'Space', 'F', 'Shift'],
-  mouse: ['Drag', 'Click', 'Middle', 'Right'],
+  mouse: ['Click', 'Space', 'Middle', 'Right'],
   gamepad: ['Stick', 'A', 'X', 'B'],
 } as const
 const KEYCAP_ACTIONS = ['Move', 'Act', 'Bell', 'Dash']
