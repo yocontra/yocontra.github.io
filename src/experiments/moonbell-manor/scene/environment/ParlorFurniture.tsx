@@ -200,10 +200,6 @@ export function ParlorTables(
   )
 }
 
-const BASKET_PARTS = [
-  e.cyl([0, -0.25, 0], [0.012, 0.012, 0.5, 6], e.met('#2c2438', 0.8, 0.25)),
-  e.cyl([0, -0.55, 0], [0.3, 0.16, 0.22, 12], e.met('#b45309', 0.78, 0.32)),
-]
 const LIBRARY_PARTS = e.s2.flatMap((s) =>
   [0, 1, 2, 3].map((k) =>
     e.box(
@@ -244,31 +240,11 @@ const TELESCOPE_TUBE = [
 ]
 const CARAFE_MAT = e.glow('#2dd4bf', '#0d9488', 0.62, { roughness: 0.14, clearcoat: 0.9 })
 const IVY_MATS = ['#146450', '#0f4f40'].map((c) => e.mat(c, 0.78, { side: DoubleSide }))
-const FERN_MATS = ['#0f6a5e', '#145348'].map((c) =>
-  e.glow(c, '#0d9488', 0.26, { roughness: 0.74, side: DoubleSide }),
-)
-const FERN_S = [0.85, 0.78, 0.85] as const
 const IVY_S = [0.45, 0.42, 0.45] as const
 
 function ConservatoryBaskets({ fernGeo }: { fernGeo: BufferGeometry }) {
   return (
     <group>
-      {[-5.6, 5.6].flatMap((x) =>
-        [-4.2, 2.4].map((z) => (
-          <GroupParts
-            key={`${x}-${z}`}
-            pos={[x, 3.85, z]}
-            parts={[
-              ...BASKET_PARTS,
-              ...e
-                .ringA(6)
-                .map((a, bi) =>
-                  e.g(fernGeo, [0, -0.46, 0], FERN_MATS[bi % 2], [[0.45, a, 0], false, FERN_S]),
-                ),
-            ]}
-          />
-        )),
-      )}
       {e.s2.flatMap((s) =>
         [0.7, 1.4, 2.1, 2.8, 3.45].map((py, idx) => (
           <GroupParts
