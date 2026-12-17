@@ -11,7 +11,6 @@ import {
   Dt,
   formatShortDate,
   ic,
-  ModalBtn,
   ModalHeading,
   mBtn,
   ShardAmount,
@@ -21,19 +20,8 @@ import {
   VICTORIAN_PANEL,
   VictorianModalFrame,
 } from '../chrome/Tokens.tsx'
-import {
-  ContractCrestIcon,
-  HearthBlessIcon,
-  PoltergeistIcon,
-  StarMedallionIcon,
-  TeaIcon,
-} from '../icons/GameplayIcons.tsx'
-import {
-  CheckIcon,
-  ManorLanternCrest,
-  VictorianRule,
-  WingEmblemIcon,
-} from '../icons/UiChromeIcons.tsx'
+import { ContractCrestIcon, StarMedallionIcon } from '../icons/GameplayIcons.tsx'
+import { ManorLanternCrest, VictorianRule, WingEmblemIcon } from '../icons/UiChromeIcons.tsx'
 
 const FULL_H = { extraClass: 'h-full' } as const
 const PRI_FULL_H = { tone: 'primary', extraClass: 'h-full' } as const
@@ -47,7 +35,7 @@ export function StartModal(p: {
   onStepWing: (dir: 1 | -1) => void
   onStart: () => void
   onOpenLedger: () => void
-  onOpenGuide: () => void
+  onStartTutorial: () => void
 }) {
   const { dp, ri, rm } = p
   return (
@@ -94,10 +82,10 @@ export function StartModal(p: {
             FULL_H,
           ])}
           {mBtn([
-            'Guide',
-            'Open Caretaker Guide (controls & rituals)',
+            'Tutorial',
+            'Start the interactive tutorial walkthrough',
             ic(Info, 14, 'text-[#4ad4c4]'),
-            p.onOpenGuide,
+            p.onStartTutorial,
             FULL_H,
           ])}
         </div>
@@ -178,7 +166,7 @@ export function PauseModal(p: {
   onToggleHaptics: () => void
   onToggleAssist: () => void
   onToggleTouchMove?: () => void
-  onOpenGuide: () => void
+  onStartTutorial: () => void
 }) {
   const toggles = [
     ['SFX', !p.isSfxMuted, p.isSfxMuted ? 'Unmute SFX' : 'Mute SFX', p.onToggleSfx],
@@ -248,10 +236,10 @@ export function PauseModal(p: {
           </Dt>
         </button>
         {mBtn([
-          'Guide',
-          'Open Caretaker Guide (controls & rituals)',
+          'Tutorial',
+          'Replay the interactive tutorial walkthrough',
           ic(Info, 14, 'text-[#4ad4c4]'),
-          p.onOpenGuide,
+          p.onStartTutorial,
         ])}
         {p.showTouchControls && p.onToggleTouchMove ? (
           <button
@@ -387,96 +375,3 @@ export function VictoryModal(p: {
     </VictorianModalFrame>
   )
 }
-
-const hl = (txt: string, cls = 'text-[#6ee7d8]') => (
-  <span className={`font-semibold ${cls}`}>{txt}</span>
-)
-const GUIDE_ROWS = [
-  [
-    'tray',
-    <TeaIcon key="t" type="amber" size={17} className="block" />,
-    '2-Slot Tray & Duo Rituals:',
-    'text-[#f6da92]',
-    <>
-      Carry two Spirit Offerings (Soulflame, Ecto, Incense) to complete single &amp; two-course Duo
-      orders. Chain serves to ignite {hl('Moonbell Fever')}.
-    </>,
-  ],
-  [
-    'bless',
-    <HearthBlessIcon key="b" size={17} className="block" />,
-    'Multi-Step Hearth Blessings:',
-    'text-[#f6da92]',
-    <>
-      When an order shows the pearlescent {hl('Starlight Halo', 'text-[#fef3c7]')} seal, conjure the
-      offering first, then tap {hl('Bless', 'text-[#f6da92]')} at the glowing{' '}
-      {hl('Hearth Pedestal', 'text-[#fef3c7]')} before serving for 2× rewards.
-    </>,
-  ],
-  [
-    'haunts',
-    <PoltergeistIcon key="h" size={17} className="block" />,
-    'Chairs, Ectoplasm & Keepsakes:',
-    'text-[#d8b4fe]',
-    <>
-      Tap {hl('Calm', 'text-[#fef3c7]')} on floating chairs, {hl('Dash')} through (or tap{' '}
-      {hl('Cleanse')} / {hl('Bell')} near) Ectoplasm puddles for bonus points &amp; instant Dash
-      resets, and ring {hl('Bell')} to reveal hidden Keepsakes in side alcoves.
-    </>,
-  ],
-] as const
-
-export const InnkeeperGuideModal = ({
-  isMobile,
-  onClose,
-  onReplayWalkthrough,
-}: {
-  isMobile: boolean
-  onClose: () => void
-  onReplayWalkthrough: () => void
-}) => (
-  <VictorianModalFrame tone="manor" zIndex={50}>
-    <ModalHeading title="Caretaker Guide" />
-    <div
-      className={`${VICTORIAN_PANEL} divide-y divide-[#c89643]/20 text-[12.5px] sm:text-[13.5px] text-[#e6dcf0]`}
-    >
-      {GUIDE_ROWS.map(([id, icon, title, titleClass, body]) => (
-        <div key={id} className="p-3 sm:p-3.5 flex items-start gap-3">
-          <span className="w-8 h-8 rounded-[9px] bg-[#1b122b] border border-[#c89643]/35 flex items-center justify-center shrink-0 mt-0.5">
-            {icon}
-          </span>
-          <div className="leading-relaxed">
-            <span
-              className={`font-bold text-[11.5px] tracking-wide ${titleClass}`}
-              style={DISPLAY_FONT_STYLE}
-            >
-              {title}
-            </span>{' '}
-            {body}
-          </div>
-        </div>
-      ))}
-      <div className="px-3 py-2 text-[12px] italic text-[#cbb692] text-center">
-        {isMobile
-          ? 'Left stick to move · Dash or Act on the right. Act becomes Bell away from tasks. Hold Bell to repeat.'
-          : 'Move: WASD, arrows, drag, stick or D-pad · Act: Space, click or A · Bell: F, middle click or X · Dash: Shift, right click or B · Menu: Esc or Start'}
-      </div>
-    </div>
-    <div className="grid grid-cols-2 gap-2.5">
-      <ModalBtn
-        label="Walkthrough"
-        tone="secondary"
-        title="Replay interactive onboarding walkthrough"
-        onClick={onReplayWalkthrough}
-        icon={<Play size={15} />}
-      />
-      <ModalBtn
-        label="Done"
-        tone="primary"
-        title="Close the Caretaker Guide"
-        onClick={onClose}
-        icon={<CheckIcon size={16} />}
-      />
-    </div>
-  </VictorianModalFrame>
-)

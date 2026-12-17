@@ -30,13 +30,7 @@ import {
   TrophyBadgeIcon,
 } from '../icons/GameplayIcons.tsx'
 import { CheckIcon } from '../icons/UiChromeIcons.tsx'
-import {
-  GameOverModal,
-  InnkeeperGuideModal,
-  PauseModal,
-  StartModal,
-  VictoryModal,
-} from './OutcomeModals.tsx'
+import { GameOverModal, PauseModal, StartModal, VictoryModal } from './OutcomeModals.tsx'
 import { ShiftCompleteModal } from './ShiftCompleteModal.tsx'
 
 type Controller = ReturnType<typeof useMoonbellController>
@@ -243,7 +237,7 @@ export function MoonbellModals({ c }: { c: Controller }) {
           onStepWing={c.stepManorWing}
           onStart={c.initGame}
           onOpenLedger={tap(() => c.setOpenModal('ledger'))}
-          onOpenGuide={tap(() => c.setOpenModal('guide'))}
+          onStartTutorial={c.replayWalkthrough}
         />
       )}
       {openModal === 'menu' && gs.status === 'PLAYING' && (
@@ -279,7 +273,7 @@ export function MoonbellModals({ c }: { c: Controller }) {
           }}
           onToggleAssist={toggleBool('assistOn')}
           onToggleTouchMove={c.toggleTouchMove}
-          onOpenGuide={tap(() => c.setOpenModal('guide'))}
+          onStartTutorial={c.replayWalkthrough}
         />
       )}
       {gs.status === 'LEVEL_COMPLETE' && ss !== null && (
@@ -328,13 +322,6 @@ export function MoonbellModals({ c }: { c: Controller }) {
           }}
           onPlayAgain={tap(() => c.startRun(1, 0, true))}
           onOpenLedger={tap(() => c.setOpenModal('ledger'))}
-        />
-      )}
-      {openModal === 'guide' && (
-        <InnkeeperGuideModal
-          isMobile={c.isMobile}
-          onClose={tap(() => c.setOpenModal('none'))}
-          onReplayWalkthrough={c.replayWalkthrough}
         />
       )}
       {openModal === 'ledger' && <ManorLedgerModal c={c} trophies={trophies} rankInfo={rankInfo} />}

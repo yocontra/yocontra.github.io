@@ -31,7 +31,7 @@ import { type ControlMode, createInitialInputSnapshot, type InputSnapshot } from
 import { buildMoonbellOnboardingMeta, resolveMoonbellOnboardingStep } from './onboarding.ts'
 import { DEFAULT_UPGRADES, type MoonbellSaveData, moonbellSaveStore } from './save.ts'
 
-export type ModalKind = 'none' | 'menu' | 'guide' | 'ledger'
+export type ModalKind = 'none' | 'menu' | 'ledger'
 type UpdateSave = ReturnType<typeof useGameSave<MoonbellSaveData>>[1]
 interface RunState {
   won: boolean
@@ -44,6 +44,10 @@ interface RunState {
 const tapUi = (haptic: 'tap' | 'detent' = 'tap') => {
   gameAudio.playCrispClick()
   haptics.trigger(haptic)
+}
+const tapUiBlur = () => {
+  tapUi()
+  blurActiveElement()
 }
 
 const STATUS_AUDIO: Partial<Record<T.GameState['status'], () => void>> = {
@@ -449,7 +453,7 @@ export function useMoonbellController() {
     updateSave((prev) => applyTouchModeToggle(prev, touchRef.current))
   }, [updateSave])
   const replayWalkthrough = useCallback(() => {
-    tapUi()
+    tapUiBlur()
     ob.replayOnboarding()
     setOpenModal('none')
     if (gameStateRef.current.status !== 'PLAYING') {
