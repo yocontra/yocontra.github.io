@@ -1,6 +1,5 @@
 import { Html } from '@react-three/drei'
 import { IconSvg } from '../../../shared/ui/svgParts.tsx'
-import { THEME } from '../../config/theme.ts'
 import type { ActiveGhostOrder, TeaType } from '../../types.ts'
 import {
   CheckSealIcon,
@@ -14,8 +13,6 @@ import { ArrowRightIcon, PlusIcon } from '../../ui/icons/UiChromeIcons.tsx'
 
 export interface OrderMedallionProps {
   order: ActiveGhostOrder
-  offeringShortLabel: string
-  offeringColor: string
   patiencePct: number
   barColor: string
   urgent: boolean
@@ -44,8 +41,6 @@ const BLESS_CLS =
   'from-[#331f16]/95 to-[#190f24]/95 shadow-[inset_0_1px_0_rgba(246,218,146,0.35),0_10px_28px_rgba(200,150,67,0.38)]'
 const CIRCLE_CLS =
   'relative w-[72px] h-[72px] rounded-full bg-gradient-to-b from-[#23193b]/95 to-[#110c21]/95 backdrop-blur-md flex items-center justify-center shadow-[inset_0_1px_0_rgba(254,243,199,0.25),0_10px_28px_rgba(0,0,0,0.7)] transition-transform'
-const PILL_CLS =
-  '-mt-1.5 relative z-20 min-w-[66px] h-[18px] inline-flex items-center justify-center px-2.5 rounded-[7px] bg-gradient-to-b from-[#25193d] to-[#120c21] border border-[#c89643]/65 text-[9.5px] font-bold tracking-[0.07em] uppercase shadow-[0_3px_8px_rgba(0,0,0,0.65)]'
 
 const pointerTip = ([w, h]: readonly [number, number], fill: string, sw: number, op?: number) => (
   <IconSvg
@@ -95,22 +90,10 @@ function CardMedallion({
   } else if (p.urgent) {
     borderCls = 'border-[#e06c86] ring-2 ring-[#e06c86]/75'
   }
-  let labelText = isDuo ? 'Duo Ritual' : `Blessed ${p.offeringShortLabel}`
-  let labelColor = 'text-amber-200'
-  if (isHighlight) {
-    labelText = 'Serve'
-    labelColor = 'text-[#6ee7d8]'
-  } else if (p.isNearby && p.needsBellPing) {
-    labelText = 'Ring Bell'
-    labelColor = 'text-[#5eead4]'
-  }
   const dotCls = `w-1.5 h-1.5 rounded-full ${isDuo ? 'bg-amber-300/70' : 'bg-amber-300'}`
   return (
     <>
-      <div
-        className={`${CARD_CLS} ${isDuo ? DUO_CLS : BLESS_CLS} ${borderCls}`}
-        style={{ fontFamily: THEME.displayFont }}
-      >
+      <div className={`${CARD_CLS} ${isDuo ? DUO_CLS : BLESS_CLS} ${borderCls}`}>
         <span className={`absolute top-1 left-1 ${dotCls}`} />
         <span className={`absolute top-1 right-1 ${dotCls}`} />
         {isDuo && p.order.secondTeaType ? (
@@ -132,11 +115,6 @@ function CardMedallion({
             style={{ width: `${p.patiencePct}%`, backgroundColor: p.barColor }}
           />
         </div>
-        <span
-          className={`gl-display-text text-[10px] font-extrabold tracking-wider uppercase ${labelColor}`}
-        >
-          {labelText}
-        </span>
       </div>
       {pointerTip([16, 9], isDuo ? '#120c22' : '#190f24', 1.5, isDuo ? 0.75 : undefined)}
     </>
@@ -144,7 +122,7 @@ function CardMedallion({
 }
 
 function CircleMedallion({ p, isHighlight }: { p: OrderMedallionProps; isHighlight: boolean }) {
-  const { order, offeringShortLabel, offeringColor, patiencePct, barColor, urgent } = p
+  const { order, patiencePct, barColor, urgent } = p
   const circ = 2 * Math.PI * 29
   let [ringCls, stroke] = ['', '#d97706']
   if (isHighlight) {
@@ -156,15 +134,6 @@ function CircleMedallion({ p, isHighlight }: { p: OrderMedallionProps; isHighlig
     ;[ringCls, stroke] = ['ring-2 ring-rose-400/95', '#fb7185']
   }
   const isKeepsake = order.orderKind === 'keepsake'
-  let [labelColor, labelText] = [
-    isKeepsake ? '#f6da92' : offeringColor,
-    isKeepsake ? 'Keepsake' : offeringShortLabel,
-  ]
-  if (isHighlight) {
-    ;[labelColor, labelText] = ['#6ee7d8', 'Serve']
-  } else if (p.isNearby && p.needsBellPing) {
-    ;[labelColor, labelText] = ['#5eead4', 'Ring Bell']
-  }
   const shapes = [
     c(36, 36, 34.5, st(stroke, 1.6)),
     ...DOTS.map(([cx, cy]) => c(cx, cy, 2, { fill: '#fde68a' })),
@@ -196,10 +165,7 @@ function CircleMedallion({ p, isHighlight }: { p: OrderMedallionProps; isHighlig
           </span>
         )}
       </div>
-      <span className={PILL_CLS} style={{ color: labelColor, fontFamily: THEME.displayFont }}>
-        <span className="gl-display-text">{labelText}</span>
-      </span>
-      {pointerTip([12, 7], '#120c21', 1.2, 0.6)}
+      {pointerTip([12, 7], '#110c21', 1.2, 0.6)}
     </>
   )
 }

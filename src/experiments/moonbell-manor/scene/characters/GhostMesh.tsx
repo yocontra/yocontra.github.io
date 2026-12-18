@@ -2,7 +2,6 @@ import { useFrame } from '@react-three/fiber'
 import React, { type RefObject, useRef } from 'react'
 import { DoubleSide, type Group, MathUtils, type Mesh, type Object3D } from 'three'
 import type { Vec3 } from '../../../shared/scene/meshParts.tsx'
-import { TEA_META } from '../../config/catalog.ts'
 import type { TableSlotDef } from '../../config/maps.ts'
 import type { ActiveGhostOrder, GhostArchetypeId } from '../../types.ts'
 import { env as e, GroupParts, type PartSpec, type Phys } from '../environment/envMaterials.tsx'
@@ -366,7 +365,6 @@ export const GhostGuestMesh = React.memo((props: GhostGuestMeshProps) => {
 
   const tp = tableSlot.ghostPos
   const yaw = Math.atan2(tableSlot.pos[0] - tp[0], tableSlot.pos[2] - tp[2]) + Math.PI
-  const { shortLabel, color } = TEA_META[order.teaType]
   const urgent = patiencePct < 30 && seated
   const [fwdX, fwdZ] = [-Math.sin(yaw), -Math.cos(yaw)]
 
@@ -439,8 +437,6 @@ export const GhostGuestMesh = React.memo((props: GhostGuestMeshProps) => {
       {showHtml && seated ? (
         <OrderMedallion
           {...props}
-          offeringShortLabel={shortLabel}
-          offeringColor={color}
           barColor={patiencePct > 50 ? '#34d399' : lowColor}
           urgent={urgent}
           htmlScale={props.htmlScale ?? 1}
