@@ -91,7 +91,7 @@ export function ShiftCompleteModal({
           colsClass="grid-cols-4"
           panelClass={`${HIDE_SM} divide-[#c89643]/20 py-2 mt-1`}
           itemClass="px-1"
-          valCls="text-[12px] sm:text-[13.5px] tabular-nums"
+          valCls="text-[11px] min-[380px]:text-[12px] sm:text-[13.5px] tabular-nums"
           lblCls="text-[10px] text-[#cbb692]"
           items={[
             [formatNumber(s.servedCount), 'Served', 'text-[#f7e7c4]'],
@@ -163,7 +163,7 @@ export function ShiftCompleteModal({
           <Dt>Manor Restoration</Dt>
           <ShardAmount amount={moonShards} suffix="Shards" className="gap-1.5 text-[#f6da92]" />
         </div>
-        <div className="grid grid-cols-1 min-[350px]:grid-cols-2 gap-2 sm:gap-2.5">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 sm:gap-2.5">
           {INN_UPGRADES.map((u) => {
             const curLv = upgrades[u.id] ?? 0
             const g = getUpgradeCard(u, curLv, moonShards)

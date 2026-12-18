@@ -17,8 +17,8 @@ export const Dt = ({ c: cls = '', children }: { c?: string; children: ReactNode 
 )
 
 const BTN_ACT =
-  'active:translate-y-[1px] border font-bold leading-tight uppercase transition-all flex items-center justify-center gap-2 text-center cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2'
-const SEC_BTN = `min-h-[44px] sm:min-h-[46px] [@media(max-height:450px)]:min-h-[38px] [@media(max-height:360px)]:min-h-[34px] px-3 sm:px-4 py-2 rounded-[11px] text-[12px] sm:text-[13px] tracking-[0.05em] ${BTN_ACT}`
+  'min-w-0 max-w-full active:translate-y-[1px] border font-bold leading-tight uppercase transition-all flex items-center justify-center gap-2 text-center cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2'
+const SEC_BTN = `min-h-[42px] sm:min-h-[46px] [@media(max-height:450px)]:min-h-[38px] [@media(max-height:360px)]:min-h-[34px] px-2 min-[380px]:px-3 sm:px-4 py-2 rounded-[11px] gap-1.5 min-[380px]:gap-2 text-[10.5px] min-[380px]:text-[11.5px] sm:text-[13px] tracking-[0.02em] min-[380px]:tracking-[0.04em] sm:tracking-[0.05em] ${BTN_ACT}`
 
 export const VICTORIAN_PANEL =
   'w-full rounded-[12px] bg-[#100b1d]/95 border border-[#c89643]/40 shadow-[inset_0_2px_10px_rgba(0,0,0,0.55)]'
@@ -39,7 +39,7 @@ const FRAME_TONES: Record<ModalTone, readonly [string, string]> = {
   manor: ['border-[#c89643]/60', '32,22,52|21,15,36|14,10,25|246,218,146,0.24|200,150,67,0.2'],
 }
 const FRAME_OUTER =
-  'mb-scroll relative w-full max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)] overflow-y-auto flex flex-col items-center backdrop-blur-xl border rounded-[16px] sm:rounded-[18px] p-3.5 min-[370px]:p-4 sm:p-6 [@media(min-height:740px)]:sm:p-7 [@media(max-height:450px)]:p-2.5 [@media(max-height:360px)]:p-2'
+  'mb-scroll relative w-full max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)] overflow-y-auto flex flex-col items-center backdrop-blur-xl border rounded-[16px] sm:rounded-[18px] p-2.5 min-[380px]:p-3.5 sm:p-6 [@media(min-height:740px)]:sm:p-7 [@media(max-height:450px)]:p-2.5 [@media(max-height:360px)]:p-2'
 const FRAME_WIDTH_DEFAULT = 'max-w-[424px] sm:max-w-[480px] md:max-w-[504px]'
 const FRAME_WIDTH_WIDE = 'max-w-[900px]'
 const FRAME_INNER =
@@ -66,7 +66,11 @@ export const VictorianModalFrame = ({
   const boxShadow = `inset 0 1px 0 rgba(${inset}), 0 26px 64px rgba(0,0,0,0.82)`
   const haloBg = `radial-gradient(circle at 50% 0%, rgba(${halo}), transparent 56%)`
   return (
-    <MenuOverlay tone={OVERLAY_TONES[tone]} zIndex={zIndex}>
+    <MenuOverlay
+      tone={OVERLAY_TONES[tone]}
+      zIndex={zIndex}
+      maxWidthClass={wide ? 'max-w-[900px]' : undefined}
+    >
       <div
         className={`${FRAME_OUTER} ${wide ? FRAME_WIDTH_WIDE : FRAME_WIDTH_DEFAULT} ${border} ${home ? 'mb-home' : ''}`}
         style={{ background: bg, boxShadow }}
@@ -220,7 +224,7 @@ export const ModalBtn = (pr: ModalBtnSpec) => (
     className={`${BTN_CLS[pr.tone ?? 'secondary']} ${pr.extraClass ?? ''}`}
   >
     {pr.icon}
-    <Dt>{pr.label}</Dt>
+    <Dt c="min-w-0 break-words">{pr.label}</Dt>
   </button>
 )
 
@@ -284,7 +288,7 @@ export const StatPanel = (pr: {
     {pr.items.map(([val, lbl, vc, lc]) => (
       <div
         key={lbl}
-        className={`flex flex-col items-center justify-center ${pr.itemClass ?? 'px-2'}`}
+        className={`min-w-0 flex flex-col items-center justify-center ${pr.itemClass ?? 'px-1 min-[380px]:px-2'}`}
       >
         <span
           className={`font-bold leading-tight ${pr.valCls ?? ''} ${vc}`}

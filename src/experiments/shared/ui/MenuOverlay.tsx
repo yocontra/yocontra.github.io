@@ -126,8 +126,8 @@ export function MenuOverlay({
 
   const safeX =
     'max(12px, var(--game-safe-left, env(safe-area-inset-left, 0px)), var(--game-safe-right, env(safe-area-inset-right, 0px)))'
-  const safeY =
-    'max(12px, var(--game-safe-top, env(safe-area-inset-top, 0px)), var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)))'
+  const safeT = 'max(12px, var(--game-safe-top, env(safe-area-inset-top, 0px)))'
+  const safeB = 'max(12px, var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)))'
 
   return (
     <div
@@ -144,9 +144,9 @@ export function MenuOverlay({
       <div
         className={`box-border min-h-full w-full flex flex-col items-center ${innerPaddingClass}`}
         style={{
-          paddingTop: safeY,
+          paddingTop: safeT,
           paddingRight: safeX,
-          paddingBottom: safeY,
+          paddingBottom: safeB,
           paddingLeft: safeX,
         }}
       >

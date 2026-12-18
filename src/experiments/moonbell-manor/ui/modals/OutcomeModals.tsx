@@ -60,9 +60,12 @@ export function StartModal(p: {
           onClick={p.onOpenLevels}
           data-testid="open-levels"
           title={`Choose Manor Level (current: Night ${rm.shift} · ${rm.roomName})`}
-          className={`${VICTORIAN_PANEL} w-full flex items-center gap-3 px-2.5 sm:px-3 py-2 min-h-[64px] cursor-pointer hover:border-[#fae4a4] active:translate-y-[1px] transition-all text-left`}
+          className={`${VICTORIAN_PANEL} w-full flex items-center gap-2 min-[380px]:gap-3 px-2 min-[380px]:px-3 py-2 min-h-[60px] min-[380px]:min-h-[64px] cursor-pointer hover:border-[#fae4a4] active:translate-y-[1px] transition-all text-left`}
         >
-          <LevelPreviewThumb map={rm} className="w-[78px] h-[49px] shrink-0" />
+          <LevelPreviewThumb
+            map={rm}
+            className="w-[56px] h-[36px] min-[380px]:w-[78px] min-[380px]:h-[49px] shrink-0"
+          />
           <div className="flex flex-col justify-center items-start gap-0.5 min-w-0 flex-1">
             <span
               className="w-full text-left text-[12px] sm:text-[13px] font-bold leading-snug tracking-[0.02em] text-[#fff8ea]"
@@ -70,19 +73,19 @@ export function StartModal(p: {
             >
               Night {rm.shift} · {rm.roomName}
             </span>
-            <span className="w-full text-left text-[11.5px] sm:text-[12px] leading-snug text-[#e2d3b5]">
+            <span className="w-full text-left text-[11px] min-[380px]:text-[11.5px] sm:text-[12px] leading-snug text-[#e2d3b5]">
               {rm.layoutTag}
             </span>
           </div>
           <span
-            className="shrink-0 px-2.5 py-1 rounded-[8px] border border-[#d4a24c]/55 bg-[#22183a] text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#f6da92]"
+            className="shrink-0 px-2 py-1 rounded-[8px] border border-[#d4a24c]/55 bg-[#22183a] text-[9.5px] min-[380px]:text-[10.5px] font-bold uppercase tracking-[0.05em] text-[#f6da92]"
             style={DISPLAY_FONT_STYLE}
           >
             Levels
           </span>
         </button>
       </div>
-      <div className="mb-home-actions w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 sm:gap-3 pt-0.5 items-stretch">
+      <div className="mb-home-actions w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2 min-[380px]:gap-2.5 sm:gap-3 pt-0.5 items-stretch">
         {mBtn([
           'Play',
           `Play Night ${rm.shift} in ${rm.roomName}`,
@@ -90,7 +93,7 @@ export function StartModal(p: {
           p.onStart,
           { ...PRI_FULL_H, testId: 'start-button' },
         ])}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 h-full">
+        <div className="grid grid-cols-2 gap-1.5 min-[380px]:gap-2.5 sm:gap-3 h-full">
           {mBtn([
             'Achievements',
             'Open Achievements and Spirits',
@@ -115,7 +118,7 @@ export function StartModal(p: {
           {p.contracts.map((c) => (
             <div
               key={c.id}
-              className="min-h-[38px] sm:min-h-[42px] py-2 flex items-center justify-between gap-3 px-3 sm:px-4 text-[12.5px] sm:text-[13.5px] text-[#fff6e5]"
+              className="min-h-[38px] sm:min-h-[42px] py-2 flex items-center justify-between gap-2 min-[380px]:gap-3 px-2.5 min-[380px]:px-3 sm:px-4 text-[11.5px] min-[380px]:text-[12.5px] sm:text-[13.5px] text-[#fff6e5]"
             >
               <span className="flex items-center gap-2.5 min-w-0 flex-1">
                 <ContractCrestIcon size={13} className="block shrink-0" />
@@ -135,7 +138,7 @@ export function StartModal(p: {
 }
 
 const TOGGLE_BASE =
-  'min-h-[42px] px-1.5 sm:px-2 py-1.5 rounded-[11px] border font-bold text-[10.5px] sm:text-[11.5px] tracking-[0.04em] uppercase transition-all active:translate-y-[1px] flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed'
+  'min-w-0 min-h-[42px] px-1 min-[380px]:px-2 py-1.5 rounded-[11px] border font-bold text-[9.5px] min-[380px]:text-[10.5px] sm:text-[11.5px] tracking-[0.02em] min-[380px]:tracking-[0.04em] uppercase transition-all active:translate-y-[1px] flex items-center justify-center gap-1 min-[380px]:gap-1.5 cursor-pointer disabled:cursor-not-allowed'
 
 function ToggleChip(p: { label: string; active: boolean; tip: string; onToggle: () => void }) {
   const isZap = p.label === 'Haptics'
@@ -211,7 +214,7 @@ export function PauseModal(p: {
         </p>
       </div>
       {mBtn(['Resume', 'Resume your current game', ic(Play, 15), p.onResume, { tone: 'primary' }])}
-      <div className="w-full grid grid-cols-2 gap-2 [@media(max-height:450px)]:gap-1.5">
+      <div className="w-full grid grid-cols-2 gap-1.5 min-[380px]:gap-2 [@media(max-height:450px)]:gap-1.5">
         {mBtn([
           'Try Level Again',
           "Restart this night's shift",
@@ -368,7 +371,7 @@ export function VictoryModal(p: {
         <p className="[@media(max-height:450px)]:hidden text-[12px] italic text-[#89e8dc]/85 text-center -mt-0.5">
           Carries over all Manor Upgrades &amp; Spirit Bonds
         </p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-1.5 min-[380px]:gap-2">
           {mBtn([
             'Play Again',
             'Start a fresh run from Night 1',

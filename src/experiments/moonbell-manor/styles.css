@@ -223,13 +223,18 @@
 }
 @media (orientation: portrait) {
   .mb-home {
-    width: 94%;
+    width: 100%;
     max-width: 440px;
-    max-height: 82dvh;
+    max-height: calc(100dvh - 24px);
     padding: 12px;
   }
   .mb-home > .z-10 {
     gap: 9px;
+  }
+}
+@media (orientation: portrait) and (max-width: 379px) {
+  .mb-home {
+    padding: 10px;
   }
 }
 

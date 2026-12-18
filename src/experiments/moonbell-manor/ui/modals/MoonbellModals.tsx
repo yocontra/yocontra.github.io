@@ -46,7 +46,7 @@ const tap =
   }
 
 const TAB_BASE =
-  'h-[34px] px-2 rounded-[8px] flex items-center justify-center text-[11px] sm:text-[11.5px] font-bold tracking-[0.05em] uppercase transition-all cursor-pointer disabled:cursor-not-allowed'
+  'min-w-0 min-h-[34px] py-1 px-1.5 min-[380px]:px-2 rounded-[8px] flex items-center justify-center text-[10px] min-[380px]:text-[11px] sm:text-[11.5px] leading-tight text-center font-bold tracking-[0.04em] uppercase transition-all cursor-pointer disabled:cursor-not-allowed'
 const TAB_ON = `${TAB_BASE} mb-btn-secondary border border-[#fae4a4]/80`
 const TAB_OFF = `${TAB_BASE} text-[#ded4ee] hover:text-[#ffffff] hover:bg-[#1e1535] border border-transparent`
 
@@ -54,35 +54,77 @@ function LevelPickerModal({ c }: { c: Controller }) {
   const selected = c.activeRoom
   return (
     <VictorianModalFrame tone="manor" wide zIndex={50}>
-      <ModalHeading title={`Choose Level (${MAP_LAYOUTS.length})`} />
-      <div className="mb-scroll w-full max-h-[56dvh] [@media(max-height:450px)]:max-h-[46dvh] overflow-y-auto pr-0.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 content-start pb-1">
+      <div className="w-full flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2
+            className="font-bold leading-tight tracking-[0.05em] text-left text-[19px] sm:text-[22px] [@media(max-height:450px)]:text-[17px] text-[#f6da92]"
+            style={DISPLAY_FONT_STYLE}
+          >
+            Choose Level ({MAP_LAYOUTS.length})
+          </h2>
+          <p className="[@media(max-height:450px)]:hidden text-[11.5px] sm:text-[12.5px] text-[#cbb692] leading-snug">
+            {MAP_LAYOUTS.length} handcrafted manor halls
+          </p>
+        </div>
+        <ModalBtn
+          label="Close"
+          tone="secondary"
+          title="Return to Title"
+          onClick={tap(() => c.setOpenModal('none'))}
+          icon={<CheckIcon size={14} />}
+          extraClass="shrink-0 !w-auto min-h-[34px] px-3 py-1.5 text-[11px]"
+        />
+      </div>
+      <div className="mb-scroll w-full max-h-[58dvh] [@media(max-height:450px)]:max-h-[46dvh] overflow-y-auto pr-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5 content-start pb-1">
           {MAP_LAYOUTS.map((m) => {
             const active = selected.shift === m.shift
             return (
               <button
                 key={m.shift}
                 type="button"
-                onClick={() => c.selectManorWing(m.shift)}
-                className={`cursor-pointer text-left rounded-[12px] p-2.5 border-2 transition-all flex flex-col gap-2 ${active ? 'border-[#f6da92] ring-2 ring-[#e6b04c]/40 bg-[#281d42]' : 'border-[#c89643]/35 hover:border-[#c89643]/70 bg-[#140e24]'}`}
+                title={`Night ${m.shift} · ${m.roomName} (${m.layoutTag}) — ${m.description}`}
+                onClick={() => {
+                  gameAudio.playCrispClick()
+                  haptics.trigger('tap')
+                  c.selectManorWing(m.shift)
+                }}
+                className={`cursor-pointer h-full text-left rounded-[10px] p-1.5 sm:p-2 border-2 transition-all flex flex-col gap-1.5 ${active ? 'border-[#f0d78c] ring-2 ring-[#d4af37]/45' : 'border-[#c89643]/35 hover:border-[#c89643]/70'}`}
+                style={{
+                  backgroundImage: active
+                    ? 'linear-gradient(180deg, #2d204a 0%, #171029 100%)'
+                    : 'linear-gradient(180deg, #1d1530 0%, #100b1d 100%)',
+                  boxShadow: active
+                    ? 'inset 0 1px 0 rgba(246,218,146,0.35), 0 3px 0 #452b07, 0 8px 18px rgba(212,175,55,0.24)'
+                    : 'inset 0 1px 0 rgba(235,210,143,0.14), 0 3px 0 #07050a, 0 6px 12px rgba(0,0,0,0.55)',
+                }}
               >
-                <LevelPreviewThumb map={m} className="w-full h-[94px]" />
-                <div className="flex flex-col gap-0.5 min-w-0">
-                  <div
-                    className="text-[12.5px] font-bold text-[#fff8ea] leading-snug"
+                <div className="relative w-full">
+                  <LevelPreviewThumb map={m} className="w-full aspect-[16/10]" />
+                  <span
+                    className="absolute top-1 left-1 px-1.5 py-0.5 rounded-[5px] bg-[#0d0912]/88 border border-[#c89643]/45 text-[9.5px] sm:text-[10.5px] font-bold text-[#f6da92] leading-none"
                     style={DISPLAY_FONT_STYLE}
                   >
-                    Night {m.shift} · {m.roomName}
+                    #{m.shift}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <div
+                    className="text-[11.5px] sm:text-[12.5px] font-bold text-[#fff7e2] leading-tight"
+                    style={DISPLAY_FONT_STYLE}
+                  >
+                    {m.roomName}
                   </div>
-                  <div className="text-[11px] font-semibold text-[#f6da92]">{m.layoutTag}</div>
-                  <div className="text-[11.5px] text-[#ded6eb] leading-snug">{m.description}</div>
+                  <div className="text-[10px] sm:text-[11px] font-semibold text-[#d4c4a2] leading-snug">
+                    {m.layoutTag}
+                  </div>
                 </div>
               </button>
             )
           })}
         </div>
       </div>
-      <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#c89643]/25">
         <ModalBtn
           label={`Play Night ${selected.shift} · ${selected.roomName}`}
           tone="primary"
