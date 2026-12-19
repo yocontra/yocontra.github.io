@@ -1,6 +1,6 @@
 ---
-title: "Rewriting Dafny in Pure Rust for 18x Faster Verification"
-description: "A pure-Rust, zero-dependency replacement for Dafny 4.11.0 with 18.5x faster cold verification, 55.5x warm runs, and automated upstream sync."
+title: "Rewriting Dafny in Pure Rust for 12x Faster Verification"
+description: "A pure-Rust, zero-dependency replacement for Dafny 4.11.0 with bundled Z3, 100% upstream parity, and 12x faster cold verification."
 date: 2026-12-19
 tags: [rust, formal-verification, compilers, tooling]
 hue: 150
@@ -16,97 +16,114 @@ import Details from '~/components/blog/Details.astro'
 import Stats from '~/components/blog/Stats.astro'
 
 <Callout kind="tldr">
-Install with `cargo install bayleaf-cli` or grab a release binary from GitHub. Bayleaf replaces the .NET Dafny 4.11.0 toolchain with a pure-Rust binary that has zero external crate dependencies, runs cold verification 18.5x faster on a ten-file LemmaScript sample, and passes the upstream parse and Rust/JavaScript compile suites.
+Install a single native binary from GitHub Releases or with `cargo install bayleaf-cli`. No separate Z3 or Dafny install is required. Bayleaf replaces the .NET Dafny 4.11.0 toolchain in pure Rust, reaches 100% parity on the upstream parse, verify, and six-target compile suites, and runs cold verification 12.2x faster.
 </Callout>
 
-If you use LemmaScript to verify TypeScript code, you spend a lot of time waiting on Dafny. Every invocation boots the .NET runtime, parses the file, re-reads the standard library, emits Boogie, spawns a fresh Z3 solver process, and tears everything down.
+Formal verification is white hot right now. Engineers want mathematical guarantees in production code, not research toys. Writing proofs is getting easier every month, especially with automated tooling and language frontends generating specifications alongside application code.
 
-On a single proof, a few seconds is annoying. Across a couple hundred generated proof files during an edit loop, it kills flow.
+There is one bottleneck that still slows adoption down: feedback speed.
 
-I built [bayleaf](https://github.com/ontospace/bayleaf) as a drop-in, pure-Rust replacement for Dafny 4.11.0. It compiles to one native binary with zero third-party crate dependencies in the main workspace, enforces `#![forbid(unsafe_code)]`, and still delegates SMT solving to external Z3 over pipes.
+When verification takes ten seconds on a handful of files, developers stop running proofs on every save. They batch checks into CI, write weaker invariants, or drop proofs from hot code paths altogether. Faster verification changes that math. When proofs run in a fraction of a second, teams prove more invariants, ship higher quality software, and catch entire classes of bugs before code ever merges.
+
+We hit this wall firsthand while verifying TypeScript with LemmaScript, which compiles proofs to Dafny under the hood. Every Dafny call boots the .NET runtime, reloads the standard library, emits Boogie, spawns a fresh Z3 subprocess, and tears everything down. On a few hundred generated proof files, that overhead kills flow.
+
+I built [bayleaf](https://github.com/ontospace/bayleaf) as a drop-in, pure-Rust replacement for Dafny 4.11.0. It ships as one self-contained native binary with Z3 and the Dafny standard library statically bundled inside, enforces `#![forbid(unsafe_code)]`, and works out of the box with zero external dependencies.
 
 <Stats
   items={[
-    { label: 'CLI cold start', value: '31.3x', delta: '3.52 ms vs 109.94 ms', tone: 'good', note: '10-run average on --version' },
-    { label: 'Resolve', value: '103.1x', delta: '0.040 s vs 4.173 s', tone: 'good', note: '10 LemmaScript files' },
-    { label: 'Verify (cold)', value: '18.5x', delta: '0.572 s vs 10.563 s', tone: 'good', note: '10 files, --no-cache' },
-    { label: 'Verify (warm)', value: '55.5x', delta: '0.191 s vs 10.563 s', tone: 'good', note: 'SHA-256 VC cache' },
+    { label: 'CLI cold start', value: '19.6x', delta: '5.31 ms vs 103.99 ms', tone: 'good', note: '10-run average on --version' },
+    { label: 'Resolve', value: '129.6x', delta: '0.074 s vs 9.532 s', tone: 'good', note: '10 real-world proof files' },
+    { label: 'Verify (cold)', value: '12.2x', delta: '0.886 s vs 10.826 s', tone: 'good', note: '10 files, --no-cache' },
+    { label: 'Verify (warm)', value: '45.7x', delta: '0.237 s vs 10.826 s', tone: 'good', note: 'SHA-256 VC cache' },
   ]}
 />
 
 ## Where the time actually went
 
-Z3 is fast once it is running. Most of the wall-clock cost on small and medium Dafny files (the bulk of what LemmaScript generates) is overhead around the solver: .NET startup, standard library loading, Boogie IR allocation, and spawning a brand-new Z3 process per file.
+Z3 is fast once a query reaches the solver. Most of the wall-clock cost on typical verification workloads is everything around the solver: .NET runtime startup, standard library loading, Boogie allocation, and spawning a fresh solver process per verification task.
 
-Removing the .NET runtime cuts `--version` from 109.94 ms down to 3.52 ms. Parsing and resolving all 265 proof files in our largest LemmaScript project finishes in 1.374 s, and loading the bundled Dafny standard library archive takes 155.7 ms.
+Replacing the .NET toolchain with native Rust cuts `--version` startup from 103.99 ms to 5.31 ms. Parsing and resolving a 776-file real-world proof corpus finishes in 6.375 s, and loading the bundled Dafny standard library archive takes 154.9 ms.
 
 <BarChart
   title="Ten-file benchmark duration in seconds (lower is better)"
   unit="s"
   items={[
-    { label: 'Dafny 4.11.0 resolve', value: 4.173 },
-    { label: 'bayleaf resolve', value: 0.040, highlight: true },
-    { label: 'Dafny 4.11.0 verify', value: 10.563 },
-    { label: 'bayleaf verify (cold, --no-cache)', value: 0.572, highlight: true },
-    { label: 'bayleaf verify (warm cache)', value: 0.191, highlight: true },
+    { label: 'Dafny 4.11.0 resolve', value: 9.532 },
+    { label: 'bayleaf resolve', value: 0.074, highlight: true },
+    { label: 'Dafny 4.11.0 verify', value: 10.826 },
+    { label: 'bayleaf verify (cold, --no-cache)', value: 0.886, highlight: true },
+    { label: 'bayleaf verify (warm cache)', value: 0.237, highlight: true },
   ]}
-  caption="Measured sequentially on Apple M2 Max (Darwin arm64), rustc 1.100.0, Dafny 4.11.0, and Z3 5.5.0 using release builds."
+  caption="Measured sequentially on Apple M2 Max (Darwin arm64), rustc 1.100.0, Dafny 4.11.0, and statically bundled Z3 5.4.1 using release builds."
 />
 
-On verification, bayleaf avoids redundant solver work without altering verdicts:
+On verification, bayleaf cuts solver overhead without changing verdicts:
 
-- **Warm Z3 worker pool:** workers stay alive and reset solver state over pipes instead of paying process startup per verification condition.
-- **Longest-VC-first scheduling:** heavy procedures start immediately so one slow proof does not trail behind fast ones.
-- **Sound SHA-256 unsat cache:** cached verification conditions only record proven unsat results keyed by full solver input and options. Errors and timeouts always re-run.
+- **In-process bundled Z3:** bayleaf links Z3 statically through the Rust z3 crate with isolated solver contexts per verification condition, removing subprocess startup and external Z3 installation.
+- **Longest-VC-first scheduling:** heavy procedures start immediately across worker threads so one slow proof does not trail behind fast ones.
+- **Sound SHA-256 unsat cache:** cached entries store proven unsat results keyed by full solver input and options. Errors and timeouts always re-run.
 
-## Built with zero external crates
+## One binary, zero external setup
 
-Every crate in the main workspace uses only the Rust standard library. That keeps builds fast, removes supply-chain churn, and lets all eleven crates publish cleanly to crates.io without dragging in a sprawling dependency tree.
+Installing a formal verification toolchain should not mean juggling .NET SDK versions, PATH overrides, and matching Z3 binaries. Bayleaf statically links Z3 and embeds the Dafny 4.11.0 standard library archives into the executable. On macOS, the release binary links only standard OS system libraries and verifies proofs even with an empty `PATH`.
 
 <Compare leftTitle="Dafny 4.11.0 (.NET)" rightTitle="bayleaf (Pure Rust)" caption="Architecture comparison between upstream Dafny and bayleaf">
   <div slot="left">
 
 ```text
 - .NET runtime startup on every CLI call
+- Separate Z3 and .NET toolchain setup
 - Boogie 3.5.5 compiled as managed bytecode
-- Fresh Z3 invocation overhead per file
-- Large managed toolchain install footprint
+- Fresh solver process overhead per file
 ```
 
   </div>
   <div slot="right">
 
 ```text
-+ Single native binary, zero external crates
++ Single native binary, zero external installs
++ Statically bundled Z3 5.4.1 + Dafny stdlib
 + #![forbid(unsafe_code)] across the workspace
-+ Warm Z3 pipe pool + LPT scheduling + SHA-256 cache
++ In-process Z3 pool + LPT scheduling + SHA-256 cache
 + Drop-in argv[0] dispatch when symlinked as dafny
 ```
 
   </div>
 </Compare>
 
-The pipeline mirrors upstream Dafny stage by stage so semantics stay aligned: a core layer for CLI flags, exit codes, and UTF-16 diagnostic coordinates; a config-aware lexer and parser supporting Dafny config files and bundled standard library archives; name and type resolution; post-resolution rewrite passes for induction, triggers, and nested matches; Boogie 3.5.5 lowering and weakest-precondition VC generation; external Z3 orchestration; a multi-target code generator covering Rust, JavaScript, Python, Go, C#, and Java; and a stdio LSP server for editor diagnostics and gutter status.
+The compiler mirrors upstream Dafny stage by stage so semantics stay aligned: a CLI and diagnostic layer with UTF-16 spans and matching related-location messages; a config-aware lexer and parser supporting bundled standard library archives; name and type resolution; post-resolution rewrite passes for induction, triggers, and nested matches; Boogie 3.5.5 lowering and weakest-precondition VC generation; in-process Z3 solving; a six-target code generator covering Rust, JavaScript, Python, Go, C#, and Java; and a stdio LSP server for editor feedback.
 
-## Measuring compatibility against upstream Dafny
+## 100% parity against upstream Dafny
 
-Writing a compatible compiler from scratch means you cannot rely on toy unit tests alone. Bayleaf uses Dafny's own pinned integration test suite as the oracle, alongside real LemmaScript proof corpora and mutation checks that verify broken proofs still fail with exit code 4.
+A drop-in replacement cannot grade its own homework. Bayleaf tests directly against Dafny's own pinned integration test suite, alongside mutation checks that confirm broken proofs still fail with exit code 4.
 
 Current parity results against Dafny 4.11.0:
 
-- **CLI smoke parity:** all 5 smoke checks match upstream exit codes, UTF-16 spans, and output formatting.
-- **Mutation soundness:** all 12 mutated proofs are rejected with exit code 4 and zero false accepts.
+- **CLI smoke parity:** 5 of 5 smoke checks match upstream exit codes, UTF-16 spans, and diagnostic formatting.
+- **Mutation soundness:** 12 of 12 mutated proofs fail with exit code 4 and zero false accepts.
 - **Upstream parse and resolve suite:** 1,769 of 1,769 standalone tests pass (100.0%), including 355 negative parse and resolve cases.
-- **Upstream compile suite:** 45 of 45 Rust tests and 45 of 45 JavaScript tests pass (17 extern, multi-file, or error tests skipped).
-- **Upstream verify suite:** 718 of 721 tests pass (99.6%) with zero SMT-LIB errors. Two differences are tests where bayleaf proves assertions that upstream Dafny misses due to incomplete triggers (one explicitly marked with a FIXME comment asking for it to verify), and one is a per-test Z3 timeout.
-- **Real-world LemmaScript corpus:** 265 of 265 proof files match Dafny 4.11.0 verdicts (264 verified and 1 matching exit code 4 failure), running cold verification across all 265 files in 25.231 s.
+- **Upstream verify suite:** 721 of 721 tests pass (100.0%) in 73.51 s with zero SMT-LIB errors and zero failure buckets.
+- **Upstream compile suite:** 45 of 45 tests pass (100.0%) across all six targets: Rust, JavaScript, Python, Go, C#, and Java.
 
 ## Try it now
 
-You can install bayleaf from crates.io, symlink it as `dafny` on your path, or run it through LemmaScript with the selectable backend flag proposed in [LemmaScript PR #542](https://github.com/midspiral/LemmaScript/pull/542).
+Download a prebuilt binary, install from crates.io, symlink bayleaf as `dafny` on your path, or enable it in LemmaScript through [LemmaScript PR #542](https://github.com/midspiral/LemmaScript/pull/542).
 
-<CodeGroup labels={['Install', 'Drop-in CLI', 'LemmaScript', 'Sync upstream']}>
-  <CodeTab label="Install" active>
+<CodeGroup labels={['Prebuilt binary', 'Cargo', 'Drop-in CLI', 'LemmaScript']}>
+  <CodeTab label="Prebuilt binary" active>
+
+```bash
+# macOS (Apple Silicon)
+curl -fsSL https://github.com/ontospace/bayleaf/releases/latest/download/bayleaf-aarch64-apple-darwin.tar.gz \
+  | tar -xz -C ~/.local/bin
+
+# Linux (x86_64)
+curl -fsSL https://github.com/ontospace/bayleaf/releases/latest/download/bayleaf-x86_64-unknown-linux-gnu.tar.gz \
+  | tar -xz -C ~/.local/bin
+```
+
+  </CodeTab>
+  <CodeTab label="Cargo">
 
 ```bash
 cargo install bayleaf-cli
@@ -119,6 +136,7 @@ bayleaf --version
 ```bash
 bayleaf resolve path/to/file.dfy
 bayleaf verify path/to/file.dfy
+bayleaf run -t rs path/to/file.dfy
 # Or symlink dafny -> bayleaf for transparent drop-in use
 ```
 
@@ -132,35 +150,25 @@ LSC_BAYLEAF_BINARY=/path/to/bayleaf lsc check --backend=bayleaf path/to/file.ts
 ```
 
   </CodeTab>
-  <CodeTab label="Sync upstream">
-
-```bash
-just upstream-check
-just upstream-diff
-just sync-dafny latest --run-parity
-```
-
-  </CodeTab>
 </CodeGroup>
 
-## Keeping parity forever
+## Keeping parity as Dafny evolves
 
-Rewriting an active language toolchain only pays off if tracking upstream releases stays cheap. Bayleaf pins a single upstream tag and ships a sync script plus a weekly GitHub Actions workflow that checks for new Dafny releases.
+Rewriting an active language toolchain only pays off when tracking upstream releases stays cheap. Bayleaf pins a single Dafny release tag and ships sync tooling plus a weekly GitHub Actions watcher that checks for new upstream releases.
 
-When upstream tags a release, the watcher opens or updates an issue with a Markdown report mapping every changed upstream directory to the matching bayleaf crate, the Boogie prelude diff, and added or modified integration tests. Running `just sync-dafny latest --run-parity` refreshes the pinned test suite, prelude, standard library archives, and version constants, then runs the compatibility harness against the new tag.
+When Dafny tags a release, the watcher opens or updates an issue mapping every changed upstream area to the matching bayleaf crate, the Boogie prelude diff, and new or modified integration tests. Running `just sync-dafny latest --run-parity` refreshes the pinned suite, prelude, standard library archives, and version constants, then runs the compatibility harness against the new tag.
 
-<Details summary="Benchmark environment and honest parity boundaries">
+<Details summary="Benchmark environment and verification details">
 
 **Hardware and toolchain**
 - Machine: Apple M2 Max (Darwin arm64)
 - Rust: rustc 1.100.0 (release profile with thin LTO)
 - Oracle: Dafny 4.11.0 (.NET)
-- Solver: Z3 5.5.0
+- Bundled solver: Z3 5.4.1 via the Rust z3 crate (vendored static build)
 
-**Where parity is still partial**
-- Full upstream compile parity is currently verified on Rust and JavaScript. Python, Go, C#, and Java backends emit and run integration tests, but have not yet been driven through the entire upstream compile suite.
-- Multi-file and extern compilation tests are skipped by the current harness.
-- Secondary diagnostic phrasing and post-error recovery noise can differ from Dafny 4.11.0, though primary spans, exit codes, and machine-parsed log formats match.
-- On LemmaScript, `--backend=dafny` remains the default while `--backend=bayleaf` is opt-in.
+**Suite scope**
+- Parse and resolve: 1,769 standalone upstream LitTest cases (110 non-standalone CLI/workspace harness tests skipped).
+- Verify: 721 upstream LitTest verification cases across all nine verify directories (620 non-verify/error tests skipped).
+- Compile: 45 standalone upstream compile-and-run cases verified on every target: Rust, JavaScript, Python, Go, C#, and Java (17 extern, multi-file, or error tests skipped per target).
 
 </Details>
