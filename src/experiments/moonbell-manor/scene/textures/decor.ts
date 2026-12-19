@@ -73,10 +73,10 @@ export const createLaceDoilyTexture = (): CanvasTexture =>
     fillRad(
       ctx,
       [c, c, 10, 112],
-      [0, 'rgba(196,184,165,0.92)', 0.76, 'rgba(176,163,144,0.85)', 1, 'rgba(166,152,134,0)'],
+      [0, 'rgba(156,144,124,0.88)', 0.76, 'rgba(140,128,108,0.80)', 1, 'rgba(128,116,96,0)'],
       108,
     )
-    pen(ctx, 'rgba(220, 210, 192, 0.85)', 3)
+    pen(ctx, 'rgba(182, 170, 148, 0.78)', 3)
     radEach(16, (_, __, cos, sin) => {
       ring(ctx, c + cos * 98, c + sin * 98, 16)
       lines(ctx, [c + cos * 40, c + sin * 40, c + cos * 86, c + sin * 86])
@@ -111,14 +111,14 @@ export const createAlcoveTapestryTexture = (): CanvasTexture =>
   })
 
 const SPINE_COLORS = [
-  '#7f1d1d',
-  '#1e3a8a',
-  '#065f46',
-  '#581c87',
-  '#92400e',
-  '#4c1d3d',
-  '#115e59',
-  '#312e81',
+  '#522526',
+  '#2a364d',
+  '#244037',
+  '#3f2a4a',
+  '#5c3c22',
+  '#462436',
+  '#264042',
+  '#2f2e47',
 ]
 
 export const createBookSpinesTexture = (): CanvasTexture =>

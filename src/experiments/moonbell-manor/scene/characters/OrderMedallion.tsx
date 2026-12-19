@@ -27,12 +27,12 @@ export interface OrderMedallionProps {
 }
 
 const DOTS = [
-  [36, 2.2],
-  [36, 69.8],
-  [2.2, 36],
-  [69.8, 36],
+  [31, 2.2],
+  [31, 59.8],
+  [2.2, 31],
+  [59.8, 31],
 ] as const
-const RING = { cx: 36, cy: 36, r: 29, fill: 'none', strokeWidth: 4.6 } as const
+const RING = { cx: 31, cy: 31, r: 24.5, fill: 'none', strokeWidth: 4.4 } as const
 const CARD_CLS =
   'relative flex flex-col items-center gap-1 px-2.5 py-2 rounded-[12px] bg-gradient-to-b border-2 transition-transform'
 const DUO_CLS =
@@ -40,7 +40,7 @@ const DUO_CLS =
 const BLESS_CLS =
   'from-[#331f16]/95 to-[#190f24]/95 shadow-[inset_0_1px_0_rgba(246,218,146,0.35),0_10px_28px_rgba(200,150,67,0.38)]'
 const CIRCLE_CLS =
-  'relative w-[72px] h-[72px] rounded-full bg-gradient-to-b from-[#23193b]/95 to-[#110c21]/95 flex items-center justify-center shadow-[inset_0_1px_0_rgba(254,243,199,0.25),0_10px_28px_rgba(0,0,0,0.7)] transition-transform'
+  'relative w-[62px] h-[62px] rounded-full bg-gradient-to-b from-[#23193b]/95 to-[#110c21]/95 flex items-center justify-center shadow-[inset_0_1px_0_rgba(254,243,199,0.25),0_10px_28px_rgba(0,0,0,0.7)] transition-transform'
 
 const pointerTip = ([w, h]: readonly [number, number], fill: string, sw: number, op?: number) => (
   <IconSvg
@@ -123,7 +123,7 @@ function CardMedallion({
 
 function CircleMedallion({ p, isHighlight }: { p: OrderMedallionProps; isHighlight: boolean }) {
   const { order, patiencePct, barColor, urgent } = p
-  const circ = 2 * Math.PI * 29
+  const circ = 2 * Math.PI * 24.5
   let [ringCls, stroke] = ['', '#d97706']
   if (isHighlight) {
     ;[ringCls, stroke] = [
@@ -135,33 +135,33 @@ function CircleMedallion({ p, isHighlight }: { p: OrderMedallionProps; isHighlig
   }
   const isKeepsake = order.orderKind === 'keepsake'
   const shapes = [
-    c(36, 36, 34.5, st(stroke, 1.6)),
-    ...DOTS.map(([cx, cy]) => c(cx, cy, 2, { fill: '#fde68a' })),
-    c(36, 36, 29, { ...RING, stroke: 'rgba(255,255,255,0.14)' }),
-    c(36, 36, 29, {
+    c(31, 31, 29.5, st(stroke, 1.6)),
+    ...DOTS.map(([cx, cy]) => c(cx, cy, 1.8, { fill: '#fde68a' })),
+    c(31, 31, 24.5, { ...RING, stroke: 'rgba(255,255,255,0.15)' }),
+    c(31, 31, 24.5, {
       ...RING,
       stroke: barColor,
       strokeLinecap: 'round',
       strokeDasharray: circ,
       strokeDashoffset: circ * (1 - patiencePct / 100),
-      transform: 'rotate(-90 36 36)',
+      transform: 'rotate(-90 31 31)',
     }),
   ]
 
   return (
     <>
       <div className={`${CIRCLE_CLS} ${ringCls}`}>
-        <IconSvg size={72} viewBox="0 0 72 72" className="absolute inset-0" shapes={shapes} />
+        <IconSvg size={62} viewBox="0 0 62 62" className="absolute inset-0" shapes={shapes} />
         <div className="relative z-10 flex items-center justify-center">
           {isKeepsake ? (
-            <KeepsakeIcon type={order.keepsakeType} size={35} className="block" />
+            <KeepsakeIcon type={order.keepsakeType} size={30} className="block" />
           ) : (
-            <TeaIcon type={order.teaType} size={35} className="block" />
+            <TeaIcon type={order.teaType} size={30} className="block" />
           )}
         </div>
         {Boolean(isKeepsake) && (
-          <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-teal-950 border border-teal-300 flex items-center justify-center shadow">
-            <SpectralBellIcon size={14} className="block" />
+          <span className="absolute -top-[7px] -right-[7px] w-[22px] h-[22px] rounded-full bg-teal-950 border-[1.5px] border-teal-300 ring-2 ring-[#110c21] flex items-center justify-center shadow">
+            <SpectralBellIcon size={13} className="block" />
           </span>
         )}
       </div>
@@ -186,7 +186,7 @@ export function OrderMedallion(props: OrderMedallionProps) {
     : `Ring Bell for ${order.displayName}`
 
   return (
-    <Html position={[0, 2.48, 0]} center distanceFactor={11.2 * htmlScale} zIndexRange={[10, 0]}>
+    <Html position={[0, 2.95, 0]} center distanceFactor={11.2 * htmlScale} zIndexRange={[10, 0]}>
       {canTapAct && onActionTap ? (
         <button
           type="button"

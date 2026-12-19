@@ -74,10 +74,10 @@ export function createHauntedPortraitTexture(variant: 'lord' | 'lady'): CanvasTe
 }
 
 const JEWELS: readonly [string, string][] = [
-  ['#a855f7', '#4c1d95'],
-  ['#2dd4bf', '#115e59'],
-  ['#fbbf24', '#92400e'],
-  ['#fb7185', '#881337'],
+  ['#7d5ca8', '#33224f'],
+  ['#3f8c8a', '#1b3f42'],
+  ['#b88b43', '#5c3f18'],
+  ['#4e6ea8', '#223359'],
 ]
 
 export const createGothicRoseWindowTexture = (): CanvasTexture =>

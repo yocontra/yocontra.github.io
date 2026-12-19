@@ -254,7 +254,7 @@ export const SunLight = React.memo(({ isMobileDevice }: { isMobileDevice: boolea
         shadow-mapSize={[s, s]}
         {...SHADOW_PROPS}
       />
-      <directionalLight position={[-9, 10, -14]} intensity={0.85} color="#6a8bc4" />
+      <directionalLight position={[-9, 10, -14]} intensity={1.55} color="#8cc4ff" />
     </>
   )
 })

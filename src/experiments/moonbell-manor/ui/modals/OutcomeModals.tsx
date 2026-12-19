@@ -1,4 +1,15 @@
-import { Home, Info, Play, RotateCw, Settings, Trophy, Volume2, VolumeX, Zap } from 'lucide-react'
+import {
+  Home,
+  Info,
+  Music,
+  Play,
+  RotateCw,
+  Settings,
+  Trophy,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react'
 import { formatNumber, formatRatio } from '../../../shared/utils/format.ts'
 import { MANOR_TROPHIES } from '../../config/catalog.ts'
 import type { MapLayoutDef } from '../../config/maps.ts'
@@ -52,7 +63,7 @@ export function StartModal(p: {
           Rank {formatNumber(ri.current.rank)} · {ri.current.title} ·{' '}
           {formatRatio(p.tr, MANOR_TROPHIES.length)} Achievements
         </p>
-        <VictorianRule className="hidden [@media(min-height:740px)]:flex max-w-[230px] mt-2.5" />
+        <VictorianRule className="flex [@media(max-height:450px)]:hidden max-w-[230px] mt-1.5 [@media(min-height:740px)]:mt-2.5" />
       </div>
       <div className="w-full flex flex-col gap-2 sm:gap-2.5">
         <button
@@ -142,15 +153,18 @@ const TOGGLE_BASE =
 
 function ToggleChip(p: { label: string; active: boolean; tip: string; onToggle: () => void }) {
   const isZap = p.label === 'Haptics'
-  const volIcon = p.active ? Volume2 : VolumeX
-  const Icon = isZap ? Zap : volIcon
+  const isMusic = p.label === 'Music'
+  let Icon = p.active ? Volume2 : VolumeX
+  if (isZap) {
+    Icon = Zap
+  } else if (isMusic) {
+    Icon = Music
+  }
   const btnCls = p.active
     ? 'mb-btn-secondary border-[#d4a24c]/65'
     : 'mb-btn-muted border-[#c89643]/30'
-  const activeColor = isZap ? 'text-[#f6da92]' : 'text-[#5eead4]'
-  const dotOn = isZap
-    ? 'bg-[#f6da92] shadow-[0_0_6px_#f6da92]'
-    : 'bg-[#4ad4c4] shadow-[0_0_6px_#4ad4c4]'
+  const activeColor = 'text-[#5eead4]'
+  const dotOn = 'bg-[#4ad4c4] shadow-[0_0_6px_#4ad4c4]'
   return (
     <button
       type="button"
@@ -313,8 +327,8 @@ export const GameOverModal = (p: {
         PRI_FULL_H,
       ])}
       {mBtn([
-        'Back to Lobby',
-        'Return to the Manor title lobby',
+        'Back to Manor',
+        'Return to the Manor title screen',
         ic(Home, 14, 'text-[#e6b04c]'),
         p.onBackToLobby,
         { extraClass: 'h-full w-full' },

@@ -44,10 +44,10 @@ const AUTUMN_TREES: readonly [number, number, number][] = [
   [11.45, 4.8, -1.4],
 ]
 const TREE_CANOPIES: readonly [number, number, number, number, string][] = [
-  [0.62, 4.2, 0.42, 1.12, '#7c2d12'],
-  [-0.45, 3.85, -0.32, 0.96, '#6b1d36'],
-  [0.12, 4.72, -0.1, 0.9, '#9a3412'],
-  [-0.1, 3.45, 0.55, 0.72, '#5e1a36'],
+  [0.62, 4.2, 0.42, 1.12, '#3b2436'],
+  [-0.45, 3.85, -0.32, 0.96, '#301d2e'],
+  [0.12, 4.72, -0.1, 0.9, '#44293d'],
+  [-0.1, 3.45, 0.55, 0.72, '#2a1a2c'],
 ]
 const PUMPKINS: readonly [number, number, number, number, number][] = [
   [-2.28, -0.22, 8.2, 0.24, 0.25],

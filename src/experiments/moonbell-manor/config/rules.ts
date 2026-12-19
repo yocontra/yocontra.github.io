@@ -47,13 +47,13 @@ export const CONFIG = {
   backgroundColor: col('#0e0b1c', 'Background Color', 'THEME'),
   primaryColor: col('#f5b041', 'Primary Color', 'THEME'),
   fontFamily: str("'Lora', Georgia, 'Times New Roman', serif", 'Font Family', 'THEME'),
-  ambientColor: col('#2b2242', 'Ambient Light Color', 'Visuals'),
-  ambientIntensity: num(1.5, 'Ambient Intensity', 'Visuals', [1.5, 4, 0.1]),
+  ambientColor: col('#3b3058', 'Ambient Light Color', 'Visuals'),
+  ambientIntensity: num(1.9, 'Ambient Intensity', 'Visuals', [1.5, 4, 0.1]),
   sunColor: col('#86a2d4', 'Sun Color', 'Visuals'),
   sunIntensity: num(3.0, 'Sun Intensity', 'Visuals', [3.0, 8, 0.2]),
-  hemiSkyColor: col('#42528a', 'Hemisphere Sky Color', 'Visuals'),
-  hemiGroundColor: col('#26182c', 'Hemisphere Ground Color', 'Visuals'),
-  hemiIntensity: num(0.85, 'Hemisphere Intensity', 'Visuals', [0.6, 2.5, 0.1]),
+  hemiSkyColor: col('#5670b0', 'Hemisphere Sky Color', 'Visuals'),
+  hemiGroundColor: col('#422a24', 'Hemisphere Ground Color', 'Visuals'),
+  hemiIntensity: num(1.1, 'Hemisphere Intensity', 'Visuals', [0.6, 2.5, 0.1]),
 
   gravity: num(-18, 'Gravity', 'Physics', [-30, -5, 1]),
 

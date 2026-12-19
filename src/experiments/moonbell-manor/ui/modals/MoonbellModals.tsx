@@ -173,7 +173,7 @@ function ManorLedgerModal({
   return (
     <VictorianModalFrame tone="manor" wide zIndex={50}>
       <div className="w-full flex flex-col items-center gap-2">
-        <ModalHeading title="Achievements" />
+        <ModalHeading title={c.ledgerTab === 'trophies' ? 'Achievements' : 'Spirits'} />
         <div className={`${VICTORIAN_PANEL} px-3 py-2`}>
           <div className="flex items-center justify-between gap-2 text-[11px] sm:text-[11.5px] font-bold">
             <Dt c="text-[#f6da92]">
