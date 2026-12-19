@@ -71,11 +71,11 @@ const SAFE_B = 'max(24px, calc(16px + env(safe-area-inset-bottom, 0px)))'
 const STICK_AREA_CLS =
   'left-8 bottom-8 w-[calc(46%-32px)] max-w-[204px] min-w-[96px] h-[34%] max-h-[176px] min-h-[104px] [@media(max-height:450px)]:h-[44%] [@media(max-height:450px)]:min-h-[92px] [@media(max-height:450px)]:max-h-[136px] absolute touch-none select-none pointer-events-auto cursor-grab active:cursor-grabbing'
 const STICK_BASE_CLS =
-  'absolute -translate-x-1/2 -translate-y-1/2 w-28 h-28 max-[380px]:w-[88px] max-[380px]:h-[88px] [@media(max-height:450px)]:w-24 [@media(max-height:450px)]:h-24 [@media(max-height:360px)]:w-20 [@media(max-height:360px)]:h-20 rounded-full border-2 border-[#c89643]/60 bg-gradient-to-b from-[#211638]/85 to-[#0f0a1d]/90 backdrop-blur-md opacity-95 shadow-[inset_0_2px_10px_rgba(0,0,0,0.65),0_10px_24px_rgba(0,0,0,0.58)]'
+  'absolute -translate-x-1/2 -translate-y-1/2 w-28 h-28 max-[380px]:w-[88px] max-[380px]:h-[88px] [@media(max-height:450px)]:w-24 [@media(max-height:450px)]:h-24 [@media(max-height:360px)]:w-20 [@media(max-height:360px)]:h-20 rounded-full border-2 border-[#c89643]/60 bg-gradient-to-b from-[#211638]/85 to-[#0f0a1d]/90 opacity-95 shadow-[inset_0_2px_10px_rgba(0,0,0,0.65),0_10px_24px_rgba(0,0,0,0.58)]'
 const STICK_KNOB_CLS =
   'absolute left-1/2 top-1/2 -ml-6 -mt-6 w-12 h-12 max-[380px]:-ml-5 max-[380px]:-mt-5 max-[380px]:w-10 max-[380px]:h-10 [@media(max-height:360px)]:-ml-4 [@media(max-height:360px)]:-mt-4 [@media(max-height:360px)]:w-8 [@media(max-height:360px)]:h-8 rounded-full bg-gradient-to-b from-[#f6da92] via-[#d39c3c] to-[#9b661a] border-2 border-[#fef3c7]/90 shadow-[inset_0_2px_2px_rgba(255,253,240,0.85),0_4px_12px_rgba(0,0,0,0.62)] flex items-center justify-center'
 const ROUND_BASE =
-  'touch-none select-none pointer-events-auto cursor-pointer disabled:cursor-not-allowed opacity-95 backdrop-blur-md rounded-full border-2 ring-1 ring-inset shrink-0 flex flex-col items-center justify-center gap-1'
+  'touch-none select-none pointer-events-auto cursor-pointer disabled:cursor-not-allowed opacity-95 rounded-full border-2 ring-1 ring-inset shrink-0 flex flex-col items-center justify-center gap-1'
 const SMALL_BTN_CLS = `transition-transform duration-100 ${ROUND_BASE} ring-[#f3d189]/25 min-w-[48px] min-h-[48px] w-[48px] h-[48px] min-[380px]:w-[54px] min-[380px]:h-[54px] sm:w-16 sm:h-16 [@media(max-height:360px)]:w-12 [@media(max-height:360px)]:h-12`
 const ACT_BTN_CLS = `transition-colors duration-100 ${ROUND_BASE} ring-[#fef3c7]/25 min-w-[64px] min-h-[64px] w-[64px] h-[64px] min-[380px]:w-[72px] min-[380px]:h-[72px] sm:w-20 sm:h-20 [@media(max-height:360px)]:w-[60px] [@media(max-height:360px)]:h-[60px] px-1`
 const HAPTIC_FOR: Record<string, 'bell' | 'dash'> = { ping: 'bell', dash: 'dash' }

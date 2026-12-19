@@ -34,13 +34,13 @@ const DOTS = [
 ] as const
 const RING = { cx: 36, cy: 36, r: 29, fill: 'none', strokeWidth: 4.6 } as const
 const CARD_CLS =
-  'relative flex flex-col items-center gap-1 px-2.5 py-2 rounded-[12px] bg-gradient-to-b backdrop-blur-md border-2 transition-transform'
+  'relative flex flex-col items-center gap-1 px-2.5 py-2 rounded-[12px] bg-gradient-to-b border-2 transition-transform'
 const DUO_CLS =
   'from-[#23173a]/95 to-[#120c22]/95 shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_10px_28px_rgba(0,0,0,0.72)]'
 const BLESS_CLS =
   'from-[#331f16]/95 to-[#190f24]/95 shadow-[inset_0_1px_0_rgba(246,218,146,0.35),0_10px_28px_rgba(200,150,67,0.38)]'
 const CIRCLE_CLS =
-  'relative w-[72px] h-[72px] rounded-full bg-gradient-to-b from-[#23193b]/95 to-[#110c21]/95 backdrop-blur-md flex items-center justify-center shadow-[inset_0_1px_0_rgba(254,243,199,0.25),0_10px_28px_rgba(0,0,0,0.7)] transition-transform'
+  'relative w-[72px] h-[72px] rounded-full bg-gradient-to-b from-[#23193b]/95 to-[#110c21]/95 flex items-center justify-center shadow-[inset_0_1px_0_rgba(254,243,199,0.25),0_10px_28px_rgba(0,0,0,0.7)] transition-transform'
 
 const pointerTip = ([w, h]: readonly [number, number], fill: string, sw: number, op?: number) => (
   <IconSvg

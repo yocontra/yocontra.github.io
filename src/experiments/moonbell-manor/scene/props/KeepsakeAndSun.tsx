@@ -33,7 +33,7 @@ const REVEAL_TORUS = [
   e.tor(undefined, [0.52, 0.032, 10, 28], e.glow('#f59e0b', '#d97706', 1.35), e.rxp90),
 ]
 const BADGE_CLS =
-  'pointer-events-none select-none inline-flex items-center justify-center gap-1.5 h-[26px] px-2.5 rounded-[9px] bg-gradient-to-b from-[#281b3d]/95 to-[#140e24]/95 backdrop-blur-md border border-[#e6b04c]/80 text-[#f7e7c4] text-[11px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_6px_18px_rgba(0,0,0,0.68)]'
+  'pointer-events-none select-none inline-flex items-center justify-center gap-1.5 h-[26px] px-2.5 rounded-[9px] bg-gradient-to-b from-[#281b3d]/95 to-[#140e24]/95 border border-[#e6b04c]/80 text-[#f7e7c4] text-[11px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_6px_18px_rgba(0,0,0,0.68)]'
 const SHADOW_PROPS = {
   'shadow-radius': 3,
   'shadow-camera-near': 1,
@@ -222,7 +222,7 @@ function KeepsakePickupMeshInner({
               }}
               onPointerUp={(ev) => ev.stopPropagation()}
               onClick={(ev) => ev.stopPropagation()}
-              className="pointer-events-auto cursor-pointer select-none inline-flex items-center justify-center gap-1.5 h-[28px] px-3 rounded-[9px] bg-gradient-to-b from-[#472911]/95 to-[#261508]/95 backdrop-blur-md border border-[#f6da92] text-[#fff8ea] text-[11px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.35),0_8px_20px_rgba(0,0,0,0.72)] active:scale-95 transition-transform focus:outline-none"
+              className="pointer-events-auto cursor-pointer select-none inline-flex items-center justify-center gap-1.5 h-[28px] px-3 rounded-[9px] bg-gradient-to-b from-[#472911]/95 to-[#261508]/95 border border-[#f6da92] text-[#fff8ea] text-[11px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.35),0_8px_20px_rgba(0,0,0,0.72)] active:scale-95 transition-transform focus:outline-none"
               style={{ fontFamily: THEME.displayFont }}
             >
               <KeepsakeIcon type={kt} size={13} className="block shrink-0" />

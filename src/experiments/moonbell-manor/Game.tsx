@@ -44,13 +44,17 @@ const GL_OPTS: WebGLContextAttributes = {
 
 // Keep the server-rendered crest until the suspended world has painted.
 function FirstFrame({ onRendered }: { onRendered: (ready: true) => void }) {
-  const queued = useRef<boolean>(false)
+  const frames = useRef(0)
+  const done = useRef(false)
   useFrame(() => {
-    if (queued.current) {
+    if (done.current) {
       return
     }
-    queued.current = true
-    requestAnimationFrame(() => onRendered(true))
+    frames.current += 1
+    if (frames.current >= 3) {
+      done.current = true
+      requestAnimationFrame(() => onRendered(true))
+    }
   })
   return null
 }
@@ -76,7 +80,6 @@ export const Game = React.memo(function GameInner({
     externalInputRef,
   })
   const [webGlAvailable, setWebGlAvailable] = useState(canCreateWebGLContext)
-  const [postEnabled, setPostEnabled] = useState(false)
 
   useEffect(
     () => () => {
@@ -110,7 +113,6 @@ export const Game = React.memo(function GameInner({
       })
       glCleanupRef.current?.()
       glCleanupRef.current = attachWebGlContextLossReporter(renderer.domElement, 'moonbell-manor')
-      globalThis.requestAnimationFrame(() => setPostEnabled(true))
       globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('moonbell-manor'))
       renderer.toneMapping = ACESFilmicToneMapping
       renderer.toneMappingExposure = 0.88
@@ -180,17 +182,15 @@ export const Game = React.memo(function GameInner({
                 <FirstFrame onRendered={onRendered} />
                 <SceneController key={sceneKey} {...sceneProps} inputRef={inputRef} />
               </Physics>
-              {Boolean(postEnabled) && (
-                <EffectComposer multisampling={isMobileDevice ? 2 : 4} enableNormalPass={false}>
-                  <Bloom
-                    luminanceThreshold={1.45}
-                    luminanceSmoothing={0.85}
-                    intensity={0.26}
-                    mipmapBlur
-                  />
-                  <Vignette eskil={false} offset={0.18} darkness={0.48} />
-                </EffectComposer>
-              )}
+              <EffectComposer multisampling={0} enableNormalPass={false}>
+                <Bloom
+                  luminanceThreshold={1.45}
+                  luminanceSmoothing={0.85}
+                  intensity={0.26}
+                  mipmapBlur
+                />
+                <Vignette eskil={false} offset={0.18} darkness={0.48} />
+              </EffectComposer>
             </React.Suspense>
           </Canvas>
         </CanvasErrorBoundary>

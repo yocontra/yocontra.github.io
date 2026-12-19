@@ -219,7 +219,7 @@
   backdrop-filter: none;
 }
 .mb-home {
-  backdrop-filter: blur(5px);
+  backdrop-filter: none;
 }
 @media (orientation: portrait) {
   .mb-home {

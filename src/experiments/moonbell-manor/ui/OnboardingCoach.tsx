@@ -56,7 +56,7 @@ const RIBBON_SLOT_CLS =
   'pointer-events-none absolute inset-x-2.5 top-[calc(max(6px,var(--game-safe-top,env(safe-area-inset-top,0px)))+48px)] z-20 flex justify-center'
 
 const DONE_CLS =
-  'px-3.5 py-1.5 rounded-full border border-[#5eead4]/80 bg-gradient-to-b from-[#14535c]/95 to-[#0a2a2e]/95 text-[#f0fdfa] font-bold text-[11.5px] sm:text-[12px] leading-tight shadow-[inset_0_1px_0_rgba(204,251,241,0.28),0_10px_24px_rgba(0,0,0,0.65)] backdrop-blur-xl flex items-center justify-center gap-1.5 whitespace-nowrap'
+  'px-3.5 py-1.5 rounded-full border border-[#5eead4]/80 bg-gradient-to-b from-[#14535c]/95 to-[#0a2a2e]/95 text-[#f0fdfa] font-bold text-[11.5px] sm:text-[12px] leading-tight shadow-[inset_0_1px_0_rgba(204,251,241,0.28),0_10px_24px_rgba(0,0,0,0.65)] flex items-center justify-center gap-1.5 whitespace-nowrap'
 
 function OnboardingProgressRibbon({
   meta,
@@ -70,7 +70,7 @@ function OnboardingProgressRibbon({
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-auto inline-flex items-center gap-2 h-[30px] pl-2.5 pr-1.5 rounded-full bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/95 backdrop-blur-xl border border-[#d4a24c]/65 shadow-[inset_0_1px_0_rgba(246,218,146,0.22),0_10px_24px_rgba(0,0,0,0.62)] max-w-full"
+        className="pointer-events-auto inline-flex items-center gap-2 h-[30px] pl-2.5 pr-1.5 rounded-full bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/95 border border-[#d4a24c]/65 shadow-[inset_0_1px_0_rgba(246,218,146,0.22),0_10px_24px_rgba(0,0,0,0.62)] max-w-full"
       >
         <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
           {OB_STEPS.map((pip) => (
