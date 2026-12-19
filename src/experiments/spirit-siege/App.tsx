@@ -122,6 +122,7 @@ export default function App() {
         volume={getConfig('defaultMusicVolume')}
         intensity={resolveMusicIntensity(c.gameState.status, c.hud)}
         boosted={c.hud.boostActiveTimer > 0}
+        speedMult={c.hud.speedMult}
       />
       {c.gameState.status === 'PLAYING' && <TopHudBar c={c} />}
       <SiegeViewport c={c} onRendered={setRendered} />

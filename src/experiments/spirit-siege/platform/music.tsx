@@ -11,6 +11,7 @@ interface AdaptiveMusicProps {
   readonly volume?: number
   readonly intensity?: MusicIntensity
   readonly boosted?: boolean
+  readonly speedMult?: 1 | 2 | 3
 }
 
 const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'touchend', 'click'] as const
@@ -28,6 +29,7 @@ export function AdaptiveMusic({
   volume = 0.28,
   intensity = 'prep',
   boosted = false,
+  speedMult = 1,
 }: AdaptiveMusicProps): null {
   const ctxRef = useRef<AudioContext | null>(null)
   const masterRef = useRef<GainNode | null>(null)
@@ -36,8 +38,8 @@ export function AdaptiveMusic({
   const nextStepTimeRef = useRef(0)
   const stepRef = useRef(0)
   const inBgRef = useRef(false)
-  const stateRef = useRef({ isPlaying, muted: isMuted, volume, intensity, boosted })
-  stateRef.current = { isPlaying, muted: isMuted, volume, intensity, boosted }
+  const stateRef = useRef({ isPlaying, muted: isMuted, volume, intensity, boosted, speedMult })
+  stateRef.current = { isPlaying, muted: isMuted, volume, intensity, boosted, speedMult }
 
   const ensureAudio = useCallback((): AudioContext | null => {
     if (ctxRef.current && ctxRef.current.state !== 'closed') {
@@ -116,7 +118,8 @@ export function AdaptiveMusic({
       ) {
         return
       }
-      const stepSec = 60 / BPM_BY_MODE[s.intensity] / 4
+      const speedScale = s.speedMult === 3 ? 1.5 : s.speedMult === 2 ? 1.25 : 1.0
+      const stepSec = 60 / (BPM_BY_MODE[s.intensity] * speedScale) / 4
       if (nextStepTimeRef.current < ctx.currentTime - 0.15) {
         nextStepTimeRef.current = ctx.currentTime + 0.05
       }
