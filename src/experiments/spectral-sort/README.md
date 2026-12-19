@@ -42,17 +42,30 @@ Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 - **Haptics:** layered host codes for pop, cascade, manifest, crack, miss, breach, win,
   lose, UI and toast (no new native codes required).
 
-## Rendering & performance
+## Rendering & performance — "Moonlit Victorian Séance" look
 
-- **3D scene (`scene.wgsl`):** raymarched séance table with veiled spirit in cloche, turned
-  brass, figured mahogany + inlay, props, volumetric candle flames + wick/wax, thick-wall
-  liquid-filled emitter globes, glass spirit orbs with refraction/liquid cores and kind
-  variants. Bounded adaptive quality tiers keyed by UBO `h10.w` (q<0.85/<0.65/<0.45):
-  raymarch 92→74→58→44 steps, cloche 24→16→12→8, reflections 18→12→8→6, lens 14→10→6→4,
-  flame 16→12→8→5, shadows 14→10→8→6, AO 4→3→2→1.
-- **Post (`post.wgsl`):** photographic DOF (tightened crisp focus), restrained bloom and
-  anamorphic streak, CA, ACES + sRGB, 12 chapter grades, vignette, grain/dither. Tap count
-  65→49→39→29 across quality tiers with matched brightness.
+- **3D scene (`scene.wgsl`):** raymarched séance table staged in a defocused gothic
+  parlour: central traceried lancet window with moon disc plus flanking lancets, heavy
+  teal/wine drapes, wainscot/bookcase silhouettes and chandelier bokeh; radial volumetric
+  moonbeam shafts with drifting smoke/dust. A larger spectral apparition in the cloche —
+  gothic hood/veil, cape, bell gown, curling ectoplasm tendrils, swirling nebula core,
+  hollow eyes, feathered cyan rim, ecto motes — responds to mood/pop/flash/win. Living
+  table: rotating rune band, glowing engraved compass rings, constellation lines, molten
+  gold + spectral teal sigils, candle pools/smoke wisps/rising embers, reflective navy
+  lacquer; turned brass, wax subsurface, liquid-filled emitter reliquaries; jewel-saturated
+  glass chain orbs with spectral rims. `chapPal()` keys 12 chapter moods (moon, ghost,
+  sigil, drape, haze) from `h10.z`. Bounded adaptive quality tiers keyed by UBO `h10.w`
+  (q<0.85/<0.65/<0.45): raymarch 92→74→58→44 steps, cloche 24→16→12→8, reflections
+  18→12→8→6, lens 14→10→6→4, flame 16→12→8→5, shadows 14→10→8→6, AO 4→3→2→1.
+- **Post (`post.wgsl`):** cold indigo/teal moonlit shadows + warm amber/gold candle
+  highlights, deeper S-curve/ACES, richer saturation, split-tone, 12 hand-tuned chapter
+  grades (flagship Moonlit Séance through emerald/sapphire/rose/burgundy/ember/silver/
+  bronze/violet variants), depth-hazed far background (focal table/orbs stay clear),
+  warm/cool halation, restrained anamorphic streak + soft vertical glint, tightened
+  photographic DOF, chromatic aberration, cinema vignette, luma-weighted 35 mm grain +
+  dither. Existing cues drive spectral bloom/streak/CA on pop/cascade/manifest/burst,
+  golden win bloom, and edge-only crimson danger/wrong pulses. Tap count 65→47→35→23
+  across quality tiers with matched brightness.
 - **Renderer (`render.as`):** native-DPI target capped at 2.2 MP / side 2400, internal 2×
   supersample-friendly render target, HDR→LDR→FXAA 3.11 pass. Adaptive quality steps a
   uniform-only shader tier (no target resize/hitch) targeting 50–59 fps; floor 0.35.
@@ -142,8 +155,11 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/pages/experiment
 - `rive game --publish`: signed local build (4.36 MB) copied to `public/`.
 - Web: `bun run build` completes (21 pages); `oxlint` + `biome check` clean on changed
   TSX/Astro.
-- Headless software bench (`--bench=60`): advance mean 0.184 ms; render mean 94.6 ms
-  (software raster, load-dependent — real GPU/device timing still to be validated).
+- Final visual proof inspected from repo: title/play 1920×1080, portrait 390×844,
+  compact 844×390; chapter grades 0–11 and quality tiers previewed by worker copies.
+- Headless software bench (`--bench=60`): advance mean 0.091 ms; render mean 108.7 ms
+  (software raster, load-dependent — real GPU/device timing still to be validated;
+  adaptive shader tiers cut scene/post work on slower devices).
 - Content: 300 campaign levels load/interleave queues deterministically; Daily/Weekly/
   Endless seeds and colour growth verified in `sim_test.as`; 39 audio assets intact.
 
@@ -151,7 +167,7 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/pages/experiment
 
 - Free-plan Rive publish carries the Rive splash/watermark bar; production Workspace
   removes it.
-- `.riv` is ~4.36 MB (script+pod, shaders, fonts, 2.05 MiB PCM audio); compress audio
+- `.riv` is ~4.65 MB (script+pod, shaders, fonts, 2.05 MiB PCM audio); compress audio
   before mobile shipping.
 - English-only strings; i18n, monetization (ads + lifetime ad-free), TV (tvOS/Google TV),
   Game Center/Play Games, leaderboards and store packaging are deferred to the production
