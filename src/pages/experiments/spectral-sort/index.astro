@@ -17,8 +17,21 @@ import Bare from '~/layouts/Bare.astro'
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Spectral Sort" />
+    <meta property="og:title" content="Spectral Sort" />
+    <meta
+      property="og:description"
+      content="A photoreal 3D séance-table puzzle. Guide ghostly spirit orbs along twin brass rails across 300 levels, Daily Séance, Weekly Haunt, Midnight Loop and the Spirit Album."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href={cinzel} as="font" type="font/woff2" crossorigin="anonymous" />
     <link rel="preload" href={interTight} as="font" type="font/woff2" crossorigin="anonymous" />
+    <link
+      rel="preload"
+      href="/experiments/spectral-sort/spectral-sort.riv"
+      as="fetch"
+      type="application/octet-stream"
+      crossorigin="anonymous"
+    />
     <style
       is:inline
       set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}");font-weight:400 900;font-display:swap}
@@ -210,6 +223,28 @@ import Bare from '~/layouts/Bare.astro'
         font-size: 12.5px;
         line-height: 1.5;
         color: rgba(214, 196, 162, 0.58);
+      }
+      .ss-fallback-retry {
+        margin-top: 20px;
+        padding: 11px 26px;
+        border: 1px solid rgba(231, 196, 126, 0.55);
+        border-radius: 999px;
+        background: linear-gradient(180deg, rgba(236, 185, 104, 0.96), rgba(190, 132, 56, 0.96));
+        color: #1b1208;
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        cursor: pointer;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+      .ss-fallback-retry:hover {
+        filter: brightness(1.06);
+      }
+      .ss-fallback-retry:focus-visible {
+        outline: 2px solid #f0e0bd;
+        outline-offset: 3px;
       }
       @media (prefers-reduced-motion: reduce) {
         #spectral-splash {

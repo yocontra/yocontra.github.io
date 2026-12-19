@@ -1,6 +1,0 @@
-[14:29:09.283] rive  built (1375962 bytes, 869ms, 0 errors, 0 warnings)
-[14:29:09.284] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
-[14:29:09.285] rive  showing cabinet [2/4]
-[14:29:09.285] rive  viewport 1920x1080 @1x
-[14:29:09.285] rive  script frame gc: scavenging per frame
-[14:29:10.218] rive  wrote lookdev-renders/03-cabinet.png

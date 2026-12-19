@@ -16,5 +16,6 @@ styles/*
 styles/config/grammars/
 !styles/Blog/
 
-# Parallel spectral-sort agent staging
-.spectral-v3-work
+# Parallel spectral-sort agent staging + generated Rive build outputs
+.spectral-*-work
+src/experiments/spectral-sort/game/build/

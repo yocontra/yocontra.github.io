@@ -1,8 +1,23 @@
 // Spectral Sort — game post pass (WGSL).
 // Input: HDR scene texture (rgb = radiance, a = ray distance).
-// Look 01 grade: warm macro product photography, creamy DOF on the ghost/rail
-// plane, thresholded bloom, subtle CA, ACES warm film grade, split-tone,
-// danger vignette, flash / wrongFlash / resFlash / burst / winGlow, grain + dither.
+// Look 01 v5 cinematic film pipeline:
+//  - Focus-plane depth of field centered on the ghost / lead spirits: in-focus
+//    emitters and orb arc stay crisp, the front table edge melts gently, the
+//    far room falls off into highlight-weighted, per-pixel-rotated creamy bokeh
+//    with a cool moonlit depth veil; near foreground deepens into warm shadow.
+//  - Higher-threshold, richer multi-scale bloom: tight core + mid halo +
+//    two-ring wide halo + restrained cool anamorphic streak on candle/ghost
+//    highlights, plus creamy warm halation; all driven by combo / flash /
+//    resFlash / winGlow / burst.
+//  - Gentle corner-weighted chromatic aberration (lens radial scaling).
+//  - Filmic ACES tonemap with controlled shoulder, slightly lower exposure and
+//    deeper S-curve: rich mahogany shadows, cool-ink/moonlit shadow split-tone
+//    against warm gold highlights, refined per-chapter grades (chapter 0 =
+//    Look 01 gold; chapters 1-11 distinct and moodier).
+//  - Optical lens vignette (tightens with danger) + letterbox-less top/bottom
+//    frame falloff, luma-weighted fine 35mm grain at film cadence + dither.
+// Tap budget: 3 base/CA + 24 DOF (conditional) + 38 bloom/streak = 65
+// (unchanged from v4; v3 was 77: 32 DOF + 42 bloom + 3 base/CA).
 
 @group(0) @binding(0) var srcTex: texture_2d<f32>;
 @group(0) @binding(1) var srcSamp: sampler;
@@ -50,6 +65,21 @@ fn hash2(p: vec2<f32>) -> f32 {
     return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
+fn vnoise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (vec2<f32>(3.0) - 2.0 * f);
+    let a = hash2(i);
+    let b = hash2(i + vec2<f32>(1.0, 0.0));
+    let c = hash2(i + vec2<f32>(0.0, 1.0));
+    let d = hash2(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+fn luminance(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
 fn aces(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
     let b = 0.03;
@@ -59,8 +89,157 @@ fn aces(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-fn luminance(c: vec3<f32>) -> f32 {
-    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+fn toSRGB(c: vec3<f32>) -> vec3<f32> {
+    let lo = c * 12.92;
+    let hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(lo, hi, c > vec3<f32>(0.0031308));
+}
+
+struct ChapGrade {
+    bloom: vec3<f32>,
+    shadow: vec3<f32>,
+    high: vec3<f32>,
+    wb: vec3<f32>,
+    sat: f32,
+    expo: f32,
+    contrast: f32,
+};
+
+// Per-chapter film grades. Chapter 0 is the untouched Look 01 gold baseline;
+// chapters 1-11 are distinct but restrained: linear white-balance bias,
+// bloom tint, split-tone shadows/highlights, saturation and contrast trim.
+fn chapterGrade(ch: i32) -> ChapGrade {
+    var g: ChapGrade;
+    g.bloom = vec3<f32>(1.0, 0.97, 0.92);
+    g.shadow = vec3<f32>(0.0);
+    g.high = vec3<f32>(0.0);
+    g.wb = vec3<f32>(1.0);
+    g.sat = 0.0;
+    g.expo = 0.0;
+    g.contrast = 0.0;
+    if (ch == 1) {
+        // The Conservatory — cool emerald glasshouse
+        g.bloom = vec3<f32>(0.86, 1.05, 0.96);
+        g.shadow = vec3<f32>(-0.008, 0.026, 0.018);
+        g.high = vec3<f32>(-0.004, 0.032, 0.016);
+        g.wb = vec3<f32>(0.95, 1.03, 0.99);
+        g.sat = -0.05;
+        g.expo = -0.01;
+        g.contrast = 0.0;
+    } else if (ch == 2) {
+        // The Library — amber lamplight, emerald shadow
+        g.bloom = vec3<f32>(1.07, 1.00, 0.74);
+        g.shadow = vec3<f32>(-0.008, 0.028, 0.008);
+        g.high = vec3<f32>(0.042, 0.030, -0.024);
+        g.wb = vec3<f32>(1.05, 1.00, 0.90);
+        g.sat = 0.05;
+        g.expo = -0.01;
+        g.contrast = 0.02;
+    } else if (ch == 3) {
+        // The Ballroom — dusty rose and plum
+        g.bloom = vec3<f32>(1.13, 0.80, 0.94);
+        g.shadow = vec3<f32>(0.008, 0.000, 0.028);
+        g.high = vec3<f32>(0.048, 0.008, 0.026);
+        g.wb = vec3<f32>(1.06, 0.94, 0.99);
+        g.sat = 0.03;
+        g.expo = 0.0;
+        g.contrast = 0.01;
+    } else if (ch == 4) {
+        // The Chapel — ivory and moonlit sapphire
+        g.bloom = vec3<f32>(0.86, 0.96, 1.13);
+        g.shadow = vec3<f32>(-0.010, 0.008, 0.032);
+        g.high = vec3<f32>(0.012, 0.022, 0.036);
+        g.wb = vec3<f32>(0.93, 0.99, 1.08);
+        g.sat = -0.08;
+        g.expo = 0.0;
+        g.contrast = 0.0;
+    } else if (ch == 5) {
+        // The Nursery — soft mint pastel
+        g.bloom = vec3<f32>(0.88, 1.08, 0.96);
+        g.shadow = vec3<f32>(-0.008, 0.020, 0.012);
+        g.high = vec3<f32>(0.004, 0.030, 0.018);
+        g.wb = vec3<f32>(0.96, 1.05, 0.99);
+        g.sat = -0.09;
+        g.expo = 0.03;
+        g.contrast = -0.03;
+    } else if (ch == 6) {
+        // The Observatory — deep indigo and starlight gold
+        g.bloom = vec3<f32>(0.84, 0.84, 1.17);
+        g.shadow = vec3<f32>(-0.004, 0.006, 0.040);
+        g.high = vec3<f32>(0.048, 0.032, -0.014);
+        g.wb = vec3<f32>(0.92, 0.92, 1.09);
+        g.sat = 0.06;
+        g.expo = -0.02;
+        g.contrast = 0.02;
+    } else if (ch == 7) {
+        // The Parlor — burgundy and candle rose
+        g.bloom = vec3<f32>(1.15, 0.82, 0.84);
+        g.shadow = vec3<f32>(0.016, 0.000, 0.014);
+        g.high = vec3<f32>(0.054, 0.010, -0.002);
+        g.wb = vec3<f32>(1.08, 0.92, 0.91);
+        g.sat = 0.04;
+        g.expo = -0.01;
+        g.contrast = 0.02;
+    } else if (ch == 8) {
+        // The Cellar — ember hearth orange
+        g.bloom = vec3<f32>(1.17, 0.86, 0.68);
+        g.shadow = vec3<f32>(0.018, 0.006, 0.000);
+        g.high = vec3<f32>(0.062, 0.026, -0.034);
+        g.wb = vec3<f32>(1.10, 0.95, 0.81);
+        g.sat = 0.06;
+        g.expo = -0.01;
+        g.contrast = 0.03;
+    } else if (ch == 9) {
+        // The Gallery — platinum silver monochrome
+        g.bloom = vec3<f32>(0.97, 0.99, 1.04);
+        g.shadow = vec3<f32>(-0.008, 0.000, 0.012);
+        g.high = vec3<f32>(0.018, 0.020, 0.024);
+        g.wb = vec3<f32>(0.98, 1.00, 1.04);
+        g.sat = -0.26;
+        g.expo = 0.0;
+        g.contrast = 0.04;
+    } else if (ch == 10) {
+        // The Bell Tower — bronze and cold cyan relay
+        g.bloom = vec3<f32>(1.05, 0.98, 0.84);
+        g.shadow = vec3<f32>(-0.012, 0.028, 0.042);
+        g.high = vec3<f32>(0.058, 0.026, -0.020);
+        g.wb = vec3<f32>(1.02, 0.97, 0.93);
+        g.sat = 0.05;
+        g.expo = -0.01;
+        g.contrast = 0.02;
+    } else if (ch == 11) {
+        // The Hollow Hour — eclipse violet and gold
+        g.bloom = vec3<f32>(0.86, 0.80, 1.17);
+        g.shadow = vec3<f32>(0.004, -0.004, 0.044);
+        g.high = vec3<f32>(0.058, 0.032, -0.018);
+        g.wb = vec3<f32>(0.93, 0.89, 1.11);
+        g.sat = 0.05;
+        g.expo = -0.03;
+        g.contrast = 0.03;
+    }
+    return g;
+}
+
+// Signed circle of confusion in pixels (<0 foreground, >0 background).
+// Focus band covers emitters + leads + ghost; far ramp is soft near the rail
+// and steep for the room so the backdrop melts without touching the orbs.
+fn cocAt(d: f32, ns: f32, nsp: f32, fs: f32, fsp: f32, mn: f32, mf: f32) -> f32 {
+    if (d < ns) {
+        let t = clamp((ns - d) / nsp, 0.0, 1.0);
+        return -(t * t) * mn;
+    }
+    if (d > fs) {
+        let t = clamp((d - fs) / fsp, 0.0, 1.0);
+        return (t * t) * mf;
+    }
+    return 0.0;
+}
+
+// Subtle lens foreground melt at the very bottom of the landscape frame
+// (front table edge / reflections below the emitter arc).
+fn bottomCoc(py: f32, land: f32, maxBottom: f32) -> f32 {
+    let bt = smoothstep(0.84, 1.06, py) * land;
+    return -bt * bt * maxBottom;
 }
 
 fn tap(uv: vec2<f32>) -> vec4<f32> {
@@ -87,120 +266,197 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let winGlow = clamp(F.h8.z, 0.0, 1.0);
     let resFlash = clamp(F.h10.x, 0.0, 1.0);
     let burst = clamp(F.h10.y, 0.0, 1.0);
+    // Chapter palette index from F.h10.z (halves); bad values fall back to 0.
+    var chap = 0;
+    let chapRaw = F.h10.z;
+    if (chapRaw >= 0.0 && chapRaw <= 11.0) {
+        let ci = i32(chapRaw + 0.5);
+        if (chapRaw == f32(ci)) { chap = ci; }
+    }
+    let cg = chapterGrade(chap);
 
     let land = smoothstep(0.95, 1.35, aspect);
-    // Focus follows the ghost / central rail plane; the front emitters stay
-    // crisp, the far backdrop melts into creamy bokeh.
-    let focus = mix(6.00, 3.90, land);
-    let nearStart = mix(4.35, 2.50, land);
-    let farStart = mix(6.60, 4.45, land);
-    let nearSpan = mix(2.20, 1.60, land);
-    let farSpan = mix(4.50, 5.00, land);
-    let maxCoc = clamp(res.y * 0.016, 8.0, 20.0);
+    let focus = mix(6.05, 4.02, land);
+    let nearStart = focus - mix(0.62, 1.06, land);
+    let farStart = focus + mix(0.56, 0.53, land);
+    let nearSpan = mix(1.10, 0.55, land);
+    let farSpan = mix(2.70, 3.40, land);
+    let maxNear = clamp(res.y * 0.013, 5.0, 18.0);
+    let maxFar = clamp(res.y * 0.045, 21.0, 44.0);
+    let maxBottom = clamp(res.y * 0.015, 4.0, 14.0);
 
-    let base = tap(uv);
-    let centerDepth = base.a;
-    var cocC = 0.0;
-    if (centerDepth < nearStart) {
-        cocC = (nearStart - centerDepth) / nearSpan;
-    } else if (centerDepth > farStart) {
-        cocC = (centerDepth - farStart) / farSpan;
+    // --- Base taps: natural corner-weighted chromatic aberration (radial R/B
+    // scaling, near-zero at center, strongest in the corners). The green
+    // channel holds lens center; depth comes from the unshifted sample.
+    let dir = uv - vec2<f32>(0.5);
+    let r2n = clamp(dot(dir, dir) * 2.0, 0.0, 1.0);
+    let caAmt = 0.00025 + 0.0019 * r2n * r2n;
+    let base0 = tap(uv);
+    let baseR = tap(uv + dir * caAmt);
+    let baseB = tap(uv - dir * caAmt);
+    let base = vec4<f32>(baseR.r, base0.g, baseB.b, base0.a);
+    let centerDepth = base0.a;
+
+    var cocC = cocAt(centerDepth, nearStart, nearSpan, farStart, farSpan, maxNear, maxFar);
+    if (centerDepth < farStart) {
+        let bc = bottomCoc(uv.y, land, maxBottom);
+        if (bc < cocC) { cocC = bc; }
     }
-    cocC = clamp(cocC, 0.0, 1.0) * maxCoc;
 
-    // --- Creamy depth of field (golden-angle disc, scatter-as-gather)
+    // --- Creamy depth of field (highlight-weighted soft bokeh gather)
     var col = base.rgb;
-    if (cocC > 0.35) {
-        var acc = base.rgb;
-        var wsum = 1.0;
-        for (var i = 0; i < 32; i = i + 1) {
-            let tt = (f32(i) + 0.5) / 32.0;
-            let ang = f32(i) * 2.39996323 + 0.6;
-            let rad = sqrt(tt) * cocC;
+    let radC = abs(cocC);
+    if (radC > 0.35) {
+        let ign = fract(52.9829189 * fract(dot(in.pos.xy, vec2<f32>(0.06711056, 0.00583715))));
+        let rot = ign * 6.2831853;
+        // Highlight-weighted gather: bright practicals resolve into creamy,
+        // round bokeh discs while the dark room softens evenly.
+        let baseHw = 1.0 + 1.15 * smoothstep(0.40, 1.90, luminance(base.rgb));
+        var acc = base.rgb * baseHw;
+        var wsum = baseHw;
+        for (var i = 0; i < 24; i = i + 1) {
+            let ft = (f32(i) + 0.5) / 24.0;
+            let ang = f32(i) * 2.39996323 + rot;
+            let rad = sqrt(ft) * radC;
             let off = vec2<f32>(cos(ang), sin(ang)) * rad / res;
-            let s = tap(uv + off);
-            var sc = 0.0;
-            if (s.a < nearStart) {
-                sc = (nearStart - s.a) / nearSpan;
-            } else if (s.a > farStart) {
-                sc = (s.a - farStart) / farSpan;
+            let suv = uv + off;
+            let s = tap(suv);
+            var sc = cocAt(s.a, nearStart, nearSpan, farStart, farSpan, maxNear, maxFar);
+            if (s.a < farStart) {
+                let sbc = bottomCoc(suv.y, land, maxBottom);
+                if (sbc < sc) { sc = sbc; }
             }
-            sc = clamp(sc, 0.0, 1.0) * maxCoc;
-            let w = smoothstep(rad - 1.4, rad + 1.4, sc);
+            // A sample contributes only by its own blur radius: sharp
+            // foreground stays crisp against bokeh (no halos / rosettes).
+            let cov = smoothstep(rad - 1.0, rad + 1.0, abs(sc));
+            // Smooth triangular disc kernel -> creamy, rim-free falloff.
+            let k = (1.0 - ft) * cov;
+            let hw = 1.0 + 1.15 * smoothstep(0.40, 1.90, luminance(s.rgb));
+            let w = k * hw;
             acc = acc + s.rgb * w;
             wsum = wsum + w;
         }
         col = acc / wsum;
+        // Subtle depth stratification inside the blurred regions only (in-focus
+        // ghost / leads / emitters / HUD never receive it): far room cools into
+        // moonlit blue haze, near foreground melts into deeper warm shadow.
+        if (centerDepth > farStart) {
+            let farD = smoothstep(farStart, farStart + farSpan * 0.9, centerDepth);
+            col = mix(col, col * vec3<f32>(0.86, 0.94, 1.11) + vec3<f32>(0.004, 0.008, 0.018), farD * 0.45);
+        } else if (centerDepth < nearStart) {
+            let nearD = 1.0 - smoothstep(nearStart - nearSpan, nearStart, centerDepth);
+            col = col * mix(1.0, 0.86, nearD * 0.55);
+        }
     }
 
-    // --- Thresholded two-scale bloom: ring-sampled for smooth circular bokeh (no rosettes)
-    let spx = res.y / 1080.0;
-    var bloom = softBloom(base.rgb, 1.05, 0.55) * 1.3;
-    for (var i = 0; i < 8; i = i + 1) {
-        let ang = f32(i) * 0.785398 + 0.2;
-        let off = vec2<f32>(cos(ang), sin(ang)) * (4.5 * spx) / res;
-        bloom = bloom + softBloom(tap(uv + off).rgb, 1.05, 0.55) * 1.15;
-    }
-    for (var i = 0; i < 10; i = i + 1) {
-        let ang = f32(i) * 0.628319 + 0.6;
-        let off = vec2<f32>(cos(ang), sin(ang)) * (8.0 * spx) / res;
-        bloom = bloom + softBloom(tap(uv + off).rgb, 1.05, 0.55) * 0.85;
-    }
-    for (var i = 0; i < 16; i = i + 1) {
-        let ang = f32(i) * 0.392699 + 1.1;
-        let off = vec2<f32>(cos(ang), sin(ang)) * (14.0 * spx) / res;
-        bloom = bloom + softBloom(tap(uv + off).rgb, 1.05, 0.55) * 0.60;
-    }
-    bloom = bloom / 28.6;
-    var tight = softBloom(base.rgb, 1.65, 0.8) * 1.2;
+    // --- Thresholded multi-scale bloom (38 taps):
+    //     8 tight core + 10 mid halo + 12 wide halo + 8 anamorphic streak
+    let ry = res.y;
+
+    // Tight core (candle / ghost / orb speculars) — higher threshold keeps
+    // flat table/ghost mids clean while hot cores still bloom.
+    var tight = softBloom(base.rgb, 0.96, 0.50);
     for (var i = 0; i < 8; i = i + 1) {
         let ang = f32(i) * 0.785398 + 0.35;
-        let off = vec2<f32>(cos(ang), sin(ang)) * (4.0 * spx) / res;
-        tight = tight + softBloom(tap(uv + off).rgb, 1.65, 0.8);
+        let off = vec2<f32>(cos(ang), sin(ang)) * (0.0052 * ry) / res;
+        tight = tight + softBloom(tap(uv + off).rgb, 0.96, 0.50) * 0.85;
     }
-    tight = tight / 9.2;
-    let bloomStr = 0.28 + 0.10 * combo + 0.50 * flash + 0.45 * resFlash + 0.42 * winGlow + 0.16 * burst;
-    col = col + (bloom * 0.95 + tight * 0.35) * bloomStr * vec3<f32>(1.0, 0.97, 0.92);
-    // warm halation on highlights
-    col = col + bloom.r * bloomStr * vec3<f32>(0.14, 0.02, -0.05);
+    tight = tight / 7.8;
 
-    // --- Subtle chromatic aberration
-    let dir = uv - vec2<f32>(0.5);
-    let caAmt = 0.0009 + 0.0012 * dot(dir, dir);
-    let rS = tap(uv + dir * caAmt).r;
-    let bS = tap(uv - dir * caAmt).b;
-    col.r = mix(col.r, rS, 0.55);
-    col.b = mix(col.b, bS, 0.55);
+    // Mid halo
+    var mid = softBloom(base.rgb, 0.80, 0.44) * 0.8;
+    for (var i = 0; i < 10; i = i + 1) {
+        let ang = f32(i) * 0.628319 + 0.6;
+        let off = vec2<f32>(cos(ang), sin(ang)) * (0.0140 * ry) / res;
+        mid = mid + softBloom(tap(uv + off).rgb, 0.80, 0.44);
+    }
+    mid = mid / 10.8;
 
-    // --- ACES filmic warm grade + split tone
-    col = col * vec3<f32>(1.07, 1.0, 0.91);
-    col = col * (0.94 + 0.06 * mood + 0.05 * resFlash);
-    col = aces(col * 1.06);
-    col = pow(col, vec3<f32>(1.0 / 2.2));
+    // Wide soft halo: 12 taps split across two concentric rings (6 inner at
+    // 0.026 ry + 6 outer at 0.046 ry) -> luxurious, ring-free candle/ghost halo.
+    var wide = softBloom(base.rgb, 0.68, 0.38) * 0.6;
+    for (var i = 0; i < 12; i = i + 1) {
+        let inner = (i & 1) == 0;
+        let ang = f32(i >> 1) * 1.047198 + (select(0.523599, 0.0, inner)) + 1.1;
+        let wr = select(0.046, 0.026, inner) * ry;
+        let off = vec2<f32>(cos(ang), sin(ang)) * wr / res;
+        wide = wide + softBloom(tap(uv + off).rgb, 0.68, 0.38);
+    }
+    wide = wide / 12.6;
+
+    // Faint anamorphic horizontal streak on candle / ghost highlights:
+    // 4 mirrored pairs (8 taps) along the lens axis -> continuous thin flare.
+    var streak = softBloom(base.rgb, 1.00, 0.44);
+    let sx1 = 0.0045 * ry;
+    streak = streak + softBloom(tap(uv + vec2<f32>(sx1 / res.x, 0.0)).rgb, 1.00, 0.44) * 0.90;
+    streak = streak + softBloom(tap(uv - vec2<f32>(sx1 / res.x, 0.0)).rgb, 1.00, 0.44) * 0.90;
+    let sx2 = 0.0115 * ry;
+    streak = streak + softBloom(tap(uv + vec2<f32>(sx2 / res.x, 0.0)).rgb, 1.00, 0.44) * 0.72;
+    streak = streak + softBloom(tap(uv - vec2<f32>(sx2 / res.x, 0.0)).rgb, 1.00, 0.44) * 0.72;
+    let sx3 = 0.020 * ry;
+    streak = streak + softBloom(tap(uv + vec2<f32>(sx3 / res.x, 0.0)).rgb, 1.00, 0.44) * 0.50;
+    streak = streak + softBloom(tap(uv - vec2<f32>(sx3 / res.x, 0.0)).rgb, 1.00, 0.44) * 0.50;
+    let sx4 = 0.031 * ry;
+    streak = streak + softBloom(tap(uv + vec2<f32>(sx4 / res.x, 0.0)).rgb, 1.00, 0.44) * 0.32;
+    streak = streak + softBloom(tap(uv - vec2<f32>(sx4 / res.x, 0.0)).rgb, 1.00, 0.44) * 0.32;
+    streak = streak / 5.72;
+
+    let bloomStr = 0.34 + 0.12 * combo + 0.70 * flash + 0.64 * resFlash + 0.60 * winGlow + 0.26 * burst;
+    let glow = (tight * 0.44 + mid * 0.30 + wide * 0.34) * bloomStr * cg.bloom;
+    col = col + glow;
+    // creamy warm halation around the widest highlights (candle / ghost cores)
+    let haloR = wide.r * 0.95 + mid.r * 0.22;
+    col = col + vec3<f32>(haloR) * bloomStr * vec3<f32>(0.165, 0.052, 0.004);
+    // anamorphic streak (cool lens coating, picked slightly toward grade)
+    let streakStr = 0.82 + 0.10 * combo + 0.60 * flash + 0.50 * resFlash + 0.60 * winGlow + 0.25 * burst;
+    let streakLum = dot(streak, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let streakTint = vec3<f32>(0.46, 0.72, 1.0) * mix(vec3<f32>(1.0), cg.bloom, 0.16);
+    col = col + vec3<f32>(streakLum) * streakTint * streakStr * 0.52;
+
+    // --- Filmic tonemap: slightly lower exposure, warmer Look 01 balance,
+    //     clean ACES highlight shoulder, chapter white balance
+    col = col * vec3<f32>(1.075, 0.995, 0.885) * cg.wb;
+    let expo = 0.895 + 0.06 * mood + 0.05 * resFlash + cg.expo;
+    col = col * expo;
+    var tm = aces(col * 1.055);
+    // gentle highlight rolloff toward luminous film white (keeps hue, avoids clipping neon)
+    let tl = luminance(tm);
+    tm = mix(tm, vec3<f32>(tl) + (tm - vec3<f32>(tl)) * 0.86, smoothstep(0.68, 1.0, tl) * 0.68);
+    col = toSRGB(tm);
+
+    // --- Display-space Look 01 split-tone: cool-ink/moonlit shadows, golden highlights
     let l2 = luminance(col);
-    let shadowW = 1.0 - smoothstep(0.0, 0.45, l2);
+    let shadowW = 1.0 - smoothstep(0.0, 0.44, l2);
     let hiW = smoothstep(0.50, 1.0, l2);
-    col = col + vec3<f32>(-0.006, 0.004, 0.014) * shadowW;
-    col = col + vec3<f32>(0.022, 0.010, -0.012) * hiW;
-    // gentle contrast + saturation
-    col = mix(vec3<f32>(luminance(col)), col, 1.08);
-    col = col * (1.0 - 0.20) + (col * col * (vec3<f32>(3.0) - 2.0 * col)) * 0.20;
+    col = col + vec3<f32>(-0.013, 0.003, 0.024) * shadowW;
+    col = col + vec3<f32>(0.028, 0.012, -0.017) * hiW;
+    // saturation (+ chapter trim) and deeper filmic S-curve (rich mahogany mids)
+    col = mix(vec3<f32>(luminance(col)), col, 1.09 + cg.sat);
+    let scMix = clamp(0.32 + cg.contrast, 0.08, 0.54);
+    col = mix(col, col * col * (vec3<f32>(3.0) - 2.0 * col), scMix);
+    // chapter split-tone (0 = bypass); shadow tint fades out of pure black
+    if (chap > 0) {
+        let cgl = luminance(col);
+        let cshW = (1.0 - smoothstep(0.0, 0.48, cgl)) * smoothstep(0.0, 0.08, cgl);
+        let chiW = smoothstep(0.42, 0.98, cgl);
+        col = col + cg.shadow * cshW + cg.high * chiW;
+    }
 
     // --- Event flashes & tints
     if (flash > 0.001) {
-        col = col + vec3<f32>(1.0, 0.86, 0.66) * flash * 0.15;
-        col = col * (1.0 + 0.04 * flash);
+        col = col + vec3<f32>(1.0, 0.86, 0.66) * flash * 0.17;
+        col = col * (1.0 + 0.045 * flash);
     }
     if (resFlash > 0.001) {
-        col = col + vec3<f32>(1.0, 0.78, 0.34) * resFlash * 0.075;
-        col = mix(col, col * vec3<f32>(1.13, 1.03, 0.84) + vec3<f32>(0.02, 0.012, 0.0), clamp(resFlash * 0.55, 0.0, 0.55));
+        col = col + vec3<f32>(1.0, 0.78, 0.34) * resFlash * 0.08;
+        col = mix(col, col * vec3<f32>(1.15, 1.04, 0.82) + vec3<f32>(0.022, 0.013, 0.0), clamp(resFlash * 0.55, 0.0, 0.55));
     }
     if (burst > 0.001) {
-        col = mix(col, col * vec3<f32>(0.86, 0.98, 1.13) + vec3<f32>(0.0, 0.010, 0.022), 0.55 * burst);
+        col = mix(col, col * vec3<f32>(0.86, 0.98, 1.14) + vec3<f32>(0.0, 0.012, 0.026), 0.55 * burst);
     }
     if (winGlow > 0.001) {
-        col = col + vec3<f32>(1.0, 0.82, 0.45) * winGlow * 0.05;
-        col = mix(col, col * vec3<f32>(1.06, 1.01, 0.92), winGlow * 0.55);
+        col = col + vec3<f32>(1.0, 0.82, 0.45) * winGlow * 0.055;
+        col = mix(col, col * vec3<f32>(1.07, 1.02, 0.92), winGlow * 0.55);
     }
     if (wrong > 0.001) {
         let wl = luminance(col);
@@ -210,21 +466,35 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
         col = col * mix(1.0, 0.72, we * wrong) + vec3<f32>(0.10, 0.0, 0.0) * we * wrong;
     }
 
-    // --- Danger: exposure dip, slight drain, tightening vignette
+    // --- Lens vignette + letterbox-less top/bottom frame focus + danger cue
     col = col * (1.0 - 0.07 * danger);
     let dl = luminance(col);
     col = mix(col, vec3<f32>(dl, dl, dl), 0.12 * danger);
-    let vig = clamp(0.28 + 0.34 * danger - 0.05 * winGlow, 0.0, 0.80);
     let dv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
-    let v = 1.0 - smoothstep(0.30, 0.82, dv);
-    col = col * mix(1.0, v, vig);
-    col = mix(col, col * vec3<f32>(1.0, 0.82, 0.78), danger * (1.0 - v) * 0.8);
+    let vedge = smoothstep(0.30, 0.86, dv);
+    let vig = clamp(0.31 + 0.34 * danger - 0.05 * winGlow, 0.0, 0.83);
+    col = col * (1.0 - vig * vedge * (0.80 + 0.20 * vedge));
+    // subtle cinema framing: gentle falloff at top/bottom edges, stronger in corners
+    let tbed = smoothstep(0.70, 1.06, abs(uv.y * 2.0 - 1.0));
+    let sidef = smoothstep(0.55, 1.0, abs(uv.x * 2.0 - 1.0));
+    let frameDark = 0.13 * tbed * (0.72 + 0.28 * sidef);
+    col = col * (1.0 - frameDark);
+    col = mix(col, col * vec3<f32>(1.0, 0.82, 0.78), danger * vedge * 0.85);
 
-    // --- Fine film grain + dither
-    let n = hash2(in.pos.xy + vec2<f32>(time * 17.0, time * 9.0)) - 0.5;
-    let g2 = hash2(in.pos.xy * 1.9 + vec2<f32>(4.0, 9.0)) - 0.5;
-    let dth = (hash2(in.pos.xy + vec2<f32>(0.37, 0.71)) - 0.5) / 255.0;
-    col = col + vec3<f32>(n * 0.020 + g2 * 0.004 + dth);
+    // --- Fine 35mm grain (luma-weighted, film cadence) + triangular dither
+    let tf = floor(time * 18.0);
+    let gp = in.pos.xy;
+    let gseed = vec2<f32>(tf * 13.73, tf * 7.31);
+    let fine = (hash2(gp + gseed) + hash2(gp * 1.07 + vec2<f32>(19.3, 41.1) + gseed * 1.9)) - 1.0;
+    let coarse = vnoise(gp * 0.54 + vec2<f32>(tf * 5.3, tf * 3.1)) - 0.5;
+    let gl = luminance(col);
+    let gsh = smoothstep(0.010, 0.12, gl);
+    let ghl = 1.0 - 0.55 * smoothstep(0.65, 0.98, gl);
+    let gw = gsh * ghl;
+    let grain = (fine * 0.56 + coarse * 0.44) * 0.038 * gw;
+    col = col + vec3<f32>(grain);
+    let dth = (hash2(in.pos.xy + vec2<f32>(0.37, 0.71)) + hash2(in.pos.xy + vec2<f32>(11.3, 5.9)) - 1.0) / 255.0;
+    col = col + vec3<f32>(dth);
 
     col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(col, 1.0);

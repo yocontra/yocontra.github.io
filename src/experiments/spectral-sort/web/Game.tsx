@@ -197,6 +197,8 @@ export default function Game() {
     let splashDismissed = false
     let rive: Rive | null = null
     let rafId = 0
+    let clockTimer = 0
+    let lastClockDay = -1
     let resizeObserver: ResizeObserver | null = null
     let bootProp: ViewModelInstanceString | null = null
     let saveProp: ViewModelInstanceString | null = null
@@ -265,6 +267,38 @@ export default function Game() {
       rafId = requestAnimationFrame(poll)
     }
 
+    // Refresh day/week/dayLabel when UTC midnight passes while the tab stays
+    // open or the app returns from the background (re-read by main.as each frame).
+    const applyClock = () => {
+      const dayNum = Math.floor(Date.now() / 86_400_000)
+      if (dayNum === lastClockDay) {
+        return
+      }
+      lastClockDay = dayNum
+      const weekNum = Math.floor((dayNum + 3) / 7)
+      if (dayProp) {
+        dayProp.value = dayNum
+      }
+      if (weekProp) {
+        weekProp.value = weekNum
+      }
+      if (dayLabelProp) {
+        try {
+          dayLabelProp.value = new Date(dayNum * 86_400_000)
+            .toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+            .toUpperCase()
+        } catch {
+          dayLabelProp.value = 'TODAY'
+        }
+      }
+    }
+
+    const handleClockVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        applyClock()
+      }
+    }
+
     const handleLoad = () => {
       if (disposed || failed || !rive) {
         return
@@ -286,22 +320,10 @@ export default function Game() {
       lastHaptic = hapticProp?.value ?? 0
       // UTC day / Monday-aligned week drive the seeded Daily Seance and Weekly
       // Haunt. The host is the clock; the Rive script stays deterministic.
-      const dayNum = Math.floor(Date.now() / 86_400_000)
-      const weekNum = Math.floor((dayNum + 3) / 7)
-      if (dayProp) {
-        dayProp.value = dayNum
-      }
-      if (weekProp) {
-        weekProp.value = weekNum
-      }
-      if (dayLabelProp) {
-        try {
-          dayLabelProp.value = new Date(dayNum * 86_400_000)
-            .toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-            .toUpperCase()
-        } catch {
-          dayLabelProp.value = 'TODAY'
-        }
+      applyClock()
+      if (clockTimer === 0) {
+        clockTimer = globalThis.setInterval(applyClock, 30_000)
+        document.addEventListener('visibilitychange', handleClockVisibility)
       }
       if (bootProp) {
         bootProp.value = readSavedGame() ?? ''
@@ -366,6 +388,11 @@ export default function Game() {
     return () => {
       disposed = true
       stopLoop()
+      if (clockTimer !== 0) {
+        globalThis.clearInterval(clockTimer)
+        clockTimer = 0
+      }
+      document.removeEventListener('visibilitychange', handleClockVisibility)
       globalThis.removeEventListener('keydown', handleKeyDown)
       globalThis.removeEventListener('resize', handleResize)
       globalThis.visualViewport?.removeEventListener('resize', handleResize)
@@ -381,13 +408,17 @@ export default function Game() {
     event.currentTarget.focus({ preventScroll: true })
   }
 
+  const handleRetry = () => {
+    globalThis.location.reload()
+  }
+
   return (
     <>
       <canvas
         ref={canvasRef}
         className="ss-canvas"
         tabIndex={0}
-        aria-label="Spectral Sort. Tap the glowing vessel that matches the lead spirit before it reaches the veil. Keyboard: 1 to 5 choose an emitter, Space confirms, P pauses, R restarts."
+        aria-label="Spectral Sort. Tap the glowing vessel that matches the lead spirit before it reaches the veil. Campaign chapters, Daily Seance, Weekly Haunt, Midnight Loop endless mode, and the Spirit Album are on the title screen. Keyboard: 1 to 5 choose an emitter, Space confirms, P pauses, R restarts."
         onPointerDown={handlePointerDown}
       />
       <div className="ss-sr-only" role="note" aria-label="Spectral Sort controls">
@@ -409,6 +440,9 @@ export default function Game() {
               Try a current version of Chrome, Safari, Firefox, or Edge with hardware acceleration
               enabled.
             </p>
+            <button type="button" className="ss-fallback-retry" onClick={handleRetry}>
+              Try Again
+            </button>
           </div>
         </div>
       ) : null}

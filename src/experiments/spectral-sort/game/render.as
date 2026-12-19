@@ -16,6 +16,7 @@ import {
     GPUCanvas,
     GPUTexture,
     GPUTextureDesc,
+    GPUTextureView,
     GPUPassDesc,
     GPUColorAttachment,
     GPUSampler,
@@ -34,6 +35,7 @@ import {
     LANE_INNER,
     KIND_VEILED,
     KIND_WILDCARD,
+    KIND_CURSED,
     ORB_Y,
     INNER_ORB_Y,
     STATE_WON,
@@ -46,17 +48,24 @@ export class RenderCore {
     context: Context? = null;
     canvas: GPUCanvas? = null;
     hdr: GPUTexture? = null;
+    ldr: GPUTexture? = null;
+    hdrView: GPUTextureView? = null;
+    ldrView: GPUTextureView? = null;
     scenePipeline: GPUPipeline? = null;
     postPipeline: GPUPipeline? = null;
+    fxaaPipeline: GPUPipeline? = null;
     sceneLayout: GPUBindGroupLayout? = null;
     postLayout: GPUBindGroupLayout? = null;
+    fxaaLayout: GPUBindGroupLayout? = null;
     sceneGroup: GPUBindGroup? = null;
     postGroup: GPUBindGroup? = null;
+    fxaaGroup: GPUBindGroup? = null;
     sampler: GPUSampler? = null;
     blitSampler: ImageSampler = ImageSampler();
     ubo: GPUBuffer? = null;
     ubuf: ArrayBuffer = Buffer.create(UBO_SIZE);
     hdrFormat: TextureFormat = TextureFormat.rgba16float;
+    ldrFormat: TextureFormat = TextureFormat.rgba8unorm;
     ready: bool = false;
 
     width: f64 = 1920.0;
@@ -65,6 +74,8 @@ export class RenderCore {
     renderW: i32 = 1280;
     renderH: i32 = 720;
     quality: f32 = 1.0;
+    targetW: i32 = 0;
+    targetH: i32 = 0;
 
     orbPos: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
     orbMeta: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
@@ -84,8 +95,9 @@ export class RenderCore {
         this.context = context;
         let scene = context.shader("scene");
         let post = context.shader("post");
-        if (scene == null || post == null) {
-            context.log("render: missing shader scene/post");
+        let fxaa = context.shader("fxaa");
+        if (scene == null || post == null || fxaa == null) {
+            context.log("render: missing shader scene/post/fxaa");
             return false;
         }
         let canvas = context.gpuCanvas(1280, 720);
@@ -110,22 +122,37 @@ export class RenderCore {
         sceneDesc.colorTargets = [sceneTarget];
         this.scenePipeline = new GPUPipeline(sceneDesc);
 
+        // Final LDR target and the FXAA destination share the canvas format,
+        // so FXAA reads display-space sRGB values as stored and writes them
+        // back without any format conversion.
+        this.ldrFormat = <TextureFormat>canvas.format;
+
         let postDesc = new GPUPipelineDesc();
         postDesc.vertexModule = post;
         postDesc.fragmentModule = post;
         let postTarget = new GPUColorTargetDesc();
-        postTarget.format = <TextureFormat>canvas.format;
+        postTarget.format = this.ldrFormat;
         postDesc.colorTargets = [postTarget];
         this.postPipeline = new GPUPipeline(postDesc);
 
+        let fxaaDesc = new GPUPipelineDesc();
+        fxaaDesc.vertexModule = fxaa;
+        fxaaDesc.fragmentModule = fxaa;
+        let fxaaTarget = new GPUColorTargetDesc();
+        fxaaTarget.format = this.ldrFormat;
+        fxaaDesc.colorTargets = [fxaaTarget];
+        this.fxaaPipeline = new GPUPipeline(fxaaDesc);
+
         let sceneLayout = GPUBindGroupLayout.fromShader(scene, 0);
         let postLayout = GPUBindGroupLayout.fromShader(post, 0);
-        if (sceneLayout == null || postLayout == null) {
+        let fxaaLayout = GPUBindGroupLayout.fromShader(fxaa, 0);
+        if (sceneLayout == null || postLayout == null || fxaaLayout == null) {
             context.log("render: no bind group layout");
             return false;
         }
         this.sceneLayout = sceneLayout;
         this.postLayout = postLayout;
+        this.fxaaLayout = fxaaLayout;
         let ubo = this.ubo;
         if (ubo != null) {
             this.sceneGroup = new GPUBindGroup(sceneLayout, [new GPUBindGroupUBO(0, ubo)]);
@@ -144,64 +171,149 @@ export class RenderCore {
     setQuality(q: f32): void {
         if (q < 0.5) { q = 0.5; }
         if (q > 1.3) { q = 1.3; }
+        if (Math.abs(<f64>(q - this.quality)) < 0.0005) { return; }
         this.quality = q;
-        this.updateTargets();
+        this.updateTargets(true);
     }
 
     resize(width: f64, height: f64, scale: f64): void {
         this.width = width;
         this.height = height;
         this.scale = scale;
-        this.updateTargets();
+        this.updateTargets(false);
     }
 
-    private updateTargets(): void {
+    // Aspect of the 3D render target, which is exactly what pack() sends to
+    // the scene shader (h0.y). HUD projections use this so scene camera and
+    // overlay anchors can never disagree, even after integer rounding.
+    aspect(): f32 {
+        if (this.renderH <= 0) { return 1.0; }
+        return <f32>this.renderW / <f32>this.renderH;
+    }
+
+    private updateTargets(smooth: bool): void {
         let canvas = this.canvas;
         if (canvas == null) { return; }
+        if (this.width <= 0.0 || this.height <= 0.0) { return; }
+        this.computeTarget();
+        if (this.targetW <= 0 || this.targetH <= 0) { return; }
+        if (this.hdr == null || !smooth) {
+            this.applyTarget(this.targetW, this.targetH);
+        } else {
+            this.stepTarget();
+        }
+    }
+
+    private computeTarget(): void {
         let w = this.width;
         let h = this.height;
         if (w <= 0.0 || h <= 0.0) { return; }
-        let aspect = <f32>(w / h);
-        // Pixel budget for the 3D pass: keeps phones and 4K desktops honest.
-        let canvasPx = w * this.scale * h * this.scale;
-        let budget = canvasPx * 0.45;
-        if (budget < 260000.0) { budget = 260000.0; }
-        if (budget > 1150000.0) { budget = 1150000.0; }
-        budget = budget * <f64>this.quality * <f64>this.quality;
-        let th = <f64>Math.sqrt(budget / <f64>aspect);
-        let tw = th * <f64>aspect;
-        let maxSide = 1600.0;
-        if (tw > maxSide) { tw = maxSide; th = maxSide / <f64>aspect; }
-        if (th > maxSide) { th = maxSide; tw = maxSide * <f64>aspect; }
-        let rw = <i32>(tw + 0.5);
+        let aspect = w / h;
+        // Device pixels per layout point: `scale` from Layout.resize is the
+        // presenting surface's density (DPR). Clamp to [1, 3]: below 1 snaps
+        // to layout size, 3x is the densest panel worth shading natively.
+        let dpr = this.scale;
+        if (dpr < 1.0) { dpr = 1.0; }
+        if (dpr > 3.0) { dpr = 3.0; }
+        // Native full-DPI budget: at quality 1.0 this is exactly the canvas'
+        // device pixels (w*dpr x h*dpr). Quality scales the pixel budget by
+        // q*q around native so adaptive resolution can still step below it.
+        let nativePx = w * dpr * h * dpr;
+        let q = <f64>this.quality;
+        let budget = nativePx * q * q;
+        // Allocation ceiling: longest side 4096 and total under ~8.85 MP (a
+        // hair above 4K UHD), always preserving display aspect, so huge
+        // high-DPR surfaces can never request an unbounded target.
+        let MAX_SIDE: f64 = 4096.0;
+        let MAX_PX: f64 = 8847360.0;
+        let th = Math.sqrt(budget / aspect);
+        let tw = th * aspect;
+        if (tw > MAX_SIDE) { tw = MAX_SIDE; th = MAX_SIDE / aspect; }
+        if (th > MAX_SIDE) { th = MAX_SIDE; tw = MAX_SIDE * aspect; }
+        let px = tw * th;
+        if (px > MAX_PX) {
+            let s = Math.sqrt(MAX_PX / px);
+            tw = tw * s;
+            th = th * s;
+        }
         let rh = <i32>(th + 0.5);
-        // Preserve aspect when clamping tiny budgets so scene camera and
-        // render.as::project (HUD anchors) never drift apart.
-        if (rw < 160) {
-            rw = 160;
-            rh = <i32>(160.0 / <f64>aspect + 0.5);
+        let rw = <i32>(<f64>rh * aspect + 0.5);
+        // Preserve aspect on tiny budgets so the camera framing stays sane;
+        // renderW/renderH are kept even so sampling stays stable.
+        if (rw < 128) {
+            rw = 128;
+            rh = <i32>(128.0 / aspect + 0.5);
         }
-        if (rh < 160) {
-            rh = 160;
-            rw = <i32>(160.0 * <f64>aspect + 0.5);
+        if (rh < 128) {
+            rh = 128;
+            rw = <i32>(128.0 * aspect + 0.5);
         }
-        if (rw == this.renderW && rh == this.renderH && this.hdr != null) {
-            return;
-        }
+        if ((rw & 1) != 0) { rw += 1; }
+        if ((rh & 1) != 0) { rh += 1; }
+        this.targetW = rw;
+        this.targetH = rh;
+    }
+
+    private applyTarget(rw: i32, rh: i32): void {
+        let canvas = this.canvas;
+        if (canvas == null) { return; }
+        if (rw == this.renderW && rh == this.renderH && this.hdr != null) { return; }
+        if (!canvas.resize(<u32>rw, <u32>rh)) { return; }
         this.renderW = rw;
         this.renderH = rh;
-        if (!canvas.resize(<u32>rw, <u32>rh)) { return; }
         this.createTargets(<u32>rw, <u32>rh);
     }
 
+    // Walk the render resolution toward targetW/H in small steps (~6%/frame)
+    // so adaptive quality changes read as a subtle settle, never a snap.
+    private stepTarget(): void {
+        let cw = this.renderW;
+        let ch = this.renderH;
+        if (cw <= 0 || ch <= 0) {
+            this.applyTarget(this.targetW, this.targetH);
+            return;
+        }
+        if (cw == this.targetW && ch == this.targetH) { return; }
+        let dw = this.targetW - cw;
+        let dh = this.targetH - ch;
+        let limW = <i32>(<f64>cw * 0.06);
+        let limH = <i32>(<f64>ch * 0.06);
+        limW = (limW / 2) * 2;
+        limH = (limH / 2) * 2;
+        if (limW < 6) { limW = 6; }
+        if (limH < 6) { limH = 6; }
+        let sw = dw > limW ? limW : (dw < -limW ? -limW : dw);
+        let sh = dh > limH ? limH : (dh < -limH ? -limH : dh);
+        let nw = cw + sw;
+        let nh = ch + sh;
+        if (nw < 128) { nw = 128; }
+        if (nh < 128) { nh = 128; }
+        this.applyTarget(nw, nh);
+    }
+
     private createTargets(w: u32, h: u32): void {
-        let desc = new GPUTextureDesc();
-        desc.width = w;
-        desc.height = h;
-        desc.format = this.hdrFormat;
-        desc.renderTarget = true;
-        let tex = new GPUTexture(desc);
-        this.hdr = tex;
+        // HDR scene target (linear radiance + ray distance in alpha).
+        let hdrDesc = new GPUTextureDesc();
+        hdrDesc.width = w;
+        hdrDesc.height = h;
+        hdrDesc.format = this.hdrFormat;
+        hdrDesc.renderTarget = true;
+        let hdr = new GPUTexture(hdrDesc);
+        // LDR post target in the canvas format (display-space sRGB bytes).
+        let ldrDesc = new GPUTextureDesc();
+        ldrDesc.width = w;
+        ldrDesc.height = h;
+        ldrDesc.format = this.ldrFormat;
+        ldrDesc.renderTarget = true;
+        let ldr = new GPUTexture(ldrDesc);
+        // Views are immutable: build them once per target recreation.
+        let hdrView = hdr.view();
+        let ldrView = ldr.view();
+        this.hdr = hdr;
+        this.ldr = ldr;
+        this.hdrView = hdrView;
+        this.ldrView = ldrView;
+
         let layout = this.postLayout;
         let sampler = this.sampler;
         let ubo = this.ubo;
@@ -209,9 +321,22 @@ export class RenderCore {
             this.postGroup = new GPUBindGroup(
                 layout,
                 [new GPUBindGroupUBO(2, ubo)],
-                [new GPUBindGroupTexture(0, tex.view())],
+                [new GPUBindGroupTexture(0, hdrView)],
                 [new GPUBindGroupSampler(1, sampler)],
             );
+        } else {
+            this.postGroup = null;
+        }
+        let fxaaLayout = this.fxaaLayout;
+        if (fxaaLayout != null && sampler != null) {
+            this.fxaaGroup = new GPUBindGroup(
+                fxaaLayout,
+                [],
+                [new GPUBindGroupTexture(0, ldrView)],
+                [new GPUBindGroupSampler(1, sampler)],
+            );
+        } else {
+            this.fxaaGroup = null;
         }
     }
 
@@ -219,17 +344,25 @@ export class RenderCore {
         Buffer.writef32(this.ubuf, <f64>offset, <f64>value);
     }
 
-    // Shader-facing lead kind: -1 none, 0 normal, 1 veiled, 2 cracked, 3 wildcard.
+    // Shader-facing lead kind: -1 none, 0 normal, 1 veiled, 2 cracked, 3 wildcard,
+    // 4 cursed fresh, 5 cursed hit1, 6 cursed hit2.
     private leadKindCode(sim: Sim, lane: i32): f32 {
         let k = sim.leadKind(lane);
         if (k < 0) { return -1.0; }
         if (k == KIND_WILDCARD) { return 3.0; }
         if (k == KIND_VEILED) { return sim.leadCracked(lane) ? 2.0 : 1.0; }
+        if (k == KIND_CURSED) {
+            let h = sim.leadHits(lane);
+            if (h < 0) { h = 0; }
+            if (h > 2) { h = 2; }
+            return 4.0 + <f32>h;
+        }
         return 0.0;
     }
 
     // Pack all per-frame dynamics and upload the uniform buffer (UBO v2).
-    pack(sim: Sim, px: f32, py: f32, shake: f32, zoom: f32): void {
+    // chapter (0..11) rides in h10.z for the post-pass chapter grade.
+    pack(sim: Sim, px: f32, py: f32, shake: f32, zoom: f32, chapter: f32): void {
         this.camTime = sim.time;
         this.camPx = px;
         this.camPy = py;
@@ -327,7 +460,7 @@ export class RenderCore {
         // h10
         this.wf(160, sim.resFlash);
         this.wf(164, sim.slowTimer > 0.0 ? 1.0 : 0.0);
-        this.wf(168, 0.0);
+        this.wf(168, chapter);
         this.wf(172, 0.0);
 
         let count = sim.writeOrbs(this.orbPos, this.orbMeta);
@@ -354,12 +487,20 @@ export class RenderCore {
 
     // Menu attract mode: a slow procession of orbs circles both rails with
     // breathing emitters. Uses the same uniform header as gameplay.
-    packDemo(t: f32, px: f32, py: f32): void {
+    // packDemo keeps its exact original semantics (no camera shake/zoom).
+    packDemo(t: f32, px: f32, py: f32, chapter: f32): void {
+        this.packDemoCam(t, px, py, chapter, 0.0, 0.0);
+    }
+
+    // Same attract-mode pack with explicit camera modifiers (h9.z/h9.w) for
+    // directed menu drift/breathing. Header layout and orb layout are
+    // identical to packDemo; project() mirrors these modifiers exactly.
+    packDemoCam(t: f32, px: f32, py: f32, chapter: f32, shake: f32, zoom: f32): void {
         this.camTime = t;
         this.camPx = px;
         this.camPy = py;
-        this.camShake = 0.0;
-        this.camZoom = 0.0;
+        this.camShake = shake;
+        this.camZoom = zoom;
         let aspect = <f32>this.renderW / <f32>this.renderH;
         this.wf(0, t);
         this.wf(4, aspect);
@@ -399,11 +540,11 @@ export class RenderCore {
         this.wf(140, 0.0);
         this.wf(144, px);
         this.wf(148, py);
-        this.wf(152, 0.0);
-        this.wf(156, 0.0);
+        this.wf(152, shake);
+        this.wf(156, zoom);
         this.wf(160, 0.0);
         this.wf(164, 0.0);
-        this.wf(168, 0.0);
+        this.wf(168, chapter);
         this.wf(172, 0.0);
 
         let count = 0;
@@ -514,17 +655,25 @@ export class RenderCore {
 
     draw(renderer: Renderer): void {
         if (!this.ready) { return; }
+        if (this.targetW > 0 && (this.renderW != this.targetW || this.renderH != this.targetH) && this.hdr != null) {
+            this.stepTarget();
+        }
         let canvas = this.canvas;
-        let hdr = this.hdr;
+        let hdrView = this.hdrView;
+        let ldrView = this.ldrView;
         let scenePipeline = this.scenePipeline;
         let postPipeline = this.postPipeline;
+        let fxaaPipeline = this.fxaaPipeline;
         let sceneGroup = this.sceneGroup;
         let postGroup = this.postGroup;
-        if (canvas == null || hdr == null || scenePipeline == null || postPipeline == null) { return; }
-        if (sceneGroup == null || postGroup == null) { return; }
+        let fxaaGroup = this.fxaaGroup;
+        if (canvas == null || hdrView == null || ldrView == null) { return; }
+        if (scenePipeline == null || postPipeline == null || fxaaPipeline == null) { return; }
+        if (sceneGroup == null || postGroup == null || fxaaGroup == null) { return; }
 
+        // Pass 1: raymarched scene -> HDR target.
         let att1 = new GPUColorAttachment();
-        att1.view = hdr.view();
+        att1.view = hdrView;
         att1.loadOp = LoadOp.clear;
         att1.storeOp = StoreOp.store;
         att1.clearA = 14.0;
@@ -536,7 +685,9 @@ export class RenderCore {
         pass1.draw(3);
         pass1.finish();
 
+        // Pass 2: film post/tone -> offscreen LDR target (canvas format).
         let att2 = new GPUColorAttachment();
+        att2.view = ldrView;
         att2.loadOp = LoadOp.clear;
         att2.storeOp = StoreOp.store;
         att2.clearA = 1.0;
@@ -547,6 +698,19 @@ export class RenderCore {
         pass2.setBindGroup(0, postGroup);
         pass2.draw(3);
         pass2.finish();
+
+        // Pass 3: FXAA on the LDR image -> GPU canvas, then blit into Rive.
+        let att3 = new GPUColorAttachment();
+        att3.loadOp = LoadOp.clear;
+        att3.storeOp = StoreOp.store;
+        att3.clearA = 1.0;
+        let pd3 = new GPUPassDesc();
+        pd3.color = [att3];
+        let pass3 = canvas.beginRenderPass(pd3);
+        pass3.setPipeline(fxaaPipeline);
+        pass3.setBindGroup(0, fxaaGroup);
+        pass3.draw(3);
+        pass3.finish();
 
         let sx = <f32>(this.width / <f64>canvas.width);
         let sy = <f32>(this.height / <f64>canvas.height);
