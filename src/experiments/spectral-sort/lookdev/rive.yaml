@@ -1,0 +1,10 @@
+name: spectral-sort-lookdev
+main: macro
+scripting: wasm
+artboard:
+  width: 1920
+  height: 1080
+  background: "#050507"
+logs:
+  file: build/rive.log
+  problems: build/problems.log

@@ -1,0 +1,565 @@
+// Spectral Sort — GPU renderer: HDR raymarched scene pass + look-01 post pass,
+// composited into the Rive artboard. All game dynamics travel in one 1200-byte
+// uniform buffer (layout shared with scene.wgsl / post.wgsl), UBO v2:
+// dual-lane orbs (32 slots), resonance, pointer parallax, shake, zoom.
+
+import { Context } from "rive/host";
+import { Renderer } from "rive/renderer";
+import { ImageSampler } from "rive/image";
+import { Mat2D } from "rive/mat2d";
+import { BlendMode } from "rive/paint";
+import { Buffer } from "rive/buffer";
+import {
+    GPUPipeline,
+    GPUPipelineDesc,
+    GPUColorTargetDesc,
+    GPUCanvas,
+    GPUTexture,
+    GPUTextureDesc,
+    GPUPassDesc,
+    GPUColorAttachment,
+    GPUSampler,
+    GPUBindGroupLayout,
+    GPUBindGroup,
+    GPUBindGroupTexture,
+    GPUBindGroupSampler,
+    GPUBindGroupUBO,
+    GPUBuffer,
+} from "rive/gpu";
+import { TextureFormat, LoadOp, StoreOp, Filter, WrapMode, BufferUsage } from "rive/gpu_enums";
+import {
+    Sim,
+    MAX_ORBS,
+    LANE_OUTER,
+    LANE_INNER,
+    KIND_VEILED,
+    KIND_WILDCARD,
+    ORB_Y,
+    INNER_ORB_Y,
+    STATE_WON,
+} from "./sim";
+
+export const UBO_SIZE: u32 = 1200;
+export const ORB_OFFSET: u32 = 176;
+
+export class RenderCore {
+    context: Context? = null;
+    canvas: GPUCanvas? = null;
+    hdr: GPUTexture? = null;
+    scenePipeline: GPUPipeline? = null;
+    postPipeline: GPUPipeline? = null;
+    sceneLayout: GPUBindGroupLayout? = null;
+    postLayout: GPUBindGroupLayout? = null;
+    sceneGroup: GPUBindGroup? = null;
+    postGroup: GPUBindGroup? = null;
+    sampler: GPUSampler? = null;
+    blitSampler: ImageSampler = ImageSampler();
+    ubo: GPUBuffer? = null;
+    ubuf: ArrayBuffer = Buffer.create(UBO_SIZE);
+    hdrFormat: TextureFormat = TextureFormat.rgba16float;
+    ready: bool = false;
+
+    width: f64 = 1920.0;
+    height: f64 = 1080.0;
+    scale: f64 = 1.0;
+    renderW: i32 = 1280;
+    renderH: i32 = 720;
+    quality: f32 = 1.0;
+
+    orbPos: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
+    orbMeta: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
+
+    // Camera state matching the last packed frame (used by project()).
+    camTime: f32 = 0.0;
+    camPx: f32 = 0.0;
+    camPy: f32 = 0.0;
+    camShake: f32 = 0.0;
+    camZoom: f32 = 0.0;
+
+    // Projection scratch
+    px: f32 = 0.0;
+    py: f32 = 0.0;
+
+    init(context: Context): bool {
+        this.context = context;
+        let scene = context.shader("scene");
+        let post = context.shader("post");
+        if (scene == null || post == null) {
+            context.log("render: missing shader scene/post");
+            return false;
+        }
+        let canvas = context.gpuCanvas(1280, 720);
+        if (canvas == null) {
+            context.log("render: no gpu canvas");
+            return false;
+        }
+        this.canvas = canvas;
+
+        let features = context.features();
+        if (!features.colorBufferHalfFloat) {
+            this.hdrFormat = TextureFormat.rgba8unorm;
+        }
+
+        this.ubo = new GPUBuffer(BufferUsage.uniform, UBO_SIZE, this.ubuf);
+
+        let sceneDesc = new GPUPipelineDesc();
+        sceneDesc.vertexModule = scene;
+        sceneDesc.fragmentModule = scene;
+        let sceneTarget = new GPUColorTargetDesc();
+        sceneTarget.format = this.hdrFormat;
+        sceneDesc.colorTargets = [sceneTarget];
+        this.scenePipeline = new GPUPipeline(sceneDesc);
+
+        let postDesc = new GPUPipelineDesc();
+        postDesc.vertexModule = post;
+        postDesc.fragmentModule = post;
+        let postTarget = new GPUColorTargetDesc();
+        postTarget.format = <TextureFormat>canvas.format;
+        postDesc.colorTargets = [postTarget];
+        this.postPipeline = new GPUPipeline(postDesc);
+
+        let sceneLayout = GPUBindGroupLayout.fromShader(scene, 0);
+        let postLayout = GPUBindGroupLayout.fromShader(post, 0);
+        if (sceneLayout == null || postLayout == null) {
+            context.log("render: no bind group layout");
+            return false;
+        }
+        this.sceneLayout = sceneLayout;
+        this.postLayout = postLayout;
+        let ubo = this.ubo;
+        if (ubo != null) {
+            this.sceneGroup = new GPUBindGroup(sceneLayout, [new GPUBindGroupUBO(0, ubo)]);
+        }
+        this.sampler = new GPUSampler(
+            Filter.linear,
+            Filter.linear,
+            Filter.linear,
+            WrapMode.clampToEdge,
+            WrapMode.clampToEdge,
+        );
+        this.ready = true;
+        return true;
+    }
+
+    setQuality(q: f32): void {
+        if (q < 0.5) { q = 0.5; }
+        if (q > 1.3) { q = 1.3; }
+        this.quality = q;
+        this.updateTargets();
+    }
+
+    resize(width: f64, height: f64, scale: f64): void {
+        this.width = width;
+        this.height = height;
+        this.scale = scale;
+        this.updateTargets();
+    }
+
+    private updateTargets(): void {
+        let canvas = this.canvas;
+        if (canvas == null) { return; }
+        let w = this.width;
+        let h = this.height;
+        if (w <= 0.0 || h <= 0.0) { return; }
+        let aspect = <f32>(w / h);
+        // Pixel budget for the 3D pass: keeps phones and 4K desktops honest.
+        let canvasPx = w * this.scale * h * this.scale;
+        let budget = canvasPx * 0.45;
+        if (budget < 260000.0) { budget = 260000.0; }
+        if (budget > 1150000.0) { budget = 1150000.0; }
+        budget = budget * <f64>this.quality * <f64>this.quality;
+        let th = <f64>Math.sqrt(budget / <f64>aspect);
+        let tw = th * <f64>aspect;
+        let maxSide = 1600.0;
+        if (tw > maxSide) { tw = maxSide; th = maxSide / <f64>aspect; }
+        if (th > maxSide) { th = maxSide; tw = maxSide * <f64>aspect; }
+        let rw = <i32>(tw + 0.5);
+        let rh = <i32>(th + 0.5);
+        // Preserve aspect when clamping tiny budgets so scene camera and
+        // render.as::project (HUD anchors) never drift apart.
+        if (rw < 160) {
+            rw = 160;
+            rh = <i32>(160.0 / <f64>aspect + 0.5);
+        }
+        if (rh < 160) {
+            rh = 160;
+            rw = <i32>(160.0 * <f64>aspect + 0.5);
+        }
+        if (rw == this.renderW && rh == this.renderH && this.hdr != null) {
+            return;
+        }
+        this.renderW = rw;
+        this.renderH = rh;
+        if (!canvas.resize(<u32>rw, <u32>rh)) { return; }
+        this.createTargets(<u32>rw, <u32>rh);
+    }
+
+    private createTargets(w: u32, h: u32): void {
+        let desc = new GPUTextureDesc();
+        desc.width = w;
+        desc.height = h;
+        desc.format = this.hdrFormat;
+        desc.renderTarget = true;
+        let tex = new GPUTexture(desc);
+        this.hdr = tex;
+        let layout = this.postLayout;
+        let sampler = this.sampler;
+        let ubo = this.ubo;
+        if (layout != null && sampler != null && ubo != null) {
+            this.postGroup = new GPUBindGroup(
+                layout,
+                [new GPUBindGroupUBO(2, ubo)],
+                [new GPUBindGroupTexture(0, tex.view())],
+                [new GPUBindGroupSampler(1, sampler)],
+            );
+        }
+    }
+
+    private wf(offset: u32, value: f32): void {
+        Buffer.writef32(this.ubuf, <f64>offset, <f64>value);
+    }
+
+    // Shader-facing lead kind: -1 none, 0 normal, 1 veiled, 2 cracked, 3 wildcard.
+    private leadKindCode(sim: Sim, lane: i32): f32 {
+        let k = sim.leadKind(lane);
+        if (k < 0) { return -1.0; }
+        if (k == KIND_WILDCARD) { return 3.0; }
+        if (k == KIND_VEILED) { return sim.leadCracked(lane) ? 2.0 : 1.0; }
+        return 0.0;
+    }
+
+    // Pack all per-frame dynamics and upload the uniform buffer (UBO v2).
+    pack(sim: Sim, px: f32, py: f32, shake: f32, zoom: f32): void {
+        this.camTime = sim.time;
+        this.camPx = px;
+        this.camPy = py;
+        this.camShake = shake;
+        this.camZoom = zoom;
+
+        let aspect = <f32>this.renderW / <f32>this.renderH;
+        this.wf(0, sim.time);
+        this.wf(4, aspect);
+        this.wf(8, <f32>this.renderW);
+        this.wf(12, <f32>this.renderH);
+
+        let comboNorm = <f32>sim.combo / 40.0;
+        if (comboNorm > 1.0) { comboNorm = 1.0; }
+        let lost = sim.candlesMax - sim.candlesLeft;
+        let danger = <f32>lost / <f32>Math.max(sim.candlesMax, 1);
+        let mood = 0.32 + 0.52 * sim.progress() + 0.30 * sim.ghostPop;
+        if (mood > 1.15) { mood = 1.15; }
+        if (sim.state == 1) { mood = 1.0; }
+        if (sim.state == 2) { mood = 0.18; }
+        this.wf(16, comboNorm);
+        this.wf(20, danger);
+        this.wf(24, mood);
+        this.wf(28, sim.flash);
+
+        this.wf(32, <f32>sim.charges[0] / 5.0);
+        this.wf(36, <f32>sim.charges[1] / 5.0);
+        this.wf(40, <f32>sim.charges[2] / 5.0);
+        this.wf(44, <f32>sim.charges[3] / 5.0);
+
+        let outerOn = sim.laneActive(LANE_OUTER);
+        let innerOn = sim.laneActive(LANE_INNER);
+        let lho: f32 = -2.0;
+        let lko: f32 = -1.0;
+        let lresO: f32 = 0.0;
+        let focus: f32 = -1.0;
+        if (outerOn) {
+            let k = sim.leadKind(LANE_OUTER);
+            lho = k == KIND_WILDCARD ? -1.0 : <f32>sim.leadHue(LANE_OUTER);
+            lko = this.leadKindCode(sim, LANE_OUTER);
+            lresO = sim.leadRes(LANE_OUTER) ? 1.0 : 0.0;
+            if (k != KIND_WILDCARD) { focus = <f32>sim.leadHue(LANE_OUTER); }
+        }
+        let lhi: f32 = -2.0;
+        let lki: f32 = -1.0;
+        let lresI: f32 = 0.0;
+        if (innerOn) {
+            let k = sim.leadKind(LANE_INNER);
+            lhi = k == KIND_WILDCARD ? -1.0 : <f32>sim.leadHue(LANE_INNER);
+            lki = this.leadKindCode(sim, LANE_INNER);
+            lresI = sim.leadRes(LANE_INNER) ? 1.0 : 0.0;
+            if (k != KIND_WILDCARD && focus < 0.0) { focus = <f32>sim.leadHue(LANE_INNER); }
+        }
+
+        this.wf(48, <f32>sim.charges[4] / 5.0);
+        this.wf(52, <f32>sim.activeMask);
+        this.wf(56, lho);
+        this.wf(60, sim.progress());
+
+        this.wf(64, sim.pulse[0]);
+        this.wf(68, sim.pulse[1]);
+        this.wf(72, sim.pulse[2]);
+        this.wf(76, sim.pulse[3]);
+
+        this.wf(80, sim.pulse[4]);
+        this.wf(84, focus);
+        this.wf(88, sim.ghostPop);
+
+        this.wf(96, sim.candleGlow[0]);
+        this.wf(100, sim.candleGlow[1]);
+        this.wf(104, sim.candleGlow[2]);
+        this.wf(108, sim.wrongFlash);
+
+        // h7
+        this.wf(112, lko);
+        this.wf(116, lresO);
+        this.wf(120, innerOn ? 1.0 : 0.0);
+        this.wf(124, lresI);
+        // h8
+        let winGlow: f32 = 0.0;
+        if (sim.state == STATE_WON) {
+            let w = <f32>sim.stateTimer / 0.5;
+            if (w > 1.0) { w = 1.0; }
+            winGlow = w;
+        }
+        this.wf(128, lhi);
+        this.wf(132, lki);
+        this.wf(136, winGlow);
+        this.wf(140, 0.0);
+        // h9
+        this.wf(144, px);
+        this.wf(148, py);
+        this.wf(152, shake);
+        this.wf(156, zoom);
+        // h10
+        this.wf(160, sim.resFlash);
+        this.wf(164, sim.slowTimer > 0.0 ? 1.0 : 0.0);
+        this.wf(168, 0.0);
+        this.wf(172, 0.0);
+
+        let count = sim.writeOrbs(this.orbPos, this.orbMeta);
+        if (count < 0) { count = 0; }
+        if (count > MAX_ORBS) { count = MAX_ORBS; }
+        this.wf(92, <f32>count);
+        for (let i = 0; i < count; i++) {
+            let src = i * 4;
+            let dst = ORB_OFFSET + <u32>i * 32;
+            this.wf(dst, this.orbPos[src]);
+            this.wf(dst + 4, this.orbPos[src + 1]);
+            this.wf(dst + 8, this.orbPos[src + 2]);
+            this.wf(dst + 12, this.orbPos[src + 3]);
+            this.wf(dst + 16, this.orbMeta[src]);
+            this.wf(dst + 20, this.orbMeta[src + 1]);
+            this.wf(dst + 24, this.orbMeta[src + 2]);
+            this.wf(dst + 28, this.orbMeta[src + 3]);
+        }
+        let ubo = this.ubo;
+        if (ubo != null) {
+            ubo.update(0, this.ubuf);
+        }
+    }
+
+    // Menu attract mode: a slow procession of orbs circles both rails with
+    // breathing emitters. Uses the same uniform header as gameplay.
+    packDemo(t: f32, px: f32, py: f32): void {
+        this.camTime = t;
+        this.camPx = px;
+        this.camPy = py;
+        this.camShake = 0.0;
+        this.camZoom = 0.0;
+        let aspect = <f32>this.renderW / <f32>this.renderH;
+        this.wf(0, t);
+        this.wf(4, aspect);
+        this.wf(8, <f32>this.renderW);
+        this.wf(12, <f32>this.renderH);
+        this.wf(16, 0.0);
+        this.wf(20, 0.0);
+        this.wf(24, 0.72 + 0.08 * <f32>Math.sin(t * 0.9));
+        this.wf(28, 0.0);
+        this.wf(32, 0.55);
+        this.wf(36, 0.32);
+        this.wf(40, 0.82);
+        this.wf(44, 0.24);
+        this.wf(48, 0.48);
+        this.wf(52, 31.0);
+        this.wf(56, -2.0);
+        this.wf(60, 0.5);
+        this.wf(64, 0.30 + 0.22 * <f32>Math.sin(t * 1.3));
+        this.wf(68, 0.26 + 0.22 * <f32>Math.sin(t * 1.1 + 1.2));
+        this.wf(72, 0.34 + 0.24 * <f32>Math.sin(t * 1.5 + 2.4));
+        this.wf(76, 0.22 + 0.20 * <f32>Math.sin(t * 1.2 + 3.6));
+        this.wf(80, 0.30 + 0.22 * <f32>Math.sin(t * 1.4 + 4.8));
+        this.wf(84, -1.0);
+        this.wf(88, 0.15 + 0.10 * <f32>Math.sin(t * 1.1));
+        this.wf(96, 1.0);
+        this.wf(100, 1.0);
+        this.wf(104, 0.92);
+        this.wf(108, 0.0);
+        // h7..h10
+        this.wf(112, -1.0);
+        this.wf(116, 0.0);
+        this.wf(120, 1.0);
+        this.wf(124, 0.0);
+        this.wf(128, -2.0);
+        this.wf(132, -1.0);
+        this.wf(136, 0.0);
+        this.wf(140, 0.0);
+        this.wf(144, px);
+        this.wf(148, py);
+        this.wf(152, 0.0);
+        this.wf(156, 0.0);
+        this.wf(160, 0.0);
+        this.wf(164, 0.0);
+        this.wf(168, 0.0);
+        this.wf(172, 0.0);
+
+        let count = 0;
+        let outerN = 9;
+        for (let i = 0; i < outerN; i++) {
+            let a = <f32>i * 6.2831853 / <f32>outerN + t * 0.14 + 0.50;
+            let ox = 1.45 * <f32>Math.cos(a);
+            let oz = 1.45 * <f32>Math.sin(a);
+            let oy = ORB_Y + 0.030 * <f32>Math.sin(<f64>(t * 2.0 + <f32>i * 1.7));
+            let dst = ORB_OFFSET + <u32>count * 32;
+            this.wf(dst, ox);
+            this.wf(dst + 4, oy);
+            this.wf(dst + 8, oz);
+            this.wf(dst + 12, 0.072);
+            this.wf(dst + 16, <f32>(i % 5));
+            this.wf(dst + 20, 0.0);
+            this.wf(dst + 24, 0.0);
+            this.wf(dst + 28, 0.0);
+            count += 1;
+        }
+        let innerN = 6;
+        for (let i = 0; i < innerN; i++) {
+            let a = <f32>i * 6.2831853 / <f32>innerN - t * 0.11 + 1.10;
+            let ix = 1.03 * <f32>Math.cos(a);
+            let iz = 1.03 * <f32>Math.sin(a);
+            let iy = INNER_ORB_Y + 0.026 * <f32>Math.sin(<f64>(t * 2.0 + <f32>i * 1.3 + 2.0));
+            let dst = ORB_OFFSET + <u32>count * 32;
+            this.wf(dst, ix);
+            this.wf(dst + 4, iy);
+            this.wf(dst + 8, iz);
+            this.wf(dst + 12, 0.068);
+            this.wf(dst + 16, <f32>((i + 2) % 5));
+            this.wf(dst + 20, 0.0);
+            this.wf(dst + 24, 8.0);
+            this.wf(dst + 28, 0.0);
+            count += 1;
+        }
+        this.wf(92, <f32>count);
+        let ubo = this.ubo;
+        if (ubo != null) {
+            ubo.update(0, this.ubuf);
+        }
+    }
+
+    // World -> normalized screen uv (0..1, top-left origin). Result in px/py.
+    // Mirrors the camera rig in scene.wgsl (UBO v2: pointer parallax, shake, zoom).
+    project(wx: f32, wy: f32, wz: f32, aspect: f32): void {
+        let land = smoothstep(0.95, 1.35, aspect);
+        let baseRox: f32 = 0.0;
+        let baseRoy: f32 = 5.30 + (1.80 - 5.30) * land;
+        let baseRoz: f32 = 4.00 + (4.25 - 4.00) * land;
+        let baseTax: f32 = 0.0;
+        let baseTay: f32 = 0.18 + (0.32 - 0.18) * land;
+        let baseTaz: f32 = 0.42 + (0.30 - 0.42) * land;
+        let focal: f32 = 1.36 + (2.75 - 1.36) * land;
+
+        // UBO v2 camera modifiers (h9 = pointerX, pointerY, shake, zoom).
+        let parx = this.camPx * 0.22;
+        let pary = this.camPy * 0.10;
+        let shvx = <f32>Math.sin(<f64>(this.camTime * 73.0)) * 0.045 * this.camShake;
+        let shvy = <f32>Math.cos(<f64>(this.camTime * 91.0)) * 0.045 * this.camShake;
+
+        let prx = baseRox + parx + shvx;
+        let pry = baseRoy + pary + shvy;
+        let prz = baseRoz;
+        let ptx = baseTax + parx * 0.55 + shvx;
+        let pty = baseTay + pary * 0.55 + shvy;
+        let ptz = baseTaz;
+
+        let zk = 0.22 * this.camZoom;
+        let rox = prx + (ptx - prx) * zk;
+        let roy = pry + (pty - pry) * zk;
+        let roz = prz + (ptz - prz) * zk;
+        let tax = ptx;
+        let tay = pty;
+        let taz = ptz;
+
+        let fx = tax - rox;
+        let fy = tay - roy;
+        let fz = taz - roz;
+        let fl = <f32>Math.sqrt(fx * fx + fy * fy + fz * fz);
+        let fwx = fx / fl;
+        let fwy = fy / fl;
+        let fwz = fz / fl;
+        // rt = normalize(cross(fw, up=(0,1,0)))
+        let rtx0 = -fwz;
+        let rtz0 = fwx;
+        let rl = <f32>Math.sqrt(rtx0 * rtx0 + rtz0 * rtz0);
+        let rtx = rtx0 / rl;
+        let rty: f32 = 0.0;
+        let rtz = rtz0 / rl;
+        // up = cross(rt, fw)
+        let upx = rty * fwz - rtz * fwy;
+        let upy = rtz * fwx - rtx * fwz;
+        let upz = rtx * fwy - rty * fwx;
+
+        let vx = wx - rox;
+        let vy = wy - roy;
+        let vz = wz - roz;
+        let depth = vx * fwx + vy * fwy + vz * fwz;
+        let pxv = vx * rtx + vy * rty + vz * rtz;
+        let pyv = vx * upx + vy * upy + vz * upz;
+        let sx = (pxv / depth) * focal;
+        let sy = (pyv / depth) * focal;
+        this.px = (sx / aspect) * <f32>0.5 + <f32>0.5;
+        this.py = <f32>0.5 - sy * <f32>0.5;
+    }
+
+    draw(renderer: Renderer): void {
+        if (!this.ready) { return; }
+        let canvas = this.canvas;
+        let hdr = this.hdr;
+        let scenePipeline = this.scenePipeline;
+        let postPipeline = this.postPipeline;
+        let sceneGroup = this.sceneGroup;
+        let postGroup = this.postGroup;
+        if (canvas == null || hdr == null || scenePipeline == null || postPipeline == null) { return; }
+        if (sceneGroup == null || postGroup == null) { return; }
+
+        let att1 = new GPUColorAttachment();
+        att1.view = hdr.view();
+        att1.loadOp = LoadOp.clear;
+        att1.storeOp = StoreOp.store;
+        att1.clearA = 14.0;
+        let pd1 = new GPUPassDesc();
+        pd1.color = [att1];
+        let pass1 = canvas.beginRenderPass(pd1);
+        pass1.setPipeline(scenePipeline);
+        pass1.setBindGroup(0, sceneGroup);
+        pass1.draw(3);
+        pass1.finish();
+
+        let att2 = new GPUColorAttachment();
+        att2.loadOp = LoadOp.clear;
+        att2.storeOp = StoreOp.store;
+        att2.clearA = 1.0;
+        let pd2 = new GPUPassDesc();
+        pd2.color = [att2];
+        let pass2 = canvas.beginRenderPass(pd2);
+        pass2.setPipeline(postPipeline);
+        pass2.setBindGroup(0, postGroup);
+        pass2.draw(3);
+        pass2.finish();
+
+        let sx = <f32>(this.width / <f64>canvas.width);
+        let sy = <f32>(this.height / <f64>canvas.height);
+        renderer.save();
+        renderer.transform(Mat2D.withScale(sx, sy));
+        renderer.drawImage(canvas.image, this.blitSampler, BlendMode.srcOver, 1);
+        renderer.restore();
+    }
+}
+
+function smoothstep(edge0: f32, edge1: f32, x: f32): f32 {
+    let t = (x - edge0) / (edge1 - edge0);
+    if (t < 0.0) { t = 0.0; }
+    if (t > 1.0) { t = 1.0; }
+    return t * t * (3.0 - 2.0 * t);
+}

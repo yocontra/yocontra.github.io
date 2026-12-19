@@ -1,0 +1,1073 @@
+[16:16:32.387] rive  verified (0 bytes, 1067ms, 0 errors, 0 warnings)
+[16:16:33.463] rive  built (2353081 bytes, 1024ms, 0 errors, 0 warnings)
+[16:16:33.465] rive  level load
+[16:16:33.465] rive    PASS level 1 defaults
+[16:16:33.465] rive    PASS writeOrbs emits lead flag
+[16:16:33.465] rive  absorb and mistakes
+[16:16:33.465] rive    PASS correct emitter absorbs the lead
+[16:16:33.465] rive    PASS wrong emitter resets combo without losing orb
+[16:16:33.465] rive    PASS dormant emitter is ignored
+[16:16:33.465] rive  specials
+[16:16:33.465] rive    PASS veiled orb needs two hits
+[16:16:33.465] rive    PASS wildcard matches any active emitter
+[16:16:33.465] rive    PASS five beads manifest a vessel
+[16:16:33.465] rive    PASS ten combo triggers an ecto burst
+[16:16:33.465] rive  candles and outcomes
+[16:16:33.465] rive    PASS missing the gate costs a candle
+[16:16:33.465] rive    PASS three misses lose the level
+[16:16:33.465] rive    PASS three stars require no loss and no mistakes
+[16:16:33.465] rive    PASS one wrong tap knocks a star
+[16:16:33.465] rive    PASS losing one candle still allows two stars
+[16:16:33.465] rive  14/14 passed
+[16:16:42.266] rive  built (2323349 bytes, 1268ms, 0 errors, 0 warnings)
+[16:16:42.267] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[16:16:42.268] rive  showing Game [1/1]
+[16:16:42.268] rive  viewport 1920x1080 @1x
+[16:16:42.268] rive  script frame gc: scavenging per frame
+[16:16:43.953] rive  wrote /tmp/ss-base-title.png
+[16:16:45.150] rive  built (2323349 bytes, 1066ms, 0 errors, 0 warnings)
+[16:16:45.151] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[16:16:45.152] rive  showing Game [1/1]
+[16:16:45.152] rive  viewport 1920x1080 @1x
+[16:39:25.748] error   main:14:5  [as] E3001: './sim' has no export named 'INNER_R'
+[16:39:25.749] error   main:16:5  [as] E3001: './sim' has no export named 'INNER_ORB_Y'
+[16:39:25.749] error   main:17:5  [as] E3001: './sim' has no export named 'LANE_OUTER'
+[16:39:25.749] error   main:18:5  [as] E3001: './sim' has no export named 'LANE_INNER'
+[16:39:25.749] error   main:28:15  [as] E3001: './hud' has no export named 'PlayView'
+[16:39:25.749] error   main:28:25  [as] E3001: './hud' has no export named 'LeadInfo'
+[16:39:25.749] error   main:28:35  [as] E3001: './hud' has no export named 'TutInfo'
+[16:39:25.749] error   main:57:5  [as] E3001: field needs a type
+[16:39:25.749] error   main:57:11  [as] E3001: unknown type 'PlayView'
+[16:39:25.749] error   main:57:26  [as] E3001: unknown type 'PlayView'
+[16:39:25.749] error   main:418:17  [as] E3001: unknown method 'laneLeadDist'
+[16:39:25.749] error   main:419:26  [as] E3001: cannot implicitly convert i32 to f32
+[16:39:25.749] error   main:420:30  [as] E3001: unknown identifier 'LANE_INNER'
+[16:39:25.749] error   main:420:43  [as] E3001: unknown identifier 'INNER_R'
+[16:39:25.749] error   main:421:30  [as] E3001: unknown identifier 'LANE_INNER'
+[16:39:25.749] error   main:421:43  [as] E3001: unknown identifier 'INNER_ORB_Y'
+[16:39:25.749] error   main:430:17  [as] E3001: unknown method 'laneActive'
+[16:39:25.749] error   main:448:9  [as] E3001: unknown method 'setEmitters'
+[16:39:25.749] error   main:477:9  [as] E3001: unknown field 'practice'
+[16:39:25.749] error   main:487:9  [as] E3001: unknown field 'practice'
+[16:39:25.749] error   main:551:14  [as] E3001: unknown method 'laneActive'
+[16:39:25.749] error   main:552:17  [as] E3001: wrong number of arguments
+[16:39:25.749] error   main:555:16  [as] E3001: wrong number of arguments
+[16:39:25.749] error   main:559:34  [as] E3001: unknown identifier 'LANE_OUTER'
+[16:39:25.749] error   main:560:34  [as] E3001: unknown identifier 'LANE_INNER'
+[16:39:25.749] error   main:562:20  [as] E3001: unknown method 'laneLeadDist'
+[16:39:25.749] error   main:562:57  [as] E3001: unknown method 'laneLeadDist'
+[16:39:25.749] error   main:562:93  [as] E3001: unknown identifier 'LANE_OUTER'
+[16:39:25.749] error   main:562:106  [as] E3001: unknown identifier 'LANE_INNER'
+[16:39:25.749] error   main:564:25  [as] E3001: unknown identifier 'LANE_OUTER'
+[16:39:25.749] error   main:565:25  [as] E3001: unknown identifier 'LANE_INNER'
+[16:39:25.749] error   main:601:18  [as] E3001: indexing needs a class with an [] operator
+[16:39:25.749] error   main:605:18  [as] E3001: cannot implicitly convert f64 to i32
+[16:39:25.749] error   main:607:28  [as] E3001: unknown method 'remainingKind'
+[16:39:25.749] error   main:608:26  [as] E3001: unknown method 'remainingKind'
+[16:39:25.749] error   main:620:26  [as] E3001: indexing needs a class with an [] operator
+[16:39:25.749] error   main:623:17  [as] E3001: unknown field 'lastResonant'
+[16:39:25.749] error   main:628:26  [as] E3001: indexing needs a class with an [] operator
+[16:39:25.749] error   main:633:22  [as] E3001: indexing needs a class with an [] operator
+[16:39:25.749] error   main:650:33  [as] E3001: unknown method 'remainingKind'
+[16:39:25.749] error   main:653:37  [as] E3001: unknown method 'remainingKind'
+[16:39:25.749] error   main:661:30  [as] E3001: unknown method 'remainingKind'
+[16:39:25.749] error   main:662:28  [as] E3001: unknown method 'remainingKind'
+[16:39:25.749] error   main:681:55  [as] E3001: unknown field 'lastResonant'
+[16:39:25.749] error   main:685:17  [as] E3001: unknown method 'remainingKind'
+[16:39:25.749] error   main:689:17  [as] E3001: unknown method 'remainingKind'
+[16:39:25.749] error   main:719:9  [as] E3001: unknown field 'practice'
+[16:39:25.749] error   main:753:9  [as] E3001: unknown field 'practice'
+[16:39:25.749] error   main:829:21  [as] E3001: unknown field 'tutSkipRect'
+[16:39:25.749] error   main:834:25  [as] E3001: unknown field 'tutBtnRect'
+[16:39:25.749] error   main:881:17  [as] E3001: unknown field 'practice'
+[16:39:25.749] error   main:883:24  [as] E3001: unknown field 'pauseE'
+[16:39:25.749] error   main:1016:17  [as] E3001: unknown field 'practice'
+[16:39:25.749] error   main:1128:17  [as] E3001: unknown field 'practice'
+[16:39:25.749] error   main:1189:28  [as] E3001: unknown type 'LeadInfo'
+[16:39:25.749] error   main:1190:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1191:14  [as] E3001: unknown method 'laneActive'
+[16:39:25.749] error   main:1192:17  [as] E3001: wrong number of arguments
+[16:39:25.749] error   main:1198:24  [as] E3001: wrong number of arguments
+[16:39:25.749] error   main:1200:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1201:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1202:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1203:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1204:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1204:20  [as] E3001: wrong number of arguments
+[16:39:25.749] error   main:1205:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1206:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1206:20  [as] E3001: unknown method 'leadRes'
+[16:39:25.749] error   main:1209:29  [as] E3001: unknown type 'TutInfo'
+[16:39:25.749] error   main:1210:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1211:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1212:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1213:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1214:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1215:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1216:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1217:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1218:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1219:9  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1223:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1224:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1225:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1227:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1228:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1229:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1231:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1232:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1233:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1235:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1236:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1237:13  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1240:17  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1241:17  [as] E3001: property store needs a class value
+[16:39:25.749] error   main:1243:17  [as] E3001: property store needs a class value
+[17:07:02.182] rive  verified (0 bytes, 1305ms, 0 errors, 0 warnings)
+[17:07:03.508] rive  built (2507910 bytes, 1264ms, 0 errors, 0 warnings)
+[17:07:03.511] rive  level data
+[17:07:03.511] rive    PASS level 1 loads tutorial defaults
+[17:07:03.511] rive    PASS level 1 queue has required tutorial kinds
+[17:07:03.511] rive    PASS level 6 is dual lane (Twin Currents)
+[17:07:03.511] rive    PASS level 8 introduces wildcards on two lanes
+[17:07:03.511] rive    PASS levels 13+ use five colors and two lanes
+[17:07:03.511] rive    PASS level 25 finale is dual lane with all mechanics
+[17:07:03.511] rive    PASS all 25 levels load consistently
+[17:07:03.511] rive    PASS level 1 tutorial queue clears to win
+[17:07:03.511] rive    PASS level 6 dual-lane queue clears to win
+[17:07:03.511] rive  queries and multipliers
+[17:07:03.511] rive    PASS emitterActive respects active mask
+[17:07:03.511] rive    PASS comboMult ramps and clamps
+[17:07:03.511] rive    PASS progress sums both lanes
+[17:07:03.511] rive    PASS lead accessors and resonance threshold
+[17:07:03.511] rive    PASS starsEarned rules
+[17:07:03.511] rive    PASS remainingKind counts unabsorbed orbs
+[17:07:03.511] rive  tap resolution
+[17:07:03.511] rive    PASS correct emitter absorbs the lead
+[17:07:03.511] rive    PASS wrong emitter resets combo without losing orb
+[17:07:03.511] rive    PASS ignored taps: delay, dormant, out of range, finished
+[17:07:03.511] rive    PASS wildcard accepts any active emitter
+[17:07:03.511] rive    PASS veiled orb cracks then absorbs
+[17:07:03.511] rive    PASS cracked veiled absorbs with resonance
+[17:07:03.511] rive    PASS resonant absorb scores 1.5x
+[17:07:03.511] rive    PASS veiled first tap score uses combo multiplier
+[17:07:03.511] rive    PASS dual-lane urgency picks smaller leadDist
+[17:07:03.511] rive    PASS dual-lane urgency tie prefers outer
+[17:07:03.511] rive    PASS tap only considers lanes whose lead accepts hue
+[17:07:03.511] rive    PASS wildcard inner lane can beat normals for shared emitter
+[17:07:03.511] rive    PASS dual-lane nonlinear absorb only affects chosen lane
+[17:07:03.511] rive    PASS win requires all lanes finished
+[17:07:03.511] rive    PASS flight follows lane radius and target emitter
+[17:07:03.511] rive    PASS five charges manifest a vessel
+[17:07:03.511] rive    PASS manifest on tenth combo suppresses ecto burst
+[17:07:03.511] rive    PASS ten combo triggers an ecto burst
+[17:07:03.511] rive    PASS combo haptic tiers and score tier
+[17:07:03.511] rive  candles, misses and practice
+[17:07:03.511] rive    PASS missing the veil costs a candle and keeps the orb
+[17:07:03.511] rive    PASS miss resets combo without advancing
+[17:07:03.511] rive    PASS practice miss returns orb with no penalty
+[17:07:03.511] rive    PASS three misses lose the level
+[17:07:03.511] rive    PASS single-orb miss does not win the level
+[17:07:03.511] rive    PASS dual-lane miss only resets the missed lane
+[17:07:03.511] rive    PASS practice flag resets on loadLevel
+[17:07:03.511] rive  tick timers and decay
+[17:07:03.511] rive    PASS start delay freezes the rail and blocks taps
+[17:07:03.511] rive    PASS speed ramps with absorption and slows on burst
+[17:07:03.511] rive    PASS feedback timers decay and clamp
+[17:07:03.511] rive    PASS candle glow eases toward candlesLeft
+[17:07:03.511] rive    PASS flights finish after their duration
+[17:07:03.511] rive  writeOrbs encoding
+[17:07:03.511] rive    PASS level 1 outer rail positions and kinds
+[17:07:03.511] rive    PASS bob height follows time
+[17:07:03.511] rive    PASS inner lane encoding: height, lane bits, cracked lead
+[17:07:03.511] rive    PASS level 6 dual lane has both leads flagged
+[17:07:03.511] rive    PASS flight projectile encodes renderKind 4 lane 0
+[17:07:03.511] rive    PASS visible orb caps and MAX_ORBS bound
+[17:07:03.511] rive    PASS visibility window hides distant and passed orbs
+[17:07:03.511] rive    PASS veiled gap spacing is used in writeOrbs visibility
+[17:07:03.511] rive  54/54 passed
+[17:12:39.934] rive  verified (0 bytes, 1447ms, 0 errors, 0 warnings)
+[17:12:41.495] rive  built (2814310 bytes, 1493ms, 0 errors, 0 warnings)
+[17:12:41.499] rive  level data
+[17:12:41.499] rive    PASS level 1 loads tutorial defaults
+[17:12:41.499] rive    PASS level 1 queue has required tutorial kinds
+[17:12:41.499] rive    PASS level 6 is dual lane (Twin Currents)
+[17:12:41.499] rive    PASS level 8 introduces wildcards on two lanes
+[17:12:41.499] rive    PASS levels 13+ use five colors and two lanes
+[17:12:41.499] rive    PASS level 25 finale is dual lane with all mechanics
+[17:12:41.499] rive    PASS all 25 levels load consistently
+[17:12:41.499] rive    PASS level 1 tutorial queue clears to win
+[17:12:41.499] rive    PASS level 6 dual-lane queue clears to win
+[17:12:41.499] rive  queries and multipliers
+[17:12:41.499] rive    PASS emitterActive respects active mask
+[17:12:41.499] rive    PASS comboMult ramps and clamps
+[17:12:41.499] rive    PASS progress sums both lanes
+[17:12:41.499] rive    PASS lead accessors and resonance threshold
+[17:12:41.499] rive    PASS starsEarned rules
+[17:12:41.499] rive    PASS remainingKind counts unabsorbed orbs
+[17:12:41.499] rive  tap resolution
+[17:12:41.499] rive    PASS correct emitter absorbs the lead
+[17:12:41.499] rive    PASS wrong emitter resets combo without losing orb
+[17:12:41.499] rive    PASS ignored taps: delay, dormant, out of range, finished
+[17:12:41.499] rive    PASS wildcard accepts any active emitter
+[17:12:41.499] rive    PASS veiled orb cracks then absorbs
+[17:12:41.499] rive    PASS cracked veiled absorbs with resonance
+[17:12:41.499] rive    PASS resonant absorb scores 1.5x
+[17:12:41.499] rive    PASS veiled first tap score uses combo multiplier
+[17:12:41.499] rive    PASS dual-lane urgency picks smaller leadDist
+[17:12:41.499] rive    PASS dual-lane urgency tie prefers outer
+[17:12:41.499] rive    PASS tap only considers lanes whose lead accepts hue
+[17:12:41.499] rive    PASS wildcard inner lane can beat normals for shared emitter
+[17:12:41.499] rive    PASS dual-lane nonlinear absorb only affects chosen lane
+[17:12:41.499] rive    PASS win requires all lanes finished
+[17:12:41.499] rive    PASS flight follows lane radius and target emitter
+[17:12:41.499] rive    PASS five charges manifest a vessel
+[17:12:41.499] rive    PASS manifest on tenth combo suppresses ecto burst
+[17:12:41.499] rive    PASS ten combo triggers an ecto burst
+[17:12:41.499] rive    PASS combo haptic tiers and score tier
+[17:12:41.499] rive  candles, misses and practice
+[17:12:41.499] rive    PASS missing the veil costs a candle and keeps the orb
+[17:12:41.499] rive    PASS miss resets combo without advancing
+[17:12:41.499] rive    PASS practice miss returns orb with no penalty
+[17:12:41.499] rive    PASS three misses lose the level
+[17:12:41.499] rive    PASS single-orb miss does not win the level
+[17:12:41.499] rive    PASS dual-lane miss only resets the missed lane
+[17:12:41.499] rive    PASS practice flag resets on loadLevel
+[17:12:41.499] rive  tick timers and decay
+[17:12:41.499] rive    PASS start delay freezes the rail and blocks taps
+[17:12:41.499] rive    PASS speed ramps with absorption and slows on burst
+[17:12:41.499] rive    PASS feedback timers decay and clamp
+[17:12:41.499] rive    PASS candle glow eases toward candlesLeft
+[17:12:41.499] rive    PASS flights finish after their duration
+[17:12:41.499] rive  writeOrbs encoding
+[17:12:41.499] rive    PASS level 1 outer rail positions and kinds
+[17:12:41.499] rive    PASS bob height follows time
+[17:12:41.499] rive    PASS inner lane encoding: height, lane bits, cracked lead
+[17:12:41.499] rive    PASS level 6 dual lane has both leads flagged
+[17:12:41.499] rive    PASS flight projectile encodes renderKind 4 lane 0
+[17:12:41.499] rive    PASS visible orb caps and MAX_ORBS bound
+[17:12:41.499] rive    PASS visibility window hides distant and passed orbs
+[17:12:41.499] rive    PASS veiled gap spacing is used in writeOrbs visibility
+[17:12:41.499] rive  54/54 passed
+[17:13:10.451] rive  built (2711777 bytes, 1194ms, 0 errors, 0 warnings)
+[17:13:10.452] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:13:10.455] rive  showing Game [1/1]
+[17:13:10.455] rive  viewport 1920x1080 @1x
+[17:13:10.455] rive  script frame gc: scavenging per frame
+[17:13:11.313] rive  wrote /tmp/spectral-preview/f01-title.png
+[17:13:11.313] rive  data: key = 10 (mid-run)
+[17:13:12.221] rive  wrote /tmp/spectral-preview/f02-welcome.png
+[17:13:12.221] rive  data: key = 10 (mid-run)
+[17:13:13.141] rive  wrote /tmp/spectral-preview/f03-tap.png
+[17:13:13.141] rive  data: key = 1 (mid-run)
+[17:13:14.059] rive  wrote /tmp/spectral-preview/f04-combo.png
+[17:13:14.059] rive  data: key = 2 (mid-run)
+[17:13:14.985] rive  wrote /tmp/spectral-preview/f05-candles.png
+[17:13:14.985] rive  data: key = 10 (mid-run)
+[17:13:15.911] rive  wrote /tmp/spectral-preview/f06-resonance.png
+[17:13:15.911] rive  data: key = 3 (mid-run)
+[17:13:16.894] rive  wrote /tmp/spectral-preview/f07-veil.png
+[17:13:16.895] rive  data: key = 3 (mid-run)
+[17:13:16.895] rive  data: key = 3 (mid-run)
+[17:13:16.896] rive  data: key = 3 (mid-run)
+[17:13:16.896] rive  data: key = 3 (mid-run)
+[17:13:17.847] rive  wrote /tmp/spectral-preview/f08-manifest.png
+[17:13:17.847] rive  data: key = 10 (mid-run)
+[17:13:18.765] rive  wrote /tmp/spectral-preview/f09-wildcard.png
+[17:13:18.765] rive  data: key = 2 (mid-run)
+[17:13:18.766] rive  data: key = 2 (mid-run)
+[17:13:18.766] rive  data: key = 1 (mid-run)
+[17:13:19.708] rive  wrote /tmp/spectral-preview/f10-done.png
+[17:13:19.708] rive  data: key = 10 (mid-run)
+[17:13:20.621] rive  wrote /tmp/spectral-preview/f11-resumed.png
+[17:13:20.621] rive  data: key = 1 (mid-run)
+[17:13:20.622] rive  data: key = 2 (mid-run)
+[17:13:20.622] rive  data: key = 1 (mid-run)
+[17:13:20.622] rive  data: key = 3 (mid-run)
+[17:13:20.622] rive  data: key = 2 (mid-run)
+[17:13:20.622] rive  data: key = 1 (mid-run)
+[17:13:21.509] rive  wrote /tmp/spectral-preview/f12-result-win.png
+[17:13:21.510] rive  wrote /tmp/dump-fresh-win.json
+[17:13:21.510] rive  data: key = 10 (mid-run)
+[17:13:22.446] rive  wrote /tmp/spectral-preview/f13-level2-start.png
+[17:13:22.446] rive  data: key = 11 (mid-run)
+[17:13:23.327] rive  wrote /tmp/spectral-preview/f14-pause.png
+[17:13:23.327] rive  data: key = 14 (mid-run)
+[17:13:24.192] rive  wrote /tmp/spectral-preview/f15-levels.png
+[17:14:06.665] rive  built (2711777 bytes, 2128ms, 0 errors, 0 warnings)
+[17:14:06.667] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:14:06.670] rive  showing Game [1/1]
+[17:14:06.670] rive  viewport 1920x1080 @1x
+[17:14:06.670] rive  data: boot = SS2:6:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:14:06.670] rive  script frame gc: scavenging per frame
+[17:14:08.221] rive  wrote /tmp/spectral-preview/d01-title-seeded.png
+[17:14:08.222] rive  data: key = 10 (mid-run)
+[17:14:09.866] rive  wrote /tmp/spectral-preview/d02-l6-dual-start.png
+[17:14:09.866] rive  data: key = 3 (mid-run)
+[17:14:09.867] rive  data: key = 3 (mid-run)
+[17:14:11.181] rive  wrote /tmp/spectral-preview/d03-l6-after-two.png
+[17:14:11.182] rive  data: key = 1 (mid-run)
+[17:14:12.626] rive  wrote /tmp/spectral-preview/d04-wrong-tap.png
+[17:14:13.950] rive  wrote /tmp/spectral-preview/d05-dual-resonance.png
+[17:14:13.951] rive  data: key = 3 (mid-run)
+[17:14:15.123] rive  wrote /tmp/spectral-preview/d06-resonant-absorb.png
+[17:14:34.350] rive  built (2711777 bytes, 1242ms, 0 errors, 0 warnings)
+[17:14:34.351] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:14:34.351] rive  showing Game [1/1]
+[17:14:34.351] rive  viewport 1920x1080 @1x
+[17:14:34.351] rive  viewport 390x844 @1x
+[17:14:34.352] rive  script frame gc: scavenging per frame
+[17:14:34.505] rive  wrote /tmp/spectral-preview/p01-title.png
+[17:14:34.505] rive  data: key = 10 (mid-run)
+[17:14:34.661] rive  wrote /tmp/spectral-preview/p02-welcome.png
+[17:14:34.661] rive  data: key = 10 (mid-run)
+[17:14:34.811] rive  wrote /tmp/spectral-preview/p03-tap.png
+[17:14:34.811] rive  data: key = 1 (mid-run)
+[17:14:34.963] rive  wrote /tmp/spectral-preview/p04-combo.png
+[17:14:34.964] rive  data: key = 2 (mid-run)
+[17:14:35.117] rive  wrote /tmp/spectral-preview/p05-candles.png
+[17:14:35.118] rive  data: key = 10 (mid-run)
+[17:14:35.258] rive  wrote /tmp/spectral-preview/p06-resonance.png
+[17:14:36.483] rive  built (2711777 bytes, 1120ms, 0 errors, 0 warnings)
+[17:14:36.484] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:14:36.485] rive  showing Game [1/1]
+[17:14:36.485] rive  viewport 1920x1080 @1x
+[17:14:36.485] rive  viewport 844x390 @1x
+[17:14:36.485] rive  script frame gc: scavenging per frame
+[17:14:36.645] rive  wrote /tmp/spectral-preview/c01-title.png
+[17:14:36.646] rive  data: key = 10 (mid-run)
+[17:14:36.799] rive  wrote /tmp/spectral-preview/c02-welcome.png
+[17:14:36.800] rive  data: key = 10 (mid-run)
+[17:14:36.967] rive  wrote /tmp/spectral-preview/c03-tap.png
+[17:14:36.967] rive  data: key = 1 (mid-run)
+[17:14:37.124] rive  wrote /tmp/spectral-preview/c04-combo.png
+[17:14:37.124] rive  data: key = 2 (mid-run)
+[17:14:37.277] rive  wrote /tmp/spectral-preview/c05-candles.png
+[17:15:12.613] rive  built (2711777 bytes, 1708ms, 0 errors, 0 warnings)
+[17:15:12.614] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:15:12.618] rive  showing Game [1/1]
+[17:15:12.618] rive  viewport 1920x1080 @1x
+[17:15:12.619] rive  data: boot = SS2:6:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:15:12.619] rive  script frame gc: scavenging per frame
+[17:15:12.621] rive  data: key = 10 (mid-run)
+[17:15:12.621] rive  data: key = 11 (mid-run)
+[17:15:13.882] rive  wrote /tmp/spectral-preview/x01-pause.png
+[17:15:16.575] rive  wrote /tmp/spectral-preview/x02-howto-welcome.png
+[17:15:19.234] rive  wrote /tmp/spectral-preview/x03-after-skip.png
+[17:15:22.073] rive  built (2711777 bytes, 2699ms, 0 errors, 0 warnings)
+[17:15:22.074] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:15:22.075] rive  showing Game [1/1]
+[17:15:22.075] rive  viewport 1920x1080 @1x
+[17:15:22.075] rive  data: boot = SS2:25:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:15:22.075] rive  script frame gc: scavenging per frame
+[17:15:22.077] rive  data: key = 10 (mid-run)
+[17:15:24.852] rive  wrote /tmp/spectral-preview/l01-l25-start.png
+[17:15:27.050] rive  wrote /tmp/spectral-preview/l02-l25-lose.png
+[17:15:27.053] rive  wrote /tmp/dump-lose.json
+[17:15:53.673] rive  built (2711777 bytes, 1212ms, 0 errors, 0 warnings)
+[17:15:53.674] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:15:53.675] rive  showing Game [1/1]
+[17:15:53.675] rive  viewport 1920x1080 @1x
+[17:15:53.675] rive  script frame gc: scavenging per frame
+[17:15:53.675] rive  data: key = 10 (mid-run)
+[17:15:53.676] rive  data: key = 10 (mid-run)
+[17:15:53.677] rive  data: key = 2 (mid-run)
+[17:15:54.681] rive  wrote /tmp/spectral-preview/w01-wrong-hint.png
+[17:15:54.681] rive  data: key = 1 (mid-run)
+[17:15:55.738] rive  wrote /tmp/spectral-preview/w02-after-correct.png
+[17:15:57.269] rive  built (2711777 bytes, 1345ms, 0 errors, 0 warnings)
+[17:15:57.270] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:15:57.270] rive  showing Game [1/1]
+[17:15:57.270] rive  viewport 1920x1080 @1x
+[17:15:57.270] rive  data: boot = SS1:4:0:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:15:57.270] rive  script frame gc: scavenging per frame
+[17:15:57.271] rive  data: key = 10 (mid-run)
+[17:15:59.651] rive  wrote /tmp/spectral-preview/w03-ss1-boot.png
+[17:16:59.019] rive  signing 2 scripts…
+[17:17:00.639] rive  signed 2 scripts
+[17:17:00.663] rive  watermarked: Eric Schoffstall's Workspace is on a plan with the Rive splash screen. Upgrade to publish without it: https://rive.app/pricing?utm_source=cli&utm_medium=watermark&utm_campaign=cli-upgrade
+[17:17:00.747] rive  published game/build/spectral-sort.riv (2645442 bytes, 4805ms, 0 errors, 0 warnings)
+[17:19:48.599] rive  built (2711787 bytes, 1278ms, 0 errors, 0 warnings)
+[17:19:48.602] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:19:48.603] rive  showing Game [1/1]
+[17:19:48.603] rive  viewport 1920x1080 @1x
+[17:19:48.603] rive  data: boot = SS2:13:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:19:48.604] rive  script frame gc: scavenging per frame
+[17:19:48.605] rive  data: key = 10 (mid-run)
+[17:19:49.641] rive  wrote /tmp/spectral-preview/g01-l13-1920.png
+[17:19:49.641] rive  viewport 390x844 @1x
+[17:19:49.808] rive  wrote /tmp/spectral-preview/g02-l13-portrait.png
+[17:24:16.498] rive  verified (0 bytes, 2292ms, 0 errors, 0 warnings)
+[17:24:19.628] rive  built (2836712 bytes, 3046ms, 0 errors, 0 warnings)
+[17:24:19.631] rive  level data
+[17:24:19.631] rive    PASS level 1 loads tutorial defaults
+[17:24:19.631] rive    PASS level 1 queue has required tutorial kinds
+[17:24:19.631] rive    PASS level 6 is dual lane (Twin Currents)
+[17:24:19.631] rive    PASS level 8 introduces wildcards on two lanes
+[17:24:19.631] rive    PASS levels 13+ use five colors and two lanes
+[17:24:19.631] rive    PASS level 25 finale is dual lane with all mechanics
+[17:24:19.631] rive    PASS all 25 levels load consistently
+[17:24:19.631] rive    PASS level 1 tutorial queue clears to win
+[17:24:19.631] rive    PASS level 6 dual-lane queue clears to win
+[17:24:19.631] rive  queries and multipliers
+[17:24:19.631] rive    PASS emitterActive respects active mask
+[17:24:19.631] rive    PASS comboMult ramps and clamps
+[17:24:19.631] rive    PASS progress sums both lanes
+[17:24:19.631] rive    PASS lead accessors and resonance threshold
+[17:24:19.631] rive    PASS starsEarned rules
+[17:24:19.631] rive    PASS remainingKind counts unabsorbed orbs
+[17:24:19.631] rive  tap resolution
+[17:24:19.631] rive    PASS correct emitter absorbs the lead
+[17:24:19.631] rive    PASS wrong emitter resets combo without losing orb
+[17:24:19.631] rive    PASS ignored taps: delay, dormant, out of range, finished
+[17:24:19.631] rive    PASS wildcard accepts any active emitter
+[17:24:19.631] rive    PASS veiled orb cracks then absorbs
+[17:24:19.631] rive    PASS cracked veiled absorbs with resonance
+[17:24:19.631] rive    PASS resonant absorb scores 1.5x
+[17:24:19.631] rive    PASS veiled first tap score uses combo multiplier
+[17:24:19.631] rive    PASS dual-lane urgency picks smaller leadDist
+[17:24:19.631] rive    PASS dual-lane urgency tie prefers outer
+[17:24:19.631] rive    PASS tap only considers lanes whose lead accepts hue
+[17:24:19.631] rive    PASS wildcard inner lane can beat normals for shared emitter
+[17:24:19.631] rive    PASS dual-lane nonlinear absorb only affects chosen lane
+[17:24:19.631] rive    PASS win requires all lanes finished
+[17:24:19.631] rive    PASS flight follows lane radius and target emitter
+[17:24:19.631] rive    PASS five charges manifest a vessel
+[17:24:19.631] rive    PASS manifest on tenth combo suppresses ecto burst
+[17:24:19.631] rive    PASS ten combo triggers an ecto burst
+[17:24:19.631] rive    PASS combo haptic tiers and score tier
+[17:24:19.631] rive  candles, misses and practice
+[17:24:19.631] rive    PASS missing the veil costs a candle and keeps the orb
+[17:24:19.631] rive    PASS miss resets combo without advancing
+[17:24:19.631] rive    PASS practice miss returns orb with no penalty
+[17:24:19.631] rive    PASS three misses lose the level
+[17:24:19.631] rive    PASS single-orb miss does not win the level
+[17:24:19.631] rive    PASS dual-lane miss only resets the missed lane
+[17:24:19.631] rive    PASS practice flag resets on loadLevel
+[17:24:19.631] rive  tick timers and decay
+[17:24:19.631] rive    PASS start delay freezes the rail and blocks taps
+[17:24:19.631] rive    PASS speed ramps with absorption and slows on burst
+[17:24:19.631] rive    PASS feedback timers decay and clamp
+[17:24:19.631] rive    PASS candle glow eases toward candlesLeft
+[17:24:19.631] rive    PASS flights finish after their duration
+[17:24:19.631] rive  writeOrbs encoding
+[17:24:19.631] rive    PASS level 1 outer rail positions and kinds
+[17:24:19.631] rive    PASS bob height follows time
+[17:24:19.631] rive    PASS inner lane encoding: height, lane bits, cracked lead
+[17:24:19.631] rive    PASS level 6 dual lane has both leads flagged
+[17:24:19.631] rive    PASS flight projectile encodes renderKind 4 lane 0
+[17:24:19.631] rive    PASS visible orb caps and MAX_ORBS bound
+[17:24:19.631] rive    PASS visibility window hides distant and passed orbs
+[17:24:19.632] rive    PASS veiled gap spacing is used in writeOrbs visibility
+[17:24:19.632] rive  54/54 passed
+[17:24:35.454] rive  signing 2 scripts…
+[17:24:37.083] rive  signed 2 scripts
+[17:24:37.099] rive  watermarked: Eric Schoffstall's Workspace is on a plan with the Rive splash screen. Upgrade to publish without it: https://rive.app/pricing?utm_source=cli&utm_medium=watermark&utm_campaign=cli-upgrade
+[17:24:37.117] rive  published game/build/spectral-sort.riv (2667834 bytes, 3716ms, 0 errors, 0 warnings)
+[17:24:56.641] rive  built (2734179 bytes, 1136ms, 0 errors, 0 warnings)
+[17:24:56.642] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:24:56.642] rive  showing Game [1/1]
+[17:24:56.642] rive  viewport 1920x1080 @1x
+[17:24:56.643] rive  script frame gc: scavenging per frame
+[17:24:57.490] rive  wrote /tmp/spectral-cured/01-title-1920.png
+[17:24:57.490] rive  data: key = 10 (mid-run)
+[17:24:58.446] rive  wrote /tmp/spectral-cured/02-tut-welcome-1920.png
+[17:24:58.446] rive  data: key = 10 (mid-run)
+[17:24:59.526] rive  wrote /tmp/spectral-cured/03-tut-tap-1920.png
+[17:24:59.527] rive  data: key = 1 (mid-run)
+[17:24:59.527] rive  data: key = 2 (mid-run)
+[17:25:00.669] rive  wrote /tmp/spectral-cured/04-tut-candles-1920.png
+[17:25:00.669] rive  data: key = 10 (mid-run)
+[17:25:01.705] rive  wrote /tmp/spectral-cured/05-tut-resonance-1920.png
+[17:25:01.706] rive  data: key = 3 (mid-run)
+[17:25:02.688] rive  wrote /tmp/spectral-cured/06-tut-resonant-absorb-1920.png
+[17:25:02.688] rive  data: key = 3 (mid-run)
+[17:25:02.688] rive  data: key = 3 (mid-run)
+[17:25:02.689] rive  data: key = 3 (mid-run)
+[17:25:02.689] rive  data: key = 3 (mid-run)
+[17:25:03.681] rive  wrote /tmp/spectral-cured/07-tut-manifest-1920.png
+[17:25:03.681] rive  data: key = 10 (mid-run)
+[17:25:03.681] rive  data: key = 2 (mid-run)
+[17:25:03.682] rive  data: key = 2 (mid-run)
+[17:25:03.682] rive  data: key = 1 (mid-run)
+[17:25:04.725] rive  wrote /tmp/spectral-cured/08-tut-done-1920.png
+[17:25:04.725] rive  data: key = 10 (mid-run)
+[17:25:05.665] rive  wrote /tmp/spectral-cured/09-play-resumed-1920.png
+[17:25:05.665] rive  data: key = 1 (mid-run)
+[17:25:05.666] rive  data: key = 2 (mid-run)
+[17:25:05.666] rive  data: key = 1 (mid-run)
+[17:25:05.667] rive  data: key = 3 (mid-run)
+[17:25:05.667] rive  data: key = 2 (mid-run)
+[17:25:05.667] rive  data: key = 1 (mid-run)
+[17:25:06.561] rive  wrote /tmp/spectral-cured/10-result-win-1920.png
+[17:25:06.562] rive  data: key = 10 (mid-run)
+[17:25:07.597] rive  wrote /tmp/spectral-cured/11-level2-start-1920.png
+[17:25:07.597] rive  data: key = 11 (mid-run)
+[17:25:08.530] rive  wrote /tmp/spectral-cured/12-pause-1920.png
+[17:25:08.531] rive  data: key = 14 (mid-run)
+[17:25:09.503] rive  wrote /tmp/spectral-cured/13-levels-1920.png
+[17:25:11.236] rive  built (2734179 bytes, 1587ms, 0 errors, 0 warnings)
+[17:25:11.237] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:25:11.237] rive  showing Game [1/1]
+[17:25:11.237] rive  viewport 1920x1080 @1x
+[17:25:11.238] rive  data: boot = SS2:6:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:25:11.238] rive  script frame gc: scavenging per frame
+[17:25:12.210] rive  wrote /tmp/spectral-cured/14-title-continue-1920.png
+[17:25:12.210] rive  data: key = 10 (mid-run)
+[17:25:13.236] rive  wrote /tmp/spectral-cured/15-l6-dual-start-1920.png
+[17:25:13.236] rive  data: key = 3 (mid-run)
+[17:25:13.236] rive  data: key = 3 (mid-run)
+[17:25:14.219] rive  wrote /tmp/spectral-cured/16-l6-dual-play-1920.png
+[17:25:14.219] rive  data: key = 1 (mid-run)
+[17:25:15.180] rive  wrote /tmp/spectral-cured/17-wrong-tap-1920.png
+[17:25:16.177] rive  wrote /tmp/spectral-cured/18-dual-resonance-1920.png
+[17:25:16.177] rive  data: key = 3 (mid-run)
+[17:25:17.156] rive  wrote /tmp/spectral-cured/19-dual-resonant-absorb-1920.png
+[17:30:27.653] rive  built (2734179 bytes, 1691ms, 0 errors, 0 warnings)
+[17:30:27.656] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:30:27.659] rive  showing Game [1/1]
+[17:30:27.659] rive  viewport 1920x1080 @1x
+[17:30:27.659] rive  viewport 780x1688 @1x
+[17:30:27.660] rive  script frame gc: scavenging per frame
+[17:30:28.278] rive  wrote /tmp/spectral-cured/20-portrait-title.png
+[17:30:28.278] rive  data: key = 10 (mid-run)
+[17:30:28.954] rive  wrote /tmp/spectral-cured/21-portrait-welcome.png
+[17:30:28.954] rive  data: key = 10 (mid-run)
+[17:30:29.581] rive  wrote /tmp/spectral-cured/22-portrait-tap.png
+[17:30:29.581] rive  data: key = 1 (mid-run)
+[17:30:29.582] rive  data: key = 2 (mid-run)
+[17:30:29.583] rive  data: key = 10 (mid-run)
+[17:30:30.211] rive  wrote /tmp/spectral-cured/23-portrait-resonance.png
+[17:30:31.765] rive  built (2734179 bytes, 1427ms, 0 errors, 0 warnings)
+[17:30:31.766] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:30:31.767] rive  showing Game [1/1]
+[17:30:31.767] rive  viewport 1920x1080 @1x
+[17:30:31.767] rive  data: boot = SS2:13:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:30:31.767] rive  script frame gc: scavenging per frame
+[17:30:31.767] rive  viewport 780x1688 @1x
+[17:30:31.769] rive  data: key = 10 (mid-run)
+[17:30:32.504] rive  wrote /tmp/spectral-cured/24-portrait-l13-play.png
+[17:30:33.930] rive  built (2734179 bytes, 1263ms, 0 errors, 0 warnings)
+[17:30:33.931] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:30:33.932] rive  showing Game [1/1]
+[17:30:33.932] rive  viewport 1920x1080 @1x
+[17:30:33.932] rive  data: boot = SS2:13:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:30:33.932] rive  script frame gc: scavenging per frame
+[17:30:33.933] rive  viewport 844x390 @1x
+[17:30:34.123] rive  wrote /tmp/spectral-cured/30-compact-title.png
+[17:30:34.123] rive  data: key = 10 (mid-run)
+[17:30:34.307] rive  wrote /tmp/spectral-cured/31-compact-l13-play.png
+[17:30:36.214] rive  built (2734179 bytes, 1773ms, 0 errors, 0 warnings)
+[17:30:36.215] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:30:36.216] rive  showing Game [1/1]
+[17:30:36.216] rive  viewport 1920x1080 @1x
+[17:30:36.216] rive  viewport 844x390 @1x
+[17:30:36.217] rive  script frame gc: scavenging per frame
+[17:30:36.218] rive  data: key = 10 (mid-run)
+[17:30:36.628] rive  wrote /tmp/spectral-cured/32-compact-welcome.png
+[17:30:36.629] rive  data: key = 10 (mid-run)
+[17:30:36.852] rive  wrote /tmp/spectral-cured/33-compact-tap.png
+[17:45:15.498] rive  built (2734179 bytes, 2097ms, 0 errors, 0 warnings)
+[17:45:15.499] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:45:15.500] rive  showing Game [1/1]
+[17:45:15.500] rive  viewport 1920x1080 @1x
+[17:45:15.500] rive  script frame gc: scavenging per frame
+[17:45:15.501] rive  data: key = 10 (mid-run)
+[17:45:15.501] rive  data: key = 10 (mid-run)
+[17:45:15.502] rive  data: key = 1 (mid-run)
+[17:45:15.503] rive  data: key = 2 (mid-run)
+[17:45:15.503] rive  data: key = 10 (mid-run)
+[17:45:15.503] rive  data: key = 3 (mid-run)
+[17:45:18.291] rive  wrote /tmp/spectral-preview/e01-early-absorb-stays-resonance.png
+[17:45:19.351] rive  wrote /tmp/spectral-preview/e02-resonance-zone.png
+[17:45:19.351] rive  data: key = 3 (mid-run)
+[17:45:20.283] rive  wrote /tmp/spectral-preview/e03-resonant-advances-veil.png
+[17:45:20.283] rive  data: key = 11 (mid-run)
+[17:45:21.331] rive  wrote /tmp/spectral-preview/e04-pause-in-tut.png
+[17:45:21.331] rive  data: key = 11 (mid-run)
+[17:45:22.659] rive  wrote /tmp/spectral-preview/e05-resume-tut.png
+[17:45:22.660] rive  data: key = 12 (mid-run)
+[17:45:23.733] rive  wrote /tmp/spectral-preview/e06-restart-tut.png
+[17:50:16.767] rive  built (2734179 bytes, 1889ms, 0 errors, 0 warnings)
+[17:50:16.769] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[17:50:16.772] rive  showing Game [1/1]
+[17:50:16.772] rive  viewport 1920x1080 @1x
+[17:50:16.773] rive  data: boot = SS2:25:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[17:50:16.773] rive  script frame gc: scavenging per frame
+[17:50:16.776] rive  data: key = 10 (mid-run)
+[17:50:18.056] rive  wrote /tmp/spectral-cured/40-l25-play.png
+[17:50:19.280] rive  wrote /tmp/spectral-cured/41-l25-lose.png
+[18:06:50.874] rive  verified (0 bytes, 1514ms, 0 errors, 0 warnings)
+[18:06:52.537] rive  built (2839325 bytes, 1586ms, 0 errors, 0 warnings)
+[18:06:52.541] rive  level data
+[18:06:52.541] rive    PASS level 1 loads tutorial defaults
+[18:06:52.541] rive    PASS level 1 queue has required tutorial kinds
+[18:06:52.541] rive    PASS level 6 is dual lane (Twin Currents)
+[18:06:52.541] rive    PASS level 8 introduces wildcards on two lanes
+[18:06:52.541] rive    PASS levels 13+ use five colors and two lanes
+[18:06:52.541] rive    PASS level 25 finale is dual lane with all mechanics
+[18:06:52.541] rive    PASS all 25 levels load consistently
+[18:06:52.541] rive    PASS level 1 tutorial queue clears to win
+[18:06:52.541] rive    PASS level 6 dual-lane queue clears to win
+[18:06:52.541] rive  queries and multipliers
+[18:06:52.541] rive    PASS emitterActive respects active mask
+[18:06:52.541] rive    PASS comboMult ramps and clamps
+[18:06:52.541] rive    PASS progress sums both lanes
+[18:06:52.541] rive    PASS lead accessors and resonance threshold
+[18:06:52.541] rive    PASS starsEarned rules
+[18:06:52.541] rive    PASS remainingKind counts unabsorbed orbs
+[18:06:52.541] rive  tap resolution
+[18:06:52.541] rive    PASS correct emitter absorbs the lead
+[18:06:52.541] rive    PASS wrong emitter resets combo without losing orb
+[18:06:52.541] rive    PASS ignored taps: delay, dormant, out of range, finished
+[18:06:52.541] rive    PASS wildcard accepts any active emitter
+[18:06:52.541] rive    PASS veiled orb cracks then absorbs
+[18:06:52.541] rive    PASS cracked veiled absorbs with resonance
+[18:06:52.541] rive    PASS resonant absorb scores 1.5x
+[18:06:52.541] rive    PASS veiled first tap score uses combo multiplier
+[18:06:52.541] rive    PASS dual-lane urgency picks smaller leadDist
+[18:06:52.541] rive    PASS dual-lane urgency tie prefers outer
+[18:06:52.541] rive    PASS tap only considers lanes whose lead accepts hue
+[18:06:52.541] rive    PASS wildcard inner lane can beat normals for shared emitter
+[18:06:52.541] rive    PASS dual-lane nonlinear absorb only affects chosen lane
+[18:06:52.541] rive    PASS win requires all lanes finished
+[18:06:52.541] rive    PASS flight follows lane radius and target emitter
+[18:06:52.541] rive    PASS five charges manifest a vessel
+[18:06:52.541] rive    PASS manifest on tenth combo suppresses ecto burst
+[18:06:52.541] rive    PASS ten combo triggers an ecto burst
+[18:06:52.541] rive    PASS combo haptic tiers and score tier
+[18:06:52.541] rive  candles, misses and practice
+[18:06:52.541] rive    PASS missing the veil costs a candle and keeps the orb
+[18:06:52.541] rive    PASS miss resets combo without advancing
+[18:06:52.541] rive    PASS practice miss returns orb with no penalty
+[18:06:52.541] rive    PASS three misses lose the level
+[18:06:52.541] rive    PASS single-orb miss does not win the level
+[18:06:52.541] rive    PASS dual-lane miss only resets the missed lane
+[18:06:52.541] rive    PASS practice flag resets on loadLevel
+[18:06:52.541] rive  tick timers and decay
+[18:06:52.541] rive    PASS start delay freezes the rail and blocks taps
+[18:06:52.541] rive    PASS speed ramps with absorption and slows on burst
+[18:06:52.541] rive    PASS feedback timers decay and clamp
+[18:06:52.541] rive    PASS candle glow eases toward candlesLeft
+[18:06:52.541] rive    PASS flights finish after their duration
+[18:06:52.541] rive  writeOrbs encoding
+[18:06:52.541] rive    PASS level 1 outer rail positions and kinds
+[18:06:52.541] rive    PASS lead distance clamps inside the visible arc
+[18:06:52.541] rive    PASS bob height follows time
+[18:06:52.541] rive    PASS inner lane encoding: height, lane bits, cracked lead
+[18:06:52.541] rive    PASS level 6 dual lane has both leads flagged
+[18:06:52.541] rive    PASS flight projectile encodes renderKind 4 lane 0
+[18:06:52.541] rive    PASS visible orb caps and MAX_ORBS bound
+[18:06:52.541] rive    PASS visibility window hides distant and passed orbs
+[18:06:52.541] rive    PASS veiled gap spacing is used in writeOrbs visibility
+[18:06:52.541] rive  55/55 passed
+[18:07:26.930] rive  built (2735558 bytes, 1347ms, 0 errors, 0 warnings)
+[18:07:26.933] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:07:26.936] rive  showing Game [1/1]
+[18:07:26.936] rive  viewport 1920x1080 @1x
+[18:07:26.936] rive  script frame gc: scavenging per frame
+[18:07:30.434] rive  wrote /tmp/spectral-v2final/01-title.png
+[18:07:30.434] rive  data: key = 10 (mid-run)
+[18:07:31.718] rive  wrote /tmp/spectral-v2final/02-welcome.png
+[18:07:31.723] rive  data: key = 10 (mid-run)
+[18:07:32.849] rive  wrote /tmp/spectral-v2final/03-tap.png
+[18:07:32.850] rive  data: key = 2 (mid-run)
+[18:07:34.267] rive  wrote /tmp/spectral-v2final/04-wrong-hint.png
+[18:07:34.267] rive  data: key = 1 (mid-run)
+[18:07:34.271] rive  data: key = 2 (mid-run)
+[18:07:36.028] rive  wrote /tmp/spectral-v2final/05-candles.png
+[18:07:36.034] rive  data: key = 10 (mid-run)
+[18:07:37.587] rive  wrote /tmp/spectral-v2final/06-resonance.png
+[18:07:37.589] rive  data: key = 3 (mid-run)
+[18:07:38.981] rive  wrote /tmp/spectral-v2final/07-veil-step.png
+[18:07:38.983] rive  data: key = 3 (mid-run)
+[18:07:38.989] rive  data: key = 3 (mid-run)
+[18:07:40.316] rive  wrote /tmp/spectral-v2final/08-manifest.png
+[18:07:40.316] rive  data: key = 10 (mid-run)
+[18:07:41.771] rive  wrote /tmp/spectral-v2final/09-wildcard-step.png
+[18:07:41.771] rive  data: key = 1 (mid-run)
+[18:07:43.646] rive  wrote /tmp/spectral-v2final/10-done.png
+[18:07:43.657] rive  data: key = 10 (mid-run)
+[18:07:45.065] rive  wrote /tmp/spectral-v2final/11-resumed.png
+[18:07:45.065] rive  data: key = 2 (mid-run)
+[18:07:45.066] rive  data: key = 2 (mid-run)
+[18:07:45.066] rive  data: key = 1 (mid-run)
+[18:07:45.066] rive  data: key = 2 (mid-run)
+[18:07:45.066] rive  data: key = 1 (mid-run)
+[18:07:45.066] rive  data: key = 3 (mid-run)
+[18:07:45.066] rive  data: key = 2 (mid-run)
+[18:07:45.067] rive  data: key = 1 (mid-run)
+[18:07:46.143] rive  wrote /tmp/spectral-v2final/12-result-win.png
+[18:07:46.144] rive  wrote /tmp/v2-fresh-save.json
+[18:07:46.144] rive  data: key = 10 (mid-run)
+[18:07:47.397] rive  wrote /tmp/spectral-v2final/13-level2-banner.png
+[18:07:47.398] rive  data: key = 11 (mid-run)
+[18:07:48.742] rive  wrote /tmp/spectral-v2final/14-pause.png
+[18:07:48.743] rive  data: key = 14 (mid-run)
+[18:07:50.061] rive  wrote /tmp/spectral-v2final/15-levels.png
+[18:08:41.928] rive  built (2735558 bytes, 1520ms, 0 errors, 0 warnings)
+[18:08:41.929] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:08:41.929] rive  showing Game [1/1]
+[18:08:41.929] rive  viewport 1920x1080 @1x
+[18:08:41.930] rive  script frame gc: scavenging per frame
+[18:08:41.930] rive  data: key = 10 (mid-run)
+[18:08:41.931] rive  data: key = 10 (mid-run)
+[18:08:41.932] rive  data: key = 14 (mid-run)
+[18:08:43.563] rive  wrote /tmp/spectral-v2final/20-skip-action-key14.png
+[18:08:43.569] rive  wrote /tmp/v2-skip-save.json
+[18:08:45.220] rive  built (2735558 bytes, 1467ms, 0 errors, 0 warnings)
+[18:08:45.222] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:08:45.222] rive  showing Game [1/1]
+[18:08:45.222] rive  viewport 1920x1080 @1x
+[18:08:45.223] rive  script frame gc: scavenging per frame
+[18:08:45.854] rive  wrote /tmp/spectral-v2final/21-levels-fresh.png
+[18:08:47.086] rive  wrote /tmp/spectral-v2final/22-tile1-fresh-starts-tutorial.png
+[18:09:11.538] rive  built (2735558 bytes, 1208ms, 0 errors, 0 warnings)
+[18:09:11.539] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:09:11.540] rive  showing Game [1/1]
+[18:09:11.540] rive  viewport 1920x1080 @1x
+[18:09:11.540] rive  script frame gc: scavenging per frame
+[18:09:11.540] rive  data: key = 10 (mid-run)
+[18:09:11.541] rive  data: key = 10 (mid-run)
+[18:09:11.541] rive  data: key = 1 (mid-run)
+[18:09:11.541] rive  data: key = 2 (mid-run)
+[18:09:11.542] rive  data: key = 10 (mid-run)
+[18:09:11.542] rive  data: key = 3 (mid-run)
+[18:09:11.542] rive  data: key = 3 (mid-run)
+[18:09:11.542] rive  data: key = 3 (mid-run)
+[18:09:11.542] rive  data: key = 3 (mid-run)
+[18:09:11.542] rive  data: key = 2 (mid-run)
+[18:09:11.542] rive  data: key = 2 (mid-run)
+[18:09:11.542] rive  data: key = 3 (mid-run)
+[18:09:11.543] rive  data: key = 2 (mid-run)
+[18:09:11.543] rive  data: key = 1 (mid-run)
+[18:09:11.543] rive  data: key = 3 (mid-run)
+[18:09:11.543] rive  data: key = 2 (mid-run)
+[18:09:11.543] rive  data: key = 1 (mid-run)
+[18:09:12.417] rive  wrote /tmp/spectral-v2final/30-rush-last-orb-guard.png
+[18:09:13.334] rive  wrote /tmp/spectral-v2final/31-rush-resonant-zone.png
+[18:09:13.334] rive  data: key = 1 (mid-run)
+[18:09:14.231] rive  wrote /tmp/spectral-v2final/32-rush-done-card-held.png
+[18:09:14.231] rive  data: key = 10 (mid-run)
+[18:09:15.139] rive  wrote /tmp/spectral-v2final/33-rush-result.png
+[18:09:15.141] rive  wrote /tmp/v2-rush-save.json
+[18:10:42.206] rive  built (2735558 bytes, 1410ms, 0 errors, 0 warnings)
+[18:10:42.209] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:10:42.209] rive  showing Game [1/1]
+[18:10:42.209] rive  viewport 1920x1080 @1x
+[18:10:42.209] rive  script frame gc: scavenging per frame
+[18:10:42.210] rive  data: key = 10 (mid-run)
+[18:10:42.210] rive  data: key = 10 (mid-run)
+[18:10:42.211] rive  data: key = 1 (mid-run)
+[18:10:42.211] rive  data: key = 2 (mid-run)
+[18:10:42.211] rive  data: key = 10 (mid-run)
+[18:10:42.212] rive  data: key = 3 (mid-run)
+[18:10:42.212] rive  data: key = 3 (mid-run)
+[18:10:42.212] rive  data: key = 3 (mid-run)
+[18:10:42.212] rive  data: key = 3 (mid-run)
+[18:10:42.213] rive  data: key = 2 (mid-run)
+[18:10:42.213] rive  data: key = 2 (mid-run)
+[18:10:42.213] rive  data: key = 3 (mid-run)
+[18:10:42.214] rive  data: key = 2 (mid-run)
+[18:10:42.214] rive  data: key = 1 (mid-run)
+[18:10:42.214] rive  data: key = 3 (mid-run)
+[18:10:42.214] rive  data: key = 2 (mid-run)
+[18:10:42.215] rive  data: key = 1 (mid-run)
+[18:10:43.141] rive  wrote /tmp/spectral-v2final/30-rush-last-orb-guard.png
+[18:10:44.054] rive  wrote /tmp/spectral-v2final/31-rush-resonant-zone.png
+[18:10:44.055] rive  data: key = 1 (mid-run)
+[18:10:44.055] rive  data: key = 1 (mid-run)
+[18:10:44.950] rive  wrote /tmp/spectral-v2final/34-rush-done-card.png
+[18:10:44.950] rive  data: key = 10 (mid-run)
+[18:10:45.845] rive  wrote /tmp/spectral-v2final/35-rush-result.png
+[18:10:45.847] rive  wrote /tmp/v2-rush-save2.json
+[18:11:41.170] rive  built (2735629 bytes, 1128ms, 0 errors, 0 warnings)
+[18:11:41.171] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:11:41.172] rive  showing Game [1/1]
+[18:11:41.172] rive  viewport 1920x1080 @1x
+[18:11:41.172] rive  script frame gc: scavenging per frame
+[18:11:42.002] rive  wrote /tmp/spectral-v2final/01-title.png
+[18:11:42.002] rive  data: key = 10 (mid-run)
+[18:11:42.925] rive  wrote /tmp/spectral-v2final/02-welcome.png
+[18:11:42.925] rive  data: key = 10 (mid-run)
+[18:11:43.845] rive  wrote /tmp/spectral-v2final/03-tap.png
+[18:11:43.845] rive  data: key = 2 (mid-run)
+[18:11:44.982] rive  wrote /tmp/spectral-v2final/04-wrong-hint.png
+[18:11:44.982] rive  data: key = 1 (mid-run)
+[18:11:44.982] rive  data: key = 2 (mid-run)
+[18:11:45.960] rive  wrote /tmp/spectral-v2final/05-candles.png
+[18:11:45.960] rive  data: key = 10 (mid-run)
+[18:11:47.003] rive  wrote /tmp/spectral-v2final/06-resonance.png
+[18:11:47.004] rive  data: key = 3 (mid-run)
+[18:11:48.093] rive  wrote /tmp/spectral-v2final/07-veil-step.png
+[18:11:48.093] rive  data: key = 3 (mid-run)
+[18:11:48.093] rive  data: key = 3 (mid-run)
+[18:11:49.155] rive  wrote /tmp/spectral-v2final/08-manifest.png
+[18:11:49.156] rive  data: key = 10 (mid-run)
+[18:11:50.292] rive  wrote /tmp/spectral-v2final/09-wildcard-step.png
+[18:11:50.294] rive  data: key = 1 (mid-run)
+[18:11:51.813] rive  wrote /tmp/spectral-v2final/10-done.png
+[18:11:51.814] rive  data: key = 10 (mid-run)
+[18:11:52.988] rive  wrote /tmp/spectral-v2final/11-resumed.png
+[18:11:52.989] rive  data: key = 2 (mid-run)
+[18:11:52.989] rive  data: key = 2 (mid-run)
+[18:11:52.993] rive  data: key = 1 (mid-run)
+[18:11:52.993] rive  data: key = 2 (mid-run)
+[18:11:54.249] rive  wrote /tmp/spectral-v2final/40-ecto-burst.png
+[18:11:54.249] rive  data: key = 1 (mid-run)
+[18:11:54.250] rive  data: key = 3 (mid-run)
+[18:11:54.250] rive  data: key = 2 (mid-run)
+[18:11:54.251] rive  data: key = 1 (mid-run)
+[18:11:55.476] rive  wrote /tmp/spectral-v2final/12-result-win.png
+[18:11:55.476] rive  wrote /tmp/v2-fresh-save.json
+[18:11:55.476] rive  data: key = 10 (mid-run)
+[18:11:56.494] rive  wrote /tmp/spectral-v2final/13-level2-banner.png
+[18:11:56.494] rive  data: key = 11 (mid-run)
+[18:11:57.415] rive  wrote /tmp/spectral-v2final/14-pause.png
+[18:11:57.415] rive  data: key = 14 (mid-run)
+[18:11:58.300] rive  wrote /tmp/spectral-v2final/15-levels.png
+[18:11:59.619] rive  built (2735629 bytes, 1225ms, 0 errors, 0 warnings)
+[18:11:59.621] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:11:59.621] rive  showing Game [1/1]
+[18:11:59.621] rive  viewport 1920x1080 @1x
+[18:11:59.622] rive  data: boot = SS2:25:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[18:11:59.622] rive  script frame gc: scavenging per frame
+[18:11:59.622] rive  data: key = 10 (mid-run)
+[18:12:00.573] rive  wrote /tmp/spectral-v2final/41-spirit-lost.png
+[18:12:00.573] rive  data: key = 1 (mid-run)
+[18:12:01.482] rive  wrote /tmp/spectral-v2final/42-no-match.png
+[18:12:34.300] rive  built (2735629 bytes, 1211ms, 0 errors, 0 warnings)
+[18:12:34.302] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:12:34.302] rive  showing Game [1/1]
+[18:12:34.302] rive  viewport 1920x1080 @1x
+[18:12:34.302] rive  data: boot = SS2:25:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[18:12:34.302] rive  script frame gc: scavenging per frame
+[18:12:34.303] rive  data: key = 10 (mid-run)
+[18:12:35.257] rive  wrote /tmp/spectral-v2final/43-spirit-lost-timed.png
+[18:12:36.579] rive  verified (0 bytes, 1266ms, 0 errors, 0 warnings)
+[18:12:38.275] rive  built (2839396 bytes, 1627ms, 0 errors, 0 warnings)
+[18:12:38.281] rive  level data
+[18:12:38.281] rive    PASS level 1 loads tutorial defaults
+[18:12:38.281] rive    PASS level 1 queue has required tutorial kinds
+[18:12:38.281] rive    PASS level 6 is dual lane (Twin Currents)
+[18:12:38.281] rive    PASS level 8 introduces wildcards on two lanes
+[18:12:38.281] rive    PASS levels 13+ use five colors and two lanes
+[18:12:38.281] rive    PASS level 25 finale is dual lane with all mechanics
+[18:12:38.281] rive    PASS all 25 levels load consistently
+[18:12:38.281] rive    PASS level 1 tutorial queue clears to win
+[18:12:38.281] rive    PASS level 6 dual-lane queue clears to win
+[18:12:38.281] rive  queries and multipliers
+[18:12:38.281] rive    PASS emitterActive respects active mask
+[18:12:38.281] rive    PASS comboMult ramps and clamps
+[18:12:38.281] rive    PASS progress sums both lanes
+[18:12:38.281] rive    PASS lead accessors and resonance threshold
+[18:12:38.281] rive    PASS starsEarned rules
+[18:12:38.281] rive    PASS remainingKind counts unabsorbed orbs
+[18:12:38.281] rive  tap resolution
+[18:12:38.281] rive    PASS correct emitter absorbs the lead
+[18:12:38.281] rive    PASS wrong emitter resets combo without losing orb
+[18:12:38.281] rive    PASS ignored taps: delay, dormant, out of range, finished
+[18:12:38.281] rive    PASS wildcard accepts any active emitter
+[18:12:38.281] rive    PASS veiled orb cracks then absorbs
+[18:12:38.281] rive    PASS cracked veiled absorbs with resonance
+[18:12:38.281] rive    PASS resonant absorb scores 1.5x
+[18:12:38.281] rive    PASS veiled first tap score uses combo multiplier
+[18:12:38.281] rive    PASS dual-lane urgency picks smaller leadDist
+[18:12:38.281] rive    PASS dual-lane urgency tie prefers outer
+[18:12:38.281] rive    PASS tap only considers lanes whose lead accepts hue
+[18:12:38.281] rive    PASS wildcard inner lane can beat normals for shared emitter
+[18:12:38.281] rive    PASS dual-lane nonlinear absorb only affects chosen lane
+[18:12:38.281] rive    PASS win requires all lanes finished
+[18:12:38.281] rive    PASS flight follows lane radius and target emitter
+[18:12:38.281] rive    PASS five charges manifest a vessel
+[18:12:38.281] rive    PASS manifest on tenth combo suppresses ecto burst
+[18:12:38.281] rive    PASS ten combo triggers an ecto burst
+[18:12:38.281] rive    PASS combo haptic tiers and score tier
+[18:12:38.281] rive  candles, misses and practice
+[18:12:38.281] rive    PASS missing the veil costs a candle and keeps the orb
+[18:12:38.281] rive    PASS miss resets combo without advancing
+[18:12:38.281] rive    PASS practice miss returns orb with no penalty
+[18:12:38.281] rive    PASS three misses lose the level
+[18:12:38.281] rive    PASS single-orb miss does not win the level
+[18:12:38.281] rive    PASS dual-lane miss only resets the missed lane
+[18:12:38.281] rive    PASS practice flag resets on loadLevel
+[18:12:38.281] rive  tick timers and decay
+[18:12:38.281] rive    PASS start delay freezes the rail and blocks taps
+[18:12:38.281] rive    PASS speed ramps with absorption and slows on burst
+[18:12:38.281] rive    PASS feedback timers decay and clamp
+[18:12:38.281] rive    PASS candle glow eases toward candlesLeft
+[18:12:38.281] rive    PASS flights finish after their duration
+[18:12:38.281] rive  writeOrbs encoding
+[18:12:38.281] rive    PASS level 1 outer rail positions and kinds
+[18:12:38.281] rive    PASS lead distance clamps inside the visible arc
+[18:12:38.281] rive    PASS bob height follows time
+[18:12:38.281] rive    PASS inner lane encoding: height, lane bits, cracked lead
+[18:12:38.281] rive    PASS level 6 dual lane has both leads flagged
+[18:12:38.281] rive    PASS flight projectile encodes renderKind 4 lane 0
+[18:12:38.282] rive    PASS visible orb caps and MAX_ORBS bound
+[18:12:38.282] rive    PASS visibility window hides distant and passed orbs
+[18:12:38.282] rive    PASS veiled gap spacing is used in writeOrbs visibility
+[18:12:38.282] rive  55/55 passed
+[18:13:12.608] rive  signing 2 scripts…
+[18:13:14.203] rive  signed 2 scripts
+[18:13:14.216] rive  watermarked: Eric Schoffstall's Workspace is on a plan with the Rive splash screen. Upgrade to publish without it: https://rive.app/pricing?utm_source=cli&utm_medium=watermark&utm_campaign=cli-upgrade
+[18:13:14.236] rive  published game/build/spectral-sort.riv (2668530 bytes, 2806ms, 0 errors, 0 warnings)
+[18:13:15.524] rive  built (2735629 bytes, 1190ms, 0 errors, 0 warnings)
+[18:13:15.525] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:13:15.526] rive  showing Game [1/1]
+[18:13:15.526] rive  viewport 1920x1080 @1x
+[18:13:15.526] rive  script frame gc: scavenging per frame
+[18:13:16.365] rive  wrote /tmp/spectral-v2final/01-title.png
+[18:13:16.365] rive  data: key = 10 (mid-run)
+[18:13:17.311] rive  wrote /tmp/spectral-v2final/02-welcome.png
+[18:13:17.311] rive  data: key = 10 (mid-run)
+[18:13:18.273] rive  wrote /tmp/spectral-v2final/03-tap.png
+[18:13:18.273] rive  data: key = 2 (mid-run)
+[18:13:19.473] rive  wrote /tmp/spectral-v2final/04-wrong-hint.png
+[18:13:19.473] rive  data: key = 1 (mid-run)
+[18:13:19.474] rive  data: key = 2 (mid-run)
+[18:13:20.585] rive  wrote /tmp/spectral-v2final/05-candles.png
+[18:13:20.585] rive  data: key = 10 (mid-run)
+[18:13:21.652] rive  wrote /tmp/spectral-v2final/06-resonance.png
+[18:13:21.652] rive  data: key = 3 (mid-run)
+[18:13:22.753] rive  wrote /tmp/spectral-v2final/07-veil-step.png
+[18:13:22.753] rive  data: key = 3 (mid-run)
+[18:13:22.754] rive  data: key = 3 (mid-run)
+[18:13:23.839] rive  wrote /tmp/spectral-v2final/08-manifest.png
+[18:13:23.839] rive  data: key = 10 (mid-run)
+[18:13:24.826] rive  wrote /tmp/spectral-v2final/09-wildcard-step.png
+[18:13:24.827] rive  data: key = 1 (mid-run)
+[18:13:25.831] rive  wrote /tmp/spectral-v2final/10-done.png
+[18:13:25.831] rive  data: key = 10 (mid-run)
+[18:13:26.765] rive  wrote /tmp/spectral-v2final/11-resumed.png
+[18:13:26.765] rive  data: key = 2 (mid-run)
+[18:13:26.766] rive  data: key = 2 (mid-run)
+[18:13:26.766] rive  data: key = 1 (mid-run)
+[18:13:26.766] rive  data: key = 2 (mid-run)
+[18:13:26.766] rive  data: key = 1 (mid-run)
+[18:13:26.766] rive  data: key = 3 (mid-run)
+[18:13:26.767] rive  data: key = 2 (mid-run)
+[18:13:26.767] rive  data: key = 1 (mid-run)
+[18:13:27.645] rive  wrote /tmp/spectral-v2final/12-result-win.png
+[18:13:27.645] rive  wrote /tmp/v2-fresh-save.json
+[18:13:27.645] rive  data: key = 10 (mid-run)
+[18:13:28.594] rive  wrote /tmp/spectral-v2final/13-level2-banner.png
+[18:13:28.594] rive  data: key = 11 (mid-run)
+[18:13:29.470] rive  wrote /tmp/spectral-v2final/14-pause.png
+[18:13:29.470] rive  data: key = 14 (mid-run)
+[18:13:30.352] rive  wrote /tmp/spectral-v2final/15-levels.png
+[18:13:31.573] rive  built (2735629 bytes, 1124ms, 0 errors, 0 warnings)
+[18:13:31.574] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:13:31.574] rive  showing Game [1/1]
+[18:13:31.574] rive  viewport 1920x1080 @1x
+[18:13:31.575] rive  data: boot = SS2:6:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[18:13:31.575] rive  script frame gc: scavenging per frame
+[18:13:32.403] rive  wrote /tmp/spectral-cured/14-title-continue-1920.png
+[18:13:32.403] rive  data: key = 10 (mid-run)
+[18:13:33.348] rive  wrote /tmp/spectral-cured/15-l6-dual-start-1920.png
+[18:13:33.348] rive  data: key = 3 (mid-run)
+[18:13:33.348] rive  data: key = 3 (mid-run)
+[18:13:34.280] rive  wrote /tmp/spectral-cured/16-l6-dual-play-1920.png
+[18:13:34.280] rive  data: key = 1 (mid-run)
+[18:13:35.195] rive  wrote /tmp/spectral-cured/17-wrong-tap-1920.png
+[18:13:36.121] rive  wrote /tmp/spectral-cured/18-dual-resonance-1920.png
+[18:13:36.121] rive  data: key = 3 (mid-run)
+[18:13:37.049] rive  wrote /tmp/spectral-cured/19-dual-resonant-absorb-1920.png
+[18:13:38.274] rive  built (2735629 bytes, 1123ms, 0 errors, 0 warnings)
+[18:13:38.275] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:13:38.275] rive  showing Game [1/1]
+[18:13:38.275] rive  viewport 1920x1080 @1x
+[18:13:38.275] rive  viewport 780x1688 @1x
+[18:13:38.276] rive  script frame gc: scavenging per frame
+[18:13:38.773] rive  wrote /tmp/spectral-cured/20-portrait-title.png
+[18:13:38.774] rive  data: key = 10 (mid-run)
+[18:13:39.356] rive  wrote /tmp/spectral-cured/21-portrait-welcome.png
+[18:13:39.357] rive  data: key = 10 (mid-run)
+[18:13:39.898] rive  wrote /tmp/spectral-cured/22-portrait-tap.png
+[18:13:39.898] rive  data: key = 1 (mid-run)
+[18:13:39.898] rive  data: key = 2 (mid-run)
+[18:13:39.898] rive  data: key = 10 (mid-run)
+[18:13:40.440] rive  wrote /tmp/spectral-cured/23-portrait-resonance.png
+[18:13:41.685] rive  built (2735629 bytes, 1149ms, 0 errors, 0 warnings)
+[18:13:41.686] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:13:41.686] rive  showing Game [1/1]
+[18:13:41.686] rive  viewport 1920x1080 @1x
+[18:13:41.686] rive  data: boot = SS2:13:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[18:13:41.687] rive  script frame gc: scavenging per frame
+[18:13:41.687] rive  viewport 780x1688 @1x
+[18:13:41.688] rive  data: key = 10 (mid-run)
+[18:13:42.278] rive  wrote /tmp/spectral-cured/24-portrait-l13-play.png
+[18:13:43.518] rive  built (2735629 bytes, 1135ms, 0 errors, 0 warnings)
+[18:13:43.520] rive  script tier: interp, no wamrc, set RIVE_WAMRC or pass --aot with our wamrc on PATH
+[18:13:43.520] rive  showing Game [1/1]
+[18:13:43.520] rive  viewport 1920x1080 @1x
+[18:13:43.520] rive  data: boot = SS2:13:0:1:3300000000000000000000000:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 (mid-run)
+[18:13:43.520] rive  script frame gc: scavenging per frame
+[18:13:43.521] rive  viewport 844x390 @1x
+[18:13:43.681] rive  wrote /tmp/spectral-cured/30-compact-title.png
+[18:13:43.682] rive  data: key = 10 (mid-run)
+[18:13:43.836] rive  wrote /tmp/spectral-cured/31-compact-l13-play.png
+[18:15:48.416] rive  verified (0 bytes, 1666ms, 0 errors, 0 warnings)
+[18:15:50.120] rive  built (2839396 bytes, 1635ms, 0 errors, 0 warnings)
+[18:15:50.123] rive  level data
+[18:15:50.123] rive    PASS level 1 loads tutorial defaults
+[18:15:50.123] rive    PASS level 1 queue has required tutorial kinds
+[18:15:50.123] rive    PASS level 6 is dual lane (Twin Currents)
+[18:15:50.123] rive    PASS level 8 introduces wildcards on two lanes
+[18:15:50.123] rive    PASS levels 13+ use five colors and two lanes
+[18:15:50.123] rive    PASS level 25 finale is dual lane with all mechanics
+[18:15:50.123] rive    PASS all 25 levels load consistently
+[18:15:50.123] rive    PASS level 1 tutorial queue clears to win
+[18:15:50.123] rive    PASS level 6 dual-lane queue clears to win
+[18:15:50.123] rive  queries and multipliers
+[18:15:50.123] rive    PASS emitterActive respects active mask
+[18:15:50.123] rive    PASS comboMult ramps and clamps
+[18:15:50.123] rive    PASS progress sums both lanes
+[18:15:50.123] rive    PASS lead accessors and resonance threshold
+[18:15:50.123] rive    PASS starsEarned rules
+[18:15:50.123] rive    PASS remainingKind counts unabsorbed orbs
+[18:15:50.123] rive  tap resolution
+[18:15:50.123] rive    PASS correct emitter absorbs the lead
+[18:15:50.123] rive    PASS wrong emitter resets combo without losing orb
+[18:15:50.123] rive    PASS ignored taps: delay, dormant, out of range, finished
+[18:15:50.123] rive    PASS wildcard accepts any active emitter
+[18:15:50.123] rive    PASS veiled orb cracks then absorbs
+[18:15:50.123] rive    PASS cracked veiled absorbs with resonance
+[18:15:50.123] rive    PASS resonant absorb scores 1.5x
+[18:15:50.123] rive    PASS veiled first tap score uses combo multiplier
+[18:15:50.123] rive    PASS dual-lane urgency picks smaller leadDist
+[18:15:50.123] rive    PASS dual-lane urgency tie prefers outer
+[18:15:50.123] rive    PASS tap only considers lanes whose lead accepts hue
+[18:15:50.123] rive    PASS wildcard inner lane can beat normals for shared emitter
+[18:15:50.123] rive    PASS dual-lane nonlinear absorb only affects chosen lane
+[18:15:50.123] rive    PASS win requires all lanes finished
+[18:15:50.123] rive    PASS flight follows lane radius and target emitter
+[18:15:50.123] rive    PASS five charges manifest a vessel
+[18:15:50.123] rive    PASS manifest on tenth combo suppresses ecto burst
+[18:15:50.123] rive    PASS ten combo triggers an ecto burst
+[18:15:50.123] rive    PASS combo haptic tiers and score tier
+[18:15:50.123] rive  candles, misses and practice
+[18:15:50.123] rive    PASS missing the veil costs a candle and keeps the orb
+[18:15:50.123] rive    PASS miss resets combo without advancing
+[18:15:50.123] rive    PASS practice miss returns orb with no penalty
+[18:15:50.123] rive    PASS three misses lose the level
+[18:15:50.123] rive    PASS single-orb miss does not win the level
+[18:15:50.123] rive    PASS dual-lane miss only resets the missed lane
+[18:15:50.123] rive    PASS practice flag resets on loadLevel
+[18:15:50.123] rive  tick timers and decay
+[18:15:50.123] rive    PASS start delay freezes the rail and blocks taps
+[18:15:50.123] rive    PASS speed ramps with absorption and slows on burst
+[18:15:50.123] rive    PASS feedback timers decay and clamp
+[18:15:50.123] rive    PASS candle glow eases toward candlesLeft
+[18:15:50.123] rive    PASS flights finish after their duration
+[18:15:50.123] rive  writeOrbs encoding
+[18:15:50.123] rive    PASS level 1 outer rail positions and kinds
+[18:15:50.123] rive    PASS lead distance clamps inside the visible arc
+[18:15:50.123] rive    PASS bob height follows time
+[18:15:50.123] rive    PASS inner lane encoding: height, lane bits, cracked lead
+[18:15:50.123] rive    PASS level 6 dual lane has both leads flagged
+[18:15:50.123] rive    PASS flight projectile encodes renderKind 4 lane 0
+[18:15:50.123] rive    PASS visible orb caps and MAX_ORBS bound
+[18:15:50.123] rive    PASS visibility window hides distant and passed orbs
+[18:15:50.123] rive    PASS veiled gap spacing is used in writeOrbs visibility
+[18:15:50.123] rive  55/55 passed

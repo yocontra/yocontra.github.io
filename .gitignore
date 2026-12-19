@@ -15,3 +15,6 @@ styles/*
 !styles/config/
 styles/config/grammars/
 !styles/Blog/
+
+# Parallel spectral-sort agent staging
+.spectral-v3-work

@@ -32,13 +32,13 @@ export const VIEWMODELS: Readonly<Record<string, ContentAsset>> = {
     bytes: 209404,
   },
   'outfit.striped-poncho': {
-    url: '/experiments/out-west/3d/native-v2/viewmodels/outfit.striped-poncho.glb?v=1c199bbee60a9be0',
-    hash: '1c199bbee60a9be0cec8d8ee63007df9768c4b8810fffd7d86bf52f28a8f1f5f',
+    url: '/experiments/out-west/3d/native-v2/viewmodels/outfit.striped-poncho.glb?v=da809b161c56e4f6',
+    hash: 'da809b161c56e4f64e0db450de98d729677d7d8593d56c5058d3faecd3985e60',
     bytes: 207296,
   },
   'outfit.striped-poncho.pair': {
-    url: '/experiments/out-west/3d/native-v2/viewmodels/outfit.striped-poncho.pair.glb?v=7cfa0542804ec09b',
-    hash: '7cfa0542804ec09b76d3962ca1ae73069ab8c5434cb1a37a02defad5ad580469',
+    url: '/experiments/out-west/3d/native-v2/viewmodels/outfit.striped-poncho.pair.glb?v=eb3e185280e4912c',
+    hash: 'eb3e185280e4912c1098f5eaba1f95a75197ceb17e1588e2a49541deadd9711f',
     bytes: 208420,
   },
   'outfit.gamblers-frock': {

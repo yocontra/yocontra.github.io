@@ -1,0 +1,79 @@
+<Rive version="1" kind="fragment">
+    <Artboard defaultStateMachineId="0:7" viewModelId="0:50" clip="true" width="1920" height="1080" styleId="0:5" name="Game" id="0:2">
+        <Fill name="Background"><SolidColor colorValue="FF050507" name="Color"/></Fill>
+        <LayoutComponentStyle name="Artboard Style" id="0:5"/>
+        <LayoutComponent width="1920" height="1080" styleId="0:11" name="Root Layout" id="0:10">
+            <LayoutComponentStyle layoutWidthScaleType="1" layoutHeightScaleType="1" widthUnitsValue="3" heightUnitsValue="3" name="Layout Style" id="0:11"/>
+            <ScriptedLayout scriptAssetId="0:80" name="Game" id="0:12"/>
+        </LayoutComponent>
+        <StateMachine name="State Machine 1" id="0:7">
+            <StateMachineLayer name="Layer 1" id="0:8">
+                <AnyState x="200" y="-120"/>
+                <ExitState x="400" y="-120"/>
+                <EntryState/>
+            </StateMachineLayer>
+        </StateMachine>
+    </Artboard>
+    <ViewModel defaultInstanceId="0:51" name="Bridge" id="0:50">
+        <ViewModelPropertyString name="boot" id="0:52"/>
+        <ViewModelPropertyString name="save" id="0:53"/>
+        <ViewModelPropertyNumber name="haptic" id="0:54"/>
+        <ViewModelPropertyBoolean name="ready" id="0:55"/>
+        <ViewModelPropertyNumber name="key" id="0:56"/>
+        <ViewModelPropertyNumber name="day" id="0:70"/>
+        <ViewModelPropertyNumber name="week" id="0:71"/>
+        <ViewModelPropertyString name="dayLabel" id="0:72"/>
+        <ViewModelInstance exports="true" name="Instance" id="0:51">
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:52"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:53"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:54"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:55"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:56"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:70"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:71"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:72"/>
+        </ViewModelInstance>
+    </ViewModel>
+    <FontAsset file="fonts/Cinzel-SemiBold.ttf" name="Cinzel" id="0:60"/>
+    <FontAsset file="fonts/InterTight-Medium.ttf" name="InterTight" id="0:61"/>
+    <AudioAsset file="audio/ambient.wav" name="ambient" id="0:100"/>
+    <AudioAsset file="audio/candle.wav" name="candle" id="0:101"/>
+    <AudioAsset file="audio/crack.wav" name="crack" id="0:102"/>
+    <AudioAsset file="audio/hit_0_0.wav" name="hit_0_0" id="0:103"/>
+    <AudioAsset file="audio/hit_0_1.wav" name="hit_0_1" id="0:104"/>
+    <AudioAsset file="audio/hit_0_2.wav" name="hit_0_2" id="0:105"/>
+    <AudioAsset file="audio/hit_0_3.wav" name="hit_0_3" id="0:106"/>
+    <AudioAsset file="audio/hit_0_4.wav" name="hit_0_4" id="0:107"/>
+    <AudioAsset file="audio/hit_1_0.wav" name="hit_1_0" id="0:108"/>
+    <AudioAsset file="audio/hit_1_1.wav" name="hit_1_1" id="0:109"/>
+    <AudioAsset file="audio/hit_1_2.wav" name="hit_1_2" id="0:110"/>
+    <AudioAsset file="audio/hit_1_3.wav" name="hit_1_3" id="0:111"/>
+    <AudioAsset file="audio/hit_1_4.wav" name="hit_1_4" id="0:112"/>
+    <AudioAsset file="audio/hit_2_0.wav" name="hit_2_0" id="0:113"/>
+    <AudioAsset file="audio/hit_2_1.wav" name="hit_2_1" id="0:114"/>
+    <AudioAsset file="audio/hit_2_2.wav" name="hit_2_2" id="0:115"/>
+    <AudioAsset file="audio/hit_2_3.wav" name="hit_2_3" id="0:116"/>
+    <AudioAsset file="audio/hit_2_4.wav" name="hit_2_4" id="0:117"/>
+    <AudioAsset file="audio/hit_3_0.wav" name="hit_3_0" id="0:118"/>
+    <AudioAsset file="audio/hit_3_1.wav" name="hit_3_1" id="0:119"/>
+    <AudioAsset file="audio/hit_3_2.wav" name="hit_3_2" id="0:120"/>
+    <AudioAsset file="audio/hit_3_3.wav" name="hit_3_3" id="0:121"/>
+    <AudioAsset file="audio/hit_3_4.wav" name="hit_3_4" id="0:122"/>
+    <AudioAsset file="audio/hit_4_0.wav" name="hit_4_0" id="0:123"/>
+    <AudioAsset file="audio/hit_4_1.wav" name="hit_4_1" id="0:124"/>
+    <AudioAsset file="audio/hit_4_2.wav" name="hit_4_2" id="0:125"/>
+    <AudioAsset file="audio/hit_4_3.wav" name="hit_4_3" id="0:126"/>
+    <AudioAsset file="audio/hit_4_4.wav" name="hit_4_4" id="0:127"/>
+    <AudioAsset file="audio/lose.wav" name="lose" id="0:128"/>
+    <AudioAsset file="audio/manifest.wav" name="manifest" id="0:129"/>
+    <AudioAsset file="audio/miss.wav" name="miss" id="0:130"/>
+    <AudioAsset file="audio/star_1.wav" name="star_1" id="0:131"/>
+    <AudioAsset file="audio/star_2.wav" name="star_2" id="0:132"/>
+    <AudioAsset file="audio/star_3.wav" name="star_3" id="0:133"/>
+    <AudioAsset file="audio/ui_back.wav" name="ui_back" id="0:134"/>
+    <AudioAsset file="audio/ui_click.wav" name="ui_click" id="0:135"/>
+    <AudioAsset file="audio/ui_start.wav" name="ui_start" id="0:136"/>
+    <AudioAsset file="audio/wild.wav" name="wild" id="0:137"/>
+    <AudioAsset file="audio/win.wav" name="win" id="0:138"/>
+    <ScriptAsset file="main.as" name="main" id="0:80"/>
+</Rive>
