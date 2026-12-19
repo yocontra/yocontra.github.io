@@ -118,7 +118,12 @@ export function AdaptiveMusic({
       ) {
         return
       }
-      const speedScale = s.speedMult === 3 ? 1.5 : s.speedMult === 2 ? 1.25 : 1.0
+      let speedScale = 1.0
+      if (s.speedMult === 3) {
+        speedScale = 1.5
+      } else if (s.speedMult === 2) {
+        speedScale = 1.25
+      }
       const stepSec = 60 / (BPM_BY_MODE[s.intensity] * speedScale) / 4
       if (nextStepTimeRef.current < ctx.currentTime - 0.15) {
         nextStepTimeRef.current = ctx.currentTime + 0.05
