@@ -1,9 +1,10 @@
 // Spectral Sort — GPU renderer: HDR raymarched scene pass -> LDR look-01 post
 // pass -> FXAA 3.11 pass, composited into the Rive artboard. All game dynamics
 // travel in one 1200-byte uniform buffer (layout shared with scene.wgsl /
-// post.wgsl), UBO v2: dual-lane orbs (32 slots), resonance, pointer parallax,
-// shake, zoom, and the adaptive quality tier in h10.w. Targets resize only on
-// layout resize at a fixed ~2.2 MP budget; nothing resizes per frame.
+// post.wgsl), UBO v2: orbs (32 slots), resonance, pointer parallax, shake,
+// zoom, and the adaptive quality tier in h10.w. Scene/post targets resize only
+// on layout resize at a fixed ~0.60 MP budget (HUD stays crisp on top);
+// nothing resizes per frame.
 
 import { Context } from "rive/host";
 import { Renderer } from "rive/renderer";
@@ -38,8 +39,6 @@ import {
     KIND_VEILED,
     KIND_WILDCARD,
     KIND_CURSED,
-    ORB_Y,
-    INNER_ORB_Y,
     STATE_WON,
 } from "./sim";
 
@@ -88,6 +87,9 @@ export class RenderCore {
     camPy: f32 = 0.0;
     camShake: f32 = 0.0;
     camZoom: f32 = 0.0;
+    // Scratch table-plane point from demoPathAt (serpentine track).
+    demoPX: f32 = 0.0;
+    demoPZ: f32 = 0.0;
 
     // Projection scratch (project = world->screen uv; screenToPlane = screen uv->table plane)
     px: f32 = 0.0;
@@ -220,12 +222,13 @@ export class RenderCore {
         let dpr = this.scale;
         if (dpr < 1.0) { dpr = 1.0; }
         if (dpr > 2.0) { dpr = 2.0; }
-        // Fixed pixel budget (~2.2 MP, 2400 max side), preserving aspect:
-        // 1365x768@1 stays native 1.05 MP; 1440x900@2 caps near 2.2 MP
-        // instead of 5.2 MP; high-DPI phones cap near 2.2 MP. FXAA keeps
-        // edges crisp with no per-frame resolution changes.
-        let MAX_PX: f64 = 2200000.0;
-        let MAX_SIDE: f64 = 2400.0;
+        // Fixed pixel budget (~0.60 MP, 1280 max side), preserving aspect:
+        // 1365x768@1 renders ~1032x582 and 1920x1080 ~1014x570 instead of
+        // >2 MP; high-DPI phones cap near 0.60 MP as well. HUD stays full
+        // vector resolution on top; FXAA keeps edges crisp with no
+        // per-frame resolution changes.
+        let MAX_PX: f64 = 600000.0;
+        let MAX_SIDE: f64 = 1280.0;
         let nativePx = w * dpr * h * dpr;
         let budget = nativePx < MAX_PX ? nativePx : MAX_PX;
         let th = Math.sqrt(budget / aspect);
@@ -454,9 +457,9 @@ export class RenderCore {
         }
     }
 
-    // Menu attract mode: a slow procession of orbs circles both rails with
-    // breathing emitters. Uses the same uniform header as gameplay.
-    // packDemo keeps its exact original semantics (no camera shake/zoom).
+    // Menu attract mode: a slow procession of orbs glides along the
+    // serpentine Zuma track with breathing emitters. Uses the same uniform
+    // header as gameplay. packDemo keeps its original semantics (no shake/zoom).
     packDemo(t: f32, px: f32, py: f32, chapter: f32): void {
         this.packDemoCam(t, px, py, chapter, 0.0, 0.0);
     }
@@ -518,12 +521,14 @@ export class RenderCore {
         this.wf(172, this.quality);
 
         let count = 0;
-        let outerN = 9;
-        for (let i = 0; i < outerN; i++) {
-            let a = <f32>i * 6.2831853 / <f32>outerN + t * 0.14 + 0.50;
-            let ox = 1.45 * <f32>Math.cos(a);
-            let oz = 1.45 * <f32>Math.sin(a);
-            let oy = ORB_Y + 0.030 * <f32>Math.sin(<f64>(t * 2.0 + <f32>i * 1.7));
+        let trackN = 14;
+        for (let i = 0; i < trackN; i++) {
+            let u = <f32>i / <f32>trackN + t * 0.020;
+            this.demoPathAt(u);
+            let ox = this.demoPX;
+            let oz = this.demoPZ;
+            // Chain orbs hover at y = PATH_Y (0.30) with a slight spirit bob.
+            let oy = 0.30 + 0.016 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
             let dst = ORB_OFFSET + <u32>count * 32;
             this.wf(dst, ox);
             this.wf(dst + 4, oy);
@@ -535,28 +540,101 @@ export class RenderCore {
             this.wf(dst + 28, 0.0);
             count += 1;
         }
-        let innerN = 6;
-        for (let i = 0; i < innerN; i++) {
-            let a = <f32>i * 6.2831853 / <f32>innerN - t * 0.11 + 1.10;
-            let ix = 1.03 * <f32>Math.cos(a);
-            let iz = 1.03 * <f32>Math.sin(a);
-            let iy = INNER_ORB_Y + 0.026 * <f32>Math.sin(<f64>(t * 2.0 + <f32>i * 1.3 + 2.0));
-            let dst = ORB_OFFSET + <u32>count * 32;
-            this.wf(dst, ix);
-            this.wf(dst + 4, iy);
-            this.wf(dst + 8, iz);
-            this.wf(dst + 12, 0.068);
-            this.wf(dst + 16, <f32>((i + 2) % 5));
-            this.wf(dst + 20, 0.0);
-            this.wf(dst + 24, 8.0);
-            this.wf(dst + 28, 0.0);
-            count += 1;
-        }
         this.wf(92, <f32>count);
         let ubo = this.ubo;
         if (ubo != null) {
             ubo.update(0, this.ubuf);
         }
+    }
+
+    // Serpentine Zuma track point at normalized position u in [0,1). Mirrors
+    // sim.as path LUT: outer arc -> right Bezier U-turn -> middle arc -> left
+    // Bezier U-turn -> inner arc. Result in demoPX/demoPZ (table plane).
+    private demoPathAt(u: f32): void {
+        let R1: f32 = 1.62;
+        let A10: f32 = 2.79252680;
+        let A11: f32 = 0.34906585;
+        let R2: f32 = 1.14;
+        let A20: f32 = 0.43633231;
+        let A21: f32 = 2.70526034;
+        let R3: f32 = 0.72;
+        let A30: f32 = 2.61799388;
+        let A31: f32 = 0.52359878;
+        let L1: f32 = (A10 - A11) * R1;
+        let LB1: f32 = 0.56;
+        let L2: f32 = (A21 - A20) * R2;
+        let LB2: f32 = 0.58;
+        let L3: f32 = (A30 - A31) * R3;
+        let tot: f32 = L1 + LB1 + L2 + LB2 + L3;
+        let uu = u - <f32>Math.floor(<f64>u);
+        let s0 = uu * tot;
+        if (s0 < L1) {
+            let tt = s0 / L1;
+            let a = A10 + (A11 - A10) * tt;
+            this.demoPX = R1 * <f32>Math.cos(<f64>a);
+            this.demoPZ = R1 * <f32>Math.sin(<f64>a);
+            return;
+        }
+        let s1 = s0 - L1;
+        if (s1 < LB1) {
+            let tt = s1 / LB1;
+            let a1x = R1 * <f32>Math.cos(<f64>A11);
+            let a1z = R1 * <f32>Math.sin(<f64>A11);
+            let t1x = <f32>Math.sin(<f64>A11);
+            let t1z = -<f32>Math.cos(<f64>A11);
+            let a2x = R2 * <f32>Math.cos(<f64>A20);
+            let a2z = R2 * <f32>Math.sin(<f64>A20);
+            let t2x = -<f32>Math.sin(<f64>A20);
+            let t2z = <f32>Math.cos(<f64>A20);
+            let b1x = a1x + 0.34 * t1x;
+            let b1z = a1z + 0.34 * t1z;
+            let b2x = a2x - 0.34 * t2x;
+            let b2z = a2z - 0.34 * t2z;
+            let uu2 = 1.0 - tt;
+            let u2 = uu2 * uu2;
+            let t2 = tt * tt;
+            let k1 = 3.0 * u2 * tt;
+            let k2 = 3.0 * uu2 * t2;
+            this.demoPX = u2 * uu2 * a1x + k1 * b1x + k2 * b2x + t2 * tt * a2x;
+            this.demoPZ = u2 * uu2 * a1z + k1 * b1z + k2 * b2z + t2 * tt * a2z;
+            return;
+        }
+        let s2 = s1 - LB1;
+        if (s2 < L2) {
+            let tt = s2 / L2;
+            let a = A20 + (A21 - A20) * tt;
+            this.demoPX = R2 * <f32>Math.cos(<f64>a);
+            this.demoPZ = R2 * <f32>Math.sin(<f64>a);
+            return;
+        }
+        let s3 = s2 - L2;
+        if (s3 < LB2) {
+            let tt = s3 / LB2;
+            let a2x = R2 * <f32>Math.cos(<f64>A21);
+            let a2z = R2 * <f32>Math.sin(<f64>A21);
+            let t2x = -<f32>Math.sin(<f64>A21);
+            let t2z = <f32>Math.cos(<f64>A21);
+            let a3x = R3 * <f32>Math.cos(<f64>A30);
+            let a3z = R3 * <f32>Math.sin(<f64>A30);
+            let t3x = <f32>Math.sin(<f64>A30);
+            let t3z = -<f32>Math.cos(<f64>A30);
+            let c1x = a2x + 0.30 * t2x;
+            let c1z = a2z + 0.30 * t2z;
+            let c2x = a3x - 0.30 * t3x;
+            let c2z = a3z - 0.30 * t3z;
+            let uu2 = 1.0 - tt;
+            let u2 = uu2 * uu2;
+            let t2 = tt * tt;
+            let k1 = 3.0 * u2 * tt;
+            let k2 = 3.0 * uu2 * t2;
+            this.demoPX = u2 * uu2 * a2x + k1 * c1x + k2 * c2x + t2 * tt * a3x;
+            this.demoPZ = u2 * uu2 * a2z + k1 * c1z + k2 * c2z + t2 * tt * a3z;
+            return;
+        }
+        let tt = (s3 - LB2) / L3;
+        let a = A30 + (A31 - A30) * tt;
+        this.demoPX = R3 * <f32>Math.cos(<f64>a);
+        this.demoPZ = R3 * <f32>Math.sin(<f64>a);
     }
 
     // World -> normalized screen uv (0..1, top-left origin). Result in px/py.

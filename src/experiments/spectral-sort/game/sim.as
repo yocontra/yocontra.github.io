@@ -972,6 +972,37 @@ export class Sim {
         this.setAimAngle(ang);
     }
 
+    // Default aim for a fresh level: point the guide at the chain orb nearest
+    // the launcher so the opening shot and aim line always read toward the
+    // spirit chain instead of firing into empty space.
+    private aimAtInitialTarget(): void {
+        let n = this.chainCount;
+        if (n <= 0) {
+            this.aimAngle = 0.0;
+            this.aimX = 0.0;
+            this.aimZ = -1.0;
+            this.updateAimGuide();
+            return;
+        }
+        let best = 1.0e9;
+        let bd: f32 = this.chainDist[0];
+        let i = 0;
+        while (i < n) {
+            let d = this.chainDist[i];
+            let bx = this.pathPointX(d);
+            let bz = this.pathPointZ(d);
+            let dx = bx - this.shooterX;
+            let dz = bz - this.shooterZ;
+            let q = dx * dx + dz * dz;
+            if (q < best) {
+                best = q;
+                bd = d;
+            }
+            i += 1;
+        }
+        this.aimAt(this.pathPointX(bd), this.pathPointZ(bd));
+    }
+
     aimRotate(delta: f32): void {
         this.setAimAngle(this.aimAngle + delta);
     }
@@ -1358,7 +1389,7 @@ export class Sim {
         this.hueCursor = 0;
         this.heldHue = this.pickHueFromChain();
         this.nextHue = this.pickHueFromChain();
-        this.updateAimGuide();
+        this.aimAtInitialTarget();
     }
 
     // ================================================================
@@ -1546,8 +1577,8 @@ export class Sim {
         else if (veiledCount + cursedCount > 0) { this.sfx = 3; }
         else { this.sfx = 1; }
         this.sfxHue = th;
-        if (cascade || manifest) { this.haptic = 3; }
-        else if (count >= 4 || veiledCount + cursedCount > 0) { this.haptic = 2; }
+        if (cascade || manifest || this.combo >= 10) { this.haptic = 3; }
+        else if (count >= 4 || veiledCount + cursedCount > 0 || this.combo >= 5) { this.haptic = 2; }
         else { this.haptic = 1; }
         this.flash += 0.08 * <f32>count + (cascade ? 0.05 : 0.0);
         if (this.flash > 0.7) { this.flash = 0.7; }

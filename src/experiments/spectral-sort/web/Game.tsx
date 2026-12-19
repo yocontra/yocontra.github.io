@@ -11,6 +11,7 @@ import {
 } from '@rive-app/webgl2'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
+import { MusicEngine } from './music.ts'
 
 const RIV_SRC = '/experiments/spectral-sort/spectral-sort.riv'
 const SAVE_KEY = 'spectral-sort-save-v1'
@@ -27,18 +28,21 @@ const FAILURE_MESSAGES: Record<FailureKind, string> = {
 /** Vibration patterns indexed by the Rive bridge haptic code (0..15). */
 const HAPTIC_PATTERNS: readonly (readonly number[])[] = [
   [],
-  [8],
-  [12],
-  [16, 18, 12],
-  [15],
-  [12, 25, 18],
-  [32],
-  [45, 55, 90],
-  [18, 40, 25, 40, 70],
-  [60, 70, 120],
-  [5],
-  [14, 28, 10, 28, 26],
-  [10, 25, 10, 25, 16],
+  [12, 16, 22], // 1 match pop: crisp double tap
+  [16, 18, 26, 16, 34], // 2 big group / veiled / cursed: heavier double pulse
+  [14, 18, 20, 18, 24, 18, 40], // 3 cascade / resonant: rolling shimmer
+  [7, 8, 10], // 4 launch: quick spring
+  [6], // 5 insertion: tiny marble click
+  [16], // 6 miss: soft dull thud
+  [48, 40, 95], // 7 breach: deep rumble
+  [18, 26, 20, 26, 20, 26, 24, 26, 120], // 8 win: rising cadence
+  [78, 50, 140], // 9 lose: long fall
+  [5], // 10 UI tick
+  [8, 10, 14], // 11 swap: double flip
+  [10, 24, 12, 24, 16, 24, 32], // 12 burst / milestone: rolling accent
+  [10, 20, 12, 20, 26], // 13 star reveal
+  [15, 18, 15, 18, 15, 18, 55], // 14 manifest: grand triple pulse
+  [8, 16, 10, 16, 28], // 15 special accent
 ]
 
 function readSavedGame(): string | null {
@@ -216,8 +220,31 @@ export default function Game() {
     let dayProp: ViewModelInstanceNumber | null = null
     let weekProp: ViewModelInstanceNumber | null = null
     let dayLabelProp: ViewModelInstanceString | null = null
+    let cursorProp: ViewModelInstanceNumber | null = null
+    let musicTrackProp: ViewModelInstanceNumber | null = null
+    let musicMuteProp: ViewModelInstanceNumber | null = null
     let lastSave = ''
     let lastHaptic = 0
+    let lastCursor = -1
+    let lastMusicTrack = Number.NaN
+    let lastMusicMute: boolean | null = null
+
+    // Procedural score engine: created client-side only; the AudioContext is
+    // created lazily on the first pointer/key gesture via resumeAudio below.
+    const music = new MusicEngine()
+    const resumeAudio = () => {
+      music.resume()
+    }
+    globalThis.addEventListener('pointerdown', resumeAudio, { passive: true })
+    globalThis.addEventListener('keydown', resumeAudio)
+    if (import.meta.env.DEV) {
+      const debugGlobal = globalThis as {
+        ssMusic?: MusicEngine
+        ssMusicDebug?: () => unknown
+      }
+      debugGlobal.ssMusic = music
+      debugGlobal.ssMusicDebug = () => music.getDebugInfo()
+    }
 
     const stopLoop = () => {
       if (rafId !== 0) {
@@ -277,6 +304,33 @@ export default function Game() {
           vibrate(decodeHapticCode(value))
         }
       }
+      if (cursorProp) {
+        const code = Math.trunc(cursorProp.value)
+        if (code !== lastCursor) {
+          lastCursor = code
+          if (code === 1) {
+            canvas.style.cursor = 'pointer'
+          } else if (code === 2) {
+            canvas.style.cursor = 'crosshair'
+          } else {
+            canvas.style.cursor = 'default'
+          }
+        }
+      }
+      if (musicTrackProp) {
+        const track = Math.trunc(musicTrackProp.value)
+        if (track !== lastMusicTrack) {
+          lastMusicTrack = track
+          music.setTrack(track)
+        }
+      }
+      if (musicMuteProp) {
+        const muted = Math.trunc(musicMuteProp.value) !== 0
+        if (muted !== lastMusicMute) {
+          lastMusicMute = muted
+          music.setMuted(muted)
+        }
+      }
       rafId = requestAnimationFrame(poll)
     }
 
@@ -329,8 +383,14 @@ export default function Game() {
       dayProp = instance.number('day')
       weekProp = instance.number('week')
       dayLabelProp = instance.string('dayLabel')
+      cursorProp = instance.number('cursor')
+      musicTrackProp = instance.number('musicTrack')
+      musicMuteProp = instance.number('musicMute')
       lastSave = saveProp?.value ?? ''
       lastHaptic = hapticProp?.value ?? 0
+      lastCursor = -1
+      lastMusicTrack = Number.NaN
+      lastMusicMute = null
       // UTC day / Monday-aligned week drive the seeded Daily Seance and Weekly
       // Haunt. The host is the clock; the Rive script stays deterministic.
       applyClock()
@@ -411,6 +471,18 @@ export default function Game() {
       globalThis.visualViewport?.removeEventListener('resize', handleResize)
       resizeObserver?.disconnect()
       resizeObserver = null
+      canvas.style.cursor = 'default'
+      globalThis.removeEventListener('pointerdown', resumeAudio)
+      globalThis.removeEventListener('keydown', resumeAudio)
+      if (import.meta.env.DEV) {
+        const debugGlobal = globalThis as {
+          ssMusic?: MusicEngine
+          ssMusicDebug?: () => unknown
+        }
+        Reflect.deleteProperty(debugGlobal, 'ssMusic')
+        Reflect.deleteProperty(debugGlobal, 'ssMusicDebug')
+      }
+      music.dispose()
       const dead = rive
       rive = null
       safeCleanup(dead)

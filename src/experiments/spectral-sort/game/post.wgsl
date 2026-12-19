@@ -34,12 +34,12 @@
 //    graded cool violet, hard edge orange spill suppressed, controlled
 //    candle-gold pool bottom-right, wax/rim kept ivory-warm.
 // Quality tiers from UBO h10.w (byte offset 172, 0..1 or <=0 -> 1.0):
-//   q >= 0.85: full path (3 base/CA + 24 DOF + 8 tight + 10 mid + 12 wide +
-//              8 streak = 65 taps; vertical star glint reuses the vertical
+//   q >= 0.85: full path (3 base/CA + 8 DOF + 4 tight + 4 mid + 6 wide +
+//              4 streak = 29 taps; vertical star glint reuses the vertical
 //              tight-ring taps, zero extra fetches)
-//   q <  0.85: 3 + 16 DOF + 6 tight + 8 mid + 8 wide + 6 streak = 47 taps
-//   q <  0.65: 3 + 12 DOF + 4 tight + 6 mid + 6 wide + 4 streak = 35 taps
-//   q <  0.45: 3 +  8 DOF + 2 tight + 4 mid + 4 wide + 2 streak = 23 taps
+//   q <  0.85: 3 + 6 DOF + 4 tight + 3 mid + 4 wide + 2 streak = 22 taps
+//   q <  0.65: 3 + 5 DOF + 2 tight + 2 mid + 2 wide + 2 streak = 16 taps
+//   q <  0.45: 3 + 4 DOF + 2 tight + 2 mid + 2 wide + 2 streak = 15 taps
 //   All tiers renormalize kernel weights so brightness/bokeh balance holds.
 
 @group(0) @binding(0) var srcTex: texture_2d<f32>;
@@ -360,14 +360,14 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     var q = F.h10.w;
     if (q <= 0.0) { q = 1.0; }
     if (q > 1.0) { q = 1.0; }
-    var dofN: i32 = 24;
-    var tightN: i32 = 8;
-    var midN: i32 = 10;
-    var wideN: i32 = 12;
-    var streakPairs: i32 = 4;
-    if (q < 0.45) { dofN = 8; tightN = 2; midN = 4; wideN = 4; streakPairs = 1; }
-    else if (q < 0.65) { dofN = 12; tightN = 4; midN = 6; wideN = 6; streakPairs = 2; }
-    else if (q < 0.85) { dofN = 16; tightN = 6; midN = 8; wideN = 8; streakPairs = 3; }
+    var dofN: i32 = 8;
+    var tightN: i32 = 4;
+    var midN: i32 = 4;
+    var wideN: i32 = 6;
+    var streakPairs: i32 = 2;
+    if (q < 0.45) { dofN = 4; tightN = 2; midN = 2; wideN = 2; streakPairs = 1; }
+    else if (q < 0.65) { dofN = 5; tightN = 2; midN = 2; wideN = 2; streakPairs = 1; }
+    else if (q < 0.85) { dofN = 6; tightN = 4; midN = 3; wideN = 4; streakPairs = 1; }
 
     let land = smoothstep(0.95, 1.35, aspect);
     let focus = mix(6.05, 4.02, land);
@@ -432,7 +432,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
             let cov = smoothstep(rad - 1.0, rad + 1.0, abs(sc));
             // Smooth triangular disc kernel -> creamy, rim-free falloff.
             // Count-scaled weight keeps kernel balance constant across tiers.
-            let k = (1.0 - ft) * cov * (24.0 / f32(dofN));
+            let k = (1.0 - ft) * cov * (12.0 / f32(dofN));
             let hw = 1.0 + 0.80 * smoothstep(0.55, 2.20, luminance(s.rgb));
             let w = k * hw;
             acc = acc + s.rgb * w;
@@ -524,8 +524,8 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     // Restrained anamorphic horizontal streak on candle / ghost highlights:
     // mirrored pairs along the lens axis, count-tiered + normalized.
     var streak = softBloom(bBase, 1.48, 0.50);
-    var srad = array<f32, 4>(0.0040, 0.0100, 0.018, 0.026);
-    var swt = array<f32, 4>(0.90, 0.72, 0.50, 0.32);
+    var srad = array<f32, 4>(0.0055, 0.0130, 0.021, 0.028);
+    var swt = array<f32, 4>(0.90, 0.70, 0.48, 0.30);
     var ssum: f32 = 1.0;
     for (var i = 0; i < streakPairs; i = i + 1) {
         let sx = srad[i] * ry;

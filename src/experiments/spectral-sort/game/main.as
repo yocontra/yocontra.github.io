@@ -6,7 +6,7 @@ import { Renderer } from "rive/renderer";
 import { PointerEvent } from "rive/events";
 import { Mat2D } from "rive/mat2d";
 import { ViewModel } from "rive/data";
-import { Audio, AudioSource, AudioSound } from "rive/audio";
+import { Audio, AudioSource } from "rive/audio";
 import {
     Sim,
     ORB_Y,
@@ -133,6 +133,9 @@ export class Game extends Layout {
     fpsBad: i32 = 0;
     muted: bool = false;
     hapticSeq: f64 = 0.0;
+    cursorSent: f64 = -1.0;
+    musicTrackSent: i32 = -1;
+    musicMuteSent: i32 = -1;
 
     // Screen transition state (dip-to-dark fade + focus ease, input locked)
     transPhase: i32 = TRANS_NONE;
@@ -324,9 +327,9 @@ export class Game extends Layout {
     srcUiClick: AudioSource? = null;
     srcUiBack: AudioSource? = null;
     srcUiStart: AudioSource? = null;
-    srcAmbient: AudioSource? = null;
-    ambientSound: AudioSound? = null;
-    ambientTimer: f64 = 0.0;
+    srcLaunch: AudioSource? = null;
+    srcInsert: AudioSource? = null;
+    srcSwap: AudioSource? = null;
 
     override init(context: Context): bool {
         this.ctx = context;
@@ -374,19 +377,9 @@ export class Game extends Layout {
         this.srcUiClick = context.audio("ui_click");
         this.srcUiBack = context.audio("ui_back");
         this.srcUiStart = context.audio("ui_start");
-        this.srcAmbient = context.audio("ambient");
-    }
-
-    private startAmbient(): void {
-        if (this.muted) { return; }
-        let src = this.srcAmbient;
-        if (src == null) { return; }
-        let snd = Audio.play(src);
-        if (snd != null) {
-            snd.volume = 0.30;
-            this.ambientSound = snd;
-            this.ambientTimer = 0.0;
-        }
+        this.srcLaunch = context.audio("launch");
+        this.srcInsert = context.audio("insert");
+        this.srcSwap = context.audio("swap");
     }
 
     private playSource(src: AudioSource?, volume: f64): void {
@@ -446,6 +439,117 @@ export class Game extends Layout {
     }
 
     // ---- host bridge (view model)
+
+    // Cursor contract with the web host: 0 = default, 1 = pointer (tappable
+    // control), 2 = crosshair (aiming over the séance table in play). The host
+    // writes this to canvas.style.cursor; every interactive rect is derived
+    // from the same fields main.as hit-tests, so hover feedback cannot drift.
+    private desiredCursor(): f64 {
+        if (!this.booted || this.transPhase != TRANS_NONE) { return 0.0; }
+        let x = this.hud.pdx;
+        let y = this.hud.pdy;
+        if (this.screen == SCREEN_TITLE) {
+            let mutePad = this.hud.portrait ? 22.0 : (this.hud.compact ? 30.0 : 4.0);
+            if (this.hitPad(this.hud.muteRect.x, this.hud.muteRect.y, this.hud.muteRect.w, this.hud.muteRect.h, mutePad)) { return 1.0; }
+            if (this.hud.titleA.has(x, y) || this.hud.titleB.has(x, y) || this.hud.titleC.has(x, y)
+                || this.hud.titleD.has(x, y) || this.hud.titleE.has(x, y) || this.hud.titleF.has(x, y)) { return 1.0; }
+            return 0.0;
+        }
+        if (this.screen == SCREEN_CHAPTERS) {
+            if (this.hud.backRect.has(x, y)) { return 1.0; }
+            let c = this.hud.chapterAt();
+            if (c >= 0 && c < CHAPTER_COUNT && this.progMaxLevel > c * LEVELS_PER_CHAPTER) { return 1.0; }
+            return 0.0;
+        }
+        if (this.screen == SCREEN_LEVELS) {
+            if (this.hud.backRect.has(x, y)) { return 1.0; }
+            let t = this.hud.tileAt();
+            if (t >= 0 && t < LEVELS_PER_CHAPTER) {
+                let idx = this.levelChapter * LEVELS_PER_CHAPTER + t;
+                if (idx >= 0 && idx < this.progMaxLevel && idx < LEVEL_COUNT) { return 1.0; }
+            }
+            return 0.0;
+        }
+        if (this.screen == SCREEN_ALBUM) {
+            if (this.albumDetail >= 0) { return 1.0; }
+            if (this.hud.albumBackRect.has(x, y)) { return 1.0; }
+            let tab = this.hud.albumTabAt();
+            if (tab >= 0 && tab < 4) { return 1.0; }
+            let pc = this.hud.albumPageCount(this.albumTab);
+            if (this.hud.albumPrevRect.has(x, y) && this.albumPage > 0) { return 1.0; }
+            if (this.hud.albumNextRect.has(x, y) && this.albumPage + 1 < pc) { return 1.0; }
+            if (this.hud.albumItemAt() >= 0) { return 1.0; }
+            return 0.0;
+        }
+        if (this.screen == SCREEN_PAUSE) {
+            if (this.hitPad(this.hud.pauseA.x, this.hud.pauseA.y, this.hud.pauseA.w, this.hud.pauseA.h, 5.0)
+                || this.hitPad(this.hud.pauseB.x, this.hud.pauseB.y, this.hud.pauseB.w, this.hud.pauseB.h, 5.0)
+                || this.hitPad(this.hud.pauseC.x, this.hud.pauseC.y, this.hud.pauseC.w, this.hud.pauseC.h, 5.0)
+                || this.hitPad(this.hud.pauseD.x, this.hud.pauseD.y, this.hud.pauseD.w, this.hud.pauseD.h, 5.0)
+                || this.hitPad(this.hud.pauseE.x, this.hud.pauseE.y, this.hud.pauseE.w, this.hud.pauseE.h, 5.0)) { return 1.0; }
+            return 0.0;
+        }
+        if (this.screen == SCREEN_PLAY) {
+            if (this.tutOn) {
+                if (this.hitPad(this.hud.tutSkipRect.x, this.hud.tutSkipRect.y, this.hud.tutSkipRect.w, this.hud.tutSkipRect.h, 20.0)) { return 1.0; }
+                if (this.tutIsCard(this.tutStep)) {
+                    if (this.hitPad(this.hud.tutBtnRect.x, this.hud.tutBtnRect.y, this.hud.tutBtnRect.w, this.hud.tutBtnRect.h, 14.0)) { return 1.0; }
+                    return 0.0;
+                }
+            }
+            let rt = this.resultT();
+            if (rt >= 0.0) {
+                if (rt < RESULT_TAP_LOCK) { return 0.0; }
+                if ((this.resultInfo.btnA != "" && this.hud.resultA.has(x, y))
+                    || (this.resultInfo.btnB != "" && this.hud.resultB.has(x, y))
+                    || (this.resultInfo.btnC != "" && this.hud.resultC.has(x, y))) { return 1.0; }
+                return 0.0;
+            }
+            if (this.sim.state == STATE_PLAYING) {
+                if (this.hitPad(this.hud.pauseBtn.x, this.hud.pauseBtn.y, this.hud.pauseBtn.w, this.hud.pauseBtn.h, 18.0)
+                    || this.hud.swapRect.has(x, y)) { return 1.0; }
+                return 2.0;
+            }
+            return 0.0;
+        }
+        return 0.0;
+    }
+
+    // Unique score id per context: campaign levels 0..299, tutorial 900,
+    // menus 1000..1003, Daily 2000+, Weekly 3000+, Endless 4000+.
+    private desiredMusicTrack(): i32 {
+        if (this.screen == SCREEN_TITLE) { return 1000; }
+        if (this.screen == SCREEN_CHAPTERS) { return 1001; }
+        if (this.screen == SCREEN_LEVELS) { return 1002; }
+        if (this.screen == SCREEN_ALBUM) { return 1003; }
+        if (this.tutOn) { return 900; }
+        let mode = this.sim.mode;
+        if (mode == MODE_CAMPAIGN) { return this.clampI(this.sim.levelIndex, 0, LEVEL_COUNT - 1); }
+        if (mode == MODE_DAILY) { return 2000 + (this.dayNum % 100000); }
+        if (mode == MODE_WEEKLY) { return 3000 + (this.weekNum % 100000); }
+        return 4000 + (this.endlessSeed() % 100000);
+    }
+
+    private updateHostBridge(vm: ViewModel): void {
+        let cur = this.desiredCursor();
+        if (cur != this.cursorSent) {
+            let p = vm.getNumber("cursor");
+            if (p != null) { let pp = p!; pp.value = cur; }
+            this.cursorSent = cur;
+        }
+        let track = this.desiredMusicTrack();
+        if (track != this.musicTrackSent) {
+            let p = vm.getNumber("musicTrack");
+            if (p != null) { let pp = p!; pp.value = <f64>track; }
+            this.musicTrackSent = track;
+        }
+        let mute = this.muted ? 1 : 0;
+        if (mute != this.musicMuteSent) {
+            let p = vm.getNumber("musicMute");
+            if (p != null) { let pp = p!; pp.value = <f64>mute; }
+            this.musicMuteSent = mute;
+        }
+    }
 
     private sendHaptic(code: i32): void {
         if (code <= 0) { return; }
@@ -759,25 +863,9 @@ export class Game extends Layout {
         }
     }
 
-    private ensureAmbient(): void {
-        if (!this.muted && this.ambientSound == null) {
-            this.startAmbient();
-        }
-    }
-
     private setMuted(m: bool): void {
         if (this.muted == m) { return; }
         this.muted = m;
-        if (m) {
-            let s = this.ambientSound;
-            if (s != null) {
-                let ss = s!;
-                ss.stop(0.0);
-            }
-            this.ambientSound = null;
-        } else {
-            this.startAmbient();
-        }
         this.writeSave();
     }
 
@@ -1318,24 +1406,26 @@ export class Game extends Layout {
         }
     }
 
+    private tryFire(): void {
+        if (this.sim.fire()) {
+            this.playSource(this.srcLaunch, 0.72);
+            this.sendHaptic(4);
+            this.drainSimEvents();
+            this.tutorialProgress();
+        }
+    }
+
+    private trySwap(): void {
+        if (this.sim.state != STATE_PLAYING) { return; }
+        this.sim.swapOrb();
+        this.playSource(this.srcSwap, 0.68);
+        this.sendHaptic(11);
+    }
+
     private drainSimEvents(): void {
         let sim = this.sim;
         let hap = sim.haptic;
-        if (hap != 0) {
-            this.sendHaptic(hap);
-            sim.haptic = 0;
-            // Layered accents on existing codes: manifest double-tap, burst afterglow.
-            if (hap == 5) {
-                this.queueHaptic(0.10, 10);
-            } else if (hap == 12) {
-                this.queueHaptic(0.16, 1);
-            }
-        }
         let sfx = sim.sfx;
-        if (sfx != 0) {
-            this.playSfx(sfx, sim.sfxHue, sim.sfxTier);
-            sim.sfx = 0;
-        }
         let popCount = sim.lastPopCount;
         let gain = sim.lastGain;
         let resonant = sim.lastResonant;
@@ -1343,6 +1433,37 @@ export class Game extends Layout {
         let breach = sim.lastBreach || sfx == 6 || sfx == 8;
         let popX = sim.lastPopX;
         let popZ = sim.lastPopZ;
+        // Haptic choreography: crisp match tick -> double pulse on big groups ->
+        // cascade shimmer -> manifest overtone; non-pop events keep miss/breach/win/lose.
+        if (hap != 0) {
+            if (hap == 12) {
+                this.sendHaptic(12);
+                this.queueHaptic(0.18, 1);
+            } else if (manifest) {
+                this.sendHaptic(14);
+                this.queueHaptic(0.10, 3);
+                this.queueHaptic(0.22, 1);
+            } else if (resonant) {
+                this.sendHaptic(3);
+                this.queueHaptic(0.11, 1);
+            } else if (hap == 1) {
+                this.sendHaptic(1);
+                if (popCount >= 4) { this.queueHaptic(0.08, 2); }
+            } else if (hap == 2) {
+                this.sendHaptic(2);
+                this.queueHaptic(0.09, 1);
+            } else if (hap == 3) {
+                this.sendHaptic(3);
+                this.queueHaptic(0.10, 2);
+            } else {
+                this.sendHaptic(hap);
+            }
+            sim.haptic = 0;
+        }
+        if (sfx != 0) {
+            this.playSfx(sfx, sim.sfxHue, sim.sfxTier);
+            sim.sfx = 0;
+        }
         // Consume sticky event fields so each pop/breach reports once.
         sim.lastPopCount = 0;
         sim.lastGain = 0;
@@ -1539,7 +1660,6 @@ export class Game extends Layout {
         this.hud.setPointer(px, py);
         event.hit();
         if (!this.booted) { return; }
-        this.ensureAmbient();
         if (this.w > 0.0 && this.h > 0.0) {
             this.ptrX = <f32>fClampD(px / this.w * 2.0 - 1.0, -1.0, 1.0);
             this.ptrY = <f32>fClampD(1.0 - py / this.h * 2.0, -1.0, 1.0);
@@ -1716,15 +1836,11 @@ export class Game extends Layout {
                     return;
                 }
                 if (this.hud.swapRect.has(this.hud.pdx, this.hud.pdy)) {
-                    this.sim.swapOrb();
-                    this.playUi("click");
-                    this.sendHaptic(10);
+                    this.trySwap();
                     return;
                 }
                 this.aimFromPointer(px, py);
-                this.sim.fire();
-                this.drainSimEvents();
-                this.tutorialProgress();
+                this.tryFire();
             }
             return;
         } else if (this.screen == SCREEN_PAUSE) {
@@ -1824,7 +1940,6 @@ export class Game extends Layout {
     }
 
     private handleKey(k: i32): void {
-        this.ensureAmbient();
         if (this.transPhase != TRANS_NONE) { return; }
         if (k == 13) {
             this.setMuted(!this.muted);
@@ -1915,13 +2030,9 @@ export class Game extends Layout {
                 } else if (k == 16) {
                     this.sim.aimRotate(0.09);
                 } else if (k == 17) {
-                    this.sim.swapOrb();
-                    this.playUi("click");
-                    this.sendHaptic(10);
+                    this.trySwap();
                 } else if (k == 10) {
-                    this.sim.fire();
-                    this.drainSimEvents();
-                    this.tutorialProgress();
+                    this.tryFire();
                 }
             }
         } else if (this.screen == SCREEN_PAUSE) {
@@ -1984,7 +2095,6 @@ export class Game extends Layout {
                 let rp = ready!;
                 rp.value = true;
             }
-            this.startAmbient();
         }
 
         if (vm != null && this.booted) {
@@ -2008,6 +2118,8 @@ export class Game extends Layout {
                 let nl = nlp!.value;
                 if (nl.length > 0) { this.dayLabel = nl; }
             }
+            let hostVm = vm!;
+            this.updateHostBridge(hostVm);
         }
 
         if (vm != null) {
@@ -2083,20 +2195,6 @@ export class Game extends Layout {
             }
         }
 
-        // Ambient loop (10s clip): restart before the tail ends.
-        if (!this.muted && this.ambientSound != null) {
-            this.ambientTimer += dt;
-            if (this.ambientTimer >= 9.85) {
-                let s = this.ambientSound;
-                if (s != null) {
-                    let ss = s!;
-                    ss.stop(0.0);
-                }
-                this.ambientSound = null;
-                this.startAmbient();
-            }
-        }
-
         this.tickToasts(dt);
 
         if (this.isMenuScreen()) {
@@ -2125,6 +2223,11 @@ export class Game extends Layout {
                     this.impactWX = this.sim.shotX;
                     this.impactWZ = this.sim.shotZ;
                     this.impactHue = this.sim.shotHue;
+                    if (this.sim.sfx == 0) {
+                        // Insertion with no match: crisp marble clack + light tick.
+                        this.playSource(this.srcInsert, 0.72);
+                        this.sendHaptic(5);
+                    }
                 }
                 this.prevShotOn = this.sim.shotActive;
                 this.prevChainCount = this.sim.chainCount;
@@ -2219,12 +2322,13 @@ export class Game extends Layout {
                         this.starsPlayed = i + 1;
                         this.playUi("star" + (i + 1).toString());
                         if (i == 0) {
-                            this.sendHaptic(10);
+                            this.sendHaptic(13);
                         } else if (i == 1) {
-                            this.sendHaptic(2);
+                            this.sendHaptic(13);
+                            this.queueHaptic(0.07, 1);
                         } else {
-                            this.sendHaptic(3);
-                            this.queueHaptic(0.12, 10);
+                            this.sendHaptic(13);
+                            this.queueHaptic(0.09, 3);
                         }
                     }
                 }

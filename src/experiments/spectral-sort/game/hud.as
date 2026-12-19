@@ -308,6 +308,47 @@ class Label {
     }
 }
 
+// ---- Reusable interactive control system -------------------------------------
+// Single source of truth for every button-like element: plate style, hover
+// lift, measured optical text layout, icon/subline grouping, auto-fit scale.
+const CTRL_PRIMARY: i32 = 0;
+const CTRL_SECONDARY: i32 = 1;
+const CTRL_GHOST: i32 = 2;
+const CTRL_TAB: i32 = 3;
+
+const CTRL_ICON_NONE: i32 = 0;
+const CTRL_ICON_CHECK: i32 = 1;
+const CTRL_ICON_SPEAKER: i32 = 2;
+const CTRL_ICON_SPEAKER_OFF: i32 = 3;
+const CTRL_ICON_CHEVRON_LEFT: i32 = 4;
+const CTRL_ICON_CHEVRON_RIGHT: i32 = 5;
+const CTRL_ICON_X: i32 = 6;
+const CTRL_ICON_SWAP: i32 = 7;
+const CTRL_ICON_PAUSE: i32 = 8;
+
+class ControlSpec {
+    label: Label? = null;
+    subLabel: Label? = null;
+    text: string = "";
+    subText: string = "";
+    style: i32 = CTRL_SECONDARY;
+    icon: i32 = CTRL_ICON_NONE;
+    enabled: bool = true;
+    pulse: bool = false;
+    hover: f64 = 0.0;
+    done: bool = false;
+    streak: i32 = 0;
+    daily: bool = false;
+    selected: bool = false;
+    muted: bool = false;
+    tone: i32 = 0;          // 0 auto, 1 sound-chip (bone text)
+    radius: f64 = -1.0;     // < 0 uses the style default
+    lift: f64 = -1.0;       // < 0 uses the style default
+    circle: bool = false;
+    indicator: i32 = 0;     // selected tab underline: 0 none, 1 inside, 2 below
+    iconOnly: bool = false;
+}
+
 function clampA(v: f64): i32 {
     if (v < 0.0) { return 0; }
     if (v > 255.0) { return 255; }
@@ -349,6 +390,9 @@ export class Hud {
     paintFill: Paint = new Paint();
     paintStroke: Paint = new Paint()..style = PaintStyle.stroke..join = StrokeJoin.round..cap = StrokeCap.round;
     paintShadow: Paint = new Paint()..color = Color.rgba(0, 0, 0, 150);
+
+    // Reusable control scratch (reset before every drawControl call)
+    ctrl: ControlSpec = new ControlSpec();
 
     // Labels
     lblWordmark: Label? = null;
@@ -1140,11 +1184,12 @@ export class Hud {
         } else if (this.compact) {
             this.albX = this.pad;
             this.albW = this.bw - this.pad * 2.0;
-            this.albY = 162.0;
             this.albGap = 10.0;
+            let tabY = 108.0;
+            this.albY = tabY + 82.0 + 10.0;
             let tabW = (this.albW - 36.0) / 4.0;
             for (let i = 0; i < 4; i++) {
-                this.albumTabRects[i].set(this.albX + <f64>i * (tabW + 12.0), 70.0, tabW, 82.0);
+                this.albumTabRects[i].set(this.albX + <f64>i * (tabW + 12.0), tabY, tabW, 82.0);
             }
             let pagerH = 84.0;
             let pagerY = this.bh - this.safeBot - pagerH;
@@ -1664,44 +1709,6 @@ export class Hud {
         }
     }
 
-    // Ghost plate used for BACK / SKIP: dark glass, visible warm hairline, bright tan text.
-    private drawGhostPlate(renderer: Renderer, rect: Rect, label: Label?, text: string, hov: f64, time: f64, showChevron: bool = false): void {
-        let lift = 1.2 * hov;
-        let x = rect.x;
-        let y = rect.y - lift;
-        let w = rect.w;
-        let h = rect.h;
-        let r = clampD(h * 0.22, 4.0, 8.0);
-        let cy = y + h * 0.5;
-        this.fillRound(renderer, x, y + 2.5, w, h, r, Color.rgba(0, 0, 0, 46));
-        this.fillRoundGradStops(renderer, x, y, w, h, r, [
-            GradientStop(0.0, Color.rgba(32, 26, 20, clampA(206.0 + 20.0 * hov))),
-            GradientStop(1.0, Color.rgba(12, 10, 8, clampA(220.0 + 14.0 * hov))),
-        ]);
-        if (hov > 0.01) {
-            this.fillRound(renderer, x + 1.0, y + 1.0, w - 2.0, h - 2.0, Math.max(1.0, r - 1.0), Color.rgba(240, 204, 142, clampA(15.0 * hov)));
-        }
-        this.fillRoundGradStops(renderer, x + 1.0, y + 1.0, w - 2.0, h * 0.42, Math.max(1.0, r - 1.0), [
-            GradientStop(0.0, Color.rgba(255, 236, 198, 14)),
-            GradientStop(1.0, Color.rgba(255, 236, 198, 0)),
-        ]);
-        this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r, 1.2, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(112.0 + 88.0 * hov)));
-        this.strokeRound(renderer, x + 3.0, y + 3.0, w - 6.0, h - 6.0, Math.max(1.0, r - 2.0), 1.0, Color.rgba(C_BONE_R, C_BONE_G, C_BONE_B, 16));
-        if (label != null) {
-            label.set(text);
-            let maxW = w - (showChevron ? 44.0 : 20.0);
-            let s = this.fitScale(label, maxW);
-            let tw = label.tw * s;
-            let col = hov > 0.05 ? Color.rgb(255, 244, 222) : Color.rgb(238, 216, 176);
-            let tx = x + w * 0.5 + (showChevron ? 4.0 : 0.0);
-            this.drawLabel(renderer, label, tx, this.vCenterTop(label, cy), col, 1, 1.0, s, false);
-            if (showChevron) {
-                let chx = tx - tw * 0.5 - 16.0;
-                this.drawChevron(renderer, chx, cy, 5.6, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B), 1.8);
-            }
-        }
-    }
-
     private drawSwapIcon(renderer: Renderer, cx: f64, cy: f64, s: f64, col: Color): void {
         let a = s * 0.5;
         this.drawLine(renderer, cx - a, cy - a * 0.45, cx + a * 0.75, cy - a * 0.45, 1.8, col);
@@ -1712,8 +1719,8 @@ export class Hud {
 
     // Generous measured side breathing room for every interactive label.
     private buttonMaxW(w: f64, h: f64): f64 {
-        let side = w * 0.14;
-        let byH = h * 0.44;
+        let side = w * 0.10;
+        let byH = h * 0.22;
         if (side < byH) { side = byH; }
         if (side < 14.0) { side = 14.0; }
         let mw = w - side * 2.0;
@@ -1721,30 +1728,93 @@ export class Hud {
         return mw;
     }
 
-    private drawButton(
-        renderer: Renderer,
-        rect: Rect,
-        label: Label?,
-        primary: bool,
-        time: f64,
-        enabled: bool = true,
-        pulse: bool = true,
-        hov: f64 = 0.0,
-        icon: i32 = -1,
-    ): void {
-        // Tactile language: restrained radius; primary = warm ivory/brushed-brass plaque with
-        // dark ink label + engraved inner hairline; secondary = obsidian leather with burnished
-        // hairline. No icons, no glossy pills, no stacked glow rings.
-        let r = clampD(rect.h * 0.085, 3.0, 6.0);
-        let lift = enabled ? 1.8 * hov : 0.0;
+    // Reset the scratch control spec before configuring a drawControl call.
+    private prepControl(style: i32): ControlSpec {
+        let s = this.ctrl;
+        s.label = null;
+        s.subLabel = null;
+        s.text = "";
+        s.subText = "";
+        s.style = style;
+        s.icon = CTRL_ICON_NONE;
+        s.enabled = true;
+        s.pulse = false;
+        s.hover = 0.0;
+        s.done = false;
+        s.streak = 0;
+        s.daily = false;
+        s.selected = false;
+        s.muted = false;
+        s.tone = 0;
+        s.radius = -1.0;
+        s.lift = -1.0;
+        s.circle = false;
+        s.indicator = 0;
+        s.iconOnly = false;
+        return s;
+    }
+
+    // Optical top edge for a scaled label whose ink centre must land on cy.
+    private vCenterTopScaled(lbl: Label, cy: f64, scale: f64): f64 {
+        return cy - lbl.th * (0.5 + scale * (lbl.vc - 0.5));
+    }
+
+    // Shared icon geometry for text+icon controls and icon-only plates.
+    private drawControlIcon(renderer: Renderer, icon: i32, cx: f64, cy: f64, h: f64, col: Color): void {
+        if (icon == CTRL_ICON_CHECK) {
+            let cs = clampD(h * 0.22, 8.0, 16.0);
+            this.drawCheck(renderer, cx, cy, cs * 0.42, col);
+        } else if (icon == CTRL_ICON_SPEAKER || icon == CTRL_ICON_SPEAKER_OFF) {
+            let isz = clampD(h * 0.42, 12.0, 20.0);
+            this.drawSpeaker(renderer, cx - isz * 0.06, cy, isz, col, icon == CTRL_ICON_SPEAKER_OFF, 1.55);
+        } else if (icon == CTRL_ICON_CHEVRON_LEFT) {
+            let chs = clampD(h * 0.10, 5.0, 9.5);
+            let th = clampD(h * 0.028, 1.6, 2.3);
+            this.drawChevron(renderer, cx, cy, chs, col, th);
+        } else if (icon == CTRL_ICON_CHEVRON_RIGHT) {
+            let chs2 = clampD(h * 0.10, 5.0, 9.5);
+            let th2 = clampD(h * 0.028, 1.6, 2.3);
+            this.drawChevron(renderer, cx, cy, -chs2, col, th2);
+        } else if (icon == CTRL_ICON_X) {
+            let xr = h * 0.17;
+            let th3 = clampD(h * 0.055, 1.6, 2.4);
+            this.drawLine(renderer, cx - xr, cy - xr, cx + xr, cy + xr, th3, col);
+            this.drawLine(renderer, cx - xr, cy + xr, cx + xr, cy - xr, th3, col);
+        } else if (icon == CTRL_ICON_SWAP) {
+            let sws = clampD(h * 0.18, 9.0, 22.0);
+            this.drawSwapIcon(renderer, cx - sws * 0.044, cy, sws, col);
+        } else if (icon == CTRL_ICON_PAUSE) {
+            let barW = this.portrait ? 8.0 : (this.compact ? 7.4 : 5.0);
+            let barH = this.portrait ? 30.0 : (this.compact ? 25.0 : 19.0);
+            let barGap = this.portrait ? 10.0 : (this.compact ? 8.6 : 6.0);
+            this.fillRound(renderer, cx - barGap - barW, cy - barH * 0.5, barW, barH, barW * 0.30, col);
+            this.fillRound(renderer, cx + barGap, cy - barH * 0.5, barW, barH, barW * 0.30, col);
+        }
+    }
+
+    // Single source of truth for every button-like control: plate, hover lift,
+    // pulse, icon/subline grouping and measured optical text centring.
+    private drawControl(renderer: Renderer, rect: Rect, spec: ControlSpec): void {
+        let style = spec.style;
+        let enabled = spec.enabled;
+        let hov = enabled ? clampD(spec.hover, 0.0, 1.0) : 0.0;
+        let defLift = style == CTRL_GHOST ? 1.2 : (style == CTRL_TAB ? 1.4 : 1.8);
+        let liftBy = spec.lift >= 0.0 ? spec.lift : defLift;
+        let lift = enabled ? liftBy * hov : 0.0;
         let x = rect.x;
         let y = rect.y - lift;
         let w = rect.w;
         let h = rect.h;
         let cx = x + w * 0.5;
         let cy = y + h * 0.5;
+        let isCircle = spec.circle;
+        let defR = style == CTRL_GHOST ? clampD(h * 0.22, 4.0, 8.0) : (style == CTRL_TAB ? 4.0 : clampD(h * 0.085, 3.0, 6.0));
+        let r = spec.radius >= 0.0 ? spec.radius : defR;
+        if (isCircle) { r = Math.min(w, h) * 0.5; }
+        let isPrimary = style == CTRL_PRIMARY && enabled;
         let maxW = this.buttonMaxW(w, h);
-        let isPrimary = primary && enabled;
+
+        // ---- plate
         if (isPrimary) {
             this.fillRound(renderer, x, y + 4.0, w, h, r, Color.rgba(0, 0, 0, clampA(58.0 + 24.0 * hov)));
             this.fillRoundGradStops(renderer, x, y, w, h, r, [
@@ -1758,8 +1828,8 @@ export class Hud {
                 GradientStop(0.0, Color.rgba(255, 238, 194, clampA(44.0 + 20.0 * hov))),
                 GradientStop(1.0, Color.rgba(255, 238, 194, 0)),
             ]);
-            if (pulse) {
-                let ph = time * 0.20 + x * 0.0037;
+            if (spec.pulse) {
+                let ph = this.fTime * 0.20 + x * 0.0037;
                 let u = ph - Math.floor(ph);
                 let bandW = w * 0.22;
                 if (bandW > 112.0) { bandW = 112.0; }
@@ -1775,42 +1845,241 @@ export class Hud {
             if (hov > 0.01) {
                 this.strokeRound(renderer, x - 2.2, y - 2.2, w + 4.4, h + 4.4, r + 2.0, 1.1, Color.rgba(255, 240, 200, clampA(118.0 * hov)));
             }
-            let ink = Color.rgb(34, 23, 11);
-            if (label != null) {
-                let s = this.fitScale(label, maxW);
-                let tws = label.tw * s;
-                let ly = this.vCenterTop(label, cy);
-                this.drawFit(renderer, label, cx, ly, ink, 1, 1.0, maxW, false);
-                // typographic bookend diamonds only when there is genuine air around the label
-                if (w > 190.0 && tws + 84.0 < w) {
-                    let off = tws * 0.5 + 19.0;
-                    this.drawDiamond(renderer, cx - off, cy, 2.7, 2.7, Color.rgba(92, 62, 28, 132));
-                    this.drawDiamond(renderer, cx + off, cy, 2.7, 2.7, Color.rgba(92, 62, 28, 132));
+        } else if (style == CTRL_GHOST) {
+            if (!enabled) {
+                this.fillRound(renderer, x, y + 2.5, w, h, r, Color.rgba(0, 0, 0, 38));
+                this.fillRoundGradStops(renderer, x, y, w, h, r, [
+                    GradientStop(0.0, Color.rgba(18, 15, 13, 176)),
+                    GradientStop(1.0, Color.rgba(9, 8, 7, 190)),
+                ]);
+                this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r, 1.05, Color.rgba(200, 186, 164, 44));
+            } else if (isCircle) {
+                this.fillRound(renderer, x, y + 2.0, w, h, r, Color.rgba(0, 0, 0, 54));
+                this.fillRound(renderer, x, y, w, h, r, Color.rgba(19, 15, 12, clampA(196.0 + 36.0 * hov)));
+                if (hov > 0.01) {
+                    this.fillCircle(renderer, cx, cy, Math.max(1.0, r - 1.5), Color.rgba(240, 204, 142, clampA(18.0 * hov)));
+                }
+                this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r, 1.15, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(126.0 + 90.0 * hov)));
+            } else {
+                this.fillRound(renderer, x, y + 2.5, w, h, r, Color.rgba(0, 0, 0, 46));
+                this.fillRoundGradStops(renderer, x, y, w, h, r, [
+                    GradientStop(0.0, Color.rgba(32, 26, 20, clampA(206.0 + 20.0 * hov))),
+                    GradientStop(1.0, Color.rgba(12, 10, 8, clampA(220.0 + 14.0 * hov))),
+                ]);
+                if (hov > 0.01) {
+                    this.fillRound(renderer, x + 1.0, y + 1.0, w - 2.0, h - 2.0, Math.max(1.0, r - 1.0), Color.rgba(240, 204, 142, clampA(15.0 * hov)));
+                }
+                this.fillRoundGradStops(renderer, x + 1.0, y + 1.0, w - 2.0, h * 0.42, Math.max(1.0, r - 1.0), [
+                    GradientStop(0.0, Color.rgba(255, 236, 198, 14)),
+                    GradientStop(1.0, Color.rgba(255, 236, 198, 0)),
+                ]);
+                let edgeA = 112.0 + 88.0 * hov;
+                if (spec.tone == 1) { edgeA = spec.muted ? 62.0 + 44.0 * hov : 100.0 + 84.0 * hov; }
+                this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r, 1.2, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(edgeA)));
+                this.strokeRound(renderer, x + 3.0, y + 3.0, w - 6.0, h - 6.0, Math.max(1.0, r - 2.0), 1.0, Color.rgba(C_BONE_R, C_BONE_G, C_BONE_B, 16));
+            }
+        } else if (style == CTRL_TAB) {
+            this.fillRound(renderer, x, y + 2.5, w, h, r, Color.rgba(0, 0, 0, 46));
+            if (spec.selected) {
+                this.fillRoundGradStops(renderer, x, y, w, h, r, [
+                    GradientStop(0.0, Color.rgba(62, 47, 28, 226)),
+                    GradientStop(1.0, Color.rgba(26, 19, 12, 234)),
+                ]);
+            } else {
+                this.fillRoundGradStops(renderer, x, y, w, h, r, [
+                    GradientStop(0.0, Color.rgba(28, 23, 18, clampA(188.0 + 26.0 * hov))),
+                    GradientStop(1.0, Color.rgba(12, 10, 8, clampA(202.0 + 18.0 * hov))),
+                ]);
+                if (hov > 0.01) {
+                    this.fillRound(renderer, x + 1.0, y + 1.0, w - 2.0, h - 2.0, Math.max(1.0, r - 1.0), Color.rgba(240, 204, 142, clampA(14.0 * hov)));
                 }
             }
-            return;
-        }
-        // secondary / disabled obsidian plate
-        this.fillRound(renderer, x, y + 3.0, w, h, r, Color.rgba(0, 0, 0, enabled ? 54 : 36));
-        this.fillRoundGradStops(renderer, x, y, w, h, r, [
-            GradientStop(0.0, enabled ? Color.rgba(31, 25, 19, 236) : Color.rgba(20, 16, 13, 214)),
-            GradientStop(1.0, enabled ? Color.rgba(13, 10, 8, 242) : Color.rgba(10, 8, 7, 222)),
-        ]);
-        if (enabled && hov > 0.01) {
-            this.fillRound(renderer, x + 1.0, y + 1.0, w - 2.0, h - 2.0, Math.max(1.0, r - 1.0), Color.rgba(240, 204, 142, clampA(16.0 * hov)));
-        }
-        let sh2 = h * 0.40;
-        if (sh2 > 6.0) {
-            this.fillRoundGradStops(renderer, x + 1.0, y + 1.0, w - 2.0, sh2, Math.max(1.0, r - 1.0), [
-                GradientStop(0.0, Color.rgba(255, 236, 198, clampA(13.0 + 9.0 * hov))),
-                GradientStop(1.0, Color.rgba(255, 236, 198, 0)),
+            this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r, spec.selected ? 1.4 : 1.1, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, spec.selected ? 212 : clampA(92.0 + 62.0 * hov)));
+        } else {
+            // secondary / disabled obsidian plate
+            this.fillRound(renderer, x, y + 3.0, w, h, r, Color.rgba(0, 0, 0, enabled ? 54 : 36));
+            this.fillRoundGradStops(renderer, x, y, w, h, r, [
+                GradientStop(0.0, enabled ? Color.rgba(31, 25, 19, 236) : Color.rgba(20, 16, 13, 214)),
+                GradientStop(1.0, enabled ? Color.rgba(13, 10, 8, 242) : Color.rgba(10, 8, 7, 222)),
             ]);
+            if (enabled && hov > 0.01) {
+                this.fillRound(renderer, x + 1.0, y + 1.0, w - 2.0, h - 2.0, Math.max(1.0, r - 1.0), Color.rgba(240, 204, 142, clampA(16.0 * hov)));
+            }
+            let sh2 = h * 0.40;
+            if (sh2 > 6.0) {
+                this.fillRoundGradStops(renderer, x + 1.0, y + 1.0, w - 2.0, sh2, Math.max(1.0, r - 1.0), [
+                    GradientStop(0.0, Color.rgba(255, 236, 198, clampA(13.0 + 9.0 * hov))),
+                    GradientStop(1.0, Color.rgba(255, 236, 198, 0)),
+                ]);
+            }
+            this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r, 1.15, enabled ? Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(92.0 + 96.0 * hov)) : Color.rgba(190, 176, 154, 44));
         }
-        this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r, 1.15, enabled ? Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(92.0 + 96.0 * hov)) : Color.rgba(190, 176, 154, 44));
-        let txt = enabled ? (hov > 0.05 ? Color.rgb(255, 242, 220) : Color.rgb(242, 232, 214)) : Color.rgba(214, 202, 182, 122);
-        if (label != null) {
-            let ly2 = this.vCenterTop(label, cy);
-            this.drawFit(renderer, label, cx, ly2, txt, 1, 1.0, maxW, false);
+
+        // ---- text / icon palette
+        let txt = Color.rgb(242, 232, 214);
+        let subCol = Color.rgb(216, 195, 154);
+        let iconCol = Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B);
+        let icon = spec.icon;
+        if (isPrimary) {
+            txt = Color.rgb(34, 23, 11);
+            subCol = Color.rgba(64, 44, 20, 220);
+            iconCol = Color.rgba(52, 36, 18, 176);
+        } else if (style == CTRL_GHOST) {
+            if (!enabled) {
+                txt = Color.rgba(214, 202, 182, 122);
+                subCol = txt;
+                iconCol = Color.rgba(200, 186, 164, 76);
+            } else if (spec.tone == 1) {
+                txt = spec.muted ? Color.rgba(220, 208, 190, 170) : Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B);
+                subCol = txt;
+                if (spec.muted) { iconCol = Color.rgba(206, 192, 168, 160); }
+                else { iconCol = hov > 0.05 ? Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B) : Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B); }
+            } else {
+                txt = hov > 0.05 ? Color.rgb(255, 244, 222) : Color.rgb(238, 216, 176);
+                subCol = txt;
+                iconCol = hov > 0.05 ? Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B) : Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B);
+                if (icon == CTRL_ICON_PAUSE || icon == CTRL_ICON_X) {
+                    iconCol = hov > 0.05 ? Color.rgb(255, 242, 220) : Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B);
+                }
+            }
+        } else if (style == CTRL_TAB) {
+            if (spec.selected) { txt = Color.rgb(255, 240, 208); }
+            else { txt = Color.rgba(236, 224, 204, clampA(222.0 + 30.0 * hov)); }
+            subCol = txt;
+            iconCol = txt;
+        } else {
+            if (enabled) { txt = hov > 0.05 ? Color.rgb(255, 242, 220) : Color.rgb(242, 232, 214); }
+            else { txt = Color.rgba(214, 202, 182, 122); }
+            if (spec.done) { subCol = Color.rgba(232, 206, 156, 232); }
+            else if (enabled) { subCol = Color.rgb(216, 195, 154); }
+            else { subCol = Color.rgba(214, 202, 182, 122); }
+            if (enabled) { iconCol = hov > 0.05 ? Color.rgb(255, 242, 220) : Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B); }
+            else { iconCol = Color.rgba(200, 186, 164, 76); }
+        }
+
+        // ---- selected tab indicator
+        if (style == CTRL_TAB && spec.selected && spec.indicator > 0) {
+            let indW = w * 0.34;
+            if (indW > 120.0) { indW = 120.0; }
+            let ix0 = cx - indW * 0.5;
+            let iy = spec.indicator == 1 ? (y + h - 4.4) : (y + h + (this.compact ? 4.4 : 3.6));
+            this.fillRoundGradHStops(renderer, ix0, iy, indW, 2.0, 1.0, [
+                GradientStop(0.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 0)),
+                GradientStop(0.5, Color.rgba(255, 232, 178, 238)),
+                GradientStop(1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 0)),
+            ]);
+            this.drawDiamond(renderer, cx, iy + 1.0, 3.0, 3.0, Color.rgba(255, 240, 204, 228));
+        }
+
+        // ---- measured content layout
+        let ml = spec.label;
+        let sl = spec.subLabel;
+        let hasSub = false;
+        let subStr = "";
+        if (ml != null && sl != null && !spec.iconOnly) {
+            if (spec.daily) {
+                if (spec.done) {
+                    subStr = spec.streak > 1 ? "DONE · " + spec.streak.toString() + "-DAY STREAK" : "DONE TODAY";
+                } else {
+                    subStr = "READY · PLAY TODAY";
+                }
+            } else {
+                subStr = spec.subText;
+            }
+            if (subStr != "") {
+                sl.set(subStr);
+                hasSub = true;
+            }
+        }
+        if (ml != null && !spec.iconOnly) {
+            ml.set(spec.text);
+            let iw = 0.0;
+            let ig = 0.0;
+            if (icon == CTRL_ICON_SPEAKER || icon == CTRL_ICON_SPEAKER_OFF) {
+                let isz = clampD(h * 0.42, 12.0, 20.0);
+                iw = isz * 1.56;
+                ig = clampD(h * 0.20, 7.0, 11.0);
+            } else if (icon == CTRL_ICON_CHEVRON_LEFT || icon == CTRL_ICON_CHEVRON_RIGHT) {
+                let chs = clampD(h * 0.10, 5.0, 9.5);
+                iw = chs * 1.30;
+                ig = chs * 1.65;
+            } else if (icon == CTRL_ICON_SWAP) {
+                let sws = clampD(h * 0.18, 9.0, 22.0);
+                iw = sws * 1.12;
+                ig = clampD(h * 0.10, 6.0, 12.0);
+            } else if (icon == CTRL_ICON_CHECK) {
+                let cs = clampD(h * 0.22, 8.0, 16.0);
+                iw = cs;
+                ig = cs * 0.45;
+            }
+            let textMax = maxW - iw - ig;
+            if (textMax < 18.0) { textMax = 18.0; }
+            let sM = this.fitScale(ml, textMax);
+            let mtw = ml.tw * sM;
+            let vthM = ml.th * sM;
+
+            let sS = 1.0;
+            let checkR = 0.0;
+            let checkW = 0.0;
+            let cgap = 0.0;
+            if (hasSub && sl != null) {
+                let subAvail = maxW;
+                if (spec.done) {
+                    let cr0 = clampD(sl.th * 0.22, 3.5, 6.5);
+                    subAvail = maxW - cr0 * 3.0;
+                    if (subAvail < 24.0) { subAvail = 24.0; }
+                }
+                sS = this.fitScale(sl, subAvail);
+                if (spec.done) {
+                    checkR = clampD(sl.th * sS * 0.22, 3.2, 6.5);
+                    checkW = checkR * 1.9;
+                    cgap = checkR * 1.1;
+                }
+            }
+
+            let mainY = this.vCenterTopScaled(ml, cy, sM);
+            let mainCy = cy;
+            let subY = cy;
+            let subCy = cy;
+            if (hasSub && sl != null) {
+                let vthS = sl.th * sS;
+                let lineGap = clampD(h * 0.014, 1.0, 2.5);
+                let c1 = vthM * ml.vc;
+                let c2 = vthM + lineGap + vthS * sl.vc;
+                let vTop = cy - (c1 + c2) * 0.5;
+                mainCy = vTop + c1;
+                mainY = mainCy - ml.th * (0.5 + sM * (ml.vc - 0.5));
+                subCy = vTop + vthM + lineGap + vthS * sl.vc;
+                subY = subCy - sl.th * (0.5 + sS * (sl.vc - 0.5));
+            }
+
+            if (icon != CTRL_ICON_NONE) {
+                let groupW = iw + ig + mtw;
+                let startX = cx - groupW * 0.5;
+                this.drawControlIcon(renderer, icon, startX + iw * 0.5, mainCy, h, iconCol);
+                this.drawLabel(renderer, ml, startX + iw + ig + mtw * 0.5, mainY, txt, 1, 1.0, sM, false);
+            } else {
+                this.drawLabel(renderer, ml, cx, mainY, txt, 1, 1.0, sM, false);
+                if (isPrimary && w > 190.0 && mtw + 84.0 < w) {
+                    let off = mtw * 0.5 + 19.0;
+                    this.drawDiamond(renderer, cx - off, mainCy, 2.7, 2.7, Color.rgba(92, 62, 28, 132));
+                    this.drawDiamond(renderer, cx + off, mainCy, 2.7, 2.7, Color.rgba(92, 62, 28, 132));
+                }
+            }
+
+            if (hasSub && sl != null) {
+                let stw = sl.tw * sS;
+                if (spec.done) {
+                    let gw = checkW + cgap + stw;
+                    let sx0 = cx - gw * 0.5;
+                    this.drawCheck(renderer, sx0 + checkW * 0.5, subCy, checkR, subCol);
+                    this.drawLabel(renderer, sl, sx0 + checkW + cgap + stw * 0.5, subY, subCol, 1, 1.0, sS, false);
+                } else {
+                    this.drawLabel(renderer, sl, cx, subY, subCol, 1, 1.0, sS, false);
+                }
+            }
+        } else if (icon != CTRL_ICON_NONE) {
+            this.drawControlIcon(renderer, icon, cx, cy, h, iconCol);
         }
     }
 
@@ -2218,9 +2487,12 @@ export class Hud {
 
     private drawBackButton(renderer: Renderer, rect: Rect, hov: f64 = 0.0): void {
         // Standardized dark-glass ghost plate with a warm hairline and chevron.
-        let p = this.portrait;
-        let c = this.compact;
-        this.drawGhostPlate(renderer, rect, this.lblBack, "BACK", hov, this.fTime, true);
+        let sp = this.prepControl(CTRL_GHOST);
+        sp.label = this.lblBack;
+        sp.text = "BACK";
+        sp.icon = CTRL_ICON_CHEVRON_LEFT;
+        sp.hover = hov;
+        this.drawControl(renderer, rect, sp);
     }
 
     // Per-chapter atmospheric landmark motif for room plates / level cards.
@@ -3408,21 +3680,11 @@ export class Hud {
 
         // Pause medallion (hover channel 7): quiet smoke glass, single hairline, two bars.
         let pb = this.pauseBtn;
-        let hovP = this.hoverFor(7, pb);
-        let orR = pb.w * 0.5;
-        let pbcx = pb.cx();
-        let pbcy = pb.cy() - 1.2 * hovP;
-        this.fillRound(renderer, pbcx - orR, pbcy - orR + 2.0, orR * 2.0, orR * 2.0, orR, Color.rgba(0, 0, 0, 54));
-        this.fillCircle(renderer, pbcx, pbcy, orR, Color.rgba(18, 14, 11, clampA(204.0 + 28.0 * hovP)));
-        if (hovP > 0.01) {
-            this.fillCircle(renderer, pbcx, pbcy, orR - 1.5, Color.rgba(240, 204, 142, clampA(18.0 * hovP)));
-        }
-        this.strokeCircle(renderer, pbcx, pbcy, orR, 1.15, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(124.0 + 92.0 * hovP)));
-        let barW = p ? 8.0 : (c ? 7.4 : 5.0);
-        let barH = p ? 30.0 : (c ? 25.0 : 19.0);
-        let barGap = p ? 10.0 : (c ? 8.6 : 6.0);
-        this.fillRound(renderer, pbcx - barGap - barW, pbcy - barH * 0.5, barW, barH, barW * 0.30, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B));
-        this.fillRound(renderer, pbcx + barGap, pbcy - barH * 0.5, barW, barH, barW * 0.30, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B));
+        let spPause = this.prepControl(CTRL_GHOST);
+        spPause.icon = CTRL_ICON_PAUSE;
+        spPause.circle = true;
+        spPause.hover = this.hoverFor(7, pb);
+        this.drawControl(renderer, pb, spPause);
 
         // Header: accent rule + Jost overline tag + Cormorant level name (top-left cluster).
         let lx0 = this.pad + this.pauseBtn.w + (p ? 16.0 : (c ? 14.0 : 14.0));
@@ -3840,8 +4102,12 @@ export class Hud {
             this.drawPips(renderer, x + side + stepW + pipSize + (p ? 12.0 : (c ? 12.0 : 10.0)), headerCy, tut.step, pipSize);
         }
         let hovSkip = this.hoverFor(111, sk, true);
-        this.tmpRect.set(skx, sky - 1.2 * hovSkip, sk.w, sk.h);
-        this.drawGhostPlate(renderer, this.tmpRect, this.lblTutSkip, "SKIP", hovSkip, time, false);
+        this.tmpRect.set(skx, sky, sk.w, sk.h);
+        let spSkip = this.prepControl(CTRL_GHOST);
+        spSkip.label = this.lblTutSkip;
+        spSkip.text = "SKIP";
+        spSkip.hover = hovSkip;
+        this.drawControl(renderer, this.tmpRect, spSkip);
 
         // ---- Content area (fixed top, no jump between steps)
         let contentTop = sky + sk.h + (p ? 16.0 : (c ? 8.0 : 10.0));
@@ -3864,8 +4130,13 @@ export class Hud {
         br.set(this.tutBtnRect.x + ox + shakeX, this.tutBtnRect.y + oy, this.tutBtnRect.w, this.tutBtnRect.h);
         if (tut.button != "") {
             let bl = this.lblTutBtn;
-            if (bl != null) { bl.set(tut.button); }
-            this.drawButton(renderer, br, bl, true, time, tut.pointerTappable, true, this.hoverFor(110, this.tutBtnRect), -1);
+            let spBtn = this.prepControl(CTRL_PRIMARY);
+            spBtn.label = bl;
+            spBtn.text = tut.button;
+            spBtn.enabled = tut.pointerTappable;
+            spBtn.pulse = true;
+            spBtn.hover = this.hoverFor(110, this.tutBtnRect);
+            this.drawControl(renderer, br, spBtn);
         } else {
             let cxA = br.cx();
             let cyA = br.cy();
@@ -4374,14 +4645,14 @@ export class Hud {
         this.tmpRect.set(swX, swY, swW, swH);
         this.swapRect.set(swX, swY, swW, swH);
         let against = this.lblSwap;
-        if (against != null) { against.set("SWAP"); }
         let hovSw = this.hoverFor(121, this.tmpRect);
-        this.drawButton(renderer, this.tmpRect, against, true, time, true, false, hovSw, -1);
-        // Small hand-drawn swap arrows inside the plaque, clear of the centered label.
-        if (swW > 150.0) {
-            let icol = Color.rgba(52, 36, 18, 176);
-            this.drawSwapIcon(renderer, swX + swH * 0.42, swY + swH * 0.5, swH * 0.18, icol);
-        }
+        let spSwap = this.prepControl(CTRL_PRIMARY);
+        spSwap.label = against;
+        spSwap.text = "SWAP";
+        spSwap.icon = CTRL_ICON_SWAP;
+        spSwap.pulse = false;
+        spSwap.hover = hovSw;
+        this.drawControl(renderer, this.tmpRect, spSwap);
         // Keyboard hint keycap "S" on desktop landscape only.
         if (!p && !c) {
             let ks = 22.0;
@@ -4435,74 +4706,6 @@ export class Hud {
     }
 
     // ---- screens
-
-    private drawModeButton(
-        renderer: Renderer,
-        rect: Rect,
-        labelText: string,
-        subText: string,
-        icon: i32,
-        time: f64,
-        hov: f64,
-        done: bool,
-        streak: i32,
-    ): void {
-        let lift = 1.6 * hov;
-        let x = rect.x;
-        let y = rect.y - lift;
-        let w = rect.w;
-        let h = rect.h;
-        let r = clampD(h * 0.085, 3.0, 6.0);
-        let cx = x + w * 0.5;
-        let cy = y + h * 0.5;
-        let maxW = this.buttonMaxW(w, h);
-        this.fillRound(renderer, x, y + 3.0, w, h, r, Color.rgba(0, 0, 0, 52));
-        this.fillRoundGradStops(renderer, x, y, w, h, r, [
-            GradientStop(0.0, Color.rgba(31, 25, 19, 236)),
-            GradientStop(1.0, Color.rgba(13, 10, 8, 242)),
-        ]);
-        if (hov > 0.01) {
-            this.fillRound(renderer, x + 1.0, y + 1.0, w - 2.0, h - 2.0, Math.max(1.0, r - 1.0), Color.rgba(240, 204, 142, clampA(16.0 * hov)));
-        }
-        let sh2 = h * 0.40;
-        this.fillRoundGradStops(renderer, x + 1.0, y + 1.0, w - 2.0, sh2, Math.max(1.0, r - 1.0), [
-            GradientStop(0.0, Color.rgba(255, 236, 198, clampA(13.0 + 9.0 * hov))),
-            GradientStop(1.0, Color.rgba(255, 236, 198, 0)),
-        ]);
-        this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r, 1.15, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(92.0 + 96.0 * hov)));
-
-        let ml = this.lblMenu;
-        if (ml == null) { return; }
-        ml.set(labelText);
-        let mainCol = hov > 0.05 ? Color.rgb(255, 242, 220) : (done ? Color.rgba(247, 236, 216, 240) : Color.rgb(242, 232, 214));
-        let sl = this.lblMenuSub;
-        if (sl == null || subText == "") {
-            this.drawFit(renderer, ml, cx, this.vCenterTop(ml, cy), mainCol, 1, 1.0, maxW, false);
-            return;
-        }
-        let fitM = this.fitScale(ml, maxW);
-        let mTh = ml.th * fitM;
-        let subStr = "READY · PLAY TODAY";
-        if (done) {
-            subStr = streak > 1 ? "DONE · " + streak.toString() + "-DAY STREAK" : "DONE TODAY";
-        }
-        sl.set(subStr);
-        let subMaxW = maxW - (done ? 15.0 : 0.0);
-        let fitS = this.fitScale(sl, subMaxW);
-        let sTh = sl.th * fitS;
-        let gap = 1.0;
-        let totalH = mTh + gap + sTh;
-        let top = cy - totalH * 0.5;
-        this.drawFit(renderer, ml, cx, top, mainCol, 1, 1.0, maxW, false);
-        let subCol = done ? Color.rgba(232, 206, 156, 232) : Color.rgb(216, 195, 154);
-        let subW = sl.tw * fitS + (done ? 15.0 : 0.0);
-        let sx = cx - subW * 0.5;
-        if (done) {
-            this.drawCheck(renderer, sx + 5.4, top + mTh + gap + sTh * 0.5, 4.6, Color.rgba(232, 206, 156, 232));
-            sx += 15.0;
-        }
-        this.drawFit(renderer, sl, sx, top + mTh + gap, subCol, 0, 1.0, subMaxW, false);
-    }
 
     private drawTitleDailyChip(renderer: Renderer, time: f64, state: HomeState, dock: Rect, c: bool, p: bool): void {
         // Plain top-left status line (not a bordered pill): the Daily button carries the READY tag.
@@ -4641,63 +4844,63 @@ export class Hud {
         }
 
         // Primary CTA
-        let pl = this.lblPrimary;
-        if (pl != null) {
-            if (state.hasProgress) {
-                let cl = state.contLevel;
-                if (cl < 1) { cl = 1; }
-                if (cl > 300) { cl = 300; }
-                pl.set("CONTINUE · LEVEL " + pad2(cl));
-            } else {
-                pl.set("BEGIN THE SÉANCE");
-            }
+        let primaryText = "BEGIN THE SÉANCE";
+        if (state.hasProgress) {
+            let cl = state.contLevel;
+            if (cl < 1) { cl = 1; }
+            if (cl > 300) { cl = 300; }
+            primaryText = "CONTINUE · LEVEL " + pad2(cl);
         }
-        let hovA = this.hoverFor(0, this.titleA);
-        this.drawButton(renderer, this.titleA, pl, true, time, true, true, hovA, state.hasProgress ? 6 : 0);
+        let spA = this.prepControl(CTRL_PRIMARY);
+        spA.label = this.lblPrimary;
+        spA.text = primaryText;
+        spA.pulse = true;
+        spA.hover = this.hoverFor(0, this.titleA);
+        this.drawControl(renderer, this.titleA, spA);
 
         // Channels
-        this.drawModeButton(renderer, this.titleB, "CHAPTERS", "", 2, time, this.hoverFor(1, this.titleB), false, 0);
-        this.drawModeButton(renderer, this.titleC, "DAILY SÉANCE", "sub", 9, time, this.hoverFor(2, this.titleC), state.dailyDone, state.dailyStreak);
-        this.drawModeButton(renderer, this.titleD, "WEEKLY HAUNT", "", 10, time, this.hoverFor(3, this.titleD), false, 0);
-        this.drawModeButton(renderer, this.titleE, "MIDNIGHT LOOP", "", 11, time, this.hoverFor(4, this.titleE), false, 0);
-        let ml = this.lblMenu;
-        if (ml != null) { ml.set("SPIRIT ALBUM"); }
-        this.drawButton(renderer, this.titleF, ml, false, time, true, false, this.hoverFor(5, this.titleF), 8);
+        let spB = this.prepControl(CTRL_SECONDARY);
+        spB.label = this.lblMenu;
+        spB.text = "CHAPTERS";
+        spB.hover = this.hoverFor(1, this.titleB);
+        this.drawControl(renderer, this.titleB, spB);
+        let spC = this.prepControl(CTRL_SECONDARY);
+        spC.label = this.lblMenu;
+        spC.subLabel = this.lblMenuSub;
+        spC.text = "DAILY SÉANCE";
+        spC.daily = true;
+        spC.done = state.dailyDone;
+        spC.streak = state.dailyStreak;
+        spC.hover = this.hoverFor(2, this.titleC);
+        this.drawControl(renderer, this.titleC, spC);
+        let spD = this.prepControl(CTRL_SECONDARY);
+        spD.label = this.lblMenu;
+        spD.text = "WEEKLY HAUNT";
+        spD.hover = this.hoverFor(3, this.titleD);
+        this.drawControl(renderer, this.titleD, spD);
+        let spE = this.prepControl(CTRL_SECONDARY);
+        spE.label = this.lblMenu;
+        spE.text = "MIDNIGHT LOOP";
+        spE.hover = this.hoverFor(4, this.titleE);
+        this.drawControl(renderer, this.titleE, spE);
+        let spF = this.prepControl(CTRL_SECONDARY);
+        spF.label = this.lblMenu;
+        spF.text = "SPIRIT ALBUM";
+        spF.hover = this.hoverFor(5, this.titleF);
+        this.drawControl(renderer, this.titleF, spF);
 
-        // Sound chip (top-right): matching engraved glass plate, minimal line speaker.
+        // Sound chip (top-right): matching engraved ghost plate, minimal line speaker.
         let mr = this.muteRect;
-        let hovM = this.hoverFor(6, mr);
-        let mw = mr.w;
-        let mh = mr.h;
-        let mx = mr.x;
-        let my = mr.y - 1.0 * hovM;
-        let mrR = 4.0;
-        this.fillRound(renderer, mx, my + 2.5, mw, mh, mrR, Color.rgba(0, 0, 0, 48));
-        this.fillRoundGradStops(renderer, mx, my, mw, mh, mrR, [
-            GradientStop(0.0, Color.rgba(28, 22, 17, 216)),
-            GradientStop(1.0, Color.rgba(11, 9, 8, 228)),
-        ]);
-        if (hovM > 0.01) {
-            this.fillRound(renderer, mx + 1.0, my + 1.0, mw - 2.0, mh - 2.0, 3.0, Color.rgba(240, 204, 142, clampA(12.0 * hovM)));
-        }
-        this.fillRoundGradStops(renderer, mx + 1.0, my + 1.0, mw - 2.0, mh * 0.42, 3.0, [
-            GradientStop(0.0, Color.rgba(255, 238, 204, 14)),
-            GradientStop(1.0, Color.rgba(255, 238, 204, 0)),
-        ]);
-        this.strokeRound(renderer, mx + 0.6, my + 0.6, mw - 1.2, mh - 1.2, mrR, 1.05, muted ? Color.rgba(200, 186, 160, clampA(62.0 + 44.0 * hovM)) : Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(100.0 + 84.0 * hovM)));
-        let m = this.lblMute;
-        if (m != null) {
-            m.set(muted ? "SOUND OFF" : "SOUND ON");
-            let cyM = my + mh * 0.5;
-            let isz = clampD(mh * 0.42, 12.0, 20.0);
-            let gapM = clampD(mh * 0.20, 7.0, 11.0);
-            let fitM = this.fitScale(m, mw - mh * 0.8 - isz * 1.55 - gapM);
-            let contentW = isz * 1.55 + gapM + m.tw * fitM;
-            let startX = mx + (mw - contentW) * 0.5;
-            let icol = muted ? Color.rgba(206, 192, 168, 160) : (hovM > 0.05 ? Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B) : Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.drawSpeaker(renderer, startX + isz * 0.72, cyM, isz, icol, muted, 1.55);
-            this.drawFit(renderer, m, startX + isz * 1.55 + gapM, this.vCenterTop(m, cyM), muted ? Color.rgba(220, 208, 190, 170) : Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 0, 1.0, mw - mh * 0.8 - isz * 1.55 - gapM, false);
-        }
+        let spM = this.prepControl(CTRL_GHOST);
+        spM.label = this.lblMute;
+        spM.text = muted ? "SOUND OFF" : "SOUND ON";
+        spM.icon = muted ? CTRL_ICON_SPEAKER_OFF : CTRL_ICON_SPEAKER;
+        spM.muted = muted;
+        spM.tone = 1;
+        spM.radius = 4.0;
+        spM.lift = 1.0;
+        spM.hover = this.hoverFor(6, mr);
+        this.drawControl(renderer, mr, spM);
     }
 
     drawChapters(renderer: Renderer, time: f64, maxLevel: i32, stars: StaticArray<i32>): void {
@@ -5161,21 +5364,32 @@ export class Hud {
         this.drawOrnamentRule(renderer, cx, ry, p ? 128.0 : (c ? 148.0 : 98.0), breath, 1.2, 3.2);
 
         // Menu buttons (hover channels 90..94); typographic labels only.
-        let a = this.lblBtnA;
-        if (a != null) { a.set("RESUME"); }
-        this.drawButton(renderer, this.pauseA, a, true, time, true, true, this.hoverFor(90, this.pauseA), -1);
-        let b = this.lblBtnB;
-        if (b != null) { b.set("RESTART LEVEL"); }
-        this.drawButton(renderer, this.pauseB, b, false, time, true, false, this.hoverFor(91, this.pauseB), -1);
-        let cbtn = this.lblBtnC;
-        if (cbtn != null) { cbtn.set("HOW TO PLAY"); }
-        this.drawButton(renderer, this.pauseC, cbtn, false, time, true, false, this.hoverFor(92, this.pauseC), -1);
-        let d = this.lblBtnD;
-        if (d != null) { d.set("CHAPTERS"); }
-        this.drawButton(renderer, this.pauseD, d, false, time, true, false, this.hoverFor(93, this.pauseD), -1);
-        let e = this.lblBtnE;
-        if (e != null) { e.set(muted ? "SOUND OFF" : "SOUND ON"); }
-        this.drawButton(renderer, this.pauseE, e, false, time, true, false, this.hoverFor(94, this.pauseE), -1);
+        let spA = this.prepControl(CTRL_PRIMARY);
+        spA.label = this.lblBtnA;
+        spA.text = "RESUME";
+        spA.pulse = true;
+        spA.hover = this.hoverFor(90, this.pauseA);
+        this.drawControl(renderer, this.pauseA, spA);
+        let spB = this.prepControl(CTRL_SECONDARY);
+        spB.label = this.lblBtnB;
+        spB.text = "RESTART LEVEL";
+        spB.hover = this.hoverFor(91, this.pauseB);
+        this.drawControl(renderer, this.pauseB, spB);
+        let spC = this.prepControl(CTRL_SECONDARY);
+        spC.label = this.lblBtnC;
+        spC.text = "HOW TO PLAY";
+        spC.hover = this.hoverFor(92, this.pauseC);
+        this.drawControl(renderer, this.pauseC, spC);
+        let spD = this.prepControl(CTRL_SECONDARY);
+        spD.label = this.lblBtnD;
+        spD.text = "CHAPTERS";
+        spD.hover = this.hoverFor(93, this.pauseD);
+        this.drawControl(renderer, this.pauseD, spD);
+        let spE = this.prepControl(CTRL_SECONDARY);
+        spE.label = this.lblBtnE;
+        spE.text = muted ? "SOUND OFF" : "SOUND ON";
+        spE.hover = this.hoverFor(94, this.pauseE);
+        this.drawControl(renderer, this.pauseE, spE);
 
         // Footer ornament
         let ruleFY = py + ph - (p ? 26.0 : (c ? 22.0 : 26.0));
@@ -5487,7 +5701,12 @@ export class Hud {
         renderer.save();
         renderer.modulateOpacity(raw);
         if (e < 0.999) { renderer.transform(Mat2D.withTranslation(0.0, <f32>((1.0 - e) * 10.0))); }
-        this.drawButton(renderer, rect, label, primary, time, true, primary, this.hoverFor(id, rect), -1);
+        let sp = this.prepControl(primary ? CTRL_PRIMARY : CTRL_SECONDARY);
+        sp.label = label;
+        sp.text = txt;
+        sp.pulse = primary;
+        sp.hover = this.hoverFor(id, rect);
+        this.drawControl(renderer, rect, sp);
         renderer.restore();
     }
 
@@ -5673,47 +5892,19 @@ export class Hud {
             let sel = i == t;
             tabRect.set(r.x, r.y, r.w, r.h);
             let hov = this.hoverFor(10 + i, tabRect, detail < 0);
-            let y0 = r.y - 1.4 * hov;
-            let rad = 4.0;
-            let cxr = r.cx();
-            let cyr = y0 + r.h * 0.5;
-            this.fillRound(renderer, r.x, y0 + 2.5, r.w, r.h, rad, Color.rgba(0, 0, 0, 46));
-            if (sel) {
-                this.fillRoundGradStops(renderer, r.x, y0, r.w, r.h, rad, [
-                    GradientStop(0.0, Color.rgba(62, 47, 28, 226)),
-                    GradientStop(1.0, Color.rgba(26, 19, 12, 234)),
-                ]);
-            } else {
-                this.fillRoundGradStops(renderer, r.x, y0, r.w, r.h, rad, [
-                    GradientStop(0.0, Color.rgba(28, 23, 18, clampA(188.0 + 26.0 * hov))),
-                    GradientStop(1.0, Color.rgba(12, 10, 8, clampA(202.0 + 18.0 * hov))),
-                ]);
-            }
-            if (hov > 0.01 && !sel) {
-                this.fillRound(renderer, r.x + 1.0, y0 + 1.0, r.w - 2.0, r.h - 2.0, 3.0, Color.rgba(240, 204, 142, clampA(14.0 * hov)));
-            }
-            this.strokeRound(renderer, r.x + 0.6, y0 + 0.6, r.w - 1.2, r.h - 1.2, rad, sel ? 1.4 : 1.1, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, sel ? 212 : clampA(92.0 + 62.0 * hov)));
-            if (tabL != null) {
-                if (i == 0) { tabL.set("PHOTOGRAPHS"); }
-                else if (i == 1) { tabL.set("CENTERPIECES"); }
-                else if (i == 2) { tabL.set("CURIOS"); }
-                else { tabL.set("HONORS"); }
-                let tabMax = r.w - Math.max(16.0, r.w * 0.10) * 2.0;
-                let col = sel ? Color.rgb(255, 240, 208) : Color.rgba(236, 224, 204, clampA(222.0 + 30.0 * hov));
-                this.drawFit(renderer, tabL, cxr, this.vCenterTop(tabL, cyr), col, 1, 1.0, tabMax, false);
-            }
-            if (sel) {
-                let indW = r.w * 0.34;
-                if (indW > 120.0) { indW = 120.0; }
-                let ix0 = cxr - indW * 0.5;
-                let iy = p ? (r.y + r.h - 4.4) : (r.y + r.h + (c ? 4.4 : 3.6));
-                this.fillRoundGradHStops(renderer, ix0, iy, indW, 2.0, 1.0, [
-                    GradientStop(0.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 0)),
-                    GradientStop(0.5, Color.rgba(255, 232, 178, 238)),
-                    GradientStop(1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 0)),
-                ]);
-                this.drawDiamond(renderer, cxr, iy + 1.0, 3.0, 3.0, Color.rgba(255, 240, 204, 228));
-            }
+            let tabText = "HONORS";
+            if (i == 0) { tabText = "PHOTOGRAPHS"; }
+            else if (i == 1) { tabText = "CENTERPIECES"; }
+            else if (i == 2) { tabText = "CURIOS"; }
+            let spT = this.prepControl(CTRL_TAB);
+            spT.label = tabL;
+            spT.text = tabText;
+            spT.selected = sel;
+            spT.radius = 4.0;
+            spT.lift = 1.4;
+            spT.indicator = p ? 1 : 2;
+            spT.hover = hov;
+            this.drawControl(renderer, r, spT);
         }
 
         // Cards
@@ -5747,28 +5938,22 @@ export class Hud {
         let next = this.albumNextRect;
         let canPrev = pg > 0;
         let canNext = pg < pages - 1;
-        let prR = 4.0;
-        let chs = p ? 8.2 : (c ? 9.0 : 6.0);
-        let chTh = p ? 2.0 : (c ? 2.1 : 1.7);
-        let hvP = this.hoverFor(14, prev, canPrev && detail < 0);
-        let pyP = prev.y - 1.4 * hvP;
-        this.fillRound(renderer, prev.x, pyP + 2.5, prev.w, prev.h, prR, Color.rgba(0, 0, 0, 46));
-        this.fillRoundGradStops(renderer, prev.x, pyP, prev.w, prev.h, prR, [
-            GradientStop(0.0, Color.rgba(25, 20, 16, canPrev ? 224 : 170)),
-            GradientStop(1.0, Color.rgba(11, 9, 8, canPrev ? 232 : 180)),
-        ]);
-        this.strokeRound(renderer, prev.x + 0.6, pyP + 0.6, prev.w - 1.2, prev.h - 1.2, prR, 1.05, canPrev ? Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(112.0 + 78.0 * hvP)) : Color.rgba(200, 186, 164, 44));
-        this.drawChevron(renderer, prev.cx(), pyP + prev.h * 0.5, chs, canPrev ? Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B) : Color.rgba(200, 186, 164, 76), chTh);
-        let hvN = this.hoverFor(15, next, canNext && detail < 0);
-        let pyN = next.y - 1.4 * hvN;
-        this.fillRound(renderer, next.x, pyN + 2.5, next.w, next.h, prR, Color.rgba(0, 0, 0, 46));
-        this.fillRoundGradStops(renderer, next.x, pyN, next.w, next.h, prR, [
-            GradientStop(0.0, Color.rgba(25, 20, 16, canNext ? 224 : 170)),
-            GradientStop(1.0, Color.rgba(11, 9, 8, canNext ? 232 : 180)),
-        ]);
-        this.strokeRound(renderer, next.x + 0.6, pyN + 0.6, next.w - 1.2, next.h - 1.2, prR, 1.05, canNext ? Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(112.0 + 78.0 * hvN)) : Color.rgba(200, 186, 164, 44));
-        let ncol = canNext ? Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B) : Color.rgba(200, 186, 164, 76);
-        this.drawChevron(renderer, next.cx() - chs * 0.12, pyN + next.h * 0.5, -chs, ncol, chTh);
+        let spPrev = this.prepControl(CTRL_GHOST);
+        spPrev.icon = CTRL_ICON_CHEVRON_LEFT;
+        spPrev.iconOnly = true;
+        spPrev.enabled = canPrev;
+        spPrev.radius = 4.0;
+        spPrev.lift = 1.4;
+        spPrev.hover = this.hoverFor(14, prev, canPrev && detail < 0);
+        this.drawControl(renderer, prev, spPrev);
+        let spNext = this.prepControl(CTRL_GHOST);
+        spNext.icon = CTRL_ICON_CHEVRON_RIGHT;
+        spNext.iconOnly = true;
+        spNext.enabled = canNext;
+        spNext.radius = 4.0;
+        spNext.lift = 1.4;
+        spNext.hover = this.hoverFor(15, next, canNext && detail < 0);
+        this.drawControl(renderer, next, spNext);
         let pgL = this.lblPage;
         let cyPage = prev.y + prev.h * 0.5;
         let pgStr = "PAGE " + (pg + 1).toString() + " / " + pages.toString();
@@ -5916,19 +6101,14 @@ export class Hud {
         let closeR = p ? 25.0 : (c ? 29.0 : 23.0);
         let ccx = px + pw - (closeR + 18.0);
         let ccy = py + (closeR + 16.0);
-        let hovC = this.hoverForCircle(84, ccx, ccy, closeR * 1.7, true);
-        let ccyL = ccy - 1.0 * hovC;
-        this.fillRound(renderer, ccx - closeR, ccyL - closeR + 2.0, closeR * 2.0, closeR * 2.0, closeR, Color.rgba(0, 0, 0, 54));
-        this.fillCircle(renderer, ccx, ccyL, closeR, Color.rgba(20, 16, 12, clampA(190.0 + 40.0 * hovC)));
-        if (hovC > 0.01) {
-            this.fillCircle(renderer, ccx, ccyL, closeR - 1.5, Color.rgba(240, 204, 142, clampA(18.0 * hovC)));
-        }
-        this.strokeCircle(renderer, ccx, ccyL, closeR, 1.1, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(130.0 + 90.0 * hovC)));
-        let xr = closeR * 0.34;
-        let xTh = p ? 2.0 : (c ? 2.3 : 1.8);
-        let xcol = hovC > 0.05 ? Color.rgb(255, 242, 220) : Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B);
-        this.drawLine(renderer, ccx - xr, ccyL - xr, ccx + xr, ccyL + xr, xTh, xcol);
-        this.drawLine(renderer, ccx - xr, ccyL + xr, ccx + xr, ccyL - xr, xTh, xcol);
+        let spClose = this.prepControl(CTRL_GHOST);
+        spClose.icon = CTRL_ICON_X;
+        spClose.iconOnly = true;
+        spClose.circle = true;
+        spClose.lift = 1.0;
+        spClose.hover = this.hoverForCircle(84, ccx, ccy, closeR * 1.7, true);
+        this.tmpRect.set(ccx - closeR, ccy - closeR, closeR * 2.0, closeR * 2.0);
+        this.drawControl(renderer, this.tmpRect, spClose);
 
         // Footer hint with ornament rule
         let hint = this.lblItemCount;

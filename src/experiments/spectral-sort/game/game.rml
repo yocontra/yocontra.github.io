@@ -23,6 +23,9 @@
         <ViewModelPropertyNumber name="day" id="0:70"/>
         <ViewModelPropertyNumber name="week" id="0:71"/>
         <ViewModelPropertyString name="dayLabel" id="0:72"/>
+        <ViewModelPropertyNumber name="cursor" id="0:73"/>
+        <ViewModelPropertyNumber name="musicTrack" id="0:74"/>
+        <ViewModelPropertyNumber name="musicMute" id="0:75"/>
         <ViewModelInstance exports="true" name="Instance" id="0:51">
             <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:52"/>
             <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:53"/>
@@ -32,6 +35,9 @@
             <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:70"/>
             <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:71"/>
             <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:72"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:73"/>
+            <ViewModelInstanceNumber propertyValue="1000" viewModelPropertyId="0:74"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:75"/>
         </ViewModelInstance>
     </ViewModel>
     <FontAsset file="fonts/CormorantGaramond-SemiBold.ttf" name="Cormorant" id="0:60"/>
@@ -79,5 +85,8 @@
     <AudioAsset file="audio/ui_start.wav" name="ui_start" id="0:136"/>
     <AudioAsset file="audio/wild.wav" name="wild" id="0:137"/>
     <AudioAsset file="audio/win.wav" name="win" id="0:138"/>
+    <AudioAsset file="audio/launch.wav" name="launch" id="0:139"/>
+    <AudioAsset file="audio/insert.wav" name="insert" id="0:140"/>
+    <AudioAsset file="audio/swap.wav" name="swap" id="0:141"/>
     <ScriptAsset file="main.as" name="main" id="0:80"/>
 </Rive>
