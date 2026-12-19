@@ -564,12 +564,12 @@ export class RenderCore {
     project(wx: f32, wy: f32, wz: f32, aspect: f32): void {
         let land = smoothstep(0.95, 1.35, aspect);
         let baseRox: f32 = 0.0;
-        let baseRoy: f32 = 5.30 + (1.80 - 5.30) * land;
-        let baseRoz: f32 = 4.00 + (4.25 - 4.00) * land;
+        let baseRoy: f32 = 4.773 + (1.86 - 4.773) * land;
+        let baseRoz: f32 = 4.455 + (4.38 - 4.455) * land;
         let baseTax: f32 = 0.0;
-        let baseTay: f32 = 0.18 + (0.32 - 0.18) * land;
-        let baseTaz: f32 = 0.42 + (0.30 - 0.42) * land;
-        let focal: f32 = 1.36 + (2.75 - 1.36) * land;
+        let baseTay: f32 = 0.30 + (0.26 - 0.30) * land;
+        let baseTaz: f32 = 0.38 + (0.24 - 0.38) * land;
+        let focal: f32 = 1.96 + (2.62 - 1.96) * land;
 
         // UBO v2 camera modifiers (h9 = pointerX, pointerY, shake, zoom).
         let parx = this.camPx * 0.22;
@@ -585,11 +585,13 @@ export class RenderCore {
         let ptz = baseTaz;
 
         let zk = 0.22 * this.camZoom;
-        let rox = prx + (ptx - prx) * zk;
-        let roy = pry + (pty - pry) * zk;
+        let flx = 0.010 * <f32>Math.sin(<f64>(this.camTime * 0.27 + 0.6));
+        let fly = 0.008 * <f32>Math.sin(<f64>(this.camTime * 0.36));
+        let rox = prx + (ptx - prx) * zk + flx;
+        let roy = pry + (pty - pry) * zk + fly;
         let roz = prz + (ptz - prz) * zk;
-        let tax = ptx;
-        let tay = pty;
+        let tax = ptx + flx * 0.35;
+        let tay = pty + fly * 0.35;
         let taz = ptz;
 
         let fx = tax - rox;
@@ -631,12 +633,12 @@ export class RenderCore {
         let aspect = <f32>this.renderW / <f32>this.renderH;
         let land = smoothstep(0.95, 1.35, aspect);
         let baseRox: f32 = 0.0;
-        let baseRoy: f32 = 5.30 + (1.80 - 5.30) * land;
-        let baseRoz: f32 = 4.00 + (4.25 - 4.00) * land;
+        let baseRoy: f32 = 4.773 + (1.86 - 4.773) * land;
+        let baseRoz: f32 = 4.455 + (4.38 - 4.455) * land;
         let baseTax: f32 = 0.0;
-        let baseTay: f32 = 0.18 + (0.32 - 0.18) * land;
-        let baseTaz: f32 = 0.42 + (0.30 - 0.42) * land;
-        let focal: f32 = 1.36 + (2.75 - 1.36) * land;
+        let baseTay: f32 = 0.30 + (0.26 - 0.30) * land;
+        let baseTaz: f32 = 0.38 + (0.24 - 0.38) * land;
+        let focal: f32 = 1.96 + (2.62 - 1.96) * land;
 
         let parx = this.camPx * 0.22;
         let pary = this.camPy * 0.10;
@@ -651,11 +653,13 @@ export class RenderCore {
         let ptz = baseTaz;
 
         let zk = 0.22 * this.camZoom;
-        let rox = prx + (ptx - prx) * zk;
-        let roy = pry + (pty - pry) * zk;
+        let flx = 0.010 * <f32>Math.sin(<f64>(this.camTime * 0.27 + 0.6));
+        let fly = 0.008 * <f32>Math.sin(<f64>(this.camTime * 0.36));
+        let rox = prx + (ptx - prx) * zk + flx;
+        let roy = pry + (pty - pry) * zk + fly;
         let roz = prz + (ptz - prz) * zk;
-        let tax = ptx;
-        let tay = pty;
+        let tax = ptx + flx * 0.35;
+        let tay = pty + fly * 0.35;
         let taz = ptz;
 
         let fx = tax - rox;

@@ -42,36 +42,63 @@ Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 - **Haptics:** layered host codes for pop, cascade, manifest, crack, miss, breach, win,
   lose, UI and toast (no new native codes required).
 
-## Rendering & performance — "Moonlit Victorian Séance" look
+## Rendering & performance — v10 visual overhaul
 
-- **3D scene (`scene.wgsl`):** raymarched séance table staged in a defocused gothic
-  parlour: central traceried lancet window with moon disc plus flanking lancets, heavy
-  teal/wine drapes, wainscot/bookcase silhouettes and chandelier bokeh; radial volumetric
-  moonbeam shafts with drifting smoke/dust. A larger spectral apparition in the cloche —
-  gothic hood/veil, cape, bell gown, curling ectoplasm tendrils, swirling nebula core,
-  hollow eyes, feathered cyan rim, ecto motes — responds to mood/pop/flash/win. Living
-  table: rotating rune band, glowing engraved compass rings, constellation lines, molten
-  gold + spectral teal sigils, candle pools/smoke wisps/rising embers, reflective navy
-  lacquer; turned brass, wax subsurface, liquid-filled emitter reliquaries; jewel-saturated
-  glass chain orbs with spectral rims. `chapPal()` keys 12 chapter moods (moon, ghost,
-  sigil, drape, haze) from `h10.z`. Bounded adaptive quality tiers keyed by UBO `h10.w`
-  (q<0.85/<0.65/<0.45): raymarch 92→74→58→44 steps, cloche 24→16→12→8, reflections
-  18→12→8→6, lens 14→10→6→4, flame 16→12→8→5, shadows 14→10→8→6, AO 4→3→2→1.
-- **Post (`post.wgsl`):** cold indigo/teal moonlit shadows + warm amber/gold candle
-  highlights, deeper S-curve/ACES, richer saturation, split-tone, 12 hand-tuned chapter
-  grades (flagship Moonlit Séance through emerald/sapphire/rose/burgundy/ember/silver/
-  bronze/violet variants), depth-hazed far background (focal table/orbs stay clear),
-  warm/cool halation, restrained anamorphic streak + soft vertical glint, tightened
-  photographic DOF, chromatic aberration, cinema vignette, luma-weighted 35 mm grain +
-  dither. Existing cues drive spectral bloom/streak/CA on pop/cascade/manifest/burst,
-  golden win bloom, and edge-only crimson danger/wrong pulses. Tap count 65→47→35→23
-  across quality tiers with matched brightness.
+- **3D scene (`scene.wgsl`):** raymarched séance table staged in a readable defocused
+  gothic chamber: dark panelled wall, traceried lancet windows/mullions/moon disc, modeled
+  velvet drapes, sconces/lantern bokeh, fog and moonbeams; all 12 chapters have distinct
+  landmark backdrops (Drawing Room chandelier/triple lancets, Conservatory glass vault,
+  Library book wall/ladder, Ballroom chandelier/gilt mirrors, Chapel rose window, Nursery
+  round windows/mobile, Observatory armillary/telescope/starfield, Parlor mirror/mantel,
+  Cellar vault/barrels/embers, Gallery portrait wall/spotlight, Bell Tower belfry/bell,
+  Hollow Hour eclipse/corona/broken arches). The 1.55× portrait hero scale and camera
+  framing (landscape `ro(0,1.86,4.38)`, portrait `ro(0,4.77,4.46)`, aspect-aware) are
+  mirrored in `render.as::project`/`screenToPlane`; a subtle camera float stays in sync.
+  The redesigned apparition is an asymmetric hooded veiled spirit with raised beckoning
+  hand, lowered hand, drifting tail/streamers, gaunt shadowed face with cold eye pinpoints
+  and animated hover/breath/arm/veil motion, cold ivory/cyan/violet folds and two-layer
+  translucent core + Fresnel rim. The clear bell cloche has dark indigo backing, refracted
+  table/rings, Fresnel-only edges and localized curved highlights (no cylinder stripe or
+  centerline seam), a cast-brass loop finial, and a smooth turned ebony/onyx plinth with
+  3 polished brass bands. Mahogany lacquer table has wood grain/chatoyance, a carved rim,
+  apron and brass bead; candelabra, wax-gradient candles with drips/melted rims/warm
+  flame geometry, brass cups, smoke/embers/dust in beams, rotating compass/constellation
+  inlays and warm ember-gold sigils. Chain orbs use five separated jewel hues (amber-gold,
+  deep teal, royal violet, crimson-rose, pearl silver-blue) with tinted highlights, per-hue
+  internal signatures and contact AO; held/shot orbs use the same material. `chapPal()`
+  keys the 12 chapter moods from `h10.z`. Bounded adaptive quality tiers keyed by UBO
+  `h10.w` (q<0.85/<0.65/<0.45) remain in place.
+- **Post (`post.wgsl`):** depth-masked grade so far backdrop recedes (~1.3–1.5 stops
+  darker, desaturated) while gameplay orbs, brass and warm practicals are protected
+  (Ch10 "Cracked Cameo" is deep blue-charcoal with bone highlights and coral accent, not
+  a pastel wash; Daily teal no longer shifts brass olive). 12 chapter grades keep distinct
+  moods (Ballroom crimson, Observatory indigo/starlight, Parlor burgundy, Gallery moon-blue,
+  Hollow Hour plum + amber candles, etc.). Hue-preserving max-channel ACES rolloff, raised
+  bloom thresholds/radii (base 0.17) with pale-core protection, tightened photographic DOF
+  (no bottom melt), softened vignette with scene-tinted corner lift, fine film grain +
+  dither against banding, and cue-reactive spectral bloom/streak/CA retained. Lose-result
+  grade preserves scene detail at ~40–50% with indigo-violet ambient, controlled candle
+  pool and no edge orange spill. Tap count 65→47→35→23 across quality tiers with matched
+  brightness.
 - **Renderer (`render.as`):** native-DPI target capped at 2.2 MP / side 2400, internal 2×
   supersample-friendly render target, HDR→LDR→FXAA 3.11 pass. Adaptive quality steps a
   uniform-only shader tier (no target resize/hitch) targeting 50–59 fps; floor 0.35.
-- **HUD (`hud.as`):** luxury type/button/panel system with measured text fitting; Zuma
-  aim guide/reticle, next-orb + Swap dock, tutorial overlay/cards, no legacy emitter
-  targets. Full control fit audit across 22 viewports.
+  `project` and `screenToPlane` mirror the scene camera including portrait framing, hero
+  scale anchors and camera float.
+- **HUD (`hud.as` + `main.as`):** luxury type/button/panel system with measured text fitting;
+  redesigned additive spectral aim system (dotted hue-tinted thread, target-orb ring/halo,
+  dashed insertion marker, open no-hit endpoint) plus muzzle pulse, hue comet/shot trail,
+  impact ring/sparks and pop burst driven by PlayView VFX fields. Loaded/NEXT dock shows
+  matching `HELD` + `NEXT` marble swatches; lives are bronze spirit lamps in the top-left
+  cluster; progress is a recessed wick. Title uses a low dark-glass nav strip (landscape)
+  or bottom tray (portrait), centered auto-fit portrait lockup, scrims, single Daily entry.
+  Chapters/levels use translucent room plates with chapter motifs/palettes, capped grid and
+  clear empty-progress treatment; Spirit Album uses distinct locked silhouettes/cameos,
+  names/chips and fixed padding; unified tutorial card template with stepper pips, gated
+  captions and consistent CTA/SKIP; smoked-glass result modal with radial scrim, balanced
+  two-column stats and brass filigree; portrait bottom tray and compact dock with ≥44px
+  touch targets and hidden desktop keycap on narrow layouts. Full fit audit across
+  1920×1080, 1024×768, 844×390, 390×844, 360×800.
 
 ## Architecture
 
@@ -146,18 +173,20 @@ bunx oxlint --deny-warnings src/experiments/spectral-sort/tools/*.ts src/experim
 bunx biome check src/experiments/spectral-sort/web/Game.tsx src/pages/experiments/spectral-sort/index.astro
 ```
 
-## Verified state (v7)
+## Verified state (v10 visual overhaul)
 
+- Six independent visual critics reviewed v9 scene proofs; the resulting scene/camera,
+  post, and HUD/aim/VFX briefs were implemented and merged, then re-verified.
 - `rive game --verify`: 0 errors / 0 warnings. `rive game --test`: **57/57 passed**.
-- CLI flow proofs: fresh title → Tutorial WELCOME → BEGIN → AIM shot → MATCH pop → DONE →
-  fresh level start + save; pointer aim/fire/swap; three-breach loss → result modal;
-  landscape 1920×1080, portrait 390×844, compact 844×390, iPad/tablet layouts.
-- `rive game --publish`: signed local build (4.36 MB) copied to `public/`.
+- Merged CLI proof set inspected from repo: title (1920/390/844), chapters full, album,
+  Daily/Weekly/Endless, play L1 + Ch4/Ch7/Ch10/Ch12 (start/shot/later), tutorial
+  welcome/aim/shot, three-breach lose result, portrait 390×844 and compact 844×390 play.
+  Ghost seam artifact removed; title menu strip labels fit after layout overlap fix.
+- `rive game --publish`: 0 errors/0 warnings; signed build (4.93 MB) copied to `public/`.
 - Web: `bun run build` completes (21 pages); `oxlint` + `biome check` clean on changed
-  TSX/Astro.
-- Final visual proof inspected from repo: title/play 1920×1080, portrait 390×844,
-  compact 844×390; chapter grades 0–11 and quality tiers previewed by worker copies.
-- Headless software bench (`--bench=60`): advance mean 0.091 ms; render mean 108.7 ms
+  TSX/Astro. Spectral Sort is listed on `/experiments/` (`src/data/experiments.ts` +
+  1600×1000 card thumbnail from the new title scene).
+- Headless software bench (`--bench=60`): advance mean 0.082 ms; render mean 95.4 ms
   (software raster, load-dependent — real GPU/device timing still to be validated;
   adaptive shader tiers cut scene/post work on slower devices).
 - Content: 300 campaign levels load/interleave queues deterministically; Daily/Weekly/
@@ -167,7 +196,7 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/pages/experiment
 
 - Free-plan Rive publish carries the Rive splash/watermark bar; production Workspace
   removes it.
-- `.riv` is ~4.65 MB (script+pod, shaders, fonts, 2.05 MiB PCM audio); compress audio
+- `.riv` is ~4.93 MB (script+pod, shaders, fonts, 2.05 MiB PCM audio); compress audio
   before mobile shipping.
 - English-only strings; i18n, monetization (ads + lifetime ad-free), TV (tvOS/Google TV),
   Game Center/Play Games, leaderboards and store packaging are deferred to the production
