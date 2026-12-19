@@ -263,3 +263,8 @@ libkrun
 omp
 tsc
 nacks
+Dafny
+bayleaf
+Bayleaf
+unsat
+rustc
