@@ -15,6 +15,16 @@ export interface Experiment {
 
 export const experiments: readonly Experiment[] = [
   {
+    slug: 'spectral-sort',
+    title: 'Spectral Sort',
+    date: '2026-12-19',
+    blurb:
+      'A photoreal séance-table marble shooter: fire spirit orbs into the winding chain, match three to release them, and keep the chain from the cloche.',
+    tags: ['game', 'rive', 'shader', 'audio'],
+    thumb: '/experiments/spectral-sort/thumb.webp',
+    hue: 255,
+  },
+  {
     slug: 'flow',
     title: 'Flow',
     date: '2026-11-02',
