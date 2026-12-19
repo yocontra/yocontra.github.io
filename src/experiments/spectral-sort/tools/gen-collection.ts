@@ -79,12 +79,22 @@ const STAT_DEFS: readonly StatDef[] = [
   { id: 10, name: 'STAT_CURSED', label: 'cursed struck', cap: Number.POSITIVE_INFINITY },
   { id: 11, name: 'STAT_DAILY_WINS', label: 'daily wins', cap: Number.POSITIVE_INFINITY },
   { id: 12, name: 'STAT_DAILY_STREAK', label: 'daily streak', cap: Number.POSITIVE_INFINITY },
-  { id: 13, name: 'STAT_DAILY_BEST_STREAK', label: 'best daily streak', cap: Number.POSITIVE_INFINITY },
-  { id: 14, name: 'STAT_DAILY_BEST', label: 'daily best score', cap: 12000 },
+  {
+    id: 13,
+    name: 'STAT_DAILY_BEST_STREAK',
+    label: 'best daily streak',
+    cap: Number.POSITIVE_INFINITY,
+  },
+  { id: 14, name: 'STAT_DAILY_BEST', label: 'daily best score', cap: 12_000 },
   { id: 15, name: 'STAT_WEEKLY_WINS', label: 'weekly wins', cap: Number.POSITIVE_INFINITY },
-  { id: 16, name: 'STAT_WEEKLY_BEST', label: 'weekly best score', cap: 22000 },
+  { id: 16, name: 'STAT_WEEKLY_BEST', label: 'weekly best score', cap: 22_000 },
   { id: 17, name: 'STAT_ENDLESS_BEST', label: 'endless best score', cap: Number.POSITIVE_INFINITY },
-  { id: 18, name: 'STAT_ENDLESS_ORBS', label: 'endless orbs (best run)', cap: Number.POSITIVE_INFINITY },
+  {
+    id: 18,
+    name: 'STAT_ENDLESS_ORBS',
+    label: 'endless orbs (best run)',
+    cap: Number.POSITIVE_INFINITY,
+  },
   { id: 19, name: 'STAT_ENDLESS_RUNS', label: 'endless runs', cap: Number.POSITIVE_INFINITY },
 ]
 
@@ -112,99 +122,276 @@ interface AchDef {
 const PHOTO_CHAPTERS: readonly (readonly NamedFlavor[])[] = [
   // 1. The Drawing Room
   [
-    { name: 'The First Circle', flavor: 'Five hands on the table, and a sixth that no sitter brought.' },
-    { name: 'Table of Whispers', flavor: 'The mahogany answered questions before the medium asked them.' },
-    { name: 'Candle at the Mantel', flavor: 'Its flame leans toward an empty chair whenever the bell rings.' },
-    { name: 'The Unseen Guest', flavor: 'He arrives just after the clock stops and leaves before the toast.' },
-    { name: 'Hands in the Dark', flavor: 'Only the sitters\' knuckles remain in focus; the rest is warmth.' },
+    {
+      name: 'The First Circle',
+      flavor: 'Five hands on the table, and a sixth that no sitter brought.',
+    },
+    {
+      name: 'Table of Whispers',
+      flavor: 'The mahogany answered questions before the medium asked them.',
+    },
+    {
+      name: 'Candle at the Mantel',
+      flavor: 'Its flame leans toward an empty chair whenever the bell rings.',
+    },
+    {
+      name: 'The Unseen Guest',
+      flavor: 'He arrives just after the clock stops and leaves before the toast.',
+    },
+    {
+      name: 'Hands in the Dark',
+      flavor: "Only the sitters' knuckles remain in focus; the rest is warmth.",
+    },
   ],
   // 2. The Conservatory
   [
-    { name: 'Fernlight Apparition', flavor: 'A pale figure walks the glasshouse at dusk, leaving dew instead of footprints.' },
-    { name: 'The Glasshouse Veil', flavor: 'Fog gathers beneath the panes and spells out a name in the condensation.' },
-    { name: 'Mist Among the Palms', flavor: 'The palms bend inward as if listening to a visitor only they can see.' },
-    { name: 'Orchid in Mourning', flavor: 'This bloom opens only beside the empty bench where a widow once sang.' },
-    { name: 'Roots That Remember', flavor: 'Beneath the flagstones, the fig spreads in the shape of a family tree.' },
+    {
+      name: 'Fernlight Apparition',
+      flavor: 'A pale figure walks the glasshouse at dusk, leaving dew instead of footprints.',
+    },
+    {
+      name: 'The Glasshouse Veil',
+      flavor: 'Fog gathers beneath the panes and spells out a name in the condensation.',
+    },
+    {
+      name: 'Mist Among the Palms',
+      flavor: 'The palms bend inward as if listening to a visitor only they can see.',
+    },
+    {
+      name: 'Orchid in Mourning',
+      flavor: 'This bloom opens only beside the empty bench where a widow once sang.',
+    },
+    {
+      name: 'Roots That Remember',
+      flavor: 'Beneath the flagstones, the fig spreads in the shape of a family tree.',
+    },
   ],
   // 3. The Library
   [
-    { name: 'Ink That Would Not Dry', flavor: 'The page keeps rewriting the same plea in a hand no living scholar knows.' },
-    { name: 'The Reading Room Ghost', flavor: 'A lamplit reader sits in the corner, turning pages that rustle after he vanishes.' },
-    { name: 'Marginalia of the Dead', flavor: 'Notes in the margins argue with the printed text in three vanished hands.' },
-    { name: 'A Book Left Open', flavor: 'No draft moves the pages, yet the bookmark advances each night.' },
-    { name: 'The Silent Lexicon', flavor: 'The forbidden dictionary hums softly when someone speaks a name aloud.' },
+    {
+      name: 'Ink That Would Not Dry',
+      flavor: 'The page keeps rewriting the same plea in a hand no living scholar knows.',
+    },
+    {
+      name: 'The Reading Room Ghost',
+      flavor: 'A lamplit reader sits in the corner, turning pages that rustle after he vanishes.',
+    },
+    {
+      name: 'Marginalia of the Dead',
+      flavor: 'Notes in the margins argue with the printed text in three vanished hands.',
+    },
+    {
+      name: 'A Book Left Open',
+      flavor: 'No draft moves the pages, yet the bookmark advances each night.',
+    },
+    {
+      name: 'The Silent Lexicon',
+      flavor: 'The forbidden dictionary hums softly when someone speaks a name aloud.',
+    },
   ],
   // 4. The Ballroom
   [
-    { name: 'The Unlit Chandelier', flavor: 'Candles ignite as the orchestra starts, though the orchestra is only dust.' },
-    { name: 'Waltz for Empty Arms', flavor: 'A couple turns slowly across the floor, casting shadows without bodies.' },
-    { name: 'Slippers on the Stair', flavor: 'A single pair of dancing slippers waits where the marble staircase begins.' },
-    { name: 'The Last Cotillion', flavor: 'Two hundred guests were invited; only the mirror shows them returning.' },
-    { name: 'Silk in the Lamplight', flavor: 'A trailing sleeve crosses the dance floor, stiff with a century of dust.' },
+    {
+      name: 'The Unlit Chandelier',
+      flavor: 'Candles ignite as the orchestra starts, though the orchestra is only dust.',
+    },
+    {
+      name: 'Waltz for Empty Arms',
+      flavor: 'A couple turns slowly across the floor, casting shadows without bodies.',
+    },
+    {
+      name: 'Slippers on the Stair',
+      flavor: 'A single pair of dancing slippers waits where the marble staircase begins.',
+    },
+    {
+      name: 'The Last Cotillion',
+      flavor: 'Two hundred guests were invited; only the mirror shows them returning.',
+    },
+    {
+      name: 'Silk in the Lamplight',
+      flavor: 'A trailing sleeve crosses the dance floor, stiff with a century of dust.',
+    },
   ],
   // 5. The Chapel
   [
-    { name: 'Pew of Cold Marble', flavor: 'One bench stays colder than the others, even in August.' },
+    {
+      name: 'Pew of Cold Marble',
+      flavor: 'One bench stays colder than the others, even in August.',
+    },
     { name: 'The Hollow Hymn', flavor: 'The choir loft echoes a hymn that no hymnbook contains.' },
-    { name: 'Stained Glass Witness', flavor: 'Every figure in the window turns its painted eyes toward the aisle.' },
-    { name: 'Ash on the Altar', flavor: 'The ashes reform into a name each midnight, then scatter again.' },
-    { name: 'Kneeling in Shadow', flavor: 'The shadow at the rail kneels long after the last parishioner leaves.' },
+    {
+      name: 'Stained Glass Witness',
+      flavor: 'Every figure in the window turns its painted eyes toward the aisle.',
+    },
+    {
+      name: 'Ash on the Altar',
+      flavor: 'The ashes reform into a name each midnight, then scatter again.',
+    },
+    {
+      name: 'Kneeling in Shadow',
+      flavor: 'The shadow at the rail kneels long after the last parishioner leaves.',
+    },
   ],
   // 6. The Nursery
   [
-    { name: 'The Rocking Horse', flavor: 'It rocks on its own while a small voice counts the strokes.' },
-    { name: 'Lullaby in the Hall', flavor: 'A lullaby drifts under the door from a room that has no crib.' },
-    { name: 'Paper Soldiers', flavor: 'Tiny regiments stand at attention on the sill, marching toward the window.' },
-    { name: 'The Empty Cradle', flavor: 'The rockers sway in rhythm with a tune hummed in the walls.' },
-    { name: 'Doll with Glass Eyes', flavor: 'Her eyes are fixed on the doorway, and they follow only the unseen.' },
+    {
+      name: 'The Rocking Horse',
+      flavor: 'It rocks on its own while a small voice counts the strokes.',
+    },
+    {
+      name: 'Lullaby in the Hall',
+      flavor: 'A lullaby drifts under the door from a room that has no crib.',
+    },
+    {
+      name: 'Paper Soldiers',
+      flavor: 'Tiny regiments stand at attention on the sill, marching toward the window.',
+    },
+    {
+      name: 'The Empty Cradle',
+      flavor: 'The rockers sway in rhythm with a tune hummed in the walls.',
+    },
+    {
+      name: 'Doll with Glass Eyes',
+      flavor: 'Her eyes are fixed on the doorway, and they follow only the unseen.',
+    },
   ],
   // 7. The Observatory
   [
-    { name: 'The Backward Lens', flavor: 'Through the eyepiece, the stars are falling upward into a dark hour.' },
-    { name: 'Orbit of the Lost', flavor: 'A small light circles a star that has been dead for years.' },
-    { name: 'The Dimming Star', flavor: 'Every plate records it dimmer by a hair, though the night sky stays unchanged.' },
-    { name: 'Telescope at Midnight', flavor: 'The brass tube points at the ceiling and still shows a sky.' },
-    { name: 'Constellation of Ash', flavor: 'Forty stars arrange themselves into the face of someone waiting.' },
+    {
+      name: 'The Backward Lens',
+      flavor: 'Through the eyepiece, the stars are falling upward into a dark hour.',
+    },
+    {
+      name: 'Orbit of the Lost',
+      flavor: 'A small light circles a star that has been dead for years.',
+    },
+    {
+      name: 'The Dimming Star',
+      flavor: 'Every plate records it dimmer by a hair, though the night sky stays unchanged.',
+    },
+    {
+      name: 'Telescope at Midnight',
+      flavor: 'The brass tube points at the ceiling and still shows a sky.',
+    },
+    {
+      name: 'Constellation of Ash',
+      flavor: 'Forty stars arrange themselves into the face of someone waiting.',
+    },
   ],
   // 8. The Parlor
   [
-    { name: 'Tea for the Departed', flavor: 'Two cups steam on the tray; only one chair is ever pulled out.' },
-    { name: 'The Music Box Waltz', flavor: 'The tin cylinder plays a tune its maker never cut into it.' },
-    { name: 'Portrait with No Sitter', flavor: 'The velvet chair in the painting was empty on the night it was finished.' },
-    { name: 'Mirror Across the Hall', flavor: 'The reflection blinks a moment after the visitor does.' },
-    { name: 'Cards on the Round Table', flavor: 'The deck deals itself a hand that always includes the dead man\'s card.' },
+    {
+      name: 'Tea for the Departed',
+      flavor: 'Two cups steam on the tray; only one chair is ever pulled out.',
+    },
+    {
+      name: 'The Music Box Waltz',
+      flavor: 'The tin cylinder plays a tune its maker never cut into it.',
+    },
+    {
+      name: 'Portrait with No Sitter',
+      flavor: 'The velvet chair in the painting was empty on the night it was finished.',
+    },
+    {
+      name: 'Mirror Across the Hall',
+      flavor: 'The reflection blinks a moment after the visitor does.',
+    },
+    {
+      name: 'Cards on the Round Table',
+      flavor: "The deck deals itself a hand that always includes the dead man's card.",
+    },
   ],
   // 9. The Cellar
   [
-    { name: 'Barrel of Old Voices', flavor: 'Lean close and hear a toast in a language that died with the vintage.' },
-    { name: 'The Damp Lantern', flavor: 'Its flame burns blue beside the bricked arch no map mentions.' },
-    { name: 'Chains Without a Key', flavor: 'The iron links clink gently, as though someone had just set them down.' },
-    { name: 'Vintage of 1863', flavor: 'The bottle is sealed with a wax seal bearing a house that never existed.' },
-    { name: 'Footsteps on the Stair', flavor: 'They descend to the cellar every dusk and never climb back up.' },
+    {
+      name: 'Barrel of Old Voices',
+      flavor: 'Lean close and hear a toast in a language that died with the vintage.',
+    },
+    {
+      name: 'The Damp Lantern',
+      flavor: 'Its flame burns blue beside the bricked arch no map mentions.',
+    },
+    {
+      name: 'Chains Without a Key',
+      flavor: 'The iron links clink gently, as though someone had just set them down.',
+    },
+    {
+      name: 'Vintage of 1863',
+      flavor: 'The bottle is sealed with a wax seal bearing a house that never existed.',
+    },
+    {
+      name: 'Footsteps on the Stair',
+      flavor: 'They descend to the cellar every dusk and never climb back up.',
+    },
   ],
   // 10. The Gallery
   [
-    { name: 'Frame Without a Face', flavor: 'The canvas shows only an empty coat and a shadow holding its hat.' },
-    { name: 'The Painted Eavesdropper', flavor: 'Its ear is pressed to the painted wall, and the wall is listening too.' },
-    { name: 'Oil and Ectoplasm', flavor: 'A vaporous smear crosses the varnish, shaped like a reaching hand.' },
-    { name: 'The Unfinished Bust', flavor: 'The sculptor left the eyes blank; they are not blank after midnight.' },
-    { name: 'Gallery of Turned Eyes', flavor: 'Every portrait in the west wing faces the door when the lamps are low.' },
+    {
+      name: 'Frame Without a Face',
+      flavor: 'The canvas shows only an empty coat and a shadow holding its hat.',
+    },
+    {
+      name: 'The Painted Eavesdropper',
+      flavor: 'Its ear is pressed to the painted wall, and the wall is listening too.',
+    },
+    {
+      name: 'Oil and Ectoplasm',
+      flavor: 'A vaporous smear crosses the varnish, shaped like a reaching hand.',
+    },
+    {
+      name: 'The Unfinished Bust',
+      flavor: 'The sculptor left the eyes blank; they are not blank after midnight.',
+    },
+    {
+      name: 'Gallery of Turned Eyes',
+      flavor: 'Every portrait in the west wing faces the door when the lamps are low.',
+    },
   ],
   // 11. The Bell Tower
   [
-    { name: 'Rope That Swung Alone', flavor: 'It sways and stops, as if a hand withdrew the moment the photograph was taken.' },
-    { name: 'The Thirteenth Toll', flavor: 'The clock strikes thirteen on nights when the fog hides the town.' },
-    { name: 'Bronze in the Wind', flavor: 'The great bell murmurs without moving, humming a note no metal owns.' },
-    { name: 'Watchman in the Belfry', flavor: 'His lantern is still lit, though the watchman was buried last spring.' },
-    { name: 'Echo Above the Rooftops', flavor: 'The sound returns from the sky a full minute after the rope is still.' },
+    {
+      name: 'Rope That Swung Alone',
+      flavor: 'It sways and stops, as if a hand withdrew the moment the photograph was taken.',
+    },
+    {
+      name: 'The Thirteenth Toll',
+      flavor: 'The clock strikes thirteen on nights when the fog hides the town.',
+    },
+    {
+      name: 'Bronze in the Wind',
+      flavor: 'The great bell murmurs without moving, humming a note no metal owns.',
+    },
+    {
+      name: 'Watchman in the Belfry',
+      flavor: 'His lantern is still lit, though the watchman was buried last spring.',
+    },
+    {
+      name: 'Echo Above the Rooftops',
+      flavor: 'The sound returns from the sky a full minute after the rope is still.',
+    },
   ],
   // 12. The Hollow Hour
   [
-    { name: 'The Hollow Hour', flavor: 'Three in the morning, and the whole house holds its breath together.' },
-    { name: 'Threshold of the Last Lamp', flavor: 'The final flame in the hall marks where the waking world ends.' },
-    { name: 'At the Edge of Morning', flavor: 'A grey light rises from the wrong horizon and the clocks agree to wait.' },
-    { name: 'The Final Guest', flavor: 'He has been expected all evening, and he brings the silence with him.' },
-    { name: 'Beyond the Veil', flavor: 'The glass turns clear and shows a room with no walls, only company.' },
+    {
+      name: 'The Hollow Hour',
+      flavor: 'Three in the morning, and the whole house holds its breath together.',
+    },
+    {
+      name: 'Threshold of the Last Lamp',
+      flavor: 'The final flame in the hall marks where the waking world ends.',
+    },
+    {
+      name: 'At the Edge of Morning',
+      flavor: 'A grey light rises from the wrong horizon and the clocks agree to wait.',
+    },
+    {
+      name: 'The Final Guest',
+      flavor: 'He has been expected all evening, and he brings the silence with him.',
+    },
+    {
+      name: 'Beyond the Veil',
+      flavor: 'The glass turns clear and shows a room with no walls, only company.',
+    },
   ],
 ]
 
@@ -220,7 +407,7 @@ const CENTERPIECES: readonly NamedFlavor[] = [
   },
   {
     name: 'The Library Grimoire',
-    flavor: 'Bound in black morocco, its pages turn themselves to the visitor\'s chapter.',
+    flavor: "Bound in black morocco, its pages turn themselves to the visitor's chapter.",
   },
   {
     name: 'The Ballroom Finale',
@@ -343,7 +530,7 @@ const CURIOS: readonly CurioDef[] = [
   {
     stat: 8,
     threshold: 15,
-    name: 'Joker\'s Ivory Token',
+    name: "Joker's Ivory Token",
     flavor: 'A carved token stamped with a star, always found face up in the drawer.',
   },
   {
@@ -374,7 +561,7 @@ const CURIOS: readonly CurioDef[] = [
     stat: 10,
     threshold: 150,
     name: 'Iron Hex Nail',
-    flavor: 'Cold iron twisted by a witch\'s bargain, kept for luck against the bitten orbs.',
+    flavor: "Cold iron twisted by a witch's bargain, kept for luck against the bitten orbs.",
   },
   {
     stat: 11,
@@ -434,7 +621,7 @@ const ACHIEVEMENTS: readonly AchDef[] = [
   { stat: 4, threshold: 250, name: 'Gathering Wisps', desc: 'Absorb 250 spirits' },
   { stat: 4, threshold: 1000, name: 'Keeper of the Threshold', desc: 'Absorb 1000 spirits' },
   { stat: 4, threshold: 5000, name: 'Tide of Souls', desc: 'Absorb 5000 spirits' },
-  { stat: 4, threshold: 15000, name: 'Bottomless Vessel', desc: 'Absorb 15000 spirits' },
+  { stat: 4, threshold: 15_000, name: 'Bottomless Vessel', desc: 'Absorb 15000 spirits' },
   // 5: max combo
   { stat: 5, threshold: 10, name: 'Steady Hand', desc: 'Reach a 10 combo' },
   { stat: 5, threshold: 25, name: 'Unbroken Chain', desc: 'Reach a 25 combo' },
@@ -452,7 +639,7 @@ const ACHIEVEMENTS: readonly AchDef[] = [
   { stat: 7, threshold: 500, name: 'Full House', desc: 'Manifest 500 spirit bursts' },
   // 8: wild
   { stat: 8, threshold: 5, name: 'Lucky Draw', desc: 'Absorb 5 wildcards' },
-  { stat: 8, threshold: 25, name: 'Joker\'s Favor', desc: 'Absorb 25 wildcards' },
+  { stat: 8, threshold: 25, name: "Joker's Favor", desc: 'Absorb 25 wildcards' },
   { stat: 8, threshold: 100, name: 'Wild at Heart', desc: 'Absorb 100 wildcards' },
   { stat: 8, threshold: 300, name: 'Deck of Fools', desc: 'Absorb 300 wildcards' },
   // 9: veiled
@@ -493,18 +680,33 @@ const ACHIEVEMENTS: readonly AchDef[] = [
   // 16: weekly best
   { stat: 16, threshold: 3000, name: 'Weekly Stirring', desc: 'Score 3000 in a Weekly' },
   { stat: 16, threshold: 6000, name: 'Haunt Master', desc: 'Score 6000 in a Weekly' },
-  { stat: 16, threshold: 10000, name: 'Grand Phantom', desc: 'Score 10000 in a Weekly' },
-  { stat: 16, threshold: 15000, name: 'Legend of the Veil', desc: 'Score 15000 in a Weekly' },
+  { stat: 16, threshold: 10_000, name: 'Grand Phantom', desc: 'Score 10000 in a Weekly' },
+  { stat: 16, threshold: 15_000, name: 'Legend of the Veil', desc: 'Score 15000 in a Weekly' },
   // 17: endless best
   { stat: 17, threshold: 5000, name: 'First Loop', desc: 'Score 5000 in Midnight Loop' },
-  { stat: 17, threshold: 15000, name: 'Round and Round', desc: 'Score 15000 in Midnight Loop' },
-  { stat: 17, threshold: 40000, name: 'Clockwork Trance', desc: 'Score 40000 in Midnight Loop' },
-  { stat: 17, threshold: 100000, name: 'Beyond Midnight', desc: 'Score 100000 in Midnight Loop' },
+  { stat: 17, threshold: 15_000, name: 'Round and Round', desc: 'Score 15000 in Midnight Loop' },
+  { stat: 17, threshold: 40_000, name: 'Clockwork Trance', desc: 'Score 40000 in Midnight Loop' },
+  { stat: 17, threshold: 100_000, name: 'Beyond Midnight', desc: 'Score 100000 in Midnight Loop' },
   // 18: endless orbs
-  { stat: 18, threshold: 25, name: 'Spinning Spool', desc: 'Absorb 25 orbs in one Midnight Loop run' },
+  {
+    stat: 18,
+    threshold: 25,
+    name: 'Spinning Spool',
+    desc: 'Absorb 25 orbs in one Midnight Loop run',
+  },
   { stat: 18, threshold: 60, name: 'Deep Well', desc: 'Absorb 60 orbs in one Midnight Loop run' },
-  { stat: 18, threshold: 120, name: 'Sleepless Tide', desc: 'Absorb 120 orbs in one Midnight Loop run' },
-  { stat: 18, threshold: 200, name: 'Endless Appetite', desc: 'Absorb 200 orbs in one Midnight Loop run' },
+  {
+    stat: 18,
+    threshold: 120,
+    name: 'Sleepless Tide',
+    desc: 'Absorb 120 orbs in one Midnight Loop run',
+  },
+  {
+    stat: 18,
+    threshold: 200,
+    name: 'Endless Appetite',
+    desc: 'Absorb 200 orbs in one Midnight Loop run',
+  },
   // 19: endless runs
   { stat: 19, threshold: 1, name: 'Night Owl', desc: 'Complete 1 Midnight Loop run' },
   { stat: 19, threshold: 5, name: 'Loop Devotee', desc: 'Complete 5 Midnight Loop runs' },
@@ -570,22 +772,35 @@ function isAsciiPrintable(s: string): boolean {
   return true
 }
 
-function checkNamesAndFlavors(label: string, entries: readonly NamedFlavor[], errors: string[]): void {
+function checkNamesAndFlavors(
+  label: string,
+  entries: readonly NamedFlavor[],
+  errors: string[],
+): void {
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i]
     if (!isAsciiPrintable(e.name)) {
       errors.push(`${label}[${i}] name is empty or not printable ASCII: ${JSON.stringify(e.name)}`)
     }
     if (!isAsciiPrintable(e.flavor)) {
-      errors.push(`${label}[${i}] flavor is empty or not printable ASCII: ${JSON.stringify(e.flavor)}`)
+      errors.push(
+        `${label}[${i}] flavor is empty or not printable ASCII: ${JSON.stringify(e.flavor)}`,
+      )
     }
     if (e.name.length > MAX_NAME_LEN) {
       errors.push(`${label}[${i}] name exceeds ${MAX_NAME_LEN} chars (${e.name.length}): ${e.name}`)
     }
     if (e.flavor.length > MAX_FLAVOR_LEN) {
-      errors.push(`${label}[${i}] flavor exceeds ${MAX_FLAVOR_LEN} chars (${e.flavor.length}): ${e.flavor}`)
+      errors.push(
+        `${label}[${i}] flavor exceeds ${MAX_FLAVOR_LEN} chars (${e.flavor.length}): ${e.flavor}`,
+      )
     }
-    if (e.name.includes('"') || e.name.includes('\\') || e.flavor.includes('"') || e.flavor.includes('\\')) {
+    if (
+      e.name.includes('"') ||
+      e.name.includes('\\') ||
+      e.flavor.includes('"') ||
+      e.flavor.includes('\\')
+    ) {
       errors.push(`${label}[${i}] contains quote or backslash (cannot emit safely): ${e.name}`)
     }
   }
@@ -613,7 +828,9 @@ function validateData(): string[] {
   }
   for (let c = 0; c < PHOTO_CHAPTERS.length; c++) {
     if (PHOTO_CHAPTERS[c].length !== PHOTO_PER_CHAPTER) {
-      errors.push(`photo chapter ${c} (${CHAPTER_NAMES[c]}) has ${PHOTO_CHAPTERS[c].length} photos, expected ${PHOTO_PER_CHAPTER}`)
+      errors.push(
+        `photo chapter ${c} (${CHAPTER_NAMES[c]}) has ${PHOTO_CHAPTERS[c].length} photos, expected ${PHOTO_PER_CHAPTER}`,
+      )
     }
   }
   if (PHOTOS.length !== PHOTO_COUNT) {
@@ -633,7 +850,9 @@ function validateData(): string[] {
   let prevMin = 0
   for (let i = 0; i < PHOTO_STAR_MIN.length; i++) {
     if (PHOTO_STAR_MIN[i] <= prevMin || PHOTO_STAR_MIN[i] > 75) {
-      errors.push(`PHOTO_STAR_MIN[${i}]=${PHOTO_STAR_MIN[i]} must be strictly increasing and <= 75 (25 levels x 3 stars)`)
+      errors.push(
+        `PHOTO_STAR_MIN[${i}]=${PHOTO_STAR_MIN[i]} must be strictly increasing and <= 75 (25 levels x 3 stars)`,
+      )
     }
     prevMin = PHOTO_STAR_MIN[i]
   }
@@ -645,7 +864,9 @@ function validateData(): string[] {
   checkNamesAndFlavors('CENTERPIECE', CENTERPIECES, errors)
   for (let i = 0; i < CENTERPIECES.length && i < CHAPTER_KEYWORDS.length; i++) {
     if (!CENTERPIECES[i].name.includes(CHAPTER_KEYWORDS[i])) {
-      errors.push(`CENTERPIECE[${i}] "${CENTERPIECES[i].name}" does not tie to chapter "${CHAPTER_NAMES[i]}" (missing "${CHAPTER_KEYWORDS[i]}")`)
+      errors.push(
+        `CENTERPIECE[${i}] "${CENTERPIECES[i].name}" does not tie to chapter "${CHAPTER_NAMES[i]}" (missing "${CHAPTER_KEYWORDS[i]}")`,
+      )
     }
   }
 
@@ -656,24 +877,33 @@ function validateData(): string[] {
   const curioPairs = new Set<string>()
   for (let i = 0; i < CURIOS.length; i++) {
     const c = CURIOS[i]
-    if (!isAsciiPrintable(c.name) || !isAsciiPrintable(c.flavor)) {
+    if (!(isAsciiPrintable(c.name) && isAsciiPrintable(c.flavor))) {
       errors.push(`CURIO[${i}] name/flavor is empty or not printable ASCII`)
     }
     if (c.name.length > MAX_NAME_LEN) {
       errors.push(`CURIO[${i}] name exceeds ${MAX_NAME_LEN} chars (${c.name.length}): ${c.name}`)
     }
     if (c.flavor.length > MAX_FLAVOR_LEN) {
-      errors.push(`CURIO[${i}] flavor exceeds ${MAX_FLAVOR_LEN} chars (${c.flavor.length}): ${c.flavor}`)
+      errors.push(
+        `CURIO[${i}] flavor exceeds ${MAX_FLAVOR_LEN} chars (${c.flavor.length}): ${c.flavor}`,
+      )
     }
-    if (c.name.includes('"') || c.name.includes('\\') || c.flavor.includes('"') || c.flavor.includes('\\')) {
+    if (
+      c.name.includes('"') ||
+      c.name.includes('\\') ||
+      c.flavor.includes('"') ||
+      c.flavor.includes('\\')
+    ) {
       errors.push(`CURIO[${i}] contains quote or backslash (cannot emit safely): ${c.name}`)
     }
     if (!Number.isInteger(c.stat) || c.stat < 0 || c.stat >= STAT_COUNT) {
       errors.push(`CURIO[${i}] "${c.name}" has invalid stat id ${c.stat}`)
     } else {
       const cap = STAT_DEFS[c.stat].cap
-      if (!Number.isFinite(cap) && c.threshold > 100000) {
-        errors.push(`CURIO[${i}] "${c.name}" threshold ${c.threshold} looks unreachable for ${STAT_DEFS[c.stat].name}`)
+      if (!Number.isFinite(cap) && c.threshold > 100_000) {
+        errors.push(
+          `CURIO[${i}] "${c.name}" threshold ${c.threshold} looks unreachable for ${STAT_DEFS[c.stat].name}`,
+        )
       }
     }
     if (!Number.isInteger(c.threshold) || c.threshold < 1) {
@@ -682,7 +912,9 @@ function validateData(): string[] {
     if (Number.isInteger(c.stat) && c.stat >= 0 && c.stat < STAT_COUNT) {
       const cap = STAT_DEFS[c.stat].cap
       if (Number.isFinite(cap) && c.threshold > cap) {
-        errors.push(`CURIO[${i}] "${c.name}" threshold ${c.threshold} exceeds reachable cap ${cap} for ${STAT_DEFS[c.stat].name}`)
+        errors.push(
+          `CURIO[${i}] "${c.name}" threshold ${c.threshold} exceeds reachable cap ${cap} for ${STAT_DEFS[c.stat].name}`,
+        )
       }
     }
     const pair = `${c.stat}:${c.threshold}`
@@ -713,7 +945,12 @@ function validateData(): string[] {
     if (a.desc.length > MAX_DESC_LEN) {
       errors.push(`ACH[${i}] desc exceeds ${MAX_DESC_LEN} chars (${a.desc.length}): ${a.desc}`)
     }
-    if (a.name.includes('"') || a.name.includes('\\') || a.desc.includes('"') || a.desc.includes('\\')) {
+    if (
+      a.name.includes('"') ||
+      a.name.includes('\\') ||
+      a.desc.includes('"') ||
+      a.desc.includes('\\')
+    ) {
       errors.push(`ACH[${i}] contains quote or backslash (cannot emit safely): ${a.name}`)
     }
     if (!Number.isInteger(a.stat) || a.stat < 0 || a.stat >= STAT_COUNT) {
@@ -725,10 +962,14 @@ function validateData(): string[] {
     }
     const cap = STAT_DEFS[a.stat].cap
     if (Number.isFinite(cap) && a.threshold > cap) {
-      errors.push(`ACH[${i}] "${a.name}" threshold ${a.threshold} exceeds reachable cap ${cap} for ${STAT_DEFS[a.stat].name}`)
+      errors.push(
+        `ACH[${i}] "${a.name}" threshold ${a.threshold} exceeds reachable cap ${cap} for ${STAT_DEFS[a.stat].name}`,
+      )
     }
-    if (!Number.isFinite(cap) && a.threshold > 100000) {
-      errors.push(`ACH[${i}] "${a.name}" threshold ${a.threshold} looks unreachable for ${STAT_DEFS[a.stat].name}`)
+    if (!Number.isFinite(cap) && a.threshold > 100_000) {
+      errors.push(
+        `ACH[${i}] "${a.name}" threshold ${a.threshold} looks unreachable for ${STAT_DEFS[a.stat].name}`,
+      )
     }
     const pair = `${a.stat}:${a.threshold}`
     if (achPairs.has(pair)) {
@@ -748,14 +989,18 @@ function validateData(): string[] {
   }
   for (let s = 0; s < STAT_COUNT; s++) {
     if (perStatCount[s] !== ACH_PER_STAT) {
-      errors.push(`${STAT_DEFS[s].name} has ${perStatCount[s]} achievements, expected ${ACH_PER_STAT}`)
+      errors.push(
+        `${STAT_DEFS[s].name} has ${perStatCount[s]} achievements, expected ${ACH_PER_STAT}`,
+      )
     }
   }
   // Keep achievements grouped by stat in ascending stat order for monotonic ordering.
   let lastStat = -1
   for (let i = 0; i < ACHIEVEMENTS.length; i++) {
     if (ACHIEVEMENTS[i].stat < lastStat) {
-      errors.push(`ACH[${i}] "${ACHIEVEMENTS[i].name}" is out of stat order (stat ${ACHIEVEMENTS[i].stat} after ${lastStat})`)
+      errors.push(
+        `ACH[${i}] "${ACHIEVEMENTS[i].name}" is out of stat order (stat ${ACHIEVEMENTS[i].stat} after ${lastStat})`,
+      )
     }
     lastStat = ACHIEVEMENTS[i].stat
   }
@@ -764,10 +1009,10 @@ function validateData(): string[] {
   const seenNames = new Map<string, string>()
   const checkName = (name: string, source: string) => {
     const prev = seenNames.get(name)
-    if (prev !== undefined) {
-      errors.push(`duplicate name "${name}" in ${source} (already used by ${prev})`)
-    } else {
+    if (prev === undefined) {
       seenNames.set(name, source)
+    } else {
+      errors.push(`duplicate name "${name}" in ${source} (already used by ${prev})`)
     }
   }
   for (let i = 0; i < PHOTOS.length; i++) {
@@ -817,19 +1062,79 @@ function emitCollectionAs(): string {
       `export const ACH_COUNT: i32 = ${ACH_COUNT};`,
     ].join('\n') + '\n',
   )
-  blocks.push(emitStringArray('PHOTO_NAMES', PHOTOS.map((p) => p.name)))
-  blocks.push(emitStringArray('PHOTO_FLAVOR', PHOTOS.map((p) => p.flavor)))
+  blocks.push(
+    emitStringArray(
+      'PHOTO_NAMES',
+      PHOTOS.map((p) => p.name),
+    ),
+  )
+  blocks.push(
+    emitStringArray(
+      'PHOTO_FLAVOR',
+      PHOTOS.map((p) => p.flavor),
+    ),
+  )
   blocks.push(emitIntArray('PHOTO_STAR_MIN', PHOTO_STAR_MIN, true))
-  blocks.push(emitStringArray('CENTERPIECE_NAMES', CENTERPIECES.map((p) => p.name)))
-  blocks.push(emitStringArray('CENTERPIECE_FLAVOR', CENTERPIECES.map((p) => p.flavor)))
-  blocks.push(emitStringArray('CURIO_NAMES', CURIOS.map((c) => c.name)))
-  blocks.push(emitStringArray('CURIO_FLAVOR', CURIOS.map((c) => c.flavor)))
-  blocks.push(emitIntArray('CURIO_STAT', CURIOS.map((c) => c.stat)))
-  blocks.push(emitIntArray('CURIO_THRESHOLD', CURIOS.map((c) => c.threshold)))
-  blocks.push(emitStringArray('ACH_NAMES', ACHIEVEMENTS.map((a) => a.name)))
-  blocks.push(emitStringArray('ACH_DESC', ACHIEVEMENTS.map((a) => a.desc)))
-  blocks.push(emitIntArray('ACH_STAT', ACHIEVEMENTS.map((a) => a.stat)))
-  blocks.push(emitIntArray('ACH_THRESHOLD', ACHIEVEMENTS.map((a) => a.threshold)))
+  blocks.push(
+    emitStringArray(
+      'CENTERPIECE_NAMES',
+      CENTERPIECES.map((p) => p.name),
+    ),
+  )
+  blocks.push(
+    emitStringArray(
+      'CENTERPIECE_FLAVOR',
+      CENTERPIECES.map((p) => p.flavor),
+    ),
+  )
+  blocks.push(
+    emitStringArray(
+      'CURIO_NAMES',
+      CURIOS.map((c) => c.name),
+    ),
+  )
+  blocks.push(
+    emitStringArray(
+      'CURIO_FLAVOR',
+      CURIOS.map((c) => c.flavor),
+    ),
+  )
+  blocks.push(
+    emitIntArray(
+      'CURIO_STAT',
+      CURIOS.map((c) => c.stat),
+    ),
+  )
+  blocks.push(
+    emitIntArray(
+      'CURIO_THRESHOLD',
+      CURIOS.map((c) => c.threshold),
+    ),
+  )
+  blocks.push(
+    emitStringArray(
+      'ACH_NAMES',
+      ACHIEVEMENTS.map((a) => a.name),
+    ),
+  )
+  blocks.push(
+    emitStringArray(
+      'ACH_DESC',
+      ACHIEVEMENTS.map((a) => a.desc),
+    ),
+  )
+  blocks.push(
+    emitIntArray(
+      'ACH_STAT',
+      ACHIEVEMENTS.map((a) => a.stat),
+    ),
+  )
+  blocks.push(
+    emitIntArray(
+      'ACH_THRESHOLD',
+      ACHIEVEMENTS.map((a) => a.threshold),
+    ),
+  )
   blocks.push(HELPERS_SOURCE)
   return blocks.join('\n') + '\n'
 }
@@ -843,7 +1148,7 @@ function validateEmittedSource(source: string): string[] {
     errors.push('emitted source contains CR characters')
   }
   // No trailing commas in array literals.
-  if (/,\s*\]/.test(source)) {
+  if (/,\s*\]/u.test(source)) {
     errors.push('emitted source contains a trailing comma before ]')
   }
   // ASCII-only output.
@@ -872,13 +1177,15 @@ function validateEmittedSource(source: string): string[] {
     'ACH_STAT',
     'ACH_THRESHOLD',
   ]
-  const actualConsts = [...source.matchAll(/^export const ([A-Z0-9_]+):/gm)].map((m) => m[1])
+  const actualConsts = [...source.matchAll(/^export const ([A-Z0-9_]+):/gmu)].map((m) => m[1])
   if (actualConsts.length !== expectedConsts.length) {
     errors.push(`emitted ${actualConsts.length} const exports, expected ${expectedConsts.length}`)
   }
   for (let i = 0; i < expectedConsts.length; i++) {
     if (actualConsts[i] !== expectedConsts[i]) {
-      errors.push(`const export ${i} is ${actualConsts[i] ?? '<missing>'}, expected ${expectedConsts[i]}`)
+      errors.push(
+        `const export ${i} is ${actualConsts[i] ?? '<missing>'}, expected ${expectedConsts[i]}`,
+      )
     }
   }
 
@@ -890,9 +1197,11 @@ function validateEmittedSource(source: string): string[] {
     'achUnlockedFor',
     'achProgressFor',
   ]
-  const actualFuncs = [...source.matchAll(/^export function ([A-Za-z0-9_]+)\(/gm)].map((m) => m[1])
+  const actualFuncs = [...source.matchAll(/^export function ([A-Za-z0-9_]+)\(/gmu)].map((m) => m[1])
   if (actualFuncs.join(',') !== expectedFuncs.join(',')) {
-    errors.push(`emitted helper functions [${actualFuncs.join(', ')}] do not match [${expectedFuncs.join(', ')}]`)
+    errors.push(
+      `emitted helper functions [${actualFuncs.join(', ')}] do not match [${expectedFuncs.join(', ')}]`,
+    )
   }
 
   // Helper guard + clamp checks (explicit contract).
@@ -957,10 +1266,14 @@ console.log('Spectral Sort v3 collection')
 console.log(
   `photos=${PHOTOS.length} (${PHOTO_PER_CHAPTER}/chapter x ${CHAPTER_NAMES.length} chapters) centerpieces=${CENTERPIECES.length} curios=${CURIOS.length} achievements=${ACHIEVEMENTS.length} stats=${STAT_DEFS.length}`,
 )
-console.log(`photoStarMin=[${PHOTO_STAR_MIN.join(', ')}] nameMax<=${MAX_NAME_LEN} flavorMax<=${MAX_FLAVOR_LEN} descMax<=${MAX_DESC_LEN}`)
+console.log(
+  `photoStarMin=[${PHOTO_STAR_MIN.join(', ')}] nameMax<=${MAX_NAME_LEN} flavorMax<=${MAX_FLAVOR_LEN} descMax<=${MAX_DESC_LEN}`,
+)
 console.log('chapters:')
 for (let c = 0; c < CHAPTER_NAMES.length; c++) {
-  console.log(`  ${String(c + 1).padStart(2)}. ${CHAPTER_NAMES[c].padEnd(16)} photos=${PHOTO_CHAPTERS[c].length} centerpiece="${CENTERPIECES[c].name}"`)
+  console.log(
+    `  ${String(c + 1).padStart(2)}. ${CHAPTER_NAMES[c].padEnd(16)} photos=${PHOTO_CHAPTERS[c].length} centerpiece="${CENTERPIECES[c].name}"`,
+  )
 }
 console.log('achievement thresholds per stat:')
 for (let s = 0; s < STAT_DEFS.length; s++) {

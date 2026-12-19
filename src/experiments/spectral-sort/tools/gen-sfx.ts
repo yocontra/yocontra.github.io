@@ -376,9 +376,7 @@ function addBowedTone(out: Float64Array, sampleRate: number, spec: BowedSpec): v
     }
     const decay = spec.decay ? Math.max(0.01, spec.decay * (partial.decayScale ?? 1)) : undefined
     const vibDepth =
-      spec.vibratoCents && vibHz > 0
-        ? (freq * (2 ** (spec.vibratoCents / 1200) - 1)) / vibHz
-        : 0
+      spec.vibratoCents && vibHz > 0 ? (freq * (2 ** (spec.vibratoCents / 1200) - 1)) / vibHz : 0
     const amp = spec.amp * partial.amp
     const inc = (TWO_PI * freq) / sampleRate
     let phase = partial.phase ?? 0
@@ -397,7 +395,7 @@ function addBowedTone(out: Float64Array, sampleRate: number, spec: BowedSpec): v
       if (tremDepth !== 0) {
         env *= 1 + tremDepth * Math.sin(TWO_PI * tremHz * t + tremPhase)
       }
-      const vib = vibDepth !== 0 ? vibDepth * Math.sin(TWO_PI * vibHz * t + vibPhase) : 0
+      const vib = vibDepth === 0 ? 0 : vibDepth * Math.sin(TWO_PI * vibHz * t + vibPhase)
       out[startSample + i]! += amp * env * Math.sin(phase + vib)
       phase += inc
       if (t > spec.attack && env < 1e-6) {
@@ -432,7 +430,12 @@ interface WoodSpec {
 }
 
 /** Struck wood / ivory body: damped bar modes plus a short filtered mallet knock. */
-function addWoodBody(out: Float64Array, sampleRate: number, rng: () => number, spec: WoodSpec): void {
+function addWoodBody(
+  out: Float64Array,
+  sampleRate: number,
+  rng: () => number,
+  spec: WoodSpec,
+): void {
   addChime(out, sampleRate, {
     start: spec.start,
     freq: spec.freq,
@@ -765,7 +768,7 @@ function addFormantVoice(out: Float64Array, sampleRate: number, spec: FormantVoi
     if (tremDepth !== 0) {
       env *= 1 + tremDepth * Math.sin(TWO_PI * tremHz * t + tremPhase)
     }
-    const vib = vibDepth !== 0 ? vibDepth * Math.sin(TWO_PI * vibHz * t + vibPhase) : 0
+    const vib = vibDepth === 0 ? 0 : vibDepth * Math.sin(TWO_PI * vibHz * t + vibPhase)
     const carrier = phase + vib
     let sum = 0
     for (let h = 1; h <= hLimit; h++) {
@@ -855,7 +858,9 @@ interface FdnSettings {
 function processFdn(input: Float64Array, sampleRate: number, settings: FdnSettings): Float64Array {
   const n = input.length
   const wet = new Float64Array(n)
-  const lengths = settings.delays.map((d) => Math.max(1, Math.round(d * settings.size * sampleRate)))
+  const lengths = settings.delays.map((d) =>
+    Math.max(1, Math.round(d * settings.size * sampleRate)),
+  )
   const bufs = lengths.map((len) => new Float64Array(len))
   const gains = lengths.map((len) => 10 ** ((-3 * (len / sampleRate)) / settings.decay))
   const dampA = 1 - Math.exp((-TWO_PI * settings.damping) / sampleRate)
@@ -2389,7 +2394,13 @@ function synthStar(index: number): Float64Array {
   const configs = [
     { notes: [84], starts: [0], decays: [0.185], body: 72, amp: 0.95 },
     { notes: [88, 91], starts: [0, 0.056], decays: [0.175, 0.16], body: 76, amp: 0.9 },
-    { notes: [91, 96, 100], starts: [0, 0.05, 0.1], decays: [0.165, 0.15, 0.135], body: 79, amp: 0.86 },
+    {
+      notes: [91, 96, 100],
+      starts: [0, 0.05, 0.1],
+      decays: [0.165, 0.15, 0.135],
+      body: 79,
+      amp: 0.86,
+    },
   ] as const
   const cfg = configs[index]!
 
@@ -3096,24 +3107,84 @@ function synthAmbient(): Float64Array {
       time: 1.15,
       gain: 0.14,
       layers: [
-        { start: 0, dur: 1.5, amp: 0.5, attack: 0.5, release: 0.7, f0: 2600, f1: 1500, q: 2.2, fl: 6.5 },
-        { start: 0.15, dur: 1.2, amp: 0.26, attack: 0.42, release: 0.55, f0: 3600, f1: 2200, q: 3.0, fl: 7.3 },
+        {
+          start: 0,
+          dur: 1.5,
+          amp: 0.5,
+          attack: 0.5,
+          release: 0.7,
+          f0: 2600,
+          f1: 1500,
+          q: 2.2,
+          fl: 6.5,
+        },
+        {
+          start: 0.15,
+          dur: 1.2,
+          amp: 0.26,
+          attack: 0.42,
+          release: 0.55,
+          f0: 3600,
+          f1: 2200,
+          q: 3.0,
+          fl: 7.3,
+        },
       ],
     },
     {
       time: 4.35,
       gain: 0.13,
       layers: [
-        { start: 0, dur: 1.5, amp: 0.5, attack: 0.52, release: 0.75, f0: 1200, f1: 620, q: 2.4, fl: 5.4 },
-        { start: 0.12, dur: 1.25, amp: 0.25, attack: 0.45, release: 0.6, f0: 1900, f1: 900, q: 2.8, fl: 5.9 },
+        {
+          start: 0,
+          dur: 1.5,
+          amp: 0.5,
+          attack: 0.52,
+          release: 0.75,
+          f0: 1200,
+          f1: 620,
+          q: 2.4,
+          fl: 5.4,
+        },
+        {
+          start: 0.12,
+          dur: 1.25,
+          amp: 0.25,
+          attack: 0.45,
+          release: 0.6,
+          f0: 1900,
+          f1: 900,
+          q: 2.8,
+          fl: 5.9,
+        },
       ],
     },
     {
       time: 7.45,
       gain: 0.11,
       layers: [
-        { start: 0, dur: 1.5, amp: 0.42, attack: 0.5, release: 0.75, f0: 4200, f1: 2600, q: 2.8, fl: 8.0 },
-        { start: 0.1, dur: 1.3, amp: 0.22, attack: 0.45, release: 0.6, f0: 5200, f1: 3300, q: 3.2, fl: 8.7 },
+        {
+          start: 0,
+          dur: 1.5,
+          amp: 0.42,
+          attack: 0.5,
+          release: 0.75,
+          f0: 4200,
+          f1: 2600,
+          q: 2.8,
+          fl: 8.0,
+        },
+        {
+          start: 0.1,
+          dur: 1.3,
+          amp: 0.22,
+          attack: 0.45,
+          release: 0.6,
+          f0: 5200,
+          f1: 3300,
+          q: 3.2,
+          fl: 8.7,
+        },
       ],
     },
   ]
@@ -3669,7 +3740,9 @@ function main(): void {
   lines.push(
     'Peak check: PASS — one-shots within -3..-1 dBFS, ambient near -12 dBFS, soft-limited, no clipping.',
   )
-  lines.push('Endpoints: exact zero on every file; ambient matches its 9.85 s main.as loop with a 22 ms seam fade and 0.15 s continuation tail.')
+  lines.push(
+    'Endpoints: exact zero on every file; ambient matches its 9.85 s main.as loop with a 22 ms seam fade and 0.15 s continuation tail.',
+  )
   lines.push('Deterministic fixed seeds; rerunning overwrites byte-identical files.')
   console.log(lines.join('\n'))
 }

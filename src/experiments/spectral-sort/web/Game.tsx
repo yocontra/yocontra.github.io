@@ -197,7 +197,7 @@ export default function Game() {
     let splashDismissed = false
     let rive: Rive | null = null
     let rafId = 0
-    let clockTimer = 0
+    let lastClockCheck = 0
     let lastClockDay = -1
     let resizeObserver: ResizeObserver | null = null
     let bootProp: ViewModelInstanceString | null = null
@@ -243,6 +243,11 @@ export default function Game() {
     const poll = () => {
       if (disposed || failed) {
         return
+      }
+      const now = performance.now()
+      if (lastClockCheck === 0 || now - lastClockCheck >= 30_000) {
+        lastClockCheck = now
+        applyClock()
       }
       if (readyProp?.value) {
         dismissSplashOnce()
@@ -321,10 +326,7 @@ export default function Game() {
       // UTC day / Monday-aligned week drive the seeded Daily Seance and Weekly
       // Haunt. The host is the clock; the Rive script stays deterministic.
       applyClock()
-      if (clockTimer === 0) {
-        clockTimer = globalThis.setInterval(applyClock, 30_000)
-        document.addEventListener('visibilitychange', handleClockVisibility)
-      }
+      document.addEventListener('visibilitychange', handleClockVisibility)
       if (bootProp) {
         bootProp.value = readSavedGame() ?? ''
       }
@@ -388,10 +390,6 @@ export default function Game() {
     return () => {
       disposed = true
       stopLoop()
-      if (clockTimer !== 0) {
-        globalThis.clearInterval(clockTimer)
-        clockTimer = 0
-      }
       document.removeEventListener('visibilitychange', handleClockVisibility)
       globalThis.removeEventListener('keydown', handleKeyDown)
       globalThis.removeEventListener('resize', handleResize)

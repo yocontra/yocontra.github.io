@@ -146,29 +146,227 @@ const CHAPTER_ONE_NAMES = [
 const CHAPTER_ONE_SPECS: LevelSpec[] = [
   { name: 'First Light', colors: 3, speed: 0.07, lenA: 12, lenB: 0, veiled: 2, wild: 2, cursed: 0 },
   { name: 'Cold Brass', colors: 3, speed: 0.076, lenA: 16, lenB: 0, veiled: 2, wild: 0, cursed: 0 },
-  { name: 'Whisper Rail', colors: 3, speed: 0.082, lenA: 18, lenB: 0, veiled: 3, wild: 0, cursed: 0 },
-  { name: 'Candle Vigil', colors: 4, speed: 0.088, lenA: 20, lenB: 0, veiled: 4, wild: 0, cursed: 0 },
-  { name: 'The Veil Thins', colors: 4, speed: 0.094, lenA: 22, lenB: 0, veiled: 5, wild: 0, cursed: 0 },
-  { name: 'Twin Currents', colors: 3, speed: 0.086, lenA: 10, lenB: 10, veiled: 0, wild: 0, cursed: 0 },
-  { name: 'Dust and Bone', colors: 3, speed: 0.092, lenA: 11, lenB: 11, veiled: 4, wild: 0, cursed: 0 },
+  {
+    name: 'Whisper Rail',
+    colors: 3,
+    speed: 0.082,
+    lenA: 18,
+    lenB: 0,
+    veiled: 3,
+    wild: 0,
+    cursed: 0,
+  },
+  {
+    name: 'Candle Vigil',
+    colors: 4,
+    speed: 0.088,
+    lenA: 20,
+    lenB: 0,
+    veiled: 4,
+    wild: 0,
+    cursed: 0,
+  },
+  {
+    name: 'The Veil Thins',
+    colors: 4,
+    speed: 0.094,
+    lenA: 22,
+    lenB: 0,
+    veiled: 5,
+    wild: 0,
+    cursed: 0,
+  },
+  {
+    name: 'Twin Currents',
+    colors: 3,
+    speed: 0.086,
+    lenA: 10,
+    lenB: 10,
+    veiled: 0,
+    wild: 0,
+    cursed: 0,
+  },
+  {
+    name: 'Dust and Bone',
+    colors: 3,
+    speed: 0.092,
+    lenA: 11,
+    lenB: 11,
+    veiled: 4,
+    wild: 0,
+    cursed: 0,
+  },
   { name: 'Wild Card', colors: 3, speed: 0.098, lenA: 12, lenB: 12, veiled: 2, wild: 2, cursed: 0 },
-  { name: 'Glass Bell Toll', colors: 4, speed: 0.104, lenA: 13, lenB: 12, veiled: 3, wild: 2, cursed: 0 },
-  { name: 'Restless Guests', colors: 4, speed: 0.109, lenA: 14, lenB: 13, veiled: 4, wild: 2, cursed: 0 },
-  { name: 'Moth to Flame', colors: 4, speed: 0.114, lenA: 15, lenB: 14, veiled: 5, wild: 2, cursed: 0 },
-  { name: 'Shadow Ledger', colors: 4, speed: 0.119, lenA: 16, lenB: 15, veiled: 6, wild: 3, cursed: 0 },
-  { name: 'Spirit Conductor', colors: 5, speed: 0.123, lenA: 16, lenB: 16, veiled: 6, wild: 3, cursed: 0 },
-  { name: 'Ivory Knuckles', colors: 5, speed: 0.127, lenA: 16, lenB: 16, veiled: 6, wild: 3, cursed: 0 },
-  { name: 'The Long Table', colors: 5, speed: 0.131, lenA: 17, lenB: 16, veiled: 7, wild: 3, cursed: 0 },
-  { name: 'Crimson Draught', colors: 5, speed: 0.135, lenA: 17, lenB: 17, veiled: 7, wild: 4, cursed: 0 },
-  { name: 'Hollow Circle', colors: 5, speed: 0.139, lenA: 18, lenB: 17, veiled: 8, wild: 4, cursed: 0 },
-  { name: 'Phantom Choir', colors: 5, speed: 0.142, lenA: 18, lenB: 18, veiled: 8, wild: 4, cursed: 0 },
-  { name: 'Candlelight Rite', colors: 5, speed: 0.145, lenA: 19, lenB: 18, veiled: 9, wild: 4, cursed: 0 },
-  { name: 'Velvet Intruder', colors: 5, speed: 0.148, lenA: 19, lenB: 19, veiled: 9, wild: 5, cursed: 0 },
-  { name: 'The Bell Jar', colors: 5, speed: 0.151, lenA: 20, lenB: 20, veiled: 10, wild: 5, cursed: 0 },
-  { name: 'Grave Whispers', colors: 5, speed: 0.154, lenA: 21, lenB: 21, veiled: 11, wild: 5, cursed: 0 },
-  { name: 'Final Communion', colors: 5, speed: 0.157, lenA: 22, lenB: 22, veiled: 12, wild: 6, cursed: 0 },
-  { name: 'Last Seance', colors: 5, speed: 0.16, lenA: 23, lenB: 23, veiled: 13, wild: 6, cursed: 0 },
-  { name: 'The Medium', colors: 5, speed: 0.166, lenA: 28, lenB: 28, veiled: 16, wild: 7, cursed: 0 },
+  {
+    name: 'Glass Bell Toll',
+    colors: 4,
+    speed: 0.104,
+    lenA: 13,
+    lenB: 12,
+    veiled: 3,
+    wild: 2,
+    cursed: 0,
+  },
+  {
+    name: 'Restless Guests',
+    colors: 4,
+    speed: 0.109,
+    lenA: 14,
+    lenB: 13,
+    veiled: 4,
+    wild: 2,
+    cursed: 0,
+  },
+  {
+    name: 'Moth to Flame',
+    colors: 4,
+    speed: 0.114,
+    lenA: 15,
+    lenB: 14,
+    veiled: 5,
+    wild: 2,
+    cursed: 0,
+  },
+  {
+    name: 'Shadow Ledger',
+    colors: 4,
+    speed: 0.119,
+    lenA: 16,
+    lenB: 15,
+    veiled: 6,
+    wild: 3,
+    cursed: 0,
+  },
+  {
+    name: 'Spirit Conductor',
+    colors: 5,
+    speed: 0.123,
+    lenA: 16,
+    lenB: 16,
+    veiled: 6,
+    wild: 3,
+    cursed: 0,
+  },
+  {
+    name: 'Ivory Knuckles',
+    colors: 5,
+    speed: 0.127,
+    lenA: 16,
+    lenB: 16,
+    veiled: 6,
+    wild: 3,
+    cursed: 0,
+  },
+  {
+    name: 'The Long Table',
+    colors: 5,
+    speed: 0.131,
+    lenA: 17,
+    lenB: 16,
+    veiled: 7,
+    wild: 3,
+    cursed: 0,
+  },
+  {
+    name: 'Crimson Draught',
+    colors: 5,
+    speed: 0.135,
+    lenA: 17,
+    lenB: 17,
+    veiled: 7,
+    wild: 4,
+    cursed: 0,
+  },
+  {
+    name: 'Hollow Circle',
+    colors: 5,
+    speed: 0.139,
+    lenA: 18,
+    lenB: 17,
+    veiled: 8,
+    wild: 4,
+    cursed: 0,
+  },
+  {
+    name: 'Phantom Choir',
+    colors: 5,
+    speed: 0.142,
+    lenA: 18,
+    lenB: 18,
+    veiled: 8,
+    wild: 4,
+    cursed: 0,
+  },
+  {
+    name: 'Candlelight Rite',
+    colors: 5,
+    speed: 0.145,
+    lenA: 19,
+    lenB: 18,
+    veiled: 9,
+    wild: 4,
+    cursed: 0,
+  },
+  {
+    name: 'Velvet Intruder',
+    colors: 5,
+    speed: 0.148,
+    lenA: 19,
+    lenB: 19,
+    veiled: 9,
+    wild: 5,
+    cursed: 0,
+  },
+  {
+    name: 'The Bell Jar',
+    colors: 5,
+    speed: 0.151,
+    lenA: 20,
+    lenB: 20,
+    veiled: 10,
+    wild: 5,
+    cursed: 0,
+  },
+  {
+    name: 'Grave Whispers',
+    colors: 5,
+    speed: 0.154,
+    lenA: 21,
+    lenB: 21,
+    veiled: 11,
+    wild: 5,
+    cursed: 0,
+  },
+  {
+    name: 'Final Communion',
+    colors: 5,
+    speed: 0.157,
+    lenA: 22,
+    lenB: 22,
+    veiled: 12,
+    wild: 6,
+    cursed: 0,
+  },
+  {
+    name: 'Last Seance',
+    colors: 5,
+    speed: 0.16,
+    lenA: 23,
+    lenB: 23,
+    veiled: 13,
+    wild: 6,
+    cursed: 0,
+  },
+  {
+    name: 'The Medium',
+    colors: 5,
+    speed: 0.166,
+    lenA: 28,
+    lenB: 28,
+    veiled: 16,
+    wild: 7,
+    cursed: 0,
+  },
 ].map((spec, i) => {
   const q = CHAPTER_ONE_FIXED_QUEUES[i]
   return {
@@ -483,19 +681,23 @@ const CHAPTER_LEVEL_NAMES: string[][] = [
 // Per-chapter hardness curves (indexed by zero-based chapter c, 1..11).
 const CHAPTER_ORB_MIN = [0, 32, 34, 38, 40, 44, 46, 50, 52, 56, 58, 60]
 const CHAPTER_ORB_MAX = [0, 48, 50, 54, 58, 62, 66, 70, 74, 78, 80, 84]
-const CHAPTER_SPEED_MIN = [0, 0.108, 0.116, 0.122, 0.128, 0.134, 0.14, 0.146, 0.152, 0.158, 0.166, 0.185]
-const CHAPTER_SPEED_MAX = [0, 0.128, 0.136, 0.142, 0.148, 0.156, 0.164, 0.172, 0.18, 0.186, 0.19, 0.195]
+const CHAPTER_SPEED_MIN = [
+  0, 0.108, 0.116, 0.122, 0.128, 0.134, 0.14, 0.146, 0.152, 0.158, 0.166, 0.185,
+]
+const CHAPTER_SPEED_MAX = [
+  0, 0.128, 0.136, 0.142, 0.148, 0.156, 0.164, 0.172, 0.18, 0.186, 0.19, 0.195,
+]
 
 // Pacing shapes across a chapter's 25 levels (fraction of the chapter orb/speed span).
 // local 0 opener, 5 veiled procession, 11 single-lane breath, 13 wildcard respite,
 // 16 cursed gauntlet, 21 single-lane sprint, 24 chapter finale.
 const ORB_SHAPE = [
-  0, 0.1, 0.18, 0.25, 0.31, 0.37, 0.41, 0.46, 0.5, 0.54, 0.58, 0.2, 0.57, 0.53, 0.63, 0.67, 0.71, 0.75,
-  0.79, 0.83, 0.87, 0.62, 0.91, 0.96, 1.0,
+  0, 0.1, 0.18, 0.25, 0.31, 0.37, 0.41, 0.46, 0.5, 0.54, 0.58, 0.2, 0.57, 0.53, 0.63, 0.67, 0.71,
+  0.75, 0.79, 0.83, 0.87, 0.62, 0.91, 0.96, 1.0,
 ]
 const SPEED_SHAPE = [
-  0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.34, 0.38, 0.42, 0.46, 0.5, 0.2, 0.48, 0.42, 0.56, 0.6, 0.64, 0.68,
-  0.72, 0.76, 0.8, 1.0, 0.86, 0.92, 1.0,
+  0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.34, 0.38, 0.42, 0.46, 0.5, 0.2, 0.48, 0.42, 0.56, 0.6, 0.64,
+  0.68, 0.72, 0.76, 0.8, 1.0, 0.86, 0.92, 1.0,
 ]
 
 function archetypeOf(local: number): Archetype {
@@ -852,7 +1054,7 @@ function buildKindSequence(
     for (let k = 0; k < pairs && pairStarts.length > 0; k++) {
       const pick = Math.floor(((k + 0.5) * pairStarts.length) / pairs)
       const idx = pairStarts[Math.min(pairStarts.length - 1, pick)]
-      if (!used[idx] && !used[idx + 1]) {
+      if (!(used[idx] || used[idx + 1])) {
         used[idx] = true
         used[idx + 1] = true
         seq[idx] = KIND_WILDCARD
@@ -884,16 +1086,14 @@ function placeLayout(
   rng: () => number,
 ): { a: number[]; b: number[] } | null {
   const laneCount = lenB > 0 ? 2 : 1
-  const startLane = config.startLane !== undefined ? config.startLane % laneCount : Math.floor(rng() * laneCount)
+  const startLane =
+    config.startLane === undefined ? Math.floor(rng() * laneCount) : config.startLane % laneCount
   const jitter = Math.floor(rng() * 3) // 0..2 position phase
   const occ: boolean[][] = [
     new Array<boolean>(lenA).fill(false),
     new Array<boolean>(lenB).fill(false),
   ]
-  const layout: number[][] = [
-    new Array<number>(lenA).fill(0),
-    new Array<number>(lenB).fill(0),
-  ]
+  const layout: number[][] = [new Array<number>(lenA).fill(0), new Array<number>(lenB).fill(0)]
   const n = kindSeq.length
   let prevPos = -1
   let prevLane = -1
@@ -975,10 +1175,7 @@ function solveLevel(queueA: string, queueB: string, speed: number): SolverResult
   const lenB = queueB.length
   const laneCount = lenB > 0 ? 2 : 1
   const total = [lenA, lenB]
-  const queues: number[][] = [
-    [...queueA].map(codeOf),
-    [...queueB].map(codeOf),
-  ]
+  const queues: number[][] = [[...queueA].map(codeOf), [...queueB].map(codeOf)]
   const head = [0, 0]
   const dist = [LEAD_START, LEAD_START]
   const readyAt = [START_DELAY + REACTION, START_DELAY + REACTION]
@@ -1204,26 +1401,53 @@ function buildLevels(): { levels: Level[]; results: SolverResult[] } {
     let lastDiag = 'no attempts'
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const huesA = generateHues(spec.lenA, spec.colors, rng)
-      if (huesA === null) { lastDiag = 'hueA'; continue }
+      if (huesA === null) {
+        lastDiag = 'hueA'
+        continue
+      }
       const huesB = spec.lenB > 0 ? generateHues(spec.lenB, spec.colors, rng) : []
-      if (huesB === null) { lastDiag = 'hueB'; continue }
+      if (huesB === null) {
+        lastDiag = 'hueB'
+        continue
+      }
       const layout = placeLayout(spec.lenA, spec.lenB, kindSeq, config, rng)
-      if (layout === null) { lastDiag = 'layout'; continue }
+      if (layout === null) {
+        lastDiag = 'layout'
+        continue
+      }
       const queueA = encodeQueue(layout.a, huesA)
       const queueB = spec.lenB > 0 ? encodeQueue(layout.b, huesB) : ''
       const countA = countKinds(queueA)
       const countB = countKinds(queueB)
-      if (countA.v + countB.v !== spec.veiled) { lastDiag = 'countV'; continue }
-      if (countA.w + countB.w !== spec.wild) { lastDiag = 'countW'; continue }
-      if (countA.c + countB.c !== spec.cursed) { lastDiag = 'countC'; continue }
+      if (countA.v + countB.v !== spec.veiled) {
+        lastDiag = 'countV'
+        continue
+      }
+      if (countA.w + countB.w !== spec.wild) {
+        lastDiag = 'countW'
+        continue
+      }
+      if (countA.c + countB.c !== spec.cursed) {
+        lastDiag = 'countC'
+        continue
+      }
       const errA = validateLane(queueA, spec.lenA, spec.colors, countA.v, countA.w, countA.c)
-      if (errA) { lastDiag = `laneA ${errA}`; continue }
+      if (errA) {
+        lastDiag = `laneA ${errA}`
+        continue
+      }
       if (spec.lenB > 0) {
         const errB = validateLane(queueB, spec.lenB, spec.colors, countB.v, countB.w, countB.c)
-        if (errB) { lastDiag = `laneB ${errB}`; continue }
+        if (errB) {
+          lastDiag = `laneB ${errB}`
+          continue
+        }
       }
       const errHue = validateOverallHues(queueA, queueB, spec.colors)
-      if (errHue) { lastDiag = errHue; continue }
+      if (errHue) {
+        lastDiag = errHue
+        continue
+      }
       const res = solveLevel(queueA, queueB, spec.speed)
       if (!res.cleared || res.minMargin < MIN_MARGIN) {
         lastDiag = res.cleared ? `margin ${res.minMargin.toFixed(3)}` : `solve ${res.failure}`
@@ -1251,7 +1475,8 @@ function buildLevels(): { levels: Level[]; results: SolverResult[] } {
 
 function validateChapterNames(): string[] {
   const errors: string[] = []
-  if (CHAPTER_NAMES.length !== CHAPTER_COUNT) errors.push(`CHAPTER_NAMES length ${CHAPTER_NAMES.length}`)
+  if (CHAPTER_NAMES.length !== CHAPTER_COUNT)
+    errors.push(`CHAPTER_NAMES length ${CHAPTER_NAMES.length}`)
   const seen = new Set<string>()
   for (const name of CHAPTER_NAMES) {
     if (seen.has(name)) errors.push(`duplicate chapter name "${name}"`)
@@ -1315,7 +1540,10 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
   }
   // Chapter 1 queues are locked byte-for-byte to the v2/v3 tutorial table.
   for (let i = 0; i < LEVELS_PER_CHAPTER; i++) {
-    if (levels[i].queueA !== CHAPTER_ONE_FIXED_QUEUES[i][0] || levels[i].queueB !== CHAPTER_ONE_FIXED_QUEUES[i][1]) {
+    if (
+      levels[i].queueA !== CHAPTER_ONE_FIXED_QUEUES[i][0] ||
+      levels[i].queueB !== CHAPTER_ONE_FIXED_QUEUES[i][1]
+    ) {
       errors.push(`L${i + 1} Chapter 1 queue drifted from the locked table`)
     }
   }
@@ -1344,12 +1572,14 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
       if (sprint && spec.lenB !== 0) errors.push(`L${level} sprint must be single-lane`)
       if (!sprint && spec.lenB === 0) errors.push(`L${level} must be dual-lane`)
       if (spec.lenB > 0 && lv.queueB.length !== spec.lenB) errors.push(`L${level} lane B length`)
-      if (spec.lenB === 0 && lv.queueB !== '') errors.push(`L${level} single-lane must have empty queueB`)
+      if (spec.lenB === 0 && lv.queueB !== '')
+        errors.push(`L${level} single-lane must have empty queueB`)
       if (spec.cursed > 0 && spec.veiled <= 0) errors.push(`L${level} special counts malformed`)
       if (c === 1 && local < 2 && spec.cursed !== 0) {
         errors.push(`L${level} must not contain cursed orbs yet`)
       }
-      if (c === 1 && local >= 2 && spec.cursed <= 0) errors.push(`L${level} should introduce cursed`)
+      if (c === 1 && local >= 2 && spec.cursed <= 0)
+        errors.push(`L${level} should introduce cursed`)
       if (c > 1 && spec.cursed <= 0) errors.push(`L${level} should include cursed orbs`)
       if (spec.veiled <= 0) errors.push(`L${level} should include veiled orbs`)
       if (spec.wild <= 0) errors.push(`L${level} should include wildcards`)
@@ -1358,27 +1588,34 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
       const archetype = archetypeOf(local)
       const specials = spec.veiled + spec.wild + spec.cursed
       const baseDensity = 0.152 + 0.017 * c
-      if (local === 0) {
-        if (level > 25) {
-          if (firstSpecialIndex(lv.queueA) < 4 || firstSpecialIndex(lv.queueB) < 4) {
-            errors.push(`L${level} opener must open with four normal orbs per lane`)
-          }
-          if (total !== CHAPTER_ORB_MIN[c] || spec.speed !== CHAPTER_SPEED_MIN[c]) {
-            errors.push(`L${level} opener must sit at chapter orb/speed minimum`)
-          }
-          if (firstSpecialIndex(lv.queueA) >= lv.queueA.length) {
-            errors.push(`L${level} opener missing specials in lane A`)
-          }
+      if (local === 0 && level > 25) {
+        if (firstSpecialIndex(lv.queueA) < 4 || firstSpecialIndex(lv.queueB) < 4) {
+          errors.push(`L${level} opener must open with four normal orbs per lane`)
+        }
+        if (total !== CHAPTER_ORB_MIN[c] || spec.speed !== CHAPTER_SPEED_MIN[c]) {
+          errors.push(`L${level} opener must sit at chapter orb/speed minimum`)
+        }
+        if (firstSpecialIndex(lv.queueA) >= lv.queueA.length) {
+          errors.push(`L${level} opener missing specials in lane A`)
         }
       }
-      if (archetype === 'procession') {
-        if (spec.veiled < Math.floor(total * (0.085 + 0.011 * c) * 1.2)) {
-          errors.push(`L${level} veiled procession needs a heavier veiled cluster (${spec.veiled})`)
-        }
+      if (
+        archetype === 'procession' &&
+        spec.veiled < Math.floor(total * (0.085 + 0.011 * c) * 1.2)
+      ) {
+        errors.push(`L${level} veiled procession needs a heavier veiled cluster (${spec.veiled})`)
       }
       if (archetype === 'breath') {
         if (spec.lenB !== 0) errors.push(`L${level} breath must be single-lane`)
-        if (spec.speed !== Math.round((CHAPTER_SPEED_MIN[c] + (CHAPTER_SPEED_MAX[c] - CHAPTER_SPEED_MIN[c]) * SPEED_SHAPE[11]) * 1000) / 1000) {
+        if (
+          spec.speed !==
+          Math.round(
+            (CHAPTER_SPEED_MIN[c] +
+              (CHAPTER_SPEED_MAX[c] - CHAPTER_SPEED_MIN[c]) * SPEED_SHAPE[11]) *
+              1000,
+          ) /
+            1000
+        ) {
           errors.push(`L${level} breath speed should ease the chapter rail`)
         }
         if (specials > Math.ceil(total * baseDensity * 0.85)) {
@@ -1409,7 +1646,10 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
         if (spec.speed !== CHAPTER_SPEED_MAX[c]) {
           errors.push(`L${level} sprint must ride the chapter speed ceiling`)
         }
-        if (total < CHAPTER_ORB_MIN[c] + Math.floor((CHAPTER_ORB_MAX[c] - CHAPTER_ORB_MIN[c]) * 0.55)) {
+        if (
+          total <
+          CHAPTER_ORB_MIN[c] + Math.floor((CHAPTER_ORB_MAX[c] - CHAPTER_ORB_MIN[c]) * 0.55)
+        ) {
           errors.push(`L${level} sprint should carry a fuller queue than the breath`)
         }
       }
@@ -1417,7 +1657,8 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
         if (lv.queueA.length + lv.queueB.length !== CHAPTER_ORB_MAX[c]) {
           errors.push(`L${level} finale should reach top of orb range`)
         }
-        if (spec.speed !== CHAPTER_SPEED_MAX[c]) errors.push(`L${level} finale should hit speed ceiling`)
+        if (spec.speed !== CHAPTER_SPEED_MAX[c])
+          errors.push(`L${level} finale should hit speed ceiling`)
         if (specials < Math.floor(total * baseDensity * 0.95)) {
           errors.push(`L${level} finale should not thin its specials`)
         }
@@ -1430,7 +1671,11 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
     if (chapterMinOrb < CHAPTER_ORB_MIN[c] || chapterMaxOrb > CHAPTER_ORB_MAX[c]) {
       errors.push(`chapter ${c + 1} orb range ${chapterMinOrb}-${chapterMaxOrb} outside curve`)
     }
-    if (levels[base + LEVELS_PER_CHAPTER - 1].queueA.length + levels[base + LEVELS_PER_CHAPTER - 1].queueB.length !== CHAPTER_ORB_MAX[c]) {
+    if (
+      levels[base + LEVELS_PER_CHAPTER - 1].queueA.length +
+        levels[base + LEVELS_PER_CHAPTER - 1].queueB.length !==
+      CHAPTER_ORB_MAX[c]
+    ) {
       errors.push(`chapter ${c + 1} finale should reach top of orb range`)
     }
   }
@@ -1459,9 +1704,12 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
     if (level <= LEVELS_PER_CHAPTER) {
       // Chapter 1 curve / shape invariants from REFINEMENT_V2 §1.6.
       if (level <= 3 && lv.colors !== 3) errors.push(`L${level} colors ${lv.colors} != 3`)
-      if (level >= 4 && level <= 5 && lv.colors !== 4) errors.push(`L${level} colors ${lv.colors} != 4`)
-      if (level >= 6 && level <= 8 && lv.colors !== 3) errors.push(`L${level} colors ${lv.colors} != 3`)
-      if (level >= 9 && level <= 12 && lv.colors !== 4) errors.push(`L${level} colors ${lv.colors} != 4`)
+      if (level >= 4 && level <= 5 && lv.colors !== 4)
+        errors.push(`L${level} colors ${lv.colors} != 4`)
+      if (level >= 6 && level <= 8 && lv.colors !== 3)
+        errors.push(`L${level} colors ${lv.colors} != 3`)
+      if (level >= 9 && level <= 12 && lv.colors !== 4)
+        errors.push(`L${level} colors ${lv.colors} != 4`)
       if (level >= 13 && lv.colors !== 5) errors.push(`L${level} colors ${lv.colors} != 5`)
       if (level <= 5 && dual) errors.push(`L${level} should be single-lane`)
       if (level === 6 && !dual) errors.push('L6 must be dual-lane')
@@ -1478,7 +1726,8 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
       }
       if (level >= 2 && total < 16) errors.push(`L${level} too short (${total})`)
       if (level <= 24 && total > 48) errors.push(`L${level} too long (${total})`)
-      if (level >= 25 && (total < 50 || total > 60)) errors.push(`L25 length ${total} out of 50..60`)
+      if (level >= 25 && (total < 50 || total > 60))
+        errors.push(`L25 length ${total} out of 50..60`)
       if (spec.cursed !== 0) errors.push(`L${level} chapter 1 must not contain cursed orbs`)
     }
 
@@ -1488,7 +1737,8 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
       const q = lv.queueA
       if (q.length !== 12) errors.push(`L1 length ${q.length} != 12`)
       if (!isNormalChar(q[0])) errors.push('L1 must start with a normal orb')
-      if (q[1] !== '1' || q[2] !== '2') errors.push('L1 combo/resonance lessons must follow amber+teal+violet')
+      if (q[1] !== '1' || q[2] !== '2')
+        errors.push('L1 combo/resonance lessons must follow amber+teal+violet')
       if (q[3] !== 'C' || q[4] !== '*' || q[5] !== 'B' || q[6] !== '*') {
         errors.push('L1 lesson order must be veiled, wildcard, veiled, wildcard')
       }

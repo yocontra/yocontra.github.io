@@ -31,8 +31,8 @@ const KIND_VEILED = 1
 const KIND_WILDCARD = 2
 const KIND_CURSED = 3
 
-const PM_MOD = 2147483647
-const PM_MUL = 48271
+const PM_MOD = 2_147_483_647
+const PM_MUL = 48_271
 
 export const DAILY_SPEED = 0.104
 export const DAILY_ORBS_PER_LANE = 12
@@ -43,7 +43,7 @@ export const DAILY_WILD = 2
 
 export const WEEKLY_ORBS_PER_LANE = 18
 export const WEEKLY_COLORS = 5
-export const WEEKLY_MOD_SPEEDS = [0.132, 0.106, 0.118, 0.100]
+export const WEEKLY_MOD_SPEEDS = [0.132, 0.106, 0.118, 0.1]
 export const WEEKLY_MOD_VEILED = [4, 9, 4, 4]
 export const WEEKLY_MOD_CURSED = [2, 4, 2, 9]
 export const WEEKLY_MOD_WILD = [3, 2, 7, 2]
@@ -88,7 +88,10 @@ function buildKindSequence(
   const seq = new Array<number>(n).fill(KIND_NORMAL)
   const used = new Array<boolean>(n).fill(false)
   if (pattern === 0 || pattern === 1) {
-    const order = pattern === 0 ? [KIND_VEILED, KIND_WILDCARD, KIND_CURSED] : [KIND_VEILED, KIND_CURSED, KIND_WILDCARD]
+    const order =
+      pattern === 0
+        ? [KIND_VEILED, KIND_WILDCARD, KIND_CURSED]
+        : [KIND_VEILED, KIND_CURSED, KIND_WILDCARD]
     const rem: Record<number, number> = {
       [KIND_VEILED]: veiled,
       [KIND_WILDCARD]: wild,
@@ -116,7 +119,7 @@ function buildKindSequence(
     for (let k = 0; k < pairs && starts.length > 0; k++) {
       const pick = Math.floor(((2 * k + 1) * starts.length) / (2 * pairs))
       const idx = starts[Math.min(starts.length - 1, pick)]
-      if (!used[idx] && !used[idx + 1]) {
+      if (!(used[idx] || used[idx + 1])) {
         used[idx] = true
         used[idx + 1] = true
         seq[idx] = KIND_WILDCARD
@@ -228,10 +231,7 @@ function generateCandidate(
 
   // Hue arrays: visible runs never exceed 2 of the same hue per lane, and the
   // two lanes never share a hue at the same position.
-  const hues: number[][] = [
-    new Array<number>(len).fill(0),
-    new Array<number>(len).fill(0),
-  ]
+  const hues: number[][] = [new Array<number>(len).fill(0), new Array<number>(len).fill(0)]
   for (let lane = 0; lane < lanes; lane++) {
     const last: number[] = []
     for (let p = 0; p < len; p++) {
@@ -268,7 +268,14 @@ function generateCandidate(
 }
 
 const MAX_GEN_ATTEMPTS = 256
-export const genStats = { dailyAttempts: 0, dailyRuns: 0, weeklyAttempts: 0, weeklyRuns: 0, dailyMax: 0, weeklyMax: 0 }
+export const genStats = {
+  dailyAttempts: 0,
+  dailyRuns: 0,
+  weeklyAttempts: 0,
+  weeklyRuns: 0,
+  dailyMax: 0,
+  weeklyMax: 0,
+}
 
 function candidatePasses(qA: string, qB: string, speed: number): boolean {
   const res = solveLevel(qA, qB, speed)
@@ -514,13 +521,17 @@ export function solveLevel(queueA: string, queueB: string, speed: number): Solve
 
 // ---- structural validation
 
-export function validateQueuePair(qA: string, qB: string, expect: {
-  len: number
-  colors: number
-  veiled: number
-  cursed: number
-  wild: number
-}): string | null {
+export function validateQueuePair(
+  qA: string,
+  qB: string,
+  expect: {
+    len: number
+    colors: number
+    veiled: number
+    cursed: number
+    wild: number
+  },
+): string | null {
   const lanes = [qA, qB]
   let v = 0
   let c = 0
@@ -575,7 +586,7 @@ export function validateQueuePair(qA: string, qB: string, expect: {
 function runChecks(): number {
   let failures = 0
   const dailySeeds: number[] = []
-  for (let i = 0; i < 3650; i++) dailySeeds.push(20805 + i)
+  for (let i = 0; i < 3650; i++) dailySeeds.push(20_805 + i)
   const weeklySeeds: number[] = []
   for (let i = 0; i < 520; i++) weeklySeeds.push(2972 + i)
 
@@ -601,7 +612,9 @@ function runChecks(): number {
     const res = solveLevel(qA, qB, DAILY_SPEED)
     if (!res.cleared || res.candlesLost !== 0 || res.minMargin < MIN_MARGIN) {
       failures++
-      console.error(`DAILY seed ${seed} failed solver: ${res.failure ?? 'margin'} margin=${res.minMargin.toFixed(3)}`)
+      console.error(
+        `DAILY seed ${seed} failed solver: ${res.failure ?? 'margin'} margin=${res.minMargin.toFixed(3)}`,
+      )
       continue
     }
     dailyPass++
@@ -627,7 +640,9 @@ function runChecks(): number {
     const res = solveLevel(qA, qB, WEEKLY_MOD_SPEEDS[mod])
     if (!res.cleared || res.candlesLost !== 0 || res.minMargin < MIN_MARGIN) {
       failures++
-      console.error(`WEEKLY seed ${seed} mod ${mod} failed solver: ${res.failure ?? 'margin'} margin=${res.minMargin.toFixed(3)}`)
+      console.error(
+        `WEEKLY seed ${seed} mod ${mod} failed solver: ${res.failure ?? 'margin'} margin=${res.minMargin.toFixed(3)}`,
+      )
       continue
     }
     weeklyPass++
