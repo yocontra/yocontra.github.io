@@ -57,6 +57,107 @@ fn orbCount() -> i32 {
     return clamp(i32(F.h5.w + 0.5), 0, MAX_ORBS);
 }
 
+// ---------------------------------------------------------------- adaptive quality tiers
+// UBO h10.w (byte offset 172) carries the renderer's adaptive quality (0.35..1.0).
+// q <= 0 (unwritten / default) or NaN means full quality. Lower tiers shrink every
+// heavy bounded loop via dynamic caps while keeping the same shading equations, so
+// brightness, hue and layout stay stable across tiers (no popping).
+fn qualityLevel() -> f32 {
+    let q = F.h10.w;
+    if (q > 0.0) { return clamp(q, 0.35, 1.0); }
+    return 1.0;
+}
+
+// 0 = full (q >= 0.85), 1 = q < 0.85, 2 = q < 0.65, 3 = q < 0.45
+fn qualityTier() -> i32 {
+    let q = qualityLevel();
+    if (q < 0.45) { return 3; }
+    if (q < 0.65) { return 2; }
+    if (q < 0.85) { return 1; }
+    return 0;
+}
+
+// primary raymarch step cap: 92 / 74 / 58 / 44
+fn qPrimarySteps() -> i32 {
+    let t = qualityTier();
+    if (t == 3) { return 44; }
+    if (t == 2) { return 58; }
+    if (t == 1) { return 74; }
+    return 92;
+}
+
+// sphere-trace step length factor: slightly longer strides at lower tiers so the
+// reduced step cap still reaches far hits cleanly
+fn qMarchScale() -> f32 {
+    let t = qualityTier();
+    if (t == 3) { return 0.98; }
+    if (t == 2) { return 0.94; }
+    if (t == 1) { return 0.90; }
+    return 0.85;
+}
+
+// cloche interior refraction steps: 24 -> 16 / 12 / 8
+fn qClocheSteps() -> i32 {
+    let t = qualityTier();
+    if (t == 3) { return 8; }
+    if (t == 2) { return 12; }
+    if (t == 1) { return 16; }
+    return 24;
+}
+
+// lacquer table reflection steps: 18 -> 12 / 8 / 6
+fn qReflSteps() -> i32 {
+    let t = qualityTier();
+    if (t == 3) { return 6; }
+    if (t == 2) { return 8; }
+    if (t == 1) { return 12; }
+    return 18;
+}
+
+// orb / emitter lens background probe steps: 14 -> 10 / 6 / 4
+fn qLensSteps() -> i32 {
+    let t = qualityTier();
+    if (t == 3) { return 4; }
+    if (t == 2) { return 6; }
+    if (t == 1) { return 10; }
+    return 14;
+}
+
+// flame volumetric samples (constant total integration length): 16 -> 12 / 8 / 5
+fn qFlameSteps() -> i32 {
+    let t = qualityTier();
+    if (t == 3) { return 5; }
+    if (t == 2) { return 8; }
+    if (t == 1) { return 12; }
+    return 16;
+}
+
+// soft shadow steps: 14 -> 10 / 8 / 6
+fn qShadowSteps() -> i32 {
+    let t = qualityTier();
+    if (t == 3) { return 6; }
+    if (t == 2) { return 8; }
+    if (t == 1) { return 10; }
+    return 14;
+}
+
+// ambient occlusion tap count (with weight gain to preserve darkening): 4 -> 3 / 2 / 1
+fn qAoSamples() -> i32 {
+    let t = qualityTier();
+    if (t == 3) { return 1; }
+    if (t == 2) { return 2; }
+    if (t == 1) { return 3; }
+    return 4;
+}
+
+fn qAoGain() -> f32 {
+    let t = qualityTier();
+    if (t == 3) { return 2.05; }
+    if (t == 2) { return 1.62; }
+    if (t == 1) { return 1.28; }
+    return 1.0;
+}
+
 // ---------------------------------------------------------------- noise
 
 fn hash2(p: vec2<f32>) -> f32 {
@@ -759,7 +860,7 @@ fn calcNormal(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec3<f32> {
     return normalizeSafe(vec3<f32>(a - d, b - d, c - d) + vec3<f32>(1e-6, 0.0, 0.0));
 }
 
-fn march(ro: vec3<f32>, rd: vec3<f32>, withGlass: bool, tmax: f32, steps: i32, withProps: bool) -> vec2<f32> {
+fn march(ro: vec3<f32>, rd: vec3<f32>, withGlass: bool, tmax: f32, steps: i32, withProps: bool, stepK: f32) -> vec2<f32> {
     var t = 0.0;
     var m = -1.0;
     for (var i = 0; i < 96; i = i + 1) {
@@ -770,7 +871,7 @@ fn march(ro: vec3<f32>, rd: vec3<f32>, withGlass: bool, tmax: f32, steps: i32, w
             m = h.y;
             break;
         }
-        t = t + h.x * 0.85;
+        t = t + h.x * stepK;
         if (t > tmax) { break; }
     }
     if (m < 0.0) { return vec2<f32>(tmax, -1.0); }
@@ -780,10 +881,15 @@ fn march(ro: vec3<f32>, rd: vec3<f32>, withGlass: bool, tmax: f32, steps: i32, w
 fn softShadow(p: vec3<f32>, l: vec3<f32>) -> f32 {
     var res = 1.0;
     var t = 0.035;
+    let maxS = qShadowSteps();
+    let tier = qualityTier();
+    let minStep = select(0.03, 0.042, tier >= 2);
+    let maxStep = select(0.26, 0.34, tier >= 2);
     for (var i = 0; i < 14; i = i + 1) {
+        if (i >= maxS) { break; }
         let h = mapScene(p + l * t, false, false).x;
         res = min(res, 10.0 * h / t);
-        t = t + clamp(h, 0.03, 0.26);
+        t = t + clamp(h, minStep, maxStep);
         if (res < 0.015 || t > 2.8) { break; }
     }
     return clamp(res, 0.0, 1.0);
@@ -792,13 +898,16 @@ fn softShadow(p: vec3<f32>, l: vec3<f32>) -> f32 {
 fn calcAO(p: vec3<f32>, n: vec3<f32>) -> f32 {
     var occ = 0.0;
     var sca = 1.0;
+    let maxN = qAoSamples();
     for (var i = 0; i < 4; i = i + 1) {
+        if (i >= maxN) { break; }
         let h = 0.016 + 0.080 * f32(i);
         let d = mapScene(p + n * h, false, false).x;
         occ = occ + max(h - d, 0.0) * sca;
         sca = sca * 0.72;
     }
-    return clamp(1.0 - 2.1 * occ, 0.0, 1.0);
+    // fewer taps sample the near field only: rescale so AO depth stays close to full
+    return clamp(1.0 - 2.1 * occ * qAoGain(), 0.0, 1.0);
 }
 
 // ---------------------------------------------------------------- environment & materials
@@ -1692,7 +1801,7 @@ fn orbIsRes(lead: f32) -> bool {
 // Single-bounce background lookup seen through a glass lens: march the main scene
 // (without the cloche/props) along the transmitted ray and shade whatever it hits.
 fn refractBg(ro: vec3<f32>, rd: vec3<f32>, tmax: f32, steps: i32) -> vec3<f32> {
-    let h = march(ro, rd, false, tmax, steps, false);
+    let h = march(ro, rd, false, tmax, steps, false, qMarchScale());
     if (h.y >= 0.0) {
         let hp = ro + rd * h.x;
         let hn = calcNormal(hp, false, false);
@@ -1704,6 +1813,7 @@ fn refractBg(ro: vec3<f32>, rd: vec3<f32>, tmax: f32, steps: i32) -> vec3<f32> {
 // Trace a view ray through a clear glass sphere (ior ~1.49): refract in, fold once on
 // total internal reflection at the back wall if needed, refract out, probe the scene.
 fn glassLensBg(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, center: vec3<f32>, R: f32) -> vec3<f32> {
+    let ls = qLensSteps();
     var rv = refract(rd, n, 0.67);
     if (dot(rv, rv) < 0.001) { rv = reflect(rd, n); }
     rv = normalizeSafe(rv);
@@ -1719,9 +1829,9 @@ fn glassLensBg(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, center: vec3<f32>, R: 
         let exitN2 = normalizeSafe(exitP2 - center);
         rdOut = refract(rv2, -exitN2, 1.49);
         if (dot(rdOut, rdOut) < 0.001) { rdOut = reflect(rv2, exitN2); }
-        return refractBg(exitP2 + rdOut * (0.008 + 0.05 * R), rdOut, 3.4, 14);
+        return refractBg(exitP2 + rdOut * (0.008 + 0.05 * R), rdOut, 3.4, ls);
     }
-    return refractBg(exitP + rdOut * (0.008 + 0.05 * R), rdOut, 3.4, 14);
+    return refractBg(exitP + rdOut * (0.008 + 0.05 * R), rdOut, 3.4, ls);
 }
 
 fn shadeOrb(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32> {
@@ -2361,8 +2471,12 @@ fn flameEmission(p: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let breath = 0.88 + 0.09 * sin(t * 7.3 + cf * 2.1) + 0.04 * sin(t * 13.1 + cf * 0.7);
 
     var e = vec3<f32>(0.0);
-    let ds = 0.0052 * sc;
+    // dynamic sample count keeps total integration length (0.0832*sc) and per-step
+    // weight constant, so flame brightness stays identical across quality tiers
+    let fSteps = qFlameSteps();
+    let ds = (0.0832 * sc) / f32(fSteps);
     for (var i = 0; i < 16; i = i + 1) {
+        if (i >= fSteps) { break; }
         let ps = p + rd * ((f32(i) + 0.5) * ds);
         let x = ps - base;
         let h = x.y / H;
@@ -2411,7 +2525,7 @@ fn flameEmission(p: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
                 // ember at the wick root
                 let wickD = length(x - vec3<f32>(0.0, 0.005, 0.0));
                 em = em + vec3<f32>(1.0, 0.42, 0.10) * (exp(-wickD * wickD * 8600.0) * 0.9);
-                e = e + em * (ds * radial * 42.0);
+                e = e + em * (radial * 0.2184);
             }
         }
     }
@@ -2803,7 +2917,7 @@ fn shadeGlass(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     var rdir = refract(rd, nR, 0.86);
     if (dot(rdir, rdir) < 0.001) { rdir = rd; }
     rdir = normalizeSafe(rdir);
-    let trans = march(p + rdir * 0.06, rdir, false, 5.0, 24, false);
+    let trans = march(p + rdir * 0.06, rdir, false, 5.0, qClocheSteps(), false, qMarchScale());
     // Transmitted room depth: clear cool room wash with a moonlit backlight panel behind the
     // spirit, plus a volumetric spectral haze pooling around the apparition inside the crystal.
     var inner = clocheRoom(rdir, t);
@@ -2894,7 +3008,7 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
         r = normalizeSafe(r + jit);
         r = normalizeSafe(vec3<f32>(r.x, max(r.y, 0.04), r.z));
         let ro = p + n * 0.008;
-        let rh = march(ro, r, false, 3.4, 18, false);
+        let rh = march(ro, r, false, 3.4, qReflSteps(), false, qMarchScale());
         let gloss = 0.64 + 0.08 * grainR;
         if (rh.y >= 0.0) {
             let rp = ro + r * rh.x;
@@ -3066,7 +3180,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 
     var col = vec3<f32>(0.0);
     var depth = 14.0;
-    let h = march(ro, rd, true, 16.0, 92, true);
+    let h = march(ro, rd, true, 16.0, qPrimarySteps(), true, qMarchScale());
     if (h.y >= 0.0) {
         let hp = ro + rd * h.x;
         let hn = calcNormal(hp, true, i32(h.y) >= 14);

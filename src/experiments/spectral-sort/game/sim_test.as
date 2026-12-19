@@ -1,4 +1,4 @@
-// Unit tests for the Spectral Sort twin-currents simulation (edit-time only).
+// Unit tests for the Spectral Sort Zuma marble-shooter simulation (edit-time only).
 
 import { Tests } from "rive/test";
 import {
@@ -14,35 +14,38 @@ import {
     MODE_DAILY,
     MODE_WEEKLY,
     MODE_ENDLESS,
-    WEEKLY_MOD_COUNT,
     WEEKLY_MOD_NAMES,
     LANE_OUTER,
     LANE_INNER,
-    LEAD_START,
-    GAP_NORMAL,
-    GAP_VEILED,
-    GAP_CURSED,
-    GATE_A,
-    RAIL_R,
-    INNER_R,
-    ORB_Y,
-    INNER_ORB_Y,
-    RES_DIST,
-    ARC_LEN,
-    MAX_LEAD,
+    MAX_CHAIN,
     MAX_ORBS,
-    MAX_FLIGHTS,
+    PATH_Y,
+    ORB_RADIUS,
+    HIT_RADIUS,
+    SPACING,
+    SHOOTER_X,
+    SHOOTER_Y,
+    SHOT_SPEED,
+    SHOT_LIFE,
+    AIM_MAX,
+    TABLE_RADIUS,
+    BREACH_REWIND,
+    COMBO_TIME,
+    WEEKLY_SPEEDS,
+    ENDLESS_SPEED_RAMP,
+    POP_BASE,
+    BONUS_MATCH4,
+    BONUS_MANIFEST,
+    BONUS_CASCADE,
+    BONUS_VEILED,
+    BONUS_CURSED,
+    BONUS_BURST,
+    START_DELAY,
+    speedFromRad,
     emitterX,
     emitterZ,
-    dailyQueueA,
-    dailyQueueB,
-    weeklyQueueA,
-    weeklyQueueB,
 } from "./sim";
 import {
-    CHAPTER_COUNT,
-    LEVELS_PER_CHAPTER,
-    CHAPTER_NAMES,
     LEVEL_COUNT,
     LEVEL_NAMES,
     LEVEL_QUEUES_A,
@@ -55,46 +58,41 @@ import {
 function near(a: f64, b: f64): bool {
     let d = a - b;
     if (d < 0.0) { d = -d; }
-    return d < 0.001;
+    return d < 0.002;
+}
+
+function nearEps(a: f32, b: f32, eps: f32): bool {
+    let d = a - b;
+    if (d < 0.0) { d = -d; }
+    return d < eps;
 }
 
 function tickFor(sim: Sim, seconds: f32): void {
     let steps = <i32>Math.ceil(<f64>(seconds * 60.0));
-    for (let i = 0; i < steps; i++) {
+    let i = 0;
+    while (i < steps) {
         sim.tick(1.0 / 60.0);
+        i += 1;
     }
 }
 
-// Build a synthetic level state on top of loadLevel(0) with explicit lane queues.
-function setup(sim: Sim, codesA: StaticArray<i32>, na: i32, codesB: StaticArray<i32>, nb: i32): void {
-    sim.loadLevel(0);
-    sim.total[0] = na;
-    sim.total[1] = nb;
-    for (let i = 0; i < na; i++) { sim.queueA[i] = codesA[i]; }
-    for (let i = 0; i < nb; i++) { sim.queueB[i] = codesB[i]; }
-    sim.laneCount = nb > 0 ? 2 : 1;
-    sim.head[0] = 0;
-    sim.head[1] = 0;
-    sim.leadDist[0] = LEAD_START;
-    sim.leadDist[1] = LEAD_START;
-    sim.speed = 0.0;
-    sim.speedNow = 0.0;
-    sim.startDelay = 0.0;
-    sim.activeMask = 31;
-    sim.activeColors = 5;
-    sim.candlesMax = 3;
-    sim.candlesLeft = 3;
-    sim.practice = false;
-    sim.state = STATE_PLAYING;
-    sim.stateTimer = 0.0;
+function tickShot(sim: Sim, maxSteps: i32): i32 {
+    let steps = 0;
+    while (sim.shotActive && steps < maxSteps) {
+        sim.tick(1.0 / 60.0);
+        steps += 1;
+    }
+    return steps;
 }
 
-function setupSingle(sim: Sim, codes: StaticArray<i32>, n: i32): void {
-    setup(sim, codes, n, codes, 0);
+function baseD(sim: Sim): f32 {
+    // ~63.3% along the serpentine is the middle front arc apex, clear tangent for aiming tests.
+    return sim.pathLength() * 0.633;
 }
 
-function fillCodes(arr: StaticArray<i32>, n: i32, value: i32): void {
-    for (let i = 0; i < n; i++) { arr[i] = value; }
+function orbCode(hue: i32, kind: i32): i32 {
+    if (kind == KIND_WILDCARD) { return KIND_WILDCARD << 3; }
+    return hue | (kind << 3);
 }
 
 function codeFromStringAt(q: string, i: i32): i32 {
@@ -105,2396 +103,1859 @@ function codeFromStringAt(q: string, i: i32): i32 {
     return c - 48;
 }
 
-function laneMatchesString(sim: Sim, lane: i32, q: string): bool {
-    if (sim.laneTotal(lane) != <i32>q.length) { return false; }
-    for (let i = 0; i < <i32>q.length; i++) {
-        let code = lane == LANE_INNER ? sim.queueB[i] : sim.queueA[i];
-        if (code != codeFromStringAt(q, i)) { return false; }
+// Clean deterministic state after loadLevel(0), with no start delay or motion.
+function fresh(sim: Sim): void {
+    sim.loadLevel(0);
+    sim.startDelay = 0.0;
+    sim.practice = false;
+    sim.state = STATE_PLAYING;
+    sim.stateTimer = 0.0;
+    sim.candlesMax = 3;
+    sim.candlesLeft = 3;
+    sim.speed = 0.0;
+    sim.speedNow = 0.0;
+    sim.slowTimer = 0.0;
+    sim.graceTimer = 0.0;
+    sim.fireCooldown = 0.0;
+    sim.shotActive = false;
+    sim.shotT = 0.0;
+    sim.shotVX = 0.0;
+    sim.shotVZ = 0.0;
+    sim.combo = 0;
+    sim.maxCombo = 0;
+    sim.comboTimer = 0.0;
+    sim.score = 0;
+    sim.absorbed = 0;
+    sim.cleared = 0;
+    sim.totalOrbs = 0;
+    sim.remainingOrbs = 0;
+    sim.popsCount = 0;
+    sim.popsSinceShot = 0;
+    sim.shotsFired = 0;
+    sim.burstCount = 0;
+    sim.poppedVeiled = 0;
+    sim.poppedWild = 0;
+    sim.poppedCursed = 0;
+    sim.activeColors = 5;
+    sim.activeMask = 31;
+    sim.chainCount = 0;
+    sim.queueCount = 0;
+    sim.spawnIndex = 0;
+    sim.deferredCount = 0;
+    sim.lastResonant = false;
+    sim.lastManifest = false;
+    sim.lastBreach = false;
+    sim.lastPopCount = 0;
+    sim.lastGain = 0;
+    sim.heldHue = 0;
+    sim.nextHue = 0;
+    sim.hueCursor = 0;
+    sim.wrongTaps = 0;
+    sim.candlesMax = 3;
+    sim.aimAngle = 0.0;
+    sim.aimX = 0.0;
+    sim.aimZ = -1.0;
+    let i = 0;
+    while (i < MAX_CHAIN) {
+        sim.seamFlag[i] = 0;
+        i += 1;
     }
-    return true;
 }
 
-function queueCounts(q: string, kind: i32): i32 {
-    let n = 0;
-    let len = <i32>q.length;
-    for (let i = 0; i < len; i++) {
-        let code = codeFromStringAt(q, i);
-        if (((code >> 3) & 7) == kind) { n += 1; }
+// Replace only the chain (leaves run counters alone so combo tests can chain pops).
+function placeChain(sim: Sim, codes: StaticArray<i32>, dists: StaticArray<f32>, n: i32): void {
+    sim.chainCount = n;
+    let i = 0;
+    while (i < n) {
+        sim.chainCode[i] = codes[i];
+        sim.chainDist[i] = dists[i];
+        sim.seamFlag[i] = 0;
+        i += 1;
     }
-    return n;
-}
-
-function laneCharKind(q: string, p: i32): i32 {
-    let c = <i32>q.charCodeAt(p);
-    if (c == 42) { return 2; }
-    if (c >= 48 && c <= 52) { return 0; }
-    if (c >= 65 && c <= 69) { return 1; }
-    if (c >= 70 && c <= 74) { return 3; }
-    return -1;
-}
-
-function laneKindTotal(q: string, kind: i32): i32 {
-    let n = 0;
-    let len = <i32>q.length;
-    for (let p = 0; p < len; p++) {
-        if (laneCharKind(q, p) == kind) { n += 1; }
+    while (i < MAX_CHAIN) {
+        sim.seamFlag[i] = 0;
+        i += 1;
     }
-    return n;
+    sim.queueCount = 0;
+    sim.spawnIndex = 0;
+    sim.deferredCount = 0;
+    sim.totalOrbs = n;
+    sim.remainingOrbs = n;
+    sim.shotActive = false;
+    sim.shotT = 0.0;
+    sim.fireCooldown = 0.0;
 }
 
-function levelKindTotal(idx: i32, kind: i32): i32 {
-    return laneKindTotal(LEVEL_QUEUES_A[idx], kind) + laneKindTotal(LEVEL_QUEUES_B[idx], kind);
+function aimBall(sim: Sim, index: i32, offset: f32): void {
+    let d = sim.chainDist[index];
+    let bx = sim.pathPointX(d);
+    let bz = sim.pathPointZ(d);
+    let tx = sim.pathTangentX(d);
+    let tz = sim.pathTangentZ(d);
+    sim.aimAt(bx + tx * offset, bz + tz * offset);
 }
 
-function firstSpecialAt(q: string): i32 {
-    let len = <i32>q.length;
-    for (let p = 0; p < len; p++) {
-        if (laneCharKind(q, p) != 0) { return p; }
-    }
-    return len;
+function fireAtBall(sim: Sim, hue: i32, index: i32, offset: f32): bool {
+    sim.heldHue = hue;
+    sim.nextHue = hue;
+    aimBall(sim, index, offset);
+    return sim.fire();
 }
 
-function alignedWildPairCount(qa: string, qb: string): i32 {
-    let lenA = <i32>qa.length;
-    let lenB = <i32>qb.length;
-    let len = lenA < lenB ? lenA : lenB;
-    let n = 0;
-    for (let p = 0; p < len; p++) {
-        if (<i32>qa.charCodeAt(p) == 42 && <i32>qb.charCodeAt(p) == 42) { n += 1; }
-    }
-    return n;
+function placePairPlusSentinel(sim: Sim, hue: i32, sentinel: i32): void {
+    let codes = new StaticArray<i32>(3);
+    let dists = new StaticArray<f32>(3);
+    let b = baseD(sim);
+    codes[0] = orbCode(hue, KIND_NORMAL);
+    codes[1] = orbCode(hue, KIND_NORMAL);
+    codes[2] = orbCode(sentinel, KIND_NORMAL);
+    dists[0] = b;
+    dists[1] = b - 0.26;
+    dists[2] = b - 0.52;
+    placeChain(sim, codes, dists, 3);
 }
 
-function laneHasAdjacentSpecials(q: string): bool {
-    let len = <i32>q.length;
-    for (let p = 1; p < len; p++) {
-        let k1 = laneCharKind(q, p);
-        let k0 = laneCharKind(q, p - 1);
-        if (k1 != 0 && k1 != -1 && k0 != 0 && k0 != -1) { return true; }
+function popPair(sim: Sim, hue: i32, sentinel: i32): void {
+    placePairPlusSentinel(sim, hue, sentinel);
+    fireAtBall(sim, hue, 0, 0.0);
+    tickShot(sim, 200);
+}
+
+// ---- Auto-player helpers (targets clear-line balls that complete a match).
+
+function compatibleBall(sim: Sim, idx: i32, hue: i32): bool {
+    if (sim.ballKind(idx) == KIND_WILDCARD) { return true; }
+    return sim.ballHue(idx) == hue;
+}
+
+function hasPairAt(sim: Sim, idx: i32, hue: i32): bool {
+    if (!compatibleBall(sim, idx, hue)) { return false; }
+    if (idx > 0 && compatibleBall(sim, idx - 1, hue)) { return true; }
+    if (idx + 1 < sim.chainCount && compatibleBall(sim, idx + 1, hue)) { return true; }
+    return false;
+}
+
+function clearAimAt(sim: Sim, idx: i32): bool {
+    let d = sim.chainDist[idx];
+    let bx = sim.pathPointX(d);
+    let bz = sim.pathPointZ(d);
+    let dx = bx - sim.shooterX;
+    let dz = bz - sim.shooterZ;
+    let dist = <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+    sim.aimAt(bx, bz);
+    if (!sim.guideHit) { return false; }
+    return sim.guideDist >= dist - HIT_RADIUS - 0.05;
+}
+
+function tryAimForHue(sim: Sim, hue: i32, requirePair: bool): bool {
+    let i = 0;
+    while (i < sim.chainCount) {
+        let ok = requirePair ? hasPairAt(sim, i, hue) : compatibleBall(sim, i, hue);
+        if (ok) {
+            if (clearAimAt(sim, i)) { return true; }
+        }
+        i += 1;
     }
     return false;
 }
 
-function laneCursedSpaced(q: string): bool {
-    let last = -10;
-    let len = <i32>q.length;
-    for (let p = 0; p < len; p++) {
-        if (laneCharKind(q, p) == 3) {
-            if (p - last < 2) { return false; }
-            last = p;
-        }
+function chooseAutoAim(sim: Sim): bool {
+    let h = sim.heldHue;
+    let n = sim.nextHue;
+    if (tryAimForHue(sim, h, true)) { return true; }
+    if (tryAimForHue(sim, n, true)) {
+        sim.swapOrb();
+        return true;
     }
-    return true;
+    if (tryAimForHue(sim, h, false)) { return true; }
+    if (tryAimForHue(sim, n, false)) {
+        sim.swapOrb();
+        return true;
+    }
+    // Last resort: clear shot at the frontmost visible ball.
+    let i = 0;
+    while (i < sim.chainCount) {
+        if (clearAimAt(sim, i)) { return true; }
+        i += 1;
+    }
+    return false;
 }
 
-function autoTapWin(sim: Sim, maxTaps: i32): i32 {
-    sim.startDelay = 0.0;
-    let taps = 0;
-    while (sim.state == STATE_PLAYING && taps < maxTaps) {
-        let lane = -1;
-        if (sim.laneActive(LANE_OUTER)) { lane = LANE_OUTER; }
-        else if (sim.laneActive(LANE_INNER)) { lane = LANE_INNER; }
-        if (lane < 0) { break; }
-        let kind = sim.leadKind(lane);
-        let j = kind == KIND_WILDCARD ? 0 : sim.leadHue(lane);
-        sim.tapEmitter(j);
-        taps += 1;
+function autoPlayWin(sim: Sim, maxSeconds: f32, maxShots: i32): bool {
+    let t: f32 = 0.0;
+    let shots = 0;
+    while (t < maxSeconds && sim.state == STATE_PLAYING && shots < maxShots) {
+        if (!sim.shotActive && sim.fireCooldown <= 0.0 && sim.startDelay <= 0.0 && sim.chainCount > 0) {
+            if (chooseAutoAim(sim)) {
+                if (sim.fire()) { shots += 1; }
+            }
+        }
+        sim.tick(1.0 / 60.0);
+        t += 1.0 / 60.0;
     }
-    return taps;
+    return sim.state == STATE_WON;
 }
 
 export class SimTests extends Tests {
     override run(): void {
-        group("level data", () => {
-            test("level 1 loads tutorial defaults", (expect) => {
+        group("path & geometry", () => {
+            test("path length and endpoints are deterministic", (expect) => {
                 let sim = new Sim();
-                sim.loadLevel(0);
-                expect.that(sim.levelName() == LEVEL_NAMES[0]).is(true);
-                expect.that(sim.levelName()).is("First Light");
-                expect.that(sim.laneCount).is(1);
-                expect.that(sim.laneTotal(LANE_OUTER)).is(12);
-                expect.that(sim.laneTotal(LANE_INNER)).is(0);
-                expect.that(sim.activeColors).is(3);
-                expect.that(sim.activeMask).is(7);
-                expect.that(sim.candlesMax).is(3);
-                expect.that(sim.candlesLeft).is(3);
-                expect.that(sim.score).is(0);
-                expect.that(sim.combo).is(0);
-                expect.that(sim.absorbed).is(0);
-                expect.that(sim.wrongTaps).is(0);
-                expect.that(sim.state).is(STATE_PLAYING);
-                expect.that(sim.practice).is(false);
-                expect.that(sim.startDelay > 0.8).is(true);
-                expect.that(near(<f64>sim.speed, <f64>LEVEL_SPEEDS[0])).is(true);
-                expect.that(sim.resFlash).is(0.0);
-                expect.that(sim.shake).is(0.0);
-                expect.that(sim.lastResonant).is(false);
-                expect.that(sim.lastLane).is(LANE_OUTER);
-                expect.that(sim.laneLeadDist(0) == LEAD_START).is(true);
-                expect.that(sim.leadKind(0)).is(KIND_NORMAL);
-                expect.that(sim.leadHue(0)).is(0);
-                expect.that(sim.laneActive(0)).is(true);
-                expect.that(sim.laneActive(1)).is(false);
-                expect.that(sim.laneActive(2)).is(false);
-                expect.that(sim.leadCode(1)).is(-1);
-                expect.that(sim.leadHue(1)).is(-1);
-                expect.that(sim.leadKind(1)).is(-1);
-                expect.that(sim.leadCracked(1)).is(false);
+                let len = sim.pathLength();
+                expect.that(len > 9.0 && len < 11.0).is(true);
+                expect.that(near(<f64>len, <f64>sim.pathLen)).is(true);
+                let sx = sim.pathPointX(0.0);
+                let sz = sim.pathPointZ(0.0);
+                let ex = sim.pathPointX(len);
+                let ez = sim.pathPointZ(len);
+                // Front-left outer start (-1.522, 0.554), right-front goal (0.624, 0.36).
+                expect.that(near(<f64>sx, -1.5223)).is(true);
+                expect.that(near(<f64>sz, 0.5541)).is(true);
+                expect.that(sx < 0.0 && sz > 0.0).is(true);
+                expect.that(near(<f64>ex, 0.6235)).is(true);
+                expect.that(near(<f64>ez, 0.36)).is(true);
+                expect.that(ex > 0.0 && ez > 0.0).is(true);
+                let sim2 = new Sim();
+                expect.that(near(<f64>sim2.pathLength(), <f64>len)).is(true);
+                expect.that(near(<f64>sim2.pathPointX(3.0), <f64>sim.pathPointX(3.0))).is(true);
             });
 
-            test("level 1 queue has required tutorial kinds", (expect) => {
+            test("path sampling is uniform arc-length and smooth", (expect) => {
                 let sim = new Sim();
-                sim.loadLevel(0);
-                expect.that(sim.remainingKind(KIND_NORMAL)).is(8);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(2);
-                expect.that(sim.remainingKind(KIND_WILDCARD)).is(2);
-                expect.that(sim.queueA[0]).is(0);
-                expect.that(sim.queueA[1]).is(1);
-                expect.that(sim.queueA[2]).is(2);
-                expect.that(sim.queueA[3] == (2 | (KIND_VEILED << 3))).is(true);
-                expect.that(sim.queueA[4] == (KIND_WILDCARD << 3)).is(true);
-                expect.that(sim.queueA[5] == (1 | (KIND_VEILED << 3))).is(true);
-                expect.that(sim.queueA[6] == (KIND_WILDCARD << 3)).is(true);
-            });
-
-            test("level 6 is dual lane (Twin Currents)", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(5);
-                expect.that(sim.levelName()).is("Twin Currents");
-                expect.that(sim.laneCount).is(2);
-                expect.that(sim.laneTotal(LANE_OUTER)).is(10);
-                expect.that(sim.laneTotal(LANE_INNER)).is(10);
-                expect.that(sim.laneActive(0)).is(true);
-                expect.that(sim.laneActive(1)).is(true);
-                expect.that(sim.laneLeadDist(0) == LEAD_START).is(true);
-                expect.that(sim.laneLeadDist(1) == LEAD_START).is(true);
-                expect.that(sim.activeColors).is(3);
-                expect.that(sim.activeMask).is(7);
-            });
-
-            test("level 8 introduces wildcards on two lanes", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(7);
-                expect.that(sim.levelName()).is("Wild Card");
-                expect.that(sim.laneCount).is(2);
-                expect.that(sim.remainingKind(KIND_WILDCARD) > 0).is(true);
-                expect.that(sim.activeColors).is(3);
-            });
-
-            test("chapter 1 levels 13-25 use five colors and two lanes", (expect) => {
-                let sim = new Sim();
+                let len = sim.pathLength();
+                let samples = 60;
+                let step = len / <f32>samples;
+                let px = sim.pathPointX(0.0);
+                let pz = sim.pathPointZ(0.0);
                 let ok = true;
-                for (let idx = 12; idx < 25; idx++) {
-                    sim.loadLevel(idx);
-                    if (sim.activeColors != 5) { ok = false; }
-                    if (sim.activeMask != 31) { ok = false; }
-                    if (sim.laneCount != 2) { ok = false; }
-                    if (sim.laneTotal(0) <= 0) { ok = false; }
-                    if (sim.laneTotal(1) <= 0) { ok = false; }
+                let i = 1;
+                while (i <= samples) {
+                    let d = step * <f32>i;
+                    if (d > len) { d = len; }
+                    let x = sim.pathPointX(d);
+                    let z = sim.pathPointZ(d);
+                    let seg = <f32>Math.sqrt(<f64>((x - px) * (x - px) + (z - pz) * (z - pz)));
+                    if (seg < step * 0.86 || seg > step * 1.03) { ok = false; }
+                    px = x;
+                    pz = z;
+                    i += 1;
                 }
                 expect.that(ok).is(true);
-                expect.that(LEVEL_COUNT).is(300);
+                // Three nested front arcs cross x=0 at z ~1.62, ~1.14 and ~0.72.
+                let outer = false;
+                let mid = false;
+                let inner = false;
+                let k = 0;
+                while (k <= 256) {
+                    let d2 = len * <f32>k / 256.0;
+                    let x2 = sim.pathPointX(d2);
+                    if (x2 < 0.04 && x2 > -0.04) {
+                        let z2 = sim.pathPointZ(d2);
+                        if (z2 > 1.5 && z2 < 1.66) { outer = true; }
+                        if (z2 > 1.05 && z2 < 1.22) { mid = true; }
+                        if (z2 > 0.65 && z2 < 0.8) { inner = true; }
+                    }
+                    k += 1;
+                }
+                expect.that(outer).is(true);
+                expect.that(mid).is(true);
+                expect.that(inner).is(true);
             });
 
-            test("level 25 finale is dual lane with all mechanics", (expect) => {
+            test("path stays front-visible on table and away from shooter", (expect) => {
                 let sim = new Sim();
-                sim.loadLevel(24);
-                expect.that(sim.levelName()).is("The Medium");
-                expect.that(sim.laneCount).is(2);
-                expect.that(sim.activeColors).is(5);
-                expect.that(sim.remainingKind(KIND_NORMAL) > 0).is(true);
-                expect.that(sim.remainingKind(KIND_VEILED) > 0).is(true);
-                expect.that(sim.remainingKind(KIND_WILDCARD) > 0).is(true);
-                expect.that(sim.laneTotal(0) + sim.laneTotal(1) >= 50).is(true);
+                let len = sim.pathLength();
+                let minShooter: f32 = 100.0;
+                let maxR: f32 = 0.0;
+                let minR: f32 = 100.0;
+                let minZ: f32 = 100.0;
+                let maxZ: f32 = -100.0;
+                let i = 0;
+                while (i <= 200) {
+                    let d = len * <f32>i / 200.0;
+                    let x = sim.pathPointX(d);
+                    let z = sim.pathPointZ(d);
+                    let r = <f32>Math.sqrt(<f64>(x * x + z * z));
+                    if (r > maxR) { maxR = r; }
+                    if (r < minR) { minR = r; }
+                    if (z < minZ) { minZ = z; }
+                    if (z > maxZ) { maxZ = z; }
+                    expect.that(r < TABLE_RADIUS).is(true);
+                    let dx = x - sim.shooterX;
+                    let dz = z - sim.shooterZ;
+                    let sd = <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+                    if (sd < minShooter) { minShooter = sd; }
+                    i += 1;
+                }
+                expect.that(maxR <= 1.8 && maxR > 1.58).is(true);
+                expect.that(minR >= 0.68 && minR <= 0.76).is(true);
+                expect.that(minZ >= 0.15).is(true);
+                expect.that(maxZ > 1.58 && maxZ < 1.66).is(true);
+                expect.that(minShooter > 0.4).is(true);
+                expect.that(sim.shooterX == SHOOTER_X).is(true);
+                expect.that(sim.shooterY == SHOOTER_Y).is(true);
+                expect.that(near(<f64>sim.shooterZ, 2.15)).is(true);
+                expect.that(sim.shooterZ >= 2.05 && sim.shooterZ <= 2.25).is(true);
             });
 
-            test("all 300 levels load consistently", (expect) => {
+            test("tangents are unit length and follow finite differences", (expect) => {
                 let sim = new Sim();
+                let len = sim.pathLength();
                 let ok = true;
-                for (let idx = 0; idx < LEVEL_COUNT; idx++) {
-                    sim.loadLevel(idx);
-                    if (sim.levelIndex != idx) { ok = false; }
-                    if (sim.mode != MODE_CAMPAIGN) { ok = false; }
-                    if (sim.weekMod != 0) { ok = false; }
-                    if (sim.seed != 0) { ok = false; }
-                    if (sim.state != STATE_PLAYING) { ok = false; }
-                    if (sim.levelName() != LEVEL_NAMES[idx]) { ok = false; }
-                    if (sim.laneCount < 1 || sim.laneCount > 2) { ok = false; }
-                    if (sim.laneTotal(0) <= 0) { ok = false; }
-                    let dual = sim.laneTotal(1) > 0;
-                    if (dual && sim.laneCount != 2) { ok = false; }
-                    if (!dual && sim.laneCount != 1) { ok = false; }
-                    if (near(<f64>sim.speed, <f64>LEVEL_SPEEDS[idx]) == false) { ok = false; }
-                    if (sim.activeColors != LEVEL_COLORS[idx]) { ok = false; }
-                    if (sim.candlesMax != LEVEL_CANDLES[idx]) { ok = false; }
-                    if (sim.candlesLeft != sim.candlesMax) { ok = false; }
-                    if (sim.activeMask != (1 << sim.activeColors) - 1) { ok = false; }
-                    if (sim.laneActive(0) == false) { ok = false; }
-                    if (LEVEL_QUEUES_A[idx].length < 10) { ok = false; }
-                    if ((sim.laneCount == 1) && (LEVEL_QUEUES_B[idx].length != 0)) { ok = false; }
-                    if ((sim.laneCount == 2) && (LEVEL_QUEUES_B[idx].length == 0)) { ok = false; }
+                let i = 1;
+                while (i < 60) {
+                    let d = len * <f32>i / 60.0;
+                    let tx = sim.pathTangentX(d);
+                    let tz = sim.pathTangentZ(d);
+                    let tl = <f32>Math.sqrt(<f64>(tx * tx + tz * tz));
+                    if (!nearEps(tl, 1.0, 0.01)) { ok = false; }
+                    let x0 = sim.pathPointX(d - 0.02);
+                    let z0 = sim.pathPointZ(d - 0.02);
+                    let x1 = sim.pathPointX(d + 0.02);
+                    let z1 = sim.pathPointZ(d + 0.02);
+                    let dx = x1 - x0;
+                    let dz = z1 - z0;
+                    let dl = <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+                    let dot = (dx / dl) * tx + (dz / dl) * tz;
+                    if (dot < 0.95) { ok = false; }
+                    i += 1;
                 }
                 expect.that(ok).is(true);
-            });
-
-            test("level 1 tutorial queue clears to win", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(0);
-                sim.startDelay = 0.0;
-                for (let step = 0; step < 64; step++) {
-                    if (sim.state != STATE_PLAYING) { break; }
-                    let kind = sim.leadKind(0);
-                    let hue = sim.leadHue(0);
-                    let j = kind == KIND_WILDCARD ? 0 : hue;
-                    sim.tapEmitter(j);
-                }
-                expect.that(sim.state).is(STATE_WON);
-                expect.that(sim.absorbed).is(12);
-                expect.that(sim.progress() == 1.0).is(true);
-                expect.that(sim.starsEarned()).is(3);
-                expect.that(sim.remainingKind(KIND_NORMAL)).is(0);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(0);
-                expect.that(sim.remainingKind(KIND_WILDCARD)).is(0);
-            });
-
-            test("level 6 dual-lane queue clears to win", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(5);
-                sim.startDelay = 0.0;
-                for (let step = 0; step < 64; step++) {
-                    if (sim.state != STATE_PLAYING) { break; }
-                    let lane = sim.laneActive(0) ? LANE_OUTER : LANE_INNER;
-                    sim.tapEmitter(sim.leadHue(lane));
-                }
-                expect.that(sim.state).is(STATE_WON);
-                expect.that(sim.absorbed).is(20);
-                expect.that(sim.progress() == 1.0).is(true);
+                // Clamping outside the path range.
+                expect.that(near(<f64>sim.pathPointX(-5.0), <f64>sim.pathPointX(0.0))).is(true);
+                expect.that(near(<f64>sim.pathPointZ(99.0), <f64>sim.pathPointZ(len))).is(true);
             });
         });
 
-        group("queries and multipliers", () => {
-            test("emitterActive respects active mask", (expect) => {
+        group("shooter & shot", () => {
+            test("initial aim points forward into the table", (expect) => {
                 let sim = new Sim();
-                sim.loadLevel(0);
-                expect.that(sim.emitterActive(0)).is(true);
-                expect.that(sim.emitterActive(1)).is(true);
-                expect.that(sim.emitterActive(2)).is(true);
-                expect.that(sim.emitterActive(3)).is(false);
-                expect.that(sim.emitterActive(4)).is(false);
-                expect.that(sim.emitterActive(-1)).is(false);
-                expect.that(sim.emitterActive(5)).is(false);
-                sim.activeMask = 31;
-                expect.that(sim.emitterActive(4)).is(true);
+                fresh(sim);
+                expect.that(near(<f64>sim.aimX, 0.0)).is(true);
+                expect.that(near(<f64>sim.aimZ, -1.0)).is(true);
+                expect.that(sim.aimAngle == 0.0).is(true);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.heldHue >= 0 && sim.heldHue < 5).is(true);
             });
 
-            test("comboMult ramps and clamps", (expect) => {
+            test("aimAt points at target and aimRotate clamps to cone", (expect) => {
                 let sim = new Sim();
-                sim.combo = 0;
-                expect.that(sim.comboMult()).is(1.0);
-                sim.combo = 1;
-                expect.that(sim.comboMult()).is(1.0);
-                sim.combo = 2;
+                fresh(sim);
+                sim.aimAt(1.0, 1.15);
+                let tl = <f32>Math.sqrt(<f64>(sim.aimX * sim.aimX + sim.aimZ * sim.aimZ));
+                expect.that(nearEps(tl, 1.0, 0.001)).is(true);
+                // Direction should point toward (1.0, 1.15) from (0, 2.15).
+                expect.that(sim.aimX > 0.5 && sim.aimZ < 0.0).is(true);
+                sim.aimRotate(100.0);
+                expect.that(sim.aimAngle <= AIM_MAX + 0.0001).is(true);
+                expect.that(sim.aimAngle >= AIM_MAX - 0.0001).is(true);
+                sim.aimRotate(-100.0);
+                expect.that(sim.aimAngle >= -AIM_MAX - 0.0001).is(true);
+                expect.that(sim.aimAngle <= -AIM_MAX + 0.0001).is(true);
+                // Heading behind the shooter clamps into the forward cone (still -z).
+                sim.aimAt(0.0, 3.0);
+                expect.that(sim.aimZ < 0.0).is(true);
+                expect.that(sim.aimAngle <= AIM_MAX + 0.0001 && sim.aimAngle >= -AIM_MAX - 0.0001).is(true);
+            });
+
+            test("aim guide reports table edge and chain hit point", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                sim.aimAt(0.0, 0.0);
+                expect.that(sim.guideHit).is(false);
+                expect.that(sim.guideDist > 1.5).is(true);
+                let gx = sim.guideX;
+                let gz = sim.guideZ;
+                let gr = <f32>Math.sqrt(<f64>(gx * gx + gz * gz));
+                expect.that(nearEps(gr, TABLE_RADIUS, 0.03)).is(true);
+                // Put a ball straight ahead and check the guide stops on it.
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(0, KIND_NORMAL);
+                dists[0] = baseD(sim);
+                placeChain(sim, codes, dists, 1);
+                sim.aimAt(sim.ballX(0), sim.ballZ(0));
+                expect.that(sim.guideHit).is(true);
+                expect.that(sim.aimGuideDistance() < 1.2).is(true);
+                expect.that(sim.aimGuideDistance() > 0.2).is(true);
+            });
+
+            test("fire applies cooldown, consumes shot and reloads held from next", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                // One ball keeps the level alive during flight.
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(1, KIND_NORMAL);
+                dists[0] = 0.0;
+                placeChain(sim, codes, dists, 1);
+                sim.heldHue = 3;
+                sim.nextHue = 1;
+                expect.that(sim.fire()).is(true);
+                expect.that(sim.shotActive).is(true);
+                expect.that(sim.shotHue).is(3);
+                expect.that(sim.shotsFired).is(1);
+                expect.that(sim.heldHue).is(1);
+                expect.that(sim.fireCooldown > 0.0).is(true);
+                expect.that(sim.fire()).is(false); // shotActive + cooldown
+                // While cooldown remains, firing is rejected even after the shot is gone.
+                sim.shotActive = false;
+                sim.tick(0.05);
+                expect.that(sim.fireCooldown > 0.0).is(true);
+                expect.that(sim.fire()).is(false);
+                sim.tick(0.05);
+                sim.tick(0.05);
+                sim.tick(0.05);
+                expect.that(sim.fireCooldown == 0.0).is(true);
+                expect.that(sim.fire()).is(true);
+                expect.that(sim.shotsFired).is(2);
+            });
+
+            test("shot advances at configured speed", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(2, KIND_NORMAL);
+                dists[0] = 0.0;
+                placeChain(sim, codes, dists, 1);
+                sim.heldHue = 1;
+                sim.aimAt(0.0, 0.0); // straight forward
+                expect.that(sim.fire()).is(true);
+                let z0 = sim.shotZ;
+                sim.tick(0.05);
+                expect.that(sim.shotActive).is(true);
+                let moved = z0 - sim.shotZ;
+                expect.that(nearEps(moved, SHOT_SPEED * 0.05, 0.01)).is(true);
+                expect.that(near(<f64>sim.shotX, 0.0)).is(true);
+            });
+
+            test("swept collision catches a fast shot without tunneling", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(2, KIND_NORMAL);
+                dists[0] = baseD(sim);
+                placeChain(sim, codes, dists, 1);
+                // Stage a double-speed shot 0.25 before the ball: a 0.05s tick carries it
+                // 0.4 units to 0.15 past the center (outside HIT_RADIUS), so endpoint-only
+                // collision would tunnel while the swept segment must hit.
+                fireAtBall(sim, 1, 0, 0.0);
+                let bx = sim.ballX(0);
+                let bz = sim.ballZ(0);
+                let dx = bx - sim.shooterX;
+                let dz = bz - sim.shooterZ;
+                let dl = <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+                let ux = dx / dl;
+                let uz = dz / dl;
+                sim.shotX = bx - ux * 0.25;
+                sim.shotZ = bz - uz * 0.25;
+                sim.shotVX = ux * SHOT_SPEED * 2.0;
+                sim.shotVZ = uz * SHOT_SPEED * 2.0;
+                sim.tick(0.05);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.chainCount).is(2);
+                expect.that(sim.sfx == 5).is(false);
+                expect.that(sim.candlesLeft).is(3);
+            });
+
+            test("shot miss emits miss event, resets combo and costs no candle", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(0, KIND_NORMAL);
+                dists[0] = 0.0; // far left entrance, away from rightward aim
+                placeChain(sim, codes, dists, 1);
+                sim.combo = 4;
+                sim.comboTimer = 2.0;
+                sim.heldHue = 3;
+                sim.nextHue = 1;
+                // Aim at +75 degrees (right-forward), well clear of the chain.
+                sim.aimAt(2.0, 2.15);
+                expect.that(sim.fire()).is(true);
+                let steps = tickShot(sim, 200);
+                expect.that(steps > 0).is(true);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.sfx).is(5);
+                expect.that(sim.sfxHue).is(3);
+                expect.that(sim.haptic).is(6);
+                expect.that(sim.candlesLeft).is(3);
+                expect.that(sim.combo).is(0);
+                expect.that(sim.comboTimer == 0.0).is(true);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.absorbed).is(0);
+            });
+
+            test("shot lifetime timeout counts as a miss", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(0, KIND_NORMAL);
+                dists[0] = 0.0;
+                placeChain(sim, codes, dists, 1);
+                sim.shotActive = true;
+                sim.shotX = 0.0;
+                sim.shotZ = 1.0;
+                sim.shotVX = 0.0;
+                sim.shotVZ = 0.0;
+                sim.shotT = SHOT_LIFE - 0.01;
+                sim.shotHue = 2;
+                sim.combo = 3;
+                sim.comboTimer = 2.0;
+                sim.tick(0.05);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.sfx).is(5);
+                expect.that(sim.haptic).is(6);
+                expect.that(sim.combo).is(0);
+                expect.that(sim.candlesLeft).is(3);
+            });
+        });
+
+        group("chain & spawning", () => {
+            test("initial wave head and spacing follow formula on level 0", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(0);
+                let len = sim.pathLength();
+                let totalWave = 12;
+                expect.that(sim.chainCount).is(totalWave);
+                expect.that(sim.spawnIndex).is(totalWave);
+                expect.that(sim.totalOrbs).is(totalWave);
+                expect.that(sim.remainingOrbs).is(totalWave);
+                let expectedHead = len * 0.34;
+                let alt = <f32>totalWave * SPACING + 0.6;
+                if (alt < expectedHead) { expectedHead = alt; }
+                expect.that(near(<f64>sim.chainDist[0], <f64>expectedHead)).is(true);
+                let i = 1;
+                while (i < sim.chainCount) {
+                    let gap = sim.chainDist[i - 1] - sim.chainDist[i];
+                    expect.that(near(<f64>gap, <f64>SPACING)).is(true);
+                    i += 1;
+                }
+                expect.that(sim.chainDist[sim.chainCount - 1] >= 0.0).is(true);
+            });
+
+            test("long levels cap active chain at MAX_CHAIN and queue the rest", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(LEVEL_COUNT - 1);
+                let na = <i32>LEVEL_QUEUES_A[LEVEL_COUNT - 1].length;
+                let nb = <i32>LEVEL_QUEUES_B[LEVEL_COUNT - 1].length;
+                expect.that(na + nb > MAX_CHAIN).is(true);
+                expect.that(sim.totalOrbs).is(na + nb);
+                expect.that(sim.chainCount).is(MAX_CHAIN);
+                expect.that(sim.spawnIndex).is(MAX_CHAIN);
+                expect.that(sim.queueCount).is(na + nb);
+                let expectedHead = sim.pathLen * 0.34;
+                let minHead = <f32>(MAX_CHAIN - 1) * SPACING;
+                if (expectedHead < minHead) { expectedHead = minHead; }
+                expect.that(near(<f64>sim.chainDist[0], <f64>expectedHead)).is(true);
+                expect.that(sim.chainDist[MAX_CHAIN - 1] >= 0.0).is(true);
+            });
+
+            test("head advances with speed and followers keep spacing without overlap", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(4);
+                let dists = new StaticArray<f32>(4);
+                let b = baseD(sim);
+                let i = 0;
+                while (i < 4) {
+                    codes[i] = orbCode(i, KIND_NORMAL);
+                    dists[i] = b - <f32>i * SPACING;
+                    i += 1;
+                }
+                placeChain(sim, codes, dists, 4);
+                sim.speed = 0.24;
+                let d0 = sim.chainDist[0];
+                sim.tick(0.05);
+                expect.that(near(<f64>sim.chainDist[0] - d0, <f64>(0.24 * 0.05))).is(true);
+                i = 1;
+                while (i < 4) {
+                    let gap = sim.chainDist[i - 1] - sim.chainDist[i];
+                    expect.that(gap >= SPACING - 0.001).is(true);
+                    expect.that(near(<f64>gap, <f64>SPACING)).is(true);
+                    i += 1;
+                }
+            });
+
+            test("gaps close with faster catch-up and never overlap", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(4);
+                let dists = new StaticArray<f32>(4);
+                let b = baseD(sim);
+                codes[0] = 0;
+                codes[1] = 1;
+                codes[2] = 2;
+                codes[3] = 3;
+                dists[0] = b + 0.5;
+                dists[1] = b;
+                dists[2] = b - 0.2;
+                dists[3] = b - 0.4;
+                placeChain(sim, codes, dists, 4);
+                sim.speed = 0.2;
+                let gapBefore = sim.chainDist[0] - sim.chainDist[1];
+                sim.tick(0.05);
+                let gapAfter = sim.chainDist[0] - sim.chainDist[1];
+                let closed = gapBefore - gapAfter;
+                // Catch-up closes faster than the head speed step (0.2*0.05).
+                expect.that(closed > 0.2 * 0.05 * 1.5).is(true);
+                let guard = 0;
+                while (guard < 400) {
+                    sim.tick(1.0 / 60.0);
+                    let i = 1;
+                    while (i < 4) {
+                        let gap = sim.chainDist[i - 1] - sim.chainDist[i];
+                        expect.that(gap >= SPACING - 0.002).is(true);
+                        i += 1;
+                    }
+                    guard += 1;
+                }
+                expect.that(near(<f64>(sim.chainDist[0] - sim.chainDist[3]), <f64>(3.0 * SPACING))).is(true);
+            });
+
+            test("queued orbs spawn at entrance only when tail clears spacing", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(2);
+                let dists = new StaticArray<f32>(2);
+                codes[0] = 0;
+                codes[1] = 1;
+                dists[0] = baseD(sim);
+                dists[1] = baseD(sim) - SPACING;
+                placeChain(sim, codes, dists, 2);
+                // Refill queue with two waiting orbs and force a roomy chain.
+                sim.chainCount = 2;
+                sim.chainDist[0] = baseD(sim);
+                sim.chainDist[1] = 0.01; // tail has not cleared SPACING yet
+                sim.queueCount = 4;
+                sim.spawnIndex = 2;
+                sim.queue[2] = orbCode(3, KIND_NORMAL);
+                sim.queue[3] = orbCode(4, KIND_NORMAL);
+                sim.totalOrbs = 4;
+                sim.remainingOrbs = 4;
+                sim.speed = 0.2;
+                sim.tick(0.01);
+                expect.that(sim.chainCount).is(2);
+                expect.that(sim.spawnIndex).is(2);
+                // Let the tail advance past SPACING; next spawn appears at d=0.
+                let guard = 0;
+                while (guard < 200 && sim.spawnIndex < 3) {
+                    sim.tick(1.0 / 60.0);
+                    guard += 1;
+                }
+                expect.that(sim.spawnIndex).is(3);
+                expect.that(sim.chainCount).is(3);
+                expect.that(sim.chainCode[2]).is(orbCode(3, KIND_NORMAL));
+                expect.that(sim.chainDist[2] >= 0.0).is(true);
+                expect.that(sim.chainDist[2] <= SPACING).is(true);
+            });
+
+            test("insertion into a full 26-ball chain ejects the tail to deferred", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(MAX_CHAIN);
+                let dists = new StaticArray<f32>(MAX_CHAIN);
+                let b = baseD(sim) + 0.5;
+                let i = 0;
+                while (i < MAX_CHAIN) {
+                    codes[i] = orbCode(i % 4, KIND_NORMAL);
+                    dists[i] = b - <f32>i * 0.2;
+                    i += 1;
+                }
+                codes[0] = orbCode(0, KIND_NORMAL);
+                codes[1] = orbCode(1, KIND_NORMAL);
+                codes[2] = orbCode(2, KIND_NORMAL);
+                placeChain(sim, codes, dists, MAX_CHAIN);
+                // Shoot hue 3 at the front ball; no adjacent 3-pair so no pop.
+                fireAtBall(sim, 3, 0, 0.0);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(MAX_CHAIN);
+                expect.that(sim.deferredCount).is(1);
+                expect.that(sim.deferredCode[0]).is(codes[MAX_CHAIN - 1]);
+                let j = 1;
+                while (j < sim.chainCount) {
+                    let gap = sim.chainDist[j - 1] - sim.chainDist[j];
+                    expect.that(gap >= SPACING - 0.002).is(true);
+                    j += 1;
+                }
+            });
+
+            test("shot inserts on the front side of a single hit ball", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(2, KIND_NORMAL);
+                dists[0] = baseD(sim);
+                placeChain(sim, codes, dists, 1);
+                fireAtBall(sim, 1, 0, 0.10); // offset along +tangent -> front side
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(2);
+                expect.that(sim.chainCode[0]).is(orbCode(1, KIND_NORMAL));
+                expect.that(sim.chainCode[1]).is(orbCode(2, KIND_NORMAL));
+                expect.that(near(<f64>(sim.chainDist[0] - sim.chainDist[1]), <f64>SPACING)).is(true);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.sfx == 5).is(false);
+            });
+
+            test("shot inserts on the back side of a single hit ball", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(2, KIND_NORMAL);
+                dists[0] = baseD(sim);
+                placeChain(sim, codes, dists, 1);
+                fireAtBall(sim, 1, 0, -0.10); // offset along -tangent -> back side
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(2);
+                expect.that(sim.chainCode[0]).is(orbCode(2, KIND_NORMAL));
+                expect.that(sim.chainCode[1]).is(orbCode(1, KIND_NORMAL));
+                expect.that(near(<f64>(sim.chainDist[0] - sim.chainDist[1]), <f64>SPACING)).is(true);
+                expect.that(sim.shotActive).is(false);
+            });
+
+            test("contiguous chain insertion pushes neighbors and honors spacing", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(3);
+                let dists = new StaticArray<f32>(3);
+                let b = baseD(sim);
+                codes[0] = orbCode(2, KIND_NORMAL);
+                codes[1] = orbCode(3, KIND_NORMAL);
+                codes[2] = orbCode(4, KIND_NORMAL);
+                dists[0] = b;
+                dists[1] = b - SPACING;
+                dists[2] = b - 2.0 * SPACING;
+                placeChain(sim, codes, dists, 3);
+                fireAtBall(sim, 1, 0, -0.05); // insert behind front ball -> pushes front
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(4);
+                let i = 1;
+                while (i < sim.chainCount) {
+                    let gap = sim.chainDist[i - 1] - sim.chainDist[i];
+                    expect.that(gap >= SPACING - 0.002).is(true);
+                    i += 1;
+                }
+                // Insertion alone must not breach even if the front is at the gate.
+                let codes2 = new StaticArray<i32>(2);
+                let dists2 = new StaticArray<f32>(2);
+                let lim = sim.pathLength() - 0.03;
+                codes2[0] = orbCode(0, KIND_NORMAL);
+                codes2[1] = orbCode(1, KIND_NORMAL);
+                dists2[0] = lim;
+                dists2[1] = lim - SPACING;
+                placeChain(sim, codes2, dists2, 2);
+                sim.candlesLeft = 3;
+                fireAtBall(sim, 2, 0, -0.05);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(3);
+                expect.that(sim.state).is(STATE_PLAYING);
+                expect.that(sim.candlesLeft).is(3);
+                expect.that(sim.chainDist[0] <= sim.pathLength() - 0.019).is(true);
+            });
+        });
+
+        group("matching & scoring", () => {
+            test("three-match pops, scores and clears the group", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(3);
+                let dists = new StaticArray<f32>(3);
+                let b = baseD(sim);
+                codes[0] = orbCode(1, KIND_NORMAL);
+                codes[1] = orbCode(1, KIND_NORMAL);
+                codes[2] = orbCode(2, KIND_NORMAL);
+                dists[0] = b;
+                dists[1] = b - 0.26;
+                dists[2] = b - 0.52;
+                placeChain(sim, codes, dists, 3);
+                expect.that(fireAtBall(sim, 1, 0, 0.0)).is(true);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.chainCode[0]).is(orbCode(2, KIND_NORMAL));
+                expect.that(sim.combo).is(1);
+                expect.that(sim.maxCombo).is(1);
+                expect.that(sim.comboTimer > 3.5).is(true);
+                expect.that(sim.score).is(POP_BASE * 3);
+                expect.that(sim.lastGain).is(POP_BASE * 3);
+                expect.that(sim.lastPopCount).is(3);
+                expect.that(sim.lastResonant).is(false);
+                expect.that(sim.lastManifest).is(false);
+                expect.that(sim.absorbed).is(3);
+                expect.that(sim.cleared).is(3);
+                expect.that(sim.popsCount).is(1);
+                expect.that(sim.popsSinceShot).is(1);
+                expect.that(sim.sfx).is(1);
+                expect.that(sim.sfxHue).is(1);
+                expect.that(sim.haptic).is(1);
+                expect.that(sim.lastPopX > -2.5 && sim.lastPopX < 2.5).is(true);
+                expect.that(sim.lastPopZ > -2.5 && sim.lastPopZ < 2.5).is(true);
+                expect.that(sim.remainingOrbs).is(0);
+            });
+
+            test("consecutive pops ramp combo multiplier and timer resets combo", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                popPair(sim, 1, 2);
+                expect.that(sim.combo).is(1);
+                expect.that(sim.score).is(30);
+                popPair(sim, 1, 2);
+                expect.that(sim.combo).is(2);
+                expect.that(sim.maxCombo).is(2);
                 expect.that(near(<f64>sim.comboMult(), 1.1)).is(true);
+                expect.that(sim.score).is(30 + 33);
+                expect.that(sim.popsCount).is(2);
+                // Let the 4s combo window lapse with the chain stationary.
+                let before = sim.score;
+                tickFor(sim, COMBO_TIME + 0.2);
+                expect.that(sim.combo).is(0);
+                expect.that(sim.comboTimer == 0.0).is(true);
+                expect.that(sim.maxCombo).is(2);
+                expect.that(sim.score).is(before);
+            });
+
+            test("comboMult clamps at five", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                sim.combo = 0;
+                expect.that(sim.comboMult() == 1.0).is(true);
+                sim.combo = 1;
+                expect.that(sim.comboMult() == 1.0).is(true);
                 sim.combo = 11;
                 expect.that(near(<f64>sim.comboMult(), 2.0)).is(true);
                 sim.combo = 41;
                 expect.that(near(<f64>sim.comboMult(), 5.0)).is(true);
-                sim.combo = 99;
+                sim.combo = 999;
                 expect.that(near(<f64>sim.comboMult(), 5.0)).is(true);
             });
 
-            test("progress sums both lanes", (expect) => {
+            test("four-match grants bonus and larger haptic", (expect) => {
                 let sim = new Sim();
-                let codes = new StaticArray<i32>(8);
-                fillCodes(codes, 8, 0);
-                setup(sim, codes, 4, codes, 2);
-                expect.that(sim.progress() == 0.0).is(true);
-                sim.head[0] = 2;
-                sim.head[1] = 1;
-                expect.that(near(<f64>sim.progress(), 3.0 / 6.0)).is(true);
-                sim.total[0] = 0;
-                sim.total[1] = 0;
-                sim.head[0] = 0;
-                sim.head[1] = 0;
-                expect.that(sim.progress()).is(1.0);
+                fresh(sim);
+                let codes = new StaticArray<i32>(4);
+                let dists = new StaticArray<f32>(4);
+                let b = baseD(sim);
+                codes[0] = orbCode(2, KIND_NORMAL);
+                codes[1] = orbCode(2, KIND_NORMAL);
+                codes[2] = orbCode(2, KIND_NORMAL);
+                codes[3] = orbCode(0, KIND_NORMAL);
+                let i = 0;
+                while (i < 4) {
+                    dists[i] = b - <f32>i * 0.26;
+                    i += 1;
+                }
+                placeChain(sim, codes, dists, 4);
+                fireAtBall(sim, 2, 0, 0.0);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.chainCode[0]).is(orbCode(0, KIND_NORMAL));
+                expect.that(sim.lastPopCount).is(4);
+                expect.that(sim.lastGain).is(4 * POP_BASE + BONUS_MATCH4);
+                expect.that(sim.score).is(4 * POP_BASE + BONUS_MATCH4);
+                expect.that(sim.lastManifest).is(false);
+                expect.that(sim.sfx).is(1);
+                expect.that(sim.haptic).is(2);
             });
 
-            test("lead accessors and resonance threshold", (expect) => {
+            test("five-match manifests with bonus and event", (expect) => {
                 let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(5);
+                let dists = new StaticArray<f32>(5);
+                let b = baseD(sim);
+                let i = 0;
+                while (i < 4) {
+                    codes[i] = orbCode(3, KIND_NORMAL);
+                    dists[i] = b - <f32>i * 0.26;
+                    i += 1;
+                }
+                codes[4] = orbCode(0, KIND_NORMAL);
+                dists[4] = b - <f32>(4.0 * 0.26);
+                placeChain(sim, codes, dists, 5);
+                fireAtBall(sim, 3, 0, 0.0);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.lastPopCount).is(5);
+                expect.that(sim.lastManifest).is(true);
+                expect.that(sim.lastResonant).is(false);
+                expect.that(sim.lastGain).is(5 * POP_BASE + BONUS_MANIFEST);
+                expect.that(sim.score).is(5 * POP_BASE + BONUS_MANIFEST);
+                expect.that(sim.sfx).is(4);
+                expect.that(sim.haptic).is(3);
+            });
+
+            test("wildcard matches any hue, pops and emits wildcard sfx", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(3);
+                let dists = new StaticArray<f32>(3);
+                let b = baseD(sim);
+                codes[0] = orbCode(1, KIND_NORMAL);
+                codes[1] = orbCode(0, KIND_WILDCARD);
+                codes[2] = orbCode(0, KIND_NORMAL);
+                dists[0] = b;
+                dists[1] = b - 0.26;
+                dists[2] = b - 0.52;
+                placeChain(sim, codes, dists, 3);
+                fireAtBall(sim, 1, 0, 0.0);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.chainCode[0]).is(orbCode(0, KIND_NORMAL));
+                expect.that(sim.lastPopCount).is(3);
+                expect.that(sim.poppedWild).is(1);
+                expect.that(sim.sfx).is(2);
+                expect.that(sim.lastGain).is(3 * POP_BASE);
+            });
+
+            test("veiled and cursed orbs add special bonuses and counters", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(3);
+                let dists = new StaticArray<f32>(3);
+                let b = baseD(sim);
+                codes[0] = orbCode(1, KIND_VEILED);
+                codes[1] = orbCode(1, KIND_CURSED);
+                codes[2] = orbCode(0, KIND_NORMAL);
+                dists[0] = b;
+                dists[1] = b - 0.26;
+                dists[2] = b - 0.52;
+                placeChain(sim, codes, dists, 3);
+                fireAtBall(sim, 1, 0, 0.0);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.poppedVeiled).is(1);
+                expect.that(sim.poppedCursed).is(1);
+                expect.that(sim.poppedWild).is(0);
+                expect.that(sim.lastPopCount).is(3);
+                expect.that(sim.lastGain).is(3 * POP_BASE + BONUS_VEILED + BONUS_CURSED);
+                expect.that(sim.score).is(3 * POP_BASE + BONUS_VEILED + BONUS_CURSED);
+                expect.that(sim.sfx).is(3);
+                expect.that(sim.sfxHue).is(1);
+            });
+
+            test("cascade closes the gap, pops resonant seam and adds bonus", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(6);
+                let dists = new StaticArray<f32>(6);
+                let b = baseD(sim);
+                codes[0] = orbCode(3, KIND_NORMAL);
+                codes[1] = orbCode(3, KIND_NORMAL);
+                codes[2] = orbCode(1, KIND_NORMAL);
+                codes[3] = orbCode(1, KIND_NORMAL);
+                codes[4] = orbCode(3, KIND_NORMAL);
+                codes[5] = orbCode(2, KIND_NORMAL);
+                let i = 0;
+                while (i < 6) {
+                    dists[i] = b - <f32>i * 0.26;
+                    i += 1;
+                }
+                placeChain(sim, codes, dists, 6);
+                fireAtBall(sim, 1, 2, 0.0);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(4);
+                expect.that(sim.combo).is(1);
+                expect.that(sim.lastResonant).is(false);
+                expect.that(sim.seamFlag[2]).is(1);
+                expect.that(sim.score).is(30);
+                // Now let the gap collapse at speed; seam pops the 3-hue run.
+                sim.speed = 0.2;
+                let guard = 0;
+                while (guard < 300 && sim.chainCount > 1) {
+                    sim.tick(1.0 / 60.0);
+                    guard += 1;
+                }
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.chainCode[0]).is(orbCode(2, KIND_NORMAL));
+                expect.that(sim.combo).is(2);
+                expect.that(sim.maxCombo).is(2);
+                expect.that(sim.lastPopCount).is(3);
+                expect.that(sim.lastResonant).is(true);
+                expect.that(sim.lastGain).is(33 + BONUS_CASCADE);
+                expect.that(sim.score).is(30 + 33 + BONUS_CASCADE);
+                expect.that(sim.absorbed).is(6);
+                expect.that(sim.popsCount).is(2);
+                expect.that(sim.sfx).is(1);
+                expect.that(sim.haptic).is(3);
+            });
+
+            test("ten-pop combo milestone triggers burst slow-mo and bonus", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                sim.combo = 9;
+                sim.comboTimer = 4.0;
+                placePairPlusSentinel(sim, 1, 2);
+                fireAtBall(sim, 1, 0, 0.0);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.combo).is(10);
+                expect.that(sim.maxCombo).is(10);
+                expect.that(sim.burstCount).is(1);
+                expect.that(sim.slowTimer > 1.2).is(true);
+                expect.that(sim.sfx).is(10);
+                expect.that(sim.haptic).is(12);
+                // combo 10 -> multiplier 1.9; base 3*10*1.9 = 57, plus burst 150.
+                let baseGain = <i32>Math.round(<f64>(30.0 * 1.9));
+                expect.that(sim.score).is(baseGain + BONUS_BURST);
+                expect.that(sim.lastGain).is(baseGain + BONUS_BURST);
+            });
+        });
+
+        group("breach, win & practice", () => {
+            test("breach costs a candle, rewinds chain and grants grace", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(3);
+                let dists = new StaticArray<f32>(3);
+                let len = sim.pathLength();
+                codes[0] = 0;
+                codes[1] = 1;
+                codes[2] = 2;
+                dists[0] = len - 0.001;
+                dists[1] = len - 0.001 - SPACING;
+                dists[2] = len - 0.001 - 2.0 * SPACING;
+                placeChain(sim, codes, dists, 3);
+                sim.speed = 0.2;
+                sim.combo = 5;
+                sim.comboTimer = 3.0;
+                sim.tick(0.05);
+                expect.that(sim.state).is(STATE_PLAYING);
+                expect.that(sim.candlesLeft).is(2);
+                expect.that(sim.sfx).is(6);
+                expect.that(sim.haptic).is(7);
+                expect.that(sim.combo).is(0);
+                expect.that(sim.comboTimer == 0.0).is(true);
+                expect.that(sim.lastBreach).is(true);
+                expect.that(sim.graceTimer > 0.0).is(true);
+                expect.that(sim.chainDist[0] < len - BREACH_REWIND + 0.2).is(true);
+                let i = 0;
+                while (i < 3) {
+                    expect.that(sim.chainDist[i] >= 0.0).is(true);
+                    i += 1;
+                }
+                let j = 1;
+                while (j < 3) {
+                    expect.that(sim.chainDist[j - 1] - sim.chainDist[j] >= SPACING - 0.002).is(true);
+                    j += 1;
+                }
+                // Grace slows the chain briefly and the breach flag clears next tick.
+                sim.tick(0.05);
+                expect.that(sim.lastBreach).is(false);
+                expect.that(sim.speedNow < sim.speed).is(true);
+            });
+
+            test("third breach enters STATE_LOST", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
                 let codes = new StaticArray<i32>(2);
-                codes[0] = 1 | (KIND_VEILED << 3);
-                codes[1] = 0;
-                setupSingle(sim, codes, 1);
-                expect.that(sim.leadKind(0)).is(KIND_VEILED);
-                expect.that(sim.leadHue(0)).is(1);
-                expect.that(sim.leadCracked(0)).is(false);
-                sim.leadDist[0] = RES_DIST + 0.01;
-                expect.that(sim.leadRes(0)).is(false);
-                sim.leadDist[0] = RES_DIST;
-                expect.that(sim.leadRes(0)).is(true);
-                sim.queueA[0] = sim.queueA[0] | 64;
-                expect.that(sim.leadCracked(0)).is(true);
-                expect.that(sim.leadKind(0)).is(KIND_VEILED);
-                sim.leadDist[0] = 0.0;
-                expect.that(sim.leadRes(0)).is(true);
-                // Out-of-range / inactive lanes.
-                expect.that(sim.leadRes(1)).is(false);
-                expect.that(sim.leadCode(3)).is(-1);
-                sim.head[0] = 1;
-                expect.that(sim.laneActive(0)).is(false);
-                expect.that(sim.leadCode(0)).is(-1);
-                expect.that(sim.leadRes(0)).is(false);
+                let dists = new StaticArray<f32>(2);
+                let len = sim.pathLength();
+                codes[0] = 0;
+                codes[1] = 1;
+                dists[0] = len - 0.01;
+                dists[1] = len - 0.01 - SPACING;
+                placeChain(sim, codes, dists, 2);
+                sim.candlesLeft = 1;
+                sim.speed = 0.2;
+                sim.tick(0.05);
+                expect.that(sim.candlesLeft).is(0);
+                expect.that(sim.state).is(STATE_LOST);
+                expect.that(sim.sfx).is(8);
+                expect.that(sim.haptic).is(9);
+                expect.that(sim.playing()).is(false);
+                expect.that(sim.phase()).is(STATE_LOST);
+                let front = sim.chainDist[0];
+                sim.tick(0.05);
+                expect.that(sim.stateTimer > 0.0).is(true);
+                expect.that(sim.chainDist[0]).is(front);
+                expect.that(sim.speedNow == 0.0).is(true);
             });
 
-            test("starsEarned rules", (expect) => {
+            test("win triggers when queue, chain and shot are all clear", (expect) => {
                 let sim = new Sim();
-                sim.state = STATE_PLAYING;
-                sim.candlesMax = 3;
+                fresh(sim);
+                // Two 1-hue balls; firing 1 at the pair clears all three.
+                let codes = new StaticArray<i32>(2);
+                let dists = new StaticArray<f32>(2);
+                let b = baseD(sim);
+                codes[0] = orbCode(1, KIND_NORMAL);
+                codes[1] = orbCode(1, KIND_NORMAL);
+                dists[0] = b;
+                dists[1] = b - 0.26;
+                placeChain(sim, codes, dists, 2);
+                sim.totalOrbs = 2;
+                sim.remainingOrbs = 2;
                 sim.candlesLeft = 3;
-                sim.wrongTaps = 0;
+                expect.that(sim.state).is(STATE_PLAYING);
+                fireAtBall(sim, 1, 0, 0.0);
+                let steps = tickShot(sim, 200);
+                expect.that(steps > 0).is(true);
+                // Two existing + inserted = 3; after hit chain is empty and the same tick wins.
+                expect.that(sim.chainCount).is(0);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.state).is(STATE_WON);
+                expect.that(sim.sfx).is(7);
+                expect.that(sim.haptic).is(8);
+                expect.that(sim.playing()).is(false);
+                expect.that(sim.progress() == 1.0).is(true);
+                sim.tick(0.05);
+                expect.that(sim.stateTimer > 0.0).is(true);
+                expect.that(sim.speedNow == 0.0).is(true);
+            });
+
+            test("win waits for an active shot to resolve", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                sim.chainCount = 0;
+                sim.queueCount = 0;
+                sim.spawnIndex = 0;
+                sim.deferredCount = 0;
+                sim.shotActive = true;
+                sim.shotX = 0.0;
+                sim.shotZ = 1.0;
+                sim.shotVX = 0.0;
+                sim.shotVZ = 0.0;
+                sim.shotT = 0.0;
+                sim.shotHue = 1;
+                sim.speed = 0.2;
+                sim.tick(0.05);
+                expect.that(sim.state).is(STATE_PLAYING);
+                // Shot expires out of bounds/lifetime, then win wins the same tick.
+                sim.shotT = SHOT_LIFE - 0.01;
+                sim.tick(0.05);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.state).is(STATE_WON);
+            });
+
+            test("starsEarned follows remaining candles", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                sim.state = STATE_PLAYING;
+                sim.candlesLeft = 3;
                 expect.that(sim.starsEarned()).is(0);
                 sim.state = STATE_WON;
+                sim.candlesLeft = 3;
                 expect.that(sim.starsEarned()).is(3);
-                sim.wrongTaps = 1;
-                expect.that(sim.starsEarned()).is(2);
-                sim.wrongTaps = 0;
                 sim.candlesLeft = 2;
                 expect.that(sim.starsEarned()).is(2);
                 sim.candlesLeft = 1;
                 expect.that(sim.starsEarned()).is(1);
-                sim.state = STATE_LOST;
-                expect.that(sim.starsEarned()).is(0);
+                sim.candlesLeft = 0;
+                expect.that(sim.starsEarned()).is(1);
             });
 
-            test("remainingKind counts unabsorbed orbs", (expect) => {
+            test("practice breach never loses and still emits breach event", (expect) => {
                 let sim = new Sim();
-                let codes = new StaticArray<i32>(4);
-                codes[0] = 0;
-                codes[1] = 1 | (KIND_VEILED << 3);
-                codes[2] = KIND_WILDCARD << 3;
-                codes[3] = 2;
-                setupSingle(sim, codes, 4);
-                expect.that(sim.remainingKind(KIND_NORMAL)).is(2);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(1);
-                expect.that(sim.remainingKind(KIND_WILDCARD)).is(1);
-                sim.tapEmitter(0);
-                expect.that(sim.remainingKind(KIND_NORMAL)).is(1);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(1);
-                sim.tapEmitter(1);
-                expect.that(sim.leadCracked(0)).is(true);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(1);
-                sim.tapEmitter(1);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(0);
-                expect.that(sim.remainingKind(KIND_WILDCARD)).is(1);
-            });
-        });
-
-        group("tap resolution", () => {
-            test("correct emitter absorbs the lead", (expect) => {
-                let sim = new Sim();
+                fresh(sim);
                 let codes = new StaticArray<i32>(2);
-                codes[0] = 1;
-                codes[1] = 0;
-                setupSingle(sim, codes, 2);
-                sim.tapEmitter(1);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.absorbed).is(1);
-                expect.that(sim.combo).is(1);
-                expect.that(sim.maxCombo).is(1);
-                expect.that(sim.score).is(100);
-                expect.that(sim.charges[1]).is(1);
-                expect.that(sim.sfx).is(1);
-                expect.that(sim.sfxHue).is(1);
-                expect.that(sim.sfxTier).is(0);
-                expect.that(sim.haptic).is(1);
-                expect.that(sim.pulse[1] >= 0.95).is(true);
-                expect.that(sim.flash > 0.0).is(true);
-                expect.that(sim.ghostPop > 0.0).is(true);
-                expect.that(sim.lastResonant).is(false);
-                expect.that(sim.lastLane).is(LANE_OUTER);
-                expect.that(sim.flightOn[0]).is(1);
-                expect.that(sim.flightHue[0]).is(1);
-            });
-
-            test("wrong emitter resets combo without losing orb", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(3);
-                codes[0] = 0;
-                codes[1] = 0;
-                codes[2] = 1;
-                setupSingle(sim, codes, 3);
-                sim.tapEmitter(0);
-                expect.that(sim.combo).is(1);
-                sim.tapEmitter(2);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.combo).is(0);
-                expect.that(sim.wrongTaps).is(1);
-                expect.that(sim.wrongFlash).is(1.0);
-                expect.that(sim.wrongEmitter).is(2);
-                expect.that(sim.pulse[2] == 0.35).is(true);
-                expect.that(sim.shake >= 0.35).is(true);
-                expect.that(sim.sfx).is(5);
-                expect.that(sim.sfxHue).is(0);
-                expect.that(sim.sfxTier).is(0);
-                expect.that(sim.haptic).is(6);
-                expect.that(sim.lastResonant).is(false);
-                expect.that(sim.candlesLeft).is(3);
-                expect.that(sim.absorbed).is(1);
-            });
-
-            test("ignored taps: delay, dormant, out of range, finished", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(0);
-                // During startDelay.
-                sim.tapEmitter(0);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.wrongTaps).is(0);
-                sim.startDelay = 0.0;
-                // Dormant emitter (level 1 has 3 colors).
-                sim.tapEmitter(4);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.wrongTaps).is(0);
-                // Out of range.
-                sim.tapEmitter(-1);
-                sim.tapEmitter(5);
-                expect.that(sim.wrongTaps).is(0);
-                // After win.
-                sim.state = STATE_WON;
-                sim.tapEmitter(0);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.score).is(0);
-                // After lose.
-                sim.state = STATE_LOST;
-                sim.tapEmitter(0);
-                expect.that(sim.head[0]).is(0);
-            });
-
-            test("wildcard accepts any active emitter", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = KIND_WILDCARD << 3;
-                codes[1] = 0;
-                setupSingle(sim, codes, 2);
-                sim.tapEmitter(4);
-                expect.that(sim.absorbed).is(1);
-                expect.that(sim.score).is(150);
-                expect.that(sim.sfx).is(2);
-                expect.that(sim.sfxHue).is(4);
-                expect.that(sim.charges[4]).is(1);
-                expect.that(sim.haptic).is(1);
-                expect.that(sim.head[0]).is(1);
-            });
-
-            test("veiled orb cracks then absorbs", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 2 | (KIND_VEILED << 3);
-                codes[1] = 0;
-                setupSingle(sim, codes, 2);
-                sim.tapEmitter(2);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.leadCracked(0)).is(true);
-                expect.that(sim.absorbed).is(0);
-                expect.that(sim.combo).is(1);
-                expect.that(sim.maxCombo).is(1);
-                expect.that(sim.score).is(40);
-                expect.that(sim.pulse[2] == 0.55).is(true);
-                expect.that(sim.flash >= 0.12).is(true);
-                expect.that(sim.ghostPop >= 0.25).is(true);
-                expect.that(sim.sfx).is(3);
-                expect.that(sim.sfxHue).is(2);
-                expect.that(sim.sfxTier).is(0);
-                expect.that(sim.haptic).is(4);
-                expect.that(sim.lastResonant).is(false);
-                expect.that(sim.resFlash).is(0.0);
-                expect.that(sim.crackFlash).is(1.0);
-                sim.tapEmitter(2);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.absorbed).is(1);
-                expect.that(sim.combo).is(2);
-                expect.that(sim.score).is(150);
-                expect.that(sim.sfx).is(1);
-                expect.that(sim.haptic).is(1);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("cracked veiled absorbs with resonance", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 2 | (KIND_VEILED << 3);
-                codes[1] = 0;
-                setupSingle(sim, codes, 2);
-                sim.leadDist[0] = RES_DIST - 0.015;
-                sim.tapEmitter(2);
-                expect.that(sim.resFlash).is(0.0);
-                expect.that(sim.lastResonant).is(false);
-                sim.tapEmitter(2);
-                expect.that(sim.absorbed).is(1);
-                expect.that(sim.lastResonant).is(true);
-                expect.that(sim.resFlash).is(1.0);
-                expect.that(sim.haptic).is(11);
-                expect.that(sim.score).is(205);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("resonant absorb scores 1.5x", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 0;
-                codes[1] = 0;
-                setupSingle(sim, codes, 2);
-                sim.leadDist[0] = RES_DIST - 0.015;
-                sim.tapEmitter(0);
-                expect.that(sim.score).is(150);
-                expect.that(sim.lastResonant).is(true);
-                expect.that(sim.resFlash).is(1.0);
-                expect.that(sim.haptic).is(11);
-                // Second lead spawned behind the veil is not resonant.
-                sim.tapEmitter(0);
-                expect.that(sim.lastResonant).is(false);
-                expect.that(sim.score).is(260);
-                expect.that(sim.state).is(STATE_WON);
-            });
-
-            test("veiled first tap score uses combo multiplier", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(4);
-                codes[0] = 0;
-                codes[1] = 0;
-                codes[2] = 0;
-                codes[3] = 2 | (KIND_VEILED << 3);
-                setupSingle(sim, codes, 4);
-                sim.tapEmitter(0);
-                sim.tapEmitter(0);
-                sim.tapEmitter(0);
-                expect.that(sim.combo).is(3);
-                sim.tapEmitter(2);
-                // combo becomes 4 -> mult 1.3 -> round(40 * 1.3) = 52
-                expect.that(sim.combo).is(4);
-                expect.that(sim.score).is(100 + 110 + 120 + 52);
-            });
-
-            test("dual-lane urgency picks smaller leadDist", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 1;
-                codesB[0] = 1;
-                setup(sim, codesA, 1, codesB, 1);
-                sim.leadDist[0] = 0.5;
-                sim.leadDist[1] = 0.3;
-                sim.tapEmitter(1);
-                expect.that(sim.lastLane).is(LANE_INNER);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.head[1]).is(1);
-                expect.that(sim.absorbed).is(1);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("dual-lane urgency tie prefers outer", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 1;
-                codesB[0] = 1;
-                setup(sim, codesA, 1, codesB, 1);
-                sim.leadDist[0] = 0.4;
-                sim.leadDist[1] = 0.4;
-                sim.tapEmitter(1);
-                expect.that(sim.lastLane).is(LANE_OUTER);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.head[1]).is(0);
-            });
-
-            test("tap only considers lanes whose lead accepts hue", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 0;
-                codesB[0] = 2;
-                setup(sim, codesA, 1, codesB, 1);
-                sim.leadDist[0] = 0.6;
-                sim.leadDist[1] = 0.2;
-                sim.tapEmitter(0);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.head[1]).is(0);
-                expect.that(sim.lastLane).is(LANE_OUTER);
-                sim.tapEmitter(1);
-                expect.that(sim.wrongTaps).is(1);
-                expect.that(sim.head[1]).is(0);
-                sim.tapEmitter(2);
-                expect.that(sim.head[1]).is(1);
-                expect.that(sim.state).is(STATE_WON);
-            });
-
-            test("wildcard inner lane can beat normals for shared emitter", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 0;
-                codesB[0] = KIND_WILDCARD << 3;
-                setup(sim, codesA, 1, codesB, 1);
-                sim.leadDist[0] = 0.5;
-                sim.leadDist[1] = 0.3;
-                sim.tapEmitter(0);
-                expect.that(sim.lastLane).is(LANE_INNER);
-                expect.that(sim.head[1]).is(1);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.score).is(150);
-                expect.that(sim.sfx).is(2);
-            });
-
-            test("dual-lane nonlinear absorb only affects chosen lane", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 0;
-                codesB[0] = 1;
-                setup(sim, codesA, 1, codesB, 1);
-                sim.leadDist[0] = 0.07;
-                sim.leadDist[1] = 0.10;
-                sim.tapEmitter(1);
-                expect.that(sim.lastLane).is(LANE_INNER);
-                expect.that(sim.lastResonant).is(true);
-                expect.that(sim.resFlash).is(1.0);
-                expect.that(sim.score).is(150);
-                expect.that(sim.head[1]).is(1);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.leadRes(0)).is(true);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("win requires all lanes finished", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 0;
-                codesB[0] = 0;
-                setup(sim, codesA, 1, codesB, 1);
-                sim.tapEmitter(0);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.head[1]).is(0);
-                expect.that(sim.state).is(STATE_PLAYING);
-                sim.tapEmitter(0);
-                expect.that(sim.head[1]).is(1);
-                expect.that(sim.state).is(STATE_WON);
-                expect.that(sim.sfx).is(7);
-                expect.that(sim.haptic).is(8);
-                expect.that(sim.flash).is(0.55);
-                expect.that(sim.ghostPop).is(1.0);
-                expect.that(sim.stateTimer).is(0.0);
-                expect.that(sim.progress()).is(1.0);
-            });
-
-            test("flight follows lane radius and target emitter", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 0;
-                codesB[0] = 3;
-                setup(sim, codesA, 1, codesB, 1);
-                sim.leadDist[1] = 0.4;
-                sim.tapEmitter(3);
-                let ang = GATE_A + 0.4;
-                let sx = INNER_R * <f32>Math.cos(ang);
-                let sz = INNER_R * <f32>Math.sin(ang);
-                expect.that(sim.flightOn[0]).is(1);
-                expect.that(sim.flightHue[0]).is(3);
-                expect.that(near(<f64>sim.flightSX[0], <f64>sx)).is(true);
-                expect.that(near(<f64>sim.flightSY[0], <f64>INNER_ORB_Y)).is(true);
-                expect.that(near(<f64>sim.flightSZ[0], <f64>sz)).is(true);
-                expect.that(near(<f64>sim.flightTX[0], <f64>emitterX(3))).is(true);
-                expect.that(near(<f64>sim.flightTZ[0], <f64>emitterZ(3))).is(true);
-                expect.that(sim.flightTY[0] == 0.30).is(true);
-                expect.that(sim.flightDur[0] == 0.24).is(true);
-            });
-
-            test("five charges manifest a vessel", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(6);
-                fillCodes(codes, 6, 0);
-                setupSingle(sim, codes, 6);
-                for (let i = 0; i < 5; i++) { sim.tapEmitter(0); }
-                expect.that(sim.charges[0]).is(0);
-                // 100 + 110 + 120 + 130 + 140 = 600, plus combo-scaled manifest 250 * 1.4 = 350.
-                expect.that(sim.score).is(950);
-                expect.that(near(<f64>sim.pulse[0], 1.8)).is(true);
-                expect.that(sim.flash >= 0.42).is(true);
-                expect.that(sim.ghostPop).is(1.0);
-                expect.that(sim.sfx).is(4);
-                expect.that(sim.sfxHue).is(0);
-                expect.that(sim.haptic).is(5);
-                expect.that(sim.combo).is(5);
-                expect.that(sim.head[0]).is(5);
-                expect.that(sim.state).is(STATE_PLAYING);
-                expect.that(sim.burstCount).is(0);
-            });
-
-            test("resonant manifest adds resonance bonus and crest feedback", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(6);
-                fillCodes(codes, 6, 0);
-                setupSingle(sim, codes, 6);
-                for (let i = 0; i < 4; i++) { sim.tapEmitter(0); }
-                sim.leadDist[0] = RES_DIST - 0.015;
-                sim.tapEmitter(0);
-                expect.that(sim.combo).is(5);
-                expect.that(sim.lastResonant).is(true);
-                expect.that(sim.resFlash).is(1.0);
-                expect.that(sim.charges[0]).is(0);
-                // 460 from the first four taps; fifth = round(100 * 1.4 * 1.5) = 210;
-                // manifest = round(250 * 1.4) + 100 resonance tithe = 450.
-                expect.that(sim.score).is(1120);
-                expect.that(sim.sfx).is(4);
-                expect.that(sim.haptic).is(5);
-                expect.that(sim.flash >= 0.42).is(true);
-                expect.that(sim.ghostPop).is(1.0);
-            });
-
-            test("manifest on tenth combo also triggers ecto burst", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(11);
-                for (let i = 0; i < 4; i++) { codes[i] = 0; }
-                for (let i = 4; i < 9; i++) { codes[i] = 1; }
-                codes[9] = 0;
-                codes[10] = 2;
-                setupSingle(sim, codes, 11);
-                let taps = new StaticArray<i32>(10);
-                for (let i = 0; i < 4; i++) { taps[i] = 0; }
-                for (let i = 4; i < 9; i++) { taps[i] = 1; }
-                taps[9] = 0;
-                for (let i = 0; i < 10; i++) { sim.tapEmitter(taps[i]); }
-                expect.that(sim.combo).is(10);
-                expect.that(sim.charges[0]).is(0);
-                expect.that(sim.charges[1]).is(0);
-                expect.that(sim.sfx).is(10);
-                expect.that(sim.haptic).is(12);
-                expect.that(sim.burstCount).is(1);
-                expect.that(near(<f64>sim.slowTimer, 1.35)).is(true);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("ten combo triggers an ecto burst", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(11);
-                for (let i = 0; i < 11; i++) { codes[i] = i % 3; }
-                setupSingle(sim, codes, 11);
-                for (let i = 0; i < 10; i++) { sim.tapEmitter(i % 3); }
-                expect.that(sim.combo).is(10);
-                expect.that(sim.maxCombo).is(10);
-                expect.that(sim.burstCount).is(1);
-                expect.that(near(<f64>sim.slowTimer, 1.35)).is(true);
-                expect.that(sim.flash >= 0.30).is(true);
-                expect.that(sim.ghostPop).is(1.0);
-                expect.that(sim.sfx).is(10);
-                expect.that(sim.haptic).is(12);
-                // 100 * (1.0 + 1.1 + ... + 1.9) = 1450, plus 150 ecto-burst payout.
-                expect.that(sim.score).is(1600);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("combo haptic tiers and score tier", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(9);
-                fillCodes(codes, 9, 0);
-                setupSingle(sim, codes, 9);
-                for (let i = 0; i < 7; i++) { sim.tapEmitter(0); }
-                expect.that(sim.combo).is(7);
-                expect.that(sim.haptic).is(1);
-                sim.tapEmitter(0);
-                expect.that(sim.combo).is(8);
-                expect.that(sim.haptic).is(2);
-                expect.that(sim.sfxTier).is(1);
-            });
-        });
-
-        group("candles, misses and practice", () => {
-            test("missing the veil costs a candle and keeps the orb", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
+                let dists = new StaticArray<f32>(2);
+                let len = sim.pathLength();
                 codes[0] = 0;
                 codes[1] = 1;
-                setupSingle(sim, codes, 2);
-                sim.speed = 0.5;
-                sim.leadDist[0] = 0.01;
-                sim.tick(0.05);
-                expect.that(sim.candlesLeft).is(2);
-                expect.that(sim.combo).is(0);
-                expect.that(sim.wrongEmitter).is(-1);
-                expect.that(sim.shake).is(1.0);
-                expect.that(sim.sfx).is(6);
-                expect.that(sim.haptic).is(7);
-                expect.that(sim.flash).is(0.0);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.laneActive(0)).is(true);
-                expect.that(sim.leadHue(0)).is(0);
-                expect.that(sim.leadDist[0] == 0.85).is(true);
-                expect.that(sim.absorbed).is(0);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("candle loss grants recovery slow-mo with last-candle mercy", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 0;
-                codes[1] = 1;
-                setupSingle(sim, codes, 2);
-                sim.speed = 0.5;
-                sim.leadDist[0] = 0.01;
-                sim.tick(0.05);
-                expect.that(sim.candlesLeft).is(2);
-                expect.that(near(<f64>sim.slowTimer, 0.55)).is(true);
-                expect.that(sim.leadDist[0] == 0.85).is(true);
-                expect.that(sim.state).is(STATE_PLAYING);
-                // Second slip leaves only the last candle: longer mercy window.
-                sim.leadDist[0] = 0.01;
-                sim.slowTimer = 0.0;
-                sim.tick(0.05);
-                expect.that(sim.candlesLeft).is(1);
-                expect.that(near(<f64>sim.slowTimer, 0.75)).is(true);
-                expect.that(sim.state).is(STATE_PLAYING);
-                // Practice slips never trigger the slow-mo safety net.
-                let drill = new Sim();
-                setupSingle(drill, codes, 2);
-                drill.practice = true;
-                drill.speed = 0.5;
-                drill.leadDist[0] = 0.01;
-                drill.tick(0.05);
-                expect.that(drill.slowTimer).is(0.0);
-                expect.that(drill.candlesLeft).is(3);
-            });
-
-            test("miss resets combo without advancing", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 0;
-                codes[1] = 1;
-                setupSingle(sim, codes, 2);
-                sim.tapEmitter(0);
-                expect.that(sim.combo).is(1);
-                sim.speed = 0.5;
-                sim.leadDist[0] = 0.01;
-                sim.tick(0.05);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.leadHue(0)).is(1);
-                expect.that(sim.combo).is(0);
-                expect.that(sim.candlesLeft).is(2);
-                expect.that(sim.leadDist[0] == 0.85).is(true);
-            });
-
-            test("practice miss returns orb with no penalty", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 0;
-                codes[1] = 1;
-                setupSingle(sim, codes, 2);
+                dists[0] = len - 0.01;
+                dists[1] = len - 0.01 - SPACING;
+                placeChain(sim, codes, dists, 2);
                 sim.practice = true;
-                sim.speed = 0.5;
-                sim.leadDist[0] = 0.01;
-                sim.tick(0.05);
-                expect.that(sim.candlesLeft).is(3);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.leadDist[0] == 0.85).is(true);
-                expect.that(sim.sfx).is(0);
-                expect.that(sim.haptic).is(0);
-                expect.that(sim.shake).is(0.0);
-                expect.that(sim.flash).is(0.0);
-                expect.that(sim.combo).is(0);
-                expect.that(sim.state).is(STATE_PLAYING);
+                sim.candlesLeft = 1;
+                sim.speed = 0.2;
+                for (let k = 0; k < 3; k++) {
+                    sim.chainDist[0] = len - 0.001;
+                    sim.chainDist[1] = len - 0.001 - SPACING;
+                    sim.tick(0.05);
+                    expect.that(sim.state).is(STATE_PLAYING);
+                    expect.that(sim.candlesLeft >= 1).is(true);
+                    expect.that(sim.sfx).is(6);
+                    expect.that(sim.lastBreach).is(true);
+                    expect.that(sim.chainDist[0] < len - 1.5).is(true);
+                }
             });
 
-            test("three misses lose the level", (expect) => {
+            test("practice refills a gentle wave instead of winning", (expect) => {
                 let sim = new Sim();
-                let codes = new StaticArray<i32>(1);
-                codes[0] = 0;
-                setupSingle(sim, codes, 1);
-                sim.speed = 0.6;
-                tickFor(sim, 5.0);
-                expect.that(sim.state).is(STATE_LOST);
-                expect.that(sim.candlesLeft).is(0);
-                expect.that(sim.sfx).is(8);
-                expect.that(sim.haptic).is(9);
-                expect.that(sim.head[0]).is(0);
-            });
-
-            test("single-orb miss does not win the level", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(1);
-                codes[0] = 0;
-                setupSingle(sim, codes, 1);
-                sim.speed = 0.6;
-                tickFor(sim, 1.0);
-                expect.that(sim.candlesLeft).is(2);
-                expect.that(sim.state).is(STATE_PLAYING);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.laneActive(0)).is(true);
-            });
-
-            test("dual-lane miss only resets the missed lane", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 0;
-                codesB[0] = 1;
-                setup(sim, codesA, 1, codesB, 1);
-                sim.speed = 0.4;
-                sim.leadDist[0] = 0.01;
-                sim.leadDist[1] = 0.5;
-                sim.tick(0.05);
-                expect.that(sim.candlesLeft).is(2);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.head[1]).is(0);
-                expect.that(sim.leadDist[0] == 0.85).is(true);
-                expect.that(sim.leadDist[1] > 0.47 && sim.leadDist[1] < 0.49).is(true);
-                expect.that(sim.laneActive(0)).is(true);
-                expect.that(sim.laneActive(1)).is(true);
-            });
-
-            test("practice flag resets on loadLevel", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(5);
+                fresh(sim);
                 sim.practice = true;
-                sim.loadLevel(2);
-                expect.that(sim.practice).is(false);
-                expect.that(sim.laneCount).is(1);
-                expect.that(sim.laneTotal(1)).is(0);
+                // Empty queue and chain with no active shot: practice should loop, not win.
+                sim.chainCount = 0;
+                sim.queueCount = 0;
+                sim.spawnIndex = 0;
+                sim.deferredCount = 0;
+                sim.shotActive = false;
+                sim.tick(0.016);
+                expect.that(sim.state).is(STATE_PLAYING);
+                expect.that(sim.chainCount).is(6);
+                expect.that(sim.chainCount <= MAX_CHAIN).is(true);
+                let i = 0;
+                while (i < sim.chainCount) {
+                    expect.that(sim.ballKind(i)).is(KIND_NORMAL);
+                    expect.that(sim.ballHue(i) >= 0 && sim.ballHue(i) < 3).is(true);
+                    i += 1;
+                }
+                // Turning practice off lets a cleared board win normally.
+                sim.practice = false;
+                sim.chainCount = 0;
+                sim.queueCount = 0;
+                sim.spawnIndex = 0;
+                sim.deferredCount = 0;
+                sim.shotActive = false;
+                sim.tick(0.016);
+                expect.that(sim.state).is(STATE_WON);
+            });
+
+            test("startDelay pauses chain and shot cooldown then counts down", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(0);
+                expect.that(near(<f64>sim.startDelay, <f64>START_DELAY)).is(true);
+                let front = sim.chainDist[0];
+                expect.that(sim.fire()).is(false);
+                sim.tick(0.05);
+                expect.that(near(<f64>sim.chainDist[0], <f64>front)).is(true);
+                expect.that(sim.speedNow == 0.0).is(true);
+                expect.that(sim.startDelay < START_DELAY).is(true);
+                tickFor(sim, START_DELAY + 0.1);
+                expect.that(sim.startDelay == 0.0).is(true);
+                expect.that(sim.chainDist[0] > front).is(true);
             });
         });
 
-        group("tick timers and decay", () => {
-            test("start delay freezes the rail and blocks taps", (expect) => {
+        group("modes", () => {
+            test("all 300 campaign levels load with expected totals and chains", (expect) => {
                 let sim = new Sim();
-                sim.loadLevel(0);
-                sim.tick(0.05);
-                let d0 = sim.startDelay;
-                expect.that(near(<f64>d0, 0.8)).is(true);
-                expect.that(sim.speedNow).is(0.0);
-                expect.that(sim.laneLeadDist(0) == LEAD_START).is(true);
-                sim.startDelay = 0.02;
-                sim.tick(0.05);
-                expect.that(sim.startDelay).is(0.0);
-                expect.that(sim.speedNow).is(0.0);
-                expect.that(sim.laneLeadDist(0) == LEAD_START).is(true);
-                sim.tick(0.01);
-                expect.that(sim.speedNow > 0.0).is(true);
-                expect.that(sim.laneLeadDist(0) < LEAD_START).is(true);
-            });
-
-            test("speed ramps with absorption and slows on burst", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(4);
-                fillCodes(codes, 4, 0);
-                setupSingle(sim, codes, 4);
-                sim.speed = 0.1;
-                sim.tapEmitter(0);
-                sim.tapEmitter(0);
-                sim.tick(0.05);
-                // 0.1 * (1 + 0.25 * 2/4) = 0.1125
-                expect.that(near(<f64>sim.speedNow, 0.1125)).is(true);
-                sim.slowTimer = 1.0;
-                sim.tick(0.05);
-                expect.that(near(<f64>sim.slowTimer, 0.95)).is(true);
-                expect.that(near(<f64>sim.speedNow, 0.1125 * 0.55)).is(true);
-                sim.slowTimer = 0.01;
-                sim.tick(0.05);
-                expect.that(sim.slowTimer).is(0.0);
-                expect.that(near(<f64>sim.speedNow, 0.1125 * 0.55)).is(true);
-                sim.tick(0.05);
-                expect.that(near(<f64>sim.speedNow, 0.1125)).is(true);
-                sim.state = STATE_WON;
-                sim.tick(0.05);
-                expect.that(sim.speedNow).is(0.0);
-            });
-
-            test("feedback timers decay and clamp", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(0);
-                sim.state = STATE_WON;
-                sim.flash = 1.0;
-                sim.wrongFlash = 1.0;
-                sim.crackFlash = 1.0;
-                sim.ghostPop = 1.0;
-                sim.resFlash = 1.0;
-                sim.shake = 1.0;
-                sim.pulse[0] = 1.0;
-                sim.tick(0.05);
-                expect.that(near(<f64>sim.flash, 0.79)).is(true);
-                expect.that(near(<f64>sim.wrongFlash, 0.75)).is(true);
-                expect.that(near(<f64>sim.crackFlash, 0.7)).is(true);
-                expect.that(near(<f64>sim.ghostPop, 0.84)).is(true);
-                expect.that(near(<f64>sim.resFlash, 0.775)).is(true);
-                expect.that(near(<f64>sim.shake, 0.75)).is(true);
-                expect.that(near(<f64>sim.pulse[0], 0.775)).is(true);
-                tickFor(sim, 3.0);
-                expect.that(sim.flash).is(0.0);
-                expect.that(sim.wrongFlash).is(0.0);
-                expect.that(sim.crackFlash).is(0.0);
-                expect.that(sim.ghostPop).is(0.0);
-                expect.that(sim.resFlash).is(0.0);
-                expect.that(sim.shake).is(0.0);
-                expect.that(sim.pulse[0]).is(0.0);
-            });
-
-            test("candle glow eases toward candlesLeft", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(0);
-                sim.startDelay = 0.0;
-                sim.speed = 0.0;
-                sim.candlesLeft = 2;
-                sim.candleGlow[2] = 1.0;
-                sim.tick(0.05);
-                expect.that(near(<f64>sim.candleGlow[2], 0.85)).is(true);
-                expect.that(near(<f64>sim.candleGlow[0], 1.0)).is(true);
-                sim.candleGlow[2] = 0.0;
-                sim.candlesLeft = 3;
-                sim.tick(0.05);
-                expect.that(near(<f64>sim.candleGlow[2], 0.125)).is(true);
-            });
-
-            test("flights finish after their duration", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 0;
-                codes[1] = 1;
-                setupSingle(sim, codes, 2);
-                sim.tapEmitter(0);
-                expect.that(sim.flightOn[0]).is(1);
-                expect.that(sim.flightT[0]).is(0.0);
-                tickFor(sim, 0.3);
-                expect.that(sim.flightOn[0]).is(0);
-            });
-        });
-
-        group("writeOrbs encoding", () => {
-            test("level 1 outer rail positions and kinds", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(0);
-                sim.time = 0.0;
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(12);
-                // Lead orb (normal hue 0).
-                expect.that(near(<f64>pos[0], <f64>(RAIL_R * <f32>Math.cos(GATE_A + LEAD_START)))).is(true);
-                expect.that(near(<f64>pos[1], <f64>ORB_Y)).is(true);
-                expect.that(near(<f64>pos[2], <f64>(RAIL_R * <f32>Math.sin(GATE_A + LEAD_START)))).is(true);
-                expect.that(pos[3] == 0.072).is(true);
-                expect.that(meta[0]).is(0.0);
-                expect.that(meta[1]).is(0.0);
-                expect.that(meta[2]).is(0.0);
-                expect.that(meta[3]).is(1.0);
-                // Second orb (normal hue 1) is one normal gap behind.
-                let a1 = GATE_A + LEAD_START + GAP_NORMAL;
-                expect.that(near(<f64>pos[4], <f64>(RAIL_R * <f32>Math.cos(a1)))).is(true);
-                expect.that(meta[4]).is(1.0);
-                expect.that(meta[7]).is(0.0);
-                // Index 3 is veiled hue 2; index 4 is a wildcard; index 5 is
-                // veiled hue 1; index 6 is a wildcard.
-                expect.that(meta[3 * 4]).is(2.0);
-                expect.that(meta[3 * 4 + 2]).is(1.0);
-                expect.that(meta[4 * 4 + 2]).is(3.0);
-                expect.that(pos[4 * 4 + 3] == 0.084).is(true);
-                expect.that(meta[5 * 4]).is(1.0);
-                expect.that(meta[5 * 4 + 2]).is(1.0);
-                expect.that(meta[6 * 4 + 2]).is(3.0);
-                // Only the outer lead is flagged.
-                let leadCount = 0;
-                for (let i = 0; i < n; i++) {
-                    if (meta[i * 4 + 3] == 1.0) { leadCount += 1; }
-                    if (meta[i * 4 + 2] >= 8.0) { leadCount += 100; }
-                }
-                expect.that(leadCount).is(1);
-            });
-
-            test("lead distance clamps inside the visible arc", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(0);
-                sim.startDelay = 0.0;
-                sim.speed = 0.0;
-                sim.leadDist[LANE_OUTER] = MAX_LEAD - 0.02;
-                sim.tapEmitter(0);
-                expect.that(sim.leadDist[LANE_OUTER] <= MAX_LEAD + 0.0001).is(true);
-                expect.that(sim.leadDist[LANE_OUTER] >= MAX_LEAD - 0.0001).is(true);
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n > 0).is(true);
-                expect.that(meta[3]).is(1.0);
-            });
-
-            test("bob height follows time", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(1);
-                codes[0] = 0;
-                setupSingle(sim, codes, 1);
-                sim.time = 1.0;
-                sim.leadDist[0] = 0.5;
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(1);
-                let py = ORB_Y + 0.028 * <f32>Math.sin(2.0);
-                expect.that(near(<f64>pos[1], <f64>py)).is(true);
-            });
-
-            test("inner lane encoding: height, lane bits, cracked lead", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(2);
-                codesA[0] = 1;
-                codesB[0] = 2 | (KIND_VEILED << 3) | 64;
-                codesB[1] = KIND_WILDCARD << 3;
-                setup(sim, codesA, 1, codesB, 2);
-                sim.leadDist[1] = 0.3;
-                sim.crackFlash = 0.6;
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(3);
-                // Outer lead at index 0.
-                expect.that(meta[3]).is(1.0);
-                expect.that(meta[2]).is(0.0);
-                // Inner lead at index 1.
-                let b = 4;
-                let ang = GATE_A + 0.3;
-                expect.that(near(<f64>pos[b], <f64>(INNER_R * <f32>Math.cos(ang)))).is(true);
-                expect.that(near(<f64>pos[b + 1], <f64>INNER_ORB_Y)).is(true);
-                expect.that(near(<f64>pos[b + 2], <f64>(INNER_R * <f32>Math.sin(ang)))).is(true);
-                expect.that(pos[b + 3] == 0.078).is(true);
-                expect.that(meta[b]).is(2.0);
-                expect.that(near(<f64>meta[b + 1], 0.6)).is(true);
-                expect.that(meta[b + 2]).is(10.0);
-                expect.that(meta[b + 3]).is(2.0);
-                // Second inner orb: wildcard (lane bits included).
-                let b2 = 8;
-                expect.that(meta[b2 + 2]).is(11.0);
-                expect.that(meta[b2 + 3]).is(0.0);
-                expect.that(pos[b2 + 3] == 0.084).is(true);
-            });
-
-            test("level 6 dual lane has both leads flagged", (expect) => {
-                let sim = new Sim();
-                sim.loadLevel(5);
-                sim.time = 0.0;
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(18);
-                expect.that(meta[3]).is(1.0);
-                let inner = 10 * 4;
-                expect.that(meta[inner + 3]).is(2.0);
-                expect.that(meta[inner + 2]).is(8.0);
-                expect.that(pos[inner + 3] == 0.072).is(true);
-                expect.that(near(<f64>pos[inner + 1], <f64>INNER_ORB_Y)).is(true);
-                let outerLeads = 0;
-                let innerLeads = 0;
-                for (let i = 0; i < n; i++) {
-                    if (meta[i * 4 + 3] == 1.0) { outerLeads += 1; }
-                    if (meta[i * 4 + 3] == 2.0) { innerLeads += 1; }
-                }
-                expect.that(outerLeads).is(1);
-                expect.that(innerLeads).is(1);
-            });
-
-            test("flight projectile encodes renderKind 4 lane 0", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 0;
-                codes[1] = 1;
-                setupSingle(sim, codes, 2);
-                sim.tapEmitter(0);
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(2);
-                let b = 4;
-                expect.that(meta[b + 2]).is(4.0);
-                expect.that(meta[b + 3]).is(0.0);
-                expect.that(meta[b]).is(0.0);
-                expect.that(pos[b + 3] > 0.0).is(true);
-            });
-
-            test("visible orb caps and MAX_ORBS bound", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(40);
-                let codesB = new StaticArray<i32>(40);
-                fillCodes(codesA, 40, 0);
-                fillCodes(codesB, 40, 0);
-                setup(sim, codesA, 30, codesB, 30);
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(22);
-                expect.that(meta[3]).is(1.0);
-                expect.that(meta[14 * 4 + 3]).is(2.0);
-                expect.that(meta[14 * 4 + 2]).is(8.0);
-                // Add the maximum six flights.
-                for (let f = 0; f < MAX_FLIGHTS; f++) {
-                    sim.flightOn[f] = 1;
-                    sim.flightT[f] = 0.5;
-                    sim.flightDur[f] = 0.24;
-                    sim.flightHue[f] = f;
-                }
-                n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(28);
-                expect.that(n <= MAX_ORBS).is(true);
-                expect.that(meta[22 * 4 + 2]).is(4.0);
-                expect.that(meta[22 * 4 + 3]).is(0.0);
-                expect.that(meta[27 * 4 + 2]).is(4.0);
-            });
-
-            test("visibility window hides distant and passed orbs", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(1);
-                codes[0] = 0;
-                setupSingle(sim, codes, 1);
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                sim.leadDist[0] = ARC_LEN + 0.2;
-                expect.that(sim.writeOrbs(pos, meta)).is(0);
-                sim.leadDist[0] = -0.4;
-                expect.that(sim.writeOrbs(pos, meta)).is(0);
-                sim.leadDist[0] = -0.3;
-                expect.that(sim.writeOrbs(pos, meta)).is(1);
-            });
-
-            test("veiled gap spacing is used in writeOrbs visibility", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 0;
-                codes[1] = 1 | (KIND_VEILED << 3);
-                setupSingle(sim, codes, 2);
-                sim.leadDist[0] = 0.2;
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(2);
-                // Second orb sits GAP_VEILED behind the lead.
-                let a = GATE_A + 0.2 + GAP_VEILED;
-                expect.that(near(<f64>pos[4], <f64>(RAIL_R * <f32>Math.cos(a)))).is(true);
-                expect.that(meta[4 + 2]).is(1.0);
-            });
-        });
-
-        group("cursed spirits", () => {
-            test("cursed three-tap strikes then absorbs with scores and feedback", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 2 | (KIND_CURSED << 3);
-                codes[1] = 0;
-                setupSingle(sim, codes, 2);
-                expect.that(KIND_CURSED).is(3);
-                expect.that(sim.leadKind(0)).is(KIND_CURSED);
-                expect.that(sim.leadHue(0)).is(2);
-                expect.that(sim.leadHits(0)).is(0);
-                expect.that(sim.leadCracked(0)).is(false);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(1);
-                // First strike.
-                sim.tapEmitter(2);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.absorbed).is(0);
-                expect.that(sim.combo).is(1);
-                expect.that(sim.maxCombo).is(1);
-                expect.that(sim.score).is(35);
-                expect.that(sim.leadHits(0)).is(1);
-                expect.that(sim.leadCracked(0)).is(true);
-                expect.that(sim.crackFlash).is(1.0);
-                expect.that(sim.pulse[2] == 0.55).is(true);
-                expect.that(sim.flash >= 0.12).is(true);
-                expect.that(sim.ghostPop >= 0.25).is(true);
-                expect.that(sim.sfx).is(3);
-                expect.that(sim.sfxHue).is(2);
-                expect.that(sim.sfxTier).is(0);
-                expect.that(sim.haptic).is(4);
-                expect.that(sim.lastResonant).is(false);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(1);
-                // Second strike.
-                sim.tapEmitter(2);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.absorbed).is(0);
-                expect.that(sim.combo).is(2);
-                expect.that(sim.maxCombo).is(2);
-                expect.that(sim.score).is(74);
-                expect.that(sim.leadHits(0)).is(2);
-                expect.that(sim.leadCracked(0)).is(true);
-                expect.that(sim.sfx).is(3);
-                expect.that(sim.sfxHue).is(2);
-                expect.that(sim.haptic).is(4);
-                expect.that(sim.lastResonant).is(false);
-                // Third tap absorbs.
-                sim.tapEmitter(2);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.absorbed).is(1);
-                expect.that(sim.combo).is(3);
-                expect.that(sim.maxCombo).is(3);
-                expect.that(sim.score).is(254);
-                expect.that(sim.leadKind(0)).is(KIND_NORMAL);
-                expect.that(sim.leadHits(0)).is(0);
-                expect.that(sim.leadCracked(0)).is(false);
-                expect.that(sim.sfx).is(1);
-                expect.that(sim.sfxHue).is(2);
-                expect.that(sim.haptic).is(1);
-                expect.that(sim.charges[2]).is(1);
-                expect.that(sim.flightOn[0]).is(1);
-                expect.that(sim.flightHue[0]).is(2);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(0);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("cursed final hit applies absorb rules including resonance", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 2 | (KIND_CURSED << 3);
-                codes[1] = 0;
-                setupSingle(sim, codes, 2);
-                sim.leadDist[0] = RES_DIST - 0.015;
-                sim.tapEmitter(2);
-                expect.that(sim.resFlash).is(0.0);
-                expect.that(sim.lastResonant).is(false);
-                sim.tapEmitter(2);
-                expect.that(sim.resFlash).is(0.0);
-                expect.that(sim.lastResonant).is(false);
-                sim.tapEmitter(2);
-                expect.that(sim.absorbed).is(1);
-                expect.that(sim.combo).is(3);
-                expect.that(sim.score).is(344);
-                expect.that(sim.lastResonant).is(true);
-                expect.that(sim.resFlash).is(1.0);
-                expect.that(sim.haptic).is(11);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("cursed gaps apply entering and leaving cursed leads", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(3);
-                codes[0] = 0;
-                codes[1] = 1 | (KIND_CURSED << 3);
-                codes[2] = 0;
-                setupSingle(sim, codes, 3);
-                expect.that(near(<f64>GAP_CURSED, 0.28)).is(true);
-                sim.leadDist[0] = 0.5;
-                sim.tapEmitter(0);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.leadKind(0)).is(KIND_CURSED);
-                expect.that(near(<f64>sim.leadDist[0], 0.5 + 0.28)).is(true);
-                sim.tapEmitter(1);
-                sim.tapEmitter(1);
-                sim.tapEmitter(1);
-                expect.that(sim.head[0]).is(2);
-                expect.that(sim.leadKind(0)).is(KIND_NORMAL);
-                expect.that(near(<f64>sim.leadDist[0], 0.5 + 0.28 + 0.17)).is(true);
-                expect.that(sim.absorbed).is(2);
-            });
-
-            test("cursed orb encoding: radius 0.088 and renderKind 5/6/7 with lane bits", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 0;
-                codesB[0] = 2 | (KIND_CURSED << 3);
-                setup(sim, codesA, 1, codesB, 1);
-                let pos = new StaticArray<f32>(MAX_ORBS * 4);
-                let meta = new StaticArray<f32>(MAX_ORBS * 4);
-                let n = sim.writeOrbs(pos, meta);
-                expect.that(n).is(2);
-                expect.that(pos[3] == 0.072).is(true);
-                expect.that(meta[2]).is(0.0);
-                expect.that(meta[3]).is(1.0);
-                let b = 4;
-                expect.that(pos[b + 3] == 0.088).is(true);
-                expect.that(meta[b]).is(2.0);
-                expect.that(meta[b + 2]).is(13.0);
-                expect.that(meta[b + 3]).is(2.0);
-                sim.tapEmitter(2);
-                expect.that(sim.leadHits(1)).is(1);
-                let n1 = sim.writeOrbs(pos, meta);
-                expect.that(n1).is(2);
-                expect.that(meta[2]).is(0.0);
-                expect.that(meta[b + 2]).is(14.0);
-                expect.that(pos[b + 3] == 0.088).is(true);
-                sim.tapEmitter(2);
-                expect.that(sim.leadHits(1)).is(2);
-                let n2 = sim.writeOrbs(pos, meta);
-                expect.that(n2).is(2);
-                expect.that(meta[2]).is(0.0);
-                expect.that(meta[b + 2]).is(15.0);
-                sim.tapEmitter(2);
-                expect.that(sim.absorbed).is(1);
-                expect.that(sim.head[1]).is(1);
-            });
-
-            test("leadHits and leadCracked track veiled and cursed hits", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(2);
-                codes[0] = 1 | (KIND_VEILED << 3);
-                codes[1] = 3 | (KIND_CURSED << 3);
-                setupSingle(sim, codes, 2);
-                expect.that(sim.leadKind(0)).is(KIND_VEILED);
-                expect.that(sim.leadHits(0)).is(0);
-                expect.that(sim.leadCracked(0)).is(false);
-                sim.tapEmitter(1);
-                expect.that(sim.leadHits(0)).is(1);
-                expect.that(sim.leadCracked(0)).is(true);
-                sim.tapEmitter(1);
-                expect.that(sim.head[0]).is(1);
-                expect.that(sim.leadKind(0)).is(KIND_CURSED);
-                expect.that(sim.leadHue(0)).is(3);
-                expect.that(sim.leadHits(0)).is(0);
-                expect.that(sim.leadCracked(0)).is(false);
-                sim.tapEmitter(3);
-                expect.that(sim.leadHits(0)).is(1);
-                expect.that(sim.leadCracked(0)).is(true);
-                sim.tapEmitter(3);
-                expect.that(sim.leadHits(0)).is(2);
-                sim.tapEmitter(3);
-                expect.that(sim.head[0]).is(2);
-                expect.that(sim.laneActive(0)).is(false);
-                expect.that(sim.leadHits(0)).is(0);
-                expect.that(sim.leadCracked(0)).is(false);
-                expect.that(sim.leadHits(1)).is(0);
-                expect.that(sim.leadHits(-1)).is(0);
-                expect.that(sim.leadCracked(-1)).is(false);
-            });
-
-            test("laneAccepts matches wildcard and hue rules", (expect) => {
-                let sim = new Sim();
-                let codesA = new StaticArray<i32>(1);
-                let codesB = new StaticArray<i32>(1);
-                codesA[0] = 2 | (KIND_CURSED << 3);
-                codesB[0] = 0;
-                setup(sim, codesA, 1, codesB, 1);
-                expect.that(sim.laneAccepts(0, 2)).is(true);
-                expect.that(sim.laneAccepts(0, 0)).is(false);
-                expect.that(sim.laneAccepts(1, 0)).is(true);
-                expect.that(sim.laneAccepts(1, 2)).is(false);
-                expect.that(sim.laneAccepts(0, -1)).is(false);
-                expect.that(sim.laneAccepts(0, 5)).is(false);
-                expect.that(sim.laneAccepts(2, 0)).is(false);
-                expect.that(sim.laneAccepts(-1, 0)).is(false);
-                sim.queueB[0] = KIND_WILDCARD << 3;
-                expect.that(sim.laneAccepts(1, 0)).is(true);
-                expect.that(sim.laneAccepts(1, 4)).is(true);
-                sim.activeMask = 7;
-                expect.that(sim.laneAccepts(1, 4)).is(false);
-                expect.that(sim.laneAccepts(1, 0)).is(true);
-                sim.activeMask = 31;
-                sim.head[0] = 1;
-                expect.that(sim.laneAccepts(0, 2)).is(false);
-            });
-
-            test("cursed strikes do not trigger ecto burst but final absorb counts", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(11);
-                for (let i = 0; i < 9; i++) { codes[i] = 0; }
-                codes[9] = 1 | (KIND_CURSED << 3);
-                codes[10] = 0;
-                setupSingle(sim, codes, 11);
-                for (let i = 0; i < 9; i++) { sim.tapEmitter(0); }
-                expect.that(sim.combo).is(9);
-                expect.that(sim.absorbed).is(9);
-                expect.that(sim.head[0]).is(9);
-                // First strike reaches combo 10: no burst on a strike.
-                sim.tapEmitter(1);
-                expect.that(sim.combo).is(10);
-                expect.that(sim.burstCount).is(0);
-                expect.that(sim.slowTimer).is(0.0);
-                expect.that(sim.sfx).is(3);
-                expect.that(sim.haptic).is(4);
-                expect.that(sim.absorbed).is(9);
-                expect.that(sim.head[0]).is(9);
-                sim.tapEmitter(1);
-                expect.that(sim.combo).is(11);
-                expect.that(sim.burstCount).is(0);
-                sim.tapEmitter(1);
-                expect.that(sim.head[0]).is(10);
-                expect.that(sim.absorbed).is(10);
-                expect.that(sim.combo).is(12);
-                expect.that(sim.burstCount).is(0);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("cursed final absorb at combo 10 triggers ecto burst", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(11);
-                for (let i = 0; i < 9; i++) { codes[i] = 0; }
-                codes[9] = 1 | (KIND_CURSED << 3) | 128;
-                codes[10] = 0;
-                setupSingle(sim, codes, 11);
-                for (let i = 0; i < 9; i++) { sim.tapEmitter(0); }
-                expect.that(sim.combo).is(9);
-                expect.that(sim.absorbed).is(9);
-                expect.that(sim.leadKind(0)).is(KIND_CURSED);
-                expect.that(sim.leadHits(0)).is(2);
-                sim.tapEmitter(1);
-                expect.that(sim.combo).is(10);
-                expect.that(sim.absorbed).is(10);
-                expect.that(sim.head[0]).is(10);
-                expect.that(sim.burstCount).is(1);
-                expect.that(near(<f64>sim.slowTimer, 1.35)).is(true);
-                expect.that(sim.sfx).is(10);
-                expect.that(sim.haptic).is(12);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("cursed absorb contributes to vessel charge and manifest", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(6);
-                for (let i = 0; i < 4; i++) { codes[i] = 1; }
-                codes[4] = 1 | (KIND_CURSED << 3);
-                codes[5] = 0;
-                setupSingle(sim, codes, 6);
-                for (let i = 0; i < 4; i++) { sim.tapEmitter(1); }
-                expect.that(sim.charges[1]).is(4);
-                expect.that(sim.combo).is(4);
-                sim.tapEmitter(1);
-                sim.tapEmitter(1);
-                expect.that(sim.charges[1]).is(4);
-                expect.that(sim.combo).is(6);
-                let before = sim.score;
-                sim.tapEmitter(1);
-                let gain = <i32>Math.round(150.0 * <f64>sim.comboMult());
-                expect.that(sim.absorbed).is(5);
-                expect.that(sim.combo).is(7);
-                expect.that(sim.charges[1]).is(0);
-                // Manifest bonus scales with combo: round(250 * 1.6) = 400 at combo 7.
-                expect.that(sim.score).is(before + gain + 400);
-                expect.that(sim.sfx).is(4);
-                expect.that(sim.haptic).is(5);
-                expect.that(sim.state).is(STATE_PLAYING);
-            });
-
-            test("remainingKind supports cursed kind 3", (expect) => {
-                let sim = new Sim();
-                let codes = new StaticArray<i32>(4);
-                codes[0] = 0;
-                codes[1] = 1 | (KIND_CURSED << 3);
-                codes[2] = 2 | (KIND_VEILED << 3);
-                codes[3] = KIND_WILDCARD << 3;
-                setupSingle(sim, codes, 4);
-                expect.that(sim.remainingKind(KIND_NORMAL)).is(1);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(1);
-                expect.that(sim.remainingKind(KIND_WILDCARD)).is(1);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(1);
-                expect.that(sim.remainingKind(3)).is(1);
-                sim.tapEmitter(0);
-                expect.that(sim.remainingKind(KIND_NORMAL)).is(0);
-                sim.tapEmitter(1);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(1);
-                sim.tapEmitter(1);
-                sim.tapEmitter(1);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(0);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(1);
-                expect.that(sim.leadKind(0)).is(KIND_VEILED);
-            });
-        });
-
-        group("campaign v3 data", () => {
-            test("12 chapters and 300 unique ASCII level names", (expect) => {
-                expect.that(CHAPTER_COUNT).is(12);
-                expect.that(LEVELS_PER_CHAPTER).is(25);
-                expect.that(LEVEL_COUNT).is(300);
-                expect.that(<i32>CHAPTER_NAMES.length).is(12);
-                expect.that(CHAPTER_NAMES[0]).is("The Drawing Room");
-                expect.that(CHAPTER_NAMES[1]).is("The Conservatory");
-                expect.that(CHAPTER_NAMES[11]).is("The Hollow Hour");
-                let chapterSeen = new StaticArray<i32>(12);
-                for (let i = 0; i < 12; i++) { chapterSeen[i] = 0; }
-                for (let i = 0; i < 12; i++) {
-                    let name = CHAPTER_NAMES[i];
-                    if (name.length > 0 && name.length <= 22) { chapterSeen[i] = 1; }
-                    for (let j = 0; j < 12; j++) {
-                        if (j != i && name == CHAPTER_NAMES[j]) { chapterSeen[i] = 0; }
-                    }
-                    for (let k = 0; k < name.length; k++) {
-                        let c = <i32>name.charCodeAt(k);
-                        if (c < 32 || c > 126 || c == 34 || c == 92) { chapterSeen[i] = 0; }
-                    }
-                }
-                let chaptersOk = true;
-                for (let i = 0; i < 12; i++) {
-                    if (chapterSeen[i] != 1) { chaptersOk = false; }
-                }
-                expect.that(chaptersOk).is(true);
-
-                expect.that(<i32>LEVEL_NAMES.length).is(300);
-                expect.that(LEVEL_NAMES[0]).is("First Light");
-                expect.that(LEVEL_NAMES[5]).is("Twin Currents");
-                expect.that(LEVEL_NAMES[7]).is("Wild Card");
-                expect.that(LEVEL_NAMES[24]).is("The Medium");
-                expect.that(LEVEL_NAMES[299]).is("Eclipse Requiem");
+                let len = sim.pathLength();
                 let ok = true;
-                let seen = new StaticArray<i32>(300);
-                for (let i = 0; i < 300; i++) { seen[i] = 0; }
-                for (let i = 0; i < 300; i++) {
-                    let name = LEVEL_NAMES[i];
-                    if (name.length == 0 || name.length > 22) { ok = false; }
-                    for (let k = 0; k < name.length; k++) {
-                        let c = <i32>name.charCodeAt(k);
-                        if (c < 32 || c > 126 || c == 34 || c == 92) { ok = false; }
-                    }
-                    for (let j = 0; j < 300; j++) {
-                        if (j != i && name == LEVEL_NAMES[j]) { ok = false; }
-                    }
-                    seen[i] = 1;
-                }
-                let seenCount = 0;
-                for (let i = 0; i < 300; i++) { seenCount += seen[i]; }
-                expect.that(seenCount).is(300);
-                expect.that(ok).is(true);
-            });
-
-            test("chapters 2-12 follow colors, lanes, orbs, speed and cursed curves", (expect) => {
-                let orbMin = new StaticArray<i32>(12);
-                let orbMax = new StaticArray<i32>(12);
-                orbMin[1] = 32; orbMax[1] = 48;
-                orbMin[2] = 34; orbMax[2] = 50;
-                orbMin[3] = 38; orbMax[3] = 54;
-                orbMin[4] = 40; orbMax[4] = 58;
-                orbMin[5] = 44; orbMax[5] = 62;
-                orbMin[6] = 46; orbMax[6] = 66;
-                orbMin[7] = 50; orbMax[7] = 70;
-                orbMin[8] = 52; orbMax[8] = 74;
-                orbMin[9] = 56; orbMax[9] = 78;
-                orbMin[10] = 58; orbMax[10] = 80;
-                orbMin[11] = 60; orbMax[11] = 84;
-                let spdMin = new StaticArray<f32>(12);
-                let spdMax = new StaticArray<f32>(12);
-                spdMin[1] = 0.108; spdMax[1] = 0.128;
-                spdMin[2] = 0.116; spdMax[2] = 0.136;
-                spdMin[3] = 0.122; spdMax[3] = 0.142;
-                spdMin[4] = 0.128; spdMax[4] = 0.148;
-                spdMin[5] = 0.134; spdMax[5] = 0.156;
-                spdMin[6] = 0.140; spdMax[6] = 0.164;
-                spdMin[7] = 0.146; spdMax[7] = 0.172;
-                spdMin[8] = 0.152; spdMax[8] = 0.180;
-                spdMin[9] = 0.158; spdMax[9] = 0.186;
-                spdMin[10] = 0.166; spdMax[10] = 0.190;
-                spdMin[11] = 0.185; spdMax[11] = 0.195;
-                let sim = new Sim();
-                let ok = true;
-                for (let c = 1; c < 12; c++) {
-                    for (let local = 0; local < 25; local++) {
-                        let idx = c * 25 + local;
-                        sim.loadLevel(idx);
-                        let wantColors = c <= 2 ? 4 : 5;
-                        if (sim.activeColors != wantColors) { ok = false; }
-                        if (sim.activeMask != (1 << wantColors) - 1) { ok = false; }
-                        if (sim.candlesMax != 3 || sim.candlesLeft != 3) { ok = false; }
-                        let sprint = local == 11 || local == 21;
-                        if (sprint) {
-                            if (sim.laneCount != 1) { ok = false; }
-                            if (sim.laneTotal(1) != 0) { ok = false; }
-                            if (LEVEL_QUEUES_B[idx] != "") { ok = false; }
-                        } else {
-                            if (sim.laneCount != 2) { ok = false; }
-                            if (sim.laneTotal(1) <= 0) { ok = false; }
+                let idx = 0;
+                while (idx < LEVEL_COUNT) {
+                    sim.loadLevel(idx);
+                    let na = <i32>LEVEL_QUEUES_A[idx].length;
+                    let nb = <i32>LEVEL_QUEUES_B[idx].length;
+                    let total = na + nb;
+                    let expectedChain = total < MAX_CHAIN ? total : MAX_CHAIN;
+                    if (sim.mode != MODE_CAMPAIGN) { ok = false; }
+                    if (sim.levelIndex != idx) { ok = false; }
+                    if (sim.levelName() != LEVEL_NAMES[idx]) { ok = false; }
+                    if (sim.totalOrbs != total) { ok = false; }
+                    if (sim.remainingOrbs != total) { ok = false; }
+                    if (sim.chainCount != expectedChain) { ok = false; }
+                    if (sim.spawnIndex != expectedChain) { ok = false; }
+                    if (sim.activeColors != LEVEL_COLORS[idx]) { ok = false; }
+                    if (sim.activeMask != (1 << LEVEL_COLORS[idx]) - 1) { ok = false; }
+                    if (sim.candlesMax != LEVEL_CANDLES[idx]) { ok = false; }
+                    if (sim.candlesLeft != LEVEL_CANDLES[idx]) { ok = false; }
+                    if (sim.state != STATE_PLAYING) { ok = false; }
+                    if (!near(<f64>sim.speed, <f64>speedFromRad(LEVEL_SPEEDS[idx]))) { ok = false; }
+                    if (!near(<f64>sim.pathLen, <f64>len)) { ok = false; }
+                    if (sim.heldHue < 0 || sim.heldHue >= LEVEL_COLORS[idx]) { ok = false; }
+                    if (sim.nextHue < 0 || sim.nextHue >= LEVEL_COLORS[idx]) { ok = false; }
+                    let head = len * 0.34;
+                    let alt = <f32>expectedChain * SPACING + 0.6;
+                    if (alt < head) { head = alt; }
+                    if (expectedChain > 0) {
+                        let tailProbe = head - <f32>(expectedChain - 1) * SPACING;
+                        if (tailProbe < 0.0) { head = <f32>(expectedChain - 1) * SPACING; }
+                        if (!near(<f64>sim.chainDist[0], <f64>head)) { ok = false; }
+                        let i = 1;
+                        while (i < expectedChain) {
+                            let gap = sim.chainDist[i - 1] - sim.chainDist[i];
+                            if (!near(<f64>gap, <f64>SPACING)) { ok = false; }
+                            i += 1;
                         }
-                        let total = sim.laneTotal(0) + sim.laneTotal(1);
-                        if (total < orbMin[c] || total > orbMax[c]) { ok = false; }
-                        if (local == 0 && total != orbMin[c]) { ok = false; }
-                        if (local == 24 && total != orbMax[c]) { ok = false; }
-                        let spd = <f64>sim.speed;
-                        if (spd < <f64>spdMin[c] - 0.0006) { ok = false; }
-                        if (spd > <f64>spdMax[c] + 0.0006) { ok = false; }
-                        if (local == 0 && !near(spd, <f64>spdMin[c])) { ok = false; }
-                        if (local == 24 && !near(spd, <f64>spdMax[c])) { ok = false; }
-                        if (sim.remainingKind(KIND_NORMAL) <= 0) { ok = false; }
-                        if (sim.remainingKind(KIND_VEILED) <= 0) { ok = false; }
-                        if (sim.remainingKind(KIND_WILDCARD) <= 0) { ok = false; }
-                        if (c == 1 && local < 2) {
-                            if (sim.remainingKind(KIND_CURSED) != 0) { ok = false; }
-                        } else if (sim.remainingKind(KIND_CURSED) <= 0) {
-                            ok = false;
-                        }
+                        if (sim.chainDist[expectedChain - 1] < -0.001) { ok = false; }
+                    }
+                    idx += 1;
+                }
+                expect.that(ok).is(true);
+            });
+
+            test("campaign interleaves A and B queues alternately", (expect) => {
+                let sim = new Sim();
+                // Level 25 (index 24) has both lanes populated.
+                sim.loadLevel(24);
+                let qa = LEVEL_QUEUES_A[24];
+                let qb = LEVEL_QUEUES_B[24];
+                let na = <i32>qa.length;
+                let nb = <i32>qb.length;
+                expect.that(na > 0 && nb > 0).is(true);
+                let total = na + nb;
+                expect.that(sim.queueCount).is(total);
+                let n = total < MAX_CHAIN ? total : MAX_CHAIN;
+                let ia = 0;
+                let ib = 0;
+                let p = 0;
+                while (p < n) {
+                    let expectA = codeFromStringAt(qa, ia);
+                    let expectB = codeFromStringAt(qb, ib);
+                    expect.that(sim.queue[p]).is(expectA);
+                    expect.that(sim.chainCode[p]).is(expectA);
+                    p += 1;
+                    ia += 1;
+                    if (p < n) {
+                        expect.that(sim.queue[p]).is(expectB);
+                        expect.that(sim.chainCode[p]).is(expectB);
+                        p += 1;
+                        ib += 1;
                     }
                 }
-                sim.loadLevel(299);
-                expect.that(sim.laneTotal(0) + sim.laneTotal(1)).is(84);
-                expect.that(near(<f64>sim.speed, 0.195)).is(true);
-                expect.that(ok).is(true);
+                // Last queue entry matches the tail of the interleave.
+                let lastA = codeFromStringAt(qa, na - 1);
+                let lastB = codeFromStringAt(qb, nb - 1);
+                expect.that(sim.queue[total - 2]).is(lastA);
+                expect.that(sim.queue[total - 1]).is(lastB);
+                expect.that(sim.queueCount).is(na + nb);
             });
 
-            test("every level queue uses valid chars and matches its parsed codes", (expect) => {
-                let sim = new Sim();
-                let ok = true;
-                for (let idx = 0; idx < 300; idx++) {
-                    sim.loadLevel(idx);
-                    let qa = LEVEL_QUEUES_A[idx];
-                    let qb = LEVEL_QUEUES_B[idx];
-                    if (<i32>qa.length != sim.laneTotal(0)) { ok = false; }
-                    if (<i32>qb.length != sim.laneTotal(1)) { ok = false; }
-                    if (!laneMatchesString(sim, 0, qa)) { ok = false; }
-                    if (!laneMatchesString(sim, 1, qb)) { ok = false; }
-                    let cntN = 0;
-                    let cntV = 0;
-                    let cntW = 0;
-                    let cntC = 0;
-                    for (let lane = 0; lane < 2; lane++) {
-                        let q = lane == 0 ? qa : qb;
-                        let len = <i32>q.length;
-                        for (let p = 0; p < len; p++) {
-                            let c = <i32>q.charCodeAt(p);
-                            let kind = -1;
-                            let hue = -1;
-                            if (c == 42) { kind = 2; }
-                            else if (c >= 48 && c <= 52) { kind = 0; hue = c - 48; }
-                            else if (c >= 65 && c <= 69) { kind = 1; hue = c - 65; }
-                            else if (c >= 70 && c <= 74) { kind = 3; hue = c - 70; }
-                            else { ok = false; }
-                            if (hue >= 0 && hue >= sim.activeColors) { ok = false; }
-                            if (p < 2 && kind != 0) { ok = false; }
-                            if (kind == 0) { cntN += 1; }
-                            else if (kind == 1) { cntV += 1; }
-                            else if (kind == 2) { cntW += 1; }
-                            else if (kind == 3) { cntC += 1; }
-                        }
-                    }
-                    if (cntN != sim.remainingKind(KIND_NORMAL)) { ok = false; }
-                    if (cntV != sim.remainingKind(KIND_VEILED)) { ok = false; }
-                    if (cntW != sim.remainingKind(KIND_WILDCARD)) { ok = false; }
-                    if (cntC != sim.remainingKind(KIND_CURSED)) { ok = false; }
-                    if (idx < 25 && cntC != 0) { ok = false; }
-                }
-                expect.that(ok).is(true);
-            });
-
-            test("cursed introduced at chapter 2 level 3 and present thereafter", (expect) => {
-                let sim = new Sim();
-                let ok = true;
-                for (let idx = 0; idx < 25; idx++) {
-                    sim.loadLevel(idx);
-                    if (sim.remainingKind(KIND_CURSED) != 0) { ok = false; }
-                }
-                sim.loadLevel(25);
-                if (sim.remainingKind(KIND_CURSED) != 0) { ok = false; }
-                sim.loadLevel(26);
-                if (sim.remainingKind(KIND_CURSED) != 0) { ok = false; }
-                for (let idx = 27; idx < 300; idx++) {
-                    sim.loadLevel(idx);
-                    if (sim.remainingKind(KIND_CURSED) <= 0) { ok = false; }
-                }
-                expect.that(ok).is(true);
-            });
-
-            test("sample campaign cursed levels auto-tap to win", (expect) => {
-                let sim = new Sim();
-                let idxs = new StaticArray<i32>(4);
-                idxs[0] = 26;
-                idxs[1] = 50;
-                idxs[2] = 150;
-                idxs[3] = 299;
-                let ok = true;
-                for (let i = 0; i < 4; i++) {
-                    let idx = idxs[i];
-                    sim.loadLevel(idx);
-                    let total = sim.laneTotal(0) + sim.laneTotal(1);
-                    let taps = autoTapWin(sim, 512);
-                    if (sim.state != STATE_WON) { ok = false; }
-                    if (sim.absorbed != total) { ok = false; }
-                    if (!(sim.progress() == 1.0)) { ok = false; }
-                    if (sim.remainingKind(KIND_NORMAL) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_VEILED) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_WILDCARD) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_CURSED) != 0) { ok = false; }
-                    if (sim.starsEarned() != 3) { ok = false; }
-                    if (taps < total) { ok = false; }
-                }
-                expect.that(ok).is(true);
-            });
-        });
-
-        group("campaign v4 composition", () => {
-            test("pacing beats carry their archetype signatures across chapters", (expect) => {
-                let sim = new Sim();
-                let ok = true;
-                let prevFinale = -1;
-                for (let c = 1; c < 12; c++) {
-                    let base = c * 25;
-                    // Opener statement: four clean normal orbs per lane.
-                    let idx = base;
-                    if (firstSpecialAt(LEVEL_QUEUES_A[idx]) < 4) { ok = false; }
-                    if (firstSpecialAt(LEVEL_QUEUES_B[idx]) < 4) { ok = false; }
-                    // Veiled procession: heavier veiled wave present in both lanes.
-                    idx = base + 5;
-                    let total = <i32>LEVEL_QUEUES_A[idx].length + <i32>LEVEL_QUEUES_B[idx].length;
-                    let v = levelKindTotal(idx, KIND_VEILED);
-                    let needV = <i32>Math.floor(<f64>total * (0.085 + 0.011 * <f64>c) * 1.2);
-                    if (v < needV) { ok = false; }
-                    if (laneKindTotal(LEVEL_QUEUES_A[idx], KIND_VEILED) < 1) { ok = false; }
-                    if (laneKindTotal(LEVEL_QUEUES_B[idx], KIND_VEILED) < 1) { ok = false; }
-                    // Wildcard respite: twin aligned wildcards in both lanes.
-                    idx = base + 13;
-                    total = <i32>LEVEL_QUEUES_A[idx].length + <i32>LEVEL_QUEUES_B[idx].length;
-                    let w = levelKindTotal(idx, KIND_WILDCARD);
-                    let needW = <i32>Math.floor(<f64>total * (0.045 + 0.0025 * <f64>c) * 1.7);
-                    if (w < needW) { ok = false; }
-                    if (alignedWildPairCount(LEVEL_QUEUES_A[idx], LEVEL_QUEUES_B[idx]) < 2) { ok = false; }
-                    if (laneKindTotal(LEVEL_QUEUES_A[idx], KIND_WILDCARD) < 1) { ok = false; }
-                    if (laneKindTotal(LEVEL_QUEUES_B[idx], KIND_WILDCARD) < 1) { ok = false; }
-                    // Cursed gauntlet: heavy but spaced cursed beats in both lanes.
-                    idx = base + 16;
-                    total = <i32>LEVEL_QUEUES_A[idx].length + <i32>LEVEL_QUEUES_B[idx].length;
-                    let kc = levelKindTotal(idx, KIND_CURSED);
-                    let needC = <i32>Math.floor(<f64>total * (0.022 + 0.0035 * <f64>c) * 1.8);
-                    if (kc < needC) { ok = false; }
-                    if (!laneCursedSpaced(LEVEL_QUEUES_A[idx])) { ok = false; }
-                    if (!laneCursedSpaced(LEVEL_QUEUES_B[idx])) { ok = false; }
-                    if (laneKindTotal(LEVEL_QUEUES_A[idx], KIND_CURSED) < 1) { ok = false; }
-                    if (laneKindTotal(LEVEL_QUEUES_B[idx], KIND_CURSED) < 1) { ok = false; }
-                    // Breath vs sprint single-lane beats: calm vs fast and dense.
-                    let ib = base + 11;
-                    let is = base + 21;
-                    let tb = <i32>LEVEL_QUEUES_A[ib].length + <i32>LEVEL_QUEUES_B[ib].length;
-                    let ts = <i32>LEVEL_QUEUES_A[is].length + <i32>LEVEL_QUEUES_B[is].length;
-                    if (tb >= ts) { ok = false; }
-                    if (firstSpecialAt(LEVEL_QUEUES_A[ib]) < 4) { ok = false; }
-                    let spB = levelKindTotal(ib, KIND_VEILED) + levelKindTotal(ib, KIND_WILDCARD) + levelKindTotal(ib, KIND_CURSED);
-                    let spS = levelKindTotal(is, KIND_VEILED) + levelKindTotal(is, KIND_WILDCARD) + levelKindTotal(is, KIND_CURSED);
-                    if (spB * ts >= spS * tb) { ok = false; }
-                    sim.loadLevel(ib);
-                    let speedB = <f64>sim.speed;
-                    if (sim.laneCount != 1) { ok = false; }
-                    sim.loadLevel(is);
-                    if (!(speedB < <f64>sim.speed)) { ok = false; }
-                    if (sim.laneCount != 1) { ok = false; }
-                    // Chapter finale: special count escalates every chapter.
-                    idx = base + 24;
-                    let sp = levelKindTotal(idx, KIND_VEILED) + levelKindTotal(idx, KIND_WILDCARD) + levelKindTotal(idx, KIND_CURSED);
-                    if (sp <= prevFinale) { ok = false; }
-                    prevFinale = sp;
-                    if (levelKindTotal(idx, KIND_VEILED) < 1) { ok = false; }
-                    if (levelKindTotal(idx, KIND_WILDCARD) < 1) { ok = false; }
-                    if (levelKindTotal(idx, KIND_CURSED) < 1) { ok = false; }
-                }
-                expect.that(ok).is(true);
-            });
-        });
-
-        group("daily seance", () => {
-            test("startDaily setup, counts, first orbs, determinism and parity", (expect) => {
-                // PARITY:DAILY:0:233A21G30*23|1123*30B313C
-                // PARITY:DAILY:1:033B03H10*02|1023*21D313D
-                // PARITY:DAILY:20805:231C23F20*33|1203*02B300C
-                // PARITY:DAILY:12345:13133C3G2*03|313023*0A32A
-                let seeds = new StaticArray<i32>(4);
-                seeds[0] = 0;
-                seeds[1] = 1;
-                seeds[2] = 20805;
-                seeds[3] = 12345;
-                let expA = new StaticArray<string>(4);
-                let expB = new StaticArray<string>(4);
-                expA[0] = "233A21G30*23";
-                expB[0] = "1123*30B313C";
-                expA[1] = "033B03H10*02";
-                expB[1] = "1023*21D313D";
-                expA[2] = "231C23F20*33";
-                expB[2] = "1203*02B300C";
-                expA[3] = "13133C3G2*03";
-                expB[3] = "313023*0A32A";
-                let sim = new Sim();
-                sim.startDaily(20805);
-                expect.that(sim.mode).is(MODE_DAILY);
-                expect.that(sim.weekMod).is(0);
-                expect.that(sim.seed).is(20805);
-                expect.that(sim.levelName()).is("Daily Séance");
-                expect.that(sim.laneCount).is(2);
-                expect.that(sim.laneTotal(LANE_OUTER)).is(12);
-                expect.that(sim.laneTotal(LANE_INNER)).is(12);
-                expect.that(sim.activeColors).is(4);
-                expect.that(sim.activeMask).is(15);
-                expect.that(sim.candlesMax).is(3);
-                expect.that(sim.candlesLeft).is(3);
-                expect.that(near(<f64>sim.speed, 0.104)).is(true);
-                expect.that(sim.remainingKind(KIND_NORMAL)).is(18);
-                expect.that(sim.remainingKind(KIND_VEILED)).is(3);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(1);
-                expect.that(sim.remainingKind(KIND_WILDCARD)).is(2);
-                expect.that(sim.weekMod).is(0);
-                expect.that(sim.mode).is(MODE_DAILY);
-                let ok = true;
+            test("daily is deterministic, 24 orbs, 4 colors, moderate speed", (expect) => {
+                let sim1 = new Sim();
+                sim1.startDaily(12345);
                 let sim2 = new Sim();
-                for (let i = 0; i < 4; i++) {
-                    let seed = seeds[i];
-                    sim.startDaily(seed);
-                    if (sim.mode != MODE_DAILY) { ok = false; }
-                    if (sim.weekMod != 0) { ok = false; }
-                    if (sim.seed != seed) { ok = false; }
-                    if (sim.levelName() != "Daily Séance") { ok = false; }
-                    if (sim.laneCount != 2) { ok = false; }
-                    if (sim.laneTotal(0) != 12 || sim.laneTotal(1) != 12) { ok = false; }
-                    if (sim.activeColors != 4 || sim.activeMask != 15) { ok = false; }
-                    if (sim.candlesMax != 3 || sim.candlesLeft != 3) { ok = false; }
-                    if (!near(<f64>sim.speed, 0.104)) { ok = false; }
-                    if (!laneMatchesString(sim, 0, expA[i])) { ok = false; }
-                    if (!laneMatchesString(sim, 1, expB[i])) { ok = false; }
-                    if (sim.remainingKind(KIND_NORMAL) != 18) { ok = false; }
-                    if (sim.remainingKind(KIND_VEILED) != 3) { ok = false; }
-                    if (sim.remainingKind(KIND_CURSED) != 1) { ok = false; }
-                    if (sim.remainingKind(KIND_WILDCARD) != 2) { ok = false; }
-                    if (queueCounts(expA[i], KIND_VEILED) + queueCounts(expB[i], KIND_VEILED) != 3) { ok = false; }
-                    if (queueCounts(expA[i], KIND_CURSED) + queueCounts(expB[i], KIND_CURSED) != 1) { ok = false; }
-                    if (queueCounts(expA[i], KIND_WILDCARD) + queueCounts(expB[i], KIND_WILDCARD) != 2) { ok = false; }
-                    for (let p = 0; p < 2; p++) {
-                        if (((sim.queueA[p] >> 3) & 7) != KIND_NORMAL) { ok = false; }
-                        if (((sim.queueB[p] >> 3) & 7) != KIND_NORMAL) { ok = false; }
-                    }
-                    if (dailyQueueA(seed) != expA[i]) { ok = false; }
-                    if (dailyQueueB(seed) != expB[i]) { ok = false; }
-                    sim2.startDaily(seed);
-                    for (let k = 0; k < 12; k++) {
-                        if (sim.queueA[k] != sim2.queueA[k]) { ok = false; }
-                        if (sim.queueB[k] != sim2.queueB[k]) { ok = false; }
-                    }
-                }
-                expect.that(ok).is(true);
-            });
-
-            test("daily ritual spreads veiled and wild orbs across both lanes", (expect) => {
-                let seeds = new StaticArray<i32>(4);
-                seeds[0] = 0;
-                seeds[1] = 1;
-                seeds[2] = 20805;
-                seeds[3] = 12345;
-                let ok = true;
-                for (let i = 0; i < 4; i++) {
-                    let qa = dailyQueueA(seeds[i]);
-                    let qb = dailyQueueB(seeds[i]);
-                    if (firstSpecialAt(qa) < 3 || firstSpecialAt(qb) < 3) { ok = false; }
-                    if (laneKindTotal(qa, KIND_VEILED) < 1 || laneKindTotal(qb, KIND_VEILED) < 1) { ok = false; }
-                    if (laneKindTotal(qa, KIND_WILDCARD) < 1 || laneKindTotal(qb, KIND_WILDCARD) < 1) { ok = false; }
-                    if (laneHasAdjacentSpecials(qa) || laneHasAdjacentSpecials(qb)) { ok = false; }
-                }
-                expect.that(ok).is(true);
-            });
-
-            test("daily auto-taps to win and scores three stars", (expect) => {
-                let seeds = new StaticArray<i32>(2);
-                seeds[0] = 20805;
-                seeds[1] = 0;
-                let sim = new Sim();
-                let ok = true;
-                for (let i = 0; i < 2; i++) {
-                    sim.startDaily(seeds[i]);
-                    let taps = autoTapWin(sim, 128);
-                    if (sim.state != STATE_WON) { ok = false; }
-                    if (sim.absorbed != 24) { ok = false; }
-                    if (!(sim.progress() == 1.0)) { ok = false; }
-                    if (sim.starsEarned() != 3) { ok = false; }
-                    if (sim.remainingKind(KIND_NORMAL) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_VEILED) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_CURSED) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_WILDCARD) != 0) { ok = false; }
-                    if (taps < 24 || taps > 64) { ok = false; }
-                }
-                expect.that(ok).is(true);
-            });
-        });
-
-        group("weekly haunt", () => {
-            test("weekly modifiers counts, speeds, names, determinism and parity", (expect) => {
-                // PARITY:WEEKLY:0:344A21*302H42C442E|1133J404E04*131*32
-                // PARITY:WEEKLY:1:134B0I2H0A1D0A4J1*|3432E4A3E3*4I1D2C0
-                // PARITY:WEEKLY:2:434*2*3B13*2D2*40J|3124D*13I4*04D*112
-                // PARITY:WEEKLY:3:1124G4G3H2*0D3H0F2|434H2A3B3I0J2H0B1*
-                let expA = new StaticArray<string>(4);
-                let expB = new StaticArray<string>(4);
-                expA[0] = "344A21*302H42C442E";
-                expB[0] = "1133J404E04*131*32";
-                expA[1] = "134B0I2H0A1D0A4J1*";
-                expB[1] = "3432E4A3E3*4I1D2C0";
-                expA[2] = "434*2*3B13*2D2*40J";
-                expB[2] = "3124D*13I4*04D*112";
-                expA[3] = "1124G4G3H2*0D3H0F2";
-                expB[3] = "434H2A3B3I0J2H0B1*";
-                let speeds = new StaticArray<f32>(4);
-                speeds[0] = 0.132;
-                speeds[1] = 0.106;
-                speeds[2] = 0.118;
-                speeds[3] = 0.100;
-                let veiled = new StaticArray<i32>(4);
-                veiled[0] = 4; veiled[1] = 9; veiled[2] = 4; veiled[3] = 4;
-                let cursed = new StaticArray<i32>(4);
-                cursed[0] = 2; cursed[1] = 4; cursed[2] = 2; cursed[3] = 9;
-                let wild = new StaticArray<i32>(4);
-                wild[0] = 3; wild[1] = 2; wild[2] = 7; wild[3] = 2;
-                expect.that(WEEKLY_MOD_COUNT).is(4);
-                expect.that(<i32>WEEKLY_MOD_NAMES.length).is(4);
-                expect.that(WEEKLY_MOD_NAMES[0]).is("SWIFT CURRENTS");
-                expect.that(WEEKLY_MOD_NAMES[1]).is("VEILED TIDE");
-                expect.that(WEEKLY_MOD_NAMES[2]).is("WILD HUNT");
-                expect.that(WEEKLY_MOD_NAMES[3]).is("CURSED CHOIR");
-                let sim = new Sim();
-                let sim2 = new Sim();
-                let ok = true;
-                for (let mod = 0; mod < 4; mod++) {
-                    let seed = mod;
-                    sim.startWeekly(seed);
-                    if (sim.mode != MODE_WEEKLY) { ok = false; }
-                    if (sim.weekMod != mod) { ok = false; }
-                    if (sim.seed != seed) { ok = false; }
-                    if (sim.levelName() != "Weekly Haunt") { ok = false; }
-                    if (sim.laneCount != 2) { ok = false; }
-                    if (sim.laneTotal(0) != 18 || sim.laneTotal(1) != 18) { ok = false; }
-                    if (sim.activeColors != 5 || sim.activeMask != 31) { ok = false; }
-                    if (sim.candlesMax != 3 || sim.candlesLeft != 3) { ok = false; }
-                    if (!near(<f64>sim.speed, <f64>speeds[mod])) { ok = false; }
-                    if (!laneMatchesString(sim, 0, expA[mod])) { ok = false; }
-                    if (!laneMatchesString(sim, 1, expB[mod])) { ok = false; }
-                    if (sim.remainingKind(KIND_VEILED) != veiled[mod]) { ok = false; }
-                    if (sim.remainingKind(KIND_CURSED) != cursed[mod]) { ok = false; }
-                    if (sim.remainingKind(KIND_WILDCARD) != wild[mod]) { ok = false; }
-                    let rest = 36 - veiled[mod] - cursed[mod] - wild[mod];
-                    if (sim.remainingKind(KIND_NORMAL) != rest) { ok = false; }
-                    for (let p = 0; p < 2; p++) {
-                        if (((sim.queueA[p] >> 3) & 7) != KIND_NORMAL) { ok = false; }
-                        if (((sim.queueB[p] >> 3) & 7) != KIND_NORMAL) { ok = false; }
-                    }
-                    if (weeklyQueueA(seed) != expA[mod]) { ok = false; }
-                    if (weeklyQueueB(seed) != expB[mod]) { ok = false; }
-                    sim2.startWeekly(seed);
-                    for (let k = 0; k < 18; k++) {
-                        if (sim.queueA[k] != sim2.queueA[k]) { ok = false; }
-                        if (sim.queueB[k] != sim2.queueB[k]) { ok = false; }
-                    }
-                }
-                expect.that(ok).is(true);
-            });
-
-            test("weekly modifiers shape distinct special rhythms", (expect) => {
-                let ok = true;
-                for (let m = 0; m < 4; m++) {
-                    for (let j = 0; j < 4; j++) {
-                        let seed = m + j * 4;
-                        let qa = weeklyQueueA(seed);
-                        let qb = weeklyQueueB(seed);
-                        if (!laneCursedSpaced(qa) || !laneCursedSpaced(qb)) { ok = false; }
-                        if (laneKindTotal(qa, KIND_CURSED) + laneKindTotal(qb, KIND_CURSED) != (m == 3 ? 9 : (m == 1 ? 4 : 2))) { ok = false; }
-                        if (m == 0) {
-                            // SWIFT CURRENTS: even balanced cycle, no lane clusters specials.
-                            if (laneHasAdjacentSpecials(qa) || laneHasAdjacentSpecials(qb)) { ok = false; }
-                            if (laneKindTotal(qa, KIND_VEILED) < 1 || laneKindTotal(qb, KIND_VEILED) < 1) { ok = false; }
-                            if (laneKindTotal(qa, KIND_WILDCARD) < 1 || laneKindTotal(qb, KIND_WILDCARD) < 1) { ok = false; }
-                            if (laneKindTotal(qa, KIND_CURSED) < 1 || laneKindTotal(qb, KIND_CURSED) < 1) { ok = false; }
-                        } else if (m == 1) {
-                            // VEILED TIDE: near-processional veiled wave in both lanes.
-                            if (laneKindTotal(qa, KIND_VEILED) < 4 || laneKindTotal(qb, KIND_VEILED) < 4) { ok = false; }
-                        } else if (m == 2) {
-                            // WILD HUNT: three paired twin-wildcard pounces, both lanes rich in wilds.
-                            if (alignedWildPairCount(qa, qb) < 3) { ok = false; }
-                            if (laneKindTotal(qa, KIND_WILDCARD) < 3 || laneKindTotal(qb, KIND_WILDCARD) < 3) { ok = false; }
-                        } else {
-                            // CURSED CHOIR: alternating cursed gauntlet with wide spacing per lane.
-                            if (laneKindTotal(qa, KIND_CURSED) < 4 || laneKindTotal(qb, KIND_CURSED) < 4) { ok = false; }
-                        }
-                    }
-                }
-                expect.that(ok).is(true);
-            });
-
-            test("weekly auto-taps to win for all four modifiers", (expect) => {
-                let sim = new Sim();
-                let ok = true;
-                for (let mod = 0; mod < 4; mod++) {
-                    sim.startWeekly(mod);
-                    let taps = autoTapWin(sim, 256);
-                    if (sim.weekMod != mod) { ok = false; }
-                    if (sim.state != STATE_WON) { ok = false; }
-                    if (sim.absorbed != 36) { ok = false; }
-                    if (!(sim.progress() == 1.0)) { ok = false; }
-                    if (sim.starsEarned() != 3) { ok = false; }
-                    if (sim.remainingKind(KIND_NORMAL) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_VEILED) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_CURSED) != 0) { ok = false; }
-                    if (sim.remainingKind(KIND_WILDCARD) != 0) { ok = false; }
-                    if (taps < 36 || taps > 128) { ok = false; }
-                }
-                expect.that(ok).is(true);
-            });
-
-            test("weekly modifier wraps negative seeds", (expect) => {
-                let sim = new Sim();
-                sim.startWeekly(-1);
-                expect.that(sim.weekMod).is(3);
-                expect.that(sim.mode).is(MODE_WEEKLY);
-                expect.that(near(<f64>sim.speed, 0.100)).is(true);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(9);
-                sim.startWeekly(-4);
-                expect.that(sim.weekMod).is(0);
-                expect.that(near(<f64>sim.speed, 0.132)).is(true);
-            });
-        });
-
-        group("midnight loop", () => {
-            test("startEndless initial buffers, specials cap and determinism", (expect) => {
-                let sim = new Sim();
-                sim.startEndless(20805);
-                expect.that(sim.mode).is(MODE_ENDLESS);
-                expect.that(sim.weekMod).is(0);
-                expect.that(sim.seed).is(20805);
-                expect.that(sim.levelName()).is("Midnight Loop");
-                expect.that(sim.state).is(STATE_PLAYING);
-                expect.that(sim.laneCount).is(2);
-                expect.that(sim.laneTotal(0)).is(48);
-                expect.that(sim.laneTotal(1)).is(48);
-                expect.that(sim.activeColors).is(3);
-                expect.that(sim.activeMask).is(7);
-                expect.that(sim.candlesMax).is(3);
-                expect.that(sim.candlesLeft).is(3);
-                expect.that(near(<f64>sim.speed, 0.088)).is(true);
-                expect.that(sim.progress()).is(1.0);
-                expect.that(sim.remainingKind(KIND_CURSED)).is(0);
-                let ok = true;
-                for (let lane = 0; lane < 2; lane++) {
-                    let total = sim.laneTotal(lane);
-                    let q = lane == 0 ? sim.queueA : sim.queueB;
-                    for (let p = 0; p < 2; p++) {
-                        if (((q[p] >> 3) & 7) != KIND_NORMAL) { ok = false; }
-                    }
-                    let run = 0;
-                    let nrun = 0;
-                    for (let i = 0; i < total; i++) {
-                        let kind = (q[i] >> 3) & 7;
-                        if (kind == KIND_NORMAL) {
-                            run = 0;
-                            nrun += 1;
-                        } else {
-                            run += 1;
-                            nrun = 0;
-                        }
-                        if (run > 2) { ok = false; }
-                        if (nrun > 5) { ok = false; }
-                    }
-                }
-                expect.that(ok).is(true);
-                let sim2 = new Sim();
-                sim2.startEndless(20805);
+                sim2.startDaily(12345);
+                expect.that(sim1.mode).is(MODE_DAILY);
+                expect.that(sim1.weekMod).is(0);
+                expect.that(sim1.seed).is(12345);
+                expect.that(sim1.levelName()).is("Daily Séance");
+                expect.that(sim1.totalOrbs).is(24);
+                expect.that(sim1.remainingOrbs).is(24);
+                expect.that(sim1.queueCount).is(24);
+                expect.that(sim1.activeColors).is(4);
+                expect.that(sim1.activeMask).is(15);
+                expect.that(sim1.candlesMax).is(3);
+                expect.that(sim1.speed >= 0.24 && sim1.speed <= 0.28).is(true);
+                expect.that(sim1.chainCount).is(24);
                 let same = true;
-                for (let lane = 0; lane < 2; lane++) {
-                    let qa = lane == 0 ? sim.queueA : sim.queueB;
-                    let qb = lane == 0 ? sim2.queueA : sim2.queueB;
-                    for (let i = 0; i < 48; i++) {
-                        if (qa[i] != qb[i]) { same = false; }
+                let i = 0;
+                while (i < 24) {
+                    if (sim1.queue[i] != sim2.queue[i]) { same = false; }
+                    if (sim1.chainCode[i] != sim2.chainCode[i]) { same = false; }
+                    if (!near(<f64>sim1.chainDist[i], <f64>sim2.chainDist[i])) { same = false; }
+                    i += 1;
+                }
+                expect.that(same).is(true);
+                expect.that(sim1.heldHue).is(sim2.heldHue);
+                expect.that(sim1.nextHue).is(sim2.nextHue);
+                expect.that(sim1.pathLength() == sim2.pathLength()).is(true);
+            });
+
+            test("daily seeds differ and stay deterministic on reload", (expect) => {
+                let sim = new Sim();
+                sim.startDaily(111);
+                let codes = new StaticArray<i32>(24);
+                let i = 0;
+                while (i < 24) {
+                    codes[i] = sim.queue[i];
+                    i += 1;
+                }
+                sim.startDaily(222);
+                let diffs = 0;
+                i = 0;
+                while (i < 24) {
+                    if (sim.queue[i] != codes[i]) { diffs += 1; }
+                    i += 1;
+                }
+                expect.that(diffs > 0).is(true);
+                sim.startDaily(111);
+                i = 0;
+                while (i < 24) {
+                    expect.that(sim.queue[i]).is(codes[i]);
+                    i += 1;
+                }
+            });
+
+            test("weekly modifiers have 36 orbs, 5 colors and distinct speeds", (expect) => {
+                expect.that(WEEKLY_MOD_NAMES.length).is(4);
+                let seen = new StaticArray<i32>(4);
+                let mod = 0;
+                while (mod < 4) {
+                    let sim = new Sim();
+                    sim.startWeekly(100 + mod);
+                    expect.that(sim.mode).is(MODE_WEEKLY);
+                    expect.that(sim.weekMod).is(mod);
+                    expect.that(sim.seed).is(100 + mod);
+                    expect.that(sim.levelName()).is("Weekly Haunt");
+                    expect.that(sim.totalOrbs).is(36);
+                    expect.that(sim.remainingOrbs).is(36);
+                    expect.that(sim.queueCount).is(36);
+                    expect.that(sim.activeColors).is(5);
+                    expect.that(sim.activeMask).is(31);
+                    expect.that(sim.candlesMax).is(3);
+                    expect.that(near(<f64>sim.speed, <f64>WEEKLY_SPEEDS[mod])).is(true);
+                    expect.that(sim.chainCount).is(MAX_CHAIN);
+                    seen[mod] = <i32>Math.round(<f64>(sim.speed * 10000.0));
+                    mod += 1;
+                }
+                let a = 0;
+                while (a < 4) {
+                    let b = a + 1;
+                    while (b < 4) {
+                        expect.that(seen[a] != seen[b]).is(true);
+                        b += 1;
                     }
+                    a += 1;
+                }
+            });
+
+            test("weekly is deterministic and wraps negative seeds", (expect) => {
+                let sim1 = new Sim();
+                sim1.startWeekly(77);
+                let sim2 = new Sim();
+                sim2.startWeekly(77);
+                let same = true;
+                let i = 0;
+                while (i < 36) {
+                    if (sim1.queue[i] != sim2.queue[i]) { same = false; }
+                    i += 1;
+                }
+                i = 0;
+                while (i < sim1.chainCount) {
+                    if (sim1.chainCode[i] != sim2.chainCode[i]) { same = false; }
+                    if (!near(<f64>sim1.chainDist[i], <f64>sim2.chainDist[i])) { same = false; }
+                    i += 1;
+                }
+                expect.that(same).is(true);
+                expect.that(sim1.heldHue).is(sim2.heldHue);
+                sim1.startWeekly(-1);
+                expect.that(sim1.weekMod).is(3);
+                sim1.startWeekly(-7);
+                expect.that(sim1.weekMod).is(1);
+                sim1.startWeekly(6);
+                expect.that(sim1.weekMod).is(2);
+            });
+
+            test("endless initial stream is deterministic and distinct by seed", (expect) => {
+                let sim1 = new Sim();
+                sim1.startEndless(2026);
+                let sim2 = new Sim();
+                sim2.startEndless(2026);
+                expect.that(sim1.mode).is(MODE_ENDLESS);
+                expect.that(sim1.levelName()).is("Midnight Loop");
+                expect.that(sim1.activeColors).is(3);
+                expect.that(sim1.activeMask).is(7);
+                expect.that(sim1.totalOrbs >= 64).is(true);
+                expect.that(sim1.remainingOrbs >= 64).is(true);
+                expect.that(sim1.chainCount).is(MAX_CHAIN);
+                let same = true;
+                let i = 0;
+                while (i < sim1.queueCount) {
+                    if (sim1.queue[i] != sim2.queue[i]) { same = false; }
+                    i += 1;
+                }
+                expect.that(same).is(true);
+                expect.that(sim1.heldHue).is(sim2.heldHue);
+                expect.that(sim1.nextHue).is(sim2.nextHue);
+                // Same evolution over ticks.
+                sim1.startDelay = 0.0;
+                sim2.startDelay = 0.0;
+                sim1.speed = 0.2;
+                sim2.speed = 0.2;
+                tickFor(sim1, 1.0);
+                tickFor(sim2, 1.0);
+                same = true;
+                i = 0;
+                while (i < sim1.chainCount) {
+                    if (sim1.chainCode[i] != sim2.chainCode[i]) { same = false; }
+                    if (!near(<f64>sim1.chainDist[i], <f64>sim2.chainDist[i])) { same = false; }
+                    i += 1;
                 }
                 expect.that(same).is(true);
                 let sim3 = new Sim();
-                sim3.startEndless(20806);
-                let differs = false;
-                for (let i = 0; i < 48; i++) {
-                    if (sim3.queueA[i] != sim.queueA[i]) { differs = true; }
-                    if (sim3.queueB[i] != sim.queueB[i]) { differs = true; }
+                sim3.startEndless(2027);
+                let diffs = 0;
+                i = 0;
+                while (i < sim1.queueCount) {
+                    if (sim1.queue[i] != sim3.queue[i]) { diffs += 1; }
+                    i += 1;
                 }
-                expect.that(differs).is(true);
+                expect.that(diffs > 0).is(true);
             });
 
-            test("endless refill compacts unabsorbed orbs and appends normal first", (expect) => {
+            test("endless grows colors at 10 and 28 cleared", (expect) => {
                 let sim = new Sim();
-                sim.startEndless(20805);
+                sim.startEndless(4242);
                 sim.startDelay = 0.0;
-                let tail = new StaticArray<i32>(23);
-                for (let i = 0; i < 23; i++) { tail[i] = sim.queueA[25 + i]; }
-                sim.queueA[23] = 0;
-                sim.queueA[24] = 0;
-                sim.head[0] = 23;
-                sim.leadDist[0] = 0.5;
-                sim.leadDist[1] = 2.0;
-                sim.tapEmitter(0);
-                expect.that(sim.head[0]).is(24);
-                expect.that(sim.total[0]).is(48);
-                expect.that(sim.absorbed).is(1);
-                sim.tapEmitter(0);
-                expect.that(sim.absorbed).is(2);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.total[0]).is(48);
-                expect.that(sim.laneTotal(1)).is(48);
-                let ok = true;
-                for (let i = 0; i < 23; i++) {
-                    if (sim.queueA[i] != tail[i]) { ok = false; }
-                }
-                expect.that(ok).is(true);
-                expect.that(((sim.queueA[23] >> 3) & 7)).is(KIND_NORMAL);
-                expect.that(sim.laneActive(0)).is(true);
-            });
-
-            test("endless color growth and effective speed ramp", (expect) => {
-                let sim = new Sim();
-                sim.startEndless(20805);
-                sim.startDelay = 0.0;
-                let sawAt10 = false;
-                let taps = 0;
-                while (sim.absorbed < 28 && taps < 400) {
-                    let lane = sim.laneActive(LANE_OUTER) ? LANE_OUTER : LANE_INNER;
-                    let kind = sim.leadKind(lane);
-                    let j = kind == KIND_WILDCARD ? 0 : sim.leadHue(lane);
-                    sim.tapEmitter(j);
-                    taps += 1;
-                    if (sim.absorbed == 10) {
-                        if (sim.activeColors == 4 && sim.activeMask == 15) { sawAt10 = true; }
+                sim.speed = 0.0;
+                // Keep a tail sentinel pinned at the entrance so nothing spawns mid-test.
+                let pops = 0;
+                while (pops < 10) {
+                    let codes = new StaticArray<i32>(3);
+                    let dists = new StaticArray<f32>(3);
+                    let b = baseD(sim);
+                    codes[0] = orbCode(0, KIND_NORMAL);
+                    codes[1] = orbCode(0, KIND_NORMAL);
+                    codes[2] = orbCode(1, KIND_NORMAL);
+                    dists[0] = b;
+                    dists[1] = b - 0.26;
+                    dists[2] = 0.0;
+                    placeChain(sim, codes, dists, 3);
+                    fireAtBall(sim, 0, 0, 0.0);
+                    tickShot(sim, 200);
+                    pops += 1;
+                    if (sim.cleared >= 10 && sim.cleared < 28) {
+                        expect.that(sim.activeColors).is(4);
+                        expect.that(sim.activeMask).is(15);
                     }
                 }
-                expect.that(sim.absorbed >= 28).is(true);
-                expect.that(sawAt10).is(true);
+                expect.that(sim.cleared).is(30);
                 expect.that(sim.activeColors).is(5);
                 expect.that(sim.activeMask).is(31);
                 expect.that(sim.state).is(STATE_PLAYING);
-                expect.that(sim.progress()).is(1.0);
-
-                let speedSim = new Sim();
-                speedSim.startEndless(20805);
-                speedSim.startDelay = 0.0;
-                speedSim.absorbed = 28;
-                speedSim.slowTimer = 0.0;
-                speedSim.leadDist[0] = 3.0;
-                speedSim.leadDist[1] = 3.0;
-                speedSim.tick(0.05);
-                expect.that(near(<f64>speedSim.speedNow, 0.088 * (1.0 + 28.0 * 0.012))).is(true);
-                speedSim.absorbed = 100;
-                speedSim.leadDist[0] = 3.0;
-                speedSim.leadDist[1] = 3.0;
-                speedSim.tick(0.05);
-                expect.that(near(<f64>speedSim.speedNow, 0.088 * 1.8)).is(true);
             });
 
-            test("endless never wins and refills tiny lanes", (expect) => {
+            test("endless never wins on empty board and loses at zero candles", (expect) => {
                 let sim = new Sim();
-                sim.startEndless(20805);
+                sim.startEndless(5150);
                 sim.startDelay = 0.0;
-                sim.total[0] = 1;
-                sim.total[1] = 1;
-                sim.head[0] = 0;
-                sim.head[1] = 0;
-                sim.queueA[0] = 0;
-                sim.queueB[0] = 0;
-                sim.leadDist[0] = 0.24;
-                sim.leadDist[1] = 0.24;
-                sim.tapEmitter(0);
-                expect.that(sim.absorbed).is(1);
+                sim.chainCount = 0;
+                sim.queueCount = 0;
+                sim.spawnIndex = 0;
+                sim.deferredCount = 0;
+                sim.shotActive = false;
+                sim.tick(0.05);
                 expect.that(sim.state).is(STATE_PLAYING);
-                expect.that(sim.head[0]).is(0);
-                expect.that(sim.total[0]).is(48);
-                expect.that(((sim.queueA[0] >> 3) & 7)).is(KIND_NORMAL);
-                expect.that(sim.progress()).is(1.0);
-                sim.tapEmitter(0);
-                expect.that(sim.absorbed).is(2);
-                expect.that(sim.state).is(STATE_PLAYING);
-                expect.that(sim.total[1]).is(48);
-                expect.that(sim.head[1]).is(0);
-                expect.that(((sim.queueB[0] >> 3) & 7)).is(KIND_NORMAL);
+                expect.that(sim.chainCount >= 1).is(true);
+                expect.that(sim.remainingOrbs > 0).is(true);
+                expect.that(sim.progress() == 1.0).is(true);
+                // Breaching the last candle ends the endless run.
+                let sim2 = new Sim();
+                sim2.startEndless(5151);
+                sim2.startDelay = 0.0;
+                sim2.chainCount = 2;
+                sim2.chainCode[0] = 0;
+                sim2.chainCode[1] = 1;
+                sim2.chainDist[0] = sim2.pathLen - 0.01;
+                sim2.chainDist[1] = sim2.pathLen - 0.01 - SPACING;
+                sim2.candlesLeft = 1;
+                sim2.speed = 0.24;
+                sim2.tick(0.05);
+                expect.that(sim2.candlesLeft).is(0);
+                expect.that(sim2.state).is(STATE_LOST);
+                expect.that(sim2.sfx).is(8);
+            });
+
+            test("endless speed ramps with cleared and caps", (expect) => {
+                let sim = new Sim();
+                sim.startEndless(8080);
+                sim.startDelay = 0.0;
+                sim.speed = 0.24;
+                sim.cleared = 0;
+                sim.chainCount = 1;
+                sim.chainCode[0] = 0;
+                sim.chainDist[0] = 0.0;
+                sim.queueCount = 0;
+                sim.spawnIndex = 0;
+                tickFor(sim, 0.05);
+                expect.that(near(<f64>sim.speedNow, 0.24)).is(true);
+                sim.cleared = 10;
+                tickFor(sim, 0.05);
+                let expect10 = <f32>(0.24 * (1.0 + 10.0 * ENDLESS_SPEED_RAMP));
+                expect.that(near(<f64>sim.speedNow, <f64>expect10)).is(true);
+                sim.cleared = 200;
+                tickFor(sim, 0.05);
+                let expectMax = <f32>(0.24 * (1.0 + 0.8));
+                expect.that(near(<f64>sim.speedNow, <f64>expectMax)).is(true);
+            });
+        });
+
+        group("campaign sweep & auto-play", () => {
+            test("ticking all 300 levels keeps invariants and safe render output", (expect) => {
+                let sim = new Sim();
                 let ok = true;
-                for (let lane = 0; lane < 2; lane++) {
-                    let q = lane == 0 ? sim.queueA : sim.queueB;
-                    let total = sim.laneTotal(lane);
-                    let run = 0;
-                    for (let i = 0; i < total; i++) {
-                        let kind = (q[i] >> 3) & 7;
-                        if (kind == KIND_NORMAL) { run = 0; }
-                        else { run += 1; }
-                        if (run > 2) { ok = false; }
+                let pos = new StaticArray<f32>(MAX_ORBS * 4);
+                let meta = new StaticArray<f32>(MAX_ORBS * 4);
+                let idx = 0;
+                while (idx < LEVEL_COUNT) {
+                    sim.loadLevel(idx);
+                    sim.startDelay = 0.0;
+                    let step = 0;
+                    while (step < 20) {
+                        sim.tick(1.0 / 60.0);
+                        step += 1;
                     }
+                    if (sim.state != STATE_PLAYING) { ok = false; }
+                    if (sim.chainCount > MAX_CHAIN) { ok = false; }
+                    let i = 0;
+                    while (i < sim.chainCount) {
+                        let d = sim.chainDist[i];
+                        if (!(d >= -0.001 && d <= sim.pathLen + 0.001)) { ok = false; }
+                        let x = sim.pathPointX(d);
+                        let z = sim.pathPointZ(d);
+                        if (x < -3.0 || x > 3.0 || z < -3.0 || z > 3.0) { ok = false; }
+                        if (i > 0) {
+                            let gap = sim.chainDist[i - 1] - sim.chainDist[i];
+                            if (gap < SPACING - 0.003) { ok = false; }
+                        }
+                        i += 1;
+                    }
+                    let count = sim.writeOrbs(pos, meta);
+                    if (count > 28 || count > MAX_ORBS) { ok = false; }
+                    if (count < 1) { ok = false; }
+                    let k = 0;
+                    while (k < count) {
+                        let b = k * 4;
+                        if (pos[b] < -3.0 || pos[b] > 3.0 || pos[b + 1] < 0.0 || pos[b + 1] > 1.0 || pos[b + 2] < -3.0 || pos[b + 2] > 3.0) { ok = false; }
+                        if (!(pos[b + 3] > 0.0)) { ok = false; }
+                        if (meta[b + 3] != 0.0) { ok = false; }
+                        k += 1;
+                    }
+                    idx += 1;
                 }
                 expect.that(ok).is(true);
             });
 
-            test("endless determinism across refills", (expect) => {
-                let simA = new Sim();
-                let simB = new Sim();
-                simA.startEndless(20805);
-                simB.startEndless(20805);
-                simA.startDelay = 0.0;
-                simB.startDelay = 0.0;
-                let steps = 0;
-                while (simA.absorbed < 60 && steps < 300) {
-                    let lane = simA.laneActive(LANE_OUTER) ? LANE_OUTER : LANE_INNER;
-                    let kind = simA.leadKind(lane);
-                    let j = kind == KIND_WILDCARD ? 0 : simA.leadHue(lane);
-                    simA.tapEmitter(j);
-                    simB.tapEmitter(j);
-                    steps += 1;
-                }
-                expect.that(simA.absorbed >= 60).is(true);
-                expect.that(simA.endlessGen[0] + simA.endlessGen[1] > 0).is(true);
-                let same = true;
-                if (simA.absorbed != simB.absorbed) { same = false; }
-                if (simA.head[0] != simB.head[0] || simA.head[1] != simB.head[1]) { same = false; }
-                if (simA.total[0] != simB.total[0] || simA.total[1] != simB.total[1]) { same = false; }
-                if (simA.activeColors != simB.activeColors) { same = false; }
-                for (let lane = 0; lane < 2; lane++) {
-                    let qa = lane == 0 ? simA.queueA : simA.queueB;
-                    let qb = lane == 0 ? simB.queueA : simB.queueB;
-                    let total = simA.laneTotal(lane);
-                    for (let i = 0; i < total; i++) {
-                        if (qa[i] != qb[i]) { same = false; }
-                    }
-                }
-                expect.that(same).is(true);
-                expect.that(simA.state).is(STATE_PLAYING);
+            test("scripted auto-player wins First Light", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(0);
+                let won = autoPlayWin(sim, 45.0, 300);
+                expect.that(won).is(true);
+                expect.that(sim.state).is(STATE_WON);
+                expect.that(sim.shotsFired > 0).is(true);
+                expect.that(sim.absorbed > 0).is(true);
+                expect.that(sim.progress() == 1.0).is(true);
+                expect.that(sim.starsEarned() >= 1).is(true);
+                expect.that(sim.popsCount > 0).is(true);
             });
 
-            test("endless refills keep wave cadence and avoid cursed stacks", (expect) => {
+            test("scripted auto-player wins Cold Brass", (expect) => {
                 let sim = new Sim();
-                sim.startEndless(20805);
-                sim.startDelay = 0.0;
-                let steps = 0;
-                while (sim.absorbed < 80 && steps < 400) {
-                    let lane = sim.laneActive(LANE_OUTER) ? LANE_OUTER : LANE_INNER;
-                    let kind = sim.leadKind(lane);
-                    let j = kind == KIND_WILDCARD ? 0 : sim.leadHue(lane);
-                    sim.tapEmitter(j);
-                    steps += 1;
+                sim.loadLevel(1);
+                let won = autoPlayWin(sim, 50.0, 400);
+                expect.that(won).is(true);
+                expect.that(sim.state).is(STATE_WON);
+                expect.that(sim.absorbed > 0).is(true);
+                expect.that(sim.starsEarned() >= 1).is(true);
+            });
+        });
+
+        group("render & legacy surface", () => {
+            test("writeOrbs encodes chain kinds, shot and held launcher bob", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(4);
+                let dists = new StaticArray<f32>(4);
+                let b = baseD(sim);
+                codes[0] = orbCode(0, KIND_NORMAL);
+                codes[1] = orbCode(0, KIND_WILDCARD);
+                codes[2] = orbCode(1, KIND_VEILED);
+                codes[3] = orbCode(2, KIND_CURSED);
+                let i = 0;
+                while (i < 4) {
+                    dists[i] = b - <f32>i * 0.2;
+                    i += 1;
                 }
-                expect.that(sim.absorbed >= 80).is(true);
-                expect.that(sim.activeColors).is(5);
-                expect.that(sim.state).is(STATE_PLAYING);
-                let ok = true;
-                for (let lane = 0; lane < 2; lane++) {
-                    let q = lane == 0 ? sim.queueA : sim.queueB;
-                    let total = sim.laneTotal(lane);
-                    let srun = 0;
-                    let nrun = 0;
-                    let prevCursed = false;
-                    for (let i = 0; i < total; i++) {
-                        let kind = (q[i] >> 3) & 7;
-                        if (kind == KIND_NORMAL) {
-                            srun = 0;
-                            nrun += 1;
-                        } else {
-                            srun += 1;
-                            nrun = 0;
-                        }
-                        if (srun > 2) { ok = false; }
-                        if (nrun > 6) { ok = false; }
-                        if (kind == KIND_CURSED) {
-                            if (prevCursed) { ok = false; }
-                            prevCursed = true;
-                        } else {
-                            prevCursed = false;
-                        }
-                    }
+                placeChain(sim, codes, dists, 4);
+                sim.shotActive = true;
+                sim.shotX = 0.1;
+                sim.shotZ = 1.8;
+                sim.shotHue = 2;
+                sim.heldHue = 3;
+                sim.nextHue = 4;
+                let pos = new StaticArray<f32>(MAX_ORBS * 4);
+                let meta = new StaticArray<f32>(MAX_ORBS * 4);
+                let count = sim.writeOrbs(pos, meta);
+                expect.that(count).is(6);
+                // Chain slots.
+                expect.that(meta[0]).is(0.0);
+                expect.that(meta[2]).is(0.0); // normal
+                expect.that(meta[4 + 2]).is(1.0); // wildcard
+                expect.that(meta[8 + 2]).is(2.0); // veiled
+                expect.that(meta[12 + 2]).is(5.0); // cursed
+                expect.that(meta[8]).is(1.0); // veiled hue
+                expect.that(meta[12]).is(2.0); // cursed hue
+                expect.that(meta[3]).is(0.0);
+                expect.that(meta[7]).is(0.0);
+                // Chain y bobs near PATH_Y.
+                i = 0;
+                while (i < 4) {
+                    let y = pos[i * 4 + 1];
+                    expect.that(y > PATH_Y - 0.03 && y < PATH_Y + 0.03).is(true);
+                    i += 1;
                 }
-                expect.that(ok).is(true);
-                let specialsLeft = sim.remainingKind(KIND_VEILED) + sim.remainingKind(KIND_WILDCARD) + sim.remainingKind(KIND_CURSED);
-                expect.that(specialsLeft > 0).is(true);
+                // Shot slot (index 4).
+                let sb = 4 * 4;
+                expect.that(near(<f64>pos[sb], 0.1)).is(true);
+                expect.that(near(<f64>pos[sb + 2], 1.8)).is(true);
+                expect.that(meta[sb]).is(2.0);
+                expect.that(meta[sb + 2]).is(0.0);
+                expect.that(meta[sb + 3]).is(0.0);
+                // Held slot (index 5) at launcher.
+                let hb = 5 * 4;
+                expect.that(near(<f64>pos[hb], <f64>sim.shooterX)).is(true);
+                expect.that(near(<f64>pos[hb + 2], <f64>sim.shooterZ)).is(true);
+                expect.that(pos[hb + 1] > PATH_Y - 0.04 && pos[hb + 1] < PATH_Y + 0.04).is(true);
+                expect.that(meta[hb]).is(3.0);
+                expect.that(meta[hb + 2]).is(0.0);
+                expect.that(meta[hb + 3]).is(0.0);
+                expect.that(pos[sb + 3] > 0.0 && pos[hb + 3] > 0.0).is(true);
+                // Without a shot the held orb is slot 4.
+                sim.shotActive = false;
+                let c2 = sim.writeOrbs(pos, meta);
+                expect.that(c2).is(5);
+                expect.that(meta[16]).is(3.0);
             });
 
-            test("endless ends only when candles reach zero", (expect) => {
+            test("full chain plus shot and held stays within 28 slots", (expect) => {
                 let sim = new Sim();
-                sim.startEndless(20805);
+                fresh(sim);
+                let codes = new StaticArray<i32>(MAX_CHAIN);
+                let dists = new StaticArray<f32>(MAX_CHAIN);
+                let b = baseD(sim);
+                let i = 0;
+                while (i < MAX_CHAIN) {
+                    codes[i] = orbCode(i % 4, KIND_NORMAL);
+                    dists[i] = b - <f32>i * SPACING;
+                    i += 1;
+                }
+                placeChain(sim, codes, dists, MAX_CHAIN);
+                sim.shotActive = true;
+                sim.shotX = 0.0;
+                sim.shotZ = 1.9;
+                let pos = new StaticArray<f32>(MAX_ORBS * 4);
+                let meta = new StaticArray<f32>(MAX_ORBS * 4);
+                let count = sim.writeOrbs(pos, meta);
+                expect.that(count).is(28);
+                expect.that(count <= 28).is(true);
+                expect.that(MAX_ORBS >= 28).is(true);
+            });
+
+            test("held and next hues are drawn from chain colors and reload from next", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(2);
+                let dists = new StaticArray<f32>(2);
+                let b = baseD(sim);
+                codes[0] = orbCode(1, KIND_NORMAL);
+                codes[1] = orbCode(3, KIND_NORMAL);
+                dists[0] = b;
+                dists[1] = b - SPACING;
+                placeChain(sim, codes, dists, 2);
+                sim.speed = 0.0;
+                sim.tick(0.016);
+                let h = sim.heldHue;
+                let n = sim.nextHue;
+                expect.that(h == 1 || h == 3).is(true);
+                expect.that(n == 1 || n == 3).is(true);
+                expect.that(h != n).is(true);
+                sim.swapOrb();
+                expect.that(sim.heldHue).is(n);
+                expect.that(sim.nextHue).is(h);
+                sim.swapOrb();
+                expect.that(sim.heldHue).is(h);
+                // Level color cap: activeColors=2 restricts to hues 0/1.
+                sim.activeColors = 2;
+                sim.activeMask = 3;
+                sim.chainCode[0] = orbCode(0, KIND_NORMAL);
+                sim.chainCode[1] = orbCode(1, KIND_NORMAL);
+                sim.tick(0.016);
+                expect.that(sim.heldHue >= 0 && sim.heldHue < 2).is(true);
+                expect.that(sim.nextHue >= 0 && sim.nextHue < 2).is(true);
+                // Fire consumes held into the shot and reloads held from next.
+                sim.activeColors = 5;
+                sim.activeMask = 31;
+                let oldHeld = sim.heldHue;
+                let oldNext = sim.nextHue;
                 sim.startDelay = 0.0;
-                sim.speed = 200.0;
-                sim.leadDist[0] = 0.01;
-                sim.leadDist[1] = 1000.0;
-                sim.tick(0.05);
-                expect.that(sim.candlesLeft).is(2);
+                sim.fireCooldown = 0.0;
+                expect.that(sim.fire()).is(true);
+                expect.that(sim.shotHue).is(oldHeld);
+                expect.that(sim.heldHue).is(oldNext);
+                expect.that(sim.nextHue >= 0 && sim.nextHue < 5).is(true);
+            });
+
+            test("chain colors are respected after pops and upcoming queue hue on empty chain", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(1);
+                let dists = new StaticArray<f32>(1);
+                codes[0] = orbCode(2, KIND_NORMAL);
+                dists[0] = baseD(sim);
+                placeChain(sim, codes, dists, 1);
+                sim.tick(0.016);
+                expect.that(sim.heldHue).is(2);
+                expect.that(sim.nextHue).is(2);
+                // Empty chain with one queued orb spawns it immediately and refreshes held.
+                let sim2 = new Sim();
+                fresh(sim2);
+                sim2.queueCount = 1;
+                sim2.spawnIndex = 0;
+                sim2.queue[0] = orbCode(1, KIND_NORMAL);
+                sim2.totalOrbs = 1;
+                sim2.remainingOrbs = 1;
+                sim2.speed = 0.0;
+                sim2.tick(0.016);
+                expect.that(sim2.chainCount).is(1);
+                expect.that(sim2.chainCode[0]).is(orbCode(1, KIND_NORMAL));
+                expect.that(sim2.heldHue).is(1);
+                expect.that(sim2.nextHue).is(1);
+                expect.that(sim2.state).is(STATE_PLAYING);
+            });
+
+            test("legacy stubs stay inactive and fields remain compatible", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(0);
+                expect.that(sim.leadCode(LANE_OUTER)).is(-1);
+                expect.that(sim.leadHue(LANE_OUTER)).is(-1);
+                expect.that(sim.leadKind(LANE_INNER)).is(-1);
+                expect.that(sim.leadHits(LANE_OUTER)).is(0);
+                expect.that(sim.leadCracked(LANE_OUTER)).is(false);
+                expect.that(sim.leadRes(LANE_OUTER)).is(false);
+                expect.that(sim.laneActive(LANE_OUTER)).is(false);
+                expect.that(sim.laneActive(LANE_INNER)).is(false);
+                expect.that(sim.laneAccepts(LANE_OUTER, 0)).is(false);
+                expect.that(sim.laneLeadDist(LANE_OUTER) == 0.0).is(true);
+                expect.that(sim.laneTotal(LANE_OUTER)).is(sim.totalOrbs);
+                expect.that(sim.laneTotal(1)).is(0);
+                expect.that(sim.laneHead(LANE_OUTER)).is(sim.cleared);
+                expect.that(sim.emitterActive(0)).is(true);
+                expect.that(sim.emitterActive(1)).is(true);
+                expect.that(sim.emitterActive(2)).is(true);
+                expect.that(sim.emitterActive(3)).is(false);
+                expect.that(sim.emitterActive(-1)).is(false);
+                expect.that(sim.emitterActive(5)).is(false);
+                expect.that(sim.practice).is(false);
+                expect.that(sim.charges.length).is(5);
+                expect.that(sim.pulse.length).is(5);
+                expect.that(sim.candleGlow.length).is(3);
+                expect.that(sim.startDelay > 0.0).is(true);
+                let c = sim.chainCount;
+                let sc = sim.score;
+                sim.tapEmitter(0);
+                sim.tapEmitter(4);
+                expect.that(sim.chainCount).is(c);
+                expect.that(sim.score).is(sc);
                 expect.that(sim.state).is(STATE_PLAYING);
-                sim.tick(0.05);
-                expect.that(sim.candlesLeft).is(1);
+                // remainingKind counts every orb still on the board or in the queue.
+                let total = sim.remainingKind(KIND_NORMAL) + sim.remainingKind(KIND_VEILED)
+                    + sim.remainingKind(KIND_WILDCARD) + sim.remainingKind(KIND_CURSED);
+                expect.that(total).is(sim.totalOrbs);
+                // Legacy emitter helpers still evaluate.
+                expect.that(emitterX(0) == emitterX(0)).is(true);
+                expect.that(emitterZ(4) == emitterZ(4)).is(true);
+                expect.that(ORB_RADIUS > 0.0 && PATH_Y > 0.0).is(true);
+            });
+
+            test("swapOrb and fire counters reset on loadLevel", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(2);
+                expect.that(sim.shotsFired).is(0);
+                expect.that(sim.popsCount).is(0);
+                expect.that(sim.popsSinceShot).is(0);
+                expect.that(sim.lastBreach).is(false);
+                sim.startDelay = 0.0;
+                sim.fireCooldown = 0.0;
+                let h = sim.heldHue;
+                let n = sim.nextHue;
+                sim.swapOrb();
+                expect.that(sim.heldHue).is(n);
+                expect.that(sim.nextHue).is(h);
+                expect.that(sim.fire()).is(true);
+                expect.that(sim.shotsFired).is(1);
+                expect.that(sim.popsSinceShot).is(0);
+                sim.loadLevel(2);
+                expect.that(sim.shotsFired).is(0);
+                expect.that(sim.popsCount).is(0);
+                expect.that(sim.popsSinceShot).is(0);
+                expect.that(sim.shotActive).is(false);
                 expect.that(sim.state).is(STATE_PLAYING);
-                sim.tick(0.05);
-                expect.that(sim.candlesLeft).is(0);
-                expect.that(sim.state).is(STATE_LOST);
-                expect.that(sim.sfx).is(8);
-                expect.that(sim.haptic).is(9);
-                expect.that(sim.progress()).is(1.0);
             });
         });
     }

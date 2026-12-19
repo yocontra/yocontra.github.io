@@ -1,7 +1,9 @@
-// Spectral Sort — GPU renderer: HDR raymarched scene pass + look-01 post pass,
-// composited into the Rive artboard. All game dynamics travel in one 1200-byte
-// uniform buffer (layout shared with scene.wgsl / post.wgsl), UBO v2:
-// dual-lane orbs (32 slots), resonance, pointer parallax, shake, zoom.
+// Spectral Sort — GPU renderer: HDR raymarched scene pass -> LDR look-01 post
+// pass -> FXAA 3.11 pass, composited into the Rive artboard. All game dynamics
+// travel in one 1200-byte uniform buffer (layout shared with scene.wgsl /
+// post.wgsl), UBO v2: dual-lane orbs (32 slots), resonance, pointer parallax,
+// shake, zoom, and the adaptive quality tier in h10.w. Targets resize only on
+// layout resize at a fixed ~2.2 MP budget; nothing resizes per frame.
 
 import { Context } from "rive/host";
 import { Renderer } from "rive/renderer";
@@ -87,9 +89,12 @@ export class RenderCore {
     camShake: f32 = 0.0;
     camZoom: f32 = 0.0;
 
-    // Projection scratch
+    // Projection scratch (project = world->screen uv; screenToPlane = screen uv->table plane)
     px: f32 = 0.0;
     py: f32 = 0.0;
+    planeX: f32 = 0.0;
+    planeZ: f32 = 0.0;
+    planeOk: bool = false;
 
     init(context: Context): bool {
         this.context = context;
@@ -169,18 +174,19 @@ export class RenderCore {
     }
 
     setQuality(q: f32): void {
-        if (q < 0.5) { q = 0.5; }
-        if (q > 1.3) { q = 1.3; }
-        if (Math.abs(<f64>(q - this.quality)) < 0.0005) { return; }
+        // Adaptive quality is a shader tier (h10.w in the UBO), not a
+        // resolution change: never resize canvas or targets here, so quality
+        // steps cost no texture reallocation and cannot hitch a frame.
+        if (q < 0.35) { q = 0.35; }
+        if (q > 1.0) { q = 1.0; }
         this.quality = q;
-        this.updateTargets(true);
     }
 
     resize(width: f64, height: f64, scale: f64): void {
         this.width = width;
         this.height = height;
         this.scale = scale;
-        this.updateTargets(false);
+        this.updateTargets();
     }
 
     // Aspect of the 3D render target, which is exactly what pack() sends to
@@ -191,17 +197,15 @@ export class RenderCore {
         return <f32>this.renderW / <f32>this.renderH;
     }
 
-    private updateTargets(smooth: bool): void {
+    private updateTargets(): void {
         let canvas = this.canvas;
         if (canvas == null) { return; }
         if (this.width <= 0.0 || this.height <= 0.0) { return; }
         this.computeTarget();
         if (this.targetW <= 0 || this.targetH <= 0) { return; }
-        if (this.hdr == null || !smooth) {
-            this.applyTarget(this.targetW, this.targetH);
-        } else {
-            this.stepTarget();
-        }
+        // Only layout resize (and one-time initial setup) ever reaches here;
+        // applyTarget skips when the fixed target size is unchanged.
+        this.applyTarget(this.targetW, this.targetH);
     }
 
     private computeTarget(): void {
@@ -209,33 +213,25 @@ export class RenderCore {
         let h = this.height;
         if (w <= 0.0 || h <= 0.0) { return; }
         let aspect = w / h;
-        // Device pixels per layout point: `scale` from Layout.resize is the
-        // presenting surface's density (DPR). Clamp to [1, 3]: below 1 snaps
-        // to layout size, 3x is the densest panel worth shading natively.
+        // `scale` from Layout.resize is device pixels per layout point (DPR).
+        // Clamp to [1, 2]: crisp native density on 1x and Retina panels
+        // without paying 9x pixels at 3x. The target ignores quality — the
+        // adaptive tier lives in the UBO (h10.w), never in resolution.
         let dpr = this.scale;
         if (dpr < 1.0) { dpr = 1.0; }
-        if (dpr > 3.0) { dpr = 3.0; }
-        // Native full-DPI budget: at quality 1.0 this is exactly the canvas'
-        // device pixels (w*dpr x h*dpr). Quality scales the pixel budget by
-        // q*q around native so adaptive resolution can still step below it.
+        if (dpr > 2.0) { dpr = 2.0; }
+        // Fixed pixel budget (~2.2 MP, 2400 max side), preserving aspect:
+        // 1365x768@1 stays native 1.05 MP; 1440x900@2 caps near 2.2 MP
+        // instead of 5.2 MP; high-DPI phones cap near 2.2 MP. FXAA keeps
+        // edges crisp with no per-frame resolution changes.
+        let MAX_PX: f64 = 2200000.0;
+        let MAX_SIDE: f64 = 2400.0;
         let nativePx = w * dpr * h * dpr;
-        let q = <f64>this.quality;
-        let budget = nativePx * q * q;
-        // Allocation ceiling: longest side 4096 and total under ~8.85 MP (a
-        // hair above 4K UHD), always preserving display aspect, so huge
-        // high-DPR surfaces can never request an unbounded target.
-        let MAX_SIDE: f64 = 4096.0;
-        let MAX_PX: f64 = 8847360.0;
+        let budget = nativePx < MAX_PX ? nativePx : MAX_PX;
         let th = Math.sqrt(budget / aspect);
         let tw = th * aspect;
         if (tw > MAX_SIDE) { tw = MAX_SIDE; th = MAX_SIDE / aspect; }
         if (th > MAX_SIDE) { th = MAX_SIDE; tw = MAX_SIDE * aspect; }
-        let px = tw * th;
-        if (px > MAX_PX) {
-            let s = Math.sqrt(MAX_PX / px);
-            tw = tw * s;
-            th = th * s;
-        }
         let rh = <i32>(th + 0.5);
         let rw = <i32>(<f64>rh * aspect + 0.5);
         // Preserve aspect on tiny budgets so the camera framing stays sane;
@@ -262,33 +258,6 @@ export class RenderCore {
         this.renderW = rw;
         this.renderH = rh;
         this.createTargets(<u32>rw, <u32>rh);
-    }
-
-    // Walk the render resolution toward targetW/H in small steps (~6%/frame)
-    // so adaptive quality changes read as a subtle settle, never a snap.
-    private stepTarget(): void {
-        let cw = this.renderW;
-        let ch = this.renderH;
-        if (cw <= 0 || ch <= 0) {
-            this.applyTarget(this.targetW, this.targetH);
-            return;
-        }
-        if (cw == this.targetW && ch == this.targetH) { return; }
-        let dw = this.targetW - cw;
-        let dh = this.targetH - ch;
-        let limW = <i32>(<f64>cw * 0.06);
-        let limH = <i32>(<f64>ch * 0.06);
-        limW = (limW / 2) * 2;
-        limH = (limH / 2) * 2;
-        if (limW < 6) { limW = 6; }
-        if (limH < 6) { limH = 6; }
-        let sw = dw > limW ? limW : (dw < -limW ? -limW : dw);
-        let sh = dh > limH ? limH : (dh < -limH ? -limH : dh);
-        let nw = cw + sw;
-        let nh = ch + sh;
-        if (nw < 128) { nw = 128; }
-        if (nh < 128) { nh = 128; }
-        this.applyTarget(nw, nh);
     }
 
     private createTargets(w: u32, h: u32): void {
@@ -457,11 +426,11 @@ export class RenderCore {
         this.wf(148, py);
         this.wf(152, shake);
         this.wf(156, zoom);
-        // h10
+        // h10 (w = quality tier: 1.0 full, lower = cheaper scene/post loops)
         this.wf(160, sim.resFlash);
         this.wf(164, sim.slowTimer > 0.0 ? 1.0 : 0.0);
         this.wf(168, chapter);
-        this.wf(172, 0.0);
+        this.wf(172, this.quality);
 
         let count = sim.writeOrbs(this.orbPos, this.orbMeta);
         if (count < 0) { count = 0; }
@@ -545,7 +514,8 @@ export class RenderCore {
         this.wf(160, 0.0);
         this.wf(164, 0.0);
         this.wf(168, chapter);
-        this.wf(172, 0.0);
+        // h10.w = quality tier, same as gameplay pack.
+        this.wf(172, this.quality);
 
         let count = 0;
         let outerN = 9;
@@ -653,11 +623,83 @@ export class RenderCore {
         this.py = <f32>0.5 - sy * <f32>0.5;
     }
 
+    // Inverse of project() for aim/picking: cast the pointer ray (normalized
+    // screen uv, top-left origin) through the exact current camera rig and
+    // intersect the horizontal plane y = planeY. Result in planeX/planeZ;
+    // returns false when the ray is parallel/behind the camera (planeOk mirrors it).
+    screenToPlane(uvx: f32, uvy: f32, planeY: f32): bool {
+        let aspect = <f32>this.renderW / <f32>this.renderH;
+        let land = smoothstep(0.95, 1.35, aspect);
+        let baseRox: f32 = 0.0;
+        let baseRoy: f32 = 5.30 + (1.80 - 5.30) * land;
+        let baseRoz: f32 = 4.00 + (4.25 - 4.00) * land;
+        let baseTax: f32 = 0.0;
+        let baseTay: f32 = 0.18 + (0.32 - 0.18) * land;
+        let baseTaz: f32 = 0.42 + (0.30 - 0.42) * land;
+        let focal: f32 = 1.36 + (2.75 - 1.36) * land;
+
+        let parx = this.camPx * 0.22;
+        let pary = this.camPy * 0.10;
+        let shvx = <f32>Math.sin(<f64>(this.camTime * 73.0)) * 0.045 * this.camShake;
+        let shvy = <f32>Math.cos(<f64>(this.camTime * 91.0)) * 0.045 * this.camShake;
+
+        let prx = baseRox + parx + shvx;
+        let pry = baseRoy + pary + shvy;
+        let prz = baseRoz;
+        let ptx = baseTax + parx * 0.55 + shvx;
+        let pty = baseTay + pary * 0.55 + shvy;
+        let ptz = baseTaz;
+
+        let zk = 0.22 * this.camZoom;
+        let rox = prx + (ptx - prx) * zk;
+        let roy = pry + (pty - pry) * zk;
+        let roz = prz + (ptz - prz) * zk;
+        let tax = ptx;
+        let tay = pty;
+        let taz = ptz;
+
+        let fx = tax - rox;
+        let fy = tay - roy;
+        let fz = taz - roz;
+        let fl = <f32>Math.sqrt(fx * fx + fy * fy + fz * fz);
+        let fwx = fx / fl;
+        let fwy = fy / fl;
+        let fwz = fz / fl;
+        let rtx0 = -fwz;
+        let rtz0 = fwx;
+        let rl = <f32>Math.sqrt(rtx0 * rtx0 + rtz0 * rtz0);
+        let rtx = rtx0 / rl;
+        let rty: f32 = 0.0;
+        let rtz = rtz0 / rl;
+        let upx = rty * fwz - rtz * fwy;
+        let upy = rtz * fwx - rtx * fwz;
+        let upz = rtx * fwy - rty * fwx;
+
+        // project(): px=(sx/aspect)*0.5+0.5, py=0.5-sy*0.5, sx=(pxv/depth)*focal.
+        let sx = (uvx * 2.0 - 1.0) * aspect;
+        let sy = (1.0 - uvy * 2.0);
+        let kx = sx / focal;
+        let ky = sy / focal;
+        let rdx = fwx + rtx * kx + upx * ky;
+        let rdy = fwy + rty * kx + upy * ky;
+        let rdz = fwz + rtz * kx + upz * ky;
+        if (Math.abs(rdy) < 0.00001) {
+            this.planeOk = false;
+            return false;
+        }
+        let t = (planeY - roy) / rdy;
+        if (t <= 0.0) {
+            this.planeOk = false;
+            return false;
+        }
+        this.planeX = rox + rdx * t;
+        this.planeZ = roz + rdz * t;
+        this.planeOk = true;
+        return true;
+    }
+
     draw(renderer: Renderer): void {
         if (!this.ready) { return; }
-        if (this.targetW > 0 && (this.renderW != this.targetW || this.renderH != this.targetH) && this.hdr != null) {
-            this.stepTarget();
-        }
         let canvas = this.canvas;
         let hdrView = this.hdrView;
         let ldrView = this.ldrView;

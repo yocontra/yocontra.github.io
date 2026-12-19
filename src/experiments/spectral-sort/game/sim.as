@@ -56,6 +56,66 @@ export const STATE_PLAYING: i32 = 0;
 export const STATE_WON: i32 = 1;
 export const STATE_LOST: i32 = 2;
 
+// ---- Zuma gameplay constants (front-visible nested serpentine on the séance table).
+export const MAX_CHAIN: i32 = 26;
+export const PATH_SAMPLES: i32 = 512;
+export const PATH_Y: f32 = 0.30;
+// Segment 1: outer front arc, center (0,0), R=1.62, 160deg -> 20deg.
+export const PATH_OUTER_R: f32 = 1.62;
+export const PATH_OUTER_A0: f32 = 2.79252680;
+export const PATH_OUTER_A1: f32 = 0.34906585;
+// Segment 2: middle front arc, center (0,0), R=1.14, 25deg -> 155deg.
+export const PATH_MID_R: f32 = 1.14;
+export const PATH_MID_A0: f32 = 0.43633231;
+export const PATH_MID_A1: f32 = 2.70526034;
+// Segment 3: inner front arc, center (0,0), R=0.72, 150deg -> 30deg.
+export const PATH_INNER_R: f32 = 0.72;
+export const PATH_INNER_A0: f32 = 2.61799388;
+export const PATH_INNER_A1: f32 = 0.52359878;
+// Cubic Bezier U-turn handles along the arc tangents.
+export const PATH_HANDLE_R: f32 = 0.34;
+export const PATH_HANDLE_L: f32 = 0.30;
+export const SPACING: f32 = 0.155;
+export const ORB_RADIUS: f32 = 0.072;
+export const HIT_RADIUS: f32 = 0.144;
+export const SHOOTER_X: f32 = 0.0;
+export const SHOOTER_Y: f32 = 0.30;
+export const SHOOTER_Z: f32 = 2.15;
+export const SHOT_SPEED: f32 = 4.0;
+export const SHOT_LIFE: f32 = 1.6;
+export const FIRE_COOLDOWN: f32 = 0.16;
+export const AIM_MAX: f32 = 1.308997;
+export const TABLE_RADIUS: f32 = 2.40;
+export const BREACH_REWIND: f32 = 1.8;
+export const BREACH_GRACE: f32 = 0.8;
+export const GRACE_SPEED: f32 = 0.5;
+export const COMBO_TIME: f32 = 4.0;
+export const CATCHUP_MULT: f32 = 3.0;
+export const GAP_CLOSED_EPS: f32 = 0.004;
+export const DAILY_SPEED: f32 = 0.25;
+export const WEEKLY_SPEEDS: StaticArray<f32> = [0.28, 0.215, 0.255, 0.205];
+export const ENDLESS_BASE_SPEED: f32 = 0.24;
+export const ENDLESS_SPEED_RAMP: f32 = 0.012;
+export const ENDLESS_RAMP_MAX: f32 = 0.8;
+export const POP_BASE: i32 = 10;
+export const BONUS_MATCH4: i32 = 50;
+export const BONUS_MANIFEST: i32 = 120;
+export const BONUS_CASCADE: i32 = 60;
+export const BONUS_VEILED: i32 = 15;
+export const BONUS_CURSED: i32 = 30;
+export const BONUS_BURST: i32 = 150;
+export const START_DELAY: f32 = 0.85;
+
+// Linear map from legacy radial speed (rad/s) to world units/s.
+export function speedFromRad(rad: f32): f32 {
+    let r = rad;
+    if (r < 0.07) { r = 0.07; }
+    if (r > 0.195) { r = 0.195; }
+    let span = <f32>0.22 / <f32>0.125;
+    let out: f32 = <f32>0.20 + (r - <f32>0.07) * span;
+    return out;
+}
+
 // Emitter world positions (must match scene.wgsl emitterPos).
 export function emitterX(j: i32): f32 {
     let a = 2.617994 - <f32>j * 0.523599;
@@ -602,29 +662,17 @@ export function weeklyQueueB(seed: i32): string {
 }
 
 export class Sim {
+    // ---- mode / flow
     levelIndex: i32 = 0;
     mode: i32 = MODE_CAMPAIGN;
     weekMod: i32 = 0;
     seed: i32 = 0;
-    endlessGen: StaticArray<i32> = new StaticArray<i32>(2);
-
-    // Per-lane queues and progress. Index 0 = outer, index 1 = inner.
-    queueA: StaticArray<i32> = new StaticArray<i32>(MAX_QUEUE);
-    queueB: StaticArray<i32> = new StaticArray<i32>(MAX_QUEUE);
-    total: StaticArray<i32> = new StaticArray<i32>(2);
-    head: StaticArray<i32> = new StaticArray<i32>(2);
-    leadDist: StaticArray<f32> = new StaticArray<f32>(2);
-
-    laneCount: i32 = 1;
+    seedState: f64 = 1.0;
     practice: bool = false;
 
-    speed: f32 = 0.085;
-    speedNow: f32 = 0.085;
-    slowTimer: f32 = 0.0;
-    startDelay: f32 = 0.85;
-    elapsed: f32 = 0.0;
     time: f32 = 0.0;
-
+    elapsed: f32 = 0.0;
+    startDelay: f32 = 0.0;
     state: i32 = STATE_PLAYING;
     stateTimer: f32 = 0.0;
 
@@ -635,436 +683,1267 @@ export class Sim {
     activeColors: i32 = 3;
     activeMask: i32 = 7;
 
+    // ---- path LUT (equal-arc Archimedean spiral around the cloche)
+    pathX: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
+    pathZ: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
+    pathTX: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
+    pathTZ: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
+    pathLen: f32 = 0.0;
+    pathReady: bool = false;
+
+    // ---- orb queue / stream
+    queue: StaticArray<i32> = new StaticArray<i32>(MAX_QUEUE);
+    queueCount: i32 = 0;
+    spawnIndex: i32 = 0;
+    totalOrbs: i32 = 0;
+    remainingOrbs: i32 = 0;
+
+    // ---- active chain, index 0 = front (closest to veil well), tail last
+    chainCount: i32 = 0;
+    chainCode: StaticArray<i32> = new StaticArray<i32>(MAX_CHAIN);
+    chainDist: StaticArray<f32> = new StaticArray<f32>(MAX_CHAIN);
+    seamFlag: StaticArray<i32> = new StaticArray<i32>(MAX_CHAIN);
+    flagScratch: StaticArray<i32> = new StaticArray<i32>(MAX_CHAIN);
+    // Balls pushed off the tail of a full chain wait here to re-enter at the entrance.
+    deferredCode: StaticArray<i32> = new StaticArray<i32>(MAX_QUEUE);
+    deferredCount: i32 = 0;
+
+    // ---- shooter / held orbs
+    shooterX: f32 = SHOOTER_X;
+    shooterY: f32 = SHOOTER_Y;
+    shooterZ: f32 = SHOOTER_Z;
+    aimAngle: f32 = 0.0;
+    aimX: f32 = 0.0;
+    aimZ: f32 = -1.0;
+    heldHue: i32 = 0;
+    nextHue: i32 = 0;
+    hueCursor: i32 = 0;
+    fireCooldown: f32 = 0.0;
+    shotActive: bool = false;
+    shotX: f32 = SHOOTER_X;
+    shotZ: f32 = SHOOTER_Z;
+    shotY: f32 = PATH_Y;
+    shotHue: i32 = 0;
+    shotT: f32 = 0.0;
+    shotVX: f32 = 0.0;
+    shotVZ: f32 = 0.0;
+
+    // ---- aim guide (first collision or table edge along current aim)
+    guideX: f32 = 0.0;
+    guideZ: f32 = -1.0;
+    guideDist: f32 = 0.0;
+    guideHit: bool = false;
+
+    // ---- scoring / combos
     combo: i32 = 0;
     maxCombo: i32 = 0;
-    wrongTaps: i32 = 0;
-    absorbed: i32 = 0;
+    comboTimer: f32 = 0.0;
     score: i32 = 0;
+    absorbed: i32 = 0;
+    cleared: i32 = 0;
+    poppedVeiled: i32 = 0;
+    poppedWild: i32 = 0;
+    poppedCursed: i32 = 0;
+    burstCount: i32 = 0;
+    shotsFired: i32 = 0;
+    popsCount: i32 = 0;
+    popsSinceShot: i32 = 0;
+    wrongTaps: i32 = 0;
 
-    charges: StaticArray<i32> = new StaticArray<i32>(5);
-    pulse: StaticArray<f32> = new StaticArray<f32>(5);
+    // ---- speed / timers
+    speedRad: f32 = 0.07;
+    speed: f32 = 0.20;
+    speedNow: f32 = 0.20;
+    slowTimer: f32 = 0.0;
+    graceTimer: f32 = 0.0;
+    lastBreach: bool = false;
 
+    // ---- feedback / events for the host layer
     flash: f32 = 0.0;
     wrongFlash: f32 = 0.0;
     wrongEmitter: i32 = -1;
     ghostPop: f32 = 0.0;
     crackFlash: f32 = 0.0;
-    burstCount: i32 = 0;
     resFlash: f32 = 0.0;
     shake: f32 = 0.0;
     lastResonant: bool = false;
+    lastManifest: bool = false;
     lastLane: i32 = LANE_OUTER;
-
-    // Pending feedback for the host layer (audio/haptics).
     sfx: i32 = 0;
     sfxHue: i32 = 0;
     sfxTier: i32 = 0;
     haptic: i32 = 0;
+    lastPopX: f32 = 0.0;
+    lastPopZ: f32 = 0.0;
+    lastPopCount: i32 = 0;
+    lastGain: i32 = 0;
+    charges: StaticArray<i32> = new StaticArray<i32>(5);
+    pulse: StaticArray<f32> = new StaticArray<f32>(5);
 
-    // Flight projectiles (absorbed orb flying to its emitter).
-    flightOn: StaticArray<i32> = new StaticArray<i32>(MAX_FLIGHTS);
-    flightT: StaticArray<f32> = new StaticArray<f32>(MAX_FLIGHTS);
-    flightDur: StaticArray<f32> = new StaticArray<f32>(MAX_FLIGHTS);
-    flightSX: StaticArray<f32> = new StaticArray<f32>(MAX_FLIGHTS);
-    flightSY: StaticArray<f32> = new StaticArray<f32>(MAX_FLIGHTS);
-    flightSZ: StaticArray<f32> = new StaticArray<f32>(MAX_FLIGHTS);
-    flightTX: StaticArray<f32> = new StaticArray<f32>(MAX_FLIGHTS);
-    flightTY: StaticArray<f32> = new StaticArray<f32>(MAX_FLIGHTS);
-    flightTZ: StaticArray<f32> = new StaticArray<f32>(MAX_FLIGHTS);
-    flightHue: StaticArray<i32> = new StaticArray<i32>(MAX_FLIGHTS);
+    // ---- scratch for match resolution
+    matchLo: i32 = 0;
+    matchHi: i32 = 0;
+    matchHue: i32 = 0;
+    matchSize: i32 = 0;
+    lastInsertIndex: i32 = 0;
 
-    private getQ(lane: i32, i: i32): i32 {
-        if (lane == LANE_INNER) { return this.queueB[i]; }
-        return this.queueA[i];
+    constructor() {
+        this.ensurePath();
+        this.loadLevel(0);
     }
 
-    private setQ(lane: i32, i: i32, v: i32): void {
-        if (lane == LANE_INNER) {
-            this.queueB[i] = v;
+    // ================================================================
+    // Path LUT
+    // ================================================================
+
+    private ensurePath(): void {
+        if (this.pathReady) { return; }
+        let narc: i32 = 256;
+        let nbez: i32 = 128;
+        let fine: i32 = narc * 3 + nbez * 2;
+        let fx = new StaticArray<f32>(2049);
+        let fz = new StaticArray<f32>(2049);
+        let cum = new StaticArray<f32>(2049);
+        // Arc 1 end and its travel tangent (theta decreasing).
+        let a1x: f32 = PATH_OUTER_R * <f32>Math.cos(<f64>PATH_OUTER_A1);
+        let a1z: f32 = PATH_OUTER_R * <f32>Math.sin(<f64>PATH_OUTER_A1);
+        let t1x: f32 = <f32>Math.sin(<f64>PATH_OUTER_A1);
+        let t1z: f32 = -<f32>Math.cos(<f64>PATH_OUTER_A1);
+        // Arc 2 start / end and travel tangents (theta increasing).
+        let a2sx: f32 = PATH_MID_R * <f32>Math.cos(<f64>PATH_MID_A0);
+        let a2sz: f32 = PATH_MID_R * <f32>Math.sin(<f64>PATH_MID_A0);
+        let t2sx: f32 = -<f32>Math.sin(<f64>PATH_MID_A0);
+        let t2sz: f32 = <f32>Math.cos(<f64>PATH_MID_A0);
+        let a2ex: f32 = PATH_MID_R * <f32>Math.cos(<f64>PATH_MID_A1);
+        let a2ez: f32 = PATH_MID_R * <f32>Math.sin(<f64>PATH_MID_A1);
+        let t2ex: f32 = -<f32>Math.sin(<f64>PATH_MID_A1);
+        let t2ez: f32 = <f32>Math.cos(<f64>PATH_MID_A1);
+        // Arc 3 start and its travel tangent (theta decreasing).
+        let a3sx: f32 = PATH_INNER_R * <f32>Math.cos(<f64>PATH_INNER_A0);
+        let a3sz: f32 = PATH_INNER_R * <f32>Math.sin(<f64>PATH_INNER_A0);
+        let t3sx: f32 = <f32>Math.sin(<f64>PATH_INNER_A0);
+        let t3sz: f32 = -<f32>Math.cos(<f64>PATH_INNER_A0);
+        // Right U-turn bezier controls.
+        let b1x: f32 = a1x + PATH_HANDLE_R * t1x;
+        let b1z: f32 = a1z + PATH_HANDLE_R * t1z;
+        let b2x: f32 = a2sx - PATH_HANDLE_R * t2sx;
+        let b2z: f32 = a2sz - PATH_HANDLE_R * t2sz;
+        // Left U-turn bezier controls.
+        let c1x: f32 = a2ex + PATH_HANDLE_L * t2ex;
+        let c1z: f32 = a2ez + PATH_HANDLE_L * t2ez;
+        let c2x: f32 = a3sx - PATH_HANDLE_L * t3sx;
+        let c2z: f32 = a3sz - PATH_HANDLE_L * t3sz;
+        let seg1: i32 = narc;
+        let seg2: i32 = narc + nbez;
+        let seg3: i32 = narc * 2 + nbez;
+        let seg4: i32 = narc * 2 + nbez * 2;
+        let prevX: f32 = 0.0;
+        let prevZ: f32 = 0.0;
+        let acc: f32 = 0.0;
+        let i = 0;
+        while (i <= fine) {
+            let x: f32 = 0.0;
+            let z: f32 = 0.0;
+            if (i <= seg1) {
+                let t: f32 = <f32>i / <f32>narc;
+                let a: f32 = PATH_OUTER_A0 + (PATH_OUTER_A1 - PATH_OUTER_A0) * t;
+                x = PATH_OUTER_R * <f32>Math.cos(<f64>a);
+                z = PATH_OUTER_R * <f32>Math.sin(<f64>a);
+            } else if (i <= seg2) {
+                let t: f32 = <f32>(i - seg1) / <f32>nbez;
+                let u: f32 = <f32>1.0 - t;
+                let uu: f32 = u * u;
+                let tt: f32 = t * t;
+                let uuu: f32 = uu * u;
+                let ttt: f32 = tt * t;
+                let k1: f32 = <f32>3.0 * uu * t;
+                let k2: f32 = <f32>3.0 * u * tt;
+                x = uuu * a1x + k1 * b1x + k2 * b2x + ttt * a2sx;
+                z = uuu * a1z + k1 * b1z + k2 * b2z + ttt * a2sz;
+            } else if (i <= seg3) {
+                let t: f32 = <f32>(i - seg2) / <f32>narc;
+                let a: f32 = PATH_MID_A0 + (PATH_MID_A1 - PATH_MID_A0) * t;
+                x = PATH_MID_R * <f32>Math.cos(<f64>a);
+                z = PATH_MID_R * <f32>Math.sin(<f64>a);
+            } else if (i <= seg4) {
+                let t: f32 = <f32>(i - seg3) / <f32>nbez;
+                let u: f32 = <f32>1.0 - t;
+                let uu: f32 = u * u;
+                let tt: f32 = t * t;
+                let uuu: f32 = uu * u;
+                let ttt: f32 = tt * t;
+                let k1: f32 = <f32>3.0 * uu * t;
+                let k2: f32 = <f32>3.0 * u * tt;
+                x = uuu * a2ex + k1 * c1x + k2 * c2x + ttt * a3sx;
+                z = uuu * a2ez + k1 * c1z + k2 * c2z + ttt * a3sz;
+            } else {
+                let t: f32 = <f32>(i - seg4) / <f32>narc;
+                let a: f32 = PATH_INNER_A0 + (PATH_INNER_A1 - PATH_INNER_A0) * t;
+                x = PATH_INNER_R * <f32>Math.cos(<f64>a);
+                z = PATH_INNER_R * <f32>Math.sin(<f64>a);
+            }
+            fx[i] = x;
+            fz[i] = z;
+            if (i > 0) {
+                let dx = x - prevX;
+                let dz = z - prevZ;
+                acc += <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+            }
+            cum[i] = acc;
+            prevX = x;
+            prevZ = z;
+            i += 1;
+        }
+        this.pathLen = acc;
+        let j = 0;
+        let s = 0;
+        while (s <= PATH_SAMPLES) {
+            let target = acc * <f32>s / <f32>PATH_SAMPLES;
+            while (j < fine - 1 && cum[j + 1] < target) { j += 1; }
+            let seg = cum[j + 1] - cum[j];
+            let f: f32 = 0.0;
+            if (seg > 0.0000001) { f = (target - cum[j]) / seg; }
+            if (f < 0.0) { f = 0.0; }
+            if (f > 1.0) { f = 1.0; }
+            this.pathX[s] = fx[j] + (fx[j + 1] - fx[j]) * f;
+            this.pathZ[s] = fz[j] + (fz[j + 1] - fz[j]) * f;
+            s += 1;
+        }
+        s = 0;
+        while (s <= PATH_SAMPLES) {
+            let i0 = s > 0 ? s - 1 : 0;
+            let i1 = s < PATH_SAMPLES ? s + 1 : PATH_SAMPLES;
+            let tx = this.pathX[i1] - this.pathX[i0];
+            let tz = this.pathZ[i1] - this.pathZ[i0];
+            let l = <f32>Math.sqrt(<f64>(tx * tx + tz * tz));
+            if (l < 0.000001) { tx = 1.0; tz = 0.0; l = 1.0; }
+            this.pathTX[s] = tx / l;
+            this.pathTZ[s] = tz / l;
+            s += 1;
+        }
+        this.pathReady = true;
+    }
+
+    pathLength(): f32 {
+        this.ensurePath();
+        return this.pathLen;
+    }
+
+    private pathU(d: f32): f32 {
+        this.ensurePath();
+        if (d <= 0.0) { return 0.0; }
+        if (d >= this.pathLen) { return <f32>PATH_SAMPLES; }
+        return d / this.pathLen * <f32>PATH_SAMPLES;
+    }
+
+    private pathInterp(d: f32, arr: StaticArray<f32>): f32 {
+        let u = this.pathU(d);
+        let i = <i32>Math.floor(<f64>u);
+        if (i < 0) { i = 0; }
+        if (i >= PATH_SAMPLES) { return arr[PATH_SAMPLES]; }
+        let f = u - <f32>i;
+        return arr[i] + (arr[i + 1] - arr[i]) * f;
+    }
+
+    pathPointX(d: f32): f32 { return this.pathInterp(d, this.pathX); }
+    pathPointZ(d: f32): f32 { return this.pathInterp(d, this.pathZ); }
+    pathTangentX(d: f32): f32 { return this.pathInterp(d, this.pathTX); }
+    pathTangentZ(d: f32): f32 { return this.pathInterp(d, this.pathTZ); }
+
+    // ================================================================
+    // Aiming / shooter
+    // ================================================================
+
+    private setAimAngle(a: f32): void {
+        let ang = a;
+        if (ang < -AIM_MAX) { ang = -AIM_MAX; }
+        if (ang > AIM_MAX) { ang = AIM_MAX; }
+        this.aimAngle = ang;
+        this.aimX = <f32>Math.sin(<f64>ang);
+        this.aimZ = -<f32>Math.cos(<f64>ang);
+        this.updateAimGuide();
+    }
+
+    aimAt(tx: f32, tz: f32): void {
+        let dx = tx - this.shooterX;
+        let dz = tz - this.shooterZ;
+        if (dx * dx + dz * dz < 0.00000001) { return; }
+        let ang = <f32>Math.atan2(<f64>dx, <f64>(-dz));
+        this.setAimAngle(ang);
+    }
+
+    aimRotate(delta: f32): void {
+        this.setAimAngle(this.aimAngle + delta);
+    }
+
+    // Guide for a hypothetical ray from the shooter through (mx, mz).
+    aimGuide(mx: f32, mz: f32): void {
+        let dx = mx - this.shooterX;
+        let dz = mz - this.shooterZ;
+        let l = <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+        if (l < 0.000001) {
+            this.computeAimGuideDir(this.aimX, this.aimZ);
             return;
         }
-        this.queueA[i] = v;
+        this.computeAimGuideDir(dx / l, dz / l);
     }
 
-    private parseQueue(lane: i32, q: string): i32 {
-        let n = <i32>q.length;
-        if (n > MAX_QUEUE) { n = MAX_QUEUE; }
-        for (let i = 0; i < n; i++) {
-            let ch = <i32>q.charCodeAt(i);
-            let code = 0;
-            if (ch >= 48 && ch <= 52) {
-                code = ch - 48;
-            } else if (ch >= 65 && ch <= 69) {
-                code = (ch - 65) | (KIND_VEILED << 3);
-            } else if (ch >= 70 && ch <= 74) {
-                code = (ch - 70) | (KIND_CURSED << 3);
-            } else if (ch == 42) {
-                code = KIND_WILDCARD << 3;
+    aimGuideDistance(): f32 {
+        return this.guideDist;
+    }
+
+    private updateAimGuide(): void {
+        this.computeAimGuideDir(this.aimX, this.aimZ);
+    }
+
+    private computeAimGuideDir(dx: f32, dz: f32): void {
+        this.ensurePath();
+        let x0 = this.shooterX;
+        let z0 = this.shooterZ;
+        // Table edge intersection (ray starts inside the circle).
+        let b = 2.0 * (x0 * dx + z0 * dz);
+        let c = x0 * x0 + z0 * z0 - TABLE_RADIUS * TABLE_RADIUS;
+        let disc = b * b - 4.0 * c;
+        let edgeT: f32 = 1000.0;
+        if (disc > 0.0) {
+            let t = (-b + <f32>Math.sqrt(<f64>disc)) * 0.5;
+            if (t > 0.0) { edgeT = t; }
+        }
+        let bestT = edgeT;
+        let hit = false;
+        let i = 0;
+        while (i < this.chainCount) {
+            let bx = this.pathPointX(this.chainDist[i]);
+            let bz = this.pathPointZ(this.chainDist[i]);
+            let fx = x0 - bx;
+            let fz = z0 - bz;
+            let c2 = fx * fx + fz * fz - HIT_RADIUS * HIT_RADIUS;
+            let b2 = fx * dx + fz * dz;
+            if (c2 <= 0.0) {
+                if (0.0 < bestT) { bestT = 0.0; hit = true; }
             } else {
-                code = 0;
+                let disc2 = b2 * b2 - c2;
+                if (disc2 >= 0.0) {
+                    let t2 = -b2 - <f32>Math.sqrt(<f64>disc2);
+                    if (t2 >= 0.0 && t2 < bestT) { bestT = t2; hit = true; }
+                }
             }
-            this.setQ(lane, i, code);
+            i += 1;
         }
-        return n;
+        this.guideHit = hit;
+        this.guideDist = bestT;
+        this.guideX = x0 + dx * bestT;
+        this.guideZ = z0 + dz * bestT;
     }
 
-    private resetPlay(speedVal: f32, colors: i32, candles: i32): void {
-        this.head[LANE_OUTER] = 0;
-        this.head[LANE_INNER] = 0;
-        this.leadDist[LANE_OUTER] = LEAD_START;
-        this.leadDist[LANE_INNER] = LEAD_START;
+    swapOrb(): void {
+        if (this.state != STATE_PLAYING) { return; }
+        let t = this.heldHue;
+        this.heldHue = this.nextHue;
+        this.nextHue = t;
+    }
 
-        this.practice = false;
-        this.speed = speedVal;
-        this.speedNow = speedVal;
-        this.slowTimer = 0.0;
-        this.startDelay = 0.85;
-        this.elapsed = 0.0;
-        this.state = STATE_PLAYING;
-        this.stateTimer = 0.0;
+    fire(): bool {
+        if (this.state != STATE_PLAYING) { return false; }
+        if (this.startDelay > 0.0) { return false; }
+        if (this.fireCooldown > 0.0) { return false; }
+        if (this.shotActive) { return false; }
+        this.shotActive = true;
+        this.shotX = this.shooterX;
+        this.shotZ = this.shooterZ;
+        this.shotY = PATH_Y;
+        this.shotHue = this.heldHue;
+        this.shotT = 0.0;
+        this.shotVX = this.aimX * SHOT_SPEED;
+        this.shotVZ = this.aimZ * SHOT_SPEED;
+        this.fireCooldown = FIRE_COOLDOWN;
+        this.shotsFired += 1;
+        this.popsSinceShot = 0;
+        this.heldHue = this.nextHue;
+        this.nextHue = this.pickHueFromChain();
+        this.refreshHeldColors();
+        return true;
+    }
 
-        this.candlesMax = candles;
-        this.candlesLeft = candles;
-        for (let c = 0; c < 3; c++) {
-            this.candleGlow[c] = c < this.candlesLeft ? 1.0 : 0.0;
+    private pickHueFromChain(): i32 {
+        let mask = 0;
+        let i = 0;
+        while (i < this.chainCount) {
+            let code = this.chainCode[i];
+            let k = (code >> 3) & 7;
+            if (k != KIND_WILDCARD) {
+                let h = code & 7;
+                if (h >= 0 && h < 5 && h < this.activeColors) { mask = mask | (1 << h); }
+            }
+            i += 1;
         }
-
-        this.activeColors = colors;
-        this.activeMask = (1 << colors) - 1;
-
-        this.combo = 0;
-        this.maxCombo = 0;
-        this.wrongTaps = 0;
-        this.absorbed = 0;
-        this.score = 0;
-        for (let j = 0; j < 5; j++) {
-            this.charges[j] = 0;
-            this.pulse[j] = 0.0;
+        if (mask == 0) {
+            let uh = this.upcomingHue();
+            if (uh >= 0) { return uh; }
+            return 0;
         }
-        this.flash = 0.0;
-        this.wrongFlash = 0.0;
-        this.wrongEmitter = -1;
-        this.ghostPop = 0.0;
-        this.crackFlash = 0.0;
-        this.burstCount = 0;
-        this.resFlash = 0.0;
-        this.shake = 0.0;
-        this.lastResonant = false;
-        this.lastLane = LANE_OUTER;
-        for (let f = 0; f < MAX_FLIGHTS; f++) {
-            this.flightOn[f] = 0;
+        let cnt = 0;
+        let h2 = 0;
+        while (h2 < 5) {
+            if ((mask & (1 << h2)) != 0) { cnt += 1; }
+            h2 += 1;
         }
-        this.sfx = 0;
-        this.sfxHue = 0;
-        this.sfxTier = 0;
-        this.haptic = 0;
-        this.endlessGen[LANE_OUTER] = 0;
-        this.endlessGen[LANE_INNER] = 0;
+        if (cnt <= 0) { return 0; }
+        let pick = this.hueCursor % cnt;
+        if (pick < 0) { pick = 0; }
+        this.hueCursor += 1;
+        let h3 = 0;
+        while (h3 < 5) {
+            if ((mask & (1 << h3)) != 0) {
+                if (pick == 0) { return h3; }
+                pick -= 1;
+            }
+            h3 += 1;
+        }
+        return 0;
+    }
+
+    private upcomingHue(): i32 {
+        let code = -1;
+        if (this.deferredCount > 0) {
+            code = this.deferredCode[0];
+        } else if (this.spawnIndex < this.queueCount) {
+            code = this.queue[this.spawnIndex];
+        } else {
+            return -1;
+        }
+        let h = code & 7;
+        if (h < 0 || h > 4) { h = 0; }
+        return h;
+    }
+
+    private chainHueMask(): i32 {
+        let mask = 0;
+        let i = 0;
+        while (i < this.chainCount) {
+            let code = this.chainCode[i];
+            let k = (code >> 3) & 7;
+            if (k != KIND_WILDCARD) {
+                let h = code & 7;
+                if (h >= 0 && h < 5 && h < this.activeColors) { mask = mask | (1 << h); }
+            }
+            i += 1;
+        }
+        return mask;
+    }
+
+    private refreshHeldColors(): void {
+        if (this.state != STATE_PLAYING) { return; }
+        let mask = this.chainHueMask();
+        if (mask == 0) { return; }
+        if ((mask & (1 << this.heldHue)) == 0) {
+            let h = this.pickHueFromChain();
+            this.heldHue = h;
+        }
+        if ((mask & (1 << this.nextHue)) == 0) {
+            let h2 = this.pickHueFromChain();
+            this.nextHue = h2;
+        }
+    }
+
+    // ================================================================
+    // Mode setup
+    // ================================================================
+
+    private staticCodeFromChar(ch: i32): i32 {
+        if (ch >= 48 && ch <= 52) { return ch - 48; }
+        if (ch >= 65 && ch <= 69) { return (ch - 65) | (KIND_VEILED << 3); }
+        if (ch >= 70 && ch <= 74) { return (ch - 70) | (KIND_CURSED << 3); }
+        if (ch == 42) { return KIND_WILDCARD << 3; }
+        return 0;
+    }
+
+    private fillQueueInterleaved(qa: string, qb: string): i32 {
+        let na = <i32>qa.length;
+        let nb = <i32>qb.length;
+        let ia = 0;
+        let ib = 0;
+        let n = 0;
+        while (ia < na || ib < nb) {
+            if (ia < na && n < MAX_QUEUE) {
+                this.queue[n] = this.staticCodeFromChar(<i32>qa.charCodeAt(ia));
+                n += 1;
+                ia += 1;
+            }
+            if (ib < nb && n < MAX_QUEUE) {
+                this.queue[n] = this.staticCodeFromChar(<i32>qb.charCodeAt(ib));
+                n += 1;
+                ib += 1;
+            }
+        }
+        this.queueCount = n;
+        this.totalOrbs = n;
+        this.remainingOrbs = n;
+        return n;
     }
 
     loadLevel(index: i32): void {
         if (index < 0) { index = 0; }
         if (index >= LEVEL_COUNT) { index = LEVEL_COUNT - 1; }
+        this.ensurePath();
         this.levelIndex = index;
         this.mode = MODE_CAMPAIGN;
         this.weekMod = 0;
-        this.seed = 0;
-
-        let na = this.parseQueue(LANE_OUTER, LEVEL_QUEUES_A[index]);
-        let nb = this.parseQueue(LANE_INNER, LEVEL_QUEUES_B[index]);
-        this.total[LANE_OUTER] = na;
-        this.total[LANE_INNER] = nb;
-        this.laneCount = nb > 0 ? 2 : 1;
-        this.resetPlay(LEVEL_SPEEDS[index], LEVEL_COLORS[index], LEVEL_CANDLES[index]);
+        this.seed = index;
+        this.fillQueueInterleaved(LEVEL_QUEUES_A[index], LEVEL_QUEUES_B[index]);
+        this.speedRad = LEVEL_SPEEDS[index];
+        this.speed = speedFromRad(LEVEL_SPEEDS[index]);
+        this.resetPlay(LEVEL_COLORS[index], LEVEL_CANDLES[index]);
     }
 
     startDaily(seed: i32): void {
+        this.ensurePath();
         let q = buildDailyQueues(seed);
         this.levelIndex = 0;
         this.mode = MODE_DAILY;
         this.weekMod = 0;
         this.seed = seed;
-        let na = this.parseQueue(LANE_OUTER, q.a);
-        let nb = this.parseQueue(LANE_INNER, q.b);
-        this.total[LANE_OUTER] = na;
-        this.total[LANE_INNER] = nb;
-        this.laneCount = 2;
-        this.resetPlay(0.104, 4, 3);
+        this.fillQueueInterleaved(q.a, q.b);
+        this.speedRad = 0.095;
+        this.speed = DAILY_SPEED;
+        this.resetPlay(4, 3);
     }
 
     startWeekly(seed: i32): void {
+        this.ensurePath();
         let mod = ((seed % 4) + 4) % 4;
         let q = buildWeeklyQueues(seed);
         this.levelIndex = 0;
         this.mode = MODE_WEEKLY;
         this.weekMod = mod;
         this.seed = seed;
-        let na = this.parseQueue(LANE_OUTER, q.a);
-        let nb = this.parseQueue(LANE_INNER, q.b);
-        this.total[LANE_OUTER] = na;
-        this.total[LANE_INNER] = nb;
-        this.laneCount = 2;
-        let sp: f32 = 0.132;
-        if (mod == 1) { sp = 0.106; }
-        else if (mod == 2) { sp = 0.118; }
-        else if (mod == 3) { sp = 0.100; }
-        this.resetPlay(sp, 5, 3);
+        this.fillQueueInterleaved(q.a, q.b);
+        this.speedRad = 0.12;
+        this.speed = WEEKLY_SPEEDS[mod];
+        this.resetPlay(5, 3);
     }
 
     startEndless(seed: i32): void {
+        this.ensurePath();
         this.levelIndex = 0;
         this.mode = MODE_ENDLESS;
         this.weekMod = 0;
         this.seed = seed;
-        this.laneCount = 2;
-        this.total[LANE_OUTER] = 0;
-        this.total[LANE_INNER] = 0;
-        this.resetPlay(0.088, 3, 3);
-        this.endlessAppend(LANE_OUTER, 48, 2, 0);
-        this.endlessAppend(LANE_INNER, 48, 2, 0);
+        let v: f64 = <f64>seed;
+        let m = SEED_PM_MOD - 1.0;
+        let q = Math.floor(v / m);
+        let r = v - q * m;
+        this.seedState = r + 1.0;
+        this.queueCount = 0;
+        this.spawnIndex = 0;
+        this.totalOrbs = 0;
+        this.remainingOrbs = 0;
+        this.cleared = 0;
+        this.absorbed = 0;
+        this.activeColors = 3;
+        this.activeMask = 7;
+        this.speedRad = 0.095;
+        this.speed = ENDLESS_BASE_SPEED;
+        this.deferredCount = 0;
+        this.endlessAppend(64);
+        this.resetPlay(3, 3);
     }
 
-    private endlessAppend(lane: i32, target: i32, forcedNormal: i32, gen: i32): void {
-        if (this.total[lane] >= target) { return; }
-        let rng = new SeedRng(this.seed + lane * 7919 + gen * 104729);
-
-        let a = this.absorbed;
-        let ta = a;
-        if (ta > 32) { ta = 32; }
-        // Eased special ramp: veiled/wild lead early, cursed wakes with 4 colors at 10 absorbed.
-        let pv = 70 + (110 * ta) / 32;
-        let pw = 35 + (45 * ta) / 32;
-        let pc = 0;
-        if (a >= 10) {
-            let tb = a - 10;
-            if (tb > 24) { tb = 24; }
-            pc = 25 + (80 * tb) / 24;
+    private resetPlay(colors: i32, candles: i32): void {
+        this.ensurePath();
+        this.practice = false;
+        this.time = 0.0;
+        this.elapsed = 0.0;
+        this.startDelay = START_DELAY;
+        this.state = STATE_PLAYING;
+        this.stateTimer = 0.0;
+        this.candlesMax = candles;
+        this.candlesLeft = candles;
+        let c = 0;
+        while (c < 3) {
+            this.candleGlow[c] = c < candles ? 1.0 : 0.0;
+            c += 1;
         }
-
-        let totalNow = this.total[lane];
-        let specialRun = 0;
-        let normalsRun = 0;
-        let scan = totalNow - 1;
-        while (scan >= 0) {
-            let code = this.getQ(lane, scan);
-            let k = (code >> 3) & 7;
-            if (k == KIND_NORMAL) {
-                if (specialRun > 0) { break; }
-                normalsRun += 1;
-            } else {
-                if (normalsRun > 0) { break; }
-                specialRun += 1;
-            }
-            scan -= 1;
+        this.activeColors = colors;
+        this.activeMask = (1 << colors) - 1;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.comboTimer = 0.0;
+        this.score = 0;
+        this.absorbed = 0;
+        this.cleared = 0;
+        this.poppedVeiled = 0;
+        this.poppedWild = 0;
+        this.poppedCursed = 0;
+        this.burstCount = 0;
+        this.shotsFired = 0;
+        this.popsCount = 0;
+        this.popsSinceShot = 0;
+        this.wrongTaps = 0;
+        this.wrongFlash = 0.0;
+        this.wrongEmitter = -1;
+        this.flash = 0.0;
+        this.ghostPop = 0.0;
+        this.crackFlash = 0.0;
+        this.resFlash = 0.0;
+        this.shake = 0.0;
+        this.lastResonant = false;
+        this.lastManifest = false;
+        this.lastBreach = false;
+        this.lastLane = LANE_OUTER;
+        this.lastPopX = 0.0;
+        this.lastPopZ = 0.0;
+        this.lastPopCount = 0;
+        this.lastGain = 0;
+        this.sfx = 0;
+        this.sfxHue = 0;
+        this.sfxTier = 0;
+        this.haptic = 0;
+        let j = 0;
+        while (j < 5) {
+            this.charges[j] = 0;
+            this.pulse[j] = 0.0;
+            j += 1;
         }
-        let lastKind = KIND_NORMAL;
-        if (totalNow > 0) {
-            let lastCode = this.getQ(lane, totalNow - 1);
-            lastKind = (lastCode >> 3) & 7;
+        this.speedNow = 0.0;
+        this.slowTimer = 0.0;
+        this.graceTimer = 0.0;
+        this.fireCooldown = 0.0;
+        this.shotActive = false;
+        this.shotX = this.shooterX;
+        this.shotZ = this.shooterZ;
+        this.shotT = 0.0;
+        this.shotHue = 0;
+        this.shotVX = 0.0;
+        this.shotVZ = 0.0;
+        this.aimAngle = 0.0;
+        this.aimX = 0.0;
+        this.aimZ = -1.0;
+        this.deferredCount = 0;
+        this.spawnIndex = 0;
+        this.chainCount = 0;
+        this.remainingOrbs = this.totalOrbs;
+        this.cleared = 0;
+        this.absorbed = 0;
+        // Initial wave fill: front starts at ~min(0.34*pathLen, n*spacing+0.6).
+        let n = this.queueCount;
+        if (n > MAX_CHAIN) { n = MAX_CHAIN; }
+        let head = this.pathLen * 0.34;
+        let alt = <f32>n * SPACING + 0.6;
+        if (alt < head) { head = alt; }
+        let i = 0;
+        while (i < n) {
+            this.chainCode[i] = this.queue[i];
+            this.chainDist[i] = head - <f32>i * SPACING;
+            this.seamFlag[i] = 0;
+            i += 1;
         }
-        let last0 = -1;
-        let last1 = -1;
-        let nlast = 0;
-        scan = totalNow - 1;
-        while (scan >= 0 && nlast < 2) {
-            let code = this.getQ(lane, scan);
-            let k = (code >> 3) & 7;
-            if (k != KIND_WILDCARD) {
-                if (nlast == 0) { last0 = code & 7; } else { last1 = code & 7; }
-                nlast += 1;
-            }
-            scan -= 1;
+        while (i < MAX_CHAIN) {
+            this.seamFlag[i] = 0;
+            i += 1;
         }
-
-        let appended = 0;
-        while (this.total[lane] < target) {
-            let type = KIND_NORMAL;
-            if (appended >= forcedNormal && specialRun < 2) {
-                let roll = rng.int(1000);
-                if (roll < pv) { type = KIND_VEILED; }
-                else if (roll < pv + pw) { type = KIND_WILDCARD; }
-                else if (roll < pv + pw + pc) { type = KIND_CURSED; }
-                // Wave cadence: after five plain orbs the next beat tolls a special.
-                if (type == KIND_NORMAL && normalsRun >= 5) {
-                    let toll = rng.int(1000);
-                    if (toll < pv) { type = KIND_VEILED; }
-                    else if (toll < pv + pw) { type = KIND_WILDCARD; }
-                    else if (toll < pv + pw + pc) { type = KIND_CURSED; }
-                    else { type = KIND_WILDCARD; }
+        this.chainCount = n;
+        if (n > 0) {
+            let tail = this.chainDist[n - 1];
+            if (tail < 0.0) {
+                let add = -tail;
+                let k = 0;
+                while (k < n) {
+                    this.chainDist[k] += add;
+                    k += 1;
                 }
             }
-            // Smooth the gauntlet: two cursed leads never stack back to back.
-            if (type == KIND_CURSED && lastKind == KIND_CURSED) { type = KIND_VEILED; }
-            let colors = this.activeColors;
-            let valid = 0;
-            for (let h = 0; h < colors; h++) {
-                if (nlast >= 2 && last0 == h && last1 == h) { continue; }
-                valid += 1;
-            }
-            let pick = rng.int(valid);
-            let hue = 0;
-            for (let h = 0; h < colors; h++) {
-                if (nlast >= 2 && last0 == h && last1 == h) { continue; }
-                if (pick == 0) { hue = h; break; }
-                pick -= 1;
-            }
-            let code = hue;
-            if (type == KIND_WILDCARD) { code = KIND_WILDCARD << 3; }
-            else if (type == KIND_VEILED) { code = hue | (KIND_VEILED << 3); }
-            else if (type == KIND_CURSED) { code = hue | (KIND_CURSED << 3); }
-            this.setQ(lane, this.total[lane], code);
-            this.total[lane] += 1;
-            if (type != KIND_NORMAL) {
-                specialRun += 1;
-                normalsRun = 0;
-            } else {
-                specialRun = 0;
-                normalsRun += 1;
-            }
-            lastKind = type;
-            if (type != KIND_WILDCARD) {
-                last1 = last0;
-                last0 = hue;
-                nlast += 1;
-            }
-            appended += 1;
         }
+        this.spawnIndex = n;
+        this.hueCursor = 0;
+        this.heldHue = this.pickHueFromChain();
+        this.nextHue = this.pickHueFromChain();
+        this.updateAimGuide();
     }
 
-    private endlessRefill(lane: i32): void {
-        let rem = this.total[lane] - this.head[lane];
-        if (rem >= 24) { return; }
-        if (this.head[lane] > 0) {
-            for (let i = 0; i < rem; i++) {
-                let code = this.getQ(lane, this.head[lane] + i);
-                this.setQ(lane, i, code);
-            }
-            this.head[lane] = 0;
-            this.total[lane] = rem;
-        }
-        this.endlessGen[lane] += 1;
-        this.endlessAppend(lane, 48, 1, this.endlessGen[lane]);
-    }
+    // ================================================================
+    // Endless stream
+    // ================================================================
 
-    levelName(): string {
-        if (this.mode == MODE_DAILY) { return "Daily Séance"; }
-        if (this.mode == MODE_WEEKLY) { return "Weekly Haunt"; }
-        if (this.mode == MODE_ENDLESS) { return "Midnight Loop"; }
-        return LEVEL_NAMES[this.levelIndex];
-    }
-
-    // ---- per-lane queries
-
-    laneTotal(lane: i32): i32 {
-        if (lane < 0 || lane > 1) { return 0; }
-        return this.total[lane];
-    }
-
-    laneHead(lane: i32): i32 {
-        if (lane < 0 || lane > 1) { return 0; }
-        return this.head[lane];
-    }
-
-    laneLeadDist(lane: i32): f32 {
-        if (lane < 0 || lane > 1) { return 0.0; }
-        return this.leadDist[lane];
-    }
-
-    laneActive(lane: i32): bool {
-        if (lane < 0 || lane >= this.laneCount) { return false; }
-        return this.head[lane] < this.total[lane];
-    }
-
-    leadCode(lane: i32): i32 {
-        if (!this.laneActive(lane)) { return -1; }
-        return this.getQ(lane, this.head[lane]);
-    }
-
-    leadHue(lane: i32): i32 {
-        let code = this.leadCode(lane);
-        if (code < 0) { return -1; }
-        return code & 7;
-    }
-
-    leadKind(lane: i32): i32 {
-        let code = this.leadCode(lane);
-        if (code < 0) { return -1; }
-        return (code >> 3) & 7;
-    }
-
-    leadHits(lane: i32): i32 {
-        let code = this.leadCode(lane);
-        if (code < 0) { return 0; }
-        return (code >> 6) & 3;
-    }
-
-    leadCracked(lane: i32): bool {
-        let code = this.leadCode(lane);
-        if (code < 0) { return false; }
-        return ((code >> 6) & 3) != 0;
-    }
-
-    laneAccepts(lane: i32, j: i32): bool {
-        if (j < 0 || j >= 5) { return false; }
-        if (!this.emitterActive(j)) { return false; }
-        if (lane < 0 || lane >= this.laneCount) { return false; }
-        if (this.head[lane] >= this.total[lane]) { return false; }
-        let code = this.getQ(lane, this.head[lane]);
-        let kind = (code >> 3) & 7;
-        if (kind == KIND_WILDCARD) { return true; }
-        if (kind == KIND_NORMAL || kind == KIND_VEILED || kind == KIND_CURSED) {
-            return (code & 7) == j;
-        }
-        return false;
-    }
-
-    leadRes(lane: i32): bool {
-        if (!this.laneActive(lane)) { return false; }
-        return this.leadDist[lane] <= RES_DIST;
-    }
-
-    emitterActive(j: i32): bool {
-        if (j < 0 || j >= 5) { return false; }
-        return ((this.activeMask >> j) & 1) != 0;
-    }
-
-    comboMult(): f32 {
-        let c = this.combo - 1;
-        if (c < 0) { c = 0; }
-        if (c > 40) { c = 40; }
-        return 1.0 + 0.1 * <f32>c;
-    }
-
-    progress(): f32 {
-        if (this.mode == MODE_ENDLESS) { return 1.0; }
-        let sumHead = this.head[LANE_OUTER] + this.head[LANE_INNER];
-        let sumTotal = this.total[LANE_OUTER] + this.total[LANE_INNER];
-        if (sumTotal <= 0) { return 1.0; }
-        return <f32>sumHead / <f32>sumTotal;
-    }
-
-    remainingKind(kind: i32): i32 {
-        let n = 0;
-        for (let lane = 0; lane < this.laneCount; lane++) {
-            let total = this.total[lane];
-            let head = this.head[lane];
-            for (let i = head; i < total; i++) {
-                let code = this.getQ(lane, i);
-                if (((code >> 3) & 7) == kind) { n += 1; }
-            }
-        }
+    private nextRand(): f64 {
+        let p = this.seedState * SEED_PM_MUL;
+        let q = Math.floor(p / SEED_PM_MOD);
+        let n = p - q * SEED_PM_MOD;
+        if (n < 1.0) { n = 1.0; }
+        this.seedState = n;
         return n;
     }
 
-    starsEarned(): i32 {
-        if (this.state != STATE_WON) { return 0; }
-        let lost = this.candlesMax - this.candlesLeft;
-        if (lost == 0 && this.wrongTaps == 0) { return 3; }
-        if (lost <= 1) { return 2; }
-        return 1;
+    private randInt(n: i32): i32 {
+        return <i32>Math.floor((this.nextRand() * <f64>n) / SEED_PM_MOD);
     }
 
-    // ---- events
+    private endlessRollOrb(): i32 {
+        let colors = this.activeColors;
+        if (colors < 3) { colors = 3; }
+        if (colors > 5) { colors = 5; }
+        let hue = this.randInt(colors);
+        if (hue < 0) { hue = 0; }
+        if (hue > 4) { hue = 4; }
+        let roll = this.randInt(1000);
+        let code = hue;
+        if (roll < 60) {
+            code = hue | (KIND_VEILED << 3);
+        } else if (roll < 100) {
+            code = KIND_WILDCARD << 3;
+        } else if (roll < 130) {
+            code = hue | (KIND_CURSED << 3);
+        }
+        return code;
+    }
+
+    private compactQueue(): void {
+        let rem = this.queueCount - this.spawnIndex;
+        if (rem < 0) { rem = 0; }
+        let i = 0;
+        while (i < rem) {
+            this.queue[i] = this.queue[this.spawnIndex + i];
+            i += 1;
+        }
+        this.queueCount = rem;
+        this.spawnIndex = 0;
+    }
+
+    private endlessAppend(n: i32): void {
+        let added = 0;
+        while (added < n) {
+            if (this.queueCount >= MAX_QUEUE) {
+                this.compactQueue();
+                if (this.queueCount >= MAX_QUEUE) { break; }
+            }
+            let code = this.endlessRollOrb();
+            this.queue[this.queueCount] = code;
+            this.queueCount += 1;
+            this.totalOrbs += 1;
+            this.remainingOrbs += 1;
+            added += 1;
+        }
+    }
+
+    private ensureEndlessAhead(): void {
+        if (this.mode != MODE_ENDLESS) { return; }
+        let unspawned = this.queueCount - this.spawnIndex;
+        if (unspawned < 32) {
+            let need = 32 - unspawned;
+            if (this.queueCount + need > MAX_QUEUE) { this.compactQueue(); }
+            this.endlessAppend(need);
+        }
+    }
+
+    private updateEndlessColors(): void {
+        if (this.mode != MODE_ENDLESS) { return; }
+        if (this.cleared >= 28) {
+            this.activeColors = 5;
+            this.activeMask = 31;
+        } else if (this.cleared >= 10) {
+            if (this.activeColors < 4) {
+                this.activeColors = 4;
+                this.activeMask = 15;
+            }
+        }
+    }
+
+    // ================================================================
+    // Matching / popping
+    // ================================================================
+
+    private kindOf(code: i32): i32 {
+        return (code >> 3) & 7;
+    }
+
+    private hueOf(code: i32): i32 {
+        return code & 7;
+    }
+
+    private ballMatches(i: i32, th: i32): bool {
+        let code = this.chainCode[i];
+        let k = (code >> 3) & 7;
+        if (k == KIND_WILDCARD) { return true; }
+        return (code & 7) == th;
+    }
+
+    private gapBetween(i: i32, j: i32): f32 {
+        return this.chainDist[i] - this.chainDist[j] - SPACING;
+    }
+
+    private scanGroupAround(idx: i32, th: i32): void {
+        let lo = idx;
+        while (lo > 0 && this.ballMatches(lo - 1, th)) { lo -= 1; }
+        let hi = idx;
+        while (hi + 1 < this.chainCount && this.ballMatches(hi + 1, th)) { hi += 1; }
+        this.matchLo = lo;
+        this.matchHi = hi;
+        this.matchHue = th;
+        this.matchSize = hi - lo + 1;
+    }
+
+    private applyPop(lo: i32, hi: i32, th: i32, cascade: bool): void {
+        let count = hi - lo + 1;
+        if (count <= 0) { return; }
+        this.combo += 1;
+        if (this.combo > this.maxCombo) { this.maxCombo = this.combo; }
+        this.comboTimer = COMBO_TIME;
+        let mult = this.comboMult();
+        let baseGain = <i32>Math.round(<f64>(<f32>count * 10.0 * mult));
+        let gain = baseGain;
+        let wildCount = 0;
+        let veiledCount = 0;
+        let cursedCount = 0;
+        let sumX: f32 = 0.0;
+        let sumZ: f32 = 0.0;
+        let i = lo;
+        while (i <= hi) {
+            let code = this.chainCode[i];
+            let k = (code >> 3) & 7;
+            let h = code & 7;
+            if (k == KIND_WILDCARD) { wildCount += 1; }
+            else if (k == KIND_VEILED) { veiledCount += 1; }
+            else if (k == KIND_CURSED) { cursedCount += 1; }
+            if (h < 5 && k != KIND_WILDCARD) {
+                let ch = this.charges[h] + 1;
+                if (ch >= 5) { ch = 0; }
+                this.charges[h] = ch;
+                this.pulse[h] = 1.0;
+            }
+            let d = this.chainDist[i];
+            sumX += this.pathPointX(d);
+            sumZ += this.pathPointZ(d);
+            i += 1;
+        }
+        let manifest = count >= 5;
+        if (count == 4) { gain += BONUS_MATCH4; }
+        if (manifest) { gain += BONUS_MANIFEST; }
+        if (cascade) { gain += BONUS_CASCADE; }
+        gain += veiledCount * BONUS_VEILED + cursedCount * BONUS_CURSED;
+        this.score += gain;
+        this.lastGain = gain;
+        this.lastPopCount = count;
+        this.lastPopX = sumX / <f32>count;
+        this.lastPopZ = sumZ / <f32>count;
+        this.lastResonant = cascade;
+        this.lastManifest = manifest;
+        this.absorbed += count;
+        this.cleared += count;
+        this.remainingOrbs -= count;
+        if (this.remainingOrbs < 0) { this.remainingOrbs = 0; }
+        this.poppedVeiled += veiledCount;
+        this.poppedWild += wildCount;
+        this.poppedCursed += cursedCount;
+        this.popsCount += 1;
+        this.popsSinceShot += 1;
+        if (this.mode == MODE_ENDLESS) { this.updateEndlessColors(); }
+        let tier = (this.combo - 1) / 6;
+        if (tier < 0) { tier = 0; }
+        if (tier > 4) { tier = 4; }
+        this.sfxTier = tier;
+        if (manifest) { this.sfx = 4; }
+        else if (wildCount > 0) { this.sfx = 2; }
+        else if (veiledCount + cursedCount > 0) { this.sfx = 3; }
+        else { this.sfx = 1; }
+        this.sfxHue = th;
+        if (cascade || manifest) { this.haptic = 3; }
+        else if (count >= 4 || veiledCount + cursedCount > 0) { this.haptic = 2; }
+        else { this.haptic = 1; }
+        this.flash += 0.08 * <f32>count + (cascade ? 0.05 : 0.0);
+        if (this.flash > 0.7) { this.flash = 0.7; }
+        this.ghostPop += 0.25 * <f32>count;
+        if (this.ghostPop > 1.0) { this.ghostPop = 1.0; }
+        if (veiledCount + cursedCount > 0) { this.crackFlash = 1.0; }
+        if (cascade) { this.resFlash = 1.0; }
+
+        // Remove the group and re-index seam flags.
+        let n = this.chainCount;
+        let shift = count;
+        let r = hi + 1;
+        while (r < n) {
+            this.chainCode[r - shift] = this.chainCode[r];
+            this.chainDist[r - shift] = this.chainDist[r];
+            r += 1;
+        }
+        let q = 0;
+        while (q < MAX_CHAIN) {
+            this.flagScratch[q] = 0;
+            q += 1;
+        }
+        q = 1;
+        while (q < lo) {
+            if (this.seamFlag[q] != 0) { this.flagScratch[q] = 1; }
+            q += 1;
+        }
+        q = hi + 2;
+        while (q < n) {
+            if (this.seamFlag[q] != 0) { this.flagScratch[q - shift] = 1; }
+            q += 1;
+        }
+        this.chainCount = n - shift;
+        q = 0;
+        while (q < MAX_CHAIN) {
+            this.seamFlag[q] = this.flagScratch[q];
+            q += 1;
+        }
+        if (lo > 0 && lo < this.chainCount) {
+            this.seamFlag[lo] = 1;
+        }
+
+        // Combo milestone: burst slow-mo + bonus.
+        if (this.combo > 0 && (this.combo % 10) == 0) {
+            this.slowTimer = 1.35;
+            this.burstCount += 1;
+            this.score += BONUS_BURST;
+            this.lastGain += BONUS_BURST;
+            if (this.flash < 0.3) { this.flash = 0.3; }
+            this.ghostPop = 1.0;
+            this.sfx = 10;
+            this.haptic = 12;
+        }
+        if (this.state == STATE_PLAYING) { this.refreshHeldColors(); }
+    }
+
+    // ================================================================
+    // Insertion / shot resolution
+    // ================================================================
+
+    private insertBallAt(hitIndexIn: i32, hue: i32, frontSide: bool): i32 {
+        if (this.chainCount <= 0) {
+            this.chainCode[0] = hue;
+            this.chainDist[0] = 0.0;
+            this.seamFlag[0] = 0;
+            this.chainCount = 1;
+            this.lastInsertIndex = 0;
+            return 0;
+        }
+        let k = hitIndexIn;
+        if (k < 0) { k = 0; }
+        if (k >= this.chainCount) { k = this.chainCount - 1; }
+        if (this.chainCount >= MAX_CHAIN) {
+            let tailCode = this.chainCode[this.chainCount - 1];
+            if (this.deferredCount < MAX_QUEUE) {
+                this.deferredCode[this.deferredCount] = tailCode;
+                this.deferredCount += 1;
+            }
+            this.chainCount -= 1;
+            if (k >= this.chainCount) { k = this.chainCount - 1; }
+            if (k < 0) { k = 0; }
+        }
+        let n = this.chainCount;
+        let p = frontSide ? k : k + 1;
+        if (p > n) { p = n; }
+        if (p < 0) { p = 0; }
+        let dAnchor = this.chainDist[k];
+        let dNew: f32 = frontSide ? (dAnchor + SPACING) : (dAnchor - SPACING);
+        if (!frontSide) {
+            if (p < n) {
+                let rearD = this.chainDist[p];
+                let needRear = rearD + SPACING;
+                if (dNew < needRear) {
+                    let delta = needRear - dNew;
+                    let q = 0;
+                    while (q < p) {
+                        this.chainDist[q] += delta;
+                        q += 1;
+                    }
+                    dNew = needRear;
+                }
+            }
+            if (dNew < 0.0) {
+                let delta2 = -dNew;
+                let q2 = 0;
+                while (q2 < p) {
+                    this.chainDist[q2] += delta2;
+                    q2 += 1;
+                }
+                dNew = 0.0;
+            }
+        }
+        let i = n;
+        while (i > p) {
+            this.chainCode[i] = this.chainCode[i - 1];
+            this.chainDist[i] = this.chainDist[i - 1];
+            this.seamFlag[i] = this.seamFlag[i - 1];
+            i -= 1;
+        }
+        this.chainCode[p] = hue;
+        this.chainDist[p] = dNew;
+        this.chainCount = n + 1;
+        this.seamFlag[p] = 0;
+        if (p + 1 < MAX_CHAIN) { this.seamFlag[p + 1] = 0; }
+        let j = p - 1;
+        while (j >= 0) {
+            let need = this.chainDist[j + 1] + SPACING;
+            if (this.chainDist[j] < need) { this.chainDist[j] = need; }
+            j -= 1;
+        }
+        // Never breach from insertion alone: slide the chain back to keep the front inside the gate.
+        let limit = this.pathLen - 0.02;
+        if (this.chainDist[0] > limit) {
+            let over = this.chainDist[0] - limit;
+            let z = 0;
+            while (z < this.chainCount) {
+                this.chainDist[z] -= over;
+                z += 1;
+            }
+            if (this.chainDist[this.chainCount - 1] < 0.0) {
+                this.chainDist[this.chainCount - 1] = 0.0;
+                let r = this.chainCount - 2;
+                while (r >= 0) {
+                    let need2 = this.chainDist[r + 1] + SPACING;
+                    if (this.chainDist[r] < need2) { this.chainDist[r] = need2; }
+                    r -= 1;
+                }
+            }
+        }
+        this.lastInsertIndex = p;
+        return p;
+    }
+
+    private resolveShotHit(hitIndex: i32, hue: i32, frontSide: bool): void {
+        this.shotActive = false;
+        this.shotT = 0.0;
+        let p = this.insertBallAt(hitIndex, hue, frontSide);
+        // Match around inserted normal ball.
+        this.scanGroupAround(p, hue);
+        if (this.matchSize >= 3) {
+            this.applyPop(this.matchLo, this.matchHi, hue, false);
+        }
+    }
+
+    private sweepCircle(x0: f32, z0: f32, x1: f32, z1: f32, cx: f32, cz: f32, r: f32): f32 {
+        let dx = x1 - x0;
+        let dz = z1 - z0;
+        let fx = x0 - cx;
+        let fz = z0 - cz;
+        let a = dx * dx + dz * dz;
+        let c = fx * fx + fz * fz - r * r;
+        if (c <= 0.0) { return 0.0; }
+        if (a < 0.00000001) { return 2.0; }
+        let b = 2.0 * (fx * dx + fz * dz);
+        let disc = b * b - 4.0 * a * c;
+        if (disc < 0.0) { return 2.0; }
+        let sq = <f32>Math.sqrt(<f64>disc);
+        let t = (-b - sq) / (2.0 * a);
+        if (t >= 0.0 && t <= 1.0) { return t; }
+        return 2.0;
+    }
+
+    private updateShot(dt: f32): void {
+        if (!this.shotActive) { return; }
+        let x0 = this.shotX;
+        let z0 = this.shotZ;
+        let x1 = x0 + this.shotVX * dt;
+        let z1 = z0 + this.shotVZ * dt;
+        let bestT: f32 = 2.0;
+        let bestI = -1;
+        let i = 0;
+        while (i < this.chainCount) {
+            let bx = this.pathPointX(this.chainDist[i]);
+            let bz = this.pathPointZ(this.chainDist[i]);
+            let t = this.sweepCircle(x0, z0, x1, z1, bx, bz, HIT_RADIUS);
+            if (t < bestT - 0.000001) {
+                bestT = t;
+                bestI = i;
+            }
+            i += 1;
+        }
+        if (bestI >= 0 && bestT <= 1.0) {
+            let cx = x0 + (x1 - x0) * bestT;
+            let cz = z0 + (z1 - z0) * bestT;
+            this.shotX = cx;
+            this.shotZ = cz;
+            let d = this.chainDist[bestI];
+            let bx2 = this.pathPointX(d);
+            let bz2 = this.pathPointZ(d);
+            let tx = this.pathTangentX(d);
+            let tz = this.pathTangentZ(d);
+            let dot = (cx - bx2) * tx + (cz - bz2) * tz;
+            this.resolveShotHit(bestI, this.shotHue, dot >= 0.0);
+            return;
+        }
+        this.shotX = x1;
+        this.shotZ = z1;
+        this.shotT += dt;
+        if (this.shotT >= SHOT_LIFE || x1 * x1 + z1 * z1 > TABLE_RADIUS * TABLE_RADIUS) {
+            this.shotMiss();
+        }
+    }
+
+    private shotMiss(): void {
+        this.shotActive = false;
+        this.shotT = 0.0;
+        this.combo = 0;
+        this.comboTimer = 0.0;
+        this.lastResonant = false;
+        this.lastManifest = false;
+        this.sfx = 5;
+        this.sfxHue = this.shotHue;
+        this.sfxTier = 0;
+        this.haptic = 6;
+    }
+
+    // ================================================================
+    // Cascade seams
+    // ================================================================
+
+    private nearestClosedHue(seam: i32, dir: i32): i32 {
+        let i = seam;
+        while (i >= 0 && i < this.chainCount) {
+            if (dir < 0) {
+                if (i + 1 < this.chainCount && this.gapBetween(i, i + 1) > GAP_CLOSED_EPS) { break; }
+            } else {
+                if (i - 1 >= 0 && this.gapBetween(i - 1, i) > GAP_CLOSED_EPS) { break; }
+            }
+            let code = this.chainCode[i];
+            let k = (code >> 3) & 7;
+            if (k != KIND_WILDCARD) { return code & 7; }
+            i += dir;
+        }
+        return -1;
+    }
+
+    private matchAcrossSeam(seam: i32): void {
+        this.matchSize = 0;
+        this.matchLo = seam;
+        this.matchHi = seam - 1;
+        this.matchHue = 0;
+        let hl = this.nearestClosedHue(seam - 1, -1);
+        let hr = this.nearestClosedHue(seam, 1);
+        // Candidate hues: left run, right run, and wild-only.
+        let c0 = hl;
+        let c1 = hr;
+        let pass = 0;
+        while (pass < 3) {
+            let runIt = false;
+            let th = -1;
+            if (pass == 0) {
+                if (c0 >= 0) { runIt = true; th = c0; }
+            } else if (pass == 1) {
+                if (c1 >= 0 && c1 != c0) { runIt = true; th = c1; }
+            } else {
+                if (c0 < 0 && c1 < 0) { runIt = true; th = -1; }
+            }
+            if (runIt) {
+                let okL = false;
+                let okR = false;
+                if (th < 0) {
+                    let cl = this.chainCode[seam - 1];
+                    let cr = this.chainCode[seam];
+                    okL = ((cl >> 3) & 7) == KIND_WILDCARD;
+                    okR = ((cr >> 3) & 7) == KIND_WILDCARD;
+                } else {
+                    okL = this.ballMatches(seam - 1, th);
+                    okR = this.ballMatches(seam, th);
+                }
+                if (okL && okR) {
+                    let lo = seam - 1;
+                    let hi = seam;
+                    let i = seam - 2;
+                    while (i >= 0 && this.gapBetween(i, i + 1) <= GAP_CLOSED_EPS && this.ballMatches(i, th)) {
+                        lo = i;
+                        i -= 1;
+                    }
+                    let j = seam + 1;
+                    while (j < this.chainCount && this.gapBetween(j - 1, j) <= GAP_CLOSED_EPS && this.ballMatches(j, th)) {
+                        hi = j;
+                        j += 1;
+                    }
+                    let size = hi - lo + 1;
+                    if (size > this.matchSize) {
+                        this.matchSize = size;
+                        this.matchLo = lo;
+                        this.matchHi = hi;
+                        this.matchHue = th < 0 ? 0 : th;
+                    }
+                }
+            }
+            pass += 1;
+        }
+    }
+
+    private resolveClosedCascades(): void {
+        let guard = 0;
+        while (guard < 32) {
+            guard += 1;
+            let didPop = false;
+            let i = 1;
+            while (i < this.chainCount) {
+                if (this.seamFlag[i] != 0 && this.gapBetween(i - 1, i) <= GAP_CLOSED_EPS) {
+                    this.seamFlag[i] = 0;
+                    this.matchAcrossSeam(i);
+                    if (this.matchSize >= 3) {
+                        let lo = this.matchLo;
+                        let hi = this.matchHi;
+                        let th = this.matchHue;
+                        this.applyPop(lo, hi, th, true);
+                        didPop = true;
+                        break;
+                    }
+                }
+                i += 1;
+            }
+            if (!didPop) { break; }
+        }
+    }
+
+    // ================================================================
+    // Breach / win / practice
+    // ================================================================
+
+    private rewindChain(): void {
+        if (this.chainCount <= 0) { return; }
+        let n = this.chainCount;
+        let i = 0;
+        while (i < n) {
+            this.chainDist[i] -= BREACH_REWIND;
+            if (this.chainDist[i] < 0.0) { this.chainDist[i] = 0.0; }
+            i += 1;
+        }
+        let j = n - 2;
+        while (j >= 0) {
+            let need = this.chainDist[j + 1] + SPACING;
+            if (this.chainDist[j] < need) { this.chainDist[j] = need; }
+            j -= 1;
+        }
+        i = 0;
+        while (i < MAX_CHAIN) {
+            this.seamFlag[i] = 0;
+            i += 1;
+        }
+    }
+
+    private triggerBreach(): void {
+        this.combo = 0;
+        this.comboTimer = 0.0;
+        this.lastResonant = false;
+        this.lastManifest = false;
+        this.lastBreach = true;
+        this.shake = 1.0;
+        if (this.practice) {
+            this.rewindChain();
+            if (this.candlesLeft < 1) { this.candlesLeft = 1; }
+            this.graceTimer = BREACH_GRACE;
+            this.sfx = 6;
+            this.sfxHue = 0;
+            this.sfxTier = 0;
+            this.haptic = 7;
+            return;
+        }
+        this.candlesLeft -= 1;
+        if (this.candlesLeft <= 0) {
+            this.candlesLeft = 0;
+            this.lose();
+            return;
+        }
+        this.rewindChain();
+        this.graceTimer = BREACH_GRACE;
+        this.sfx = 6;
+        this.sfxHue = 0;
+        this.sfxTier = 0;
+        this.haptic = 7;
+    }
 
     private win(): void {
         this.state = STATE_WON;
@@ -1073,6 +1952,7 @@ export class Sim {
         this.ghostPop = 1.0;
         this.sfx = 7;
         this.haptic = 8;
+        this.speedNow = 0.0;
     }
 
     private lose(): void {
@@ -1080,246 +1960,42 @@ export class Sim {
         this.stateTimer = 0.0;
         this.sfx = 8;
         this.haptic = 9;
+        this.speedNow = 0.0;
     }
 
-    private spawnFlight(fromX: f32, fromY: f32, fromZ: f32, j: i32): void {
-        let slot = -1;
-        for (let f = 0; f < MAX_FLIGHTS; f++) {
-            if (this.flightOn[f] == 0) { slot = f; break; }
+    // Gentle looping tutorial wave: 6 normal orbs cycling exposure hues.
+    private practiceRefill(): void {
+        this.deferredCount = 0;
+        this.spawnIndex = 0;
+        this.queueCount = 0;
+        let n = 6;
+        let head = this.pathLen * 0.28;
+        let alt = <f32>n * SPACING + 0.6;
+        if (alt < head) { head = alt; }
+        let i = 0;
+        while (i < n) {
+            this.chainCode[i] = i % 3;
+            this.chainDist[i] = head - <f32>i * SPACING;
+            this.seamFlag[i] = 0;
+            i += 1;
         }
-        if (slot < 0) { slot = 0; }
-        this.flightOn[slot] = 1;
-        this.flightT[slot] = 0.0;
-        this.flightDur[slot] = 0.24;
-        this.flightSX[slot] = fromX;
-        this.flightSY[slot] = fromY;
-        this.flightSZ[slot] = fromZ;
-        this.flightTX[slot] = emitterX(j);
-        this.flightTY[slot] = 0.30;
-        this.flightTZ[slot] = emitterZ(j);
-        this.flightHue[slot] = j;
+        while (i < MAX_CHAIN) {
+            this.seamFlag[i] = 0;
+            i += 1;
+        }
+        this.chainCount = n;
+        this.refreshHeldColors();
     }
 
-    // Tap emitter vessel j (0..4).
-    tapEmitter(j: i32): void {
-        if (this.state != STATE_PLAYING) { return; }
-        if (this.startDelay > 0.0) { return; }
-        if (j < 0 || j >= 5) { return; }
-        if (!this.emitterActive(j)) { return; }
-
-        // Collect candidate lanes whose lead accepts j.
-        let has0 = false;
-        let has1 = false;
-        for (let lane = 0; lane < this.laneCount; lane++) {
-            if (!this.laneAccepts(lane, j)) { continue; }
-            if (lane == LANE_OUTER) { has0 = true; } else { has1 = true; }
-        }
-
-        if (!has0 && !has1) {
-            // Wrong tap: no candle loss.
-            this.wrongTaps += 1;
-            this.combo = 0;
-            this.wrongFlash = 1.0;
-            this.wrongEmitter = j;
-            this.pulse[j] = 0.35;
-            if (this.shake < 0.35) { this.shake = 0.35; }
-            this.sfx = 5;
-            this.sfxHue = 0;
-            this.sfxTier = 0;
-            this.haptic = 6;
-            this.lastResonant = false;
-            return;
-        }
-
-        // Pick the more urgent candidate (smaller leadDist; tie -> outer).
-        let lane = LANE_OUTER;
-        if (has0 && has1) {
-            lane = this.leadDist[LANE_INNER] < this.leadDist[LANE_OUTER] ? LANE_INNER : LANE_OUTER;
-        } else if (has1) {
-            lane = LANE_INNER;
-        }
-        this.lastLane = lane;
-
-        let code = this.getQ(lane, this.head[lane]);
-        let hue = code & 7;
-        let kind = (code >> 3) & 7;
-
-        if (kind == KIND_VEILED && (code & 64) == 0) {
-            // Crack the shell: first of two hits.
-            this.setQ(lane, this.head[lane], code | 64);
-            this.crackFlash = 1.0;
-            this.combo += 1;
-            if (this.combo > this.maxCombo) { this.maxCombo = this.combo; }
-            let mult = this.comboMult();
-            this.score += <i32>Math.round(40.0 * <f64>mult);
-            this.pulse[j] = 0.55;
-            if (this.flash < 0.12) { this.flash = 0.12; }
-            if (this.ghostPop < 0.25) { this.ghostPop = 0.25; }
-            this.sfx = 3;
-            this.sfxHue = j;
-            this.sfxTier = 0;
-            this.haptic = 4;
-            this.lastResonant = false;
-            return;
-        }
-
-        if (kind == KIND_CURSED) {
-            if (((code >> 6) & 3) < 2) {
-                // Strike the iron shell: first or second of three hits.
-                this.setQ(lane, this.head[lane], code + 64);
-                this.crackFlash = 1.0;
-                this.combo += 1;
-                if (this.combo > this.maxCombo) { this.maxCombo = this.combo; }
-                let mult = this.comboMult();
-                this.score += <i32>Math.round(35.0 * <f64>mult);
-                this.pulse[j] = 0.55;
-                if (this.flash < 0.12) { this.flash = 0.12; }
-                if (this.ghostPop < 0.25) { this.ghostPop = 0.25; }
-                this.sfx = 3;
-                this.sfxHue = j;
-                this.sfxTier = 0;
-                this.haptic = 4;
-                this.lastResonant = false;
-                return;
-            }
-        }
-
-        this.absorb(lane, j, kind);
-    }
-
-    private absorb(lane: i32, j: i32, kind: i32): void {
-        let wildcard = kind == KIND_WILDCARD;
-        let resonant = this.leadRes(lane);
-
-        let angle = GATE_A + this.leadDist[lane];
-        let rad = lane == LANE_INNER ? INNER_R : RAIL_R;
-        let y0 = lane == LANE_INNER ? INNER_ORB_Y : ORB_Y;
-        let fromX = rad * <f32>Math.cos(angle);
-        let fromZ = rad * <f32>Math.sin(angle);
-        let fromY = y0 + 0.028 * <f32>Math.sin(this.time * 2.0);
-
-        this.combo += 1;
-        if (this.combo > this.maxCombo) { this.maxCombo = this.combo; }
-        let mult = this.comboMult();
-        let base = (wildcard || kind == KIND_CURSED) ? 150 : 100;
-        let gain: f32 = resonant ? 1.5 : 1.0;
-        this.score += <i32>Math.round(<f64>(<f32>base * mult * gain));
-        this.absorbed += 1;
-        if (this.mode == MODE_ENDLESS) {
-            if (this.absorbed >= 28) {
-                this.activeColors = 5;
-                this.activeMask = 31;
-            } else if (this.absorbed >= 10 && this.activeColors < 4) {
-                this.activeColors = 4;
-                this.activeMask = 15;
-            }
-        }
-        this.lastResonant = resonant;
-
-        this.spawnFlight(fromX, fromY, fromZ, j);
-
-        if (this.pulse[j] < 0.95) { this.pulse[j] = 0.95; }
-        this.charges[j] += 1;
-        let tier = (this.combo - 1) / 6;
-        if (tier > 4) { tier = 4; }
-
-        this.sfx = wildcard ? 2 : 1;
-        this.sfxHue = j;
-        this.sfxTier = tier;
-        this.haptic = this.combo >= 24 ? 3 : (this.combo >= 8 ? 2 : 1);
-        if (resonant) {
-            this.resFlash = 1.0;
-            this.haptic = 11;
-        }
-
-        this.flash += 0.085 + 0.02 * <f32>tier;
-        if (resonant) { this.flash += 0.04; }
-        if (this.flash > 0.7) { this.flash = 0.7; }
-        this.ghostPop += resonant ? 0.36 : 0.30;
-        if (this.ghostPop > 1.0) { this.ghostPop = 1.0; }
-
-        // Vessel fills: every 5 absorbed orbs of a color manifests a burst.
-        // Payout tracks the combo and gains a resonance tithe so late streaks feel richer.
-        if (this.charges[j] >= 5) {
-            this.charges[j] = 0;
-            let manifestBonus = <i32>Math.round(<f64>(250.0 * mult));
-            if (resonant) { manifestBonus += 100; }
-            this.score += manifestBonus;
-            this.pulse[j] = 1.8;
-            if (this.flash < 0.42) { this.flash = 0.42; }
-            this.ghostPop = 1.0;
-            this.sfx = 4;
-            this.sfxHue = j;
-            this.sfxTier = 0;
-            this.haptic = 5;
-        }
-
-        // Every 10-combo: ecto burst slows the rail briefly, even when a manifest lands
-        // on the same beat (the burst cue takes precedence, manifest crest still fires).
-        if (this.combo % 10 == 0) {
-            this.slowTimer = 1.35;
-            this.burstCount += 1;
-            this.score += 150;
-            if (this.flash < 0.30) { this.flash = 0.30; }
-            this.ghostPop = 1.0;
-            this.sfx = 10;
-            this.haptic = 12;
-        }
-
-        // Advance this lane only.
-        this.head[lane] += 1;
-        if (this.mode == MODE_ENDLESS) { this.endlessRefill(lane); }
-        if (this.head[lane] < this.total[lane]) {
-            let nextCode = this.getQ(lane, this.head[lane]);
-            let nextKind = (nextCode >> 3) & 7;
-            let gap = GAP_NORMAL;
-            if (nextKind == KIND_VEILED) { gap = GAP_VEILED; }
-            else if (nextKind == KIND_CURSED) { gap = GAP_CURSED; }
-            this.leadDist[lane] += gap;
-            if (this.leadDist[lane] > MAX_LEAD) { this.leadDist[lane] = MAX_LEAD; }
-        }
-
-        // Win when every lane is finished (endless never wins).
-        if (this.mode != MODE_ENDLESS) {
-            let allDone = true;
-            for (let l = 0; l < this.laneCount; l++) {
-                if (this.head[l] < this.total[l]) { allDone = false; }
-            }
-            if (allDone) { this.win(); }
-        }
-    }
-
-    private missLane(lane: i32): void {
-        this.lastLane = lane;
-        if (this.practice) {
-            // Tutorial safety net: spirit returns for another pass, no penalty.
-            this.leadDist[lane] = 0.85;
-            return;
-        }
-        this.candlesLeft -= 1;
-        this.combo = 0;
-        this.wrongEmitter = -1;
-        this.shake = 1.0;
-        if (this.candlesLeft <= 0) {
-            this.candlesLeft = 0;
-            this.lose();
-            return;
-        }
-        this.sfx = 6;
-        this.haptic = 7;
-        this.flash = 0.0;
-        // Keep the SAME lead orb; spirit returns for another pass with a breath of
-        // recovery slow-mo so one slip never cascades into a lost run.
-        this.leadDist[lane] = 0.85;
-        let mercy: f32 = 0.55;
-        if (this.candlesLeft == 1) { mercy = 0.75; }
-        if (this.slowTimer < mercy) { this.slowTimer = mercy; }
-    }
+    // ================================================================
+    // Tick
+    // ================================================================
 
     tick(dt: f32): void {
         if (dt < 0.0) { dt = 0.0; }
         if (dt > 0.05) { dt = 0.05; }
         this.time += dt;
+        this.lastBreach = false;
         if (this.state == STATE_PLAYING) {
             this.elapsed += dt;
         } else {
@@ -1339,15 +2015,15 @@ export class Sim {
         if (this.resFlash < 0.001) { this.resFlash = 0.0; }
         this.shake = this.shake * <f32>Math.max(0.0, 1.0 - <f64>dt * 5.0);
         if (this.shake < 0.001) { this.shake = 0.0; }
-        for (let j = 0; j < 5; j++) {
-            this.pulse[j] = this.pulse[j] * <f32>Math.max(0.0, 1.0 - <f64>dt * 4.5);
-            if (this.pulse[j] < 0.001) { this.pulse[j] = 0.0; }
+        let pj = 0;
+        while (pj < 5) {
+            this.pulse[pj] = this.pulse[pj] * <f32>Math.max(0.0, 1.0 - <f64>dt * 4.5);
+            if (this.pulse[pj] < 0.001) { this.pulse[pj] = 0.0; }
+            pj += 1;
         }
-
-        // Candle glow eases toward its target.
-        for (let c = 0; c < 3; c++) {
+        let c = 0;
+        while (c < 3) {
             let target: f32 = this.state == STATE_LOST ? 0.0 : (c < this.candlesLeft ? 1.0 : 0.0);
-            if (c == 2 && this.state == STATE_LOST && this.candlesLeft == 0) { target = 0.0; }
             let cur = this.candleGlow[c];
             if (cur < target) {
                 cur += dt * 2.5;
@@ -1357,157 +2033,318 @@ export class Sim {
                 if (cur < target) { cur = target; }
             }
             this.candleGlow[c] = cur;
-        }
-
-        // Flight projectiles.
-        for (let f = 0; f < MAX_FLIGHTS; f++) {
-            if (this.flightOn[f] != 0) {
-                this.flightT[f] += dt / this.flightDur[f];
-                if (this.flightT[f] >= 1.0) {
-                    this.flightOn[f] = 0;
-                }
-            }
+            c += 1;
         }
 
         if (this.state != STATE_PLAYING) {
             this.speedNow = 0.0;
+            this.updateAimGuide();
             return;
         }
 
+        // Intro pause: chain and shot cooldown hold still while startDelay counts down.
         if (this.startDelay > 0.0) {
             this.startDelay -= dt;
             if (this.startDelay < 0.0) { this.startDelay = 0.0; }
             this.speedNow = 0.0;
+            this.updateAimGuide();
             return;
         }
 
+        if (this.fireCooldown > 0.0) {
+            this.fireCooldown -= dt;
+            if (this.fireCooldown < 0.0) { this.fireCooldown = 0.0; }
+        }
+        if (this.combo > 0) {
+            this.comboTimer -= dt;
+            if (this.comboTimer <= 0.0) {
+                this.comboTimer = 0.0;
+                this.combo = 0;
+            }
+        }
+        if (this.graceTimer > 0.0) {
+            this.graceTimer -= dt;
+            if (this.graceTimer < 0.0) { this.graceTimer = 0.0; }
+        }
+        let gra: f32 = this.graceTimer > 0.0 ? GRACE_SPEED : 1.0;
         let slow: f32 = 1.0;
         if (this.slowTimer > 0.0) {
             this.slowTimer -= dt;
             if (this.slowTimer < 0.0) { this.slowTimer = 0.0; }
             slow = 0.55;
         }
-
         let ramp: f32 = 1.0;
         if (this.mode == MODE_ENDLESS) {
-            let add = <f32>this.absorbed * 0.012;
-            if (add > 0.80) { add = 0.80; }
+            let add = <f32>this.cleared * ENDLESS_SPEED_RAMP;
+            if (add > ENDLESS_RAMP_MAX) { add = ENDLESS_RAMP_MAX; }
             ramp = 1.0 + add;
+        }
+        this.speedNow = this.speed * ramp * slow * gra;
+
+        // Movement: head advances at head speed; rear balls catch up faster, never overlapping.
+        if (this.chainCount > 0) {
+            this.chainDist[0] += this.speedNow * dt;
+            if (this.chainDist[0] >= this.pathLen) {
+                this.triggerBreach();
+                if (this.state != STATE_PLAYING) {
+                    this.speedNow = 0.0;
+                    this.updateAimGuide();
+                    return;
+                }
+            } else {
+                let step = this.speedNow * CATCHUP_MULT * dt;
+                let i = 1;
+                let n = this.chainCount;
+                while (i < n) {
+                    let lim = this.chainDist[i - 1] - SPACING;
+                    let want = this.chainDist[i] + step;
+                    if (want > lim) { want = lim; }
+                    if (want < this.chainDist[i]) { want = this.chainDist[i]; }
+                    this.chainDist[i] = want;
+                    i += 1;
+                }
+            }
+        }
+
+        this.resolveClosedCascades();
+        this.updateShot(dt);
+        if (this.mode == MODE_ENDLESS) {
+            this.ensureEndlessAhead();
+            this.updateEndlessColors();
+        }
+
+        // Spawn from entrance when there is room and the tail has cleared spacing.
+        this.spawnStep();
+        this.refreshHeldColors();
+
+        // Win / practice loop.
+        if (this.state == STATE_PLAYING && this.mode != MODE_ENDLESS) {
+            if (this.deferredCount == 0 && this.spawnIndex >= this.queueCount && this.chainCount == 0 && !this.shotActive) {
+                if (this.practice) {
+                    this.practiceRefill();
+                    this.refreshHeldColors();
+                } else {
+                    this.win();
+                }
+            }
+        }
+        this.updateAimGuide();
+    }
+
+    private spawnStep(): void {
+        if (this.chainCount >= MAX_CHAIN) { return; }
+        if (this.deferredCount <= 0 && this.spawnIndex >= this.queueCount) { return; }
+        let canSpawn = false;
+        if (this.chainCount == 0) {
+            canSpawn = true;
         } else {
-            let totalAll = this.total[LANE_OUTER] + this.total[LANE_INNER];
-            ramp = 1.0 + 0.25 * (<f32>this.absorbed / <f32>Math.max(totalAll, 1));
+            let tail = this.chainDist[this.chainCount - 1];
+            if (tail >= SPACING) { canSpawn = true; }
         }
-        this.speedNow = this.speed * ramp * slow;
-
-        for (let lane = 0; lane < this.laneCount; lane++) {
-            if (!this.laneActive(lane)) { continue; }
-            this.leadDist[lane] -= this.speedNow * dt;
-            if (this.leadDist[lane] <= 0.0) {
-                this.missLane(lane);
-                if (this.state != STATE_PLAYING) { break; }
+        if (!canSpawn) { return; }
+        let code = 0;
+        if (this.deferredCount > 0) {
+            code = this.deferredCode[0];
+            let i = 1;
+            while (i < this.deferredCount) {
+                this.deferredCode[i - 1] = this.deferredCode[i];
+                i += 1;
             }
+            this.deferredCount -= 1;
+        } else {
+            code = this.queue[this.spawnIndex];
+            this.spawnIndex += 1;
         }
+        let idx = this.chainCount;
+        this.chainCode[idx] = code;
+        this.chainDist[idx] = 0.0;
+        if (idx < MAX_CHAIN) { this.seamFlag[idx] = 0; }
+        this.chainCount = idx + 1;
     }
 
-    // ---- write render uniform orb arrays (pos x,y,z,radius / hue,flash,kind,lead)
+    // ================================================================
+    // Queries / legacy-compatible surface
+    // ================================================================
 
-    private writeLaneOrbs(
-        pos: StaticArray<f32>,
-        meta: StaticArray<f32>,
-        lane: i32,
-        start: i32,
-    ): i32 {
-        let count = start;
-        let head = this.head[lane];
-        let total = this.total[lane];
-        let remaining = total - head;
-        if (remaining <= 0) { return count; }
-        let cap = lane == LANE_INNER ? 8 : 14;
-        if (remaining > cap) { remaining = cap; }
-        let rad = lane == LANE_INNER ? INNER_R : RAIL_R;
-        let y0 = lane == LANE_INNER ? INNER_ORB_Y : ORB_Y;
-        let leadFlag: f32 = lane == LANE_INNER ? 2.0 : 1.0;
-        let laneBits = lane * 8;
-        let d = this.leadDist[lane];
-        for (let i = 0; i < remaining; i++) {
-            if (d > ARC_LEN + 0.06) { break; }
-            if (d > -0.35) {
-                if (count >= MAX_ORBS) { break; }
-                let code = this.getQ(lane, head + i);
-                let hue = code & 7;
-                let kind = (code >> 3) & 7;
-                let hits = (code >> 6) & 3;
-                let cracked = hits != 0;
-                let a = GATE_A + d;
-                let px = rad * <f32>Math.cos(a);
-                let pz = rad * <f32>Math.sin(a);
-                let py = y0 + 0.028 * <f32>Math.sin(<f64>(this.time * 2.0 + <f32>i * 0.7));
-                let r: f32 = 0.072;
-                if (kind == KIND_WILDCARD) { r = 0.084; }
-                else if (kind == KIND_VEILED) { r = cracked ? 0.078 : 0.082; }
-                else if (kind == KIND_CURSED) { r = 0.088; }
-                let flash: f32 = i == 0 ? this.crackFlash : 0.0;
-                let renderKind = 0;
-                if (kind == KIND_WILDCARD) { renderKind = 3; }
-                else if (kind == KIND_VEILED) { renderKind = cracked ? 2 : 1; }
-                else if (kind == KIND_CURSED) { renderKind = 5 + hits; }
-                let base = count * 4;
-                pos[base] = px;
-                pos[base + 1] = py;
-                pos[base + 2] = pz;
-                pos[base + 3] = r;
-                meta[base] = <f32>hue;
-                meta[base + 1] = flash;
-                meta[base + 2] = <f32>(renderKind + laneBits);
-                meta[base + 3] = i == 0 ? leadFlag : 0.0;
-                count += 1;
-            }
-            // Distance to the next orb behind this one.
-            let nextIndex = head + i + 1;
-            if (nextIndex < total) {
-                let nextCode = this.getQ(lane, nextIndex);
-                let nextKind = (nextCode >> 3) & 7;
-                if (nextKind == KIND_VEILED) { d += GAP_VEILED; }
-                else if (nextKind == KIND_CURSED) { d += GAP_CURSED; }
-                else { d += GAP_NORMAL; }
-            }
-        }
-        return count;
+    playing(): bool { return this.state == STATE_PLAYING; }
+    phase(): i32 { return this.state; }
+
+    frontDistance(): f32 {
+        if (this.chainCount <= 0) { return 0.0; }
+        return this.chainDist[0];
     }
+
+    tailDistance(): f32 {
+        if (this.chainCount <= 0) { return 0.0; }
+        return this.chainDist[this.chainCount - 1];
+    }
+
+    ballDist(i: i32): f32 {
+        if (i < 0 || i >= this.chainCount) { return 0.0; }
+        return this.chainDist[i];
+    }
+
+    ballX(i: i32): f32 {
+        if (i < 0 || i >= this.chainCount) { return 0.0; }
+        return this.pathPointX(this.chainDist[i]);
+    }
+
+    ballZ(i: i32): f32 {
+        if (i < 0 || i >= this.chainCount) { return 0.0; }
+        return this.pathPointZ(this.chainDist[i]);
+    }
+
+    ballHue(i: i32): i32 {
+        if (i < 0 || i >= this.chainCount) { return -1; }
+        return this.chainCode[i] & 7;
+    }
+
+    ballKind(i: i32): i32 {
+        if (i < 0 || i >= this.chainCount) { return -1; }
+        return (this.chainCode[i] >> 3) & 7;
+    }
+
+    levelName(): string {
+        if (this.mode == MODE_DAILY) { return "Daily Séance"; }
+        if (this.mode == MODE_WEEKLY) { return "Weekly Haunt"; }
+        if (this.mode == MODE_ENDLESS) { return "Midnight Loop"; }
+        return LEVEL_NAMES[this.levelIndex];
+    }
+
+    emitterActive(j: i32): bool {
+        if (j < 0 || j >= 5) { return false; }
+        return ((this.activeMask >> j) & 1) != 0;
+    }
+
+    comboMult(): f32 {
+        let c = this.combo - 1;
+        if (c < 0) { c = 0; }
+        if (c > 40) { c = 40; }
+        return 1.0 + 0.1 * <f32>c;
+    }
+
+    progress(): f32 {
+        if (this.mode == MODE_ENDLESS) { return 1.0; }
+        if (this.totalOrbs <= 0) { return 1.0; }
+        if (this.state == STATE_WON) { return 1.0; }
+        let p = <f32>this.cleared / <f32>this.totalOrbs;
+        if (p < 0.0) { p = 0.0; }
+        if (p > 1.0) { p = 1.0; }
+        return p;
+    }
+
+    remainingCount(): i32 {
+        return this.remainingOrbs;
+    }
+
+    starsEarned(): i32 {
+        if (this.state != STATE_WON) { return 0; }
+        if (this.candlesLeft >= 3) { return 3; }
+        if (this.candlesLeft == 2) { return 2; }
+        return 1;
+    }
+
+    remainingKind(kind: i32): i32 {
+        let n = 0;
+        let i = 0;
+        while (i < this.chainCount) {
+            if (((this.chainCode[i] >> 3) & 7) == kind) { n += 1; }
+            i += 1;
+        }
+        i = 0;
+        while (i < this.deferredCount) {
+            if (((this.deferredCode[i] >> 3) & 7) == kind) { n += 1; }
+            i += 1;
+        }
+        i = this.spawnIndex;
+        while (i < this.queueCount) {
+            if (((this.queue[i] >> 3) & 7) == kind) { n += 1; }
+            i += 1;
+        }
+        return n;
+    }
+
+    // ---- legacy Twin-Currents stubs (no old lead orbs; leads inactive -1)
+
+    laneTotal(lane: i32): i32 {
+        if (lane == 0) { return this.totalOrbs; }
+        return 0;
+    }
+
+    laneHead(lane: i32): i32 {
+        if (lane == 0) { return this.cleared; }
+        return 0;
+    }
+
+    laneLeadDist(lane: i32): f32 { return 0.0; }
+    laneActive(lane: i32): bool { return false; }
+    leadCode(lane: i32): i32 { return -1; }
+    leadHue(lane: i32): i32 { return -1; }
+    leadKind(lane: i32): i32 { return -1; }
+    leadHits(lane: i32): i32 { return 0; }
+    leadCracked(lane: i32): bool { return false; }
+    laneAccepts(lane: i32, j: i32): bool { return false; }
+    leadRes(lane: i32): bool { return false; }
+    tapEmitter(j: i32): void { }
+
+    // ---- render orb encoding (chain, shot, held launcher bob)
 
     writeOrbs(pos: StaticArray<f32>, meta: StaticArray<f32>): i32 {
-        let count = this.writeLaneOrbs(pos, meta, LANE_OUTER, 0);
-        if (this.laneCount > 1) {
-            count = this.writeLaneOrbs(pos, meta, LANE_INNER, count);
+        let count = 0;
+        let i = 0;
+        while (i < this.chainCount) {
+            if (count >= MAX_ORBS) { break; }
+            let d = this.chainDist[i];
+            let code = this.chainCode[i];
+            let hue = code & 7;
+            let kind = (code >> 3) & 7;
+            let px = this.pathPointX(d);
+            let pz = this.pathPointZ(d);
+            let py = PATH_Y + 0.024 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
+            let r = ORB_RADIUS;
+            if (kind == KIND_WILDCARD) { r = 0.080; }
+            else if (kind == KIND_VEILED) { r = 0.082; }
+            else if (kind == KIND_CURSED) { r = 0.088; }
+            let renderKind = 0;
+            if (kind == KIND_WILDCARD) { renderKind = 1; }
+            else if (kind == KIND_VEILED) { renderKind = 2; }
+            else if (kind == KIND_CURSED) { renderKind = 5; }
+            let base = count * 4;
+            pos[base] = px;
+            pos[base + 1] = py;
+            pos[base + 2] = pz;
+            pos[base + 3] = r;
+            meta[base] = <f32>hue;
+            meta[base + 1] = 0.0;
+            meta[base + 2] = <f32>renderKind;
+            meta[base + 3] = 0.0;
+            count += 1;
+            i += 1;
         }
-        for (let f = 0; f < MAX_FLIGHTS; f++) {
-            if (this.flightOn[f] != 0 && count < MAX_ORBS) {
-                let t = this.flightT[f];
-                if (t < 0.0) { t = 0.0; }
-                if (t > 1.0) { t = 1.0; }
-                let e = t * t * (3.0 - 2.0 * t);
-                let sx = this.flightSX[f];
-                let sy = this.flightSY[f];
-                let sz = this.flightSZ[f];
-                let tx = this.flightTX[f];
-                let ty = this.flightTY[f];
-                let tz = this.flightTZ[f];
-                let px = sx + (tx - sx) * e;
-                let pz = sz + (tz - sz) * e;
-                let arc = 0.42 * <f32>Math.sin(t * 3.14159265);
-                let py = sy + (ty - sy) * e + arc;
-                let r = 0.064 * (1.0 - 0.3 * t);
-                let base = count * 4;
-                pos[base] = px;
-                pos[base + 1] = py;
-                pos[base + 2] = pz;
-                pos[base + 3] = r;
-                meta[base] = <f32>this.flightHue[f];
-                meta[base + 1] = 0.6;
-                meta[base + 2] = 4.0;
-                meta[base + 3] = 0.0;
-                count += 1;
-            }
+        if (this.shotActive && count < MAX_ORBS) {
+            let base2 = count * 4;
+            pos[base2] = this.shotX;
+            pos[base2 + 1] = PATH_Y + 0.02;
+            pos[base2 + 2] = this.shotZ;
+            pos[base2 + 3] = ORB_RADIUS;
+            meta[base2] = <f32>this.shotHue;
+            meta[base2 + 1] = 0.6;
+            meta[base2 + 2] = 0.0;
+            meta[base2 + 3] = 0.0;
+            count += 1;
+        }
+        if (count < MAX_ORBS) {
+            let base3 = count * 4;
+            let bob = 0.03 * <f32>Math.sin(<f64>(this.time * 3.0));
+            pos[base3] = this.shooterX;
+            pos[base3 + 1] = PATH_Y + bob;
+            pos[base3 + 2] = this.shooterZ;
+            pos[base3 + 3] = ORB_RADIUS;
+            meta[base3] = <f32>this.heldHue;
+            meta[base3 + 1] = 0.8;
+            meta[base3 + 2] = 0.0;
+            meta[base3 + 3] = 0.0;
+            count += 1;
         }
         return count;
     }

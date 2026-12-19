@@ -101,6 +101,14 @@ function keyToCode(key: string): number {
       return 13
     case 'Backspace':
       return 14
+    case 'ArrowLeft':
+      return 15
+    case 'ArrowRight':
+      return 16
+    case 's':
+    case 'S':
+    case 'ArrowDown':
+      return 17
     default:
       return 0
   }
@@ -353,10 +361,17 @@ export default function Game() {
       if (code === 0) {
         return
       }
-      if (code === 10) {
+      if (code === 10 || code === 15 || code === 16 || code === 17) {
         event.preventDefault()
       }
-      if (!keyProp || event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+      // Arrow keys repeat so aim rotation can be held; all other keys are one-shot.
+      if (
+        !keyProp ||
+        (event.repeat && code !== 15 && code !== 16) ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      ) {
         return
       }
       keyProp.value = code
@@ -416,19 +431,20 @@ export default function Game() {
         ref={canvasRef}
         className="ss-canvas"
         tabIndex={0}
-        aria-label="Spectral Sort. Tap the glowing vessel that matches the lead spirit before it reaches the veil. Campaign chapters, Daily Seance, Weekly Haunt, Midnight Loop endless mode, and the Spirit Album are on the title screen. Keyboard: 1 to 5 choose an emitter, Space confirms, P pauses, R restarts."
+        aria-label="Spectral Sort. Aim and fire spirit orbs into the winding chain and match three or more to release them before the chain reaches the cloche. Campaign chapters, Daily Seance, Weekly Haunt, Midnight Loop endless mode, and the Spirit Album are on the title screen. Keyboard: arrows aim, Space fires, S swaps the next orb, P pauses, R restarts."
         onPointerDown={handlePointerDown}
       />
       <div className="ss-sr-only" role="note" aria-label="Spectral Sort controls">
         <p>
-          Spectral Sort controls: tap the glowing vessel that matches the lead spirit before it
-          reaches the veil. Two rails can carry spirits at once, so watch both leads and release
-          late for a Resonant bonus. The title screen offers Chapters, Daily Seance, Weekly Haunt,
-          Midnight Loop, and the Spirit Album. Keyboard: press 1, 2, 3, 4, or 5 for the amber, teal,
-          violet, crimson, or bone emitter. Press Space or Enter to confirm. Press P or Escape to
-          pause or go back. Press R to restart the current level or mode. Press M to mute. Press
-          Backspace to go back or skip the tutorial. In the Spirit Album, press 1 to 4 to switch
-          tabs.
+          Spectral Sort controls: aim with the pointer or touch and fire the held spirit orb into
+          the winding chain. Match three or more of the same colour to release them; clear gaps for
+          cascading combos, and do not let the chain reach the cloche. The next orb preview shows
+          what follows, and Swap exchanges it with the held orb. Three candles mark the veil's
+          remaining strength. The title screen offers Chapters, Daily Seance, Weekly Haunt, Midnight
+          Loop, and the Spirit Album. Keyboard: Left and Right arrows rotate aim, Space fires, S or
+          Down exchanges the held and next orb, P or Escape pauses or goes back, R restarts the
+          current level or mode, M mutes, Backspace goes back or skips the tutorial. In the Spirit
+          Album, press 1 to 4 to switch tabs.
         </p>
       </div>
       {failure ? (

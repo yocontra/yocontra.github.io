@@ -34,8 +34,12 @@
             <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:72"/>
         </ViewModelInstance>
     </ViewModel>
-    <FontAsset file="fonts/Cinzel-SemiBold.ttf" name="Cinzel" id="0:60"/>
-    <FontAsset file="fonts/InterTight-Medium.ttf" name="InterTight" id="0:61"/>
+    <FontAsset file="fonts/CormorantGaramond-SemiBold.ttf" name="Cormorant" id="0:60"/>
+    <FontAsset file="fonts/CormorantGaramond-Italic.ttf" name="CormorantItalic" id="0:61"/>
+    <FontAsset file="fonts/Spectral-Regular.ttf" name="Spectral" id="0:62"/>
+    <FontAsset file="fonts/Spectral-Italic.ttf" name="SpectralItalic" id="0:63"/>
+    <FontAsset file="fonts/Jost-Regular.ttf" name="Jost" id="0:64"/>
+    <FontAsset file="fonts/Jost-Medium.ttf" name="JostMedium" id="0:65"/>
     <AudioAsset file="audio/ambient.wav" name="ambient" id="0:100"/>
     <AudioAsset file="audio/candle.wav" name="candle" id="0:101"/>
     <AudioAsset file="audio/crack.wav" name="crack" id="0:102"/>

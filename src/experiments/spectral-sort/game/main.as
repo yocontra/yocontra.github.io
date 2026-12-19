@@ -9,16 +9,7 @@ import { ViewModel } from "rive/data";
 import { Audio, AudioSource, AudioSound } from "rive/audio";
 import {
     Sim,
-    GATE_A,
-    RAIL_R,
-    INNER_R,
     ORB_Y,
-    INNER_ORB_Y,
-    LANE_OUTER,
-    LANE_INNER,
-    KIND_VEILED,
-    KIND_WILDCARD,
-    KIND_CURSED,
     MODE_CAMPAIGN,
     MODE_DAILY,
     MODE_WEEKLY,
@@ -27,11 +18,9 @@ import {
     STATE_PLAYING,
     STATE_WON,
     STATE_LOST,
-    emitterX,
-    emitterZ,
 } from "./sim";
 import { RenderCore } from "./render";
-import { Hud, PlayView, LeadInfo, TutInfo, HomeState, ResultInfo } from "./hud";
+import { Hud, PlayView, TutInfo, HomeState, ResultInfo } from "./hud";
 import { LEVEL_COUNT, CHAPTER_COUNT, LEVELS_PER_CHAPTER } from "./levels";
 import {
     PHOTO_COUNT,
@@ -82,16 +71,11 @@ const TOAST_DUR: f64 = 2.4;
 const FALLBACK_DAY: i32 = 20805;
 const FALLBACK_WEEK: i32 = 2972;
 
-// Tutorial steps (Level 1 "First Light"). Pip count = 9.
+// Tutorial steps (interactive Zuma intro): WELCOME/AIM/MATCH/DONE.
 const TUT_WELCOME: i32 = 0;
-const TUT_TAP: i32 = 1;
-const TUT_COMBO: i32 = 2;
-const TUT_CANDLES: i32 = 3;
-const TUT_RESONANCE: i32 = 4;
-const TUT_VEIL: i32 = 5;
-const TUT_MANIFEST: i32 = 6;
-const TUT_WILDCARD: i32 = 7;
-const TUT_DONE: i32 = 8;
+const TUT_AIM: i32 = 1;
+const TUT_MATCH: i32 = 2;
+const TUT_DONE: i32 = 3;
 
 const FX_MAX: i32 = 12;
 const RESULT_DELAY_WIN: f64 = 1.05;
@@ -262,24 +246,25 @@ export class Game extends Layout {
     ptrY: f32 = 0.0;
     scoreVel: f64 = 0.0;
 
-    // Projected overlay anchors (design units)
-    emX: StaticArray<f64> = new StaticArray<f64>(5);
-    emY: StaticArray<f64> = new StaticArray<f64>(5);
-    leadDX: StaticArray<f64> = new StaticArray<f64>(2);
-    leadDY: StaticArray<f64> = new StaticArray<f64>(2);
-    leadHas: StaticArray<i32> = new StaticArray<i32>(2);
+    // Projected aim guide anchors (design units)
+    aimSX: f64 = 0.0;
+    aimSY: f64 = 0.0;
+    aimEX: f64 = 0.0;
+    aimEY: f64 = 0.0;
 
     // Tutorial state machine
     tutOn: bool = false;
     tutStep: i32 = TUT_WELCOME;
     tutReplay: bool = false;
-    tutHintT: f64 = 0.0;
-    tutHintKind: i32 = 0;
-    tutHintEm: i32 = -1;
+    tutMarkShots: i32 = 0;
+    tutMarkPops: i32 = 0;
     tutMarkAbsorbed: i32 = 0;
-    tutMarkCombo: i32 = 0;
-    tutMarkVeiled: i32 = 0;
-    tutMarkWild: i32 = 0;
+
+    // Run counter snapshots (merged into totals at run completion)
+    seenAbsorbed: i32 = 0;
+    seenWild: i32 = 0;
+    seenVeiled: i32 = 0;
+    seenCursed: i32 = 0;
 
     // Floating text
     fxOn: StaticArray<i32> = new StaticArray<i32>(FX_MAX);
@@ -807,40 +792,26 @@ export class Game extends Layout {
 
     // ---- 3D projections (design-space overlay anchors)
 
+    // Pointer/touch aim: cast the pointer ray through the packed camera onto
+    // the orb plane and hand the table point to the sim.
+    private aimFromPointer(px: f64, py: f64): void {
+        if (this.w <= 0.0 || this.h <= 0.0) { return; }
+        let uvx = <f32>(px / this.w);
+        let uvy = <f32>(py / this.h);
+        if (this.gfx.screenToPlane(uvx, uvy, ORB_Y)) {
+            this.sim.aimAt(this.gfx.planeX, this.gfx.planeZ);
+        }
+    }
+
     // Requires the current frame's camera state in gfx (packed in draw()).
-    private projectLaneLeadTo(lane: i32): void {
+    private updateAimScreens(): void {
         let aspect = this.gfx.aspect();
-        let d = this.sim.laneLeadDist(lane);
-        let a = GATE_A + d;
-        let r: f32 = lane == LANE_INNER ? INNER_R : RAIL_R;
-        let y: f32 = lane == LANE_INNER ? INNER_ORB_Y : ORB_Y;
-        y = y + 0.028 * <f32>Math.sin(<f64>(this.sim.time * 2.0));
-        this.gfx.project(r * <f32>Math.cos(a), y, r * <f32>Math.sin(a), aspect);
-        this.leadDX[lane] = this.hud.designX(<f64>this.gfx.px);
-        this.leadDY[lane] = this.hud.designY(<f64>this.gfx.py);
-    }
-
-    private updateLeadScreens(): void {
-        for (let lane = 0; lane < 2; lane++) {
-            if (this.sim.laneActive(lane)) {
-                this.projectLaneLeadTo(lane);
-                this.leadHas[lane] = 1;
-            } else {
-                this.leadHas[lane] = 0;
-            }
-        }
-    }
-
-    private updateEmitterScreens(): void {
-        let aspect = this.gfx.aspect();
-        for (let j = 0; j < 5; j++) {
-            let ex = emitterX(j);
-            let ez = emitterZ(j);
-            this.gfx.project(ex, 0.235, ez, aspect);
-            this.emX[j] = this.hud.designX(<f64>this.gfx.px);
-            this.emY[j] = this.hud.designY(<f64>this.gfx.py);
-        }
-        this.hud.setEmitters(this.emX, this.emY);
+        this.gfx.project(this.sim.shooterX, this.sim.shooterY, this.sim.shooterZ, aspect);
+        this.aimSX = this.hud.designX(<f64>this.gfx.px);
+        this.aimSY = this.hud.designY(<f64>this.gfx.py);
+        this.gfx.project(this.sim.guideX, ORB_Y, this.sim.guideZ, aspect);
+        this.aimEX = this.hud.designX(<f64>this.gfx.px);
+        this.aimEY = this.hud.designY(<f64>this.gfx.py);
     }
 
     // ---- game flow
@@ -858,9 +829,6 @@ export class Game extends Layout {
         this.newBestFlag = false;
         this.starsEarnedResult = 0;
         this.starsPlayed = 0;
-        this.tutHintT = 0.0;
-        this.tutHintKind = 0;
-        this.tutHintEm = -1;
         // Ease into play framing from a slightly wide establishing view.
         this.zoomNow = -0.65;
         this.zoomVel = 0.0;
@@ -876,6 +844,10 @@ export class Game extends Layout {
         this.runWild = 0;
         this.runVeiled = 0;
         this.runCursed = 0;
+        this.seenAbsorbed = this.sim.absorbed;
+        this.seenWild = this.sim.poppedWild;
+        this.seenVeiled = this.sim.poppedVeiled;
+        this.seenCursed = this.sim.poppedCursed;
         this.clearFloats();
     }
 
@@ -1099,16 +1071,10 @@ export class Game extends Layout {
         this.sim.practice = true;
         this.tutOn = true;
         this.tutReplay = replay;
-        this.tutStep = TUT_WELCOME;
-        this.hud.tutStepSeen = TUT_WELCOME;
-        this.hud.tutStepT = this.time;
-        this.tutMarkAbsorbed = 0;
-        this.tutMarkCombo = 0;
-        this.tutMarkVeiled = 0;
-        this.tutMarkWild = 0;
         this.bestShown = this.progBest[0];
         this.oldBestResult = this.progBest[0];
         this.resetRunPresentation();
+        this.enterTutStep(TUT_WELCOME);
         this.bannerT = 0.0;
         this.screen = SCREEN_PLAY;
         this.playUi("start");
@@ -1201,11 +1167,32 @@ export class Game extends Layout {
         this.writeSave();
     }
 
+    private syncRunCounters(): void {
+        let s = this.sim;
+        if (s.absorbed > this.seenAbsorbed) {
+            this.runAbsorbed += s.absorbed - this.seenAbsorbed;
+            this.seenAbsorbed = s.absorbed;
+        }
+        if (s.poppedWild > this.seenWild) {
+            this.runWild += s.poppedWild - this.seenWild;
+            this.seenWild = s.poppedWild;
+        }
+        if (s.poppedVeiled > this.seenVeiled) {
+            this.runVeiled += s.poppedVeiled - this.seenVeiled;
+            this.seenVeiled = s.poppedVeiled;
+        }
+        if (s.poppedCursed > this.seenCursed) {
+            this.runCursed += s.poppedCursed - this.seenCursed;
+            this.seenCursed = s.poppedCursed;
+        }
+    }
+
     private drainSimEvents(): void {
-        let hap = this.sim.haptic;
+        let sim = this.sim;
+        let hap = sim.haptic;
         if (hap != 0) {
             this.sendHaptic(hap);
-            this.sim.haptic = 0;
+            sim.haptic = 0;
             // Layered accents on existing codes: manifest double-tap, burst afterglow.
             if (hap == 5) {
                 this.queueHaptic(0.10, 10);
@@ -1213,16 +1200,60 @@ export class Game extends Layout {
                 this.queueHaptic(0.16, 1);
             }
         }
-        let sfx = this.sim.sfx;
+        let sfx = sim.sfx;
         if (sfx != 0) {
-            this.playSfx(sfx, this.sim.sfxHue, this.sim.sfxTier);
-            this.sim.sfx = 0;
-            if ((sfx == 6 || sfx == 8) && this.screen == SCREEN_PLAY) {
-                let lane = this.sim.lastLane;
-                this.projectLaneLeadTo(lane);
-                this.spawnFloat("SPIRIT LOST", this.leadDX[lane], this.leadDY[lane] - (this.hud.portrait ? 66.0 : 46.0), 2);
+            this.playSfx(sfx, sim.sfxHue, sim.sfxTier);
+            sim.sfx = 0;
+        }
+        let popCount = sim.lastPopCount;
+        let gain = sim.lastGain;
+        let resonant = sim.lastResonant;
+        let manifest = sim.lastManifest;
+        let breach = sim.lastBreach || sfx == 6 || sfx == 8;
+        let popX = sim.lastPopX;
+        let popZ = sim.lastPopZ;
+        // Consume sticky event fields so each pop/breach reports once.
+        sim.lastPopCount = 0;
+        sim.lastGain = 0;
+        sim.lastResonant = false;
+        sim.lastManifest = false;
+        sim.lastBreach = false;
+
+        if (this.screen == SCREEN_PLAY) {
+            if (popCount > 0) {
+                this.gfx.project(popX, ORB_Y, popZ, this.gfx.aspect());
+                let fx = this.hud.designX(<f64>this.gfx.px);
+                let fy = this.hud.designY(<f64>this.gfx.py) - (this.hud.portrait ? 54.0 : 34.0);
+                if (gain > 0) {
+                    this.spawnFloat("+" + gain.toString(), fx, fy, manifest ? 1 : 0);
+                }
+                if (resonant) {
+                    this.spawnFloat("RESONANT", fx, fy - (this.hud.portrait ? 42.0 : 34.0), 3);
+                    this.runResonant += 1;
+                }
+                if (manifest) {
+                    let my = fy - (this.hud.portrait ? 42.0 : 34.0);
+                    if (resonant) { my -= this.hud.portrait ? 42.0 : 34.0; }
+                    this.spawnFloat("MANIFEST", fx, my, 1);
+                    this.runManifests += 1;
+                }
+                // Pop-scaled camera accent: bigger pops punch the zoom/shake.
+                let pc = popCount > 8 ? 8 : popCount;
+                this.extraShake += <f32>0.012 * <f32>pc;
+                if (this.extraShake > 0.35) { this.extraShake = 0.35; }
+                this.zoomVel += <f32>0.06 * <f32>pc;
+            }
+            if (breach) {
+                let endD = sim.pathLength();
+                let bx = sim.pathPointX(endD);
+                let bz = sim.pathPointZ(endD);
+                this.gfx.project(bx, ORB_Y, bz, this.gfx.aspect());
+                let bxD = this.hud.designX(<f64>this.gfx.px);
+                let byD = this.hud.designY(<f64>this.gfx.py) - (this.hud.portrait ? 66.0 : 46.0);
+                this.spawnFloat("SPIRIT LOST", bxD, byD, 2);
             }
         }
+        this.syncRunCounters();
     }
 
     // ---- tap resolution helpers + tutorial interception
@@ -1232,198 +1263,40 @@ export class Game extends Layout {
         return this.hud.pdx >= rx - pad && this.hud.pdx <= rx + rw + pad && this.hud.pdy >= ry - pad && this.hud.pdy <= ry + rh + pad;
     }
 
-    private laneAccepts(lane: i32, j: i32): bool {
-        if (!this.sim.laneActive(lane)) { return false; }
-        let k = this.sim.leadKind(lane);
-        if (k < 0) { return false; }
-        if (k == KIND_WILDCARD) { return true; }
-        return this.sim.leadHue(lane) == j;
-    }
-
-    private pickCandidateLane(j: i32): i32 {
-        let a = this.laneAccepts(LANE_OUTER, j);
-        let b = this.laneAccepts(LANE_INNER, j);
-        if (a && b) {
-            return this.sim.laneLeadDist(LANE_OUTER) <= this.sim.laneLeadDist(LANE_INNER) ? LANE_OUTER : LANE_INNER;
-        }
-        if (a) { return LANE_OUTER; }
-        if (b) { return LANE_INNER; }
-        return -1;
-    }
-
-    private remainingOrbs(): i32 {
-        let n = 0;
-        for (let lane = 0; lane < 2; lane++) {
-            if (this.sim.laneActive(lane)) {
-                n += this.sim.laneTotal(lane) - this.sim.laneHead(lane);
-            }
-        }
-        return n;
-    }
-
-    private handleEmitterTap(j: i32): void {
-        if (this.screen != SCREEN_PLAY) { return; }
-        if (this.sim.state != STATE_PLAYING) { return; }
-        if (this.tutOn && this.tutIsCard(this.tutStep)) { return; }
-        if (!this.sim.emitterActive(j)) {
-            if (this.tutOn) { this.tutHint(j); }
-            return;
-        }
-        if (this.tutOn) {
-            let lane = this.pickCandidateLane(j);
-            if (lane < 0) {
-                this.tutHint(j);
-                return;
-            }
-            // On the resonance lesson, the last remaining orb may only be
-            // released inside the gold window so the lesson cannot be rushed
-            // into a non-resonant win.
-            if (this.tutStep == TUT_RESONANCE && this.remainingOrbs() <= 1 && !this.sim.leadRes(lane)) {
-                this.tutHint(j);
-                return;
-            }
-        }
-        this.tapEmitter(j);
-    }
-
-    private tutHint(j: i32): void {
-        this.tutHintT = 0.55;
-        this.tutHintKind = 1;
-        this.tutHintEm = j;
-        this.playSource(this.srcUiClick, 0.3);
-        this.sendHaptic(10);
-    }
-
-    // Tap emitter j (pointer or keyboard), with float text + event handling.
-    private tapEmitter(j: i32): void {
-        if (this.screen != SCREEN_PLAY) { return; }
-        if (this.sim.state != STATE_PLAYING) { return; }
-        let before = this.sim.score;
-        let lane = this.pickCandidateLane(j);
-        let dx = this.hud.emitterCX[j];
-        let dy = this.hud.emitterCY[j] - 96.0;
-        if (lane >= 0) {
-            this.projectLaneLeadTo(lane);
-            dx = this.leadDX[lane];
-            dy = this.leadDY[lane];
-        }
-        let veiledBefore = this.sim.remainingKind(KIND_VEILED);
-        let wildBefore = this.sim.remainingKind(KIND_WILDCARD);
-        let absorbedBefore = this.sim.absorbed;
-        let leadK = lane >= 0 ? this.sim.leadKind(lane) : -1;
-        let chargeBefore = this.sim.charges[j];
-        this.sim.tapEmitter(j);
-        let after = this.sim.score;
-        let gained = after - before;
-        let sfx = this.sim.sfx;
-        // A manifest can coincide with the win event (win overwrites sfx with 7),
-        // so detect it from the vessel charge reset instead of the sfx code.
-        let manifested = this.sim.absorbed > absorbedBefore && chargeBefore == 4 && this.sim.charges[j] == 0;
-        // v3 run counters (merged into totals once at run completion).
-        if (this.sim.absorbed > absorbedBefore) {
-            this.runAbsorbed += 1;
-            if (leadK == KIND_VEILED) {
-                this.runVeiled += 1;
-            } else if (leadK == KIND_WILDCARD) {
-                this.runWild += 1;
-            } else if (leadK == KIND_CURSED) {
-                this.runCursed += 1;
-            }
-            if (this.sim.lastResonant) { this.runResonant += 1; }
-        }
-        if (manifested) { this.runManifests += 1; }
-        // Manifest can share its beat with the win jingle or an ecto-burst cue
-        // (both overwrite sim.sfx); layer its chime so it is never lost.
-        if (manifested && sfx != 4) {
-            this.playSource(this.srcManifest, 1.0);
-        }
-        if (gained > 0) {
-            let fy = dy - (this.hud.portrait ? 54.0 : 34.0);
-            let kind: i32 = manifested ? 1 : 0;
-            this.spawnFloat("+" + gained.toString(), dx, fy, kind);
-            if (manifested) {
-                let bx = this.hud.emitterCX[j];
-                let by = this.hud.emitterCY[j] - (this.hud.portrait ? 108.0 : 88.0);
-                this.spawnFloat("MANIFEST", bx, by, 1);
-            }
-            if (this.sim.lastResonant) {
-                this.spawnFloat("RESONANT", dx, fy - (this.hud.portrait ? 42.0 : 34.0), 3);
-            }
-            // ECTO BURST is presented by the HUD banner (no duplicate float).
-        } else if (sfx == 5) {
-            let bx = this.hud.emitterCX[j];
-            let by = this.hud.emitterCY[j] - (this.hud.portrait ? 100.0 : 84.0);
-            this.spawnFloat("NO MATCH", bx, by, 2);
-        }
-        this.drainSimEvents();
-        if (this.tutOn) {
-            this.tutorialAfterTap(absorbedBefore, veiledBefore, wildBefore);
-        }
-    }
-
     // ---- tutorial state machine
 
     private tutIsCard(step: i32): bool {
-        return step == TUT_WELCOME || step == TUT_CANDLES || step == TUT_MANIFEST || step == TUT_DONE;
+        return step == TUT_WELCOME || step == TUT_DONE;
     }
 
     private enterTutStep(step: i32): void {
         if (step > TUT_DONE) { step = TUT_DONE; }
-        if (step == TUT_VEIL && this.sim.remainingKind(KIND_VEILED) <= 0) {
-            step = TUT_MANIFEST;
-        }
-        if (step == TUT_WILDCARD && this.sim.remainingKind(KIND_WILDCARD) <= 0) {
-            step = TUT_DONE;
-        }
         this.tutStep = step;
         this.hud.tutStepSeen = step;
         this.hud.tutStepT = this.time;
-        this.tutHintT = 0.0;
-        this.tutHintKind = 0;
-        this.tutHintEm = -1;
-        if (step == TUT_TAP) {
-            // The WELCOME card already held the sim; let the first spirit move
-            // right away so an immediate tap is never swallowed.
+        if (step == TUT_AIM) {
+            // Dismissing the WELCOME card releases the frozen sim right away.
             this.sim.startDelay = 0.0;
         }
+        this.tutMarkShots = this.sim.shotsFired;
+        this.tutMarkPops = this.sim.popsCount;
         this.tutMarkAbsorbed = this.sim.absorbed;
-        this.tutMarkCombo = this.sim.combo;
-        this.tutMarkVeiled = this.sim.remainingKind(KIND_VEILED);
-        this.tutMarkWild = this.sim.remainingKind(KIND_WILDCARD);
     }
 
-    private tutAdvance(from: i32): void {
-        this.enterTutStep(from + 1);
-    }
-
-    private tutorialAfterTap(absorbedBefore: i32, veiledBefore: i32, wildBefore: i32): void {
+    private tutorialProgress(): void {
         if (!this.tutOn) { return; }
-        if (this.sim.state == STATE_WON) {
-            // Level cleared mid-tutorial: finish on the DONE card instead of
-            // silently dropping the remaining steps.
+        if (this.sim.state == STATE_WON && this.tutStep != TUT_DONE) {
             this.enterTutStep(TUT_DONE);
             return;
         }
         let step = this.tutStep;
-        if (step == TUT_TAP) {
-            if (this.sim.absorbed > absorbedBefore) {
-                this.tutAdvance(step);
+        if (step == TUT_AIM) {
+            if (this.sim.shotsFired > this.tutMarkShots) {
+                this.enterTutStep(TUT_MATCH);
             }
-        } else if (step == TUT_COMBO) {
-            if (this.sim.absorbed > absorbedBefore && this.sim.combo > this.tutMarkCombo) {
-                this.tutAdvance(step);
-            }
-        } else if (step == TUT_RESONANCE) {
-            if (this.sim.absorbed > absorbedBefore && this.sim.lastResonant) {
-                this.tutAdvance(step);
-            }
-        } else if (step == TUT_VEIL) {
-            if (this.sim.remainingKind(KIND_VEILED) < this.tutMarkVeiled) {
-                this.tutAdvance(step);
-            }
-        } else if (step == TUT_WILDCARD) {
-            if (this.sim.remainingKind(KIND_WILDCARD) < this.tutMarkWild) {
-                this.tutAdvance(step);
+        } else if (step == TUT_MATCH) {
+            if (this.sim.popsCount > this.tutMarkPops || this.sim.absorbed > this.tutMarkAbsorbed) {
+                this.enterTutStep(TUT_DONE);
             }
         }
     }
@@ -1438,11 +1311,7 @@ export class Game extends Layout {
         this.playUi("click");
         this.sendHaptic(10);
         if (step == TUT_WELCOME) {
-            this.enterTutStep(TUT_TAP);
-        } else if (step == TUT_CANDLES) {
-            this.enterTutStep(TUT_RESONANCE);
-        } else if (step == TUT_MANIFEST) {
-            this.enterTutStep(TUT_WILDCARD);
+            this.enterTutStep(TUT_AIM);
         }
     }
 
@@ -1459,8 +1328,6 @@ export class Game extends Layout {
         let replay = this.tutReplay;
         this.tutOn = false;
         this.tutReplay = false;
-        this.tutHintT = 0.0;
-        this.tutHintKind = 0;
         this.sim.practice = false;
         if (!this.tutorialDone) {
             this.tutorialDone = true;
@@ -1472,11 +1339,9 @@ export class Game extends Layout {
             this.screen = this.progMaxLevel > 1 ? SCREEN_CHAPTERS : SCREEN_TITLE;
             return;
         }
-        this.sim.startDelay = 0.7;
-        this.bannerT = 0.0;
-        this.zoomVel += 0.6;
-        this.playUi("click");
+        // First run: hand off to a clean, full level 0 (practice off).
         this.sendHaptic(10);
+        this.startLevel(0);
     }
 
     private skipTutorial(): void {
@@ -1493,9 +1358,6 @@ export class Game extends Layout {
         let replay = this.tutReplay;
         this.tutOn = false;
         this.tutReplay = false;
-        this.tutHintT = 0.0;
-        this.tutHintKind = 0;
-        this.tutHintEm = -1;
         this.sim.practice = false;
         if (!this.tutorialDone) {
             this.tutorialDone = true;
@@ -1526,6 +1388,11 @@ export class Game extends Layout {
                 this.parTargetX = this.ptrX;
                 this.parTargetY = this.ptrY;
             }
+        }
+        if (this.transPhase == TRANS_NONE && this.screen == SCREEN_PLAY
+            && this.sim.state == STATE_PLAYING
+            && !(this.tutOn && this.tutIsCard(this.tutStep))) {
+            this.aimFromPointer(px, py);
         }
         event.hit();
     }
@@ -1711,11 +1578,16 @@ export class Game extends Layout {
                     this.beginTransition(ACT_SCREEN, SCREEN_PAUSE, TRANS_FAST_OUT, TRANS_FAST_IN);
                     return;
                 }
-                this.updateEmitterScreens();
-                let j = this.hud.emitterAt();
-                if (j >= 0) {
-                    this.handleEmitterTap(j);
+                if (this.hud.swapRect.has(this.hud.pdx, this.hud.pdy)) {
+                    this.sim.swapOrb();
+                    this.playUi("click");
+                    this.sendHaptic(10);
+                    return;
                 }
+                this.aimFromPointer(px, py);
+                this.sim.fire();
+                this.drainSimEvents();
+                this.tutorialProgress();
             }
             return;
         } else if (this.screen == SCREEN_PAUSE) {
@@ -1895,14 +1767,24 @@ export class Game extends Layout {
                 return;
             }
             if (this.sim.state == STATE_PLAYING) {
-                if (k >= 1 && k <= 5) {
-                    this.handleEmitterTap(k - 1);
-                } else if (k == 11) {
+                if (k == 11) {
                     this.playUi("click");
                     this.sendHaptic(10);
                     this.beginTransition(ACT_SCREEN, SCREEN_PAUSE, TRANS_FAST_OUT, TRANS_FAST_IN);
                 } else if (k == 12) {
                     this.beginTransition(ACT_RESTART, 0, TRANS_OUT_DUR, TRANS_IN_DUR);
+                } else if (k == 15) {
+                    this.sim.aimRotate(-0.09);
+                } else if (k == 16) {
+                    this.sim.aimRotate(0.09);
+                } else if (k == 17) {
+                    this.sim.swapOrb();
+                    this.playUi("click");
+                    this.sendHaptic(10);
+                } else if (k == 10) {
+                    this.sim.fire();
+                    this.drainSimEvents();
+                    this.tutorialProgress();
                 }
             }
         } else if (this.screen == SCREEN_PAUSE) {
@@ -2007,55 +1889,57 @@ export class Game extends Layout {
         this.tickTransition(dt);
         this.tickHaptics(dt);
 
-        // Adaptive quality: start at native DPI; settle quickly to the 50-59
-        // fps comfort band if the device cannot hold it. Emergency drops when
-        // a window falls under 38/30 fps; up-step only after 4 clean >59.5 fps
-        // windows with a long cooldown so resolution never ping-pongs.
+        // Adaptive shader quality: quality is a uniform-only shader tier
+        // (render.as never resizes targets here), so tiers can settle fast
+        // without a resolution hitch. Start at full quality; drop through
+        // the tier thresholds (0.85 / 0.65 / 0.45) when fps sags below the
+        // 50-59 comfort band; rise only after sustained >58.5 fps with a
+        // long cooldown so the tier never ping-pongs.
         this.fpsAcc += dt;
         this.fpsFrames += 1;
         if (this.fpsCooldown > 0.0) { this.fpsCooldown -= dt; }
-        if (this.fpsAcc >= 1.2) {
+        if (this.fpsAcc >= 0.8) {
             let fps = <f64>this.fpsFrames / this.fpsAcc;
             this.fpsAcc = 0.0;
             this.fpsFrames = 0;
-            if (this.booted && this.time > 2.0 && this.fpsCooldown <= 0.0) {
+            if (this.booted && this.time > 1.8 && this.fpsCooldown <= 0.0) {
                 if (fps < 50.0) {
                     this.fpsGood = 0;
                     this.fpsBad += 1;
-                    if (fps < 30.0) {
+                    if (fps < 32.0) {
+                        let nq = this.gfx.quality - 0.24;
+                        if (nq < 0.35) { nq = 0.35; }
+                        this.gfx.setQuality(nq);
+                        this.fpsBad = 0;
+                        this.fpsCooldown = 0.3;
+                    } else if (fps < 42.0) {
                         let nq = this.gfx.quality - 0.18;
-                        if (nq < 0.5) { nq = 0.5; }
+                        if (nq < 0.35) { nq = 0.35; }
                         this.gfx.setQuality(nq);
                         this.fpsBad = 0;
-                        this.fpsCooldown = 0.7;
-                    } else if (fps < 38.0) {
-                        let nq = this.gfx.quality - 0.13;
-                        if (nq < 0.5) { nq = 0.5; }
-                        this.gfx.setQuality(nq);
-                        this.fpsBad = 0;
-                        this.fpsCooldown = 1.1;
+                        this.fpsCooldown = 0.6;
                     } else if (this.fpsBad >= 2) {
-                        let nq = this.gfx.quality - 0.09;
-                        if (nq < 0.5) { nq = 0.5; }
+                        let nq = this.gfx.quality - 0.14;
+                        if (nq < 0.35) { nq = 0.35; }
                         this.gfx.setQuality(nq);
                         this.fpsBad = 0;
-                        this.fpsCooldown = 2.2;
+                        this.fpsCooldown = 1.2;
                     }
-                } else if (fps > 59.5) {
+                } else if (fps > 58.5) {
                     this.fpsBad = 0;
                     this.fpsGood += 1;
                     if (this.fpsGood >= 4) {
                         if (this.gfx.quality < 0.999) {
-                            let nq = this.gfx.quality + 0.05;
+                            let nq = this.gfx.quality + 0.07;
                             if (nq > 1.0) { nq = 1.0; }
                             this.gfx.setQuality(nq);
-                            this.fpsCooldown = 8.0;
+                            this.fpsCooldown = 4.0;
                         }
                         this.fpsGood = 0;
                     }
                 } else {
-                    // Deadband: hold resolution. Decay a pending bad count so
-                    // a single borderline window cannot hide a slow slide.
+                    // Deadband: hold tier. Decay a pending bad count so a
+                    // single borderline window cannot hide a slow slide.
                     this.fpsGood = 0;
                     if (this.fpsBad > 0) { this.fpsBad -= 1; }
                 }
@@ -2089,19 +1973,7 @@ export class Game extends Layout {
             if (!tutCard && this.transPhase == TRANS_NONE) {
                 this.sim.tick(<f32>dt);
                 this.drainSimEvents();
-            }
-            if (this.tutHintT > 0.0) {
-                this.tutHintT -= dt;
-                if (this.tutHintT <= 0.0) {
-                    this.tutHintT = 0.0;
-                    this.tutHintKind = 0;
-                    this.tutHintEm = -1;
-                }
-            }
-            // If the level is cleared while the tutorial is still on, route to
-            // the DONE card; the result is held by resultT until it is dismissed.
-            if (this.tutOn && this.sim.state == STATE_WON && this.tutStep != TUT_DONE) {
-                this.enterTutStep(TUT_DONE);
+                this.tutorialProgress();
             }
             if (this.bannerT > 0.0) {
                 this.bannerT -= dt;
@@ -2310,32 +2182,6 @@ export class Game extends Layout {
 
     // ---- play view (HUD data)
 
-    private fillLead(info: LeadInfo, lane: i32): void {
-        info.on = false;
-        if (this.sim.state != STATE_PLAYING) { return; }
-        if (!this.sim.laneActive(lane) || this.leadHas[lane] == 0) { return; }
-        let k = this.sim.leadKind(lane);
-        if (k < 0) { return; }
-        let kindCode: i32 = 0;
-        if (k == KIND_WILDCARD) {
-            kindCode = 3;
-        } else if (k == KIND_VEILED) {
-            kindCode = this.sim.leadCracked(lane) ? 2 : 1;
-        } else if (k == KIND_CURSED) {
-            let hits = this.sim.leadHits(lane);
-            if (hits > 2) { hits = 2; }
-            if (hits < 0) { hits = 0; }
-            kindCode = 4 + hits;
-        }
-        info.on = true;
-        info.x = this.leadDX[lane];
-        info.y = this.leadDY[lane];
-        info.kind = kindCode;
-        info.hue = this.sim.leadHue(lane);
-        info.lane = lane;
-        info.res = this.sim.leadRes(lane);
-    }
-
     private fillTutorial(t: TutInfo): void {
         t.on = this.tutOn;
         t.step = this.tutStep;
@@ -2344,77 +2190,26 @@ export class Game extends Layout {
         t.targets = 0;
         t.pointer = -1;
         t.button = "";
-        t.hint = this.tutHintKind;
-        t.hintT = this.tutHintT;
-        t.hintEmitter = this.tutHintT > 0.0 ? this.tutHintEm : -1;
+        t.hint = 0;
+        t.hintT = 0.0;
+        t.hintEmitter = -1;
         t.pointerTappable = false;
         if (!this.tutOn) { return; }
         let step = this.tutStep;
         if (step == TUT_WELCOME) {
-            t.title = "THE SÉANCE BEGINS";
-            t.body = "Spirits circle the table, drawn toward the veil. Send each one home before it reaches the other side.";
+            t.title = "THE VEIL STIRS";
+            t.body = "Spirits coil toward the cloche. Fire matching spirits into the chain to release them before the chain reaches the veil.";
             t.button = "BEGIN";
-        } else if (step == TUT_CANDLES) {
-            t.title = "THREE CANDLES";
-            t.body = "If a spirit reaches the veil, a candle goes out. Lose all three and the séance ends.";
-            t.button = "GOT IT";
-        } else if (step == TUT_MANIFEST) {
-            t.title = "MANIFEST";
-            t.body = "Each vessel holds five spirits. Fill one to manifest a bonus and a burst of light.";
-            t.button = "GOT IT";
+        } else if (step == TUT_AIM) {
+            t.title = "AIM & TAP TO FIRE";
+            t.body = "Aim the launcher with the pointer or arrow keys, then tap or press Space to fire the held spirit.";
+        } else if (step == TUT_MATCH) {
+            t.title = "MATCH 3 TO POP";
+            t.body = "Fire a matching spirit into the chain to pop three or more together.";
         } else if (step == TUT_DONE) {
-            t.title = "THE SÉANCE IS YOURS";
-            t.body = "Fill vessels, chain combos, and chase Resonance for three stars.";
-            t.button = "FINISH";
-        } else {
-            if (step == TUT_TAP) {
-                t.title = "MATCH THE SPIRIT";
-                t.body = "Tap the vessel that glows the same color as the lead spirit, before it reaches the veil.";
-            } else if (step == TUT_COMBO) {
-                t.title = "KEEP THE RHYTHM";
-                t.body = "Chain matches to build your combo. Ten in a row summons an Ecto Burst that slows the spirits.";
-            } else if (step == TUT_RESONANCE) {
-                t.title = "RESONANT RELEASE";
-                t.body = "Wait until the spirit near the veil burns gold, then absorb it for a 50% bonus. Don't let it cross.";
-            } else if (step == TUT_VEIL) {
-                t.title = "VEILED SPIRITS";
-                t.body = "Some spirits wear a veil. Tap twice: crack the shell, then release the spirit.";
-            } else if (step == TUT_WILDCARD) {
-                t.title = "WILDCARD";
-                t.body = "A wildcard spirit accepts any vessel. Send it wherever you like.";
-            }
-            if (step == TUT_WILDCARD) {
-                t.targets = this.sim.activeMask;
-            } else {
-                // Target emitters = those matching any active lead.
-                let targets = 0;
-                let single = -1;
-                let multi = false;
-                let anyWild = false;
-                for (let lane = 0; lane < 2; lane++) {
-                    if (!this.sim.laneActive(lane)) { continue; }
-                    let kd = this.sim.leadKind(lane);
-                    if (kd == KIND_WILDCARD) {
-                        anyWild = true;
-                        targets |= this.sim.activeMask;
-                    } else if (kd >= 0) {
-                        let h = this.sim.leadHue(lane);
-                        targets |= (1 << h);
-                        if (single == -1 || single == h) {
-                            single = h;
-                        } else {
-                            multi = true;
-                        }
-                    }
-                }
-                t.targets = targets;
-                if (!anyWild && !multi && single >= 0) {
-                    if (step == TUT_TAP || step == TUT_COMBO || step == TUT_VEIL) {
-                        t.pointer = single;
-                    }
-                }
-            }
-            t.pointerTappable = false;
+            t.title = "CLEAR THE VEIL";
+            t.body = "Pop matching spirit chains and spare the candles. Don't let the chain reach the cloche.";
+            t.button = "PLAY";
         }
         t.pointerTappable = t.button != "";
     }
@@ -2455,8 +2250,12 @@ export class Game extends Layout {
             v.headerName = "WAVE " + wave.toString();
             v.bestScore = this.endlessBest;
         }
-        this.fillLead(v.lead0, LANE_OUTER);
-        this.fillLead(v.lead1, LANE_INNER);
+        v.aimOn = this.screen == SCREEN_PLAY && this.sim.state == STATE_PLAYING
+            && !(this.tutOn && this.tutIsCard(this.tutStep));
+        v.aimSX = this.aimSX;
+        v.aimSY = this.aimSY;
+        v.aimEX = this.aimEX;
+        v.aimEY = this.aimEY;
         this.fillTutorial(v.tut);
     }
 
@@ -2491,7 +2290,7 @@ export class Game extends Layout {
             let num = n < 10 ? "0" + n.toString() : n.toString();
             info.subtitle = "LEVEL " + num + " · " + this.sim.levelName();
             info.stat1 = "MAX COMBO ×" + maxCombo.toString();
-            info.stat2 = "ORBS DRAWN " + this.sim.absorbed.toString();
+            info.stat2 = "SPIRITS RELEASED " + this.sim.absorbed.toString();
             if (idx >= 0 && idx < LEVEL_COUNT) { info.best = this.progBest[idx]; }
             if (won) {
                 info.btnA = idx + 1 < LEVEL_COUNT ? "NEXT LEVEL" : "CHAPTERS";
@@ -2522,7 +2321,7 @@ export class Game extends Layout {
             let wave = 1 + this.sim.absorbed / 10;
             info.title = "MIDNIGHT LOOP";
             info.subtitle = "WAVE " + wave.toString();
-            info.stat1 = "ORBS " + this.sim.absorbed.toString();
+            info.stat1 = "SPIRITS RELEASED " + this.sim.absorbed.toString();
             info.stat2 = "MAX COMBO ×" + maxCombo.toString();
             info.best = this.endlessBest;
             info.btnA = "TRY AGAIN";
@@ -2576,13 +2375,8 @@ export class Game extends Layout {
             }
         }
 
-        // Camera state is final for this frame -> project HUD anchors.
-        this.updateEmitterScreens();
-        this.updateLeadScreens();
-        if (this.screen != SCREEN_PLAY) {
-            this.leadHas[0] = 0;
-            this.leadHas[1] = 0;
-        }
+        // Camera state is final for this frame -> project aim guide anchors.
+        this.updateAimScreens();
         if (fade <= 0.001) { return; }
 
         let k = <f32>this.hud.k;
