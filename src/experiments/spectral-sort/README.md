@@ -67,17 +67,17 @@ the complete v3 game (no new feature count, same 300 levels and save format):
   day/week refresh on timer/visibilitychange, updated accessible instructions, reduced
   motion support, social/meta tags.
 
-| Chapters (1920×1080)                          | Level select — Chapter II                     |
-| --------------------------------------------- | --------------------------------------------- |
-| ![Chapters](game-renders/v4/02-chapters.jpg)   | ![Levels](game-renders/v4/03-levels.jpg)       |
-| **Play — crystal cloche, jewel orbs, emitters** | **Cursed spirit — strike two**                 |
-| ![Play](game-renders/v4/04-play.jpg)           | ![Cursed](game-renders/v4/05-cursed-strike.jpg) |
-| **Campaign result**                            | **Spirit Album — plates**                      |
-| ![Result](game-renders/v4/06-result.jpg)       | ![Album](game-renders/v4/07-album.jpg)         |
-| **Portrait — Title (780×1688)**                | **Portrait — Album**                           |
-| ![Portrait title](game-renders/v4/08-portrait-title.jpg) | ![Portrait album](game-renders/v4/09-portrait-album.jpg) |
-| **Compact — Title (844×390)**                  | **Compact — Chapters**                         |
-| ![Compact title](game-renders/v4/10-compact-title.jpg) | ![Compact chapters](game-renders/v4/11-compact-chapters.jpg) |
+| Chapters (1920×1080)                                     | Level select — Chapter II                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------ |
+| ![Chapters](game-renders/v4/02-chapters.jpg)             | ![Levels](game-renders/v4/03-levels.jpg)                     |
+| **Play — crystal cloche, jewel orbs, emitters**          | **Cursed spirit — strike two**                               |
+| ![Play](game-renders/v4/04-play.jpg)                     | ![Cursed](game-renders/v4/05-cursed-strike.jpg)              |
+| **Campaign result**                                      | **Spirit Album — plates**                                    |
+| ![Result](game-renders/v4/06-result.jpg)                 | ![Album](game-renders/v4/07-album.jpg)                       |
+| **Portrait — Title (780×1688)**                          | **Portrait — Album**                                         |
+| ![Portrait title](game-renders/v4/08-portrait-title.jpg) | ![Portrait album](game-renders/v4/09-portrait-album.jpg)     |
+| **Compact — Title (844×390)**                            | **Compact — Chapters**                                       |
+| ![Compact title](game-renders/v4/10-compact-title.jpg)   | ![Compact chapters](game-renders/v4/11-compact-chapters.jpg) |
 
 ## Game overview
 
@@ -159,6 +159,7 @@ REFINEMENT_V2.md      v2 contract (gameplay, UBO, camera, tutorial, 3D brief)
 ### Uniform buffer contract (UBO v2 — unchanged layout)
 
 1200 bytes: header `h0..h10` (offsets 0..172) + `orbs[32]` at offset 176 (stride 32).
+
 - `h7.x` / `h8.y` lead kind codes: -1 none, 0 normal, 1 veiled, 2 cracked, 3 wildcard,
   4/5/6 cursed fresh/hit1/hit2.
 - `h10.z` (byte 168) = chapter palette index `0..11`; `h9` pointer/shake/zoom (also v4
