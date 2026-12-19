@@ -44,10 +44,16 @@ const ROOT = new URL('../public/experiments/', import.meta.url)
 /** Render the vector well above every output size before downsampling, so rasterization stays crisp. */
 const SVG_DENSITY = 384
 
-async function render(svg: Buffer, theme: string, target: Target): Promise<Buffer> {
-  const inner = Math.round(target.size * target.scale)
-  const emblem = await sharp(svg, { density: SVG_DENSITY })
-    .resize(inner, inner, { fit: 'contain', background: theme, kernel: 'lanczos3' })
+async function render(
+  src: Buffer,
+  isRaster: boolean,
+  theme: string,
+  target: Target,
+): Promise<Buffer> {
+  const scale = isRaster ? 1 : target.scale
+  const inner = Math.round(target.size * scale)
+  const emblem = await sharp(src, isRaster ? undefined : { density: SVG_DENSITY })
+    .resize(inner, inner, { fit: 'cover', background: theme, kernel: 'lanczos3' })
     .png()
     .toBuffer()
   const offset = Math.floor((target.size - inner) / 2)
@@ -163,9 +169,13 @@ async function wiringProblems(game: Game): Promise<string[]> {
     new URL(`../src/pages/experiments/${game.slug}/index.astro`, import.meta.url),
     'utf8',
   )
+  const isRaster = existsSync(new URL('icon.png', dir))
+  const expectedIcon = isRaster
+    ? `/experiments/${game.slug}/icon-192.png`
+    : `/experiments/${game.slug}/icon.svg`
   for (const needle of [
     `href="/experiments/${game.slug}/manifest.webmanifest"`,
-    `icon="/experiments/${game.slug}/icon.svg"`,
+    `icon="${expectedIcon}"`,
     `appleIcon="/experiments/${game.slug}/apple-touch-icon.png"`,
     'staticFavicon',
     `content="${game.theme}"`,
@@ -185,10 +195,12 @@ const check = process.argv.includes('--check')
 const stale: string[] = []
 for (const game of GAMES) {
   const dir = new URL(`${game.slug}/`, ROOT)
-  const svg = await readFile(new URL('icon.svg', dir))
+  const rasterUrl = new URL('icon.png', dir)
+  const isRaster = existsSync(rasterUrl)
+  const src = await readFile(isRaster ? rasterUrl : new URL('icon.svg', dir))
   for (const target of TARGETS) {
     const path = new URL(target.file, dir)
-    const expected = await render(svg, game.theme, target)
+    const expected = await render(src, isRaster, game.theme, target)
     if (check) {
       if (!(await matches(path, expected, target))) {
         stale.push(`${game.slug}/${target.file}`)
