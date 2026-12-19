@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useRef } from 'react'
 import { getMapForLevel, STORY_MAPS } from '../config/maps.ts'
+import { getAchievementCounts } from '../config/progression.ts'
 import { getConfig, STORY_CAMPAIGN_ROUNDS, TOTAL_STORY_LEVELS } from '../config/rules.ts'
 import { getInitialRunResources } from '../simulation/economy.ts'
 import type { GameControlApi } from '../simulation/types.ts'
@@ -88,17 +89,20 @@ export function resolveMusicIntensity(
 
 export function deriveSiegeViewState(p: {
   st: SiegeStateHooks
-  dailyGoals: SpiritSiegeSaveData['meta']['dailyGoals']
+  meta: SpiritSiegeSaveData['meta']
   showTouchControls: boolean
   hasInspectedUpgrade: boolean
 }) {
   const { st } = p
   const clampIdx = (lvl: number): number => Math.max(0, Math.min(STORY_MAPS.length - 1, lvl - 1))
   const s = st.gameState.status
+  const achievementCounts = getAchievementCounts(p.meta)
   return {
     isMusicPlaying:
       (s === 'START' || s === 'PLAYING' || s === 'LEVEL_COMPLETE') && !st.isGameMenuOpen,
-    claimableGoalsCount: p.dailyGoals.filter((g) => !g.claimed && g.progress >= g.target).length,
+    achievementCounts,
+    claimableGoalsCount: achievementCounts.claimable,
+    claimableAchievements: achievementCounts.claimable,
     onboardingRibbon: getOnboardingStepRibbon(st.onboardingStep, st.hud),
     onboardingPointer: resolveOnboardingPointer({
       step: st.onboardingStep,

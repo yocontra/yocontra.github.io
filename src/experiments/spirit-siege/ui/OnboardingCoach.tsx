@@ -384,7 +384,7 @@ function TopRightStatusRail({ c }: { c: SiegeController }) {
           variant="emerald"
           size="xs"
           rivets={false}
-          title="Open Daily Challenges to claim your completed Star Gem rewards"
+          title="Open Challenges to claim your completed Star Gem rewards"
           onClick={() => {
             gameAudio.playCrispClick()
             haptics.tap()

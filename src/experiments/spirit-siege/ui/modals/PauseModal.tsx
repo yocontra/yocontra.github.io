@@ -99,7 +99,7 @@ export function PauseMenuModal({ c }: { c: SiegeController }) {
     ],
     [
       'ironBrass',
-      'View Daily Challenges & 7-Night Vigil streak rewards',
+      'View Challenges — complete 30 achievements to earn Star Gems',
       <Trophy key="c" size={18} className="text-emerald-300" />,
       'Challenges',
       () => openModal(() => c.setActiveSubModal('goals')),

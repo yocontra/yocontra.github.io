@@ -32,9 +32,9 @@ const clickFeedback = () => {
 }
 
 function StartHeaderBar({ c }: { c: SiegeController }) {
-  const { claimableGoalsCount, setActiveSubModal, setIsHowToPlayOpen } = c
+  const { achievementCounts, claimableAchievements, setActiveSubModal, setIsHowToPlayOpen } = c
   const m = c.save.meta
-  const hasClaim = claimableGoalsCount > 0
+  const hasClaim = claimableAchievements > 0
   const buttons = [
     [
       'House',
@@ -46,7 +46,7 @@ function StartHeaderBar({ c }: { c: SiegeController }) {
     [
       'Challenges',
       hasClaim ? 'emerald' : 'ironBrass',
-      'Daily Challenges & 7-Night Vigil Streak — complete tasks to earn Star Gems',
+      'Challenges — complete 30 achievements to earn Star Gems',
       <Trophy key="g" size={18} className={hasClaim ? 'text-[#fef08a]' : 'text-emerald-300'} />,
       () => setActiveSubModal('goals'),
       hasClaim ? undefined : 'rgba(52,211,153,0.58)',
@@ -55,7 +55,7 @@ function StartHeaderBar({ c }: { c: SiegeController }) {
           key="b"
           className="px-1 py-[1px] rounded bg-[#072620]/95 border border-[#7ee6cc]/70 text-[8.5px] md:text-[10.5px] font-extrabold text-[#fef08a] leading-none tabular-nums"
         >
-          {formatNumber(claimableGoalsCount)}
+          {formatNumber(claimableAchievements)}
         </span>
       ) : undefined,
     ],
@@ -81,7 +81,8 @@ function StartHeaderBar({ c }: { c: SiegeController }) {
       <GameTitleCrestBanner
         title={getConfig('title')}
         starGems={m.starGems}
-        dailyStreak={m.dailyStreak}
+        achievementsUnlocked={achievementCounts.unlocked}
+        achievementsTotal={achievementCounts.total}
         bestEndlessRound={m.bestEndlessRound}
         centuryUnlocked={m.centuryUnlocked}
       />

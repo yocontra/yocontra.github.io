@@ -250,9 +250,7 @@ export function useSpiritSiegeController() {
   )
 
   const metaHandlers = useSpiritSiegeMetaHandlers({
-    dailyGoals: save.meta.dailyGoals,
-    homeUpgrades: save.meta.homeUpgrades,
-    starGems: save.meta.starGems,
+    meta: save.meta,
     todayKey,
     updateSave,
     setGameState: st.setGameState,
@@ -283,7 +281,7 @@ export function useSpiritSiegeController() {
     ...metaHandlers,
     ...deriveSiegeViewState({
       st,
-      dailyGoals: save.meta.dailyGoals,
+      meta: save.meta,
       showTouchControls,
       hasInspectedUpgrade: Boolean(
         feedback.inspectedUpgrade &&

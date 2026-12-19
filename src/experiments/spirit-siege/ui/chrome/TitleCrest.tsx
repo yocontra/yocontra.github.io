@@ -1,3 +1,4 @@
+import { Trophy } from 'lucide-react'
 import { IconSvg } from '../../../shared/ui/svgParts.tsx'
 import { formatNumber } from '../../../shared/utils/format.ts'
 import { HauntedManorCrest, OrnamentalCorners } from '../icons/CrestIcons.tsx'
@@ -43,13 +44,15 @@ const CREST_CHIP =
 export function GameTitleCrestBanner({
   title,
   starGems,
-  dailyStreak,
+  achievementsUnlocked,
+  achievementsTotal = 30,
   bestEndlessRound,
   centuryUnlocked = false,
 }: {
   title: string
   starGems: number
-  dailyStreak: number
+  achievementsUnlocked: number
+  achievementsTotal?: number
   bestEndlessRound: number
   centuryUnlocked?: boolean
 }) {
@@ -76,10 +79,14 @@ export function GameTitleCrestBanner({
             <span>{formatNumber(starGems)}</span>
           </span>
           <span
+            data-testid="title-achievements"
             className={`${CREST_CHIP} bg-[#2a1f0f]/90 border-[#c9a24b]/50 text-[#f0dba3]`}
-            title="7-Night Vigil daily streak"
+            title={`Challenges unlocked: ${formatNumber(achievementsUnlocked)} of ${formatNumber(achievementsTotal)}`}
           >
-            <span>Day {formatNumber(dailyStreak)}</span>
+            <Trophy size={11} className="text-[#facc15] shrink-0" />
+            <span>
+              {formatNumber(achievementsUnlocked)}/{formatNumber(achievementsTotal)}
+            </span>
           </span>
           {bestEndlessRound > 0 ? (
             <span

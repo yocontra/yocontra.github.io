@@ -2,7 +2,7 @@ import { createGameSaveStore, type LegacyRunData } from '../../shared/platform/s
 import type { GameSettings } from '../../shared/types.ts'
 import { getTodayDateKey } from '../../shared/utils/random.ts'
 import { asRecord, clampInt, readBool } from '../../shared/utils/validate.ts'
-import { getDailyChallengeInfo } from '../config/progression.ts'
+import { ACHIEVEMENTS, getDailyChallengeInfo } from '../config/progression.ts'
 import { TOTAL_STORY_LEVELS } from '../config/rules.ts'
 import type {
   DailyGoal,
@@ -30,6 +30,14 @@ export interface SpiritSiegeMetaSave {
   readonly centuryUnlocked: boolean
   readonly onboardingComplete: boolean
   readonly difficulty: DifficultyId
+  readonly totalGhostsStopped: number
+  readonly totalCombos: number
+  readonly totalPowersUsed: number
+  readonly totalUpgradesL3: number
+  readonly totalEarlyWaves: number
+  readonly hardWins: number
+  readonly nightmareWins: number
+  readonly claimedAchievements: string[]
 }
 export interface SpiritSiegeSaveData {
   readonly version: 2
@@ -60,6 +68,7 @@ const VALID_GOALS = strSet<DailyGoalKind>(
   'stop_ghosts trigger_combos upgrade_l3 use_powers early_wave',
 )
 const VALID_DIFFS = strSet<DifficultyId>('normal hard nightmare')
+const VALID_ACHIEVEMENTS = new Set<string>(ACHIEVEMENTS.map((a) => a.id))
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/u
 
 function validateHouseStars(raw: unknown): Record<number, number> {
@@ -135,6 +144,14 @@ function validateMeta(raw: unknown): SpiritSiegeMetaSave {
       typeof rec?.difficulty === 'string' && VALID_DIFFS.has(rec.difficulty as DifficultyId)
         ? (rec.difficulty as DifficultyId)
         : 'normal',
+    totalGhostsStopped: clampInt(rec?.totalGhostsStopped, 0, 1_000_000_000, 0),
+    totalCombos: clampInt(rec?.totalCombos, 0, 1_000_000_000, 0),
+    totalPowersUsed: clampInt(rec?.totalPowersUsed, 0, 1_000_000_000, 0),
+    totalUpgradesL3: clampInt(rec?.totalUpgradesL3, 0, 1_000_000_000, 0),
+    totalEarlyWaves: clampInt(rec?.totalEarlyWaves, 0, 1_000_000_000, 0),
+    hardWins: clampInt(rec?.hardWins, 0, 1_000_000_000, 0),
+    nightmareWins: clampInt(rec?.nightmareWins, 0, 1_000_000_000, 0),
+    claimedAchievements: strArr(rec?.claimedAchievements, (x) => VALID_ACHIEVEMENTS.has(x)),
   }
 }
 

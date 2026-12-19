@@ -1,27 +1,39 @@
 import { type Dispatch, type SetStateAction, useCallback, useRef } from 'react'
-import { HOME_UPGRADES } from '../config/progression.ts'
-import type {
-  DailyGoal,
-  DailyGoalKind,
-  GameState,
-  HomeUpgradeId,
-  StageWinReward,
-} from '../types.ts'
+import {
+  ACHIEVEMENTS,
+  getAchievementProgress,
+  HOME_UPGRADES,
+} from '../config/progression.ts'
+import type { DailyGoalKind, GameState, HomeUpgradeId, StageWinReward } from '../types.ts'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
-import type { SpiritSiegeSaveData } from './save.ts'
+import type { SpiritSiegeMetaSave, SpiritSiegeSaveData } from './save.ts'
 
 export interface SpiritSiegeMetaHandlers {
   readonly handleGoalProgress: (kind: DailyGoalKind, amount: number) => void
-  readonly claimGoal: (goalId: string) => void
+  readonly claimAchievement: (achievementId: string) => void
+  readonly claimAllAchievements: () => void
   readonly buyHomeUpgrade: (id: HomeUpgradeId) => void
   readonly handleStageWin: (info: StageWinReward) => void
 }
 
+const GOAL_LIFETIME_KEY: Record<
+  DailyGoalKind,
+  | 'totalGhostsStopped'
+  | 'totalCombos'
+  | 'totalPowersUsed'
+  | 'totalUpgradesL3'
+  | 'totalEarlyWaves'
+> = {
+  stop_ghosts: 'totalGhostsStopped',
+  trigger_combos: 'totalCombos',
+  use_powers: 'totalPowersUsed',
+  upgrade_l3: 'totalUpgradesL3',
+  early_wave: 'totalEarlyWaves',
+}
+
 export function useSpiritSiegeMetaHandlers(params: {
-  readonly dailyGoals: DailyGoal[]
-  readonly homeUpgrades: SpiritSiegeSaveData['meta']['homeUpgrades']
-  readonly starGems: number
+  readonly meta: SpiritSiegeMetaSave
   readonly todayKey: string
   readonly updateSave: (updater: (prev: SpiritSiegeSaveData) => SpiritSiegeSaveData) => void
   readonly setGameState: Dispatch<SetStateAction<GameState>>
@@ -32,10 +44,12 @@ export function useSpiritSiegeMetaHandlers(params: {
   ref.current = params
 
   const handleGoalProgress = useCallback((kind: DailyGoalKind, amount: number) => {
+    const lifetimeKey = GOAL_LIFETIME_KEY[kind]
     ref.current.updateSave((prev) => ({
       ...prev,
       meta: {
         ...prev.meta,
+        [lifetimeKey]: prev.meta[lifetimeKey] + amount,
         dailyGoals: prev.meta.dailyGoals.map((g) =>
           g.kind === kind && !g.claimed
             ? { ...g, progress: Math.min(g.target, g.progress + amount) }
@@ -45,36 +59,78 @@ export function useSpiritSiegeMetaHandlers(params: {
     }))
   }, [])
 
-  const claimGoal = useCallback((goalId: string) => {
+  const claimAchievement = useCallback((achievementId: string) => {
     const p = ref.current
-    const target = p.dailyGoals.find((g) => g.id === goalId)
-    if (!target || target.claimed || target.progress < target.target) {
+    const spec = ACHIEVEMENTS.find((a) => a.id === achievementId)
+    if (
+      !spec ||
+      p.meta.claimedAchievements.includes(spec.id) ||
+      getAchievementProgress(p.meta, spec) < spec.target
+    ) {
       return
     }
     gameAudio.playGoldenWispCatch()
     haptics.jackpot()
-    p.updateSave((prev) => ({
-      ...prev,
-      meta: {
-        ...prev.meta,
-        starGems: prev.meta.starGems + target.rewardGems,
-        dailyGoals: prev.meta.dailyGoals.map((g) =>
-          g.id === goalId ? { ...g, claimed: true } : g,
-        ),
-      },
-    }))
+    p.updateSave((prev) => {
+      if (
+        prev.meta.claimedAchievements.includes(spec.id) ||
+        getAchievementProgress(prev.meta, spec) < spec.target
+      ) {
+        return prev
+      }
+      return {
+        ...prev,
+        meta: {
+          ...prev.meta,
+          starGems: prev.meta.starGems + spec.rewardGems,
+          claimedAchievements: [...prev.meta.claimedAchievements, spec.id],
+        },
+      }
+    })
     p.setGameState((st) => ({ ...st, score: st.score + 150 }))
+  }, [])
+
+  const claimAllAchievements = useCallback(() => {
+    const p = ref.current
+    const claimedSet = new Set(p.meta.claimedAchievements)
+    const ready = ACHIEVEMENTS.filter(
+      (spec) => !claimedSet.has(spec.id) && getAchievementProgress(p.meta, spec) >= spec.target,
+    )
+    if (ready.length === 0) {
+      return
+    }
+    gameAudio.playGoldenWispCatch()
+    haptics.jackpot()
+    p.updateSave((prev) => {
+      const prevSet = new Set(prev.meta.claimedAchievements)
+      const nextReady = ACHIEVEMENTS.filter(
+        (spec) => !prevSet.has(spec.id) && getAchievementProgress(prev.meta, spec) >= spec.target,
+      )
+      if (nextReady.length === 0) {
+        return prev
+      }
+      const gemGain = nextReady.reduce((sum, s) => sum + s.rewardGems, 0)
+      return {
+        ...prev,
+        meta: {
+          ...prev.meta,
+          starGems: prev.meta.starGems + gemGain,
+          claimedAchievements: [...prev.meta.claimedAchievements, ...nextReady.map((s) => s.id)],
+        },
+      }
+    })
+    p.setGameState((st) => ({ ...st, score: st.score + ready.length * 150 }))
   }, [])
 
   const buyHomeUpgrade = useCallback((id: HomeUpgradeId) => {
     const p = ref.current
     const spec = HOME_UPGRADES.find((u) => u.id === id)
-    const curr = p.homeUpgrades[id]
+    const curr = p.meta.homeUpgrades[id]
     if (!spec || curr >= spec.maxLevel) {
       return
     }
     const cost = spec.baseCost + curr * spec.costStep
-    if (p.starGems < cost) {
+    if (p.meta.starGems < cost) {
       gameAudio.playErrorBuzz()
       haptics.error()
       return
@@ -106,6 +162,11 @@ export function useSpiritSiegeMetaHandlers(params: {
             ? Math.min(7, prev.meta.dailyStreak + 1)
             : prev.meta.dailyStreak,
         dailyCompletedDate: info.isDaily ? p.todayKey : prev.meta.dailyCompletedDate,
+        hardWins: prev.meta.difficulty === 'normal' ? prev.meta.hardWins : prev.meta.hardWins + 1,
+        nightmareWins:
+          prev.meta.difficulty === 'nightmare'
+            ? prev.meta.nightmareWins + 1
+            : prev.meta.nightmareWins,
         houseStars: info.isDaily
           ? prev.meta.houseStars
           : {
@@ -116,5 +177,11 @@ export function useSpiritSiegeMetaHandlers(params: {
     }))
   }, [])
 
-  return { handleGoalProgress, claimGoal, buyHomeUpgrade, handleStageWin }
+  return {
+    handleGoalProgress,
+    claimAchievement,
+    claimAllAchievements,
+    buyHomeUpgrade,
+    handleStageWin,
+  }
 }

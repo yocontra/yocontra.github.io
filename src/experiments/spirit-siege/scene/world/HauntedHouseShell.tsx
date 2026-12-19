@@ -83,13 +83,26 @@ const HOUSE_WINDOWS: readonly [string, number, number, number, number, boolean?,
   ['-0.95,3.16,-1.74', Math.PI, 0.48, 0.84, 11],
 ]
 
+function getWindowTint(isDanger: boolean, brightLevel: number): [string, string] {
+  if (isDanger) {
+    return ['#fca5a5', '#ef4444']
+  }
+  if (brightLevel >= 2) {
+    return ['#ffedd5', '#f97316']
+  }
+  if (brightLevel >= 1) {
+    return ['#fee4a2', '#f78810']
+  }
+  return ['#fef08a', '#f59e0b']
+}
+
 function updateHouseWindowMats(
   mats: (MeshStandardMaterial | null)[],
   isDanger: boolean,
   windowBoost: number,
-  t: number,
+  state: { t: number; brightLevel: number },
 ): void {
-  const [tint, glow] = isDanger ? ['#fca5a5', '#ef4444'] : ['#fef08a', '#f59e0b']
+  const [tint, glow] = getWindowTint(isDanger, state.brightLevel)
   for (let i = 0; i < mats.length; i++) {
     const mat = mats[i]
     if (!mat) {
@@ -99,8 +112,8 @@ function updateHouseWindowMats(
     mat.emissive.set(glow)
     const flicker =
       i === 5 || i === 6
-        ? 0.85 + Math.sin(t * 7.5 + i * 2.1) * 0.18 + Math.sin(t * 19 + i) * 0.08
-        : 0.96 + Math.sin(t * 3.1 + i) * 0.05
+        ? 0.85 + Math.sin(state.t * 7.5 + i * 2.1) * 0.18 + Math.sin(state.t * 19 + i) * 0.08
+        : 0.96 + Math.sin(state.t * 3.1 + i) * 0.05
     mat.emissiveIntensity = 1.5 * windowBoost * flicker
   }
 }
@@ -163,7 +176,10 @@ export function HauntedHouse({
         16 + upgrades.porch_lamps * 3.5 + Math.sin(t * 7) * 1.4 + Math.sin(t * 17) * 0.7
       porchLightRef.current.color.set(isDanger ? '#f87171' : '#ffb84d')
     }
-    updateHouseWindowMats(windowMatsRef.current, isDanger, windowBoost, t)
+    updateHouseWindowMats(windowMatsRef.current, isDanger, windowBoost, {
+      t,
+      brightLevel: upgrades.bright_windows,
+    })
     const rotTargets: [RefObject<Group | Mesh | null>, 'z' | 'y' | 'x', number][] = [
       [wardRingRef, 'z', t * 0.45],
       [weathervaneRef, 'y', Math.sin(t * 0.7) * 0.45 + Math.cos(t * 0.31) * 0.3],
