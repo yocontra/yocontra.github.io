@@ -255,7 +255,6 @@ const ARP_PATTERNS: Record<ArpPatternName, readonly number[]> = {
   wave: [0, 2, 1, 3, 2, 3, 1, 2],
 }
 
-
 /** Chord-tone degree offsets relative to the chord root (root, third, fifth, octave). */
 const CHORD_TONE_OFFSETS: readonly number[] = [0, 2, 4, 7]
 
@@ -706,7 +705,12 @@ function scaleOffset(scale: readonly number[], degree: number): number {
   return octave * 12 + (scale[mod(degree, 7)] ?? 0)
 }
 
-function midiAtDegree(root: number, scale: readonly number[], degree: number, octaveShift: number): number {
+function midiAtDegree(
+  root: number,
+  scale: readonly number[],
+  degree: number,
+  octaveShift: number,
+): number {
   return root + octaveShift * 12 + scaleOffset(scale, degree)
 }
 
@@ -993,7 +997,9 @@ function buildPads(
   for (let slot = 0; slot < SLOT_COUNT; slot++) {
     const degree = pickOne(progression, slot)
     const seventh = rng() < 0.26
-    const toneDegrees = seventh ? [degree, degree + 2, degree + 4, degree + 6] : [degree, degree + 2, degree + 4]
+    const toneDegrees = seventh
+      ? [degree, degree + 2, degree + 4, degree + 6]
+      : [degree, degree + 2, degree + 4]
     const notes = toneDegrees.map((d) => midiAtDegree(root, scale, d, 1))
     const choir: number[] = []
     if (wantChoir && (slot % 2 === 0 || rng() < 0.45)) {
@@ -1004,10 +1010,7 @@ function buildPads(
     }
     const organ: number[] = []
     if (wantOrgan) {
-      organ.push(
-        midiAtDegree(root, scale, degree, 1),
-        midiAtDegree(root, scale, degree + 4, 1),
-      )
+      organ.push(midiAtDegree(root, scale, degree, 1), midiAtDegree(root, scale, degree + 4, 1))
     }
     events.push({
       step: slot * BARS_PER_SLOT * STEPS_PER_BAR,
@@ -1154,7 +1157,15 @@ function buildPerc(
 // Score hashing / caching
 // ---------------------------------------------------------------------------
 
-function hashEvents(events: readonly { step: number; midi: number; velocity: number; durSteps: number; pan: number }[]): number {
+function hashEvents(
+  events: readonly {
+    step: number
+    midi: number
+    velocity: number
+    durSteps: number
+    pan: number
+  }[],
+): number {
   let h = 0x81_1c_9d_c5
   for (const e of events) {
     h = hashMix(h, e.step)
@@ -1267,7 +1278,6 @@ interface TrackPalette {
   bpm: number
   timbre: TimbreSpec
 }
-
 
 function makeDraftFromChapter(chapterIndex: number, level: number): ScoreDraft {
   const chapter = pickOne(CHAPTERS, chapterIndex)
@@ -1633,7 +1643,11 @@ function draftForNonCampaign(kind: TrackKind, track: number, index: number): Sco
 
 function classifyTrack(track: number): { kind: TrackKind; chapter: number; index: number } {
   if (track >= 0 && track < CAMPAIGN_LEVELS) {
-    return { kind: 'campaign', chapter: Math.floor(track / LEVELS_PER_CHAPTER), index: track % LEVELS_PER_CHAPTER }
+    return {
+      kind: 'campaign',
+      chapter: Math.floor(track / LEVELS_PER_CHAPTER),
+      index: track % LEVELS_PER_CHAPTER,
+    }
   }
   if (track === 900) {
     return { kind: 'tutorial', chapter: -1, index: 0 }
@@ -2324,7 +2338,10 @@ export class MusicEngine {
       this.waves = {
         bell: makePeriodicWave(ctx, [1, 0.42, 0.2, 0.13, 0.07, 0.04, 0.022, 0.012]),
         harp: makePeriodicWave(ctx, [1, 0.5, 0.28, 0.14, 0.07, 0.03, 0.015]),
-        organ: makePeriodicWave(ctx, [1, 0.6, 0.35, 0.45, 0.15, 0.25, 0.12, 0.18, 0.06, 0.07, 0.03]),
+        organ: makePeriodicWave(
+          ctx,
+          [1, 0.6, 0.35, 0.45, 0.15, 0.25, 0.12, 0.18, 0.06, 0.07, 0.03],
+        ),
         bass: makePeriodicWave(ctx, [1, 0.45, 0.2, 0.08, 0.03]),
       }
       this.unsupported = false
@@ -2365,7 +2382,7 @@ export class MusicEngine {
     const mixBus = this.mixBus
     const convolver = this.convolver
     const delayIn = this.delayIn
-    if (!(((ctx && mixBus ) && convolver ) && delayIn)) {
+    if (!(ctx && mixBus && convolver && delayIn)) {
       throw new Error('audio graph missing')
     }
     const bus = ctx.createGain()
@@ -2444,10 +2461,13 @@ export class MusicEngine {
     } catch {
       // Fall through to delayed teardown.
     }
-    const timer = setTimeout(() => {
-      this.cleanupTimers.delete(timer)
-      this.destroyChannel(channel)
-    }, (FADE_SECONDS + 0.3) * 1000)
+    const timer = setTimeout(
+      () => {
+        this.cleanupTimers.delete(timer)
+        this.destroyChannel(channel)
+      },
+      (FADE_SECONDS + 0.3) * 1000,
+    )
     this.cleanupTimers.add(timer)
   }
 
@@ -2485,7 +2505,7 @@ export class MusicEngine {
   private pumpScheduler(): void {
     const ctx = this.ctx
     const channel = this.current
-    if (!(ctx && channel ) || this.disposed || this.hidden) {
+    if (!(ctx && channel) || this.disposed || this.hidden) {
       return
     }
     if (ctx.state !== 'running') {
@@ -3014,7 +3034,7 @@ export class MusicEngine {
       const ctx = this.ctx
       if (ctx && ctx.state === 'running') {
         try {
-      ctx.suspend().catch(() => undefined)
+          ctx.suspend().catch(() => undefined)
         } catch {
           // Ignore suspend failure.
         }

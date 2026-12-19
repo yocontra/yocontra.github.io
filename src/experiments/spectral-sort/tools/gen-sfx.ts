@@ -1804,7 +1804,11 @@ function synthHit(color: number, tier: number): Float64Array {
   if (color !== 3) {
     applyHighPass(out, SR, 30)
   }
-  applySaturation(out, color === 0 || color === 3 ? 1.32 : 1.12, color === 0 || color === 3 ? 0.28 : 0.14)
+  applySaturation(
+    out,
+    color === 0 || color === 3 ? 1.32 : 1.12,
+    color === 0 || color === 3 ? 0.28 : 0.14,
+  )
 
   if (tier <= 1) {
     addReverb(out, SR, {
@@ -2729,7 +2733,13 @@ function synthStar(index: number): Float64Array {
   const configs = [
     { notes: [84], starts: [0], decays: [0.22], cores: [72], amp: 0.85 },
     { notes: [84, 88], starts: [0, 0.048], decays: [0.22, 0.24], cores: [76], amp: 0.78 },
-    { notes: [88, 91, 96], starts: [0, 0.042, 0.084], decays: [0.22, 0.24, 0.28], cores: [72, 79], amp: 0.72 },
+    {
+      notes: [88, 91, 96],
+      starts: [0, 0.042, 0.084],
+      decays: [0.22, 0.24, 0.28],
+      cores: [72, 79],
+      amp: 0.72,
+    },
   ] as const
   const cfg = configs[index]!
 
