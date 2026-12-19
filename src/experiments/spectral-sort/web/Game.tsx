@@ -425,9 +425,12 @@ export default function Game() {
         <p>
           Spectral Sort controls: tap the glowing vessel that matches the lead spirit before it
           reaches the veil. Two rails can carry spirits at once, so watch both leads and release
-          late for a Resonant bonus. Keyboard: press 1, 2, 3, 4, or 5 for the amber, teal, violet,
-          crimson, or bone emitter. Press Space or Enter to confirm. Press P or Escape to pause.
-          Press R to restart. Press M to mute. Press Backspace to go back or skip the tutorial.
+          late for a Resonant bonus. The title screen offers Chapters, Daily Seance, Weekly Haunt,
+          Midnight Loop, and the Spirit Album. Keyboard: press 1, 2, 3, 4, or 5 for the amber, teal,
+          violet, crimson, or bone emitter. Press Space or Enter to confirm. Press P or Escape to
+          pause or go back. Press R to restart the current level or mode. Press M to mute. Press
+          Backspace to go back or skip the tutorial. In the Spirit Album, press 1 to 4 to switch
+          tabs.
         </p>
       </div>
       {failure ? (
