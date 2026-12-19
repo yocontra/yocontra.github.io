@@ -1,6 +1,8 @@
 ---
-import spectral from '@fontsource/spectral/files/spectral-latin-600-normal.woff2?url'
+import spectral600 from '@fontsource/spectral/files/spectral-latin-600-normal.woff2?url'
+import spectral700 from '@fontsource/spectral/files/spectral-latin-700-normal.woff2?url'
 import cinzel from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url'
+import lora from '@fontsource-variable/lora/files/lora-latin-wght-normal.woff2?url'
 import Root from '~/experiments/moonbell-manor/Root.tsx'
 import { MoonbellCrest } from '~/experiments/moonbell-manor/ui/chrome/TitleArtwork.tsx'
 import Bare from '~/layouts/Bare.astro'
@@ -26,10 +28,15 @@ import Bare from '~/layouts/Bare.astro'
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Moonbell Manor" />
     <link rel="preload" href={cinzel} as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href={spectral600} as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href={spectral700} as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href={lora} as="font" type="font/woff2" crossorigin="anonymous" />
     <style
       is:inline
-      set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}");font-weight:400 900;font-display:swap}
-      @font-face{font-family:Spectral;src:url("${spectral}");font-weight:600;font-display:swap}`}
+      set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}") format("woff2");font-weight:400 900;font-display:block}
+      @font-face{font-family:Spectral;src:url("${spectral600}") format("woff2");font-weight:600;font-display:block}
+      @font-face{font-family:Spectral;src:url("${spectral700}") format("woff2");font-weight:700;font-display:block}
+      @font-face{font-family:Lora;src:url("${lora}") format("woff2");font-weight:400 700;font-display:block}`}
     />
     <style is:inline>
       html,
@@ -50,7 +57,7 @@ import Bare from '~/layouts/Bare.astro'
         display: grid;
         place-items: center;
         background: radial-gradient(ellipse at center, #2a1839, #0d0917 68%);
-        transition: opacity 240ms ease-out;
+        transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       #manor-splash[data-ready] {
         opacity: 0;
@@ -89,16 +96,41 @@ import Bare from '~/layouts/Bare.astro'
         left: 50%;
         transform: translate(-50%, -45%) rotate(45deg);
       }
+      #manor-splash .manor-spinner {
+        position: absolute;
+        top: calc(115% + 22px);
+        left: 50%;
+        width: 22px;
+        height: 22px;
+        margin-left: -11px;
+        border-radius: 50%;
+        border: 2.2px solid rgba(200, 150, 67, 0.28);
+        border-top-color: #f6da92;
+        border-right-color: #5eead4;
+        box-sizing: border-box;
+        animation: manor-spin 0.85s linear infinite;
+      }
+      @keyframes manor-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         #manor-splash {
           transition: none;
+        }
+        #manor-splash .manor-spinner {
+          animation: none;
         }
       }
     </style>
   </Fragment>
 
   <div id="manor-splash" role="status" aria-label="Loading Moonbell Manor">
-    <div><MoonbellCrest /><span aria-hidden="true"></span></div>
+    <div>
+      <MoonbellCrest /><span aria-hidden="true"></span
+      ><i class="manor-spinner" aria-hidden="true"></i>
+    </div>
   </div>
   <script is:inline>
     document.querySelector('#manor-splash').dataset.start = performance.now()

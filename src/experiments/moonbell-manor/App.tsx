@@ -7,10 +7,29 @@ import { useMoonbellController } from './platform/useMoonbellController.ts'
 import { GameplayHud } from './ui/GameplayHud.tsx'
 import { MoonbellModals } from './ui/modals/MoonbellModals.tsx'
 
+const SPLASH_FONT_QUERIES = [
+  '700 16px Cinzel',
+  '600 16px Spectral',
+  '700 16px Spectral',
+  '400 16px Lora',
+]
+
+function waitForSplashFonts(): Promise<unknown> {
+  if (typeof document.fonts?.load !== 'function') {
+    return Promise.resolve()
+  }
+  const loads = SPLASH_FONT_QUERIES.map((q) => document.fonts.load(q).catch(() => undefined))
+  return Promise.race([
+    Promise.all([...loads, document.fonts.ready.catch(() => undefined)]),
+    new Promise<void>((resolve) => {
+      globalThis.setTimeout(resolve, 4000)
+    }),
+  ])
+}
+
 export default function App() {
   const c = useMoonbellController()
   const [rendered, setRendered] = useState(false)
-  const [ready, setReady] = useState(false)
   const [sceneLevel, setSceneLevel] = useState(c.gameState.level)
   useEffect(() => {
     if (c.gameState.status !== 'START') {
@@ -24,22 +43,43 @@ export default function App() {
     if (!rendered) {
       return
     }
+    let cancelled = false
+    let removal: ReturnType<typeof globalThis.setTimeout> | undefined
+    let timer: ReturnType<typeof globalThis.setTimeout> | undefined
+    let raf1 = 0
+    let raf2 = 0
     const splash = document.querySelector<HTMLElement>('#manor-splash')
     const remaining = splash
-      ? Math.max(0, 1200 - (performance.now() - Number(splash.dataset.start)))
+      ? Math.max(0, 500 - (performance.now() - Number(splash.dataset.start)))
       : 0
-    let removal: ReturnType<typeof globalThis.setTimeout> | undefined
-    const timer = globalThis.setTimeout(() => {
-      setReady(true)
-      if (splash) {
-        splash.dataset.ready = 'true'
-        splash.setAttribute('aria-hidden', 'true')
-        removal = globalThis.setTimeout(() => splash.remove(), 240)
+    const hideSplash = () => {
+      if (cancelled || !splash) {
+        return
       }
+      splash.dataset.ready = 'true'
+      splash.setAttribute('aria-hidden', 'true')
+      removal = globalThis.setTimeout(() => splash.remove(), 420)
+    }
+    const onFontsReady = () => {
+      if (cancelled) {
+        return
+      }
+      raf1 = globalThis.requestAnimationFrame(() => {
+        if (cancelled) {
+          return
+        }
+        raf2 = globalThis.requestAnimationFrame(hideSplash)
+      })
+    }
+    timer = globalThis.setTimeout(() => {
+      void waitForSplashFonts().then(onFontsReady)
     }, remaining)
     return () => {
+      cancelled = true
       clearTimeout(timer)
       clearTimeout(removal)
+      globalThis.cancelAnimationFrame(raf1)
+      globalThis.cancelAnimationFrame(raf2)
     }
   }, [rendered])
   const { moonCycle, activeRelic, upgrades } = c.save.meta
@@ -112,7 +152,7 @@ export default function App() {
         )}
       </div>
 
-      {ready ? <MoonbellModals c={c} /> : null}
+      {rendered ? <MoonbellModals c={c} /> : null}
     </div>
   )
 }

@@ -23,7 +23,7 @@ import { InnTouchControls, type TouchState } from './TouchControls.tsx'
 
 const SAFE_TOP = 'max(6px, var(--game-safe-top, env(safe-area-inset-top, 0px)))'
 const HEADER_CLS =
-  'absolute top-0 inset-x-0 w-full max-w-full mb-shift-bar flex items-center justify-between min-[900px]:grid min-[900px]:grid-cols-[1fr_auto_1fr] gap-1.5 bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/92 backdrop-blur-xl border-b border-[#c89643]/40 shadow-[0_6px_24px_rgba(0,0,0,0.55)] z-20'
+  'absolute top-0 inset-x-0 w-full max-w-full mb-shift-bar flex items-center justify-between min-[900px]:grid min-[900px]:grid-cols-[1fr_auto_1fr] gap-1.5 bg-gradient-to-b from-[#1a122c]/95 to-[#0f0a1b]/92 border-b border-[#c89643]/40 shadow-[0_6px_24px_rgba(0,0,0,0.55)] z-20'
 const HEADER_STYLE = {
   paddingTop: SAFE_TOP,
   paddingBottom: '6px',
@@ -35,9 +35,9 @@ const MENU_BTN_CLS =
 const SURGE_PILL_CLS =
   'h-[28px] sm:h-[30px] px-2.5 rounded-[8px] bg-gradient-to-b from-[#452811]/95 to-[#241308]/95 border border-[#e6b04c]/65 text-[10px] sm:text-[10.5px] font-bold tracking-[0.05em] text-[#f6da92] whitespace-nowrap flex items-center justify-center gap-1.5 shadow-[inset_0_1px_0_rgba(246,218,146,0.24),0_4px_12px_rgba(0,0,0,0.48)]'
 const PROMPT_BOX_CLS =
-  'min-h-[34px] max-w-full px-3.5 py-1.5 rounded-[10px] border text-[13px] font-semibold shadow-[inset_0_1px_0_rgba(246,218,146,0.2),0_8px_22px_rgba(0,0,0,0.58)] backdrop-blur-xl flex items-center gap-2'
+  'min-h-[34px] max-w-full px-3.5 py-1.5 rounded-[10px] border text-[13px] font-semibold shadow-[inset_0_1px_0_rgba(246,218,146,0.2),0_8px_22px_rgba(0,0,0,0.58)] flex items-center gap-2'
 const KEYCAP_BAR_CLS =
-  'h-[32px] px-3.5 rounded-[10px] bg-gradient-to-b from-[#1d1430]/90 to-[#110b1f]/90 backdrop-blur-md text-[#d5c7e3] text-[12px] font-medium border border-[#c89643]/35 shadow-[0_6px_18px_rgba(0,0,0,0.48)] flex items-center justify-center gap-3'
+  'h-[32px] px-3.5 rounded-[10px] bg-gradient-to-b from-[#1d1430]/90 to-[#110b1f]/90 text-[#d5c7e3] text-[12px] font-medium border border-[#c89643]/35 shadow-[0_6px_18px_rgba(0,0,0,0.48)] flex items-center justify-center gap-3'
 const PROMPT_TONE: Record<ContextActionTone, string> = {
   emerald: 'bg-gradient-to-b from-[#114540] to-[#0a2624] border-[#5eead4]/75 text-[#f0fdfa]',
   violet: 'bg-gradient-to-b from-[#3b195e] to-[#1f0d33] border-[#d8b4fe]/75 text-[#faf5ff]',

@@ -3,6 +3,7 @@ export interface FontFaceDef {
   readonly url: string
   readonly weight: string
   readonly style?: 'normal' | 'italic'
+  readonly display?: 'swap' | 'block'
 }
 
 /** Injects self-hosted WOFF2 font faces once under the given style tag ID. */
@@ -14,7 +15,7 @@ export function installFontFaces(styleId: string, faces: readonly FontFaceDef[])
     .map(
       (face) =>
         `@font-face{font-family:'${face.family}';src:url('${face.url}') format('woff2');` +
-        `font-weight:${face.weight};font-style:${face.style ?? 'normal'};font-display:swap;}`,
+        `font-weight:${face.weight};font-style:${face.style ?? 'normal'};font-display:${face.display ?? 'swap'};}`,
     )
     .join('')
   const style = document.createElement('style')

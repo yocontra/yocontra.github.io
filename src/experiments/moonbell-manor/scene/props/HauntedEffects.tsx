@@ -19,7 +19,7 @@ const POPUP_TONES: Record<WorldPopup['tone'], readonly [string, string]> = {
   gold: ['from-[#422610]/95 to-[#241308]/95 border-[#e6b04c]/90 text-[#f7e7c4]', '#f6da92'],
 }
 const POPUP_CLS =
-  'pointer-events-none select-none inline-flex items-center justify-center gap-1.5 h-[26px] px-3 rounded-[9px] bg-gradient-to-b border backdrop-blur-md text-[11.5px] font-bold tracking-[0.06em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_6px_18px_rgba(0,0,0,0.68)]'
+  'pointer-events-none select-none inline-flex items-center justify-center gap-1.5 h-[26px] px-3 rounded-[9px] bg-gradient-to-b border text-[11.5px] font-bold tracking-[0.06em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_6px_18px_rgba(0,0,0,0.68)]'
 const POPUP_STYLE = { textShadow: '0 1px 2px rgba(0,0,0,0.85)', fontFamily: THEME.displayFont }
 
 function FloatingScorePopupInner({

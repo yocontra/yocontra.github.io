@@ -17,12 +17,12 @@ installWebViewTouchHygiene()
 installStandaloneViewportSync()
 ensureSafePointerLockPatch()
 installFontFaces('moonbell-manor-fonts', [
-  { family: 'Cinzel', url: cinzel, weight: '400 900' },
-  { family: 'Lora', url: lora, weight: '400 700' },
-  { family: 'Lora', url: loraItalic, weight: '400 700', style: 'italic' },
-  { family: 'Spectral', url: spectral600, weight: '600' },
-  { family: 'Spectral', url: spectral700, weight: '700' },
-  { family: 'Spectral', url: spectral800, weight: '800' },
+  { family: 'Cinzel', url: cinzel, weight: '400 900', display: 'block' },
+  { family: 'Lora', url: lora, weight: '400 700', display: 'block' },
+  { family: 'Lora', url: loraItalic, weight: '400 700', style: 'italic', display: 'block' },
+  { family: 'Spectral', url: spectral600, weight: '600', display: 'block' },
+  { family: 'Spectral', url: spectral700, weight: '700', display: 'block' },
+  { family: 'Spectral', url: spectral800, weight: '800', display: 'block' },
 ])
 
 export default function Root() {

@@ -40,7 +40,7 @@ const POPUP_TONE: Record<ContextActionTone, { cls: string; fill: string; stroke:
 const BTN_CLS =
   'pointer-events-auto cursor-pointer select-none inline-flex flex-col items-center bg-transparent border-0 p-0 active:scale-95 transition-transform focus:outline-none'
 const PILL_CLS =
-  'inline-flex items-center justify-center gap-1.5 min-h-[28px] px-3 rounded-[9px] bg-gradient-to-b backdrop-blur-md border text-[11.5px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_8px_20px_rgba(0,0,0,0.72)]'
+  'inline-flex items-center justify-center gap-1.5 min-h-[28px] px-3 rounded-[9px] bg-gradient-to-b border text-[11.5px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_8px_20px_rgba(0,0,0,0.72)]'
 
 function WorldActionPopupInner({
   position,

@@ -39,7 +39,7 @@ const FRAME_TONES: Record<ModalTone, readonly [string, string]> = {
   manor: ['border-[#c89643]/60', '32,22,52|21,15,36|14,10,25|246,218,146,0.24|200,150,67,0.2'],
 }
 const FRAME_OUTER =
-  'mb-scroll relative w-full max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)] overflow-y-auto flex flex-col items-center backdrop-blur-xl border rounded-[16px] sm:rounded-[18px] p-2.5 min-[380px]:p-3.5 sm:p-6 [@media(min-height:740px)]:sm:p-7 [@media(max-height:450px)]:p-2.5 [@media(max-height:360px)]:p-2'
+  'mb-scroll relative w-full max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)] overflow-y-auto flex flex-col items-center border rounded-[16px] sm:rounded-[18px] p-2.5 min-[380px]:p-3.5 sm:p-6 [@media(min-height:740px)]:sm:p-7 [@media(max-height:450px)]:p-2.5 [@media(max-height:360px)]:p-2'
 const FRAME_WIDTH_DEFAULT = 'max-w-[424px] sm:max-w-[480px] md:max-w-[504px]'
 const FRAME_WIDTH_WIDE = 'max-w-[900px]'
 const FRAME_INNER =
@@ -106,7 +106,7 @@ const BANNER_TONES: Record<BannerTone, readonly [string, string]> = {
   ],
 }
 const BANNER_WRAP =
-  'relative inline-flex items-center justify-center gap-2 bg-gradient-to-r backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_28px_rgba(0,0,0,0.62)] max-w-[94%]'
+  'relative inline-flex items-center justify-center gap-2 bg-gradient-to-r shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_28px_rgba(0,0,0,0.62)] max-w-[94%]'
 
 export function GameBannerRibbon({
   text,
