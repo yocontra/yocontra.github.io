@@ -39,7 +39,10 @@
 //              tight-ring taps, zero extra fetches)
 //   q <  0.85: 3 + 6 DOF + 4 tight + 3 mid + 4 wide + 2 streak = 22 taps
 //   q <  0.65: 3 + 5 DOF + 2 tight + 2 mid + 2 wide + 2 streak = 16 taps
-//   q <  0.45: 3 + 4 DOF + 2 tight + 2 mid + 2 wide + 2 streak = 15 taps
+//   q <  0.45: 3 + 2 DOF + 2 tight + 1 mid + 1 wide + 2 streak = 11 taps
+//   q <  0.25: 3 base/CA taps only; no DOF gather or bloom ring taps (the
+//              3D target is 0.14 MP and is bilinearly upscaled, so extra
+//              taps are invisible while costing fill on slow phones)
 //   All tiers renormalize kernel weights so brightness/bokeh balance holds.
 
 @group(0) @binding(0) var srcTex: texture_2d<f32>;
@@ -365,7 +368,8 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     var midN: i32 = 4;
     var wideN: i32 = 6;
     var streakPairs: i32 = 2;
-    if (q < 0.45) { dofN = 4; tightN = 2; midN = 2; wideN = 2; streakPairs = 1; }
+    if (q < 0.25) { dofN = 0; tightN = 0; midN = 0; wideN = 0; streakPairs = 0; }
+    else if (q < 0.45) { dofN = 2; tightN = 2; midN = 1; wideN = 1; streakPairs = 1; }
     else if (q < 0.65) { dofN = 5; tightN = 2; midN = 2; wideN = 2; streakPairs = 1; }
     else if (q < 0.85) { dofN = 6; tightN = 4; midN = 3; wideN = 4; streakPairs = 1; }
 
@@ -412,7 +416,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     // --- Crisp depth of field (controlled highlight-weighted bokeh gather)
     var col = base.rgb;
     let radC = abs(cocC);
-    if (radC > 0.35) {
+    if (radC > 0.35 && dofN > 0) {
         let ign = fract(52.9829189 * fract(dot(in.pos.xy, vec2<f32>(0.06711056, 0.00583715))));
         let rot = ign * 6.2831853;
         // Highlight-weighted gather: bright practicals resolve into creamy,

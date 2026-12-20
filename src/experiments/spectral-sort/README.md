@@ -70,31 +70,43 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 
 ## Rendering & performance — v13
 
-- **Target & pipeline (`render.as`):** HDR scene → LDR film post → FXAA 3.11 → vector
-  HUD/Rive composite. The 3D scene target runs a 0.60 → 0.45 → 0.32 → 0.22 → 0.14 MP
-  adaptive ladder (1280 px full-quality side cap) driven by the controller in `main.as`.
-  Frame time is measured with the raw delta (not the clamped sim dt) to hold a 54 fps
-  floor: sub-15 fps jumps straight to the floor, 15–30 fps drops steeply, 30–44 fps steps
-  down, 44–52 fps needs two bad windows, and 52–58.5 fps holds. Recovery climbs one band
-  only after sustained >58.5 fps plus hysteresis. Drops jump directly to the band implied
-  by quality; targets are recreated only on a band change. The Rive vector HUD stays at
-  native canvas resolution at every tier, FXAA smooths the upscaled plate, and the first
-  second after boot is a warm-up gate so shader compilation cannot trigger a false drop.
-  Isolated >0.75 s frame gaps (tab hide/restore, sleep, compositor hitch) reset the
-  measurement window instead of forcing a drop; three in a row force the floor.
-  On a capable GPU the controller stays at tier 0 / 0.60 MP.
+- **Target & pipeline (`render.as` + `web/perf.ts`):** HDR scene → film post → FXAA
+  3.11 → vector HUD/Rive composite. At tiers 4–5 (q < 0.25) the post pass writes straight
+  to the GPU canvas, skipping the LDR target and FXAA pass. The 3D scene target runs a
+  0.60 → 0.45 → 0.32 → 0.22 → 0.14 → 0.075 MP adaptive ladder (1280 px full-quality side
+  cap) driven by quality q 0.08–1.0. Compact layouts (CSS min side ≤ 520, i.e. phones in
+  portrait or landscape) start in the phone tier q=0.42 / 0.32 MP instead of full desktop
+  quality; the controller climbs only after stable >59.2 fps (three 0.8 s windows, 2.2 s
+  cooldown, hysteresis between bands), so fast phones return toward full quality while
+  slower ones drop to the tier that holds 60 fps. Frame time uses the raw delta (not the
+  clamped sim dt): sub-15 fps jumps to the floor, <30 fps drops hard (or a steep step from
+  15–30), <46 and <54 step down immediately, 54–58.5 fps needs two bad windows, and
+  58.5–59.2 fps holds for 60 Hz jitter. A 1.25 s real-time warm-up (not the clamped sim
+  clock) absorbs shader compilation; isolated >0.75 s frame gaps reset the measurement
+  window, three in a row force the floor, and a layout resize restarts the window.
+  The Rive vector HUD/compositing canvas is capped in `web/perf.ts` at
+  `min(devicePixelRatio, 2)` and 4.2 MP (2x on a 3x iPhone instead of 3x, cutting the
+  redrawn backing store from ~2.2 MP to ~1 MP on iPhone 13 mini); a host fallback
+  (`CanvasBackingRatio`) steps that backing ratio down 0.25 at a time (2 → 1.5 → 1.25 →
+  1) after sustained <55 fps (two 1.2 s windows after a 2.5 s settle), never back up,
+  ignoring hidden tabs and >250 ms hitches. `rive.wasm` is bundled and preloaded locally
+  by the Astro page instead of loading from unpkg.
 - **Scene (`scene.wgsl`):** raymarched séance table in a gothic chamber with 12 distinct
   chapter backdrops (landmark motifs, palettes, mood lighting). Spirit pearls and their
   resonance ring are intersected analytically once per primary ray (exact ray-sphere +
   planar ring glow) instead of being folded into every sphere-trace, normal, shadow and
   AO step; primary rays skip the enclosed ghost SDF, which only interior/refraction/shadow
-  rays evaluate. Quality tiers 0–4 map to primary step caps 64/56/48/40/30, conservative
-  step scales 0.90→0.98, cloche refraction 14/12/10/8/10 (the emergency floor keeps 10 so
-  the ghost stays intact), flame samples 8/6/4/3/2, soft-shadow steps 4/3/2/2/1, AO
-  2/2/1/1/1. Emergency tier 4 omits the decorative background props and dust/high-frequency
-  moonbeam noise while keeping the table, track, pearls, cloche, ghost, candles, gate and
-  HUD. Track evaluation keeps precomputed polar angles, skipped hairpin boxes, and
-  up-facing-only orb caustic pools.
+  rays evaluate. Quality tiers 0–5 map to primary step caps 64/56/48/40/30/22,
+  conservative step scales 0.90/0.92/0.95/0.97/0.98/0.98, cloche refraction
+  14/12/10/8/10/8, flame samples 8/6/4/3/2/1, soft-shadow steps 4/3/2/2/1/0 and AO taps
+  2/2/1/1/1/0. Phone tiers 3–5 skip the decorative background props and expensive
+  per-pixel loops (per-orb local lights, orb caustic pools, varnish orb/emitter
+  reflections, the second orb halo, drifting wisps/motes/embers, candle cone/smoke, dust
+  and moonbeam smoke noise, glass dust film/motes, sigil border/rune/mote layers); tier 5
+  also drops candelabra stems, soft shadow and AO mapScene taps so the 22-step / 0.075 MP
+  emergency floor stays cheap enough for older phones. The table, track, pearls, cloche,
+  ghost, candles, gate and HUD stay intact at every tier. Track evaluation keeps
+  precomputed polar angles, skipped hairpin boxes, and up-facing-only orb caustic pools.
 - **Serpentine track:** a low raised obsidian channel generated from an exact, leak-free
   track SDF along the sim path (four lanes: outer R=1.74 10°→170°, left hairpin, middle
   R=1.40 164°→16°, right hairpin, inner R=1.06 22°→158°, left hairpin, core R=0.72
@@ -126,7 +138,8 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   strips; the spirit reacts to mood/pop/flash/win.
 - **Post (`post.wgsl`):** depth-masked chapter grades, hue-preserving ACES rolloff,
   protected jewel orbs and warm practicals, tightened DOF, softened vignette, dither/film
-  grain, cue-reactive spectral bloom/streak/CA. Post taps 29→22/16/15, DOF taps ≤8.
+  grain, cue-reactive spectral bloom/streak/CA. Post taps 29→22/16/11; tiers 4–5 use only
+  the base/CA taps (no DOF gather or bloom rings) and draw directly to the canvas.
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). This fixed
@@ -156,13 +169,13 @@ game/
                    audio/haptics, camera, adaptive quality/resolution controller, host
                    bridge writes (cursor, musicTrack, musicMute), aim-guide projection
   render.as        GPU renderer, UBO v2 (1200 B, 32 orbs), h10.w quality tier, adaptive
-                   0.60–0.14 MP 3D target (vector HUD stays native), project(),
-                   screenToPlane(), FXAA
+                   0.60–0.075 MP 3D target + phone preset, direct-canvas post at tiers
+                   4–5, project(), screenToPlane(), FXAA
   hud.as           reusable ControlSpec/drawControl toolkit + all screens; Zuma play HUD,
                    tutorial, chapters/levels/album/pause/result
   scene.wgsl       gothic séance scene, exact serpentine track inlay, analytic ray-sphere
-                   orbs and resonance ring, veiled wraith, adaptive quality tiers 0–4
-  post.wgsl        film post pipeline + adaptive tap tiers
+                   orbs and resonance ring, veiled wraith, adaptive quality tiers 0–5
+  post.wgsl        film post pipeline + adaptive tap tiers (base-only at phone floors)
   fxaa.wgsl        FXAA 3.11
   audio/*.wav      42 synthesized SFX/ambient assets (ambient 10.0 s @ 32 kHz)
   fonts/*.ttf      Cormorant Garamond SemiBold/Italic, Spectral Regular/Italic,
@@ -170,8 +183,10 @@ game/
 tools/
   gen-collection.ts, gen-sfx.ts, gen-levels.ts, verify-seeds.ts
 lookdev/           look-dev Rive project (4 art directions; macro = chosen)
-web/Game.tsx       React host: @rive-app/webgl2, splash, bridge, host cursor, Web Audio music
-web/music.ts       procedural MusicEngine, deterministic per-track score generator
+ web/Game.tsx       React host: @rive-app/webgl2 (local bundled rive.wasm), splash, bridge,
+                    host cursor, Web Audio music
+ web/perf.ts        capped Rive canvas backing DPR + slow-phone CanvasBackingRatio fallback
+ web/music.ts       procedural MusicEngine, deterministic per-track score generator
 public/experiments/spectral-sort/spectral-sort.riv  published signed game
 ```
 
@@ -210,8 +225,8 @@ bun tools/gen-sfx.ts
 # Web (repo root)
 bun run dev                           # /experiments/spectral-sort/
 bun run build
-bunx oxlint --deny-warnings src/experiments/spectral-sort/tools/*.ts src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/music.ts
-bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/music.ts src/experiments/spectral-sort/tools/gen-sfx.ts src/pages/experiments/spectral-sort/index.astro
+ bunx oxlint --deny-warnings src/experiments/spectral-sort/tools/*.ts src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/perf.ts src/experiments/spectral-sort/web/music.ts
+ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/perf.ts src/experiments/spectral-sort/web/music.ts src/experiments/spectral-sort/tools/gen-sfx.ts src/pages/experiments/spectral-sort/index.astro
 ```
 
 ## Verified state
@@ -223,7 +238,9 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spec
   for an explicit go-ahead. The web runtime rejects unsigned `.riv` files, so
   `public/experiments/spectral-sort/spectral-sort.riv` remains the previous signed build
   from commit `343aab75` (**5.13 MB**, sha256 `da66ccc8…`), and the site still serves that
-  older build. After approval or reset, run `rive game --publish` in
+  older build. Host-side changes (`web/Game.tsx`, `web/perf.ts`, `index.astro`) ship with
+  the site build and do not depend on signing; the Rive script/renderer optimizations need
+  the signed publish. After approval or reset, run `rive game --publish` in
   `src/experiments/spectral-sort` and copy `game/build/spectral-sort.riv` to
   `public/experiments/spectral-sort/`.
 - **Live browser:** earlier idle measurements on deployed build `343aab75` were 58–60 fps
@@ -231,35 +248,46 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spec
   88–109 from unrelated processes), that deployed build measured 41–48 fps in Chromium at
   1440×900 DPR 2 and 1365×768 in WebKit. The latest performance overhaul has not been
   browser-tested because it is unpublished; local CLI checks cover it until the next
-  authorized signed publish.
-- **Software bench (latest source, `rive game --bench=60`, host load average ~90–100 from
-  unrelated processes):** full tier 0.60 MP mean **31.0 ms** (p50 30.6, p95 42.7); forced
-  emergency floor (tier 4, 0.14 MP) mean **14.9 ms** (p50 14.2, p95 25.0). Under similar
-  load before the analytic-orb change, full quality measured **40.4 ms** mean; skipping
-  the mapScene orb loop alone saved **~7.3 ms**. Both full and floor runs kept memory flat
-  at 53→53 wasm pages. Re-run on an idle host before release sign-off.
-- **Adaptive-runtime validation (CLI headless):** a temporary forced `setQuality(0.15)`
-  mid-run rebuilt the 0.14 MP target in place (0 errors/0 warnings); before/after captures
-  showed the expected LOD switch. Full-quality captures after the analytic-orb refactor
-  verified round pearls, resonance ring, cloche/ghost, rails and HUD; forced tier-4
-  captures verified the ghost stays intact, all four lanes stay continuous, the HUD stays
-  sharp, and only decorative background props/fine dust are omitted.
+  authorized signed publish. The iPhone 13 mini Simulator (iOS 27.0, Safari) loaded the
+  deployed build with the new host cap reporting a 750×1328 backing store (down from
+  1125×1992); its absolute frame rate was unusable while the host ran at load average
+  235–515, so device FPS still needs a measurement once a signed build is available.
+- **Software bench (latest source, `rive game --bench=60`, M2 Max headless, host load
+  average ~29–48 from unrelated processes):** full quality (tier 0, 0.60 MP) mean
+  **17.0 ms** (p50 17.5, p95 24.9); tier 4 (0.14 MP) mean **5.35 ms** (p50 4.08, p95
+  14.6); tier 5 (0.075 MP) mean **4.43 ms** (p50 3.52, p95 9.91). A reference run with the
+  renderer's 3D passes skipped (Rive artboard/HUD only) measured 2.15 ms mean under
+  similar load, so the floor's remaining scene+post GPU work is a few milliseconds on
+  this desktop GPU. Before the analytic-orb change, full quality measured 40.4 ms mean
+  under similar load and skipping the mapScene orb loop saved ~7.3 ms. Memory stayed flat
+  at 53→53 wasm pages in every run. These are desktop Metal numbers, not phone timings;
+  re-run on an idle host and on device after the signed build is refreshed.
+- **Adaptive-runtime validation (CLI headless):** phone-tier captures at 375×664 and
+  664×375 for the q=0.42 preset (0.32 MP), forced tier 4 (0.14 MP) and forced tier 5
+  (0.075 MP) verified the direct-to-canvas post path (LDR target and FXAA skipped at
+  tiers 4–5), readable ghost/pearls/rails and a sharp HUD; only decorative props, dust and
+  fine particle layers are omitted at the floors. Full-quality desktop title capture
+  remained unchanged. `CanvasBackingRatio` simulation stepped 2 → 1.75 → 1.5 → 1.25 → 1
+  under sustained 10 fps after the 2.5 s warm-up, made zero drops at 60 fps, and ignored
+  hidden tabs and >250 ms frame gaps.
 - **Music uniqueness check:** all 300 campaign levels have unique score hashes and
   unique `(bpm, root, mode, melodyMotif, arpPattern, progressionHash, melodyHash)` tuples
   across 305 checked IDs (300 campaign + 3 menu + title + tutorial); SSR instantiation safe.
 - **SFX:** all 42 WAVs validated (PCM16 mono, peak/RMS sane, unique SHA-256, deterministic
   rebuild, no clicks/silence); 42 assets embedded in `.riv`.
-- **Local visual proof (latest source, CLI headless render):** full-quality and forced
-  tier-4 title + clean-play captures at 1365×768 inspected after the orb/ring and
-  adaptive-resolution changes. Analytic pearls render as exact smooth spheres, the
-  resonance ring glows around the suggested pearl, the ghost stays readable through the
-  cloche, and satin-brass rails remain continuous across all four lanes. Earlier captures
-  cover title at 1600×1000, 844×390 and 390×844, clean play, pause, tutorial welcome + aim
-  + fire, and 220% channel-rim closeups. Daily Séance label + subline centered; all
-  buttons route through `drawControl`; SWAP dock label centered; desktop tutorial card
-  clears the middle lane; experiment thumbnail refreshed from the 1600×1000 title capture.
-- **Web:** `bun run build` 21 pages; `biome check` + `oxlint --deny-warnings` clean on
-  changed TS/Astro. Spectral Sort is listed on `/experiments/`.
+- **Local visual proof (latest source, CLI headless render):** desktop full-quality title
+  at 1365×768 plus phone-tier title, tutorial and landscape captures at 375×664 / 664×375
+  (q=0.42 preset, forced tier 4 and forced tier 5) inspected. Analytic pearls render as
+  smooth spheres, the resonance ring glows around the suggested pearl, the ghost stays
+  readable through the cloche, the satin-brass lanes remain continuous, and the HUD stays
+  crisp at every tier. Earlier captures cover title at 1600×1000, 844×390 and 390×844,
+  clean play, pause, tutorial welcome + aim + fire, and 220% channel-rim closeups. Daily
+  Séance label + subline centered; all buttons route through `drawControl`; SWAP dock
+  label centered; desktop tutorial card clears the middle lane; experiment thumbnail
+  refreshed from the 1600×1000 title capture.
+- **Web:** `bun run build` 21 pages; `astro check` 0 errors/0 warnings/0 hints;
+  `biome check` + `oxlint --deny-warnings` clean on changed TS/Astro. Spectral Sort is
+  listed on `/experiments/`.
 
 ## Notes / limits
 

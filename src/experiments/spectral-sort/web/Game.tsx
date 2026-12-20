@@ -5,13 +5,19 @@ import {
   Fit,
   Layout,
   Rive,
+  RuntimeLoader,
   type ViewModelInstanceBoolean,
   type ViewModelInstanceNumber,
   type ViewModelInstanceString,
 } from '@rive-app/webgl2'
+import riveWasmUrl from '@rive-app/webgl2/rive.wasm?url'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { MusicEngine } from './music.ts'
+import { CanvasBackingRatio } from './perf.ts'
+
+RuntimeLoader.setWasmUrl(riveWasmUrl)
+RuntimeLoader.setWasmFallbackUrl(null)
 
 const RIV_SRC = '/experiments/spectral-sort/spectral-sort.riv'
 const SAVE_KEY = 'spectral-sort-save-v1'
@@ -228,6 +234,7 @@ export default function Game() {
     let lastCursor = -1
     let lastMusicTrack = Number.NaN
     let lastMusicMute: boolean | null = null
+    const backingRatio = new CanvasBackingRatio()
 
     // Procedural score engine: created client-side only; the AudioContext is
     // created lazily on the first pointer/key gesture via resumeAudio below.
@@ -331,6 +338,10 @@ export default function Game() {
           music.setMuted(muted)
         }
       }
+      const nextDpr = backingRatio.tick(now, loaded && !document.hidden)
+      if (nextDpr > 0 && rive) {
+        rive.resizeDrawingSurfaceToCanvas(nextDpr)
+      }
       rafId = requestAnimationFrame(poll)
     }
 
@@ -398,10 +409,11 @@ export default function Game() {
       if (bootProp) {
         bootProp.value = readSavedGame() ?? ''
       }
-      rive.resizeDrawingSurfaceToCanvas()
+      const loadedNow = performance.now()
+      rive.resizeDrawingSurfaceToCanvas(backingRatio.start(canvas, loadedNow))
       rive.play()
       loaded = true
-      loadedAt = performance.now()
+      loadedAt = loadedNow
       stopLoop()
       rafId = requestAnimationFrame(poll)
     }
@@ -410,7 +422,7 @@ export default function Game() {
       if (disposed || failed || !loaded || !rive) {
         return
       }
-      rive.resizeDrawingSurfaceToCanvas()
+      rive.resizeDrawingSurfaceToCanvas(backingRatio.resize(canvas))
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {

@@ -2,9 +2,11 @@
 // pass -> FXAA 3.11 pass, composited into the Rive artboard. All game dynamics
 // travel in one 1200-byte uniform buffer (layout shared with scene.wgsl /
 // post.wgsl), UBO v2: orbs (32 slots), resonance, pointer parallax, shake,
-// zoom, and the adaptive quality tier in h10.w. Scene/post targets resize only
-// on layout resize at a fixed ~0.60 MP budget (HUD stays crisp on top);
-// nothing resizes per frame.
+// zoom, and the adaptive quality tier in h10.w. Scene/post targets resize
+// only when adaptive quality changes bands or layout resizes (HUD stays
+// crisp on top); nothing resizes per frame. At the emergency floor the post
+// pass writes straight to the GPU canvas, dropping the LDR target and FXAA
+// pass so slow phones pay for one fewer full-target pass.
 
 import { Context } from "rive/host";
 import { Renderer } from "rive/renderer";
@@ -80,6 +82,7 @@ export class RenderCore {
     resTier: i32 = 0;
     targetW: i32 = 0;
     targetH: i32 = 0;
+    private phonePreset: bool = false;
 
     orbPos: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
     orbMeta: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
@@ -182,22 +185,25 @@ export class RenderCore {
         // q drives both the shader tier (h10.w) and, across wide hysteresis
         // bands, the 3D target pixel budget. A tier change recreates the HDR
         // target once and then stays put, so normal quality nudges never
-        // allocate textures or hitch. On a slow GPU the floor is q=0.15 with a
-        // 0.14 MP target; on a fast GPU q stays 1.0 and the target stays 0.60 MP.
-        if (q < 0.15) { q = 0.15; }
+        // allocate textures or hitch. On a slow phone the floor is q=0.08 with
+        // a 0.075 MP target (tier 5); on a fast GPU q stays 1.0 and the target
+        // stays 0.60 MP.
+        if (q < 0.08) { q = 0.08; }
         if (q > 1.0) { q = 1.0; }
         this.quality = q;
         // Drops jump straight to the band implied by q (so an emergency drop
-        // reaches 0.14 MP in one step); recovery climbs one band at a time
+        // reaches the floor in one step); recovery climbs one band at a time
         // only after q clears a higher hysteresis threshold.
         let lowBand = 0;
-        if (q < 0.24) { lowBand = 4; }
+        if (q < 0.14) { lowBand = 5; }
+        else if (q < 0.24) { lowBand = 4; }
         else if (q < 0.36) { lowBand = 3; }
         else if (q < 0.55) { lowBand = 2; }
         else if (q < 0.76) { lowBand = 1; }
         let nt = this.resTier;
         if (lowBand > nt) { nt = lowBand; }
-        if (nt == 4 && q > 0.33) { nt = 3; }
+        if (nt == 5 && q > 0.145) { nt = 4; }
+        else if (nt == 4 && q > 0.33) { nt = 3; }
         else if (nt == 3 && q > 0.48) { nt = 2; }
         else if (nt == 2 && q > 0.68) { nt = 1; }
         else if (nt == 1 && q > 0.88) { nt = 0; }
@@ -217,6 +223,19 @@ export class RenderCore {
         this.width = width;
         this.height = height;
         this.scale = scale;
+        // A compact CSS side (<= 520) identifies a phone in portrait or
+        // landscape. Apply a mid-tier start the first time we see such a
+        // layout (even if Rive invoked resize once earlier with the desktop
+        // artboard size) so the first seconds already approach 60 fps, then
+        // let the adaptive controller climb toward full quality on capable
+        // devices. Never reset a quality the controller already adjusted.
+        if (!this.phonePreset && (width <= 520.0 || height <= 520.0)) {
+            this.phonePreset = true;
+            if (this.quality > 0.999) {
+                this.quality = 0.42;
+                this.resTier = 2;
+            }
+        }
         this.updateTargets();
     }
 
@@ -246,17 +265,19 @@ export class RenderCore {
         let aspect = w / h;
         // `scale` from Layout.resize is device pixels per layout point (DPR).
         // Clamp to [1, 2]: crisp native density on 1x and Retina panels
-        // without paying 9x pixels at 3x. The target ignores quality — the
-        // adaptive tier lives in the UBO (h10.w), never in resolution.
+        // without paying 9x pixels at 3x. The adaptive tier lives in the UBO
+        // (h10.w) and drives both the shader tier and this pixel ladder.
         let dpr = this.scale;
         if (dpr < 1.0) { dpr = 1.0; }
         if (dpr > 2.0) { dpr = 2.0; }
         // Adaptive pixel budget ladder, preserving aspect: full quality caps
         // the 3D scene target at ~0.60 MP (1280 max side), then sustained low
-        // FPS steps the target down through 0.45 / 0.32 / 0.22 / 0.14 MP via
-        // the hysteresis bands in setQuality(). The Rive vector HUD is still
-        // painted at native canvas resolution, and FXAA smooths the upscaled
-        // 3D plate. Targets are only recreated on a band change, not per frame.
+        // FPS steps the target down through 0.45 / 0.32 / 0.22 / 0.14 / 0.075
+        // MP via the hysteresis bands in setQuality(). The host caps the Rive
+        // HUD's canvas backing DPR at 2x (with its own slow-device fallback),
+        // and FXAA smooths the upscaled 3D plate except at tiers 4-5, where
+        // post draws straight to the canvas. Targets are only recreated on a
+        // band change, not per frame.
         let budgetPx: f64 = 600000.0;
         if (this.resTier == 1) {
             budgetPx = 450000.0;
@@ -264,8 +285,10 @@ export class RenderCore {
             budgetPx = 320000.0;
         } else if (this.resTier == 3) {
             budgetPx = 220000.0;
-        } else if (this.resTier >= 4) {
+        } else if (this.resTier == 4) {
             budgetPx = 140000.0;
+        } else if (this.resTier >= 5) {
+            budgetPx = 75000.0;
         }
         let MAX_SIDE: f64 = 1280.0;
         let nativePx = w * dpr * h * dpr;
@@ -877,9 +900,15 @@ export class RenderCore {
         pass1.draw(3);
         pass1.finish();
 
-        // Pass 2: film post/tone -> offscreen LDR target (canvas format).
+        let skipFxaa = this.quality < 0.25;
+        // Pass 2: film post/tone. Normally targets the offscreen LDR texture;
+        // at the emergency floor it writes straight to the GPU canvas and
+        // skips FXAA entirely (the upscaled 3D plate is already soft at
+        // 0.14 MP, and dropping the pass saves mobile fill/memory).
         let att2 = new GPUColorAttachment();
-        att2.view = ldrView;
+        if (!skipFxaa) {
+            att2.view = ldrView;
+        }
         att2.loadOp = LoadOp.clear;
         att2.storeOp = StoreOp.store;
         att2.clearA = 1.0;
@@ -892,17 +921,19 @@ export class RenderCore {
         pass2.finish();
 
         // Pass 3: FXAA on the LDR image -> GPU canvas, then blit into Rive.
-        let att3 = new GPUColorAttachment();
-        att3.loadOp = LoadOp.clear;
-        att3.storeOp = StoreOp.store;
-        att3.clearA = 1.0;
-        let pd3 = new GPUPassDesc();
-        pd3.color = [att3];
-        let pass3 = canvas.beginRenderPass(pd3);
-        pass3.setPipeline(fxaaPipeline);
-        pass3.setBindGroup(0, fxaaGroup);
-        pass3.draw(3);
-        pass3.finish();
+        if (!skipFxaa) {
+            let att3 = new GPUColorAttachment();
+            att3.loadOp = LoadOp.clear;
+            att3.storeOp = StoreOp.store;
+            att3.clearA = 1.0;
+            let pd3 = new GPUPassDesc();
+            pd3.color = [att3];
+            let pass3 = canvas.beginRenderPass(pd3);
+            pass3.setPipeline(fxaaPipeline);
+            pass3.setBindGroup(0, fxaaGroup);
+            pass3.draw(3);
+            pass3.finish();
+        }
 
         let sx = <f32>(this.width / <f64>canvas.width);
         let sy = <f32>(this.height / <f64>canvas.height);

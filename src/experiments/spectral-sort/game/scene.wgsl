@@ -60,20 +60,23 @@ fn orbCount() -> i32 {
 }
 
 // ---------------------------------------------------------------- adaptive quality tiers
-// UBO h10.w (byte offset 172) carries the renderer's adaptive quality (0.15..1.0).
+// UBO h10.w (byte offset 172) carries the renderer's adaptive quality (0.08..1.0).
 // q <= 0 (unwritten / default) or NaN means full quality. Lower tiers shrink every
 // heavy bounded loop via dynamic caps while keeping the same shading equations, so
-// brightness, hue and layout stay stable across tiers (no popping). Tier 4 is an
-// emergency floor used together with the 0.14 MP render target for very slow GPUs.
+// brightness, hue and layout stay stable across tiers (no popping). Tiers 4 and 5
+// are phone fallbacks (0.14 MP and 0.075 MP targets); tier 5 also drops AO/shadow
+// mapScene taps and uses the minimum primary step cap so older phones hold 60 fps.
 fn qualityLevel() -> f32 {
     let q = F.h10.w;
-    if (q > 0.0) { return clamp(q, 0.15, 1.0); }
+    if (q > 0.0) { return clamp(q, 0.08, 1.0); }
     return 1.0;
 }
 
-// 0 = full (q >= 0.85), 1 = q < 0.85, 2 = q < 0.65, 3 = q < 0.45, 4 = q < 0.25
+// 0 = full (q >= 0.85), 1 = q < 0.85, 2 = q < 0.65, 3 = q < 0.45,
+// 4 = q < 0.25 (0.14 MP), 5 = q < 0.15 (0.075 MP emergency)
 fn qualityTier() -> i32 {
     let q = qualityLevel();
+    if (q < 0.15) { return 5; }
     if (q < 0.25) { return 4; }
     if (q < 0.45) { return 3; }
     if (q < 0.65) { return 2; }
@@ -81,11 +84,12 @@ fn qualityTier() -> i32 {
     return 0;
 }
 
-// primary raymarch step cap: 64 / 56 / 48 / 40 / 30. Analytic orb hits and the
-// skipped primary ghost SDF free up enough work to keep the upper tiers rich;
-// the emergency tier leans on the reduced target and conservative strides.
+// primary raymarch step cap: 64 / 56 / 48 / 40 / 30 / 22. Analytic orb hits and
+// the skipped primary ghost SDF free up enough work to keep the upper tiers rich;
+// the emergency tiers lean on the reduced target and conservative strides.
 fn qPrimarySteps() -> i32 {
     let t = qualityTier();
+    if (t >= 5) { return 22; }
     if (t == 4) { return 30; }
     if (t == 3) { return 40; }
     if (t == 2) { return 48; }
@@ -97,18 +101,19 @@ fn qPrimarySteps() -> i32 {
 // overshoot the track channel or ghost silhouette (prevents holes at low q).
 fn qMarchScale() -> f32 {
     let t = qualityTier();
-    if (t == 4) { return 0.98; }
+    if (t >= 4) { return 0.98; }
     if (t == 3) { return 0.97; }
     if (t == 2) { return 0.95; }
     if (t == 1) { return 0.92; }
     return 0.90;
 }
 
-// cloche interior refraction steps: 14 / 12 / 10 / 8 / 10. The emergency floor
-// must keep the veiled apparition and its folded sleeves readable through glass;
-// the cloche covers a small screen area so 10 steps are cheap at low resolution.
+// cloche interior refraction steps: 14 / 12 / 10 / 8 / 10 / 8. The floors keep
+// the veiled apparition and its folded sleeves readable through glass; the
+// cloche covers a small screen area so 8-10 steps are cheap at low resolution.
 fn qClocheSteps() -> i32 {
     let t = qualityTier();
+    if (t >= 5) { return 8; }
     if (t == 4) { return 10; }
     if (t == 3) { return 8; }
     if (t == 2) { return 10; }
@@ -116,9 +121,10 @@ fn qClocheSteps() -> i32 {
     return 14;
 }
 
-// flame volumetric samples (constant total integration length): 8 / 6 / 4 / 3 / 2
+// flame volumetric samples (constant total integration length): 8 / 6 / 4 / 3 / 2 / 1
 fn qFlameSteps() -> i32 {
     let t = qualityTier();
+    if (t >= 5) { return 1; }
     if (t == 4) { return 2; }
     if (t == 3) { return 3; }
     if (t == 2) { return 4; }
@@ -126,24 +132,27 @@ fn qFlameSteps() -> i32 {
     return 8;
 }
 
-// soft shadow steps: 4 / 3 / 2 / 2 / 1
+// soft shadow steps: 4 / 3 / 2 / 2 / 1 / 0
 fn qShadowSteps() -> i32 {
     let t = qualityTier();
+    if (t >= 5) { return 0; }
     if (t == 4) { return 1; }
     if (t >= 2) { return 2; }
     if (t == 1) { return 3; }
     return 4;
 }
 
-// ambient occlusion tap count (with weight gain to preserve darkening): 2 / 2 / 1 / 1 / 1
+// ambient occlusion tap count (with weight gain to preserve darkening): 2 / 2 / 1 / 1 / 1 / 0
 fn qAoSamples() -> i32 {
     let t = qualityTier();
+    if (t >= 5) { return 0; }
     if (t >= 2) { return 1; }
     return 2;
 }
 
 fn qAoGain() -> f32 {
     let t = qualityTier();
+    if (t >= 5) { return 2.30; }
     if (t == 4) { return 1.95; }
     if (t == 3) { return 1.85; }
     if (t == 2) { return 1.55; }
@@ -911,6 +920,9 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
     // round at every resolution tier.
 
     // --- slender brass candelabra marking the front arc (no orb-like ringed lamps)
+    // Emergency tier 4 leaves their halo flames in fs_main and skips the tiny
+    // brass stems so every primary step avoids five more bounded fixtures.
+    if (qualityTier() < 4) {
     for (var j = 0; j < 5; j = j + 1) {
         let ep = emitterPos(j);
         let ed = p - vec3<f32>(ep.x, 0.19, ep.z);
@@ -936,6 +948,7 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
             let flame = length((p - vec3<f32>(ep.x, 0.326, ep.z)) * vec3<f32>(1.0, 0.72, 1.0)) - 0.024;
             if (flame < d) { d = flame; m = 6.0; }
         }
+    }
     }
 
     // --- candelabra-quality candles
@@ -992,9 +1005,11 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
     // --- aged séance props (decoration only; all outside the track and emitters)
     // Skipped in secondary marches (AO/shadow/refraction/reflection) and bounded by
     // tight AABBs so scattered rays pay almost nothing.
-    // Emergency tier 4 drops the purely decorative background props so very
-    // slow GPUs keep the table, track, pearls, cloche, ghost, candles and gate.
-    if (withProps && qualityTier() < 4) {
+    // Phone/low tiers skip the purely decorative background props (each scene
+    // step otherwise pays six oriented AABB bound tests even when they are off
+    // screen) so the table, track, pearls, cloche, ghost, candles and gate own
+    // the budget.
+    if (withProps && qualityTier() < 3) {
         // grimoire: leather tome with brass plates, gilded pages and silk ribbon (rear-left)
         {
             let q = max(abs(p - vec3<f32>(-2.15, 0.045, -1.15)) - vec3<f32>(0.35, 0.05, 0.35), vec3<f32>(0.0));
@@ -1156,6 +1171,7 @@ fn softShadow(p: vec3<f32>, l: vec3<f32>) -> f32 {
     var res = 1.0;
     var t = 0.035;
     let maxS = qShadowSteps();
+    if (maxS < 1) { return 1.0; }
     let tier = qualityTier();
     let minStep = select(0.03, 0.042, tier >= 2);
     let maxStep = select(0.26, 0.34, tier >= 2);
@@ -1173,6 +1189,7 @@ fn calcAO(p: vec3<f32>, n: vec3<f32>) -> f32 {
     var occ = 0.0;
     var sca = 1.0;
     let maxN = qAoSamples();
+    if (maxN < 1) { return 1.0; }
     for (var i = 0; i < 4; i = i + 1) {
         if (i >= maxN) { break; }
         let h = 0.016 + 0.080 * f32(i);
@@ -3304,7 +3321,7 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
     let t = timeNow();
     let pal = chapPal();
     let rr = length(p.xz);
-    let ang = atan2(p.z, p.x);
+    let tier = qualityTier();
     let sig = mix(pal.sigil, vec3<f32>(1.0, 0.60, 0.20), 0.74);
     let gold = vec3<f32>(1.0, 0.66, 0.26);
     let cyan = mix(ghostColor(), vec3<f32>(0.75, 0.90, 1.0), 0.35);
@@ -3364,7 +3381,8 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
     }
 
     // ---- B. outer border ring: dim framing pulse (never competes with track)
-    if (rr > 2.26 && rr < 2.58 && p.y < 0.015) {
+    if (tier < 3 && rr > 2.26 && rr < 2.58 && p.y < 0.015) {
+        let ang = atan2(p.z, p.x);
         let pb = 0.5 + 0.5 * sin(ang * 3.0 + t * 1.1);
         let lines = exp(-pow((rr - 2.300) / 0.009, 2.0)) + exp(-pow((rr - 2.372) / 0.008, 2.0));
         em = em + sig * lines * (0.16 + 0.22 * pb) * 0.18;
@@ -3378,7 +3396,8 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
     }
 
     // ---- D. rune glyphs circling the brass plinth (r 0.51..0.64)
-    if (rr > 0.49 && rr < 0.66) {
+    if (tier < 3 && rr > 0.49 && rr < 0.66) {
+        let ang = atan2(p.z, p.x);
         let cellsP = 12.0;
         let cP = (ang - t * 0.085) * cellsP / TAU;
         let kP = floor(cP + 0.5);
@@ -3396,7 +3415,7 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
     }
 
     // ---- E. drifting energy motes skimming the lacquer
-    if (rr > 0.50 && rr < 1.95) {
+    if (tier < 3 && rr > 0.50 && rr < 1.95) {
         let mg = p.xz * 11.0 + vec2<f32>(t * 0.10, -t * 0.08);
         let mc = floor(mg);
         let mf = fract(mg) - 0.5;
@@ -3416,6 +3435,7 @@ fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool
     }
     let v = -rd;
     let mm = getMat(p, mat);
+    let qTier = qualityTier();
     let f0 = mix(vec3<f32>(0.04), mm.alb, mm.metal);
     let ao = calcAO(p, n);
     var col = mm.alb * ambientCol() * (0.35 + 0.65 * ao);
@@ -3481,7 +3501,10 @@ fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool
     let d2g = max(dot(dg, dg), 0.02);
     col = col + mm.alb * (1.0 - mm.metal) * max(dot(n, dg / sqrt(d2g)), 0.0) * gc * 0.10 / (1.0 + d2g * 1.8);
 
-    // colored local lights from orbs
+    // colored local lights from orbs (low tiers skip the per-orb practical
+    // loop: table pixels are the largest screen area and this loop runs for
+    // every orb on every one of them)
+    if (qTier < 3) {
     let count = orbCount();
     for (var i = 0; i < MAX_ORBS; i = i + 1) {
         if (i >= count) { break; }
@@ -3533,8 +3556,10 @@ fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool
             }
         }
     }
+    }
 
     // emitter colored practicals
+    if (qTier < 3) {
     for (var j = 0; j < 5; j = j + 1) {
         if (!emitterActive(j)) { continue; }
         let ep = emitterPos(j);
@@ -3549,6 +3574,7 @@ fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool
         let atten = lc / (1.0 + d2 * 3.6);
         col = col + mm.alb * (1.0 - mm.metal) * max(dot(n, l), 0.0) * atten * 0.24;
         col = col + ggx(n, v, l, f0, mm.rough) * atten * 0.10;
+    }
     }
 
     // subsurface wax glow near the flame: warm candlelight bleeds through thin rims,
@@ -3624,6 +3650,7 @@ fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool
         // into the channel so each orb reads as seated on the serpentine track
         var orbOcc = 0.0;
         var orbPool = vec3<f32>(0.0);
+        if (qTier < 3) {
         let nO = orbCount();
         for (var oi = 0; oi < MAX_ORBS; oi = oi + 1) {
             if (oi >= nO) { break; }
@@ -3642,6 +3669,7 @@ fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool
             let oflash = clamp(oo.info.y, 0.0, 1.0);
             let opool = mix(ohc, vec3<f32>(1.0, 0.93, 0.82), 0.22);
             orbPool = orbPool + opool * (ocore * 0.12 + ohalo * 0.075) * (0.78 + 0.50 * oflash);
+        }
         }
         // Orb pools/caustics belong on up-facing track and tabletop surfaces;
         // fading them on vertical channel walls keeps the lane clean and makes
@@ -3688,10 +3716,14 @@ fn shadeGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let lip = smoothstep(0.195, 0.140, p.y) * 0.85;
     let refl = glassEnvEx(reflect(rd, nR), 0.0);
 
-    // faint dust film near the base only (not a frosted coat)
-    let cyl = vec2<f32>(angP * 1.65, p.y * 3.4);
-    let smearN = fbm2(cyl * 1.7 + vec2<f32>(3.1, 1.2));
-    let film = smoothstep(0.55, 0.96, smearN) * smoothstep(0.16, 0.40, p.y) * (1.0 - smoothstep(0.55, 0.95, p.y)) * 0.30;
+    // faint dust film near the base only (not a frosted coat); skipped on low
+    // tiers where fbm2 per glass pixel is not worth the 1-2% transmittance
+    var film: f32 = 0.0;
+    if (qualityTier() < 3) {
+        let cyl = vec2<f32>(angP * 1.65, p.y * 3.4);
+        let smearN = fbm2(cyl * 1.7 + vec2<f32>(3.1, 1.2));
+        film = smoothstep(0.55, 0.96, smearN) * smoothstep(0.16, 0.40, p.y) * (1.0 - smoothstep(0.55, 0.95, p.y)) * 0.30;
+    }
     let kdR = max(dot(nR, keyDir()), 0.0);
 
     // localized studio highlights on the glass flanks (soft curved spots/arcs on
@@ -3736,6 +3768,7 @@ fn shadeGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let gHalo = exp(-dh2 * 52.0) * (0.55 + 0.30 * moodG + 0.25 * popG + 0.36 * flashG);
     inner = inner + ghostColor() * gHalo * (0.038 + 0.014 * sin(t * 1.9));
     // six slow spirit motes orbit the apparition inside the cloche (occluded by the ghost)
+    if (qualityTier() < 3) {
     for (var mt = 0; mt < 6; mt = mt + 1) {
         let fm = f32(mt + 1);
         let aM = t * (0.30 + 0.055 * fm) + fm * 1.71;
@@ -3749,6 +3782,7 @@ fn shadeGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
         let gmot = exp(-d2m / (sigM * sigM)) * (0.58 + 0.42 * sin(t * 2.5 + fm * 2.7));
         let cMot = mix(ghostColor(), vec3<f32>(1.0, 0.93, 0.80), 0.38);
         inner = inner + cMot * gmot * (0.36 + 0.16 * moodG + 0.12 * popG + 0.20 * flashG);
+    }
     }
     let edgeT = clamp(pow(1.0 - ndvGeo, 2.2) * 1.8 + skirt * 0.45, 0.0, 1.0);
     if (trans.y >= 0.0) {
@@ -3833,6 +3867,7 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
         let gloss = (0.64 + 0.08 * grainR) * mix(0.38, 1.0, slabMute);
         col = mix(col, envColor(r) * 0.34, clamp((0.024 + 0.20 * fres) * gloss, 0.0, 0.30));
         // tight, anchored varnish reflections of orbs (mirror position under each orb)
+        if (qualityTier() < 3) {
         let count = orbCount();
         for (var i = 0; i < MAX_ORBS; i = i + 1) {
             if (i >= count) { break; }
@@ -3863,6 +3898,7 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
                 }
             }
         }
+        }
         for (var c = 0; c < 3; c = c + 1) {
             let lit = candleLit(c);
             if (lit < 0.05) { continue; }
@@ -3887,6 +3923,7 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
             let gcol = mix(ghostColor(), C_GOLD, 0.42 * clamp(F.h8.z, 0.0, 1.0));
             col = col + gcol * gHit * 0.42 * gmood * (0.14 + 0.46 * fres) * gloss;
         }
+        if (qualityTier() < 3) {
         for (var j = 0; j < 5; j = j + 1) {
             if (!emitterActive(j)) { continue; }
             let ep = emitterPos(j);
@@ -3899,6 +3936,7 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
                 let lc = vec3<f32>(1.0, 0.58, 0.24) * (0.65 + 0.25 * sin(timeNow() * 7.7 + f32(j) * 1.9)) * 0.80;
                 col = col + lc * hit * (0.12 + 0.40 * fres) * gloss * 0.62;
             }
+        }
         }
     }
     if (mat == 21) {
@@ -4025,6 +4063,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let uv = in.pos.xy / F.h0.zw;
     let aspect = F.h0.y;
     let t = timeNow();
+    let qTier = qualityTier();
 
     // Shared camera rig (portrait top-down framed stage <-> landscape table view).
     let land = smoothstep(0.95, 1.35, aspect);
@@ -4112,10 +4151,14 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
             let hcSpec = hc;
             let fl = min(o.info.y, 0.35);
             glow = glow + halo(ro, rd, o.pos.xyz, hcSpec * (0.58 + 0.42 * fl), 46.0, depth) * select(1.0, 1.30, isLeadO);
-            glow = glow + halo(ro, rd, o.pos.xyz, hc * (0.32 + 0.20 * fl), 15.0, depth) * select(1.0, 1.12, isLeadO);
+            if (qTier < 3) {
+                glow = glow + halo(ro, rd, o.pos.xyz, hc * (0.32 + 0.20 * fl), 15.0, depth) * select(1.0, 1.12, isLeadO);
+            }
             if (res) {
-                let hp2 = 0.65 + 0.35 * sin(t * 7.0);
-                glow = glow + halo(ro, rd, o.pos.xyz, C_GOLD * (1.7 * hp2), 14.0, depth);
+                if (qTier < 4) {
+                    let hp2 = 0.65 + 0.35 * sin(t * 7.0);
+                    glow = glow + halo(ro, rd, o.pos.xyz, C_GOLD * (1.7 * hp2), 14.0, depth);
+                }
                 let ringR = o.pos.w * 1.75 + 0.018 * sin(t * 6.0);
                 ringGlow = ringGlow + resRingLight(ro, rd, o.pos.xyz, ringR, depth);
             }
@@ -4137,7 +4180,9 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     if (wg > 0.01) {
         glow = glow + halo(ro, rd, vec3<f32>(0.0, 0.64 * hsF, 0.0), C_GOLD * (0.52 * wg), 10.0 * hkF, depth);
     }
-    // orbiting ectoplasm wisps spiralling around the bell jar
+    // orbiting ectoplasm wisps spiralling around the bell jar (skipped on
+    // low tiers, where per-pixel halo loops dominate the ALU budget)
+    if (qTier < 3) {
     for (var k = 0; k < 3; k = k + 1) {
         let fk = f32(k);
         let a = t * 0.55 + fk * 1.5708;
@@ -4161,6 +4206,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
         let tw = 0.55 + 0.45 * sin(t * (1.8 + s1 * 1.4) + fm * 2.3);
         glow = glow + halo(ro, rd, mp, mix(gcolF, vec3<f32>(0.90, 0.97, 1.0), 0.45) * (0.85 + 0.40 * mood + 0.35 * pop + 0.30 * flash) * fadeM * tw, 560.0 * hkF, 14.0) * 0.76;
     }
+    }
     var cones = vec3<f32>(0.0);
     var smokes = vec3<f32>(0.0);
     for (var c = 0; c < 3; c = c + 1) {
@@ -4173,9 +4219,12 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
             let cg = select(1.0, 0.0, overHero);
             glow = glow + halo(ro, rd, fp, vec3<f32>(1.0, 0.50, 0.18) * (0.58 * flick * lit), 96.0, depth) * cg;
             glow = glow + halo(ro, rd, fp, vec3<f32>(1.0, 0.76, 0.40) * (0.30 * lit), 260.0, depth) * cg;
-            cones = cones + candleCone(ro, rd, vec3<f32>(cp.x, candleH(c) + 0.050, cp.z), depth, flick * lit);
-            smokes = smokes + candleSmoke(ro, rd, vec3<f32>(cp.x, candleH(c) + 0.072, cp.z), depth, flick * lit, cf * 1.7 + 0.4);
+            if (qTier < 3) {
+                cones = cones + candleCone(ro, rd, vec3<f32>(cp.x, candleH(c) + 0.050, cp.z), depth, flick * lit);
+                smokes = smokes + candleSmoke(ro, rd, vec3<f32>(cp.x, candleH(c) + 0.072, cp.z), depth, flick * lit, cf * 1.7 + 0.4);
+            }
             // drifting embers / sparks lifted from the flame
+            if (qTier < 3) {
             for (var e = 0; e < 2; e = e + 1) {
                 let fe = f32(e);
                 let se = fract(sin((cf * 3.0 + fe) * 7.31 + 2.1) * 437.58);
@@ -4189,6 +4238,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
                 glow = glow + halo(ro, rd, ep, vec3<f32>(1.0, 0.50, 0.16) * (1.25 * flickE * fadeE * lit), 760.0, depth);
                 glow = glow + halo(ro, rd, ep, vec3<f32>(1.0, 0.74, 0.36) * (0.46 * flickE * fadeE * lit), 190.0, depth);
             }
+            }
         }
     }
     for (var j = 0; j < 5; j = j + 1) {
@@ -4200,6 +4250,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
         let boost = 0.42 + 0.30 * ch + 0.70 * pu + 0.30 * focus;
         glow = glow + halo(ro, rd, vec3<f32>(ep.x, 0.335, ep.z), vec3<f32>(1.0, 0.56, 0.22) * boost, 150.0, depth) * 0.70;
         // rising motes streaming up from the active reliquary crystal
+        if (qTier < 3) {
         for (var mm = 0; mm < 1; mm = mm + 1) {
             let fmj = f32(mm);
             let sj = fract(sin((f32(j) * 3.1 + fmj) * 8.17 + 1.9) * 437.58);
@@ -4211,8 +4262,10 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
             let twJ = 0.55 + 0.45 * sin(t * 2.7 + sj * 24.0);
             glow = glow + halo(ro, rd, mp, mix(vec3<f32>(1.0, 0.60, 0.26), hue(j), 0.22) * (0.52 + 0.30 * ch + 0.7 * pu + 0.25 * focus) * fadeJ * twJ, 620.0, depth) * 0.52;
         }
+        }
     }
     // floating spirit motes drifting inside the bell jar (aura around the ghost)
+    if (qTier < 3) {
     for (var m = 0; m < 4; m = m + 1) {
         let fm = f32(m);
         let a = t * (0.32 + 0.06 * fm) + fm * 1.05;
@@ -4221,6 +4274,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
         let mp = vec3<f32>(cos(a) * rad, my, sin(a) * rad);
         let tw = 0.55 + 0.45 * sin(t * (1.8 + fm * 0.4) + fm * 2.3);
         glow = glow + halo(ro, rd, mp, ghostColor() * (0.5 + 0.5 * tw) * (0.75 + 0.35 * mood), 650.0 * hkF, 14.0) * 0.85;
+    }
     }
     col = col + glow * 0.032;
     col = col + ringGlow;
@@ -4235,7 +4289,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let shMask = (1.0 - smoothstep(0.05, 0.56, uv.y))
         * smoothstep(-0.10, 0.42, 0.74 - uv.x * 0.58 - uv.y * 0.24);
     var smokeS = 0.55;
-    if (qualityTier() < 4) {
+    if (qTier < 3) {
         smokeS = vnoise2(vec2<f32>(uv.x * aspect * 2.6 + t * 0.045, uv.y * 2.2 - t * 0.030)) * 0.62
             + vnoise2(vec2<f32>(uv.x * aspect * 5.2 - t * 0.032 + 3.0, uv.y * 4.4 + t * 0.022 + 1.5)) * 0.38;
     }
@@ -4250,7 +4304,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     col = col + mix(gcolF, palF.haze, 0.55) * jarHaze * 0.008 * (0.65 + 0.35 * mood + 0.35 * wg + 0.25 * pop);
 
     // --- drifting dust and foreground ash catching the light
-    if (qualityTier() < 4) {
+    if (qTier < 3) {
         col = col + dustMotes(uv, aspect, t) * (1.25 + 0.55 * flash + 0.35 * mood + 0.25 * wg);
     }
 
