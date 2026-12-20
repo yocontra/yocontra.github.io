@@ -75,6 +75,9 @@ export class RenderCore {
     renderW: i32 = 1280;
     renderH: i32 = 720;
     quality: f32 = 1.0;
+    // Adaptive 3D resolution ladder (0 = full 0.60 MP .. 4 = 0.14 MP). Only
+    // changes when quality crosses a hysteresis band in setQuality().
+    resTier: i32 = 0;
     targetW: i32 = 0;
     targetH: i32 = 0;
 
@@ -176,12 +179,38 @@ export class RenderCore {
     }
 
     setQuality(q: f32): void {
-        // Adaptive quality is a shader tier (h10.w in the UBO), not a
-        // resolution change: never resize canvas or targets here, so quality
-        // steps cost no texture reallocation and cannot hitch a frame.
-        if (q < 0.35) { q = 0.35; }
+        // q drives both the shader tier (h10.w) and, across wide hysteresis
+        // bands, the 3D target pixel budget. A tier change recreates the HDR
+        // target once and then stays put, so normal quality nudges never
+        // allocate textures or hitch. On a slow GPU the floor is q=0.15 with a
+        // 0.14 MP target; on a fast GPU q stays 1.0 and the target stays 0.60 MP.
+        if (q < 0.15) { q = 0.15; }
         if (q > 1.0) { q = 1.0; }
         this.quality = q;
+        // Drops jump straight to the band implied by q (so an emergency drop
+        // reaches 0.14 MP in one step); recovery climbs one band at a time
+        // only after q clears a higher hysteresis threshold.
+        let lowBand = 0;
+        if (q < 0.24) { lowBand = 4; }
+        else if (q < 0.36) { lowBand = 3; }
+        else if (q < 0.55) { lowBand = 2; }
+        else if (q < 0.76) { lowBand = 1; }
+        let nt = this.resTier;
+        if (lowBand > nt) { nt = lowBand; }
+        if (nt == 4 && q > 0.33) { nt = 3; }
+        else if (nt == 3 && q > 0.48) { nt = 2; }
+        else if (nt == 2 && q > 0.68) { nt = 1; }
+        else if (nt == 1 && q > 0.88) { nt = 0; }
+        if (nt != this.resTier) {
+            this.resTier = nt;
+            if (this.canvas != null && this.width > 0.0 && this.height > 0.0) {
+                this.computeTarget();
+                if (this.targetW > 0 && this.targetH > 0
+                    && (this.targetW != this.renderW || this.targetH != this.renderH)) {
+                    this.applyTarget(this.targetW, this.targetH);
+                }
+            }
+        }
     }
 
     resize(width: f64, height: f64, scale: f64): void {
@@ -222,15 +251,25 @@ export class RenderCore {
         let dpr = this.scale;
         if (dpr < 1.0) { dpr = 1.0; }
         if (dpr > 2.0) { dpr = 2.0; }
-        // Fixed pixel budget (~0.60 MP, 1280 max side), preserving aspect:
-        // 1365x768@1 renders ~1032x582 and 1920x1080 ~1014x570 instead of
-        // >2 MP; high-DPI phones cap near 0.60 MP as well. HUD stays full
-        // vector resolution on top; FXAA keeps edges crisp with no
-        // per-frame resolution changes.
-        let MAX_PX: f64 = 600000.0;
+        // Adaptive pixel budget ladder, preserving aspect: full quality caps
+        // the 3D scene target at ~0.60 MP (1280 max side), then sustained low
+        // FPS steps the target down through 0.45 / 0.32 / 0.22 / 0.14 MP via
+        // the hysteresis bands in setQuality(). The Rive vector HUD is still
+        // painted at native canvas resolution, and FXAA smooths the upscaled
+        // 3D plate. Targets are only recreated on a band change, not per frame.
+        let budgetPx: f64 = 600000.0;
+        if (this.resTier == 1) {
+            budgetPx = 450000.0;
+        } else if (this.resTier == 2) {
+            budgetPx = 320000.0;
+        } else if (this.resTier == 3) {
+            budgetPx = 220000.0;
+        } else if (this.resTier >= 4) {
+            budgetPx = 140000.0;
+        }
         let MAX_SIDE: f64 = 1280.0;
         let nativePx = w * dpr * h * dpr;
-        let budget = nativePx < MAX_PX ? nativePx : MAX_PX;
+        let budget = nativePx < budgetPx ? nativePx : budgetPx;
         let th = Math.sqrt(budget / aspect);
         let tw = th * aspect;
         if (tw > MAX_SIDE) { tw = MAX_SIDE; th = MAX_SIDE / aspect; }

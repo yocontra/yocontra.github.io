@@ -68,20 +68,32 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   `MusicEngine` (`setTrack`, `setMuted`, `setIntensity`, `resume`, `dispose`,
   `getDebugInfo`).
 
-## Rendering & performance — v12
+## Rendering & performance — v13
 
-- **Target & pipeline (`render.as`):** internal 3D target capped at **0.60 MP / 1280 px
-  side** (layout resize only), HDR scene → LDR film post → FXAA 3.11 → vector HUD/Rive
-  composite. The HUD stays full resolution. Adaptive quality is a uniform-only shader tier
-  (no target reallocations); tiers stay stable and settle quickly.
+- **Target & pipeline (`render.as`):** HDR scene → LDR film post → FXAA 3.11 → vector
+  HUD/Rive composite. The 3D scene target runs a 0.60 → 0.45 → 0.32 → 0.22 → 0.14 MP
+  adaptive ladder (1280 px full-quality side cap) driven by the controller in `main.as`.
+  Frame time is measured with the raw delta (not the clamped sim dt) to hold a 54 fps
+  floor: sub-15 fps jumps straight to the floor, 15–30 fps drops steeply, 30–44 fps steps
+  down, 44–52 fps needs two bad windows, and 52–58.5 fps holds. Recovery climbs one band
+  only after sustained >58.5 fps plus hysteresis. Drops jump directly to the band implied
+  by quality; targets are recreated only on a band change. The Rive vector HUD stays at
+  native canvas resolution at every tier, FXAA smooths the upscaled plate, and the first
+  second after boot is a warm-up gate so shader compilation cannot trigger a false drop.
+  Isolated >0.75 s frame gaps (tab hide/restore, sleep, compositor hitch) reset the
+  measurement window instead of forcing a drop; three in a row force the floor.
+  On a capable GPU the controller stays at tier 0 / 0.60 MP.
 - **Scene (`scene.wgsl`):** raymarched séance table in a gothic chamber with 12 distinct
-  chapter backdrops (landmark motifs, palettes, mood lighting). Performance work removed
-  the per-orb full-scene refraction march and second table reflection march, halved
-  halo/mote/ember counts, and tightened shadow/AO/flame/post budgets by quality tier.
-  Primary raymarch cap 64→56/48/44 with conservative ≤1.0 step scales, and cloche
-  interior refraction steps 14→12/10/8, so the veiled ghost and carved track stay solid
-  at every tier; adaptive quality targets a 54 fps floor. Track shade evaluation uses
-  precomputed polar angles, skipped hairpin boxes outside their control hulls, and
+  chapter backdrops (landmark motifs, palettes, mood lighting). Spirit pearls and their
+  resonance ring are intersected analytically once per primary ray (exact ray-sphere +
+  planar ring glow) instead of being folded into every sphere-trace, normal, shadow and
+  AO step; primary rays skip the enclosed ghost SDF, which only interior/refraction/shadow
+  rays evaluate. Quality tiers 0–4 map to primary step caps 64/56/48/40/30, conservative
+  step scales 0.90→0.98, cloche refraction 14/12/10/8/10 (the emergency floor keeps 10 so
+  the ghost stays intact), flame samples 8/6/4/3/2, soft-shadow steps 4/3/2/2/1, AO
+  2/2/1/1/1. Emergency tier 4 omits the decorative background props and dust/high-frequency
+  moonbeam noise while keeping the table, track, pearls, cloche, ghost, candles, gate and
+  HUD. Track evaluation keeps precomputed polar angles, skipped hairpin boxes, and
   up-facing-only orb caustic pools.
 - **Serpentine track:** a low raised obsidian channel generated from an exact, leak-free
   track SDF along the sim path (four lanes: outer R=1.74 10°→170°, left hairpin, middle
@@ -141,14 +153,15 @@ game/
   levels.as        generated 300-level campaign queue/name/speed/colour bank
   collection.as    generated Spirit Album data + unlock helpers
   main.as          screens, input, tutorial, modes, save v3, stats/toasts, results,
-                   audio/haptics, camera, adaptive shader-tier loop, host bridge writes
-                   (cursor/musicTrack/musicMute), aim-guide projection
-  render.as        GPU renderer, UBO v2 (1200 B, 32 orbs), h10.w quality tier, 0.60 MP target,
-                   project(), screenToPlane(), FXAA
+                   audio/haptics, camera, adaptive quality/resolution controller, host
+                   bridge writes (cursor, musicTrack, musicMute), aim-guide projection
+  render.as        GPU renderer, UBO v2 (1200 B, 32 orbs), h10.w quality tier, adaptive
+                   0.60–0.14 MP 3D target (vector HUD stays native), project(),
+                   screenToPlane(), FXAA
   hud.as           reusable ControlSpec/drawControl toolkit + all screens; Zuma play HUD,
                    tutorial, chapters/levels/album/pause/result
-  scene.wgsl       gothic séance scene, exact serpentine track inlay, analytic 3D orbs,
-                   veiled wraith, adaptive quality tiers
+  scene.wgsl       gothic séance scene, exact serpentine track inlay, analytic ray-sphere
+                   orbs and resonance ring, veiled wraith, adaptive quality tiers 0–4
   post.wgsl        film post pipeline + adaptive tap tiers
   fxaa.wgsl        FXAA 3.11
   audio/*.wav      42 synthesized SFX/ambient assets (ambient 10.0 s @ 32 kHz)
@@ -166,8 +179,8 @@ public/experiments/spectral-sort/spectral-sort.riv  published signed game
 
 Header `h0..h10` (offsets 0..172) + `orbs[32]` at 176 (stride 32).
 
-- `h10.z` = chapter palette index 0..11; `h10.w` = adaptive shader quality tier 0.35..1.0
-  (0/unwritten falls back to full quality).
+- `h10.z` = chapter palette index 0..11; `h10.w` = adaptive quality 0.15..1.0
+  (0/unwritten falls back to full quality; drives shader tiers 0–4 and the resolution ladder).
 - Orb `info.x` hue, `info.y` flash, `info.z` renderKind (0 normal, 1 wildcard, 2 veiled,
   5 cursed), `info.w` unused by Zuma; lane bits unused.
 
@@ -204,40 +217,47 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spec
 ## Verified state
 
 - `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`: **57/57 passed**.
-- **Publish status (blocked):** the latest source changes are complete, but the signed
-  `.riv` refresh could not be run because the Rive CLI workspace monthly allowance is
-  exhausted (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC). The web runtime rejects
-  unsigned `.riv` files, so `public/experiments/spectral-sort/spectral-sort.riv` remains
-  the previous signed build from commit `343aab75` (**5.13 MB**, sha256 `da66ccc8…`).
-  After the reset or a plan upgrade, run `rive game --publish` in `src/experiments/spectral-sort`
-  and copy `game/build/spectral-sort.riv` to `public/experiments/spectral-sort/`.
-- **Live browser (currently deployed signed build `343aab75`, managed headless WebKit,
-  1365×768):** settled title **60.1 fps** and gameplay **58.4–60.3 fps** across runs
-  (avg 16.6–17.1 ms, p95 20–25 ms). Internal 3D target 0.60 MP. Cursor verified: pointer
-  over title CTA and Swap dock, default over empty background, crosshair over the table.
-  Forced-low-quality validation (CPU-throttled adaptive drop to the floor) kept the ghost
-  visible and all four track lanes continuous with no holes. Music engine runs with
-  per-level track switching; 42 validated SFX embedded.
-- **Software bench (latest source, `rive game --bench=60`):** measured **25.3 ms** mean
-  while the host was under heavy external load (load average 100–226); a clean idle-host
-  run before that load measured **19.1 ms** mean (p50 19.5, p95 22.4). Memory flat 53→53
-  wasm pages. Re-run on an idle host before release sign-off.
+- **Publish status (blocked; do not publish per iteration):** the signed `.riv` refresh
+  was intentionally not run because the Rive CLI workspace monthly allowance is exhausted
+  (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC), and further signed publishes wait
+  for an explicit go-ahead. The web runtime rejects unsigned `.riv` files, so
+  `public/experiments/spectral-sort/spectral-sort.riv` remains the previous signed build
+  from commit `343aab75` (**5.13 MB**, sha256 `da66ccc8…`), and the site still serves that
+  older build. After approval or reset, run `rive game --publish` in
+  `src/experiments/spectral-sort` and copy `game/build/spectral-sort.riv` to
+  `public/experiments/spectral-sort/`.
+- **Live browser:** earlier idle measurements on deployed build `343aab75` were 58–60 fps
+  in headless WebKit at 1365×768. During this session's overloaded host (load average
+  88–109 from unrelated processes), that deployed build measured 41–48 fps in Chromium at
+  1440×900 DPR 2 and 1365×768 in WebKit. The latest performance overhaul has not been
+  browser-tested because it is unpublished; local CLI checks cover it until the next
+  authorized signed publish.
+- **Software bench (latest source, `rive game --bench=60`, host load average ~90–100 from
+  unrelated processes):** full tier 0.60 MP mean **31.0 ms** (p50 30.6, p95 42.7); forced
+  emergency floor (tier 4, 0.14 MP) mean **14.9 ms** (p50 14.2, p95 25.0). Under similar
+  load before the analytic-orb change, full quality measured **40.4 ms** mean; skipping
+  the mapScene orb loop alone saved **~7.3 ms**. Both full and floor runs kept memory flat
+  at 53→53 wasm pages. Re-run on an idle host before release sign-off.
+- **Adaptive-runtime validation (CLI headless):** a temporary forced `setQuality(0.15)`
+  mid-run rebuilt the 0.14 MP target in place (0 errors/0 warnings); before/after captures
+  showed the expected LOD switch. Full-quality captures after the analytic-orb refactor
+  verified round pearls, resonance ring, cloche/ghost, rails and HUD; forced tier-4
+  captures verified the ghost stays intact, all four lanes stay continuous, the HUD stays
+  sharp, and only decorative background props/fine dust are omitted.
 - **Music uniqueness check:** all 300 campaign levels have unique score hashes and
   unique `(bpm, root, mode, melodyMotif, arpPattern, progressionHash, melodyHash)` tuples
   across 305 checked IDs (300 campaign + 3 menu + title + tutorial); SSR instantiation safe.
 - **SFX:** all 42 WAVs validated (PCM16 mono, peak/RMS sane, unique SHA-256, deterministic
   rebuild, no clicks/silence); 42 assets embedded in `.riv`.
-- **Local visual proof (latest source, CLI headless render):** title at 1600×1000,
-  1365×768, 844×390 and 390×844; clean play, pause, tutorial welcome + aim + fire at
-  1365×768; 220% channel-rim closeups. The conservative raised-slab step bound removed
-  foreground ray tunneling: satin-brass rail ribbons render as continuous smooth inlays
-  around all four lanes, dais/border/medallion patterns are height-gated off side walls,
-  and chain orbs rest cleanly at y=0.194 above the carved cradle. Daily Séance label +
-  subline centered; all buttons route through `drawControl`; SWAP dock label centered
-  with no keycap artifact; desktop tutorial card clears the middle lane; experiment
-  thumbnail refreshed from the fixed-scene 1600×1000 title capture. The earlier deployed
-  build also passed proof captures across 1024×768, 768×1024, additional tutorial and
-  forced-lowest-quality runs.
+- **Local visual proof (latest source, CLI headless render):** full-quality and forced
+  tier-4 title + clean-play captures at 1365×768 inspected after the orb/ring and
+  adaptive-resolution changes. Analytic pearls render as exact smooth spheres, the
+  resonance ring glows around the suggested pearl, the ghost stays readable through the
+  cloche, and satin-brass rails remain continuous across all four lanes. Earlier captures
+  cover title at 1600×1000, 844×390 and 390×844, clean play, pause, tutorial welcome + aim
+  + fire, and 220% channel-rim closeups. Daily Séance label + subline centered; all
+  buttons route through `drawControl`; SWAP dock label centered; desktop tutorial card
+  clears the middle lane; experiment thumbnail refreshed from the 1600×1000 title capture.
 - **Web:** `bun run build` 21 pages; `biome check` + `oxlint --deny-warnings` clean on
   changed TS/Astro. Spectral Sort is listed on `/experiments/`.
 

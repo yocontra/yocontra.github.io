@@ -131,6 +131,7 @@ export class Game extends Layout {
     fpsCooldown: f64 = 0.0;
     fpsGood: i32 = 0;
     fpsBad: i32 = 0;
+    fpsStall: i32 = 0;
     muted: bool = false;
     hapticSeq: f64 = 0.0;
     cursorSent: f64 = -1.0;
@@ -2146,57 +2147,81 @@ export class Game extends Layout {
         this.tickTransition(dt);
         this.tickHaptics(dt);
 
-        // Adaptive shader quality: quality is a uniform-only shader tier
-        // (render.as never resizes targets here), so tiers can settle fast
-        // without a resolution hitch. Start at full quality; drop through
-        // the tier thresholds (0.85 / 0.65 / 0.45) when fps sags below a
-        // 54 fps comfort floor; rise only after sustained >58.5 fps with a
-        // long cooldown so the tier never ping-pongs.
-        this.fpsAcc += dt;
-        this.fpsFrames += 1;
-        if (this.fpsCooldown > 0.0) { this.fpsCooldown -= dt; }
+        // Adaptive quality + resolution: start at full (tier 0 = 0.60 MP).
+        // Use the raw frame delta so sub-10 fps stalls are not masked by the
+        // clamped simulation dt. Sub-15 fps jumps straight to the floor;
+        // 15-30 fps drops steeply; 30-44 fps steps down; 44-52 fps needs two
+        // bad windows; 52-58.5 fps holds; >58.5 fps climbs slowly. Crossing
+        // render.as bands swaps the 3D target once (0.60 -> 0.45 -> 0.32 ->
+        // 0.22 -> 0.14 MP) while the vector HUD stays native.
+        let rawDt = seconds;
+        if (rawDt > 0.75) {
+            // Isolated huge frame gaps (tab hidden/restored, system sleep, a
+            // compositor hitch) are not sustained slowness: discard the partial
+            // window and wait for normal frames. Three in a row means a true
+            // sub-1.3 fps emergency, so force the floor.
+            this.fpsStall += 1;
+            this.fpsAcc = 0.0;
+            this.fpsFrames = 0;
+            if (this.booted && this.fpsStall >= 3) {
+                this.fpsStall = 0;
+                this.fpsGood = 0;
+                this.fpsBad = 0;
+                this.gfx.setQuality(0.15);
+            }
+        } else {
+            this.fpsStall = 0;
+            let perfDt = rawDt;
+            if (perfDt < 0.0) { perfDt = 0.0; }
+            this.fpsAcc += perfDt;
+            this.fpsFrames += 1;
+            if (this.fpsCooldown > 0.0) { this.fpsCooldown -= perfDt; }
+        }
         if (this.fpsAcc >= 0.8) {
             let fps = <f64>this.fpsFrames / this.fpsAcc;
             this.fpsAcc = 0.0;
             this.fpsFrames = 0;
-            if (this.booted && this.time > 1.8 && this.fpsCooldown <= 0.0) {
+            // Warm-up gate (1 s at 60 fps; ~2.4 s real at 5 fps) lets shader
+            // compilation and the first presented frames settle before the
+            // controller reacts to real frame times.
+            if (this.booted && this.time > 1.0 && this.fpsCooldown <= 0.0) {
                 if (fps < 54.0) {
                     this.fpsGood = 0;
                     this.fpsBad += 1;
-                    if (fps < 36.0) {
-                        let nq = this.gfx.quality - 0.24;
-                        if (nq < 0.35) { nq = 0.35; }
+                    if (fps < 30.0) {
+                        this.fpsBad = 0;
+                        let nq: f32 = 0.15;
+                        if (fps >= 15.0) { nq = this.gfx.quality - 0.38; }
+                        if (nq < 0.15) { nq = 0.15; }
+                        this.gfx.setQuality(nq);
+                        this.fpsCooldown = 0.15;
+                    } else if (fps < 44.0) {
+                        let nq = this.gfx.quality - 0.22;
+                        if (nq < 0.15) { nq = 0.15; }
                         this.gfx.setQuality(nq);
                         this.fpsBad = 0;
-                        this.fpsCooldown = 0.3;
-                    } else if (fps < 46.0) {
-                        let nq = this.gfx.quality - 0.18;
-                        if (nq < 0.35) { nq = 0.35; }
+                        this.fpsCooldown = 0.4;
+                    } else if (fps < 52.0 && this.fpsBad >= 2) {
+                        let nq = this.gfx.quality - 0.12;
+                        if (nq < 0.15) { nq = 0.15; }
                         this.gfx.setQuality(nq);
                         this.fpsBad = 0;
-                        this.fpsCooldown = 0.6;
-                    } else if (this.fpsBad >= 2) {
-                        let nq = this.gfx.quality - 0.14;
-                        if (nq < 0.35) { nq = 0.35; }
-                        this.gfx.setQuality(nq);
-                        this.fpsBad = 0;
-                        this.fpsCooldown = 1.2;
+                        this.fpsCooldown = 1.0;
                     }
                 } else if (fps > 58.5) {
                     this.fpsBad = 0;
                     this.fpsGood += 1;
-                    if (this.fpsGood >= 4) {
+                    if (this.fpsGood >= 2) {
                         if (this.gfx.quality < 0.999) {
-                            let nq = this.gfx.quality + 0.07;
+                            let nq = this.gfx.quality + 0.08;
                             if (nq > 1.0) { nq = 1.0; }
                             this.gfx.setQuality(nq);
-                            this.fpsCooldown = 4.0;
+                            this.fpsCooldown = 2.0;
                         }
                         this.fpsGood = 0;
                     }
                 } else {
-                    // Deadband: hold tier. Decay a pending bad count so a
-                    // single borderline window cannot hide a slow slide.
+                    // Deadband: hold tier and decay a pending bad count.
                     this.fpsGood = 0;
                     if (this.fpsBad > 0) { this.fpsBad -= 1; }
                 }

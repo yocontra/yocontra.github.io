@@ -60,31 +60,34 @@ fn orbCount() -> i32 {
 }
 
 // ---------------------------------------------------------------- adaptive quality tiers
-// UBO h10.w (byte offset 172) carries the renderer's adaptive quality (0.35..1.0).
+// UBO h10.w (byte offset 172) carries the renderer's adaptive quality (0.15..1.0).
 // q <= 0 (unwritten / default) or NaN means full quality. Lower tiers shrink every
 // heavy bounded loop via dynamic caps while keeping the same shading equations, so
-// brightness, hue and layout stay stable across tiers (no popping).
+// brightness, hue and layout stay stable across tiers (no popping). Tier 4 is an
+// emergency floor used together with the 0.14 MP render target for very slow GPUs.
 fn qualityLevel() -> f32 {
     let q = F.h10.w;
-    if (q > 0.0) { return clamp(q, 0.35, 1.0); }
+    if (q > 0.0) { return clamp(q, 0.15, 1.0); }
     return 1.0;
 }
 
-// 0 = full (q >= 0.85), 1 = q < 0.85, 2 = q < 0.65, 3 = q < 0.45
+// 0 = full (q >= 0.85), 1 = q < 0.85, 2 = q < 0.65, 3 = q < 0.45, 4 = q < 0.25
 fn qualityTier() -> i32 {
     let q = qualityLevel();
+    if (q < 0.25) { return 4; }
     if (q < 0.45) { return 3; }
     if (q < 0.65) { return 2; }
     if (q < 0.85) { return 1; }
     return 0;
 }
 
-// primary raymarch step cap: 64 / 56 / 48 / 44. Low tiers stay conservative
-// enough to hit the thin carved track slab and floating orbs reliably; the
-// savings come from post/shadows/AO/flame sampling instead of risky long strides.
+// primary raymarch step cap: 64 / 56 / 48 / 40 / 30. Analytic orb hits and the
+// skipped primary ghost SDF free up enough work to keep the upper tiers rich;
+// the emergency tier leans on the reduced target and conservative strides.
 fn qPrimarySteps() -> i32 {
     let t = qualityTier();
-    if (t == 3) { return 44; }
+    if (t == 4) { return 30; }
+    if (t == 3) { return 40; }
     if (t == 2) { return 48; }
     if (t == 1) { return 56; }
     return 64;
@@ -94,40 +97,45 @@ fn qPrimarySteps() -> i32 {
 // overshoot the track channel or ghost silhouette (prevents holes at low q).
 fn qMarchScale() -> f32 {
     let t = qualityTier();
-    if (t == 3) { return 0.98; }
+    if (t == 4) { return 0.98; }
+    if (t == 3) { return 0.97; }
     if (t == 2) { return 0.95; }
     if (t == 1) { return 0.92; }
     return 0.90;
 }
 
-// cloche interior refraction steps: 14 / 12 / 10 / 8. At least 8 keeps the
-// veiled apparition and its folded sleeves reliably hit at every quality tier.
+// cloche interior refraction steps: 14 / 12 / 10 / 8 / 10. The emergency floor
+// must keep the veiled apparition and its folded sleeves readable through glass;
+// the cloche covers a small screen area so 10 steps are cheap at low resolution.
 fn qClocheSteps() -> i32 {
     let t = qualityTier();
+    if (t == 4) { return 10; }
     if (t == 3) { return 8; }
     if (t == 2) { return 10; }
     if (t == 1) { return 12; }
     return 14;
 }
 
-// flame volumetric samples (constant total integration length): 8 / 6 / 4 / 3
+// flame volumetric samples (constant total integration length): 8 / 6 / 4 / 3 / 2
 fn qFlameSteps() -> i32 {
     let t = qualityTier();
+    if (t == 4) { return 2; }
     if (t == 3) { return 3; }
     if (t == 2) { return 4; }
     if (t == 1) { return 6; }
     return 8;
 }
 
-// soft shadow steps: 4 / 3 / 2 / 2
+// soft shadow steps: 4 / 3 / 2 / 2 / 1
 fn qShadowSteps() -> i32 {
     let t = qualityTier();
+    if (t == 4) { return 1; }
     if (t >= 2) { return 2; }
     if (t == 1) { return 3; }
     return 4;
 }
 
-// ambient occlusion tap count (with weight gain to preserve darkening): 2 / 2 / 1 / 1
+// ambient occlusion tap count (with weight gain to preserve darkening): 2 / 2 / 1 / 1 / 1
 fn qAoSamples() -> i32 {
     let t = qualityTier();
     if (t >= 2) { return 1; }
@@ -136,6 +144,7 @@ fn qAoSamples() -> i32 {
 
 fn qAoGain() -> f32 {
     let t = qualityTier();
+    if (t == 4) { return 1.95; }
     if (t == 3) { return 1.85; }
     if (t == 2) { return 1.55; }
     if (t == 1) { return 1.28; }
@@ -880,34 +889,26 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
         }
     }
 
-    // --- ghost inside the cloche
-    let b = ghostBob();
-    let ghc = p - vec3<f32>(0.0, hsH * (0.60 + b), 0.0);
-    let ghlim = max(d, 0.0) + 0.56 * hsH;
-    if (dot(ghc, ghc) < ghlim * ghlim) {
-        let gh = sdGhost(p / hsH) * hsH;
-        if (gh < d) { d = gh; m = 3.0; }
-    }
-
-    // --- dynamic orbs (glassy spirit pearls) + resonant gold halo ring
-    let n = orbCount();
-    for (var i = 0; i < MAX_ORBS; i = i + 1) {
-        if (i >= n) { break; }
-        let o = F.orbs[i];
-        if (o.pos.w > 0.001) {
-            let s = length(p - o.pos.xyz) - o.pos.w;
-            if (s < d) { d = s; m = 5.0; }
-            if (o.info.w > 0.5) {
-                let res = (o.info.w < 1.5 && F.h7.y > 0.5) || (o.info.w > 1.5 && F.h7.w > 0.5);
-                if (res) {
-                    let rp = p - vec3<f32>(o.pos.x, o.pos.y, o.pos.z);
-                    let ringR = o.pos.w * 1.75 + 0.018 * sin(timeNow() * 6.0);
-                    let dd = sdTorusY(rp, ringR, 0.0075);
-                    if (dd < d) { d = dd; m = 13.0; }
-                }
-            }
+    // --- ghost inside the cloche: primary rays always strike the enclosing
+    // glass first and reach the spirit through the glass refraction march, so
+    // skip the ~30-primitive ghost SDF when withGlass is set (primary march,
+    // glass/prop normals). Interior, shadow and refraction rays still get it.
+    if (!withGlass) {
+        let b = ghostBob();
+        let ghc = p - vec3<f32>(0.0, hsH * (0.60 + b), 0.0);
+        let ghlim = max(d, 0.0) + 0.56 * hsH;
+        if (dot(ghc, ghc) < ghlim * ghlim) {
+            let gh = sdGhost(p / hsH) * hsH;
+            if (gh < d) { d = gh; m = 3.0; }
         }
     }
+
+    // --- spirit pearls and the resonant ring are intersected analytically in
+    // fs_main (exact ray-sphere test once per primary ray, ring drawn in the
+    // orb's plane). Folding up to 32 spheres into every sphere-trace step and
+    // every normal/AO/shadow call dominated the frame budget for fixed, known
+    // sphere geometry; analytic hits also keep silhouettes mathematically
+    // round at every resolution tier.
 
     // --- slender brass candelabra marking the front arc (no orb-like ringed lamps)
     for (var j = 0; j < 5; j = j + 1) {
@@ -991,7 +992,9 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
     // --- aged séance props (decoration only; all outside the track and emitters)
     // Skipped in secondary marches (AO/shadow/refraction/reflection) and bounded by
     // tight AABBs so scattered rays pay almost nothing.
-    if (withProps) {
+    // Emergency tier 4 drops the purely decorative background props so very
+    // slow GPUs keep the table, track, pearls, cloche, ghost, candles and gate.
+    if (withProps && qualityTier() < 4) {
         // grimoire: leather tome with brass plates, gilded pages and silk ribbon (rear-left)
         {
             let q = max(abs(p - vec3<f32>(-2.15, 0.045, -1.15)) - vec3<f32>(0.35, 0.05, 0.35), vec3<f32>(0.0));
@@ -3223,6 +3226,50 @@ fn nearestEmitterRing(p: vec3<f32>) -> i32 {
     return cj;
 }
 
+// Exact ray-sphere test against every live spirit pearl, once per primary ray.
+// Returns (distance, orb index) or (1e9, -1) when the ray misses all pearls.
+fn orbRayHit(ro: vec3<f32>, rd: vec3<f32>) -> vec2<f32> {
+    var bestT = 1e9;
+    var bestI = -1.0;
+    let n = orbCount();
+    for (var i = 0; i < MAX_ORBS; i = i + 1) {
+        if (i >= n) { break; }
+        let o = F.orbs[i];
+        let r = o.pos.w;
+        if (r > 0.001) {
+            let oc = ro - o.pos.xyz;
+            let b = dot(oc, rd);
+            let c = dot(oc, oc) - r * r;
+            let disc = b * b - c;
+            if (disc > 0.0) {
+                let t = -b - sqrt(disc);
+                if (t > 0.001 && t < bestT) {
+                    bestT = t;
+                    bestI = f32(i);
+                }
+            }
+        }
+    }
+    return vec2<f32>(bestT, bestI);
+}
+
+// Thin horizontal gold resonance ring around the suggested pearl (replaces
+// the per-step torus SDF test that came from the old mapScene orb loop).
+fn resRingLight(ro: vec3<f32>, rd: vec3<f32>, lp: vec3<f32>, radius: f32, sceneDepth: f32) -> vec3<f32> {
+    let dy = rd.y;
+    if (abs(dy) < 0.0002) { return vec3<f32>(0.0); }
+    let tPlane = (lp.y - ro.y) / dy;
+    if (tPlane < 0.02 || tPlane > sceneDepth) { return vec3<f32>(0.0); }
+    let plane = ro + rd * tPlane;
+    let rq = length(plane.xz - lp.xz);
+    let dR = abs(rq - radius);
+    let band = 1.0 - smoothstep(0.0030, 0.0110, dR);
+    let tube = exp(-dR * dR * 16000.0);
+    let pulse = 0.6 + 0.4 * sin(timeNow() * 7.0);
+    let gold = vec3<f32>(1.0, 0.80, 0.36) * (1.2 + 1.0 * pulse) + vec3<f32>(1.0, 0.96, 0.86) * 0.25;
+    return gold * (band * 0.62 + tube * 0.45) * 0.80;
+}
+
 fn nearestOrb(p: vec3<f32>) -> i32 {
     var best = 1e9;
     var bi = 0;
@@ -4005,22 +4052,40 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let up = cross(rt, fw);
     let rd = normalizeSafe(fw * focal + rt * p.x + up * p.y);
 
+    // Analytic spirit-pearl hit: exact ray-sphere once, then the scene march
+    // runs with tmax clamped to the orb so it can never tunnel past or through
+    // a pearl. Scene hits closer than the pearl win; pearl hits are shaded with
+    // their exact analytic normal (no calcNormal mapScene calls needed).
+    let orbHit = orbRayHit(ro, rd);
+    let hasOrb = orbHit.y >= 0.0;
+    let hitOrbT = orbHit.x;
+    var tSceneMax = 16.0;
+    if (hasOrb && hitOrbT < tSceneMax) { tSceneMax = hitOrbT; }
     var col = vec3<f32>(0.0);
     var depth = 14.0;
-    let h = march(ro, rd, true, 16.0, qPrimarySteps(), true, qMarchScale());
-    if (h.y >= 0.0) {
+    let h = march(ro, rd, true, tSceneMax, qPrimarySteps(), true, qMarchScale());
+    var hitMatF = -1;
+    if (hasOrb && (h.y < 0.0 || hitOrbT <= h.x)) {
+        let oi = i32(orbHit.y + 0.5);
+        let hp = ro + rd * hitOrbT;
+        let hn = normalizeSafe(hp - F.orbs[oi].pos.xyz);
+        col = shadeOrb(hp, hn, rd, oi);
+        depth = hitOrbT;
+        hitMatF = 5;
+    } else if (h.y >= 0.0) {
         let hp = ro + rd * h.x;
         let hn = calcNormal(hp, true, i32(h.y) >= 14);
         col = shadePrimary(hp, hn, rd, i32(h.y), h.x);
         depth = select(h.x, 14.0, i32(h.y) == 10);
+        hitMatF = i32(h.y + 0.5);
     } else {
         col = envColor(rd) * 0.25 + vec3<f32>(0.006, 0.005, 0.004);
     }
-    let hitMatF = i32(h.y + 0.5);
     let overHero = hitMatF == 2 || hitMatF == 3;
 
     // --- air glow around luminous elements
     var glow = vec3<f32>(0.0);
+    var ringGlow = vec3<f32>(0.0);
     let count = orbCount();
     for (var i = 0; i < MAX_ORBS; i = i + 1) {
         if (i >= count) { break; }
@@ -4051,6 +4116,8 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
             if (res) {
                 let hp2 = 0.65 + 0.35 * sin(t * 7.0);
                 glow = glow + halo(ro, rd, o.pos.xyz, C_GOLD * (1.7 * hp2), 14.0, depth);
+                let ringR = o.pos.w * 1.75 + 0.018 * sin(t * 6.0);
+                ringGlow = ringGlow + resRingLight(ro, rd, o.pos.xyz, ringR, depth);
             }
         }
     }
@@ -4156,6 +4223,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
         glow = glow + halo(ro, rd, mp, ghostColor() * (0.5 + 0.5 * tw) * (0.75 + 0.35 * mood), 650.0 * hkF, 14.0) * 0.85;
     }
     col = col + glow * 0.032;
+    col = col + ringGlow;
     col = col + cones * 0.060;
     col = col + smokes * 0.120;
 
@@ -4166,8 +4234,11 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let beamB = pow(max(0.5 + 0.5 * sin((uv.x * aspect * 0.55 - uv.y * 0.50) * 6.0 + 2.1), 0.0), 6.0);
     let shMask = (1.0 - smoothstep(0.05, 0.56, uv.y))
         * smoothstep(-0.10, 0.42, 0.74 - uv.x * 0.58 - uv.y * 0.24);
-    let smokeS = vnoise2(vec2<f32>(uv.x * aspect * 2.6 + t * 0.045, uv.y * 2.2 - t * 0.030)) * 0.62
-        + vnoise2(vec2<f32>(uv.x * aspect * 5.2 - t * 0.032 + 3.0, uv.y * 4.4 + t * 0.022 + 1.5)) * 0.38;
+    var smokeS = 0.55;
+    if (qualityTier() < 4) {
+        smokeS = vnoise2(vec2<f32>(uv.x * aspect * 2.6 + t * 0.045, uv.y * 2.2 - t * 0.030)) * 0.62
+            + vnoise2(vec2<f32>(uv.x * aspect * 5.2 - t * 0.032 + 3.0, uv.y * 4.4 + t * 0.022 + 1.5)) * 0.38;
+    }
     let beamCol = mix(vec3<f32>(0.74, 0.88, 1.0), palF.moon * 1.65, 0.55);
     col = col + beamCol * (beamA * 0.72 + beamB * 0.30) * shMask * (0.026 + 0.062 * smokeS)
         * (0.85 + 0.22 * mood + 0.14 * F.h8.z);
@@ -4179,7 +4250,9 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     col = col + mix(gcolF, palF.haze, 0.55) * jarHaze * 0.008 * (0.65 + 0.35 * mood + 0.35 * wg + 0.25 * pop);
 
     // --- drifting dust and foreground ash catching the light
-    col = col + dustMotes(uv, aspect, t) * (1.25 + 0.55 * flash + 0.35 * mood + 0.25 * wg);
+    if (qualityTier() < 4) {
+        col = col + dustMotes(uv, aspect, t) * (1.25 + 0.55 * flash + 0.35 * mood + 0.25 * wg);
+    }
 
     return vec4<f32>(max(col, vec3<f32>(0.0)), depth);
 }
