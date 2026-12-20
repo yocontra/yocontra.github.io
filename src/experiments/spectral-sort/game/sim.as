@@ -31,8 +31,8 @@ export const GAP_CURSED: f32 = 0.28;
 export const GATE_A: f32 = 0.0872665;
 export const RAIL_R: f32 = 1.45;
 export const INNER_R: f32 = 1.03;
-export const ORB_Y: f32 = 0.166;
-export const INNER_ORB_Y: f32 = 0.166;
+export const ORB_Y: f32 = 0.194;
+export const INNER_ORB_Y: f32 = 0.194;
 export const RES_DIST: f32 = 0.115;
 
 export const KIND_NORMAL: i32 = 0;
@@ -59,7 +59,7 @@ export const STATE_LOST: i32 = 2;
 // ---- Zuma gameplay constants (front-visible nested serpentine on the séance table).
 export const MAX_CHAIN: i32 = 26;
 export const PATH_SAMPLES: i32 = 512;
-export const PATH_Y: f32 = 0.166;
+export const PATH_Y: f32 = 0.194;
 // Four-lane front serpentine: outer arc (10deg -> 170deg), left hairpin,
 // middle arc (164deg -> 16deg), right hairpin, inner arc (22deg -> 158deg),
 // left hairpin, core arc (152deg -> 30deg). Total route ~14.53 world units.
@@ -2373,11 +2373,11 @@ export class Sim {
             let kind = (code >> 3) & 7;
             let px = this.pathPointX(d);
             let pz = this.pathPointZ(d);
-            let py = PATH_Y + 0.004 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
             let r = ORB_RADIUS;
             if (kind == KIND_WILDCARD) { r = 0.080; }
             else if (kind == KIND_VEILED) { r = 0.082; }
             else if (kind == KIND_CURSED) { r = 0.088; }
+            let py = PATH_Y + (r - ORB_RADIUS) + 0.004 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
             let renderKind = 0;
             if (kind == KIND_WILDCARD) { renderKind = 1; }
             else if (kind == KIND_VEILED) { renderKind = 2; }

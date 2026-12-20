@@ -87,14 +87,20 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   track SDF along the sim path (four lanes: outer R=1.74 10°→170°, left hairpin, middle
   R=1.40 164°→16°, right hairpin, inner R=1.06 22°→158°, left hairpin, core R=0.72
   152°→30°; total 14.53 units). The crown sits at y=0.122 while a shallow carved cradle
-  dips to y=0.094 along the spine; chain orbs rest at y=0.166 seated inside twin smooth
-  satin-brass rails with sparse pearl cabochons. The rounded outer walls use
-  reflection/orb-mirror/emission-damped satin shading so the channel stays dark jewelled
-  lacquer rather than neon. Inlaid rings, rune marks and polished wood grain spread
-  across the séance table under a dark radial pool. A glowing circular launcher dais with
-  a focus-stone center sits at the front spawn, a crescent-horn goal gate and origin
-  collar mark the right-hand track terminals, and the four flanking candelabra frame the
-  front corners clear of the lanes; menu attract orbs run along the same track.
+  dips to y=0.094 along the spine; chain orbs rest at y=0.194 (larger special kinds lift
+  by their extra radius) seated cleanly above the shelf. Each lane carries broad
+  flat-topped satin-brass ribbon inlays with sparse pearl cabochons, inset from the
+  groove and bevel; the rounded outer walls use reflection/orb-mirror/emission-damped
+  satin shading so the channel stays dark jewelled lacquer rather than neon. Planar
+  inlays are height-gated to their intended top or tabletop surface so the rail, dais,
+  border and medallion patterns never project down side walls. A conservative top-plane
+  step bound above the raised slab prevents rays from the camera from tunneling through
+  the crown and fragmenting the inlay into dashes in edge-on foreground views. Inlaid
+  rings, rune marks and polished wood grain spread across the séance table. A glowing
+  circular launcher dais with a focus-stone center sits at the front spawn, a
+  crescent-horn goal gate and origin collar mark the right-hand track terminals, and the
+  four flanking candelabra frame the front corners clear of the lanes; menu attract orbs
+  run along the same track.
 - **3D orbs:** analytic spherical glass/jewel shading (bounded cost, no per-pixel scene
   march) — ball-lens refracted room gradient, spherical key falloff/terminator, upper-left
   softbox glint + broad window reflection, cool Fresnel rim, warm candle bounce, inner
@@ -198,39 +204,50 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spec
 ## Verified state
 
 - `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`: **57/57 passed**.
-  `rive game --publish`: 0 errors/0 warnings; signed build **5.13 MB** (sha256
-  `8262f7fb…`) copied to `public/`.
-- **Live browser (managed headless WebKit, 1365×768):** settled title **60.1 fps** and
-  gameplay **58.4–60.3 fps** across runs (avg 16.6–17.1 ms, p95 20–25 ms; concurrent local
-  builds caused host-load variance). Internal 3D target 0.60 MP. Cursor verified: pointer
+- **Publish status (blocked):** the latest source changes are complete, but the signed
+  `.riv` refresh could not be run because the Rive CLI workspace monthly allowance is
+  exhausted (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC). The web runtime rejects
+  unsigned `.riv` files, so `public/experiments/spectral-sort/spectral-sort.riv` remains
+  the previous signed build from commit `343aab75` (**5.13 MB**, sha256 `da66ccc8…`).
+  After the reset or a plan upgrade, run `rive game --publish` in `src/experiments/spectral-sort`
+  and copy `game/build/spectral-sort.riv` to `public/experiments/spectral-sort/`.
+- **Live browser (currently deployed signed build `343aab75`, managed headless WebKit,
+  1365×768):** settled title **60.1 fps** and gameplay **58.4–60.3 fps** across runs
+  (avg 16.6–17.1 ms, p95 20–25 ms). Internal 3D target 0.60 MP. Cursor verified: pointer
   over title CTA and Swap dock, default over empty background, crosshair over the table.
-  Forced-low-quality validation (CPU-throttled adaptive drop to the floor) kept the veiled
-  ghost visible and all four track lanes continuous with no holes. Music engine runs with
+  Forced-low-quality validation (CPU-throttled adaptive drop to the floor) kept the ghost
+  visible and all four track lanes continuous with no holes. Music engine runs with
   per-level track switching; 42 validated SFX embedded.
-- **Software bench (`rive game --bench=60`, headless software, 1920×1080 viewport):**
-  render mean **19.1 ms** (p50 19.5, p95 22.4); advance mean 0.075 ms; memory flat 53→53
-  wasm pages.
+- **Software bench (latest source, `rive game --bench=60`):** measured **25.3 ms** mean
+  while the host was under heavy external load (load average 100–226); a clean idle-host
+  run before that load measured **19.1 ms** mean (p50 19.5, p95 22.4). Memory flat 53→53
+  wasm pages. Re-run on an idle host before release sign-off.
 - **Music uniqueness check:** all 300 campaign levels have unique score hashes and
   unique `(bpm, root, mode, melodyMotif, arpPattern, progressionHash, melodyHash)` tuples
   across 305 checked IDs (300 campaign + 3 menu + title + tutorial); SSR instantiation safe.
 - **SFX:** all 42 WAVs validated (PCM16 mono, peak/RMS sane, unique SHA-256, deterministic
   rebuild, no clicks/silence); 42 assets embedded in `.riv`.
-- **Visual proof set inspected:** title and clean play across 1600×1000, 1365×768,
-  1024×768, 768×1024, 844×390 and 390×844; tutorial welcome + aim step across five
-  viewports; initial aim/shot and clean-play frames; ghost, orb, track and channel-rim
-  closeups; forced lowest-tier title/play captures. Daily Séance label + subline verified
-  centered; all buttons route through `drawControl`; the faint SWAP keycap glitch was
-  removed so the dock label stays centered; desktop tutorial card clears the middle lane;
-  held orb clears the bottom edge in compact landscape; chain orbs verified seated at
-  y=0.166 in the carved four-lane cradle; experiment thumbnail refreshed from the final
-  1600×1000 title capture.
+- **Local visual proof (latest source, CLI headless render):** title at 1600×1000,
+  1365×768, 844×390 and 390×844; clean play, pause, tutorial welcome + aim + fire at
+  1365×768; 220% channel-rim closeups. The conservative raised-slab step bound removed
+  foreground ray tunneling: satin-brass rail ribbons render as continuous smooth inlays
+  around all four lanes, dais/border/medallion patterns are height-gated off side walls,
+  and chain orbs rest cleanly at y=0.194 above the carved cradle. Daily Séance label +
+  subline centered; all buttons route through `drawControl`; SWAP dock label centered
+  with no keycap artifact; desktop tutorial card clears the middle lane; experiment
+  thumbnail refreshed from the fixed-scene 1600×1000 title capture. The earlier deployed
+  build also passed proof captures across 1024×768, 768×1024, additional tutorial and
+  forced-lowest-quality runs.
 - **Web:** `bun run build` 21 pages; `biome check` + `oxlint --deny-warnings` clean on
   changed TS/Astro. Spectral Sort is listed on `/experiments/`.
 
 ## Notes / limits
 
 - Free-plan Rive publish carries the Rive splash/watermark bar; production Workspace
-  removes it.
+  removes it. The monthly CLI allowance (50 publishes + pushes per Workspace) is shared
+  by `--publish`, `--publish=web` and `rive push`, and is currently exhausted until
+  Jan 1, 2027 UTC; web runtimes reject unsigned `.riv` files, so source changes require
+  a signed publish before they appear on the site.
 - `.riv` is ~5.13 MB (scripts, shaders, fonts, 42 PCM WAVs). Compress audio before mobile
   shipping if size matters. Music is procedural Web Audio (no audio files) and starts on
   the first pointer/key gesture per browser autoplay policy.

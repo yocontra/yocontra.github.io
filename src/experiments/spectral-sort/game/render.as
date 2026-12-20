@@ -527,8 +527,9 @@ export class RenderCore {
             this.demoPathAt(u);
             let ox = this.demoPX;
             let oz = this.demoPZ;
-            // Chain orbs rest inside the carved serpentine cradle (top at 0.094).
-            let oy = 0.166 + 0.004 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
+            // Chain orbs rest on the carved serpentine cradle crown (slab top
+            // at 0.122) with their full silhouettes clearing the brass rails.
+            let oy = 0.194 + 0.004 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
             let dst = ORB_OFFSET + <u32>count * 32;
             this.wf(dst, ox);
             this.wf(dst + 4, oy);

@@ -210,6 +210,12 @@ fn polyMask(d: f32, w: f32) -> f32 {
     return 1.0 - smoothstep(0.0, w, abs(d));
 }
 
+// Flat-topped rail band with a soft anti-aliased shoulder: keeps the thin
+// inlaid rails continuous at low scene resolution instead of shimmering.
+fn trackBand(d: f32, halfW: f32, feather: f32) -> f32 {
+    return 1.0 - smoothstep(halfW, halfW + feather, abs(d));
+}
+
 // ---------------------------------------------------------------- sdf helpers
 
 fn sdCyl(p: vec3<f32>, r: f32, h: f32) -> f32 {
@@ -267,7 +273,7 @@ fn seg2(px: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
 }
 
 // ---------------------------------------------------------------- serpentine track
-// Exact Zuma chain path from sim.as (chain orbs are seated at y = 0.166):
+// Exact Zuma chain path from sim.as (chain orbs rest at y = 0.194):
 //   outer arc R 1.74 (10 deg -> 170 deg) -> left hairpin -> middle arc R 1.40
 //   (164 deg -> 16 deg) -> right hairpin -> inner arc R 1.06 (22 deg -> 158 deg)
 //   -> left hairpin -> core arc R 0.72 (152 deg -> 30 deg). Total 14.53 units.
@@ -769,19 +775,31 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
 
     // --- low raised obsidian-and-brass serpentine channel (material 0): the
     // brass rail banks sit at y = 0.122 while a shallow concave cradle dips to
-    // y = 0.094 along the spine. Chain orbs rest at y = 0.166 (r = 0.072) so
+    // y = 0.094 along the spine. Chain orbs rest at y = 0.194 (r = 0.072) so
     // every pearl visibly rides inside the inlaid track with seating occlusion.
-    if (p.y > -0.02 && p.y < 0.16 && tr < 2.05) {
+    // Conservative top-plane lower bound above the slab: when the current
+    // nearest distance is the tabletop (p.y), rays descending from the camera
+    // would otherwise think the path is clear and step straight through the
+    // raised slab. Bounding steps by (p.y - 0.122) above the slab lets the
+    // full SDF take over cleanly once p.y <= 0.16 without paying for trackInfo
+    // across the upper half of the frame. The bound never reaches eps while
+    // p.y > 0.16, so it cannot register as a phantom hit.
+    if (p.y > 0.16) {
+        if (tr < 2.05) {
+            let slabLB = p.y - 0.122;
+            if (slabLB < d) { d = slabLB; }
+        }
+    } else if (p.y > -0.02 && tr < 2.05) {
         let tdM = trackInfo(p.xz).x;
         // Exact box-extrusion + circular-scoop SDF: a rounded slab (top y =
         // 0.122, generous bevel r = 0.018 so its curved shoulder shades
-        // smoothly) with a concave cradle carved by an infinite cylinder
-        // along the path (spine dips to y = 0.094, groove half-width 0.040).
-        // True distances keep sphere tracing from tunneling at grazing
-        // angles; rails sit fully on the flat top, clear of the bevel.
+        // smoothly) with a shallow semicircular cradle carved along the
+        // path (spine dips to y = 0.094, groove half-width 0.028). The
+        // narrower scoop leaves room for a broad satin rail band inset from
+        // the bevel so grazing views stay smooth.
         let qM = abs(vec2<f32>(tdM, p.y - 0.061)) - vec2<f32>(0.074, 0.043);
         let boxM = length(max(qM, vec2<f32>(0.0))) + min(max(qM.x, qM.y), 0.0) - 0.018;
-        let grooveM = length(vec2<f32>(tdM, p.y - 0.136571)) - 0.042571;
+        let grooveM = length(vec2<f32>(tdM, p.y - 0.122)) - 0.028;
         let slabM = smax(boxM, -grooveM, 0.004);
         if (slabM * 0.94 < d) { d = slabM * 0.94; m = 0.0; }
     }
@@ -1350,41 +1368,45 @@ fn tableInlay(p: vec3<f32>) -> vec3<f32> {
     let ti = trackInfo(p.xz);
     let td = ti.x;
     let along = ti.y;
-    // whole raised channel body is polished obsidian; edges feather into wood
-    dark = max(dark, (1.0 - smoothstep(0.080, 0.094, td)) * 0.96);
+    // Planar inlays repeat in xz; gate each one to its intended surface height
+    // so the slab top's rail/gem pattern never projects down its side walls.
+    let topInk = smoothstep(0.105, 0.116, p.y);
+    // whole raised channel body (top, bevel, and side wall) is polished
+    // obsidian; the halo feathers softly into the table wood just beyond it
+    dark = max(dark, (1.0 - smoothstep(0.098, 0.112, td)) * 0.96);
     // slightly deeper engraved trough along the spine
-    dark = max(dark, (1.0 - smoothstep(0.038, 0.050, td)) * 0.40);
-    // twin continuous brass rails flanking the orb channel, inset onto the
-    // flat top shelf so they never wrap the bevel and alias at grazing angles
-    brass = max(brass, polyMask(td - 0.0510, 0.0052));
-    brass = max(brass, polyMask(td - 0.0670, 0.0052) * 0.96);
-    // sparse pearl cabochons set between the rails (one every 0.50 units)
+    dark = max(dark, (1.0 - smoothstep(0.022, 0.032, td)) * 0.40);
+    // broad satin-brass rail ribbon flanking the orb channel (one continuous
+    // flat-topped band per side), inset from both the groove and the bevel so
+    // edge-on foreground views resolve as a smooth inlay instead of a hairline
+    brass = max(brass, trackBand(td - 0.0500, 0.0075, 0.0055) * topInk);
+    // sparse pearl cabochons inlaid down the center of the ribbon
     let cs = along / 0.500;
     let kCell = floor(cs + 0.5);
     let uPearl = (cs - kCell) * 0.500;
-    let gemD = length(vec2<f32>(uPearl, td - 0.0590));
-    let gem = 1.0 - smoothstep(0.0070, 0.0110, gemD);
-    pearl = max(pearl, gem);
+    let gemD = length(vec2<f32>(uPearl, td - 0.0500));
+    let gem = 1.0 - smoothstep(0.0058, 0.0095, gemD);
+    pearl = max(pearl, gem * topInk);
 
     // ---- ornamental ends: origin seal (spirits enter) + veil basin (spirits drain)
     let ds0 = length(p.xz - TRK_START);
     dark = max(dark, (1.0 - smoothstep(0.056, 0.070, ds0)) * 0.94);
-    brass = max(brass, polyMask(ds0 - 0.082, 0.0055));
-    pearl = max(pearl, 1.0 - smoothstep(0.020, 0.033, ds0));
+    brass = max(brass, polyMask(ds0 - 0.082, 0.0055) * topInk);
+    pearl = max(pearl, (1.0 - smoothstep(0.020, 0.033, ds0)) * topInk);
     // small compass cross in the origin well
     let scx = abs(p.x - TRK_START.x);
     let scz = abs(p.z - TRK_START.y);
-    brass = max(brass, (1.0 - smoothstep(0.005, 0.011, min(scx, scz))) * (1.0 - smoothstep(0.038, 0.055, ds0)) * 0.82);
+    brass = max(brass, (1.0 - smoothstep(0.005, 0.011, min(scx, scz))) * (1.0 - smoothstep(0.038, 0.055, ds0)) * 0.82 * topInk);
     let de0 = length(p.xz - TRK_END);
     dark = max(dark, (1.0 - smoothstep(0.062, 0.080, de0)) * 0.96);
-    brass = max(brass, polyMask(de0 - 0.098, 0.0062));
-    brass = max(brass, polyMask(de0 - 0.118, 0.0036) * 0.82);
-    pearl = max(pearl, 1.0 - smoothstep(0.026, 0.042, de0));
+    brass = max(brass, polyMask(de0 - 0.098, 0.0062) * topInk);
+    brass = max(brass, polyMask(de0 - 0.118, 0.0036) * 0.82 * topInk);
+    pearl = max(pearl, (1.0 - smoothstep(0.026, 0.042, de0)) * topInk);
 
     // launcher dais: inlaid brass oculus and eight ticks beneath the held spirit
     // (z = 2.00 keeps the whole medallion in frame just ahead of the outer lane)
     let lr = length(p.xz - vec2<f32>(0.0, 2.00));
-    if (lr < 0.20) {
+    if (lr < 0.20 && p.y < 0.015) {
         dark = max(dark, (1.0 - smoothstep(0.094, 0.116, lr)) * 0.90);
         brass = max(brass, polyMask(lr - 0.150, 0.0055));
         brass = max(brass, polyMask(lr - 0.127, 0.0030) * 0.78);
@@ -1398,7 +1420,7 @@ fn tableInlay(p: vec3<f32>) -> vec3<f32> {
     }
 
     // ---- B. outer table border ring (r 2.26..2.58): subtle framing inlay only
-    if (rr > 2.26 && rr < 2.58) {
+    if (rr > 2.26 && rr < 2.58 && p.y < 0.015) {
         let ang = atan2(p.z, p.x);
         brass = max(brass, polyMask(abs(rr - 2.300) - 0.0040, 0.0034) * 0.66);
         brass = max(brass, polyMask(abs(rr - 2.372) - 0.0032, 0.0028) * 0.58);
@@ -1440,10 +1462,10 @@ fn getMat(p: vec3<f32>, mat: i32) -> Mat {
             col = mix(col, vec3<f32>(0.009, 0.011, 0.018), dk);
             rough = mix(rough, 0.35, dk);
             let br = clamp(inlay.x, 0.0, 1.0);
-            col = mix(col, vec3<f32>(0.84, 0.61, 0.27) * (0.91 + 0.09 * grain), br);
+            col = mix(col, vec3<f32>(0.78, 0.56, 0.25) * (0.91 + 0.09 * grain), br);
             metal = br;
-            // satin cast brass (broader highlight, far less grazing sparkle)
-            rough = mix(rough, 0.30 + 0.05 * grain, br);
+            // satin cast brass (broad low-glare band, no grazing sparkle)
+            rough = mix(rough, 0.42 + 0.06 * grain, br);
             let pr = clamp(inlay.z, 0.0, 1.0);
             col = mix(col, vec3<f32>(0.92, 0.86, 0.70), pr);
             metal = mix(metal, 0.0, pr);
@@ -3246,47 +3268,47 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
     let ti = trackInfo(p.xz);
     let td = ti.x;
     let along = ti.y;
+    let topInk = smoothstep(0.105, 0.116, p.y);
     if (td < 0.12) {
         // inner channel energy: slow spectral flow running down the path
-        let trough = 1.0 - smoothstep(0.028, 0.047, td);
+        let trough = 1.0 - smoothstep(0.016, 0.029, td);
         let flow = 0.50 + 0.50 * sin(along * 5.2 - t * 2.4);
         let flow2 = 0.5 + 0.5 * sin(along * 13.0 + t * 1.1);
         em = em + mix(sig, cyan, 0.42) * trough * (0.34 + 0.48 * flow) * (0.72 + 0.28 * flow2) * 0.42;
         // hairline of spectral fire tracing the spine of the channel
-        let spineT = exp(-(td * td) / (0.012 * 0.012));
+        let spineT = exp(-(td * td) / (0.010 * 0.010));
         em = em + mix(sig, cyan, 0.55) * spineT * (0.10 + 0.18 * flow + 0.06 * flow2) * 0.80;
-        // wide brass rails catch a smooth spectral shimmer across the curve
-        let rail1 = polyMask(td - 0.0510, 0.0058);
-        let rail2 = polyMask(td - 0.0670, 0.0058);
+        // broad satin rails catch a smooth spectral shimmer across the curve
+        let rail1 = trackBand(td - 0.0500, 0.0075, 0.0055);
         let railWave = 0.62 + 0.38 * sin(along * 2.4 - t * 1.8);
-        em = em + mix(gold, sig, 0.20) * (rail1 * 0.74 + rail2 * 0.58) * railWave;
-        // sparse pearl cabochons pulse in sequence between the rails
+        em = em + mix(gold, sig, 0.20) * (rail1 * 0.46) * railWave * topInk;
+        // sparse pearl cabochons pulse in sequence along the ribbon
         let cs = along / 0.500;
         let kCell = floor(cs + 0.5);
         let uPearl = (cs - kCell) * 0.500;
-        let gemD = length(vec2<f32>(uPearl, td - 0.0590));
-        let gem = 1.0 - smoothstep(0.0080, 0.0140, gemD);
+        let gemD = length(vec2<f32>(uPearl, td - 0.0500));
+        let gem = 1.0 - smoothstep(0.0068, 0.0115, gemD);
         let gtw = 0.55 + 0.45 * sin(t * 2.1 + kCell * 0.7);
-        em = em + mix(cyan, vec3<f32>(1.0, 0.88, 0.62), 0.40) * gem * gtw * 0.86;
+        em = em + mix(cyan, vec3<f32>(1.0, 0.88, 0.62), 0.40) * gem * gtw * 0.54 * topInk;
     }
     // ---- track end medallions: quiet origin seal + gently pulsing veil basin
     let dsE = length(p.xz - TRK_START);
     if (dsE < 0.13) {
         let ew = 0.58 + 0.42 * sin(t * 2.4 + 0.4);
         let ringS = polyMask(dsE - 0.082, 0.0072) * 0.55 + (1.0 - smoothstep(0.020, 0.038, dsE)) * 0.75;
-        em = em + mix(gold, cyan, 0.32) * ringS * ew * 0.52;
+        em = em + mix(gold, cyan, 0.32) * ringS * ew * 0.52 * topInk;
     }
     let deE = length(p.xz - TRK_END);
     if (deE < 0.17) {
         let ew = 0.62 + 0.38 * sin(t * 2.0 + 0.9);
         let well = (1.0 - smoothstep(0.028, 0.052, deE)) * 0.85;
         let ringsE = polyMask(deE - 0.098, 0.0078) * 0.52 + polyMask(deE - 0.118, 0.0048) * 0.34;
-        em = em + cyan * (well + ringsE) * ew * 0.62;
+        em = em + cyan * (well + ringsE) * ew * 0.62 * topInk;
     }
 
     // ---- launcher dais under the held spirit: quiet breathing oculus
     let dlr = length(p.xz - vec2<f32>(0.0, 2.00));
-    if (dlr < 0.20) {
+    if (dlr < 0.20 && p.y < 0.015) {
         let lw = 0.55 + 0.45 * sin(t * 1.9 + 0.5);
         let lrings = polyMask(dlr - 0.150, 0.0072) * 0.58 + polyMask(dlr - 0.127, 0.0040) * 0.36;
         em = em + mix(gold, cyan, 0.34) * lrings * lw * 0.36;
@@ -3295,7 +3317,7 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
     }
 
     // ---- B. outer border ring: dim framing pulse (never competes with track)
-    if (rr > 2.26 && rr < 2.58) {
+    if (rr > 2.26 && rr < 2.58 && p.y < 0.015) {
         let pb = 0.5 + 0.5 * sin(ang * 3.0 + t * 1.1);
         let lines = exp(-pow((rr - 2.300) / 0.009, 2.0)) + exp(-pow((rr - 2.372) / 0.008, 2.0));
         em = em + sig * lines * (0.16 + 0.22 * pb) * 0.18;
