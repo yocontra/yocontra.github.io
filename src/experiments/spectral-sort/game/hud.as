@@ -478,7 +478,6 @@ export class Hud {
     lblTutSkip: Label? = null;
     lblNextCap: Label? = null;
     lblSwap: Label? = null;
-    lblKeyS: Label? = null;
     lblAimHint: Label? = null;
 
     // Hit rects & geometry
@@ -701,7 +700,6 @@ export class Hud {
         this.lblTutAction = this.makeLabel(fuj, <f32>(p ? 23.0 : (c ? 21.0 : 17.5)), <f32>(p ? 1.8 : (c ? 1.6 : 1.8)));
         this.lblNextCap = this.makeLabel(fj, <f32>(p ? 18.0 : (c ? 16.0 : 13.5)), <f32>(p ? 2.4 : (c ? 2.2 : 2.6)));
         this.lblSwap = this.makeLabel(fuj, <f32>(p ? 29.0 : (c ? 24.0 : 21.0)), <f32>(p ? 2.4 : (c ? 2.0 : 2.2)));
-        this.lblKeyS = this.makeLabel(fuj, <f32>(p ? 18.0 : (c ? 16.0 : 13.0)), 0.4);
         this.lblAimHint = this.makeLabel(fj, <f32>(p ? 21.0 : (c ? 19.0 : 15.5)), <f32>(p ? 2.4 : (c ? 2.0 : 2.4)));
 
         // ---- Display / editorial (Cormorant SemiBold)
@@ -4726,19 +4724,6 @@ export class Hud {
         spSwap.pulse = false;
         spSwap.hover = hovSw;
         this.drawControl(renderer, this.tmpRect, spSwap);
-        // Keyboard hint keycap "S" on desktop landscape only.
-        if (!p && !c) {
-            let ks = 22.0;
-            let kx = swX + swW - ks - 10.0;
-            let ky = swY + (swH - ks) * 0.5 - 1.8 * hovSw;
-            this.fillRound(renderer, kx, ky, ks, ks, ks * 0.24, Color.rgba(34, 23, 11, 34));
-            this.strokeRound(renderer, kx + 0.5, ky + 0.5, ks - 1.0, ks - 1.0, ks * 0.24, 1.0, Color.rgba(92, 62, 28, 142));
-            let keyS = this.lblKeyS;
-            if (keyS != null) {
-                keyS.set("S");
-                this.drawLabel(renderer, keyS, kx + ks * 0.5, this.vCenterTop(keyS, ky + ks * 0.5), Color.rgba(54, 38, 21, 224), 1, 1.0, 1.0, false);
-            }
-        }
 
         // Quiet start-of-run control hint (bottom-left, clear of the dock and banner lockup)
         if (!p && !tut.on && view.startBanner > 0.0) {

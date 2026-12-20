@@ -654,12 +654,12 @@ fn sdCardAt(p: vec3<f32>, sp: vec4<f32>) -> f32 {
 
 // ---------------------------------------------------------------- ghost sdf
 
-// Tall, graceful hooded spectral apparition: smooth pointed hood/veil framing
-// a small veiled face, slender neck taper, clean shoulders and a long flowing
-// gown tapering into two wispy ectoplasm ribbons. No arms/hands, no side lobes,
-// no sheet blobs. Bounded inside the cloche interior.
+// Tall, graceful veiled specter: a soft pointed mourning cowl, sheer veil
+// panels spilling over the shoulders, continuous fitted waist and a long
+// bell gown that dissolves into drifting mist and a trailing train. No
+// arms, hands or foot lobes — one clean luminous silhouette inside the cloche.
 fn ghostCenterX(y: f32) -> f32 {
-    return 0.018 * sin((y - 0.34) * 2.8) - 0.010 * smoothstep(0.72, 1.04, y);
+    return 0.015 * sin((y - 0.30) * 2.65) - 0.008 * smoothstep(0.72, 1.04, y);
 }
 
 fn sdGhost(p: vec3<f32>) -> f32 {
@@ -667,68 +667,57 @@ fn sdGhost(p: vec3<f32>) -> f32 {
     let pop = clamp(F.h5.z, 0.0, 1.0);
     let t = timeNow();
     let q = p - vec3<f32>(0.0, b, 0.0);
-    let wx = q.x + 0.0040 * sin(q.y * 5.8 - t * 0.72) * smoothstep(0.28, 0.94, q.y);
-    let wz = q.z + 0.0035 * sin(q.y * 5.2 + t * 0.64 + q.x * 3.0 + 0.4);
-    let wy = q.y + 0.0018 * sin(q.y * 4.4 + t * 0.46 + 1.2);
+    let wx = q.x + 0.0045 * sin(q.y * 5.4 - t * 0.68) * smoothstep(0.22, 0.94, q.y);
+    let wz = q.z + 0.0038 * sin(q.y * 4.9 + t * 0.60 + q.x * 3.0 + 0.4);
+    let wy = q.y + 0.0018 * sin(q.y * 4.2 + t * 0.44 + 1.2);
     let w = vec3<f32>(wx, wy, wz);
     let grow = 0.004 * pop;
-    let sway = 0.008 * sin(t * 0.66) + 0.0024 * sin(t * 1.26 + 0.9);
+    let sway = 0.010 * sin(t * 0.62) + 0.003 * sin(t * 1.18 + 0.9);
     let HX = ghostCenterX(0.905);
     let HY = 0.905;
     let cxC = ghostCenterX(0.690);
     let cxT = ghostCenterX(0.565);
     let cxM = ghostCenterX(0.440);
-    let cxL = ghostCenterX(0.340);
+    let cxL = ghostCenterX(0.310);
 
-    // --- draped gothic cowl with a modest peak (reads as a mourning veil, not a cone)
-    var hood = sdEllipsoid(w - vec3<f32>(HX, HY, 0.002), vec3<f32>(0.071 + grow, 0.084 + grow, 0.076 + grow));
-    let peak = sdEllipsoid(w - vec3<f32>(HX - 0.006, HY + 0.043, -0.024), vec3<f32>(0.047 + grow * 0.5, 0.049, 0.052));
-    hood = smin(hood, peak, 0.043);
+    // --- mourning-veil cowl: soft elongated oval with a modest pointed crown
+    var hood = sdEllipsoid(w - vec3<f32>(HX, HY, 0.002), vec3<f32>(0.064 + grow, 0.082 + grow, 0.071 + grow));
+    let peak = sdEllipsoid(w - vec3<f32>(HX - 0.004, HY + 0.046, -0.014), vec3<f32>(0.038 + grow * 0.5, 0.044, 0.046));
+    hood = smin(hood, peak, 0.052);
 
-    // --- long gauzy veil panels drifting from the cowl down past the waist
-    let veilL = sdCapsule(w, vec3<f32>(HX - 0.050, HY + 0.006, -0.004), vec3<f32>(cxM - 0.108 + sway * 0.5, 0.552, -0.028), 0.030);
-    let veilR = sdCapsule(w, vec3<f32>(HX + 0.050, HY + 0.006, -0.004), vec3<f32>(cxM + 0.108 + sway * 0.5, 0.552, -0.028), 0.030);
-    hood = smin(hood, veilL, 0.046);
-    hood = smin(hood, veilR, 0.046);
+    // --- gauzy veil panels spill from the cowl over the shoulders
+    let veilL = sdCapsule(w, vec3<f32>(HX - 0.044, HY - 0.020, -0.006), vec3<f32>(cxC - 0.086 + sway * 0.35, 0.690, -0.012), 0.027);
+    let veilR = sdCapsule(w, vec3<f32>(HX + 0.044, HY - 0.020, -0.006), vec3<f32>(cxC + 0.086 + sway * 0.35, 0.690, -0.012), 0.027);
+    hood = smin(hood, veilL, 0.050);
+    hood = smin(hood, veilR, 0.050);
 
-    // trailing back-veil sweeps behind the figure and gives the silhouette motion
-    let backVeil = sdCapsule(w, vec3<f32>(HX - 0.012, HY + 0.030, -0.050), vec3<f32>(HX - 0.096 + sway, 0.405, -0.126), 0.042);
-    hood = smin(hood, backVeil, 0.048);
+    // trailing back-veil sweeps out past the waist and dissolves into mist,
+    // giving the silhouette a flowing bridal-veil train from every angle
+    let backVeil1 = sdCapsule(w, vec3<f32>(HX - 0.010, HY + 0.018, -0.042), vec3<f32>(cxL - 0.150 + sway, 0.335, -0.060), 0.030);
+    let backVeil2 = sdCapsule(w, vec3<f32>(HX + 0.020, HY + 0.010, -0.044), vec3<f32>(cxL + 0.142 + sway * 1.1, 0.365, -0.062), 0.026);
+    hood = smin(hood, backVeil1, 0.050);
+    hood = smin(hood, backVeil2, 0.050);
 
-    // --- slender veiled neck, dropped shoulders, fitted bodice, flaring bell skirt
-    let neck = sdCapsule(w, vec3<f32>(HX, 0.842, -0.002), vec3<f32>(cxC, 0.740, 0.0), 0.033);
-    let shoulders = sdEllipsoid(w - vec3<f32>(cxC, 0.700, 0.0), vec3<f32>(0.104, 0.052, 0.064));
-    let torso = sdEllipsoid(w - vec3<f32>(cxC, 0.640, 0.003), vec3<f32>(0.092, 0.072, 0.062));
-    let bodice = sdEllipsoid(w - vec3<f32>(cxT, 0.575, 0.004), vec3<f32>(0.086, 0.104, 0.062));
-    let skirt = sdEllipsoid(w - vec3<f32>(cxM, 0.420, 0.010), vec3<f32>(0.128, 0.160, 0.094));
-    let hem = sdEllipsoid(w - vec3<f32>(cxL, 0.298, 0.012), vec3<f32>(0.138, 0.086, 0.100));
-    // wispy train ends curling away from the hem (softened by the hem dissolve)
-    let wispL = sdCapsule(w, vec3<f32>(cxL - 0.088, 0.268, 0.006), vec3<f32>(cxL - 0.164 + sway * 1.5, 0.168, -0.028), 0.021);
-    let wispR = sdCapsule(w, vec3<f32>(cxL + 0.092, 0.270, -0.006), vec3<f32>(cxL + 0.156 + sway * 1.2, 0.182, 0.046), 0.018);
-    // demure folded sleeves with hovering hands break the cone silhouette
-    let sleeveL = sdCapsule(w, vec3<f32>(cxC - 0.082, 0.692, 0.012), vec3<f32>(cxC - 0.130 + sway * 0.35, 0.594, 0.046), 0.026);
-    let sleeveR = sdCapsule(w, vec3<f32>(cxC + 0.082, 0.692, 0.012), vec3<f32>(cxC + 0.130 + sway * 0.35, 0.594, 0.046), 0.026);
-    let foreL = sdCapsule(w, vec3<f32>(cxC - 0.130 + sway * 0.35, 0.594, 0.046), vec3<f32>(cxC - 0.092 + sway * 0.65, 0.536, 0.100), 0.021);
-    let foreR = sdCapsule(w, vec3<f32>(cxC + 0.130 + sway * 0.35, 0.594, 0.046), vec3<f32>(cxC + 0.092 + sway * 0.65, 0.536, 0.100), 0.021);
-    let handL = sdEllipsoid(w - vec3<f32>(cxC - 0.082 + sway * 0.72, 0.520, 0.115), vec3<f32>(0.024, 0.031, 0.019));
-    let handR = sdEllipsoid(w - vec3<f32>(cxC + 0.082 + sway * 0.72, 0.520, 0.115), vec3<f32>(0.024, 0.031, 0.019));
+    // --- continuous draped figure: veiled neck, soft shoulders, fitted waist,
+    // flaring bell gown and one soft diagonal mantle fold across the bodice
+    let neck = sdCapsule(w, vec3<f32>(HX, 0.838, -0.002), vec3<f32>(cxC, 0.732, 0.0), 0.030);
+    let shoulders = sdEllipsoid(w - vec3<f32>(cxC, 0.704, -0.002), vec3<f32>(0.100, 0.055, 0.067));
+    let waist = sdEllipsoid(w - vec3<f32>(cxT, 0.594, 0.001), vec3<f32>(0.072, 0.107, 0.055));
+    let upperSkirt = sdEllipsoid(w - vec3<f32>(cxM, 0.458, 0.005), vec3<f32>(0.104, 0.145, 0.081));
+    let gown = sdEllipsoid(w - vec3<f32>(cxL, 0.318, 0.008), vec3<f32>(0.142, 0.184, 0.103));
+    let mantleFold = sdCapsule(w, vec3<f32>(cxC - 0.070, 0.686, 0.041), vec3<f32>(cxT + 0.050, 0.566, 0.052), 0.016);
+    // long train ribbons trailing behind the hem (asymmetric, dissolving into mist)
+    let trainL = sdCapsule(w, vec3<f32>(cxL - 0.062, 0.286, -0.034), vec3<f32>(cxL - 0.148 + sway * 1.3, 0.205, -0.084), 0.024);
+    let trainR = sdCapsule(w, vec3<f32>(cxL + 0.058, 0.276, -0.030), vec3<f32>(cxL + 0.125 + sway * 1.0, 0.192, -0.090), 0.019);
 
-    var body = smin(neck, shoulders, 0.036);
-    body = smin(body, torso, 0.045);
-    body = smin(body, bodice, 0.048);
-    body = smin(body, skirt, 0.060);
-    body = smin(body, hem, 0.058);
-    body = smin(body, wispL, 0.030);
-    body = smin(body, wispR, 0.030);
-
-    var d = smin(hood, body, 0.046);
-    d = smin(d, sleeveL, 0.030);
-    d = smin(d, sleeveR, 0.030);
-    d = smin(d, foreL, 0.024);
-    d = smin(d, foreR, 0.024);
-    d = smin(d, handL, 0.016);
-    d = smin(d, handR, 0.016);
-    return d;
+    var body = smin(neck, shoulders, 0.034);
+    body = smin(body, waist, 0.040);
+    body = smin(body, upperSkirt, 0.050);
+    body = smin(body, gown, 0.056);
+    body = smin(body, mantleFold, 0.024);
+    body = smin(body, trainL, 0.028);
+    body = smin(body, trainR, 0.024);
+    return smin(hood, body, 0.048);
 }
 
 // ---------------------------------------------------------------- scene sdf
@@ -736,7 +725,9 @@ fn sdGhost(p: vec3<f32>) -> f32 {
 // Materials:
 // 0 table wood (incl. serpentine track inlay), 1 brass, 2 glass cloche, 3 ghost,
 // 4 (retired rail brass), 5 orb, 6 emitter crystal, 7 emitter halo ring, 8 wax,
-// 9 flame, 10 backdrop wall, 11 (retired veil gate), 12 wick, 13 resonance ring
+// 9 flame, 10 backdrop wall, 11 (retired veil gate), 12 wick, 13 resonance ring,
+// 14 grimoire, 15 cards, 16 bell, 17 botanicals, 18 keys, 19 wax, 20 seals,
+// 21 plinth, 22 veil-basin jewel
 fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
     var d = 1e9;
     var m = -1.0;
@@ -782,15 +773,67 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
     // every pearl visibly rides inside the inlaid track with seating occlusion.
     if (p.y > -0.02 && p.y < 0.16 && tr < 2.05) {
         let tdM = trackInfo(p.xz).x;
-        let bevM = 0.014;
-        let topM = 0.122 - 0.028 * (1.0 - smoothstep(0.032, 0.080, tdM));
-        let halfM = topM * 0.5;
-        let qM = abs(vec2<f32>(tdM, p.y - halfM)) - vec2<f32>(0.092 - bevM, halfM - bevM);
-        let slabM = length(max(qM, vec2<f32>(0.0))) + min(max(qM.x, qM.y), 0.0) - bevM;
-        // 0.86 safety factor: the variable-height cradle has no closed-form
-        // gradient, so slightly conservative distances prevent low-tier
-        // sphere-tracing from tunneling through the channel walls.
-        if (slabM * 0.86 < d) { d = slabM * 0.86; m = 0.0; }
+        // Exact box-extrusion + circular-scoop SDF: a rounded slab (top y =
+        // 0.122, generous bevel r = 0.018 so its curved shoulder shades
+        // smoothly) with a concave cradle carved by an infinite cylinder
+        // along the path (spine dips to y = 0.094, groove half-width 0.040).
+        // True distances keep sphere tracing from tunneling at grazing
+        // angles; rails sit fully on the flat top, clear of the bevel.
+        let qM = abs(vec2<f32>(tdM, p.y - 0.061)) - vec2<f32>(0.074, 0.043);
+        let boxM = length(max(qM, vec2<f32>(0.0))) + min(max(qM.x, qM.y), 0.0) - 0.018;
+        let grooveM = length(vec2<f32>(tdM, p.y - 0.136571)) - 0.042571;
+        let slabM = smax(boxM, -grooveM, 0.004);
+        if (slabM * 0.94 < d) { d = slabM * 0.94; m = 0.0; }
+    }
+
+    // --- turned brass terminal fixtures: origin collar (spirits enter) and a
+    // crescent veil-basin gate with its floating spirit jewel (spirits drain).
+    // Both sit outside the orb path: rings surround the channel cap; the arch
+    // spans the track just beyond its final orb, framing the goal.
+    if (p.y > -0.01 && p.y < 0.42) {
+        let oRel = p.xz - TRK_START;
+        if (dot(oRel, oRel) < 0.050) {
+            let oC = p - vec3<f32>(TRK_START.x, 0.114, TRK_START.y);
+            let ringO = sdTorusY(oC, 0.120, 0.0125);
+            if (ringO < d) { d = ringO; m = 1.0; }
+            let ringO2 = sdTorusY(oC - vec3<f32>(0.0, -0.010, 0.0), 0.140, 0.0055);
+            if (ringO2 < d) { d = ringO2; m = 1.0; }
+            // four small compass studs pinned to the outer collar
+            let oq = p - vec3<f32>(TRK_START.x, 0.122, TRK_START.y);
+            let sX = length(vec2<f32>(abs(oq.x) - 0.130, oq.z));
+            let sZ = length(vec2<f32>(abs(oq.z) - 0.130, oq.x));
+            let stud = min(length(vec2<f32>(sX, oq.y)), length(vec2<f32>(sZ, oq.y))) - 0.011;
+            if (stud < d) { d = stud; m = 1.0; }
+        }
+        let eRel = p.xz - TRK_END;
+        if (dot(eRel, eRel) < 0.090) {
+            let eC = p - vec3<f32>(TRK_END.x, 0.114, TRK_END.y);
+            let ringE1 = sdTorusY(eC, 0.128, 0.0125);
+            if (ringE1 < d) { d = ringE1; m = 1.0; }
+            let ringE2 = sdTorusY(eC - vec3<f32>(0.0, -0.010, 0.0), 0.154, 0.0060);
+            if (ringE2 < d) { d = ringE2; m = 1.0; }
+            // local gate plane: gx across the lane, gz along travel, ay = height
+            let gx = dot(eRel, vec2<f32>(0.8660254, 0.5));
+            let gz = dot(eRel, vec2<f32>(0.5, -0.8660254));
+            let ay = p.y - 0.135;
+            let rA = 0.155;
+            // two mirrored crescent horns rising from the lane edges and
+            // curling inward, leaving an open crown that cradles the jewel
+            let gxa = abs(gx);
+            let angA = atan2(max(ay, 0.0), max(gxa, 1e-5));
+            let aa = clamp(angA, 0.0, 1.34);
+            let ax = rA * cos(aa);
+            let ayc = rA * sin(aa);
+            let dArch = length(vec3<f32>(gxa - ax, ay - ayc, gz)) - 0.0120;
+            if (dArch < d) { d = dArch; m = 1.0; }
+            let kL = length(vec3<f32>(gx + rA, ay, gz)) - 0.020;
+            if (kL < d) { d = kL; m = 1.0; }
+            let kR = length(vec3<f32>(gx - rA, ay, gz)) - 0.020;
+            if (kR < d) { d = kR; m = 1.0; }
+            // floating spirit jewel nested in the open crown of the crescent
+            let jewel = sdEllipsoid(p - vec3<f32>(TRK_END.x, 0.330, TRK_END.y), vec3<f32>(0.030, 0.046, 0.030));
+            if (jewel < d) { d = jewel; m = 22.0; }
+        }
     }
 
     // --- clear bell-glass cloche: cylinder + dome + flared base lip, cast finial, collars
@@ -1311,16 +1354,16 @@ fn tableInlay(p: vec3<f32>) -> vec3<f32> {
     dark = max(dark, (1.0 - smoothstep(0.080, 0.094, td)) * 0.96);
     // slightly deeper engraved trough along the spine
     dark = max(dark, (1.0 - smoothstep(0.038, 0.050, td)) * 0.40);
-    // twin continuous brass rails flanking the orb channel; wide smooth bands
-    // stay crisp at the grazing play-camera angle with no sub-pixel sawtooth
-    brass = max(brass, polyMask(td - 0.0505, 0.0064));
-    brass = max(brass, polyMask(td - 0.0740, 0.0064) * 0.94);
-    // sparse pearl cabochons set between the rails (one every 0.44 units)
-    let cs = along / 0.440;
+    // twin continuous brass rails flanking the orb channel, inset onto the
+    // flat top shelf so they never wrap the bevel and alias at grazing angles
+    brass = max(brass, polyMask(td - 0.0510, 0.0052));
+    brass = max(brass, polyMask(td - 0.0670, 0.0052) * 0.96);
+    // sparse pearl cabochons set between the rails (one every 0.50 units)
+    let cs = along / 0.500;
     let kCell = floor(cs + 0.5);
-    let uPearl = (cs - kCell) * 0.440;
-    let gemD = length(vec2<f32>(uPearl, td - 0.0622));
-    let gem = 1.0 - smoothstep(0.0115, 0.0175, gemD);
+    let uPearl = (cs - kCell) * 0.500;
+    let gemD = length(vec2<f32>(uPearl, td - 0.0590));
+    let gem = 1.0 - smoothstep(0.0070, 0.0110, gemD);
     pearl = max(pearl, gem);
 
     // ---- ornamental ends: origin seal (spirits enter) + veil basin (spirits drain)
@@ -1337,6 +1380,22 @@ fn tableInlay(p: vec3<f32>) -> vec3<f32> {
     brass = max(brass, polyMask(de0 - 0.098, 0.0062));
     brass = max(brass, polyMask(de0 - 0.118, 0.0036) * 0.82);
     pearl = max(pearl, 1.0 - smoothstep(0.026, 0.042, de0));
+
+    // launcher dais: inlaid brass oculus and eight ticks beneath the held spirit
+    // (z = 2.00 keeps the whole medallion in frame just ahead of the outer lane)
+    let lr = length(p.xz - vec2<f32>(0.0, 2.00));
+    if (lr < 0.20) {
+        dark = max(dark, (1.0 - smoothstep(0.094, 0.116, lr)) * 0.90);
+        brass = max(brass, polyMask(lr - 0.150, 0.0055));
+        brass = max(brass, polyMask(lr - 0.127, 0.0030) * 0.78);
+        let la = atan2(p.z - 2.00 + 1e-5, p.x);
+        let lc = la * (8.0 / TAU);
+        let lk = floor(lc + 0.5);
+        let lu = (lc - lk) * (TAU / 8.0) * 0.139;
+        let lplot = polyMask(lu, 0.0042) * (1.0 - smoothstep(0.008, 0.012, abs(lr - 0.139)));
+        brass = max(brass, lplot * 0.86);
+        pearl = max(pearl, 1.0 - smoothstep(0.017, 0.028, lr));
+    }
 
     // ---- B. outer table border ring (r 2.26..2.58): subtle framing inlay only
     if (rr > 2.26 && rr < 2.58) {
@@ -1381,13 +1440,14 @@ fn getMat(p: vec3<f32>, mat: i32) -> Mat {
             col = mix(col, vec3<f32>(0.009, 0.011, 0.018), dk);
             rough = mix(rough, 0.35, dk);
             let br = clamp(inlay.x, 0.0, 1.0);
-            col = mix(col, vec3<f32>(0.86, 0.62, 0.27) * (0.88 + 0.12 * grain), br);
+            col = mix(col, vec3<f32>(0.84, 0.61, 0.27) * (0.91 + 0.09 * grain), br);
             metal = br;
-            rough = mix(rough, 0.19 + 0.07 * grain, br);
+            // satin cast brass (broader highlight, far less grazing sparkle)
+            rough = mix(rough, 0.30 + 0.05 * grain, br);
             let pr = clamp(inlay.z, 0.0, 1.0);
-            col = mix(col, vec3<f32>(0.94, 0.88, 0.72), pr);
+            col = mix(col, vec3<f32>(0.92, 0.86, 0.70), pr);
             metal = mix(metal, 0.0, pr);
-            rough = mix(rough, 0.13, pr);
+            rough = mix(rough, 0.23, pr);
             m.alb = col;
             m.metal = metal;
             m.rough = rough;
@@ -1849,13 +1909,13 @@ fn ghostEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let headY = smoothstep(0.79, 0.86, lp.y) * (1.0 - smoothstep(1.02, 1.10, lp.y));
     let flUse = mix(foldLight, 0.42, headY * 0.90);
 
-    var e = mix(cDeep, cAqua * 0.42 + vec3<f32>(0.06, 0.09, 0.15), 0.16 + 0.74 * flUse);
-    e = e * (0.40 + 0.52 * flUse);
-    e = mix(e, cDeep * 0.55, foldDeep * 0.55 * (1.0 - rimW * 0.65));
+    var e = mix(cDeep, cAqua * 0.42 + vec3<f32>(0.06, 0.09, 0.15), 0.14 + 0.76 * flUse);
+    e = e * (0.32 + 0.62 * flUse);
+    e = mix(e, cDeep * 0.50, foldDeep * 0.62 * (1.0 - rimW * 0.62));
     e = e * (0.42 + 0.58 * smoothstep(0.16, 0.46, lp.y));
 
     // ---- luminous inner core: chest heart + rising spine, pulsing with mood
-    let heartP = vec3<f32>(ghostCenterX(0.60), 0.590, 0.018);
+    let heartP = vec3<f32>(ghostCenterX(0.62), 0.610, 0.018);
     let cq = lp - heartP;
     let cd = length(cq);
     let heart = exp(-cd * cd * 110.0);
@@ -1884,51 +1944,45 @@ fn ghostEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     e = e + mix(cAqua, cIvory, 0.55) * rimF * (0.60 + 0.18 * mood + 0.16 * pop + 0.26 * flash);
     e = e + vec3<f32>(0.90, 0.97, 1.0) * rimT * (0.54 + 0.16 * sin(t * 2.4 + lp.y * 14.0) + 0.28 * flash);
 
-    // ---- cowl opening: deep indigo hollow framing a luminous oval face
+    // ---- cowl: a soft feathered pool of indigo shadow in the hood (no hard
+    // mask ring, no pale face oval) holding two large, clearly separated
+    // almond eyes — reads as a veiled spirit at every size
     let hq = lp - vec3<f32>(HX, HY - 0.004, 0.0);
-    let fz = smoothstep(0.010, 0.040, hq.z);
-    let cowlV = length(vec2<f32>(hq.x / 0.050, (hq.y + 0.003) / 0.067));
-    let cowlMask = fz * (1.0 - smoothstep(0.44, 1.00, cowlV));
-    e = mix(e, cDeep * 0.30, cowlMask * 0.92);
+    let fz = smoothstep(0.006, 0.034, hq.z);
+    let cowlV = length(vec2<f32>(hq.x / 0.056, (hq.y + 0.002) / 0.074));
+    let cowlMask = fz * (1.0 - smoothstep(0.20, 1.20, cowlV));
+    e = mix(e, cDeep * 0.07, cowlMask * 0.97);
+    // whisper of blue bounce keeps the hood shadow dimensional without washing it out
+    let innerGlow = fz * (1.0 - smoothstep(0.0, 0.95, cowlV));
+    e = e + cAqua * innerGlow * (0.008 + 0.005 * pulseAll);
+    // a whisper of moonlit veil along the upper-left hood rim only
+    let veilEdge = fz * smoothstep(0.92, 1.06, cowlV) * (1.0 - smoothstep(1.08, 1.42, cowlV))
+        * smoothstep(-0.015, 0.045, hq.y) * (0.55 + 0.45 * clamp(0.5 - hq.x / 0.075, 0.0, 1.0));
+    e = e + mix(cAqua, cIvory, 0.58) * veilEdge * (0.22 + 0.12 * pulseAll);
 
-    // pearlescent oval face inset into the hood, kept below eye-white so the
-    // luminous eyes and dark sockets read clearly instead of clipping to white
-    let fv = length(vec2<f32>(hq.x / 0.036, (hq.y + 0.006) / 0.053));
-    let faceMask = fz * (1.0 - smoothstep(0.46, 1.00, fv));
-    let facePale = mix(cAqua * 0.50, vec3<f32>(0.78, 0.90, 1.00), 0.54);
-    e = mix(e, facePale * 0.66, faceMask * 0.94);
-    // gauze brow shadow across the top of the face so it sits inside the veil
-    let browShadow = fz * smoothstep(0.036, 0.074, hq.y) * (1.0 - smoothstep(0.86, 1.12, fv));
-    e = mix(e, cDeep * 0.65, browShadow * 0.55);
-    let vfold = 0.5 + 0.5 * sin(hq.x * 135.0 + 1.3 * sin(hq.y * 26.0 - t * 0.4));
-    e = e * (1.0 + (vfold - 0.5) * 0.08 * faceMask);
-
-    // sorrowful brow crease + hollow sockets, then paired cold luminous eyes
-    let ex = abs(hq.x) - 0.0192;
-    let ey = hq.y - 0.003 - ex * 0.16;
-    let lidD = length(vec2<f32>(ex / 0.0158, (ey - 0.0084) / 0.0035));
-    let lid = (1.0 - smoothstep(0.42, 1.00, lidD)) * fz;
-    e = mix(e, cDeep * 0.24, lid * 0.56);
-    let sockD = length(vec2<f32>(ex / 0.0158, ey / 0.0110));
-    let sock = (1.0 - smoothstep(0.30, 1.00, sockD)) * fz;
-    e = mix(e, cDeep * 0.04, sock * 0.96);
-    let eyeD = length(vec2<f32>(ex / 0.0072, ey / 0.0056));
-    let eye = (1.0 - smoothstep(0.28, 1.00, eyeD)) * fz;
-    let eyeGlow = 0.86 + 0.32 * mood + 0.30 * pop + 0.45 * flash + 0.25 * wg + 0.08 * sin(t * 2.1 + 0.5);
-    let eyeCol = mix(cAqua, vec3<f32>(0.94, 0.99, 1.0), 0.80);
-    let eyeHalo = (1.0 - smoothstep(0.62, 2.05, sockD)) * fz;
-    e = e + eyeCol * eye * (1.76 + 0.46 * eyeGlow);
-    e = e + cAqua * eyeHalo * (0.060 + 0.045 * eyeGlow);
-    // faint spectral mouth keeps the face from reading as a blank oval
-    let mouthD = length(vec2<f32>(hq.x / 0.0088, (hq.y + 0.0275) / 0.0034));
-    e = mix(e, cDeep * 0.22, (1.0 - smoothstep(0.32, 1.00, mouthD)) * fz * faceMask * 0.62);
+    // deep sockets, sorrowful lid shadow, paired cold luminous almond eyes
+    let ex = abs(hq.x) - 0.0215;
+    let ey = hq.y - 0.002 + ex * 0.16;
+    let sockD = length(vec2<f32>(ex / 0.0152, (hq.y - 0.0010) / 0.0188));
+    let sock = (1.0 - smoothstep(0.16, 1.00, sockD)) * fz;
+    e = mix(e, cDeep * 0.015, sock * 0.97);
+    let lidD = length(vec2<f32>((ex - 0.0015) / 0.0146, (hq.y - 0.0134 + ex * 0.14) / 0.0058));
+    e = mix(e, cDeep * 0.12, (1.0 - smoothstep(0.18, 1.00, lidD)) * fz * 0.62);
+    let eyeD = length(vec2<f32>(ex / 0.0100, ey / 0.0136));
+    let eye = (1.0 - smoothstep(0.60, 1.00, eyeD)) * fz;
+    let eyeCore = (1.0 - smoothstep(0.10, 0.80, eyeD)) * fz;
+    let eyeGlow = 0.84 + 0.28 * mood + 0.28 * pop + 0.42 * flash + 0.22 * wg + 0.07 * sin(t * 2.0 + 0.4);
+    let eyeCol = mix(cAqua, vec3<f32>(0.95, 0.99, 1.0), 0.82);
+    let eyeHalo = (1.0 - smoothstep(0.75, 2.10, sockD)) * fz;
+    e = e + eyeCol * eye * (1.04 + 0.28 * eyeGlow) + vec3<f32>(1.0, 0.99, 0.96) * eyeCore * 0.48;
+    e = e + cAqua * eyeHalo * (0.028 + 0.020 * eyeGlow);
 
     // ---- hood crown highlight & hem dissolution into mist
-    let crown = smoothstep(0.955, 1.035, lp.y) * smoothstep(-0.02, 0.85, -lp.z * 0.5 + 0.5) * 0.55;
+    let crown = smoothstep(0.955, 1.040, lp.y) * smoothstep(-0.02, 0.85, -lp.z * 0.5 + 0.5) * 0.55;
     e = e + mix(cAqua, cIvory, 0.62) * crown * (0.18 + 0.10 * pulseAll);
-    let hem = smoothstep(0.205, 0.435, lp.y);
+    let hem = smoothstep(0.215, 0.485, lp.y);
     let hemN = 0.5 + 0.5 * sin(lp.y * 54.0 - t * 1.60 + dx * 30.0 + 1.1);
-    e = e * mix(0.05, 1.0, hem * (0.80 + 0.20 * hemN));
+    e = e * mix(0.04, 1.0, hem * (0.78 + 0.22 * hemN));
     e = e * (1.0 - 0.28 * smoothstep(0.18, 0.36, abs(dx)) * (1.0 - rimW));
 
     let glow = 0.95 + 0.16 * mood + 0.18 * pop + 0.24 * flash + 0.12 * wg;
@@ -1948,23 +2002,23 @@ fn ghostOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
     let cxw = ghostCenterX(lp.y);
     let dx = lp.x - cxw;
     // sheer gauze: translucent folds with denser core, feathered edges
-    let core = 0.44 + 0.34 * pow(ndv, 1.25);
+    let core = 0.42 + 0.34 * pow(ndv, 1.25);
     let fold = 0.5 + 0.5 * sin(dx * 46.0 + lp.y * 12.0 - t * 0.48 + 1.6 * sin(lp.z * 4.0 + lp.y * 5.0 - t * 0.40));
     var a = core * (0.60 + 0.40 * fold);
     a = a * (0.24 + 0.76 * smoothstep(0.0, 0.42, ndv));
-    // face veil is denser so the dark cowl and luminous eyes read at 390px
+    // cowl void is opaque enough that the luminous eyes read at 390 px
     let hq = lp - vec3<f32>(HX, HY - 0.004, 0.0);
-    let fz = smoothstep(0.010, 0.040, hq.z);
-    let cowlV = length(vec2<f32>(hq.x / 0.052, (hq.y + 0.003) / 0.070));
-    let face = fz * (1.0 - smoothstep(0.42, 1.04, cowlV));
-    a = mix(a, 0.82, face * 0.64);
+    let fz = smoothstep(0.006, 0.034, hq.z);
+    let cowlV = length(vec2<f32>(hq.x / 0.056, (hq.y + 0.002) / 0.074));
+    let face = fz * (1.0 - smoothstep(0.35, 1.15, cowlV));
+    a = mix(a, 0.86, face * 0.68);
     // feathered gauze edge breaks the silhouette into wisps
     let edgeN = 0.64 + 0.36 * sin(lp.y * 31.0 + t * 1.02 + dx * 22.0);
     a = a * mix(edgeN, 1.0, pow(ndv, 1.5));
     // hem dissolves into mist
-    let hem = smoothstep(0.205, 0.435, lp.y);
+    let hem = smoothstep(0.205, 0.495, lp.y);
     let hemN = 0.5 + 0.5 * sin(lp.y * 46.0 - t * 1.65 + dx * 27.0 + 1.3);
-    a = a * mix(0.05, 1.0, hem * (0.76 + 0.24 * hemN));
+    a = a * mix(0.04, 1.0, hem * (0.74 + 0.26 * hemN));
     a = a + 0.05 * pop + 0.04 * flash + 0.02 * mood;
     return clamp(a, 0.02, 0.88);
 }
@@ -2468,6 +2522,28 @@ fn resRingEmission() -> vec3<f32> {
     let t = timeNow();
     let pulse = 0.6 + 0.4 * sin(t * 7.0);
     return vec3<f32>(1.0, 0.80, 0.36) * (1.2 + 1.0 * pulse) + vec3<f32>(1.0, 0.96, 0.86) * 0.25;
+}
+// Floating spirit jewel set in the crescent veil-basin gate: faceted luminous
+// pearl with a bright core, cold rim and chapter/mood-reactive heartbeat.
+fn veilJewelEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
+    let t = timeNow();
+    let mood = clamp(F.h1.z, 0.0, 1.0);
+    let pop = clamp(F.h5.z, 0.0, 1.0);
+    let flash = clamp(F.h1.w, 0.0, 1.0);
+    let ndv = max(dot(n, -rd), 0.0);
+    let rim = pow(1.0 - ndv, 2.4);
+    let beat = 0.70 + 0.30 * sin(t * 2.1 + 0.6);
+    let cIvory = vec3<f32>(0.93, 0.99, 1.00);
+    let cAqua = mix(vec3<f32>(0.26, 0.74, 1.00), ghostColor(), 0.35);
+    // faceted spirit crystal: dark jewel body, bright rim, crisp key glint
+    let facet = 0.5 + 0.5 * sin(n.x * 9.0 + n.y * 7.0 + t * 1.1) * sin(n.z * 8.0 - n.y * 6.0 - t * 0.9);
+    let glint = pow(max(dot(n, normalizeSafe(keyDir() - rd)), 0.0), 38.0);
+    var e = cAqua * (0.16 + 0.26 * ndv + 0.62 * rim + 0.10 * beat);
+    e = e + cAqua * facet * ndv * 0.24;
+    e = e + cIvory * (0.52 * glint + 0.28 * rim * rim + 0.10 * facet * ndv);
+    e = e + cAqua * (0.06 + 0.05 * beat) * (0.40 + 0.30 * mood + 0.30 * pop);
+    e = e + cIvory * (0.14 * flash + 0.08 * pop);
+    return e * (1.0 + 0.50 * flash + 0.25 * pop);
 }
 
 // Fitted Planckian soot-incandescence ramp: 0 = deep ember red .. 1 = near-white.
@@ -3147,6 +3223,7 @@ fn emissiveColor(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32) -> vec3<f3
     if (mat == 10) { return backdrop(p); }
     if (mat == 12) { return wickEmission(p); }
     if (mat == 13) { return resRingEmission(); }
+    if (mat == 22) { return veilJewelEmission(p, n, rd); }
     return vec3<f32>(0.0);
 }
 
@@ -3179,16 +3256,16 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
         let spineT = exp(-(td * td) / (0.012 * 0.012));
         em = em + mix(sig, cyan, 0.55) * spineT * (0.10 + 0.18 * flow + 0.06 * flow2) * 0.80;
         // wide brass rails catch a smooth spectral shimmer across the curve
-        let rail1 = polyMask(td - 0.0505, 0.0070);
-        let rail2 = polyMask(td - 0.0740, 0.0070);
+        let rail1 = polyMask(td - 0.0510, 0.0058);
+        let rail2 = polyMask(td - 0.0670, 0.0058);
         let railWave = 0.62 + 0.38 * sin(along * 2.4 - t * 1.8);
         em = em + mix(gold, sig, 0.20) * (rail1 * 0.74 + rail2 * 0.58) * railWave;
         // sparse pearl cabochons pulse in sequence between the rails
-        let cs = along / 0.440;
+        let cs = along / 0.500;
         let kCell = floor(cs + 0.5);
-        let uPearl = (cs - kCell) * 0.440;
-        let gemD = length(vec2<f32>(uPearl, td - 0.0622));
-        let gem = 1.0 - smoothstep(0.0130, 0.0230, gemD);
+        let uPearl = (cs - kCell) * 0.500;
+        let gemD = length(vec2<f32>(uPearl, td - 0.0590));
+        let gem = 1.0 - smoothstep(0.0080, 0.0140, gemD);
         let gtw = 0.55 + 0.45 * sin(t * 2.1 + kCell * 0.7);
         em = em + mix(cyan, vec3<f32>(1.0, 0.88, 0.62), 0.40) * gem * gtw * 0.86;
     }
@@ -3205,6 +3282,16 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
         let well = (1.0 - smoothstep(0.028, 0.052, deE)) * 0.85;
         let ringsE = polyMask(deE - 0.098, 0.0078) * 0.52 + polyMask(deE - 0.118, 0.0048) * 0.34;
         em = em + cyan * (well + ringsE) * ew * 0.62;
+    }
+
+    // ---- launcher dais under the held spirit: quiet breathing oculus
+    let dlr = length(p.xz - vec2<f32>(0.0, 2.00));
+    if (dlr < 0.20) {
+        let lw = 0.55 + 0.45 * sin(t * 1.9 + 0.5);
+        let lrings = polyMask(dlr - 0.150, 0.0072) * 0.58 + polyMask(dlr - 0.127, 0.0040) * 0.36;
+        em = em + mix(gold, cyan, 0.34) * lrings * lw * 0.36;
+        let lcore = (1.0 - smoothstep(0.040, 0.094, dlr)) * 0.45;
+        em = em + cyan * lcore * (0.18 + 0.10 * sin(t * 2.2));
     }
 
     // ---- B. outer border ring: dim framing pulse (never competes with track)
@@ -3255,7 +3342,7 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
 
 fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool) -> vec3<f32> {
     if (mat == 2) { return vec3<f32>(0.0); }
-    if (mat == 3 || mat == 5 || mat == 6 || mat == 7 || mat == 9 || mat == 10 || mat == 12 || mat == 13) {
+    if (mat == 3 || mat == 5 || mat == 6 || mat == 7 || mat == 9 || mat == 10 || mat == 12 || mat == 13 || mat == 22) {
         return emissiveColor(p, n, rd, mat);
     }
     let v = -rd;
@@ -3657,6 +3744,7 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
     if (mat == 10) { return backdrop(p); }
     if (mat == 12) { return wickEmission(p); }
     if (mat == 13) { return resRingEmission(); }
+    if (mat == 22) { return veilJewelEmission(p, n, rd); }
 
     var col = shadeCheap(p, n, rd, mat, true);
     if (mat == 0) {
@@ -3670,7 +3758,10 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
         r = normalizeSafe(r + rjit);
         r = normalizeSafe(vec3<f32>(r.x, max(r.y, 0.04), r.z));
         let ro = p + n * 0.008;
-        let gloss = 0.64 + 0.08 * grainR;
+        // satin track slab: damp mirror varnish near the channel so the
+        // rounded edge reflects softly instead of sparkling at grazing angles
+        let slabMute = smoothstep(0.096, 0.132, trackInfo(p.xz).x);
+        let gloss = (0.64 + 0.08 * grainR) * mix(0.38, 1.0, slabMute);
         col = mix(col, envColor(r) * 0.34, clamp((0.024 + 0.20 * fres) * gloss, 0.0, 0.30));
         // tight, anchored varnish reflections of orbs (mirror position under each orb)
         let count = orbCount();

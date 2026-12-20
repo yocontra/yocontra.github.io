@@ -83,28 +83,29 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   at every tier; adaptive quality targets a 54 fps floor. Track shade evaluation uses
   precomputed polar angles, skipped hairpin boxes outside their control hulls, and
   up-facing-only orb caustic pools.
-- **Serpentine track:** a low raised obsidian channel generated from the exact sim path
-  (four lanes: outer R=1.74 10°→170°, left hairpin, middle R=1.40 164°→16°, right hairpin,
-  inner R=1.06 22°→158°, left hairpin, core R=0.72 152°→30°; total 14.53 units). The
-  rail banks sit at y=0.122 while a shallow carved cradle dips to y=0.094 along the spine;
-  chain orbs rest at y=0.166 seated inside twin smooth brass rails with sparse pearl
-  cabochons, an origin compass seal and a pulsing veil basin. Up-facing contact shadows
-  and jewel-tinted caustic pools ground each pearl without glowing channel walls. The
-  held spirit hovers at y=0.30 above the launcher. The four flanking candelabra frame the
+- **Serpentine track:** a low raised obsidian channel generated from an exact, leak-free
+  track SDF along the sim path (four lanes: outer R=1.74 10°→170°, left hairpin, middle
+  R=1.40 164°→16°, right hairpin, inner R=1.06 22°→158°, left hairpin, core R=0.72
+  152°→30°; total 14.53 units). The crown sits at y=0.122 while a shallow carved cradle
+  dips to y=0.094 along the spine; chain orbs rest at y=0.166 seated inside twin smooth
+  satin-brass rails with sparse pearl cabochons. The rounded outer walls use
+  reflection/orb-mirror/emission-damped satin shading so the channel stays dark jewelled
+  lacquer rather than neon. Inlaid rings, rune marks and polished wood grain spread
+  across the séance table under a dark radial pool. A glowing circular launcher dais with
+  a focus-stone center sits at the front spawn, a crescent-horn goal gate and origin
+  collar mark the right-hand track terminals, and the four flanking candelabra frame the
   front corners clear of the lanes; menu attract orbs run along the same track.
 - **3D orbs:** analytic spherical glass/jewel shading (bounded cost, no per-pixel scene
   march) — ball-lens refracted room gradient, spherical key falloff/terminator, upper-left
   softbox glint + broad window reflection, cool Fresnel rim, warm candle bounce, inner
   liquid currents, bottom caustic crescent, neighbor contact AO, and track contact
   shadows/caustics. All 5 hues and veiled/cracked/wild/cursed/lead/resonant variants remain.
-- **Apparition:** a hooded veiled specter inside the clear bell cloche — draped gothic
-  cowl with a softly pointed crown, layered gauze veil panels and trailing back-veil, a
-  deep-indigo cowl opening framing a pearlescent oval face with sorrowful brow crease,
-  hollow sockets and paired cold luminous eyes, slender neck and dropped shoulders,
-  fitted bodice, demure folded draped sleeves with hovering hands, flaring bell skirt
-  dissolving into wispy train tips and mist, luminous heart/spine core, a tight spectral
-  aura behind the cowl, and six slow orbiting spirit motes behind the glass. Reacts to
-  mood/pop/flash/win.
+- **Apparition:** a luminous pearlescent shroud spirit inside the clear bell cloche —
+  softly pointed hood crest, layered gauze veil and draped body tapering into a wispy
+  scalloped train, paired glowing eyes in a cool shadowed face, a pulsing heart-light
+  core, layered spectral aura and six slow orbiting spirit motes behind the glass. The
+  bell jar has a glass dome, knob finial, specular window reflection and silhouette
+  strips; the spirit reacts to mood/pop/flash/win.
 - **Post (`post.wgsl`):** depth-masked chapter grades, hue-preserving ACES rolloff,
   protected jewel orbs and warm practicals, tightened DOF, softened vignette, dither/film
   grain, cue-reactive spectral bloom/streak/CA. Post taps 29→22/16/15, DOF taps ≤8.
@@ -207,7 +208,7 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spec
   ghost visible and all four track lanes continuous with no holes. Music engine runs with
   per-level track switching; 42 validated SFX embedded.
 - **Software bench (`rive game --bench=60`, headless software, 1920×1080 viewport):**
-  render mean **27.2 ms** (p50 27.0, p95 48.9); advance mean 0.236 ms; memory flat 52→52
+  render mean **19.1 ms** (p50 19.5, p95 22.4); advance mean 0.075 ms; memory flat 53→53
   wasm pages.
 - **Music uniqueness check:** all 300 campaign levels have unique score hashes and
   unique `(bpm, root, mode, melodyMotif, arpPattern, progressionHash, melodyHash)` tuples
@@ -218,10 +219,11 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spec
   1024×768, 768×1024, 844×390 and 390×844; tutorial welcome + aim step across five
   viewports; initial aim/shot and clean-play frames; ghost, orb, track and channel-rim
   closeups; forced lowest-tier title/play captures. Daily Séance label + subline verified
-  centered; all buttons route through `drawControl`; desktop tutorial card clears the
-  middle lane; held orb clears the bottom edge in compact landscape; chain orbs verified
-  seated at y=0.166 in the carved four-lane cradle; experiment thumbnail refreshed from
-  the final 1600×1000 title capture.
+  centered; all buttons route through `drawControl`; the faint SWAP keycap glitch was
+  removed so the dock label stays centered; desktop tutorial card clears the middle lane;
+  held orb clears the bottom edge in compact landscape; chain orbs verified seated at
+  y=0.166 in the carved four-lane cradle; experiment thumbnail refreshed from the final
+  1600×1000 title capture.
 - **Web:** `bun run build` 21 pages; `biome check` + `oxlint --deny-warnings` clean on
   changed TS/Astro. Spectral Sort is listed on `/experiments/`.
 
