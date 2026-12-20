@@ -3754,7 +3754,10 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let land = smoothstep(0.95, 1.35, aspect);
     let baseRo = mix(vec3<f32>(0.0, 4.773, 4.455), vec3<f32>(0.0, 1.86, 4.38), land);
     let baseTa = mix(vec3<f32>(0.0, 0.30, 0.38), vec3<f32>(0.0, 0.26, 0.24), land);
-    let focal = mix(1.96, 2.62, land);
+    // Narrow portrait viewports: reduce focal length so the full serpentine
+    // track width fits on screen instead of cropping the chain at the edges.
+    let focalP = min(1.96, aspect * 2.75);
+    let focal = mix(focalP, 2.62, land);
     let par = vec3<f32>(F.h9.x * 0.22, F.h9.y * 0.10, 0.0);
     let roPar = baseRo + par;
     let taPar = baseTa + par * 0.55;

@@ -508,6 +508,7 @@ export class Game extends Layout {
             if (this.sim.state == STATE_PLAYING) {
                 if (this.hitPad(this.hud.pauseBtn.x, this.hud.pauseBtn.y, this.hud.pauseBtn.w, this.hud.pauseBtn.h, 18.0)
                     || this.hud.swapRect.has(x, y)) { return 1.0; }
+                if (this.hud.playDockRect.has(x, y)) { return 0.0; }
                 return 2.0;
             }
             return 0.0;
@@ -1649,7 +1650,12 @@ export class Game extends Layout {
         if (this.transPhase == TRANS_NONE && this.screen == SCREEN_PLAY
             && this.sim.state == STATE_PLAYING
             && !(this.tutOn && this.tutIsCard(this.tutStep))) {
-            this.aimFromPointer(px, py);
+            let overDock = this.hud.playDockRect.has(this.hud.pdx, this.hud.pdy);
+            let overPause = this.hitPad(this.hud.pauseBtn.x, this.hud.pauseBtn.y, this.hud.pauseBtn.w, this.hud.pauseBtn.h, 18.0);
+            let overSkip = this.tutOn && this.hitPad(this.hud.tutSkipRect.x, this.hud.tutSkipRect.y, this.hud.tutSkipRect.w, this.hud.tutSkipRect.h, 20.0);
+            if (!overDock && !overPause && !overSkip) {
+                this.aimFromPointer(px, py);
+            }
         }
         event.hit();
     }
@@ -1839,6 +1845,8 @@ export class Game extends Layout {
                     this.trySwap();
                     return;
                 }
+                // Taps on the held/next swatch tray are inert; never fire through the HUD.
+                if (this.hud.playDockRect.has(this.hud.pdx, this.hud.pdy)) { return; }
                 this.aimFromPointer(px, py);
                 this.tryFire();
             }

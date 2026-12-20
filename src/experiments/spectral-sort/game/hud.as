@@ -526,6 +526,7 @@ export class Hud {
     albumBackRect: Rect = new Rect();
     pauseBtn: Rect = new Rect();
     swapRect: Rect = new Rect();
+    playDockRect: Rect = new Rect();
     pauseA: Rect = new Rect();
     pauseB: Rect = new Rect();
     pauseC: Rect = new Rect();
@@ -537,6 +538,7 @@ export class Hud {
     tutCard: Rect = new Rect();
     tutBtnRect: Rect = new Rect();
     tutSkipRect: Rect = new Rect();
+    tutSkipCard: Rect = new Rect();
     tutBtnDraw: Rect = new Rect();
 
     // Result card
@@ -837,7 +839,7 @@ export class Hud {
         }
         if (p) {
             // Portrait: 780-wide phone stage; cap scale on tablets so CSS type stays proportionate.
-            this.k = Math.min(width / 780.0, 1.0);
+            this.k = Math.min(width / 780.0, 0.82);
             this.bw = width / this.k;
             this.bh = height / this.k;
             this.pad = clampD(this.bw * 0.055, 36.0, 56.0);
@@ -954,7 +956,7 @@ export class Hud {
         let areaTop = 0.0;
         let areaBot = 0.0;
         if (p) {
-            areaTop = this.topPad + 252.0;
+            areaTop = this.topPad + 312.0;
             areaBot = this.bh - this.safeBot - 10.0;
         } else if (this.compact) {
             areaTop = 126.0;
@@ -1019,7 +1021,8 @@ export class Hud {
             let tyT = this.bh - this.safeBot - 4.0 - 144.0 - 16.0 - thT;
             this.tutCard.set(this.bw * 0.5 - tw * 0.5, tyT, tw, thT);
             this.tutBtnRect.set(this.tutCard.x + tw - 36.0 - 360.0, this.tutCard.y + thT - 16.0 - 80.0, 360.0, 80.0);
-            this.tutSkipRect.set(this.tutCard.x + tw - 20.0 - 136.0, this.tutCard.y + 12.0, 136.0, 80.0);
+            this.tutSkipCard.set(this.tutCard.x + tw - 20.0 - 136.0, this.tutCard.y + 12.0, 136.0, 80.0);
+            this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
             this.tutBodyW = tw - 80.0;
             this.tutTrayLift = 144.0;
         } else if (this.compact) {
@@ -1028,7 +1031,8 @@ export class Hud {
             let tyC = this.bh - this.safeBot - 2.0 - 112.0 - 10.0 - thC;
             this.tutCard.set(this.pad, tyC, cw, thC);
             this.tutBtnRect.set(this.pad + cw - 22.0 - 320.0, tyC + thC - 12.0 - 72.0, 320.0, 72.0);
-            this.tutSkipRect.set(this.pad + cw - 22.0 - 112.0, tyC + 10.0, 112.0, 52.0);
+            this.tutSkipCard.set(this.pad + cw - 22.0 - 112.0, tyC + 10.0, 112.0, 52.0);
+            this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
             this.tutBodyW = cw - 64.0;
             this.tutTrayLift = 112.0;
         } else {
@@ -1037,7 +1041,8 @@ export class Hud {
             let tyD = this.bh - this.safeBot - 12.0 - thD;
             this.tutCard.set(this.pad, tyD, dw, thD);
             this.tutBtnRect.set(this.pad + dw - 26.0 - 220.0, tyD + thD - 16.0 - 48.0, 220.0, 48.0);
-            this.tutSkipRect.set(this.pad + dw - 22.0 - 104.0, tyD + 12.0, 104.0, 44.0);
+            this.tutSkipCard.set(this.pad + dw - 22.0 - 104.0, tyD + 12.0, 104.0, 44.0);
+            this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
             this.tutBodyW = dw - 68.0;
             this.tutTrayLift = 0.0;
         }
@@ -1103,11 +1108,10 @@ export class Hud {
         this.resultB.set(rbtnX, rbtnY0 + this.resBtnH + this.resBtnGap, this.resBtnW, this.resBtnH);
         this.resultC.set(rbtnX, rbtnY0 + (this.resBtnH + this.resBtnGap) * 2.0, this.resBtnW, this.resBtnH);
 
-        // Chapters grid (12 cards) — 2x6 on tall phones, 3x4 on short portrait/tablets.
+        // Chapters grid (12 cards) — always 2x6 in portrait so names never truncate.
         if (p) {
-            let triple = this.bh < 1260.0 || this.bw >= 900.0;
-            this.chapCols = triple ? 3 : 2;
-            this.chapRows = triple ? 4 : 6;
+            this.chapCols = 2;
+            this.chapRows = 6;
             this.chapGap = 14.0;
             let gTop = 176.0;
             let gBot = this.bh - this.safeBot - 8.0;
@@ -1557,7 +1561,7 @@ export class Hud {
         renderer.restore();
     }
 
-    // Draw a numeric label with slashed zeros (unambiguous lining/tabular read).
+    // Draw a numeric label (uniform, clean lining numerals).
     private drawNumLabel(
         renderer: Renderer,
         label: Label?,
@@ -1569,47 +1573,7 @@ export class Hud {
         scale: f64 = 1.0,
         shadow: bool = true,
     ): void {
-        if (label == null || opacity <= 0.004) { return; }
-        let value = label.content;
         this.drawLabel(renderer, label, x, y, color, align, opacity, scale, shadow);
-        let n = value.length;
-        let hasZero = false;
-        let zi = 0;
-        while (zi < n) {
-            if (value.charAt(zi) == "0") { hasZero = true; }
-            zi += 1;
-        }
-        if (!hasZero) { return; }
-        let fullTw = label.tw;
-        let fullTh = label.th;
-        let baseX = x;
-        if (align == 1) { baseX = x - fullTw * scale * 0.5; }
-        else if (align == 2) { baseX = x - fullTw * scale; }
-        else { baseX = x + fullTw * 0.5 * (1.0 - scale); }
-        label.set("0");
-        let zw = label.tw;
-        let zth = label.th;
-        let i = 0;
-        while (i < n) {
-            if (value.charAt(i) == "0") {
-                let centerRel = fullTw - zw * 0.5;
-                if (i < n - 1) {
-                    let suffix = value.substring(i + 1, n);
-                    label.set(suffix);
-                    centerRel = fullTw - label.tw - label.track - zw * 0.5;
-                }
-                let cxz = baseX + centerRel * scale;
-                let cyz = y + fullTh * 0.5;
-                let hw = zw * scale * 0.24;
-                let hh = zth * scale * 0.27;
-                let th = zth * scale * 0.075;
-                if (th < 1.1) { th = 1.1; }
-                let a = clampA(238.0 * opacity);
-                this.drawLine(renderer, cxz - hw, cyz + hh, cxz + hw, cyz - hh, th, Color.rgba(14, 10, 7, a));
-            }
-            i += 1;
-        }
-        label.set(value);
     }
 
     // ---- Additive light helpers (spectral aim/thread + VFX); always restore srcOver.
@@ -3428,7 +3392,7 @@ export class Hud {
             textW = x + w - pd - textX;
             if (textW < 40.0) { textW = 40.0; }
             nameLines = this.wrapInto(nl, name, textW, 3, this.wrapA);
-            if (unlocked) { flavorLines = this.wrapInto(fl, flavor, textW, 2, this.wrapB); }
+            if (unlocked) { flavorLines = this.wrapInto(fl, flavor, textW, p ? 3 : 2, this.wrapB); }
             let blockH = <f64>nameLines * nLH + (flavorLines > 0 ? (gapB + <f64>flavorLines * fLH) : 0.0) + gapA + chipH;
             textY = y0 + (h - blockH) * 0.5;
         } else {
@@ -3778,7 +3742,7 @@ export class Hud {
             }
         }
 
-        // Score / combo / best (right-aligned numeric rhythm, slashed zeros)
+        // Score / combo / best (right-aligned numeric rhythm, clean lining zeros)
         let rx = this.bw - this.pad;
         let sc = this.lblScoreCap;
         let capY = p ? this.topPad + 2.0 : (c ? this.topPad : this.topPad - 2.0);
@@ -4021,6 +3985,90 @@ export class Hud {
         }
     }
 
+    // Compact top hint strip for interactive tutorial steps on portrait/compact
+    // stages; keeps the chain, launcher and aim guide fully visible while the
+    // player aims and fires.
+    private drawTutorialHintBar(renderer: Renderer, time: f64, tut: TutInfo, p: bool, c: bool, ease: f64): void {
+        let card = this.tutCard;
+        let w = card.w;
+        let h = p ? 142.0 : 120.0;
+        let x = card.x;
+        // Clear the full top HUD cluster (level, candles, score, best).
+        let y = p ? (this.topPad + 156.0) : (this.topPad + 132.0);
+        y -= (1.0 - ease) * (p ? 12.0 : 10.0);
+        let rad = p ? 12.0 : 10.0;
+        renderer.save();
+        renderer.modulateOpacity(ease);
+        this.fillRound(renderer, x, y + 4.0, w, h, rad, Color.rgba(0, 0, 0, 86));
+        this.fillRoundGradStops(renderer, x, y, w, h, rad, [
+            GradientStop(0.0, Color.rgba(34, 28, 22, 232)),
+            GradientStop(0.5, Color.rgba(19, 15, 12, 240)),
+            GradientStop(1.0, Color.rgba(9, 8, 7, 244)),
+        ]);
+        this.fillRoundGradStops(renderer, x + 1.0, y + 1.0, w - 2.0, Math.min(h * 0.36, 56.0), Math.max(1.0, rad - 1.0), [
+            GradientStop(0.0, Color.rgba(255, 232, 184, 22)),
+            GradientStop(1.0, Color.rgba(255, 232, 184, 0)),
+        ]);
+        this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, rad, 1.2, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(146.0 + 40.0 * ease)));
+        this.strokeRound(renderer, x + 3.6, y + 3.6, w - 7.2, h - 7.2, Math.max(1.0, rad - 2.0), 1.0, Color.rgba(C_BONE_R, C_BONE_G, C_BONE_B, 14));
+
+        let skipW = p ? 128.0 : 112.0;
+        let skipH = p ? 64.0 : 48.0;
+        let skx = x + w - (p ? 22.0 : 16.0) - skipW;
+        let sky = y + (h - skipH) * 0.5;
+        this.tutSkipRect.set(skx, sky, skipW, skipH);
+        let spSkip = this.prepControl(CTRL_GHOST);
+        spSkip.label = this.lblTutSkip;
+        spSkip.text = "SKIP";
+        spSkip.hover = this.hoverFor(111, this.tutSkipRect);
+        this.tmpRect.set(skx, sky, skipW, skipH);
+        this.drawControl(renderer, this.tmpRect, spSkip);
+
+        let side = p ? 28.0 : 24.0;
+        let cx0 = x + side;
+        let avail = skx - 18.0 - cx0;
+        if (avail < 120.0) { avail = 120.0; }
+        let rowY = y + (p ? 13.0 : 9.0);
+        let stepL = this.lblTutStep;
+        if (stepL != null) {
+            stepL.set(tut.step == 1 ? "STEP 1 OF 3" : "STEP 2 OF 3");
+            let stepMax = Math.max(60.0, avail * 0.45);
+            let sScale = this.fitScale(stepL, stepMax);
+            this.drawFit(renderer, stepL, cx0, rowY, Color.rgb(240, 214, 160), 0, 1.0, stepMax, false);
+            let stepW = stepL.tw * sScale;
+            let pipSize = p ? 11.5 : 10.5;
+            this.drawPips(renderer, cx0 + stepW + pipSize + (p ? 12.0 : 10.0), rowY + stepL.th * stepL.vc, tut.step, pipSize);
+        }
+        let title = this.lblTutTitle;
+        let titleY = rowY + (stepL != null ? stepL.th : 22.0) + (p ? 1.0 : 0.0);
+        let titleH = 0.0;
+        if (title != null) {
+            title.set(tut.title);
+            let tFit = this.fitScale(title, avail);
+            titleH = title.th * tFit;
+            this.drawFit(renderer, title, cx0, titleY, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 0, 1.0, avail, false);
+        }
+        let ah = this.lblTutAction;
+        if (ah != null) {
+            ah.set(this.actionHint(tut.step));
+            let ringS = p ? 22.0 : 18.0;
+            let gapR = p ? 8.0 : 7.0;
+            let textMax = avail - ringS - gapR;
+            let aFit = this.fitScale(ah, textMax);
+            let cyHint = titleY + titleH + (p ? 15.0 : 12.0);
+            let pulse = 0.5 + 0.5 * Math.sin(time * 4.4);
+            let a0 = time * 2.6;
+            let rr = ringS * 0.44;
+            let rcx = cx0 + ringS * 0.5;
+            this.strokeCircle(renderer, rcx, cyHint, rr, 2.0, Color.rgba(236, 222, 198, 64));
+            this.glowCircle(renderer, rcx, cyHint, rr * 2.0, C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(48.0 * pulse));
+            this.drawArc(renderer, rcx, cyHint, rr, p ? 2.6 : 2.2, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B), a0, a0 + 2.5, 18);
+            this.drawDiamond(renderer, rcx, cyHint, 2.4, 2.4, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B));
+            this.drawFit(renderer, ah, cx0 + ringS + gapR, cyHint - ah.th * aFit * ah.vc, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B), 0, 0.92, textMax, false);
+        }
+        renderer.restore();
+    }
+
     private drawTutorial(renderer: Renderer, time: f64, view: PlayView, sim: Sim): void {
         let tut = view.tut;
         if (!tut.on) {
@@ -4036,6 +4084,11 @@ export class Hud {
         }
         let appT = clampD((time - this.tutStepT) / 0.34, 0.0, 1.0);
         let ease = 1.0 - (1.0 - appT) * (1.0 - appT);
+        if ((p || c) && (tut.step == 1 || tut.step == 2)) {
+            this.drawTutorialHintBar(renderer, time, tut, p, c, ease);
+            return;
+        }
+        this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
         let hInt = clampD(tut.hintT, 0.0, 1.0);
         let card = this.tutCard;
 
@@ -4540,6 +4593,7 @@ export class Hud {
         let cardShown = tut.on && (tut.step == 0 || tut.step == 3);
         if (cardShown) {
             this.swapRect.set(-10000.0, -10000.0, 0.0, 0.0);
+            this.playDockRect.set(-10000.0, -10000.0, 0.0, 0.0);
             return;
         }
         let gw = 0.0;
@@ -4548,9 +4602,11 @@ export class Hud {
         let gy = 0.0;
         if (p) {
             let margin = Math.max(this.pad, 46.0);
+            let cssCap = 430.0 / this.k;
             gw = this.bw - margin * 2.0;
+            if (gw > cssCap) { gw = cssCap; }
             gh = 144.0;
-            gx = margin;
+            gx = this.bw * 0.5 - gw * 0.5;
             gy = this.bh - this.safeBot - 4.0 - gh;
         } else if (c) {
             gw = 360.0;
@@ -4585,6 +4641,7 @@ export class Hud {
         }
         if (gx < 8.0) { gx = 8.0; }
         if (gy < 8.0) { gy = 8.0; }
+        this.playDockRect.set(gx, gy, gw, gh);
 
         // Smoked-glass / bronze tray seat with stronger opaque backing.
         let rad = p ? 22.0 : (c ? 18.0 : 16.0);
@@ -5558,7 +5615,7 @@ export class Hud {
         }
         renderer.restore();
 
-        // 4. Best / NEW BEST (staged) — champagne typographic marker, slashed-zero numerals
+        // 4. Best / NEW BEST (staged) — champagne typographic marker
         let bOp = clampD((resultT - 0.56) / 0.22, 0.0, 1.0);
         renderer.save();
         renderer.modulateOpacity(bOp);

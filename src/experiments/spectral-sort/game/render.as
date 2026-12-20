@@ -647,7 +647,9 @@ export class RenderCore {
         let baseTax: f32 = 0.0;
         let baseTay: f32 = 0.30 + (0.26 - 0.30) * land;
         let baseTaz: f32 = 0.38 + (0.24 - 0.38) * land;
-        let focal: f32 = 1.96 + (2.62 - 1.96) * land;
+        let focalP: f32 = aspect * 2.75;
+        if (focalP > 1.96) { focalP = 1.96; }
+        let focal: f32 = focalP + (2.62 - focalP) * land;
 
         // UBO v2 camera modifiers (h9 = pointerX, pointerY, shake, zoom).
         let parx = this.camPx * 0.22;
@@ -716,7 +718,9 @@ export class RenderCore {
         let baseTax: f32 = 0.0;
         let baseTay: f32 = 0.30 + (0.26 - 0.30) * land;
         let baseTaz: f32 = 0.38 + (0.24 - 0.38) * land;
-        let focal: f32 = 1.96 + (2.62 - 1.96) * land;
+        let focalP: f32 = aspect * 2.75;
+        if (focalP > 1.96) { focalP = 1.96; }
+        let focal: f32 = focalP + (2.62 - focalP) * land;
 
         let parx = this.camPx * 0.22;
         let pary = this.camPy * 0.10;
