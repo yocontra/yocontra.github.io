@@ -31,7 +31,7 @@ export const GAP_CURSED: f32 = 0.28;
 export const GATE_A: f32 = 0.0872665;
 export const RAIL_R: f32 = 1.45;
 export const INNER_R: f32 = 1.03;
-export const ORB_Y: f32 = 0.312;
+export const ORB_Y: f32 = 0.240;
 export const INNER_ORB_Y: f32 = 0.240;
 export const RES_DIST: f32 = 0.115;
 
@@ -59,7 +59,7 @@ export const STATE_LOST: i32 = 2;
 // ---- Zuma gameplay constants (front-visible nested serpentine on the séance table).
 export const MAX_CHAIN: i32 = 26;
 export const PATH_SAMPLES: i32 = 512;
-export const PATH_Y: f32 = 0.30;
+export const PATH_Y: f32 = 0.240;
 // Segment 1: outer front arc, center (0,0), R=1.62, 160deg -> 20deg.
 export const PATH_OUTER_R: f32 = 1.62;
 export const PATH_OUTER_A0: f32 = 2.79252680;
@@ -79,7 +79,7 @@ export const SPACING: f32 = 0.155;
 export const ORB_RADIUS: f32 = 0.072;
 export const HIT_RADIUS: f32 = 0.144;
 export const SHOOTER_X: f32 = 0.0;
-export const SHOOTER_Y: f32 = 0.30;
+export const SHOOTER_Y: f32 = 0.240;
 export const SHOOTER_Z: f32 = 2.15;
 export const SHOT_SPEED: f32 = 4.0;
 export const SHOT_LIFE: f32 = 1.6;
@@ -2331,7 +2331,7 @@ export class Sim {
             let kind = (code >> 3) & 7;
             let px = this.pathPointX(d);
             let pz = this.pathPointZ(d);
-            let py = PATH_Y + 0.024 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
+            let py = PATH_Y + 0.010 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
             let r = ORB_RADIUS;
             if (kind == KIND_WILDCARD) { r = 0.080; }
             else if (kind == KIND_VEILED) { r = 0.082; }

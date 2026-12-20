@@ -527,8 +527,8 @@ export class RenderCore {
             this.demoPathAt(u);
             let ox = this.demoPX;
             let oz = this.demoPZ;
-            // Chain orbs hover at y = PATH_Y (0.30) with a slight spirit bob.
-            let oy = 0.30 + 0.016 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
+            // Chain orbs ride at y = PATH_Y (0.24) just above the raised track top.
+            let oy = 0.240 + 0.010 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
             let dst = ORB_OFFSET + <u32>count * 32;
             this.wf(dst, ox);
             this.wf(dst + 4, oy);

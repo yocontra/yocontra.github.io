@@ -68,7 +68,7 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   `MusicEngine` (`setTrack`, `setMuted`, `setIntensity`, `resume`, `dispose`,
   `getDebugInfo`).
 
-## Rendering & performance — v11
+## Rendering & performance — v12
 
 - **Target & pipeline (`render.as`):** internal 3D target capped at **0.60 MP / 1280 px
   side** (layout resize only), HDR scene → LDR film post → FXAA 3.11 → vector HUD/Rive
@@ -79,20 +79,24 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   the per-orb full-scene refraction march and second table reflection march, halved
   halo/mote/ember counts, and tightened primary/cloche/shadow/AO/flame step budgets by
   quality tier. Primary raymarch cap 64→50/38/28.
-- **Serpentine track:** the recessed obsidian channel + twin brass wires + rune ticks +
-  alternating gems are generated from the exact sim path (outer R=1.62, Bezier, middle
-  R=1.14, Bezier, inner R=0.72; sub-mm chord error), matching chain orbs at y=0.30. Old
-  concentric rails/posts/gates and competing compass rings were removed. Menu attract
-  orbs run along the same serpentine track.
+- **Serpentine track:** a low raised obsidian channel (top y=0.122) generated from the
+  exact sim path (outer R=1.62, Bezier, middle R=1.14, Bezier, inner R=0.72; sub-mm
+  chord error), so the chain orbs at y=0.240 visibly ride inside twin brass rails,
+  rune-tick bands, alternating pearl gems, an origin compass seal and a pulsing veil
+  basin. Per-orb contact shadows and jewel-tinted caustic pools ground each pearl on
+  the channel. The old center candelabrum was retired and the four flanking candelabra
+  frame the front corners clear of the lane. Menu attract orbs run along the same track.
 - **3D orbs:** analytic spherical glass/jewel shading (bounded cost, no per-pixel scene
   march) — ball-lens refracted room gradient, spherical key falloff/terminator, upper-left
   softbox glint + broad window reflection, cool Fresnel rim, warm candle bounce, inner
   liquid currents, bottom caustic crescent, neighbor contact AO, and track contact
   shadows/caustics. All 5 hues and veiled/cracked/wild/cursed/lead/resonant variants remain.
-- **Apparition:** a smooth hooded/veiled wraith in a flowing bell-gown silhouette inside
-  the clear bell cloche — veil traits, subtle shadowed veil face with tiny luminous eye
-  slits, luminous heart/spine core, feathery gauze edges, icy cyan/ivory glow and Fresnel
-  rim, reacting to mood/pop/flash/win. No limbs/fingers/fins.
+- **Apparition:** a hooded veiled specter inside the clear bell cloche — pointed gothic
+  cowl, layered gauzy veil panels and trailing back-veil, slender neck/shoulders, fitted
+  bodice and flaring bell skirt with wispy train tips, translucent feathered gauze folds,
+  a pale veiled face with hollow slanted eye sockets and cold pinprick eyes, luminous
+  heart/spine core, and six slow orbiting spirit motes behind the glass. Reacts to
+  mood/pop/flash/win. No limbs/fingers/fins.
 - **Post (`post.wgsl`):** depth-masked chapter grades, hue-preserving ACES rolloff,
   protected jewel orbs and warm practicals, tightened DOF, softened vignette, dither/film
   grain, cue-reactive spectral bloom/streak/CA. Post taps 29→22/16/15, DOF taps ≤8.
@@ -103,7 +107,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   (`CONTINUE · LEVEL 300`, `DONE · 7-DAY STREAK`) centered without clipping. Includes
   additive aim thread/target ring/insertion marker, muzzle/shot/impact/pop VFX, matching
   `HELD`/`NEXT` dock, bronze spirit-lamp lives, wick progress, translucent room plates and
-  responsive portrait/compact layouts (≥44 px touch targets).
+  responsive portrait/compact layouts (≥44 px touch targets). Desktop tutorial cards are
+  width-capped so their right edge stays clear of the center launcher orb; portrait and
+  compact interactive steps use the slim top hint strip.
 
 ## Architecture
 
@@ -180,28 +186,31 @@ bunx oxlint --deny-warnings src/experiments/spectral-sort/tools/*.ts src/experim
 bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/music.ts src/experiments/spectral-sort/tools/gen-sfx.ts src/pages/experiments/spectral-sort/index.astro
 ```
 
-## Verified state (v11)
+## Verified state (v12)
 
 - `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`: **57/57 passed**.
-  `rive game --publish`: 0 errors/0 warnings; signed build **5.08 MB** copied to `public/`.
-- **Live browser (managed headless WebKit, 1365×768 DPR1):** title **60.2 fps** (avg
-  16.6 ms, p95 22 ms, max 24 ms); gameplay **60.3 fps** (avg 16.6 ms, p95 23 ms, max
-  25 ms). Internal 3D target 0.60 MP. Cursor verified: pointer over Begin/pause, default
-  over empty space, crosshair over the table. Music engine running (`ctxState: running`,
-  16–19 active voices, analyser RMS ≈ 0.03–0.04) and track switching verified
-  `1000` title → `900` tutorial → `0` campaign level with distinct chapter/key metadata.
+  `rive game --publish`: 0 errors/0 warnings; signed build **5.11 MB** copied to `public/`.
+- **Live browser (managed headless WebKit):** title and gameplay **60.4 / 60.2 fps** at
+  1365×768 **DPR2** (avg 16.6 ms, p95 22–25 ms); phone portrait 390×844 **DPR2** 60.1 fps;
+  DPR1 1365×768 gameplay 60.3 fps. Internal 3D target 0.60 MP. Cursor verified: pointer
+  over Begin/pause, default over empty space, crosshair over the table. Music engine running
+  (`ctxState: running`, 16–19 active voices, analyser RMS ≈ 0.03–0.04) and track switching
+  verified `1000` title → `900` tutorial → `0` campaign level with distinct chapter/key
+  metadata.
 - **Software bench (`rive game --bench=60`, headless software, 1920×1080 viewport):**
-  render mean **43.2 ms** (was 178.2 ms before scene optimization); advance ≈ 0.09 ms;
+  render mean **29.9 ms** (was 178.2 ms before scene optimization); advance mean 0.067 ms;
   memory flat 52→52 wasm pages.
 - **Music uniqueness check:** all 300 campaign levels have unique score hashes and
   unique `(bpm, root, mode, melodyMotif, arpPattern, progressionHash, melodyHash)` tuples
   across 305 checked IDs (300 campaign + 3 menu + title + tutorial); SSR instantiation safe.
 - **SFX:** all 42 WAVs validated (PCM16 mono, peak/RMS sane, unique SHA-256, deterministic
   rebuild, no clicks/silence); 42 assets embedded in `.riv`.
-- **Visual proof set inspected:** title desktop/portrait/compact, chapters, levels, album,
-  album detail, pause, result, tutorial welcome/aim, play L1 (start/tut/chain/track/orbs/
-  ghost closeups), portrait and compact play. Daily Séance label + subline verified
-  centered at all three viewports; all button styles routed through `drawControl`.
+- **Visual proof set inspected:** title and play across 1365×768, 1024×768, 768×1024,
+  844×390 and 390×844; tutorial welcome/step 1 card at 1365×768 and 1024×768; chapters,
+  levels, album, album detail, pause, result; play L1 start/aim/shot frames; ghost, orb,
+  track closeups. Daily Séance label + subline verified centered at all viewports; all
+  button styles routed through `drawControl`; desktop tutorial card clears the center
+  launcher; orbs verified seated in the raised channel at y=0.240.
 - **Web:** `bun run build` 21 pages; `biome check` + `oxlint --deny-warnings` clean on
   changed TS/Astro. Spectral Sort is listed on `/experiments/`.
 
@@ -209,7 +218,7 @@ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spec
 
 - Free-plan Rive publish carries the Rive splash/watermark bar; production Workspace
   removes it.
-- `.riv` is ~5.08 MB (scripts, shaders, fonts, 42 PCM WAVs). Compress audio before mobile
+- `.riv` is ~5.11 MB (scripts, shaders, fonts, 42 PCM WAVs). Compress audio before mobile
   shipping if size matters. Music is procedural Web Audio (no audio files) and starts on
   the first pointer/key gesture per browser autoplay policy.
 - Haptics use `navigator.vibrate`; browsers without the Vibration API (notably iOS Safari

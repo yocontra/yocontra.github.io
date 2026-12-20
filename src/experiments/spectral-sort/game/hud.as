@@ -1036,7 +1036,12 @@ export class Hud {
             this.tutBodyW = cw - 64.0;
             this.tutTrayLift = 112.0;
         } else {
-            let dw = Math.min(this.bw - this.pad * 2.0, 900.0);
+            // Desktop: keep the card's right edge clear of the center launcher orb.
+            let dw = this.bw - this.pad * 2.0;
+            if (dw > 900.0) { dw = 900.0; }
+            let dwCap = this.bw * 0.5 - this.pad - 70.0;
+            if (dwCap < 420.0) { dwCap = 420.0; }
+            if (dw > dwCap) { dw = dwCap; }
             let thD = 224.0;
             let tyD = this.bh - this.safeBot - 12.0 - thD;
             this.tutCard.set(this.pad, tyD, dw, thD);
