@@ -31,8 +31,8 @@ export const GAP_CURSED: f32 = 0.28;
 export const GATE_A: f32 = 0.0872665;
 export const RAIL_R: f32 = 1.45;
 export const INNER_R: f32 = 1.03;
-export const ORB_Y: f32 = 0.240;
-export const INNER_ORB_Y: f32 = 0.240;
+export const ORB_Y: f32 = 0.166;
+export const INNER_ORB_Y: f32 = 0.166;
 export const RES_DIST: f32 = 0.115;
 
 export const KIND_NORMAL: i32 = 0;
@@ -59,27 +59,31 @@ export const STATE_LOST: i32 = 2;
 // ---- Zuma gameplay constants (front-visible nested serpentine on the séance table).
 export const MAX_CHAIN: i32 = 26;
 export const PATH_SAMPLES: i32 = 512;
-export const PATH_Y: f32 = 0.240;
-// Segment 1: outer front arc, center (0,0), R=1.62, 160deg -> 20deg.
-export const PATH_OUTER_R: f32 = 1.62;
-export const PATH_OUTER_A0: f32 = 2.79252680;
-export const PATH_OUTER_A1: f32 = 0.34906585;
-// Segment 2: middle front arc, center (0,0), R=1.14, 25deg -> 155deg.
-export const PATH_MID_R: f32 = 1.14;
-export const PATH_MID_A0: f32 = 0.43633231;
-export const PATH_MID_A1: f32 = 2.70526034;
-// Segment 3: inner front arc, center (0,0), R=0.72, 150deg -> 30deg.
-export const PATH_INNER_R: f32 = 0.72;
-export const PATH_INNER_A0: f32 = 2.61799388;
-export const PATH_INNER_A1: f32 = 0.52359878;
-// Cubic Bezier U-turn handles along the arc tangents.
-export const PATH_HANDLE_R: f32 = 0.34;
-export const PATH_HANDLE_L: f32 = 0.30;
+export const PATH_Y: f32 = 0.166;
+// Four-lane front serpentine: outer arc (10deg -> 170deg), left hairpin,
+// middle arc (164deg -> 16deg), right hairpin, inner arc (22deg -> 158deg),
+// left hairpin, core arc (152deg -> 30deg). Total route ~14.53 world units.
+export const PATH_OUTER_R: f32 = 1.74;
+export const PATH_OUTER_A0: f32 = 0.17453293;
+export const PATH_OUTER_A1: f32 = 2.96705973;
+export const PATH_MID_R: f32 = 1.40;
+export const PATH_MID_A0: f32 = 2.86233997;
+export const PATH_MID_A1: f32 = 0.27925268;
+export const PATH_INNER_R: f32 = 1.06;
+export const PATH_INNER_A0: f32 = 0.38397244;
+export const PATH_INNER_A1: f32 = 2.75762022;
+export const PATH_CORE_R: f32 = 0.72;
+export const PATH_CORE_A0: f32 = 2.65290046;
+export const PATH_CORE_A1: f32 = 0.52359878;
+// Cubic Bezier hairpin handles along the arc tangents.
+export const PATH_HANDLE_12: f32 = 0.34;
+export const PATH_HANDLE_23: f32 = 0.34;
+export const PATH_HANDLE_34: f32 = 0.30;
 export const SPACING: f32 = 0.155;
 export const ORB_RADIUS: f32 = 0.072;
 export const HIT_RADIUS: f32 = 0.144;
 export const SHOOTER_X: f32 = 0.0;
-export const SHOOTER_Y: f32 = 0.240;
+export const SHOOTER_Y: f32 = 0.300;
 export const SHOOTER_Z: f32 = 2.15;
 export const SHOT_SPEED: f32 = 4.0;
 export const SHOT_LIFE: f32 = 1.6;
@@ -800,43 +804,57 @@ export class Sim {
         if (this.pathReady) { return; }
         let narc: i32 = 256;
         let nbez: i32 = 128;
-        let fine: i32 = narc * 3 + nbez * 2;
+        let fine: i32 = narc * 4 + nbez * 3;
         let fx = new StaticArray<f32>(2049);
         let fz = new StaticArray<f32>(2049);
         let cum = new StaticArray<f32>(2049);
-        // Arc 1 end and its travel tangent (theta decreasing).
-        let a1x: f32 = PATH_OUTER_R * <f32>Math.cos(<f64>PATH_OUTER_A1);
-        let a1z: f32 = PATH_OUTER_R * <f32>Math.sin(<f64>PATH_OUTER_A1);
-        let t1x: f32 = <f32>Math.sin(<f64>PATH_OUTER_A1);
-        let t1z: f32 = -<f32>Math.cos(<f64>PATH_OUTER_A1);
-        // Arc 2 start / end and travel tangents (theta increasing).
-        let a2sx: f32 = PATH_MID_R * <f32>Math.cos(<f64>PATH_MID_A0);
-        let a2sz: f32 = PATH_MID_R * <f32>Math.sin(<f64>PATH_MID_A0);
-        let t2sx: f32 = -<f32>Math.sin(<f64>PATH_MID_A0);
-        let t2sz: f32 = <f32>Math.cos(<f64>PATH_MID_A0);
-        let a2ex: f32 = PATH_MID_R * <f32>Math.cos(<f64>PATH_MID_A1);
-        let a2ez: f32 = PATH_MID_R * <f32>Math.sin(<f64>PATH_MID_A1);
-        let t2ex: f32 = -<f32>Math.sin(<f64>PATH_MID_A1);
-        let t2ez: f32 = <f32>Math.cos(<f64>PATH_MID_A1);
-        // Arc 3 start and its travel tangent (theta decreasing).
-        let a3sx: f32 = PATH_INNER_R * <f32>Math.cos(<f64>PATH_INNER_A0);
-        let a3sz: f32 = PATH_INNER_R * <f32>Math.sin(<f64>PATH_INNER_A0);
-        let t3sx: f32 = <f32>Math.sin(<f64>PATH_INNER_A0);
-        let t3sz: f32 = -<f32>Math.cos(<f64>PATH_INNER_A0);
-        // Right U-turn bezier controls.
-        let b1x: f32 = a1x + PATH_HANDLE_R * t1x;
-        let b1z: f32 = a1z + PATH_HANDLE_R * t1z;
-        let b2x: f32 = a2sx - PATH_HANDLE_R * t2sx;
-        let b2z: f32 = a2sz - PATH_HANDLE_R * t2sz;
-        // Left U-turn bezier controls.
-        let c1x: f32 = a2ex + PATH_HANDLE_L * t2ex;
-        let c1z: f32 = a2ez + PATH_HANDLE_L * t2ez;
-        let c2x: f32 = a3sx - PATH_HANDLE_L * t3sx;
-        let c2z: f32 = a3sz - PATH_HANDLE_L * t3sz;
+        // Arc 1 (outer) travels counter-clockwise to its left endpoint.
+        let p1ex: f32 = PATH_OUTER_R * <f32>Math.cos(<f64>PATH_OUTER_A1);
+        let p1ez: f32 = PATH_OUTER_R * <f32>Math.sin(<f64>PATH_OUTER_A1);
+        let t1ex: f32 = -<f32>Math.sin(<f64>PATH_OUTER_A1);
+        let t1ez: f32 = <f32>Math.cos(<f64>PATH_OUTER_A1);
+        // Arc 2 (middle) travels clockwise from left to right.
+        let p2sx: f32 = PATH_MID_R * <f32>Math.cos(<f64>PATH_MID_A0);
+        let p2sz: f32 = PATH_MID_R * <f32>Math.sin(<f64>PATH_MID_A0);
+        let t2sx: f32 = <f32>Math.sin(<f64>PATH_MID_A0);
+        let t2sz: f32 = -<f32>Math.cos(<f64>PATH_MID_A0);
+        let p2ex: f32 = PATH_MID_R * <f32>Math.cos(<f64>PATH_MID_A1);
+        let p2ez: f32 = PATH_MID_R * <f32>Math.sin(<f64>PATH_MID_A1);
+        let t2ex: f32 = <f32>Math.sin(<f64>PATH_MID_A1);
+        let t2ez: f32 = -<f32>Math.cos(<f64>PATH_MID_A1);
+        // Arc 3 (inner) travels counter-clockwise from right to left.
+        let p3sx: f32 = PATH_INNER_R * <f32>Math.cos(<f64>PATH_INNER_A0);
+        let p3sz: f32 = PATH_INNER_R * <f32>Math.sin(<f64>PATH_INNER_A0);
+        let t3sx: f32 = -<f32>Math.sin(<f64>PATH_INNER_A0);
+        let t3sz: f32 = <f32>Math.cos(<f64>PATH_INNER_A0);
+        let p3ex: f32 = PATH_INNER_R * <f32>Math.cos(<f64>PATH_INNER_A1);
+        let p3ez: f32 = PATH_INNER_R * <f32>Math.sin(<f64>PATH_INNER_A1);
+        let t3ex: f32 = -<f32>Math.sin(<f64>PATH_INNER_A1);
+        let t3ez: f32 = <f32>Math.cos(<f64>PATH_INNER_A1);
+        // Arc 4 (core) travels clockwise from left to the veil basin.
+        let p4sx: f32 = PATH_CORE_R * <f32>Math.cos(<f64>PATH_CORE_A0);
+        let p4sz: f32 = PATH_CORE_R * <f32>Math.sin(<f64>PATH_CORE_A0);
+        let t4sx: f32 = <f32>Math.sin(<f64>PATH_CORE_A0);
+        let t4sz: f32 = -<f32>Math.cos(<f64>PATH_CORE_A0);
+        // Hairpin Bezier controls along the arc endpoints' travel tangents.
+        let b1x: f32 = p1ex + PATH_HANDLE_12 * t1ex;
+        let b1z: f32 = p1ez + PATH_HANDLE_12 * t1ez;
+        let b2x: f32 = p2sx - PATH_HANDLE_12 * t2sx;
+        let b2z: f32 = p2sz - PATH_HANDLE_12 * t2sz;
+        let c1x: f32 = p2ex + PATH_HANDLE_23 * t2ex;
+        let c1z: f32 = p2ez + PATH_HANDLE_23 * t2ez;
+        let c2x: f32 = p3sx - PATH_HANDLE_23 * t3sx;
+        let c2z: f32 = p3sz - PATH_HANDLE_23 * t3sz;
+        let d1x: f32 = p3ex + PATH_HANDLE_34 * t3ex;
+        let d1z: f32 = p3ez + PATH_HANDLE_34 * t3ez;
+        let d2x: f32 = p4sx - PATH_HANDLE_34 * t4sx;
+        let d2z: f32 = p4sz - PATH_HANDLE_34 * t4sz;
         let seg1: i32 = narc;
         let seg2: i32 = narc + nbez;
         let seg3: i32 = narc * 2 + nbez;
         let seg4: i32 = narc * 2 + nbez * 2;
+        let seg5: i32 = narc * 3 + nbez * 2;
+        let seg6: i32 = narc * 3 + nbez * 3;
         let prevX: f32 = 0.0;
         let prevZ: f32 = 0.0;
         let acc: f32 = 0.0;
@@ -851,15 +869,15 @@ export class Sim {
                 z = PATH_OUTER_R * <f32>Math.sin(<f64>a);
             } else if (i <= seg2) {
                 let t: f32 = <f32>(i - seg1) / <f32>nbez;
-                let u: f32 = <f32>1.0 - t;
+                let u: f32 = 1.0 - t;
                 let uu: f32 = u * u;
                 let tt: f32 = t * t;
                 let uuu: f32 = uu * u;
                 let ttt: f32 = tt * t;
                 let k1: f32 = <f32>3.0 * uu * t;
                 let k2: f32 = <f32>3.0 * u * tt;
-                x = uuu * a1x + k1 * b1x + k2 * b2x + ttt * a2sx;
-                z = uuu * a1z + k1 * b1z + k2 * b2z + ttt * a2sz;
+                x = uuu * p1ex + k1 * b1x + k2 * b2x + ttt * p2sx;
+                z = uuu * p1ez + k1 * b1z + k2 * b2z + ttt * p2sz;
             } else if (i <= seg3) {
                 let t: f32 = <f32>(i - seg2) / <f32>narc;
                 let a: f32 = PATH_MID_A0 + (PATH_MID_A1 - PATH_MID_A0) * t;
@@ -867,20 +885,36 @@ export class Sim {
                 z = PATH_MID_R * <f32>Math.sin(<f64>a);
             } else if (i <= seg4) {
                 let t: f32 = <f32>(i - seg3) / <f32>nbez;
-                let u: f32 = <f32>1.0 - t;
+                let u: f32 = 1.0 - t;
                 let uu: f32 = u * u;
                 let tt: f32 = t * t;
                 let uuu: f32 = uu * u;
                 let ttt: f32 = tt * t;
                 let k1: f32 = <f32>3.0 * uu * t;
                 let k2: f32 = <f32>3.0 * u * tt;
-                x = uuu * a2ex + k1 * c1x + k2 * c2x + ttt * a3sx;
-                z = uuu * a2ez + k1 * c1z + k2 * c2z + ttt * a3sz;
-            } else {
+                x = uuu * p2ex + k1 * c1x + k2 * c2x + ttt * p3sx;
+                z = uuu * p2ez + k1 * c1z + k2 * c2z + ttt * p3sz;
+            } else if (i <= seg5) {
                 let t: f32 = <f32>(i - seg4) / <f32>narc;
                 let a: f32 = PATH_INNER_A0 + (PATH_INNER_A1 - PATH_INNER_A0) * t;
                 x = PATH_INNER_R * <f32>Math.cos(<f64>a);
                 z = PATH_INNER_R * <f32>Math.sin(<f64>a);
+            } else if (i <= seg6) {
+                let t: f32 = <f32>(i - seg5) / <f32>nbez;
+                let u: f32 = 1.0 - t;
+                let uu: f32 = u * u;
+                let tt: f32 = t * t;
+                let uuu: f32 = uu * u;
+                let ttt: f32 = tt * t;
+                let k1: f32 = <f32>3.0 * uu * t;
+                let k2: f32 = <f32>3.0 * u * tt;
+                x = uuu * p3ex + k1 * d1x + k2 * d2x + ttt * p4sx;
+                z = uuu * p3ez + k1 * d1z + k2 * d2z + ttt * p4sz;
+            } else {
+                let t: f32 = <f32>(i - seg6) / <f32>narc;
+                let a: f32 = PATH_CORE_A0 + (PATH_CORE_A1 - PATH_CORE_A0) * t;
+                x = PATH_CORE_R * <f32>Math.cos(<f64>a);
+                z = PATH_CORE_R * <f32>Math.sin(<f64>a);
             }
             fx[i] = x;
             fz[i] = z;
@@ -1082,7 +1116,7 @@ export class Sim {
         this.shotActive = true;
         this.shotX = this.shooterX;
         this.shotZ = this.shooterZ;
-        this.shotY = PATH_Y;
+        this.shotY = SHOOTER_Y;
         this.shotHue = this.heldHue;
         this.shotT = 0.0;
         this.shotVX = this.aimX * SHOT_SPEED;
@@ -1356,12 +1390,15 @@ export class Sim {
         this.remainingOrbs = this.totalOrbs;
         this.cleared = 0;
         this.absorbed = 0;
-        // Initial wave fill: front starts at ~min(0.34*pathLen, n*spacing+0.6).
+        // Initial wave fill: front starts ~55% along the longer four-lane
+        // serpentine so the opening chain lies across the visible middle lane.
         let n = this.queueCount;
         if (n > MAX_CHAIN) { n = MAX_CHAIN; }
-        let head = this.pathLen * 0.34;
-        let alt = <f32>n * SPACING + 0.6;
-        if (alt < head) { head = alt; }
+        let head = this.pathLen * 0.55;
+        let alt = <f32>n * SPACING + 0.18;
+        if (head < alt) { head = alt; }
+        let maxHead = this.pathLen - 0.4;
+        if (head > maxHead) { head = maxHead; }
         let i = 0;
         while (i < n) {
             this.chainCode[i] = this.queue[i];
@@ -1797,6 +1834,11 @@ export class Sim {
         this.shotX = x1;
         this.shotZ = z1;
         this.shotT += dt;
+        // Ease the launched spirit from the hovering launcher down into the
+        // chain's lane plane over the first 0.12s of flight.
+        let lift = 1.0 - this.shotT * 8.0;
+        if (lift < 0.0) { lift = 0.0; }
+        this.shotY = PATH_Y + (SHOOTER_Y - PATH_Y) * lift;
         if (this.shotT >= SHOT_LIFE || x1 * x1 + z1 * z1 > TABLE_RADIUS * TABLE_RADIUS) {
             this.shotMiss();
         }
@@ -2331,7 +2373,7 @@ export class Sim {
             let kind = (code >> 3) & 7;
             let px = this.pathPointX(d);
             let pz = this.pathPointZ(d);
-            let py = PATH_Y + 0.010 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
+            let py = PATH_Y + 0.004 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
             let r = ORB_RADIUS;
             if (kind == KIND_WILDCARD) { r = 0.080; }
             else if (kind == KIND_VEILED) { r = 0.082; }
@@ -2355,7 +2397,7 @@ export class Sim {
         if (this.shotActive && count < MAX_ORBS) {
             let base2 = count * 4;
             pos[base2] = this.shotX;
-            pos[base2 + 1] = PATH_Y + 0.02;
+            pos[base2 + 1] = this.shotY;
             pos[base2 + 2] = this.shotZ;
             pos[base2 + 3] = ORB_RADIUS;
             meta[base2] = <f32>this.shotHue;
@@ -2366,9 +2408,9 @@ export class Sim {
         }
         if (count < MAX_ORBS) {
             let base3 = count * 4;
-            let bob = 0.03 * <f32>Math.sin(<f64>(this.time * 3.0));
+            let bob = 0.022 * <f32>Math.sin(<f64>(this.time * 3.0));
             pos[base3] = this.shooterX;
-            pos[base3 + 1] = PATH_Y + bob;
+            pos[base3 + 1] = SHOOTER_Y + bob;
             pos[base3 + 2] = this.shooterZ;
             pos[base3 + 3] = ORB_RADIUS;
             meta[base3] = <f32>this.heldHue;

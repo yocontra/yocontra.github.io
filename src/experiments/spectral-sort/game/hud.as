@@ -3731,6 +3731,9 @@ export class Hud {
                 // recessed warm track (no grey capsule bar)
                 this.fillRound(renderer, wickX, wickY, wickW, wickH, wickH * 0.5, Color.rgba(8, 6, 5, 168));
                 this.strokeRound(renderer, wickX, wickY, wickW, wickH, wickH * 0.5, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 54));
+                // tiny brass pips anchor the wick as a chain-progress gauge even at 0
+                this.drawDiamond(renderer, wickX, lifeCy, 2.0, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 126));
+                this.drawDiamond(renderer, wickX + wickW, lifeCy, 2.0, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 126));
                 let pr = clampD(<f64>sim.progress(), 0.0, 1.0);
                 if (pr > 0.002) {
                     let fw = wickW * pr;
@@ -3740,10 +3743,11 @@ export class Hud {
                         GradientStop(0.6, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 255)),
                         GradientStop(1.0, Color.rgba(255, 230, 172, 240)),
                     ]);
-                    let fx = wickX + fw;
-                    this.glowCircle(renderer, fx, lifeCy, 13.0, C_GOLD_R, C_GOLD_G, C_GOLD_B, 52);
-                    this.drawDiamond(renderer, fx, lifeCy, 3.2, 3.6, Color.rgba(255, 236, 190, 236));
                 }
+                let tx = wickX + wickW * pr;
+                if (tx < wickX + 4.0) { tx = wickX + 4.0; }
+                this.glowCircle(renderer, tx, lifeCy, 11.0, C_GOLD_R, C_GOLD_G, C_GOLD_B, 46);
+                this.drawDiamond(renderer, tx, lifeCy, 2.8, 3.2, Color.rgba(255, 236, 190, 226));
             }
         }
 
@@ -4062,13 +4066,12 @@ export class Hud {
             let aFit = this.fitScale(ah, textMax);
             let cyHint = titleY + titleH + (p ? 15.0 : 12.0);
             let pulse = 0.5 + 0.5 * Math.sin(time * 4.4);
-            let a0 = time * 2.6;
-            let rr = ringS * 0.44;
             let rcx = cx0 + ringS * 0.5;
-            this.strokeCircle(renderer, rcx, cyHint, rr, 2.0, Color.rgba(236, 222, 198, 64));
-            this.glowCircle(renderer, rcx, cyHint, rr * 2.0, C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(48.0 * pulse));
-            this.drawArc(renderer, rcx, cyHint, rr, p ? 2.6 : 2.2, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B), a0, a0 + 2.5, 18);
-            this.drawDiamond(renderer, rcx, cyHint, 2.4, 2.4, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B));
+            let cw = ringS * 0.26 + 1.0 * pulse;
+            this.glowCircle(renderer, rcx, cyHint, ringS * 0.78, C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(40.0 * pulse));
+            this.addLine(renderer, rcx - cw * 0.9, cyHint - cw, rcx + cw * 0.35, cyHint, 2.6, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B));
+            this.addLine(renderer, rcx - cw * 0.9, cyHint + cw, rcx + cw * 0.35, cyHint, 2.6, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B));
+            this.drawDiamond(renderer, rcx + cw * 1.35, cyHint, 2.3, 2.7, Color.rgba(255, 236, 190, 226));
             this.drawFit(renderer, ah, cx0 + ringS + gapR, cyHint - ah.th * aFit * ah.vc, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B), 0, 0.92, textMax, false);
         }
         renderer.restore();
@@ -4221,13 +4224,12 @@ export class Hud {
             if (startX < br.x - 6.0) { startX = br.x; }
             let rcx = startX + ringS * 0.5;
             let rcy = cyA;
-            let rr = ringS * 0.44;
-            // progress ring (pulsing arc) instead of a fake disabled button
-            this.strokeCircle(renderer, rcx, rcy, rr, 2.0, Color.rgba(236, 222, 198, 64));
-            let a0 = time * 2.6;
-            this.glowCircle(renderer, rcx, rcy, rr * 2.0, hcR, hcG, hcB, clampA(48.0 * pulse));
-            this.drawArc(renderer, rcx, rcy, rr, p ? 2.8 : (c ? 2.6 : 2.2), col, a0, a0 + 2.5, 18);
-            this.drawDiamond(renderer, rcx, rcy, 2.6, 2.6, col);
+            let cw = ringS * 0.26 + 1.1 * pulse;
+            // pulsing action chevron (never reads as a loading spinner)
+            this.glowCircle(renderer, rcx, rcy, ringS * 0.78, hcR, hcG, hcB, clampA(42.0 * pulse));
+            this.addLine(renderer, rcx - cw * 0.9, rcy - cw, rcx + cw * 0.35, rcy, p ? 3.0 : (c ? 2.6 : 2.4), col);
+            this.addLine(renderer, rcx - cw * 0.9, rcy + cw, rcx + cw * 0.35, rcy, p ? 3.0 : (c ? 2.6 : 2.4), col);
+            this.drawDiamond(renderer, rcx + cw * 1.35, rcy, 2.6, 3.0, Color.rgba(255, 236, 190, 226));
             if (ah != null) {
                 let ty2 = cyA - ah.th * aFit * ah.vc;
                 let maxText = br.x + br.w - (startX + ringS + gapR);
@@ -4449,11 +4451,21 @@ export class Hud {
             ex = clampD(sx + cdx * ct, mx, this.bw - mx);
             ey = clampD(sy + cdy * ct, myTop, myBot);
         }
+        // Missing shots keep a short directional thread near the launcher; only a
+        // real chain contact draws the full guide out to the target orb.
+        let rawDx = ex - sx;
+        let rawDy = ey - sy;
+        let rawLen = Math.sqrt(rawDx * rawDx + rawDy * rawDy);
+        let shortLen = p ? 176.0 : (c ? 150.0 : 150.0);
+        if (!view.aimHit && rawLen > shortLen) {
+            ex = sx + rawDx * (shortLen / rawLen);
+            ey = sy + rawDy * (shortLen / rawLen);
+        }
         let dx = ex - sx;
         let dy = ey - sy;
         let len = Math.sqrt(dx * dx + dy * dy);
 
-        // Spectral braided thread from launcher mouth -> contact/snap point (additive, no dark stem).
+        // Spectral braided thread from launcher mouth -> contact/snap point (tapered, jewel-like).
         if (len > heldR + 14.0) {
             let ux = dx / len;
             let uy = dy / len;
@@ -4465,26 +4477,26 @@ export class Hud {
             let y0 = sy + uy * s0;
             let x1 = sx + ux * s1;
             let y1 = sy + uy * s1;
-            // additive outer glow bed + bright inner filament
-            this.addLine(renderer, x0, y0, x1, y1, p ? 15.0 : 12.0, Color.rgba(cr, cg, cb, clampA(64.0 * shimmer)));
-            this.addLine(renderer, x0, y0, x1, y1, p ? 8.0 : 6.6, Color.rgba(cr, cg, cb, clampA(118.0 * shimmer)));
-            this.addLine(renderer, x0, y0, x1, y1, p ? 3.2 : 2.6, Color.rgba(ir, ig, ib, clampA(214.0 * shimmer)));
+            // soft outer glow bed + delicate inner filament (never a laser beam)
+            this.addLine(renderer, x0, y0, x1, y1, p ? 10.5 : 8.4, Color.rgba(cr, cg, cb, clampA(34.0 * shimmer)));
+            this.addLine(renderer, x0, y0, x1, y1, p ? 5.4 : 4.4, Color.rgba(cr, cg, cb, clampA(74.0 * shimmer)));
+            this.addLine(renderer, x0, y0, x1, y1, p ? 2.2 : 1.8, Color.rgba(ir, ig, ib, clampA(180.0 * shimmer)));
             // braided dotted beads weaving around the filament
             let count = <i32>clampD((s1 - s0) / 22.0, 5.0, 32.0);
             for (let i = 0; i < count; i++) {
                 let f = (<f64>i + 0.5) / <f64>count;
                 let bx = x0 + (x1 - x0) * f;
                 let by = y0 + (y1 - y0) * f;
-                let amp = (p ? 5.2 : 4.2) * (1.0 - 0.35 * f);
+                let amp = (p ? 4.8 : 4.0) * (1.0 - 0.35 * f);
                 let side = (i & 1) == 0 ? 1.0 : -1.0;
                 let weave = Math.sin(f * <f64>count * 1.9 + time * 2.8) * amp * side;
                 let wx = bx + px * weave;
                 let wy = by + py * weave;
                 if ((i % 2) == 0) {
-                    this.glowCircleAdd(renderer, wx, wy, p ? 9.5 : 7.5, cr, cg, cb, clampA(130.0 - 40.0 * f));
-                    this.addDiamond(renderer, wx, wy, p ? 2.6 : 2.2, p ? 2.6 : 2.2, Color.rgba(ir, ig, ib, clampA(238.0 - 70.0 * f)));
+                    this.glowCircleAdd(renderer, wx, wy, p ? 6.4 : 5.2, cr, cg, cb, clampA(86.0 - 26.0 * f));
+                    this.addDiamond(renderer, wx, wy, p ? 2.2 : 1.9, p ? 2.2 : 1.9, Color.rgba(ir, ig, ib, clampA(214.0 - 58.0 * f)));
                 } else {
-                    this.addDiamond(renderer, wx, wy, p ? 1.8 : 1.5, p ? 1.8 : 1.5, Color.rgba(cr, cg, cb, clampA(200.0 - 50.0 * f)));
+                    this.addDiamond(renderer, wx, wy, p ? 1.5 : 1.3, p ? 1.5 : 1.3, Color.rgba(cr, cg, cb, clampA(168.0 - 44.0 * f)));
                 }
             }
             // traveling energy bead
@@ -4492,24 +4504,24 @@ export class Hud {
             let bu = bp - Math.floor(bp);
             let bx2 = x0 + (x1 - x0) * bu;
             let by2 = y0 + (y1 - y0) * bu;
-            this.glowCircleAdd(renderer, bx2, by2, p ? 20.0 : 16.0, ir, ig, ib, clampA(170.0 + 40.0 * pulse));
-            this.addDiamond(renderer, bx2, by2, p ? 3.8 : 3.2, p ? 3.8 : 3.2, Color.rgba(255, 248, 226, 240));
-            this.addDiamond(renderer, bx2, by2, p ? 1.7 : 1.4, p ? 1.7 : 1.4, Color.rgba(cr, cg, cb, 230));
+            this.glowCircleAdd(renderer, bx2, by2, p ? 12.0 : 10.0, ir, ig, ib, clampA(104.0 + 26.0 * pulse));
+            this.addDiamond(renderer, bx2, by2, p ? 2.8 : 2.4, p ? 2.8 : 2.4, Color.rgba(255, 248, 226, 234));
+            this.addDiamond(renderer, bx2, by2, p ? 1.3 : 1.1, p ? 1.3 : 1.1, Color.rgba(cr, cg, cb, 224));
             // small additive directional chevrons near launcher
-            let cLen = Math.min(14.0, len * 0.16);
-            let cHalf = cLen * 0.62;
+            let cLen = Math.min(13.0, len * 0.16);
+            let cHalf = cLen * 0.58;
             let cPos = s0 + Math.min(10.0, len * 0.05);
             for (let k = 0; k < 2; k++) {
-                let cp = cPos + <f64>k * 15.0;
+                let cp = cPos + <f64>k * 14.0;
                 if (cp + cLen < len - r * 0.4) {
                     let tx = sx + ux * cp;
                     let ty = sy + uy * cp;
                     let wx = tx - ux * cLen;
                     let wy = ty - uy * cLen;
-                    let aCh = clampA((242.0 - 70.0 * <f64>k) * (0.84 + 0.16 * pulse));
+                    let aCh = clampA((198.0 - 56.0 * <f64>k) * (0.84 + 0.16 * pulse));
                     let ccol = Color.rgba(ir, ig, ib, aCh);
-                    this.addLine(renderer, wx + px * cHalf, wy + py * cHalf, tx, ty, p ? 3.0 : 2.6, ccol);
-                    this.addLine(renderer, wx - px * cHalf, wy - py * cHalf, tx, ty, p ? 3.0 : 2.6, ccol);
+                    this.addLine(renderer, wx + px * cHalf, wy + py * cHalf, tx, ty, p ? 2.4 : 2.0, ccol);
+                    this.addLine(renderer, wx - px * cHalf, wy - py * cHalf, tx, ty, p ? 2.4 : 2.0, ccol);
                 }
             }
         }
@@ -4528,36 +4540,35 @@ export class Hud {
                 this.addStrokeCircle(renderer, tx, ty, ringR + 4.6 + 1.8 * pulse, 1.5, Color.rgba(255, 238, 204, clampA(122.0 + 74.0 * pulse)));
                 this.addDashedArc(renderer, tx, ty, ringR + 9.0 + 2.2 * pulse, 1.4, Color.rgba(cr, cg, cb, clampA(174.0 * pulse + 60.0)), time * 0.6, time * 0.6 + 6.2831853, 10);
             }
-            // predicted insertion / deflection marker at the chain slot
+            // predicted insertion slot: a compact jewel diamond + chevron between
+            // the balls (never a large reticle that reads like a rune on an orb)
             let mx2 = view.aimMX;
             let my2 = view.aimMY;
             if (mx2 > 8.0 && mx2 < this.bw - 8.0 && my2 > 8.0 && my2 < this.bh - 8.0) {
-                let mr = tr * 0.78;
-                if (mr < 8.0) { mr = 8.0; }
-                this.addDashedArc(renderer, mx2, my2, mr, p ? 2.6 : 2.2, Color.rgba(255, 238, 204, clampA(190.0 + 30.0 * pulse)), -time * 0.8, -time * 0.8 + 6.2831853, 8);
-                this.addStrokeCircle(renderer, mx2, my2, mr * 0.46, 1.6, Color.rgba(ir, ig, ib, 208));
-                this.addDiamond(renderer, mx2, my2, p ? 4.2 : 3.4, p ? 4.8 : 3.8, Color.rgba(255, 244, 214, 232));
-                this.addDiamond(renderer, mx2, my2, p ? 2.0 : 1.6, p ? 2.3 : 1.8, Color.rgba(cr, cg, cb, 232));
-                // small direction chevron from contact toward insertion marker
+                let mr = tr * 0.30;
+                if (mr < 5.5) { mr = 5.5; }
+                this.glowCircleAdd(renderer, mx2, my2, mr * 2.4, cr, cg, cb, clampA(60.0 + 26.0 * pulse));
+                this.addDiamond(renderer, mx2, my2, mr * 0.68, mr * 0.88, Color.rgba(255, 242, 208, clampA(214.0 + 28.0 * pulse)));
+                this.addDiamond(renderer, mx2, my2, mr * 0.32, mr * 0.42, Color.rgba(cr, cg, cb, 232));
+                // slim direction chevron from contact toward the insertion slot
                 let mdx = mx2 - ex; let mdy = my2 - ey;
                 let ml = Math.sqrt(mdx * mdx + mdy * mdy);
                 if (ml > 4.0) {
                     let mux = mdx / ml; let muy = mdy / ml;
                     let mpx = -muy; let mpy = mux;
-                    let tx2 = mx2 - mux * (mr + 4.0);
-                    let ty2 = my2 - muy * (mr + 4.0);
-                    let cl = Math.min(8.0, ml * 0.4);
-                    this.addLine(renderer, tx2 - mux * cl + mpx * cl, ty2 - muy * cl + mpy * cl, tx2, ty2, 2.2, Color.rgba(255, 240, 204, 220));
-                    this.addLine(renderer, tx2 - mux * cl - mpx * cl, ty2 - muy * cl - mpy * cl, tx2, ty2, 2.2, Color.rgba(255, 240, 204, 220));
+                    let tx2 = mx2 - mux * (mr + 3.0);
+                    let ty2 = my2 - muy * (mr + 3.0);
+                    let cl = Math.min(6.5, ml * 0.34);
+                    this.addLine(renderer, tx2 - mux * cl + mpx * cl, ty2 - muy * cl + mpy * cl, tx2, ty2, 1.9, Color.rgba(255, 240, 204, 208));
+                    this.addLine(renderer, tx2 - mux * cl - mpx * cl, ty2 - muy * cl - mpy * cl, tx2, ty2, 1.9, Color.rgba(255, 240, 204, 208));
                 }
             }
         } else {
-            // No chain contact: quiet open endpoint marker (edge/deflection point).
-            let mr = Math.max(9.0, heldR * 0.42);
-            this.glowCircleAdd(renderer, ex, ey, mr * 2.6, cr, cg, cb, clampA(66.0 + 30.0 * pulse));
-            this.addDashedArc(renderer, ex, ey, mr + 3.0 + 1.6 * pulse, p ? 2.4 : 2.0, Color.rgba(255, 236, 196, clampA(172.0 + 54.0 * pulse)), time * 0.7, time * 0.7 + 6.2831853, 8);
-            this.addDiamond(renderer, ex, ey, p ? 4.4 : 3.6, p ? 4.4 : 3.6, Color.rgba(255, 244, 214, 236));
-            this.addDiamond(renderer, ex, ey, p ? 2.0 : 1.6, p ? 2.0 : 1.6, Color.rgba(cr, cg, cb, 236));
+            // No chain contact: tiny open diamond at the end of the short guide.
+            let mr = Math.max(5.0, heldR * 0.22);
+            this.glowCircleAdd(renderer, ex, ey, mr * 2.2, cr, cg, cb, clampA(42.0 + 20.0 * pulse));
+            this.addDiamond(renderer, ex, ey, mr * 0.78, mr * 1.02, Color.rgba(255, 240, 206, clampA(190.0 + 34.0 * pulse)));
+            this.addDiamond(renderer, ex, ey, mr * 0.34, mr * 0.48, Color.rgba(cr, cg, cb, 218));
         }
     }
 
@@ -4708,7 +4719,7 @@ export class Hud {
         this.swapRect.set(swX, swY, swW, swH);
         let against = this.lblSwap;
         let hovSw = this.hoverFor(121, this.tmpRect);
-        let spSwap = this.prepControl(CTRL_PRIMARY);
+        let spSwap = this.prepControl(CTRL_GHOST);
         spSwap.label = against;
         spSwap.text = "SWAP";
         spSwap.icon = CTRL_ICON_SWAP;

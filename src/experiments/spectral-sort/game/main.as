@@ -2149,8 +2149,8 @@ export class Game extends Layout {
         // Adaptive shader quality: quality is a uniform-only shader tier
         // (render.as never resizes targets here), so tiers can settle fast
         // without a resolution hitch. Start at full quality; drop through
-        // the tier thresholds (0.85 / 0.65 / 0.45) when fps sags below the
-        // 50-59 comfort band; rise only after sustained >58.5 fps with a
+        // the tier thresholds (0.85 / 0.65 / 0.45) when fps sags below a
+        // 54 fps comfort floor; rise only after sustained >58.5 fps with a
         // long cooldown so the tier never ping-pongs.
         this.fpsAcc += dt;
         this.fpsFrames += 1;
@@ -2160,16 +2160,16 @@ export class Game extends Layout {
             this.fpsAcc = 0.0;
             this.fpsFrames = 0;
             if (this.booted && this.time > 1.8 && this.fpsCooldown <= 0.0) {
-                if (fps < 50.0) {
+                if (fps < 54.0) {
                     this.fpsGood = 0;
                     this.fpsBad += 1;
-                    if (fps < 32.0) {
+                    if (fps < 36.0) {
                         let nq = this.gfx.quality - 0.24;
                         if (nq < 0.35) { nq = 0.35; }
                         this.gfx.setQuality(nq);
                         this.fpsBad = 0;
                         this.fpsCooldown = 0.3;
-                    } else if (fps < 42.0) {
+                    } else if (fps < 46.0) {
                         let nq = this.gfx.quality - 0.18;
                         if (nq < 0.35) { nq = 0.35; }
                         this.gfx.setQuality(nq);

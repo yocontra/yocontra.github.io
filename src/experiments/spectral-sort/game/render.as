@@ -527,8 +527,8 @@ export class RenderCore {
             this.demoPathAt(u);
             let ox = this.demoPX;
             let oz = this.demoPZ;
-            // Chain orbs ride at y = PATH_Y (0.24) just above the raised track top.
-            let oy = 0.240 + 0.010 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
+            // Chain orbs rest inside the carved serpentine cradle (top at 0.094).
+            let oy = 0.166 + 0.004 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
             let dst = ORB_OFFSET + <u32>count * 32;
             this.wf(dst, ox);
             this.wf(dst + 4, oy);
@@ -547,94 +547,118 @@ export class RenderCore {
         }
     }
 
+    private demoArc(R: f32, a0: f32, a1: f32, t: f32): void {
+        let a = a0 + (a1 - a0) * t;
+        this.demoPX = R * <f32>Math.cos(<f64>a);
+        this.demoPZ = R * <f32>Math.sin(<f64>a);
+    }
+
+    private demoBezier(ax: f32, az: f32, bx: f32, bz: f32, cx: f32, cz: f32, dx: f32, dz: f32, t: f32): void {
+        let u: f32 = 1.0 - t;
+        let uu: f32 = u * u;
+        let tt: f32 = t * t;
+        let k1: f32 = 3.0 * uu * t;
+        let k2: f32 = 3.0 * u * tt;
+        this.demoPX = uu * u * ax + k1 * bx + k2 * cx + tt * t * dx;
+        this.demoPZ = uu * u * az + k1 * bz + k2 * cz + tt * t * dz;
+    }
+
     // Serpentine Zuma track point at normalized position u in [0,1). Mirrors
-    // sim.as path LUT: outer arc -> right Bezier U-turn -> middle arc -> left
-    // Bezier U-turn -> inner arc. Result in demoPX/demoPZ (table plane).
+    // sim.as path LUT: outer arc -> left hairpin -> middle arc -> right hairpin
+    // -> inner arc -> left hairpin -> core arc. Result in demoPX/demoPZ.
     private demoPathAt(u: f32): void {
-        let R1: f32 = 1.62;
-        let A10: f32 = 2.79252680;
-        let A11: f32 = 0.34906585;
-        let R2: f32 = 1.14;
-        let A20: f32 = 0.43633231;
-        let A21: f32 = 2.70526034;
-        let R3: f32 = 0.72;
-        let A30: f32 = 2.61799388;
-        let A31: f32 = 0.52359878;
-        let L1: f32 = (A10 - A11) * R1;
-        let LB1: f32 = 0.56;
-        let L2: f32 = (A21 - A20) * R2;
-        let LB2: f32 = 0.58;
-        let L3: f32 = (A30 - A31) * R3;
-        let tot: f32 = L1 + LB1 + L2 + LB2 + L3;
+        let R1: f32 = 1.74;
+        let A10: f32 = 0.17453293;
+        let A11: f32 = 2.96705973;
+        let R2: f32 = 1.40;
+        let A20: f32 = 2.86233997;
+        let A21: f32 = 0.27925268;
+        let R3: f32 = 1.06;
+        let A30: f32 = 0.38397244;
+        let A31: f32 = 2.75762022;
+        let R4: f32 = 0.72;
+        let A40: f32 = 2.65290046;
+        let A41: f32 = 0.52359878;
+        let L1: f32 = (A11 - A10) * R1;
+        let LB1: f32 = 0.69158111;
+        let L2: f32 = (A20 - A21) * R2;
+        let LB2: f32 = 0.68398007;
+        let L3: f32 = (A31 - A30) * R3;
+        let LB3: f32 = 0.62858917;
+        let L4: f32 = (A40 - A41) * R4;
+        let tot: f32 = L1 + LB1 + L2 + LB2 + L3 + LB3 + L4;
         let uu = u - <f32>Math.floor(<f64>u);
         let s0 = uu * tot;
         if (s0 < L1) {
-            let tt = s0 / L1;
-            let a = A10 + (A11 - A10) * tt;
-            this.demoPX = R1 * <f32>Math.cos(<f64>a);
-            this.demoPZ = R1 * <f32>Math.sin(<f64>a);
+            this.demoArc(R1, A10, A11, s0 / L1);
             return;
         }
         let s1 = s0 - L1;
         if (s1 < LB1) {
             let tt = s1 / LB1;
-            let a1x = R1 * <f32>Math.cos(<f64>A11);
-            let a1z = R1 * <f32>Math.sin(<f64>A11);
-            let t1x = <f32>Math.sin(<f64>A11);
-            let t1z = -<f32>Math.cos(<f64>A11);
-            let a2x = R2 * <f32>Math.cos(<f64>A20);
-            let a2z = R2 * <f32>Math.sin(<f64>A20);
-            let t2x = -<f32>Math.sin(<f64>A20);
-            let t2z = <f32>Math.cos(<f64>A20);
-            let b1x = a1x + 0.34 * t1x;
-            let b1z = a1z + 0.34 * t1z;
-            let b2x = a2x - 0.34 * t2x;
-            let b2z = a2z - 0.34 * t2z;
-            let uu2 = 1.0 - tt;
-            let u2 = uu2 * uu2;
-            let t2 = tt * tt;
-            let k1 = 3.0 * u2 * tt;
-            let k2 = 3.0 * uu2 * t2;
-            this.demoPX = u2 * uu2 * a1x + k1 * b1x + k2 * b2x + t2 * tt * a2x;
-            this.demoPZ = u2 * uu2 * a1z + k1 * b1z + k2 * b2z + t2 * tt * a2z;
+            let p1ex = R1 * <f32>Math.cos(<f64>A11);
+            let p1ez = R1 * <f32>Math.sin(<f64>A11);
+            let t1ex = -<f32>Math.sin(<f64>A11);
+            let t1ez = <f32>Math.cos(<f64>A11);
+            let p2sx = R2 * <f32>Math.cos(<f64>A20);
+            let p2sz = R2 * <f32>Math.sin(<f64>A20);
+            let t2sx = <f32>Math.sin(<f64>A20);
+            let t2sz = -<f32>Math.cos(<f64>A20);
+            let b1x = p1ex + 0.34 * t1ex;
+            let b1z = p1ez + 0.34 * t1ez;
+            let b2x = p2sx - 0.34 * t2sx;
+            let b2z = p2sz - 0.34 * t2sz;
+            this.demoBezier(p1ex, p1ez, b1x, b1z, b2x, b2z, p2sx, p2sz, tt);
             return;
         }
         let s2 = s1 - LB1;
         if (s2 < L2) {
-            let tt = s2 / L2;
-            let a = A20 + (A21 - A20) * tt;
-            this.demoPX = R2 * <f32>Math.cos(<f64>a);
-            this.demoPZ = R2 * <f32>Math.sin(<f64>a);
+            this.demoArc(R2, A20, A21, s2 / L2);
             return;
         }
         let s3 = s2 - L2;
         if (s3 < LB2) {
             let tt = s3 / LB2;
-            let a2x = R2 * <f32>Math.cos(<f64>A21);
-            let a2z = R2 * <f32>Math.sin(<f64>A21);
-            let t2x = -<f32>Math.sin(<f64>A21);
-            let t2z = <f32>Math.cos(<f64>A21);
-            let a3x = R3 * <f32>Math.cos(<f64>A30);
-            let a3z = R3 * <f32>Math.sin(<f64>A30);
-            let t3x = <f32>Math.sin(<f64>A30);
-            let t3z = -<f32>Math.cos(<f64>A30);
-            let c1x = a2x + 0.30 * t2x;
-            let c1z = a2z + 0.30 * t2z;
-            let c2x = a3x - 0.30 * t3x;
-            let c2z = a3z - 0.30 * t3z;
-            let uu2 = 1.0 - tt;
-            let u2 = uu2 * uu2;
-            let t2 = tt * tt;
-            let k1 = 3.0 * u2 * tt;
-            let k2 = 3.0 * uu2 * t2;
-            this.demoPX = u2 * uu2 * a2x + k1 * c1x + k2 * c2x + t2 * tt * a3x;
-            this.demoPZ = u2 * uu2 * a2z + k1 * c1z + k2 * c2z + t2 * tt * a3z;
+            let p2ex = R2 * <f32>Math.cos(<f64>A21);
+            let p2ez = R2 * <f32>Math.sin(<f64>A21);
+            let t2ex = <f32>Math.sin(<f64>A21);
+            let t2ez = -<f32>Math.cos(<f64>A21);
+            let p3sx = R3 * <f32>Math.cos(<f64>A30);
+            let p3sz = R3 * <f32>Math.sin(<f64>A30);
+            let t3sx = -<f32>Math.sin(<f64>A30);
+            let t3sz = <f32>Math.cos(<f64>A30);
+            let c1x = p2ex + 0.34 * t2ex;
+            let c1z = p2ez + 0.34 * t2ez;
+            let c2x = p3sx - 0.34 * t3sx;
+            let c2z = p3sz - 0.34 * t3sz;
+            this.demoBezier(p2ex, p2ez, c1x, c1z, c2x, c2z, p3sx, p3sz, tt);
             return;
         }
-        let tt = (s3 - LB2) / L3;
-        let a = A30 + (A31 - A30) * tt;
-        this.demoPX = R3 * <f32>Math.cos(<f64>a);
-        this.demoPZ = R3 * <f32>Math.sin(<f64>a);
+        let s4 = s3 - LB2;
+        if (s4 < L3) {
+            this.demoArc(R3, A30, A31, s4 / L3);
+            return;
+        }
+        let s5 = s4 - L3;
+        if (s5 < LB3) {
+            let tt = s5 / LB3;
+            let p3ex = R3 * <f32>Math.cos(<f64>A31);
+            let p3ez = R3 * <f32>Math.sin(<f64>A31);
+            let t3ex = -<f32>Math.sin(<f64>A31);
+            let t3ez = <f32>Math.cos(<f64>A31);
+            let p4sx = R4 * <f32>Math.cos(<f64>A40);
+            let p4sz = R4 * <f32>Math.sin(<f64>A40);
+            let t4sx = <f32>Math.sin(<f64>A40);
+            let t4sz = -<f32>Math.cos(<f64>A40);
+            let d1x = p3ex + 0.30 * t3ex;
+            let d1z = p3ez + 0.30 * t3ez;
+            let d2x = p4sx - 0.30 * t4sx;
+            let d2z = p4sz - 0.30 * t4sz;
+            this.demoBezier(p3ex, p3ez, d1x, d1z, d2x, d2z, p4sx, p4sz, tt);
+            return;
+        }
+        let s6 = s5 - LB3;
+        this.demoArc(R4, A40, A41, s6 / L4);
     }
 
     // World -> normalized screen uv (0..1, top-left origin). Result in px/py.
