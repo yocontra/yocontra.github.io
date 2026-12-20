@@ -1,6 +1,7 @@
 ---
 import cinzel from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url'
 import interTight from '@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2?url'
+import riveWasmUrl from '@rive-app/webgl2/rive.wasm?url'
 import Game from '~/experiments/spectral-sort/web/Game.tsx'
 import Bare from '~/layouts/Bare.astro'
 ---
@@ -23,6 +24,13 @@ import Bare from '~/layouts/Bare.astro'
       content="A photoreal 3D séance-table marble shooter. Fire spirit orbs into the winding chain and match three to release them across 300 levels, Daily Séance, Weekly Haunt, Midnight Loop and the Spirit Album."
     />
     <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="preload"
+      href={riveWasmUrl}
+      as="fetch"
+      type="application/wasm"
+      crossorigin="anonymous"
+    />
     <link rel="preload" href={cinzel} as="font" type="font/woff2" crossorigin="anonymous" />
     <link rel="preload" href={interTight} as="font" type="font/woff2" crossorigin="anonymous" />
     <link
