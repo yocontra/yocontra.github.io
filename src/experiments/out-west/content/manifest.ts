@@ -91,8 +91,8 @@ export const DYNAMIC_ASSETS = {
     bytes: 109800,
   },
   'barrel-fragments': {
-    url: '/experiments/out-west/3d/native-v2/dynamic/barrel-fragments.glb?v=88fa63bf802c0c34',
-    hash: '88fa63bf802c0c3477e761448f2b42ffd56022373e9ef4619cc99ebb393ad55f',
+    url: '/experiments/out-west/3d/native-v2/dynamic/barrel-fragments.glb?v=36ba17d733bea58c',
+    hash: '36ba17d733bea58c9cab26c94563a8b8d261eb324b47a4dd859d1577fbe49399',
     bytes: 776648,
   },
 } as const
@@ -101,7 +101,7 @@ export const ENVIRONMENT = {
   hash: '206c67e3a1b992282821cf06662bdd69bbb4915c1c4444a66338a40d6a7d4e34',
   bytes: 1173154,
 } as const
-export const CONTENT_VERSION = '9f69c444056e0f30806ebdbb1d39193fef81e15ee2f6930b7cacfa984671e00e'
+export const CONTENT_VERSION = 'a16809734606534072ac12cd3389a80b7fbd98d5cae0230e6d9b4accda077311'
 export const COLLISION_VERSION = '006b49996dcfbf469389ac1ee2ce9c5b26981416082e651348936c1a45ae33c9'
 export const ASSETS = {
   frontier: {
@@ -174,8 +174,8 @@ export const ASSETS = {
     hash: '486a0a9f2cd05a8292bd5b699f499863a7f043550c1613214201a0d6e2057d5f',
     bytes: 2361864,
     pair: {
-      url: '/experiments/out-west/3d/native-v2/baked/outlaw-5.pair.glb?v=93dee82f01209df1',
-      hash: '93dee82f01209df19cddd5bcb49a47fdeefd2db7d6d05266a90ba798ff09b363',
+      url: '/experiments/out-west/3d/native-v2/baked/outlaw-5.pair.glb?v=bf06a529d0415551',
+      hash: 'bf06a529d0415551109735f6fdbd98fdbea5cceaa77aa68875b07be52555f330',
       bytes: 2542512,
     },
   },
@@ -234,8 +234,8 @@ export const ASSETS = {
     hash: '5e42c15a9e3f9bc9e02ff6ae0e14ea76f5b39d00067044b05b681aa0813c0e23',
     bytes: 2720520,
     pair: {
-      url: '/experiments/out-west/3d/native-v2/baked/outlaw-16.pair.glb?v=aa36800ccdcf0860',
-      hash: 'aa36800ccdcf08608a1d3399657e4bbba82fe9ecbf1aa557989ef18fb865d3d9',
+      url: '/experiments/out-west/3d/native-v2/baked/outlaw-16.pair.glb?v=3e60697bef926c39',
+      hash: '3e60697bef926c39653d6e242271463010b48fd4c9cde9a1c8777c337de159ed',
       bytes: 2901172,
     },
   },
