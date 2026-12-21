@@ -123,6 +123,9 @@ export class Game extends Layout {
     scale: f64 = 1.0;
     time: f64 = 0.0;
     demoTime: f32 = 0.0;
+    perfWinT: f64 = 0.0;
+    perfWinFrames: i32 = 0;
+    perfLogIndex: i32 = 0;
 
     screen: i32 = SCREEN_TITLE;
     booted: bool = false;
@@ -348,6 +351,7 @@ export class Game extends Layout {
         this.scale = scale;
         this.hud.layout(width, height, scale);
         this.gfx.resize(width, height, scale);
+        this.sim.setPathView(this.gfx.aspect());
     }
 
     // ---- audio
@@ -992,8 +996,8 @@ export class Game extends Layout {
                 let tzg = sim.pathTangentZ(bd);
                 let dot = (sim.guideX - bx2) * txg + (sim.guideZ - bz2) * tzg;
                 let side: f32 = dot >= 0.0 ? 1.0 : -1.0;
-                let mwx = bx2 + txg * SPACING * side;
-                let mwz = bz2 + tzg * SPACING * side;
+                let mwx = bx2 + txg * SPACING * 0.5 * side;
+                let mwz = bz2 + tzg * SPACING * 0.5 * side;
                 this.gfx.project(mwx, ORB_Y, mwz, aspect);
                 this.aimMX = this.hud.designX(<f64>this.gfx.px);
                 this.aimMY = this.hud.designY(<f64>this.gfx.py);
@@ -2065,6 +2069,26 @@ export class Game extends Layout {
         if (dt < 0.0) { dt = 0.0; }
         if (dt > 0.1) { dt = 0.1; }
         this.time += dt;
+        // TEMP-PERF: live frame pacing telemetry for simulator verification.
+        this.perfWinT += dt;
+        this.perfWinFrames += 1;
+        if (this.perfWinT >= 0.75) {
+            let pctx = this.ctx;
+            if (pctx != null) {
+                let pfps = <f64>this.perfWinFrames / this.perfWinT;
+                pctx!.log("SSFPS " + this.perfLogIndex.toString()
+                    + " fps=" + pfps.toString()
+                    + " win=" + this.perfWinT.toString()
+                    + " screen=" + this.screen.toString()
+                    + " layout=" + this.w.toString() + "x" + this.h.toString()
+                    + " dpr=" + this.scale.toString()
+                    + " target=" + this.gfx.targetW.toString() + "x" + this.gfx.targetH.toString()
+                    + " render=" + this.gfx.renderW.toString() + "x" + this.gfx.renderH.toString());
+            }
+            this.perfLogIndex += 1;
+            this.perfWinT = 0.0;
+            this.perfWinFrames = 0;
+        }
 
         let vm = this.vm;
         if (vm != null && !this.booted) {
@@ -2419,11 +2443,14 @@ export class Game extends Layout {
             t.body = "Spirits coil toward the cloche. Fire matching spirits into the chain to release them before the chain reaches the veil.";
             t.button = "BEGIN";
         } else if (step == TUT_AIM) {
-            t.title = "AIM & TAP TO FIRE";
-            t.body = "Aim the launcher with the pointer or arrow keys, then tap or press Space to fire the held spirit.";
+            let touchUI = this.hud.portrait || this.hud.compact;
+            t.title = touchUI ? "AIM & TAP TO FIRE" : "AIM & CLICK TO FIRE";
+            t.body = touchUI
+                ? "Aim the launcher with the pointer or arrow keys, then tap or press Space to fire the held spirit."
+                : "Aim the launcher with the pointer or arrow keys, then click or press Space to fire the held spirit.";
         } else if (step == TUT_MATCH) {
-            t.title = "MATCH 3 TO POP";
-            t.body = "Fire a matching spirit into the chain to pop three or more together.";
+            t.title = "SWAP TO MATCH 3";
+            t.body = "Use SWAP to bring the next spirit forward, then fire it into the matching pair to pop three.";
         } else if (step == TUT_DONE) {
             t.title = "CLEAR THE VEIL";
             t.body = "Pop matching spirit chains and spare the candles. Don't let the chain reach the cloche.";

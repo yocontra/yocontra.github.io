@@ -157,33 +157,33 @@ export const PHOTO_FLAVOR: StaticArray<string> = [
 export const PHOTO_STAR_MIN: StaticArray<i32> = [3, 9, 18, 30, 45];
 
 export const CENTERPIECE_NAMES: StaticArray<string> = [
-  "The Drawing Room Circle",
+  "The Drawing Room Lights",
   "The Conservatory Bloom",
-  "The Library Grimoire",
-  "The Ballroom Finale",
+  "The Library Astrolabe",
+  "The Ballroom Goblet",
   "The Chapel Reliquary",
   "The Nursery Music Box",
   "The Observatory Atlas",
-  "The Parlor Portrait",
-  "The Cellar Vault",
-  "The Gallery Masterpiece",
+  "The Parlor Gramophone",
+  "The Cellar Lantern",
+  "The Gallery Mirror",
   "The Bell Tower Peal",
-  "The Hollow Hour Crown"
+  "The Hollow Hourglass"
 ];
 
 export const CENTERPIECE_FLAVOR: StaticArray<string> = [
-  "The table tipped once for every name, and the circle never truly closed.",
+  "Its candles light one by one whenever an absent guest is named.",
   "A night-blooming lily that opens for the dead and closes before dawn.",
-  "Bound in black morocco, its pages turn themselves to the visitor's chapter.",
-  "The last figure of the cotillion, frozen mid-turn in a photograph of dust.",
+  "A brass astrolabe whose needle settles on a star no chart admits.",
+  "A crystal goblet raised for a toast no living guest remembers making.",
   "A silver casket that chimes at vespers, though its bell was lost to the flood.",
   "A painted toy that plays the lullaby only children can hear clearly.",
   "Star charts of a sky that has not existed since the house was raised.",
-  "A family portrait with one chair empty and one figure too many.",
-  "The sealed cellar door that opens onto a chamber larger than the house.",
-  "An unfinished canvas that finishes itself whenever the lamps are lowered.",
+  "A gramophone that repeats a promise in a voice no guest recalls leaving.",
+  "Its blue flame leans toward an arch that appears on no cellar plan.",
+  "An antique mirror that reflects a gallery where every portrait faces the door.",
   "The great bronze bell whose lowest note is heard only in dreams.",
-  "The final keepsake: a crown of cold light from the hour beyond the veil."
+  "Its last grain falls upward from the hour beyond the veil."
 ];
 
 export const CURIO_NAMES: StaticArray<string> = [

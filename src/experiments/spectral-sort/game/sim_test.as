@@ -321,7 +321,7 @@ export class SimTests extends Tests {
                 expect.that(near(<f64>sim2.pathPointX(3.0), <f64>sim.pathPointX(3.0))).is(true);
             });
 
-            test("path sampling is uniform arc-length and smooth", (expect) => {
+            test("path sampling is smooth with view-warped spacing", (expect) => {
                 let sim = new Sim();
                 let len = sim.pathLength();
                 let samples = 60;
@@ -336,7 +336,9 @@ export class SimTests extends Tests {
                     let x = sim.pathPointX(d);
                     let z = sim.pathPointZ(d);
                     let seg = <f32>Math.sqrt(<f64>((x - px) * (x - px) + (z - pz) * (z - pz)));
-                    if (seg < step * 0.86 || seg > step * 1.03) { ok = false; }
+                    // Logical spacing stretches physical distance on depth-facing
+                    // tangents so orbs stay evenly separated on screen.
+                    if (seg < step * 0.55 || seg > step * 2.60) { ok = false; }
                     px = x;
                     pz = z;
                     i += 1;
@@ -700,8 +702,8 @@ export class SimTests extends Tests {
                 codes[3] = 3;
                 dists[0] = b + 0.5;
                 dists[1] = b;
-                dists[2] = b - 0.2;
-                dists[3] = b - 0.4;
+                dists[2] = b - SPACING;
+                dists[3] = b - 2.0 * SPACING;
                 placeChain(sim, codes, dists, 4);
                 sim.speed = 0.2;
                 let gapBefore = sim.chainDist[0] - sim.chainDist[1];
@@ -770,7 +772,7 @@ export class SimTests extends Tests {
                 let i = 0;
                 while (i < MAX_CHAIN) {
                     codes[i] = orbCode(i % 4, KIND_NORMAL);
-                    dists[i] = b - <f32>i * 0.2;
+                    dists[i] = b - <f32>i * SPACING;
                     i += 1;
                 }
                 codes[0] = orbCode(0, KIND_NORMAL);
@@ -1747,7 +1749,7 @@ export class SimTests extends Tests {
                 codes[3] = orbCode(2, KIND_CURSED);
                 let i = 0;
                 while (i < 4) {
-                    dists[i] = b - <f32>i * 0.2;
+                    dists[i] = b - <f32>i * SPACING;
                     i += 1;
                 }
                 placeChain(sim, codes, dists, 4);

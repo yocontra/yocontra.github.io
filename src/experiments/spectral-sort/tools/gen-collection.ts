@@ -398,20 +398,20 @@ const PHOTO_CHAPTERS: readonly (readonly NamedFlavor[])[] = [
 // ---- Centerpieces: 1 per chapter, each tied to its chapter
 const CENTERPIECES: readonly NamedFlavor[] = [
   {
-    name: 'The Drawing Room Circle',
-    flavor: 'The table tipped once for every name, and the circle never truly closed.',
+    name: 'The Drawing Room Lights',
+    flavor: 'Its candles light one by one whenever an absent guest is named.',
   },
   {
     name: 'The Conservatory Bloom',
     flavor: 'A night-blooming lily that opens for the dead and closes before dawn.',
   },
   {
-    name: 'The Library Grimoire',
-    flavor: "Bound in black morocco, its pages turn themselves to the visitor's chapter.",
+    name: 'The Library Astrolabe',
+    flavor: 'A brass astrolabe whose needle settles on a star no chart admits.',
   },
   {
-    name: 'The Ballroom Finale',
-    flavor: 'The last figure of the cotillion, frozen mid-turn in a photograph of dust.',
+    name: 'The Ballroom Goblet',
+    flavor: 'A crystal goblet raised for a toast no living guest remembers making.',
   },
   {
     name: 'The Chapel Reliquary',
@@ -426,24 +426,24 @@ const CENTERPIECES: readonly NamedFlavor[] = [
     flavor: 'Star charts of a sky that has not existed since the house was raised.',
   },
   {
-    name: 'The Parlor Portrait',
-    flavor: 'A family portrait with one chair empty and one figure too many.',
+    name: 'The Parlor Gramophone',
+    flavor: 'A gramophone that repeats a promise in a voice no guest recalls leaving.',
   },
   {
-    name: 'The Cellar Vault',
-    flavor: 'The sealed cellar door that opens onto a chamber larger than the house.',
+    name: 'The Cellar Lantern',
+    flavor: 'Its blue flame leans toward an arch that appears on no cellar plan.',
   },
   {
-    name: 'The Gallery Masterpiece',
-    flavor: 'An unfinished canvas that finishes itself whenever the lamps are lowered.',
+    name: 'The Gallery Mirror',
+    flavor: 'An antique mirror that reflects a gallery where every portrait faces the door.',
   },
   {
     name: 'The Bell Tower Peal',
     flavor: 'The great bronze bell whose lowest note is heard only in dreams.',
   },
   {
-    name: 'The Hollow Hour Crown',
-    flavor: 'The final keepsake: a crown of cold light from the hour beyond the veil.',
+    name: 'The Hollow Hourglass',
+    flavor: 'Its last grain falls upward from the hour beyond the veil.',
   },
 ]
 

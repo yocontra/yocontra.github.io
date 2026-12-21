@@ -841,7 +841,9 @@ export class Hud {
             this.bw = width / this.k;
             this.bh = height / this.k;
             this.pad = clampD(this.bw * 0.055, 36.0, 56.0);
-            this.topPad = 40.0;
+            // Native/full-screen phones draw under the status bar: keep the top
+            // HUD chrome and headers below the ~50pt safe area on a 780-unit stage.
+            this.topPad = 84.0;
             this.safeBot = Math.max(48.0, 44.0 / this.k);
             this.botPad = this.safeBot;
             this.gridGap = 14.0;
@@ -1041,7 +1043,7 @@ export class Hud {
             if (dwCap < 420.0) { dwCap = 420.0; }
             if (dw > dwCap) { dw = dwCap; }
             let thD = 224.0;
-            let tyD = this.bh - this.safeBot - 12.0 - thD;
+            let tyD = this.bh - this.safeBot - 36.0 - thD;
             this.tutCard.set(this.pad, tyD, dw, thD);
             this.tutBtnRect.set(this.pad + dw - 26.0 - 220.0, tyD + thD - 16.0 - 48.0, 220.0, 48.0);
             this.tutSkipCard.set(this.pad + dw - 22.0 - 104.0, tyD + 12.0, 104.0, 44.0);
@@ -1116,7 +1118,7 @@ export class Hud {
             this.chapCols = 2;
             this.chapRows = 6;
             this.chapGap = 14.0;
-            let gTop = 176.0;
+            let gTop = 220.0;
             let gBot = this.bh - this.safeBot - 8.0;
             let pW = this.bw - this.pad * 2.0;
             let cw = (pW - this.chapGap * <f64>(this.chapCols - 1)) / <f64>this.chapCols;
@@ -1172,7 +1174,7 @@ export class Hud {
             // 2x2 tab grid, 44px-class touch targets.
             let tabH = 88.0;
             let tabW = (this.albW - 8.0) / 2.0;
-            let tabY0 = 152.0;
+            let tabY0 = 196.0;
             this.albumTabRects[0].set(this.albX, tabY0, tabW, tabH);
             this.albumTabRects[1].set(this.albX + tabW + 8.0, tabY0, tabW, tabH);
             this.albumTabRects[2].set(this.albX, tabY0 + tabH + 8.0, tabW, tabH);
@@ -2707,6 +2709,118 @@ export class Hud {
         this.glowCircle(renderer, cx, cy, s * 0.46, aR, aG, aB, 62);
         this.drawArtBackdrop(renderer, x, y, w, h, ch, cx, cy, s, aR, aG, aB);
 
+        // Chapter II (The Conservatory) gets its own silhouettes so the
+        // glasshouse row reads as five distinct plates rather than recolored
+        // repeats of Chapter I; the bell-jar slot already has its own variant.
+        if (ch == 1) {
+            let handledPhoto = true;
+            if (slot == 0) {
+                // Fernlight Apparition: pale wisp rising from a fan of ferns
+                this.glowCircle(renderer, cx, cy - s * 0.04, s * 0.36, aR, aG, aB, 92);
+                this.fillEllipse(renderer, cx, cy + s * 0.29, s * 0.33, s * 0.07, Color.rgba(tR, tG, tB, 210));
+                for (let i = 0; i < 7; i++) {
+                    let ang = -1.35 + <f64>i * 0.45;
+                    let flen = s * (0.30 + <f64>((i * 3) % 3) * 0.025);
+                    let ex = cx + Math.sin(ang) * flen;
+                    let ey = cy + s * 0.28 - Math.cos(ang) * flen;
+                    this.drawLine(renderer, cx, cy + s * 0.28, ex, ey, s * 0.014, Color.rgba(aR, aG, aB, 200));
+                    for (let j = 1; j <= 3; j++) {
+                        let f = <f64>j / 3.0;
+                        let px2 = cx + (ex - cx) * f;
+                        let py2 = cy + s * 0.28 + (ey - (cy + s * 0.28)) * f;
+                        let lr = Math.sin(f * 1.8) * s * 0.085 + s * 0.025;
+                        this.fillEllipse(renderer, px2 - Math.cos(ang) * lr, py2 + Math.sin(ang) * lr * 0.9, s * 0.052, s * 0.018, Color.rgba(aR, aG, aB, 185));
+                        this.fillEllipse(renderer, px2 + Math.cos(ang) * lr, py2 - Math.sin(ang) * lr * 0.9, s * 0.052, s * 0.018, Color.rgba(aR, aG, aB, 185));
+                    }
+                }
+                this.glowCircle(renderer, cx, cy - s * 0.06, s * 0.16, 244, 250, 226, 160);
+                this.fillEllipse(renderer, cx, cy - s * 0.06, s * 0.052, s * 0.150, Color.rgba(244, 249, 232, 210));
+                this.fillCircle(renderer, cx, cy - s * 0.19, s * 0.047, Color.rgba(252, 252, 242, 235));
+                this.fillEllipse(renderer, cx - s * 0.10, cy + s * 0.05, s * 0.05, s * 0.018, Color.rgba(255, 250, 232, 150));
+                this.fillEllipse(renderer, cx + s * 0.11, cy - s * 0.01, s * 0.04, s * 0.015, Color.rgba(255, 250, 232, 130));
+            } else if (slot == 2) {
+                // Mist Among the Palms: fronds over drifting glasshouse mist
+                this.glowCircle(renderer, cx, cy - s * 0.02, s * 0.36, aR, aG, aB, 86);
+                this.fillEllipse(renderer, cx - s * 0.04, cy + s * 0.25, s * 0.36, s * 0.07, Color.rgba(220, 238, 226, 75));
+                this.fillEllipse(renderer, cx + s * 0.12, cy + s * 0.16, s * 0.25, s * 0.045, Color.rgba(232, 244, 234, 48));
+                this.fillEllipse(renderer, cx - s * 0.18, cy + s * 0.11, s * 0.20, s * 0.040, Color.rgba(232, 244, 234, 40));
+                this.drawLine(renderer, cx - s * 0.20, cy + s * 0.34, cx - s * 0.25, cy - s * 0.02, s * 0.030, Color.rgba(aR, aG, aB, 215));
+                this.drawLine(renderer, cx - s * 0.25, cy - s * 0.02, cx - s * 0.10, cy - s * 0.26, s * 0.024, Color.rgba(aR, aG, aB, 205));
+                this.drawLine(renderer, cx - s * 0.04, cy + s * 0.32, cx - s * 0.02, cy - s * 0.08, s * 0.026, Color.rgba(aR, aG, aB, 185));
+                let crownX = cx - s * 0.10;
+                let crownY = cy - s * 0.27;
+                for (let i = 0; i < 5; i++) {
+                    let ang = -2.55 + <f64>i * 0.72;
+                    let ex = crownX + Math.cos(ang) * s * 0.33;
+                    let ey = crownY + Math.sin(ang) * s * 0.24 + s * 0.08;
+                    this.drawLine(renderer, crownX, crownY, ex, ey, s * 0.020, Color.rgba(aR, aG, aB, 205));
+                    for (let j = 1; j <= 3; j++) {
+                        let f = <f64>j / 3.0;
+                        let px2 = crownX + (ex - crownX) * f;
+                        let py2 = crownY + (ey - crownY) * f;
+                        this.fillEllipse(renderer, px2, py2 + s * 0.020, s * 0.075 * (1.2 - f * 0.4), s * 0.018, Color.rgba(aR, aG, aB, 190));
+                        this.fillEllipse(renderer, px2, py2 - s * 0.015, s * 0.060 * (1.2 - f * 0.4), s * 0.016, Color.rgba(230, 242, 220, 140));
+                    }
+                }
+                this.glowCircle(renderer, cx + s * 0.10, cy + s * 0.02, s * 0.14, 240, 248, 234, 125);
+                this.fillEllipse(renderer, cx + s * 0.10, cy + s * 0.05, s * 0.042, s * 0.115, Color.rgba(246, 250, 238, 190));
+                this.fillCircle(renderer, cx + s * 0.10, cy - s * 0.07, s * 0.038, Color.rgba(252, 252, 242, 215));
+            } else if (slot == 3) {
+                // Orchid in Mourning: drooping bloom over a dark memorial urn
+                this.glowCircle(renderer, cx, cy - s * 0.04, s * 0.34, aR, aG, aB, 82);
+                this.fillEllipse(renderer, cx, cy + s * 0.31, s * 0.30, s * 0.055, Color.rgba(tR, tG, tB, 215));
+                this.fillRound(renderer, cx - s * 0.11, cy + s * 0.18, s * 0.22, s * 0.10, s * 0.035, Color.rgba(244, 236, 220, 225));
+                this.fillEllipse(renderer, cx, cy + s * 0.18, s * 0.12, s * 0.03, Color.rgba(aR, aG, aB, 210));
+                this.fillRound(renderer, cx - s * 0.02, cy + s * 0.18, s * 0.04, s * 0.12, s * 0.015, Color.rgba(244, 236, 220, 225));
+                this.fillEllipse(renderer, cx, cy + s * 0.30, s * 0.11, s * 0.028, Color.rgba(244, 236, 220, 225));
+                this.drawLine(renderer, cx, cy + s * 0.18, cx + s * 0.04, cy - s * 0.04, s * 0.020, Color.rgba(176, 222, 186, 220));
+                this.fillEllipse(renderer, cx - s * 0.16, cy + s * 0.10, s * 0.14, s * 0.045, Color.rgba(aR, aG, aB, 190));
+                this.fillEllipse(renderer, cx + s * 0.17, cy + s * 0.13, s * 0.14, s * 0.040, Color.rgba(aR, aG, aB, 170));
+                let ox = cx + s * 0.04;
+                let oy = cy - s * 0.08;
+                this.glowCircle(renderer, ox, oy, s * 0.20, 214, 190, 238, 95);
+                this.fillEllipse(renderer, ox, oy - s * 0.07, s * 0.055, s * 0.100, Color.rgba(238, 226, 246, 230));
+                this.fillEllipse(renderer, ox - s * 0.10, oy - s * 0.01, s * 0.095, s * 0.048, Color.rgba(226, 210, 240, 225));
+                this.fillEllipse(renderer, ox + s * 0.10, oy - s * 0.01, s * 0.095, s * 0.048, Color.rgba(226, 210, 240, 225));
+                this.fillEllipse(renderer, ox - s * 0.065, oy + s * 0.085, s * 0.070, s * 0.095, Color.rgba(206, 188, 230, 220));
+                this.fillEllipse(renderer, ox + s * 0.065, oy + s * 0.085, s * 0.070, s * 0.095, Color.rgba(206, 188, 230, 220));
+                this.fillCircle(renderer, ox, oy + s * 0.012, s * 0.040, Color.rgb(255, 226, 164));
+                this.drawDiamond(renderer, ox, oy + s * 0.022, s * 0.020, s * 0.028, Color.rgb(180, 110, 150));
+                this.fillEllipse(renderer, cx + s * 0.19, cy + s * 0.10, s * 0.036, s * 0.062, Color.rgba(216, 198, 236, 190));
+            } else if (slot == 4) {
+                // Roots That Remember: fig tree above a luminous root spread
+                this.glowCircle(renderer, cx, cy + s * 0.05, s * 0.34, aR, aG, aB, 82);
+                this.fillEllipse(renderer, cx, cy + s * 0.12, s * 0.34, s * 0.055, Color.rgba(tR, tG, tB, 210));
+                this.fillPoly4(renderer, cx - s * 0.075, cy + s * 0.12, cx + s * 0.075, cy + s * 0.12, cx + s * 0.045, cy - s * 0.27, cx - s * 0.045, cy - s * 0.27, Color.rgba(246, 238, 220, 225));
+                this.drawLine(renderer, cx, cy - s * 0.08, cx - s * 0.17, cy - s * 0.24, s * 0.024, Color.rgba(246, 238, 220, 210));
+                this.drawLine(renderer, cx, cy - s * 0.02, cx + s * 0.18, cy - s * 0.18, s * 0.022, Color.rgba(246, 238, 220, 205));
+                this.fillEllipse(renderer, cx - s * 0.19, cy - s * 0.24, s * 0.13, s * 0.050, Color.rgba(aR, aG, aB, 190));
+                this.fillEllipse(renderer, cx + s * 0.20, cy - s * 0.18, s * 0.13, s * 0.045, Color.rgba(aR, aG, aB, 180));
+                this.fillEllipse(renderer, cx, cy - s * 0.31, s * 0.15, s * 0.055, Color.rgba(aR, aG, aB, 175));
+                this.drawLine(renderer, cx - s * 0.32, cy + s * 0.12, cx + s * 0.32, cy + s * 0.12, s * 0.014, Color.rgba(232, 224, 206, 120));
+                for (let i = 0; i < 7; i++) {
+                    let f = <f64>i / 6.0;
+                    let sx2 = cx + (f - 0.5) * s * 0.09;
+                    let ex = cx + (f - 0.5) * s * 0.62;
+                    let ey = cy + s * (0.20 + 0.13 * Math.abs(f - 0.5) * 2.0);
+                    let mx = cx + (f - 0.5) * s * 0.28;
+                    let my = cy + s * 0.17;
+                    this.drawLine(renderer, sx2, cy + s * 0.12, mx, my, s * 0.016, Color.rgba(aR, aG, aB, 185));
+                    this.drawLine(renderer, mx, my, ex, ey, s * 0.012, Color.rgba(aR, aG, aB, 170));
+                    this.drawDiamond(renderer, mx, my, s * 0.022, s * 0.026, Color.rgba(255, 238, 198, 205));
+                    this.drawDiamond(renderer, ex, ey, s * 0.016, s * 0.022, Color.rgba(230, 242, 222, 185));
+                }
+                this.fillCircle(renderer, cx - s * 0.14, cy + s * 0.24, s * 0.022, Color.rgba(255, 238, 198, 220));
+                this.fillCircle(renderer, cx + s * 0.16, cy + s * 0.21, s * 0.018, Color.rgba(230, 246, 230, 200));
+            } else {
+                handledPhoto = false;
+            }
+            if (handledPhoto) {
+                this.drawArtFinish(renderer, x, y, w, h, rad, s, idx * 7 + 3, aR, aG, aB);
+                return;
+            }
+        }
+
         if (slot == 0) {
             // Spirit orb with orbit rings and rising wisps
             let R = s * 0.185;
@@ -3119,73 +3233,275 @@ export class Hud {
         this.fillCircle(renderer, cx, cy + s * 0.345, s * 0.30, Color.rgba(6, 5, 4, 56));
         this.fillCircle(renderer, cx, cy, s * 0.33, Color.rgba(12, 9, 8, 110));
         this.strokeCircle(renderer, cx, cy, s * 0.33, 1.4, Color.rgba(aR, aG, aB, 110));
-        let m = idx % 8;
+        let m = idx;
         if (m < 0) { m = 0; }
+        let gold = Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B);
+        let cream = Color.rgba(246, 238, 220, 220);
+        let acc = Color.rgba(aR, aG, aB, 225);
 
         if (m == 0) {
-            // Vial
-            this.fillRound(renderer, cx - s * 0.055, cy - s * 0.28, s * 0.11, s * 0.11, s * 0.025, bone);
-            this.fillRound(renderer, cx - s * 0.032, cy - s * 0.18, s * 0.064, s * 0.06, s * 0.015, Color.rgba(aR, aG, aB, 210));
-            this.fillEllipse(renderer, cx, cy + s * 0.05, s * 0.13, s * 0.16, Color.rgba(246, 238, 220, 210));
-            this.fillEllipse(renderer, cx, cy + s * 0.10, s * 0.095, s * 0.09, Color.rgba(aR, aG, aB, 225));
-            this.glowCircle(renderer, cx, cy + s * 0.10, s * 0.14, aR, aG, aB, 130);
-            this.fillCircle(renderer, cx - s * 0.05, cy + s * 0.05, s * 0.022, Color.rgba(255, 250, 238, 200));
+            // Watch of Still Hours — pocket watch, crown and bow
+            this.fillRound(renderer, cx - s * 0.034, cy - s * 0.295, s * 0.068, s * 0.064, s * 0.014, gold);
+            this.strokeCircle(renderer, cx, cy - s * 0.325, s * 0.050, s * 0.018, gold);
+            this.strokeCircle(renderer, cx, cy + s * 0.015, s * 0.215, s * 0.036, gold);
+            this.fillCircle(renderer, cx, cy + s * 0.015, s * 0.185, Color.rgba(20, 16, 14, 210));
+            this.strokeCircle(renderer, cx, cy + s * 0.015, s * 0.165, s * 0.014, acc);
+            for (let i = 0; i < 12; i++) {
+                let a = <f64>i * 0.5235988;
+                let r0 = s * (i % 3 == 0 ? 0.130 : 0.145);
+                this.drawLine(renderer, cx + Math.cos(a) * r0, cy + s * 0.015 + Math.sin(a) * r0, cx + Math.cos(a) * s * 0.158, cy + s * 0.015 + Math.sin(a) * s * 0.158, s * 0.010, gold);
+            }
+            this.drawLine(renderer, cx, cy + s * 0.015, cx, cy - s * 0.105, s * 0.022, cream);
+            this.drawLine(renderer, cx, cy + s * 0.015, cx + s * 0.085, cy + s * 0.065, s * 0.020, cream);
+            this.fillCircle(renderer, cx, cy + s * 0.015, s * 0.020, gold);
+            this.glowCircle(renderer, cx, cy + s * 0.015, s * 0.18, aR, aG, aB, 55);
         } else if (m == 1) {
-            // Key
-            this.strokeCircle(renderer, cx, cy - s * 0.17, s * 0.075, s * 0.045, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.drawLine(renderer, cx, cy - s * 0.095, cx, cy + s * 0.23, s * 0.045, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.drawLine(renderer, cx, cy + s * 0.13, cx + s * 0.09, cy + s * 0.13, s * 0.04, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.drawLine(renderer, cx, cy + s * 0.20, cx + s * 0.07, cy + s * 0.20, s * 0.04, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.glowCircle(renderer, cx, cy - s * 0.17, s * 0.16, C_GOLD_R, C_GOLD_G, C_GOLD_B, 80);
+            // Phial of First Ectoplasm — stoppered glowing vial
+            this.fillRound(renderer, cx - s * 0.060, cy - s * 0.275, s * 0.120, s * 0.095, s * 0.025, bone);
+            this.fillRound(renderer, cx - s * 0.036, cy - s * 0.190, s * 0.072, s * 0.070, s * 0.015, Color.rgba(aR, aG, aB, 210));
+            this.fillEllipse(renderer, cx, cy + s * 0.050, s * 0.125, s * 0.155, Color.rgba(246, 238, 220, 205));
+            this.fillEllipse(renderer, cx, cy + s * 0.095, s * 0.092, s * 0.090, acc);
+            this.glowCircle(renderer, cx, cy + s * 0.10, s * 0.16, aR, aG, aB, 140);
+            this.fillCircle(renderer, cx - s * 0.048, cy + s * 0.045, s * 0.022, Color.rgba(255, 250, 238, 205));
         } else if (m == 2) {
-            // Feather quill
-            this.drawArc(renderer, cx + s * 0.03, cy + s * 0.02, s * 0.24, s * 0.13, Color.rgba(aR, aG, aB, 225), 3.35, 5.35, 18);
-            this.drawLine(renderer, cx - s * 0.07, cy + s * 0.25, cx + s * 0.11, cy - s * 0.25, s * 0.028, bone);
-            for (let i = 0; i < 5; i++) {
-                let t = <f64>i / 4.0;
-                let px = cx - s * 0.04 + t * s * 0.14;
-                let py = cy + s * 0.12 - t * s * 0.34;
-                this.drawLine(renderer, px, py, px - s * 0.09, py - s * 0.03, s * 0.022, Color.rgba(246, 238, 220, 200));
-                this.drawLine(renderer, px, py, px + s * 0.07, py - s * 0.065, s * 0.02, Color.rgba(aR, aG, aB, 190));
-            }
+            // Casket of Gathered Wisps — reliquary chest with rising mist
+            this.glowCircle(renderer, cx, cy - s * 0.16, s * 0.18, aR, aG, aB, 110);
+            this.drawArc(renderer, cx - s * 0.035, cy - s * 0.15, s * 0.060, s * 0.022, Color.rgba(246, 238, 220, 190), 3.45, 5.20, 12);
+            this.drawArc(renderer, cx + s * 0.050, cy - s * 0.18, s * 0.050, s * 0.020, acc, 3.30, 5.05, 12);
+            this.fillRound(renderer, cx - s * 0.205, cy - s * 0.020, s * 0.410, s * 0.220, s * 0.030, Color.rgba(aR, aG, aB, 180));
+            this.fillRound(renderer, cx - s * 0.220, cy - s * 0.095, s * 0.440, s * 0.100, s * 0.045, bone);
+            this.drawLine(renderer, cx - s * 0.195, cy + s * 0.040, cx + s * 0.195, cy + s * 0.040, s * 0.016, dk);
+            this.fillCircle(renderer, cx, cy + s * 0.005, s * 0.050, gold);
+            this.fillCircle(renderer, cx, cy + s * 0.005, s * 0.024, dk);
         } else if (m == 3) {
-            // Crystal
-            this.glowCircle(renderer, cx, cy, s * 0.25, aR, aG, aB, 120);
-            this.fillPoly4(renderer, cx, cy - s * 0.27, cx + s * 0.13, cy - s * 0.03, cx, cy + s * 0.26, cx - s * 0.13, cy - s * 0.03, Color.rgba(246, 238, 220, 215));
-            this.fillPoly4(renderer, cx, cy - s * 0.27, cx + s * 0.13, cy - s * 0.03, cx + s * 0.04, cy - s * 0.01, cx + s * 0.04, cy - s * 0.21, Color.rgba(aR, aG, aB, 225));
-            this.drawLine(renderer, cx, cy - s * 0.27, cx, cy + s * 0.26, s * 0.014, Color.rgba(aR, aG, aB, 200));
-            this.drawLine(renderer, cx - s * 0.13, cy - s * 0.03, cx + s * 0.13, cy - s * 0.03, s * 0.014, Color.rgba(aR, aG, aB, 200));
+            // Brass Star Chart — rolled celestial chart with gold constellation
+            this.fillRound(renderer, cx - s * 0.225, cy - s * 0.210, s * 0.450, s * 0.420, s * 0.020, Color.rgba(228, 214, 184, 225));
+            this.fillRound(renderer, cx - s * 0.245, cy - s * 0.255, s * 0.490, s * 0.070, s * 0.034, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
+            this.fillRound(renderer, cx - s * 0.245, cy + s * 0.185, s * 0.490, s * 0.070, s * 0.034, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
+            this.strokeCircle(renderer, cx - s * 0.020, cy - s * 0.020, s * 0.115, s * 0.012, Color.rgba(90, 58, 20, 180));
+            this.drawLine(renderer, cx - s * 0.135, cy + s * 0.085, cx - s * 0.045, cy + s * 0.010, s * 0.013, Color.rgba(90, 58, 20, 180));
+            this.drawLine(renderer, cx - s * 0.045, cy + s * 0.010, cx + s * 0.055, cy + s * 0.070, s * 0.013, Color.rgba(90, 58, 20, 180));
+            this.drawLine(renderer, cx - s * 0.045, cy + s * 0.010, cx + s * 0.110, cy - s * 0.070, s * 0.013, Color.rgba(90, 58, 20, 180));
+            this.drawStar(renderer, cx - s * 0.135, cy + s * 0.085, s * 0.038, gold, true);
+            this.drawStar(renderer, cx - s * 0.045, cy + s * 0.010, s * 0.045, gold, true);
+            this.drawStar(renderer, cx + s * 0.055, cy + s * 0.070, s * 0.034, gold, true);
+            this.drawStar(renderer, cx + s * 0.110, cy - s * 0.070, s * 0.038, gold, true);
         } else if (m == 4) {
-            // Medallion coin
-            this.fillCircle(renderer, cx, cy, s * 0.22, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.strokeCircle(renderer, cx, cy, s * 0.17, s * 0.02, Color.rgba(90, 58, 20, 200));
-            this.drawStar(renderer, cx, cy, s * 0.105, Color.rgba(90, 58, 20, 220), true);
-            this.drawDiamond(renderer, cx - s * 0.23, cy, s * 0.03, s * 0.05, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.drawDiamond(renderer, cx + s * 0.23, cy, s * 0.03, s * 0.05, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-        } else if (m == 5) {
-            // Bell
-            this.fillEllipse(renderer, cx, cy - s * 0.02, s * 0.17, s * 0.17, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.fillRound(renderer, cx - s * 0.20, cy - s * 0.02, s * 0.40, s * 0.12, s * 0.055, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
-            this.strokeCircle(renderer, cx, cy - s * 0.20, s * 0.04, s * 0.018, Color.rgba(255, 226, 170, 220));
-            this.fillCircle(renderer, cx, cy + s * 0.13, s * 0.045, Color.rgb(255, 226, 170));
-            this.drawLine(renderer, cx - s * 0.16, cy - s * 0.02, cx + s * 0.16, cy - s * 0.02, s * 0.022, Color.rgba(90, 58, 20, 170));
-        } else if (m == 6) {
-            // Eye charm
-            this.fillEllipse(renderer, cx, cy, s * 0.22, s * 0.115, Color.rgba(246, 238, 220, 225));
-            this.strokeEllipse(renderer, cx, cy, s * 0.22, s * 0.115, s * 0.022, Color.rgba(aR, aG, aB, 235));
-            this.fillCircle(renderer, cx, cy, s * 0.08, Color.rgba(aR, aG, aB, 235));
-            this.fillCircle(renderer, cx, cy, s * 0.036, dk);
-            this.fillCircle(renderer, cx - s * 0.02, cy - s * 0.02, s * 0.014, Color.rgba(255, 250, 238, 230));
-            for (let i = 0; i < 5; i++) {
-                let a = -2.4 + <f64>i * 0.5;
-                this.drawLine(renderer, cx + Math.cos(a) * s * 0.20, cy - s * 0.12 + Math.sin(a) * s * 0.08, cx + Math.cos(a) * s * 0.25, cy - s * 0.16 + Math.sin(a) * s * 0.10, s * 0.018, Color.rgba(246, 238, 220, 200));
+            // Gilded Laurel Pin — wreath, leaves and pin stem
+            this.drawLine(renderer, cx + s * 0.160, cy + s * 0.150, cx + s * 0.245, cy + s * 0.280, s * 0.030, gold);
+            this.drawArc(renderer, cx, cy - s * 0.020, s * 0.165, s * 0.038, gold, 0.70, 2.44, 16);
+            this.drawArc(renderer, cx, cy - s * 0.020, s * 0.165, s * 0.038, gold, 3.84, 5.58, 16);
+            for (let i = 0; i < 8; i++) {
+                let a = 0.82 + <f64>i * 0.235;
+                let lx0 = cx + Math.cos(a) * s * 0.180;
+                let ly0 = cy - s * 0.020 + Math.sin(a) * s * 0.180;
+                this.drawDiamond(renderer, lx0 + Math.cos(a) * s * 0.030, ly0 + Math.sin(a) * s * 0.030, s * 0.026, s * 0.048, Color.rgba(aR, aG, aB, 230));
+                let ax = Math.PI - a;
+                this.drawDiamond(renderer, cx + Math.cos(ax) * s * 0.175, cy - s * 0.020 + Math.sin(ax) * s * 0.175, s * 0.024, s * 0.044, Color.rgba(246, 238, 220, 215));
             }
+            this.drawStar(renderer, cx, cy - s * 0.020, s * 0.085, cream, true);
+            this.glowCircle(renderer, cx, cy - s * 0.020, s * 0.22, C_GOLD_R, C_GOLD_G, C_GOLD_B, 90);
+        } else if (m == 5) {
+            // Candle Stub Shelf — row of spent tapers with warm flames
+            this.fillRound(renderer, cx - s * 0.245, cy + s * 0.145, s * 0.490, s * 0.075, s * 0.025, Color.rgba(92, 62, 34, 225));
+            for (let i = 0; i < 4; i++) {
+                let fx = cx + (<f64>i - 1.5) * s * 0.105;
+                let candleH = s * (0.17 + 0.05 * <f64>(i % 2));
+                this.fillRound(renderer, fx - s * 0.038, cy + s * 0.145 - candleH, s * 0.076, candleH, s * 0.022, Color.rgba(236, 220, 186, 235));
+                this.drawDiamond(renderer, fx, cy + s * 0.140 - candleH - s * 0.045, s * 0.026, s * 0.052, Color.rgba(255, 206, 126, 245));
+                this.glowCircle(renderer, fx, cy + s * 0.140 - candleH - s * 0.045, s * 0.070, 255, 176, 78, 150);
+            }
+        } else if (m == 6) {
+            // Half-House Ledger — open ledger, one half lit and one half shadowed
+            this.fillRound(renderer, cx - s * 0.225, cy - s * 0.145, s * 0.215, s * 0.310, s * 0.024, cream);
+            this.fillRound(renderer, cx + s * 0.010, cy - s * 0.145, s * 0.215, s * 0.310, s * 0.024, Color.rgba(aR, aG, aB, 190));
+            this.drawLine(renderer, cx, cy - s * 0.160, cx, cy + s * 0.180, s * 0.018, Color.rgba(70, 44, 20, 210));
+            for (let i = 0; i < 4; i++) {
+                let ly = cy - s * 0.085 + <f64>i * s * 0.060;
+                this.drawLine(renderer, cx - s * 0.190, ly, cx - s * 0.045, ly, s * 0.012, Color.rgba(90, 58, 20, 150));
+                this.drawLine(renderer, cx + s * 0.045, ly, cx + s * 0.190, ly, s * 0.012, Color.rgba(250, 238, 214, 150));
+            }
+            this.drawDiamond(renderer, cx, cy - s * 0.185, s * 0.040, s * 0.052, gold);
+        } else if (m == 7) {
+            // Twin Wax Seals — paired crimson seals and ribbon tails
+            this.drawLine(renderer, cx - s * 0.085, cy + s * 0.075, cx - s * 0.135, cy + s * 0.245, s * 0.026, Color.rgba(C_CRIM_R, C_CRIM_G, C_CRIM_B, 210));
+            this.drawLine(renderer, cx + s * 0.085, cy + s * 0.075, cx + s * 0.135, cy + s * 0.245, s * 0.026, Color.rgba(C_CRIM_R, C_CRIM_G, C_CRIM_B, 210));
+            this.fillCircle(renderer, cx - s * 0.095, cy - s * 0.025, s * 0.115, Color.rgba(156, 42, 42, 240));
+            this.fillCircle(renderer, cx + s * 0.095, cy - s * 0.025, s * 0.115, Color.rgba(176, 52, 48, 240));
+            this.strokeCircle(renderer, cx - s * 0.095, cy - s * 0.025, s * 0.082, s * 0.014, Color.rgba(255, 174, 138, 190));
+            this.strokeCircle(renderer, cx + s * 0.095, cy - s * 0.025, s * 0.082, s * 0.014, Color.rgba(255, 174, 138, 190));
+            this.drawDiamond(renderer, cx - s * 0.095, cy - s * 0.025, s * 0.032, s * 0.040, Color.rgba(255, 206, 160, 225));
+            this.drawDiamond(renderer, cx + s * 0.095, cy - s * 0.025, s * 0.032, s * 0.040, Color.rgba(255, 206, 160, 225));
+            this.glowCircle(renderer, cx, cy, s * 0.24, 255, 110, 86, 70);
+        } else if (m == 8) {
+            // Eight-Pointed Compass — gilt compass rose and bezel
+            this.strokeCircle(renderer, cx, cy, s * 0.245, s * 0.020, gold);
+            for (let i = 0; i < 8; i++) {
+                let a = <f64>i * 0.7853982;
+                let rr = s * (i % 2 == 0 ? 0.230 : 0.155);
+                this.drawLine(renderer, cx + Math.cos(a) * s * 0.045, cy + Math.sin(a) * s * 0.045, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, i % 2 == 0 ? s * 0.028 : s * 0.018, i % 2 == 0 ? gold : acc);
+            }
+            this.fillPoly4(renderer, cx, cy - s * 0.220, cx + s * 0.050, cy, cx, cy + s * 0.220, cx - s * 0.050, cy, cream);
+            this.fillCircle(renderer, cx, cy, s * 0.036, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B));
+            this.glowCircle(renderer, cx, cy, s * 0.22, C_GOLD_R, C_GOLD_G, C_GOLD_B, 90);
+        } else if (m == 9) {
+            // Rosary of Linked Beads — loop of pearls with drop tassel
+            this.strokeEllipse(renderer, cx, cy - s * 0.040, s * 0.175, s * 0.205, s * 0.012, Color.rgba(230, 208, 170, 130));
+            for (let i = 0; i < 14; i++) {
+                let a = <f64>i * (6.2831853 / 14.0);
+                let bx = cx + Math.cos(a) * s * 0.175;
+                let by = cy - s * 0.040 + Math.sin(a) * s * 0.205;
+                this.fillCircle(renderer, bx, by, s * 0.032, i % 4 == 0 ? gold : cream);
+            }
+            this.drawLine(renderer, cx, cy + s * 0.175, cx, cy + s * 0.265, s * 0.016, gold);
+            this.fillCircle(renderer, cx, cy + s * 0.275, s * 0.042, gold);
+            this.fillCircle(renderer, cx, cy - s * 0.040, s * 0.045, acc);
+            this.glowCircle(renderer, cx, cy - s * 0.040, s * 0.13, aR, aG, aB, 90);
+        } else if (m == 10) {
+            // Sable Bead Spindle — dark beads threaded on a turned spindle
+            this.drawLine(renderer, cx, cy - s * 0.265, cx, cy + s * 0.250, s * 0.028, Color.rgba(196, 160, 104, 210));
+            this.drawDiamond(renderer, cx, cy - s * 0.285, s * 0.040, s * 0.050, gold);
+            this.drawDiamond(renderer, cx, cy + s * 0.270, s * 0.036, s * 0.046, gold);
+            for (let i = 0; i < 5; i++) {
+                let by = cy - s * 0.150 + <f64>i * s * 0.075;
+                this.fillCircle(renderer, cx, by, s * (i == 2 ? 0.078 : 0.064), Color.rgba(18, 16, 22, 240));
+                this.fillCircle(renderer, cx - s * 0.020, by - s * 0.020, s * 0.016, Color.rgba(196, 182, 220, 165));
+            }
+            this.glowCircle(renderer, cx, cy, s * 0.20, aR, aG, aB, 60);
+        } else if (m == 11) {
+            // Tuning Fork of the Veil — resonant fork with stem and halo
+            this.drawLine(renderer, cx - s * 0.085, cy - s * 0.235, cx - s * 0.085, cy + s * 0.020, s * 0.048, cream);
+            this.drawLine(renderer, cx + s * 0.085, cy - s * 0.235, cx + s * 0.085, cy + s * 0.020, s * 0.048, cream);
+            this.drawArc(renderer, cx, cy + s * 0.020, s * 0.085, s * 0.048, cream, 0.0, 3.14159, 14);
+            this.drawLine(renderer, cx, cy + s * 0.100, cx, cy + s * 0.255, s * 0.046, cream);
+            this.fillCircle(renderer, cx, cy + s * 0.270, s * 0.048, gold);
+            this.drawArc(renderer, cx, cy - s * 0.020, s * 0.180, s * 0.020, acc, -0.35, 0.35, 8);
+            this.drawArc(renderer, cx, cy - s * 0.020, s * 0.180, s * 0.020, acc, 2.79, 3.49, 8);
+            this.glowCircle(renderer, cx, cy - s * 0.100, s * 0.18, aR, aG, aB, 100);
+        } else if (m == 12) {
+            // Empty Manifest Jar — wide glass jar with lid and faint trapped glow
+            this.fillRound(renderer, cx - s * 0.130, cy - s * 0.265, s * 0.260, s * 0.085, s * 0.026, gold);
+            this.fillRound(renderer, cx - s * 0.170, cy - s * 0.185, s * 0.340, s * 0.405, s * 0.060, Color.rgba(218, 234, 238, 90));
+            this.strokeRound(renderer, cx - s * 0.170, cy - s * 0.185, s * 0.340, s * 0.405, s * 0.060, s * 0.020, Color.rgba(246, 238, 220, 200));
+            this.drawLine(renderer, cx - s * 0.130, cy - s * 0.100, cx - s * 0.130, cy + s * 0.120, s * 0.018, Color.rgba(255, 250, 238, 170));
+            this.glowCircle(renderer, cx + s * 0.020, cy + s * 0.020, s * 0.130, aR, aG, aB, 95);
+            this.drawDiamond(renderer, cx + s * 0.030, cy + s * 0.015, s * 0.035, s * 0.050, Color.rgba(aR, aG, aB, 200));
+        } else if (m == 13) {
+            // Joker's Ivory Token — ivory token stamped with a wild diamond
+            this.fillCircle(renderer, cx, cy, s * 0.225, Color.rgba(242, 232, 208, 240));
+            this.strokeCircle(renderer, cx, cy, s * 0.185, s * 0.018, Color.rgba(120, 88, 42, 180));
+            this.drawDiamond(renderer, cx, cy, s * 0.090, s * 0.130, acc);
+            this.drawDiamond(renderer, cx, cy, s * 0.038, s * 0.055, Color.rgba(255, 246, 222, 235));
+            for (let i = 0; i < 4; i++) {
+                let a = 0.7853982 + <f64>i * 1.5707963;
+                this.drawDiamond(renderer, cx + Math.cos(a) * s * 0.150, cy + Math.sin(a) * s * 0.150, s * 0.022, s * 0.028, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B));
+            }
+        } else if (m == 14) {
+            // Star-Marked Die — tilted die face with star pip
+            this.fillPoly4(renderer, cx - s * 0.020, cy - s * 0.205, cx + s * 0.215, cy - s * 0.125, cx + s * 0.105, cy + s * 0.205, cx - s * 0.175, cy + s * 0.095, Color.rgba(230, 218, 192, 235));
+            this.fillPoly4(renderer, cx - s * 0.175, cy + s * 0.095, cx + s * 0.105, cy + s * 0.205, cx + s * 0.040, cy + s * 0.250, cx - s * 0.230, cy + s * 0.145, Color.rgba(aR, aG, aB, 190));
+            this.drawStar(renderer, cx + s * 0.000, cy - s * 0.010, s * 0.092, Color.rgba(64, 40, 22, 230), true);
+            this.drawStar(renderer, cx + s * 0.000, cy - s * 0.010, s * 0.040, gold, true);
+            this.drawDiamond(renderer, cx - s * 0.105, cy - s * 0.065, s * 0.018, s * 0.024, Color.rgba(70, 44, 24, 210));
+            this.drawDiamond(renderer, cx + s * 0.115, cy + s * 0.070, s * 0.018, s * 0.024, Color.rgba(70, 44, 24, 210));
+            this.glowCircle(renderer, cx, cy, s * 0.20, C_GOLD_R, C_GOLD_G, C_GOLD_B, 55);
+        } else if (m == 15) {
+            // Cracked Opera Glass — brass spyglass with a fractured lens glint
+            this.drawLine(renderer, cx - s * 0.220, cy + s * 0.180, cx + s * 0.155, cy - s * 0.145, s * 0.170, gold);
+            this.drawLine(renderer, cx - s * 0.080, cy + s * 0.055, cx + s * 0.190, cy - s * 0.185, s * 0.205, Color.rgba(aR, aG, aB, 185));
+            this.drawLine(renderer, cx - s * 0.150, cy + s * 0.115, cx - s * 0.060, cy + s * 0.035, s * 0.030, dk);
+            this.drawLine(renderer, cx + s * 0.105, cy - s * 0.045, cx + s * 0.135, cy - s * 0.085, s * 0.018, dk);
+            this.drawLine(renderer, cx + s * 0.135, cy - s * 0.085, cx + s * 0.115, cy - s * 0.135, s * 0.014, dk);
+            this.drawLine(renderer, cx + s * 0.135, cy - s * 0.085, cx + s * 0.185, cy - s * 0.075, s * 0.014, dk);
+            this.strokeEllipse(renderer, cx + s * 0.190, cy - s * 0.195, s * 0.075, s * 0.052, s * 0.022, gold);
+            this.drawDiamond(renderer, cx + s * 0.190, cy - s * 0.195, s * 0.030, s * 0.030, Color.rgba(246, 238, 220, 190));
+        } else if (m == 16) {
+            // Mourning Veil Fragment — sheer lace drape with scalloped hem
+            this.drawArc(renderer, cx, cy - s * 0.035, s * 0.235, s * 0.130, Color.rgba(246, 238, 220, 160), 3.55, 5.88, 20);
+            this.fillPoly4(renderer, cx - s * 0.205, cy - s * 0.045, cx - s * 0.155, cy + s * 0.195, cx + s * 0.170, cy + s * 0.155, cx + s * 0.205, cy - s * 0.045, Color.rgba(aR, aG, aB, 155));
+            for (let i = 0; i < 5; i++) {
+                let dx = (<f64>i - 2.0) * s * 0.072;
+                this.strokeCircle(renderer, cx + dx, cy + s * 0.145 - Math.abs(<f64>i - 2.0) * s * 0.022, s * 0.038, s * 0.014, Color.rgba(246, 238, 220, 205));
+                this.fillCircle(renderer, cx + dx, cy - s * 0.040 - Math.abs(<f64>i - 2.0) * s * 0.030, s * 0.016, Color.rgba(246, 238, 220, 150));
+            }
+            this.drawLine(renderer, cx - s * 0.190, cy - s * 0.020, cx + s * 0.190, cy - s * 0.020, s * 0.012, Color.rgba(246, 238, 220, 170));
+            this.glowCircle(renderer, cx, cy, s * 0.23, aR, aG, aB, 55);
+        } else if (m == 17) {
+            // Charred Spirit Ledger — scorched tome with glowing ember seam
+            this.fillRound(renderer, cx - s * 0.185, cy - s * 0.215, s * 0.390, s * 0.440, s * 0.032, Color.rgba(28, 22, 18, 240));
+            this.fillRound(renderer, cx - s * 0.205, cy - s * 0.235, s * 0.060, s * 0.470, s * 0.026, Color.rgba(110, 28, 22, 220));
+            this.fillRound(renderer, cx - s * 0.120, cy - s * 0.170, s * 0.265, s * 0.350, s * 0.022, Color.rgba(12, 9, 8, 230));
+            this.drawLine(renderer, cx - s * 0.095, cy - s * 0.115, cx + s * 0.115, cy - s * 0.115, s * 0.016, Color.rgba(255, 120, 48, 185));
+            this.drawLine(renderer, cx - s * 0.095, cy - s * 0.115, cx + s * 0.025, cy + s * 0.030, s * 0.014, Color.rgba(255, 148, 62, 210));
+            this.drawLine(renderer, cx + s * 0.025, cy + s * 0.030, cx + s * 0.085, cy + s * 0.120, s * 0.012, Color.rgba(255, 180, 92, 220));
+            this.drawLine(renderer, cx + s * 0.025, cy + s * 0.030, cx + s * 0.115, cy - s * 0.005, s * 0.010, Color.rgba(255, 140, 56, 190));
+            this.glowCircle(renderer, cx + s * 0.015, cy - s * 0.045, s * 0.165, 255, 110, 42, 135);
+        } else if (m == 18) {
+            // Iron Hex Nail — hammered nail crossing a broken hex ring
+            this.drawArc(renderer, cx, cy, s * 0.175, s * 0.034, Color.rgba(186, 190, 202, 180), 0.25, 2.85, 14);
+            this.drawArc(renderer, cx, cy, s * 0.175, s * 0.034, Color.rgba(186, 190, 202, 180), 3.42, 6.03, 14);
+            this.drawLine(renderer, cx - s * 0.190, cy - s * 0.190, cx + s * 0.185, cy + s * 0.185, s * 0.060, Color.rgba(88, 92, 104, 240));
+            this.drawLine(renderer, cx - s * 0.190, cy - s * 0.190, cx - s * 0.095, cy - s * 0.095, s * 0.030, Color.rgba(210, 216, 228, 225));
+            this.fillPoly4(renderer, cx + s * 0.120, cy + s * 0.120, cx + s * 0.245, cy + s * 0.105, cx + s * 0.255, cy + s * 0.245, cx + s * 0.160, cy + s * 0.180, Color.rgba(112, 116, 130, 235));
+            this.glowCircle(renderer, cx, cy, s * 0.19, 150, 120, 255, 85);
+        } else if (m == 19) {
+            // Almanac of Three Mornings — page with three rising suns
+            this.fillRound(renderer, cx - s * 0.205, cy - s * 0.235, s * 0.410, s * 0.465, s * 0.026, Color.rgba(230, 216, 186, 232));
+            this.fillRound(renderer, cx - s * 0.205, cy - s * 0.235, s * 0.410, s * 0.070, s * 0.026, Color.rgba(150, 42, 34, 220));
+            for (let i = 0; i < 3; i++) {
+                let sx = cx + (<f64>i - 1.0) * s * 0.115;
+                let sy = cy - s * 0.095;
+                this.fillCircle(renderer, sx, sy, s * 0.038, gold);
+                for (let k = 0; k < 8; k++) {
+                    let a = <f64>k * 0.7853982;
+                    this.drawLine(renderer, sx + Math.cos(a) * s * 0.056, sy + Math.sin(a) * s * 0.056, sx + Math.cos(a) * s * 0.082, sy + Math.sin(a) * s * 0.082, s * 0.010, gold);
+                }
+            }
+            for (let i = 0; i < 3; i++) {
+                let ly = cy + s * 0.035 + <f64>i * s * 0.060;
+                this.drawLine(renderer, cx - s * 0.160, ly, cx + s * 0.160, ly, s * 0.012, Color.rgba(90, 58, 20, 155));
+            }
+            this.fillCircle(renderer, cx + s * 0.150, cy + s * 0.170, s * 0.036, Color.rgba(140, 42, 34, 220));
+        } else if (m == 20) {
+            // Six-Day Candle Ring — six small tapers arranged in a wreath
+            this.strokeCircle(renderer, cx, cy, s * 0.205, s * 0.018, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 185));
+            for (let i = 0; i < 6; i++) {
+                let a = <f64>i * (6.2831853 / 6.0) - 1.5707963;
+                let fx = cx + Math.cos(a) * s * 0.170;
+                let fy = cy + Math.sin(a) * s * 0.170;
+                this.fillCircle(renderer, fx, fy, s * 0.036, i % 2 == 0 ? cream : acc);
+                this.drawDiamond(renderer, fx, fy, s * 0.014, s * 0.022, Color.rgba(255, 220, 152, 235));
+            }
+            this.glowCircle(renderer, cx, cy, s * 0.240, C_GOLD_R, C_GOLD_G, C_GOLD_B, 95);
+            this.fillCircle(renderer, cx, cy, s * 0.025, gold);
+        } else if (m == 21) {
+            // Silver Séance Medal — silver disk, star and ribbon
+            this.drawLine(renderer, cx - s * 0.070, cy + s * 0.090, cx - s * 0.130, cy + s * 0.265, s * 0.060, Color.rgba(206, 216, 232, 220));
+            this.drawLine(renderer, cx + s * 0.070, cy + s * 0.090, cx + s * 0.130, cy + s * 0.265, s * 0.060, Color.rgba(168, 180, 202, 220));
+            this.fillCircle(renderer, cx, cy - s * 0.050, s * 0.190, Color.rgba(206, 214, 230, 240));
+            this.strokeCircle(renderer, cx, cy - s * 0.050, s * 0.155, s * 0.018, Color.rgba(82, 92, 116, 200));
+            this.drawStar(renderer, cx, cy - s * 0.050, s * 0.105, Color.rgba(58, 66, 88, 225), true);
+            this.drawStar(renderer, cx, cy - s * 0.050, s * 0.050, Color.rgba(240, 244, 255, 230), true);
+            this.glowCircle(renderer, cx, cy - s * 0.050, s * 0.21, 180, 206, 255, 95);
+        } else if (m == 22) {
+            // Bottomless Hourglass — open frame with looping sand
+            this.fillRound(renderer, cx - s * 0.195, cy - s * 0.250, s * 0.390, s * 0.060, s * 0.020, gold);
+            this.fillRound(renderer, cx - s * 0.195, cy + s * 0.190, s * 0.390, s * 0.060, s * 0.020, gold);
+            this.drawArc(renderer, cx - s * 0.085, cy - s * 0.045, s * 0.105, s * 0.024, Color.rgba(246, 238, 220, 210), -0.72, 1.62, 14);
+            this.drawArc(renderer, cx + s * 0.085, cy + s * 0.045, s * 0.105, s * 0.024, Color.rgba(246, 238, 220, 210), 2.42, 4.76, 14);
+            this.drawLine(renderer, cx - s * 0.125, cy - s * 0.190, cx, cy, s * 0.020, Color.rgba(aR, aG, aB, 190));
+            this.drawLine(renderer, cx + s * 0.125, cy - s * 0.190, cx, cy, s * 0.020, Color.rgba(aR, aG, aB, 190));
+            this.drawLine(renderer, cx - s * 0.115, cy + s * 0.175, cx + s * 0.115, cy + s * 0.175, s * 0.050, Color.rgba(aR, aG, aB, 205));
+            this.fillCircle(renderer, cx, cy - s * 0.185, s * 0.050, cream);
+            this.fillCircle(renderer, cx, cy + s * 0.165, s * 0.055, acc);
+            this.glowCircle(renderer, cx, cy, s * 0.21, aR, aG, aB, 85);
         } else {
-            // Ring with gem
-            this.drawArc(renderer, cx, cy + s * 0.06, s * 0.17, s * 0.06, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B), 0.85, 5.43, 26);
-            this.drawDiamond(renderer, cx, cy - s * 0.17, s * 0.065, s * 0.08, Color.rgba(aR, aG, aB, 240));
-            this.drawDiamond(renderer, cx, cy - s * 0.17, s * 0.032, s * 0.04, Color.rgba(255, 250, 238, 220));
-            this.glowCircle(renderer, cx, cy - s * 0.17, s * 0.12, 255, 236, 190, 110);
+            // Midnight Loop Charm — circular loop, orbiting bead and charm
+            this.drawArc(renderer, cx, cy, s * 0.185, s * 0.040, gold, -0.35, 5.30, 28);
+            this.fillPoly4(renderer, cx, cy - s * 0.255, cx + s * 0.070, cy - s * 0.065, cx, cy + s * 0.125, cx - s * 0.070, cy - s * 0.065, Color.rgba(aR, aG, aB, 215));
+            this.fillCircle(renderer, cx, cy - s * 0.065, s * 0.045, Color.rgba(255, 238, 200, 230));
+            this.drawDiamond(renderer, cx + s * 0.180, cy + s * 0.125, s * 0.040, s * 0.055, cream);
+            this.glowCircle(renderer, cx, cy, s * 0.22, aR, aG, aB, 90);
         }
 
         this.drawArtFinish(renderer, x, y, w, h, rad, s, idx * 13 + 9, aR, aG, aB);
@@ -3384,6 +3700,7 @@ export class Hud {
         let frameX = 0.0; let frameY = 0.0; let frameW = 0.0; let frameH = 0.0;
         let textX = 0.0; let textY = 0.0; let textW = 0.0;
         let nameLines = 0; let flavorLines = 0;
+        let lockedChipY = -1.0;
         let gapA = wide ? 6.0 : 7.0;
         let gapB = 3.0;
         if (wide) {
@@ -3394,10 +3711,19 @@ export class Hud {
             textX = frameX + frameW + Math.max(8.0, pd + 2.0);
             textW = x + w - pd - textX;
             if (textW < 40.0) { textW = 40.0; }
-            nameLines = this.wrapInto(nl, name, textW, 3, this.wrapA);
+            let nameWrapW = textW;
+            if (name == "The Nursery Music Box") { nameWrapW = textW * 0.66; }
+            nameLines = this.wrapInto(nl, name, nameWrapW, 3, this.wrapA);
             if (unlocked) { flavorLines = this.wrapInto(fl, flavor, textW, p ? 3 : 2, this.wrapB); }
-            let blockH = <f64>nameLines * nLH + (flavorLines > 0 ? (gapB + <f64>flavorLines * fLH) : 0.0) + gapA + chipH;
-            textY = y0 + (h - blockH) * 0.5;
+            if (!unlocked) {
+                let slotLines = nameLines > 2 ? nameLines : 2;
+                let slotH = <f64>slotLines * nLH + gapA + chipH;
+                textY = y0 + (h - slotH) * 0.5;
+                lockedChipY = textY + <f64>slotLines * nLH + gapA;
+            } else {
+                let blockH = <f64>nameLines * nLH + (flavorLines > 0 ? (gapB + <f64>flavorLines * fLH) : 0.0) + gapA + chipH;
+                textY = y0 + (h - blockH) * 0.5;
+            }
         } else {
             textW = w - pd * 2.0;
             nameLines = this.wrapInto(nl, name, textW, 2, this.wrapA);
@@ -3475,7 +3801,7 @@ export class Hud {
         let fitC = this.fitScale(cl, chipMaxW - 18.0);
         let chipW = Math.min(chipMaxW, cl.tw * fitC + 20.0);
         let cx0 = textX;
-        let cy0 = ty;
+        let cy0 = lockedChipY >= 0.0 ? lockedChipY : ty;
         this.fillRound(renderer, cx0, cy0 + 1.5, chipW, chipH, chipH * 0.5, Color.rgba(0, 0, 0, 48));
         this.fillRoundGradStops(renderer, cx0, cy0, chipW, chipH, chipH * 0.5, [
             GradientStop(0.0, Color.rgba(36, 28, 20, 214)),
@@ -3521,10 +3847,10 @@ export class Hud {
             this.strokeRound(renderer, x + 0.6, y0 + 0.6, w - 1.2, h - 1.2, rad, 1.1, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(100.0 + 84.0 * hov)));
         } else {
             this.fillRoundGradStops(renderer, x, y0, w, h, rad, [
-                GradientStop(0.0, Color.rgba(22, 18, 15, 228)),
-                GradientStop(1.0, Color.rgba(11, 9, 8, 236)),
+                GradientStop(0.0, Color.rgba(24, 20, 16, 234)),
+                GradientStop(1.0, Color.rgba(12, 10, 8, 242)),
             ]);
-            this.strokeRound(renderer, x + 0.6, y0 + 0.6, w - 1.2, h - 1.2, rad, 1.05, Color.rgba(190, 176, 154, 44));
+            this.strokeRound(renderer, x + 0.6, y0 + 0.6, w - 1.2, h - 1.2, rad, 1.05, Color.rgba(204, 190, 166, 60));
         }
         let pd = p ? 14.0 : (c ? 14.0 : 12.0);
         let dia = h - pd * 2.0;
@@ -3540,8 +3866,8 @@ export class Hud {
         let dl = this.lblHonorDesc;
         let vl = this.lblHonorVal;
         if (nl == null || dl == null || vl == null) { return; }
-        let nameCol = unlocked ? Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B) : Color.rgba(220, 208, 188, 156);
-        let descCol = unlocked ? Color.rgba(232, 220, 200, 188) : Color.rgba(206, 194, 176, 116);
+        let nameCol = unlocked ? Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B) : Color.rgba(226, 214, 194, 194);
+        let descCol = unlocked ? Color.rgba(232, 220, 200, 188) : Color.rgba(212, 200, 180, 158);
         let nTh = this.textH(nl);
         let dTh = this.textH(dl);
         let nLH = nTh * 1.06;
@@ -3563,7 +3889,7 @@ export class Hud {
         let barH = p ? 7.0 : (c ? 8.0 : 6.0);
         let barY = y0 + h - pd - 12.0;
         this.fillRound(renderer, tx, barY - 1.2, barW + 2.4, barH + 2.4, (barH + 2.4) * 0.5, Color.rgba(6, 5, 4, 150));
-        this.fillRound(renderer, tx, barY, barW, barH, barH * 0.5, Color.rgba(240, 228, 208, 28));
+        this.fillRound(renderer, tx, barY, barW, barH, barH * 0.5, Color.rgba(240, 228, 208, 40));
         if (frac > 0.001) {
             let fw = barW * frac;
             if (fw < barH) { fw = barH; }
@@ -3577,7 +3903,7 @@ export class Hud {
             }
         }
         let vlx = tx + barW + 14.0;
-        this.drawLabel(renderer, vl, vlx, barY + barH * 0.5 - vl.th * 0.5, unlocked ? Color.rgb(242, 216, 160) : Color.rgba(200, 188, 168, 146), 0, 1.0, 1.0, false);
+        this.drawLabel(renderer, vl, vlx, barY + barH * 0.5 - vl.th * 0.5, unlocked ? Color.rgb(242, 216, 160) : Color.rgba(212, 200, 180, 186), 0, 1.0, 1.0, false);
     }
 
     // ---- play HUD: top bar, Zuma aim guide + controls, banners, tutorial
@@ -4062,6 +4388,7 @@ export class Hud {
             let gapR = p ? 8.0 : 7.0;
             let textMax = avail - ringS - gapR;
             let aFit = this.fitScale(ah, textMax);
+            let textAnchor = cx0 + ringS + gapR - ah.tw * (1.0 - aFit) * 0.5;
             let cyHint = titleY + titleH + (p ? 15.0 : 12.0);
             let pulse = 0.5 + 0.5 * Math.sin(time * 4.4);
             let rcx = cx0 + ringS * 0.5;
@@ -4070,7 +4397,7 @@ export class Hud {
             this.addLine(renderer, rcx - cw * 0.9, cyHint - cw, rcx + cw * 0.35, cyHint, 2.6, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B));
             this.addLine(renderer, rcx - cw * 0.9, cyHint + cw, rcx + cw * 0.35, cyHint, 2.6, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B));
             this.drawDiamond(renderer, rcx + cw * 1.35, cyHint, 2.3, 2.7, Color.rgba(255, 236, 190, 226));
-            this.drawFit(renderer, ah, cx0 + ringS + gapR, cyHint - ah.th * aFit * ah.vc, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B), 0, 0.92, textMax, false);
+            this.drawFit(renderer, ah, textAnchor, cyHint - ah.th * aFit * ah.vc, Color.rgb(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B), 0, 0.92, textMax, false);
         }
         renderer.restore();
     }
@@ -4216,11 +4543,16 @@ export class Hud {
             let gapR = p ? 12.0 : (c ? 10.0 : 10.0);
             let textMax = br.w - ringS - gapR;
             let aFit = ah != null ? this.fitScale(ah, textMax) : 1.0;
-            let textW = ah != null ? ah.tw * aFit : 0.0;
-            let totalW = ringS + gapR + textW;
-            let startX = br.x + br.w - totalW;
-            if (startX < br.x - 6.0) { startX = br.x; }
-            let rcx = startX + ringS * 0.5;
+            let fullW = ah != null ? ah.tw : 0.0;
+            let visW = fullW * aFit;
+            // drawLabel scales about the text centre; position by visual edges
+            // so shrink-to-fit text keeps a fixed gap from the action chevron.
+            let rightEdge = br.x + br.w;
+            let anchorX = rightEdge - fullW * (0.5 + 0.5 * aFit);
+            let visLeft = rightEdge - visW;
+            let iconX = visLeft - gapR - ringS * 0.5;
+            if (iconX < br.x + ringS * 0.5) { iconX = br.x + ringS * 0.5; }
+            let rcx = iconX;
             let rcy = cyA;
             let cw = ringS * 0.26 + 1.1 * pulse;
             // pulsing action chevron (never reads as a loading spinner)
@@ -4230,8 +4562,7 @@ export class Hud {
             this.drawDiamond(renderer, rcx + cw * 1.35, rcy, 2.6, 3.0, Color.rgba(255, 236, 190, 226));
             if (ah != null) {
                 let ty2 = cyA - ah.th * aFit * ah.vc;
-                let maxText = br.x + br.w - (startX + ringS + gapR);
-                this.drawFit(renderer, ah, startX + ringS + gapR, ty2, col, 0, aHint, maxText, false);
+                this.drawFit(renderer, ah, anchorX, ty2, col, 0, aHint, textMax, false);
             }
         }
         renderer.restore(); // shake
@@ -4239,7 +4570,7 @@ export class Hud {
     }
 
     private actionHint(step: i32): string {
-        if (step == 2) { return "Match 3 to continue"; }
+        if (step == 2) { return "Swap, then match 3"; }
         return "Aim and fire to continue";
     }
 
@@ -4458,6 +4789,22 @@ export class Hud {
         if (!view.aimHit && rawLen > shortLen) {
             ex = sx + rawDx * (shortLen / rawLen);
             ey = sy + rawDy * (shortLen / rawLen);
+        }
+        // With a real target, terminate the braided thread exactly on the
+        // target ring's near edge instead of the collision sphere so the guide,
+        // ring and gap marker read as one connected instrument.
+        if (view.aimHit) {
+            let tcx0 = view.aimTX;
+            let tcy0 = view.aimTY;
+            let tcr0 = view.aimTR < 8.0 ? 8.0 : view.aimTR;
+            let ringR0 = tcr0 + (p ? 7.0 : 6.0) + 2.6 * pulse;
+            let tdx0 = tcx0 - sx;
+            let tdy0 = tcy0 - sy;
+            let tdl0 = Math.sqrt(tdx0 * tdx0 + tdy0 * tdy0);
+            if (tdl0 > ringR0 + heldR + 10.0) {
+                ex = tcx0 - (tdx0 / tdl0) * (ringR0 - 1.0);
+                ey = tcy0 - (tdy0 / tdl0) * (ringR0 - 1.0);
+            }
         }
         let dx = ex - sx;
         let dy = ey - sy;
@@ -4820,10 +5167,13 @@ export class Hud {
                 GradientStop(1.0, Color.rgba(4, 3, 3, 0)),
             ]);
             let sy = dock.y - (c ? 100.0 : 120.0);
+            // Opaque enough at the bottom edge to sink the launcher dais fully
+            // beneath the title dock instead of clipping it at the viewport rim.
             this.fillRectGradV(renderer, 0.0, sy, this.bw, this.bh - sy, [
                 GradientStop(0.0, Color.rgba(4, 3, 3, 0)),
-                GradientStop(0.55, Color.rgba(4, 3, 3, 96)),
-                GradientStop(1.0, Color.rgba(4, 3, 3, 176)),
+                GradientStop(0.48, Color.rgba(4, 3, 3, 106)),
+                GradientStop(0.76, Color.rgba(4, 3, 3, 240)),
+                GradientStop(1.0, Color.rgba(4, 3, 3, 255)),
             ]);
             if (!c) {
                 // Dark soft radial breath behind the wordmark block.
@@ -5064,17 +5414,20 @@ export class Hud {
                 }
                 this.strokeRound(renderer, x + 3.0, y + 3.0, w - 6.0, h - 6.0, Math.max(1.0, rad - 2.0), 1.0, Color.rgba(C_BONE_R, C_BONE_G, C_BONE_B, 16));
             } else {
+                // Locked chapter plaques are opaque: the scene's bright glass
+                // orbs behind the grid must never bleed through card text.
                 this.fillRoundGradStops(renderer, x, y, w, h, rad, [
-                    GradientStop(0.0, Color.rgba(22, 18, 15, 198)),
-                    GradientStop(1.0, Color.rgba(10, 8, 7, 214)),
+                    GradientStop(0.0, Color.rgba(27, 23, 18, 252)),
+                    GradientStop(0.55, Color.rgba(19, 16, 13, 254)),
+                    GradientStop(1.0, Color.rgba(12, 10, 8, 255)),
                 ]);
-                this.drawChapterMotif(renderer, ch, x + w * 0.42, y + h * 0.12, w * 0.54, h * 0.68, 180, 168, 148, 24);
-                this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, rad, 1.05, Color.rgba(198, 184, 160, 46));
+                this.drawChapterMotif(renderer, ch, x + w * 0.42, y + h * 0.12, w * 0.54, h * 0.68, 188, 176, 156, 26);
+                this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, rad, 1.05, Color.rgba(204, 190, 166, 58));
             }
 
             // top row: chapter tag + star total (high-contrast counts)
             let tagY = y + pd * 0.62;
-            let tagH = tagL != null ? tagL.th : 20.0;
+            let tagH = tagL != null ? this.textH(tagL) : 20.0;
             let shortTag = w < 280.0;
             let starR = clampD(h * 0.032, 6.5, 9.0);
             let starReserve = 0.0;
@@ -5084,7 +5437,7 @@ export class Hud {
             }
             if (tagL != null) {
                 tagL.set(shortTag ? ("CH. " + romanNum(ch + 1)) : ("CHAPTER " + romanNum(ch + 1)));
-                this.drawFit(renderer, tagL, x + pd, tagY, unlocked ? Color.rgb(244, 218, 162) : Color.rgba(212, 200, 180, 168), 0, 1.0, w - pd * 2.0 - starReserve, true);
+                this.drawFit(renderer, tagL, x + pd, tagY, unlocked ? Color.rgb(244, 218, 162) : Color.rgba(222, 210, 190, 206), 0, 1.0, w - pd * 2.0 - starReserve, true);
             }
             if (unlocked && starL != null) {
                 let tw = starL.tw;
@@ -5096,11 +5449,7 @@ export class Hud {
             // chapter name (serif, left aligned, wrapped up to 2 lines) + bottom wick
             let barH = clampD(h * 0.022, 4.0, 5.5);
             let barY = y + h - pd * 0.62 - barH;
-            let hintB = 0.0;
-            if (!unlocked && hintL != null) {
-                let ls = p ? 22.0 : (c ? 20.0 : 16.0);
-                hintB = hintL.th * 1.0 + 10.0;
-            }
+            let hintB = hintL != null ? this.textH(hintL) + 10.0 : 0.0;
             if (nameL != null) {
                 let nTh = this.textH(nameL);
                 let nLH = nTh * 1.06;
@@ -5110,10 +5459,10 @@ export class Hud {
                 let lines = this.wrapInto(nameL, nm, nameMaxW, 2, this.wrapA);
                 let blockH = <f64>lines * nLH;
                 let regionTop = tagY + tagH + pd * 0.55;
-                let regionBot = unlocked ? (barY - 10.0) : (y + h - pd * 0.62 - hintB);
+                let regionBot = y + h - pd * 0.62 - hintB;
                 let ny = regionTop + (regionBot - regionTop - blockH) * 0.5;
                 if (ny < regionTop) { ny = regionTop; }
-                let nameCol = unlocked ? Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B) : Color.rgba(224, 212, 194, 170);
+                let nameCol = unlocked ? Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B) : Color.rgba(228, 216, 198, 208);
                 this.drawWrappedLines(renderer, nameL, this.wrapA, lines, x + pd, ny, nLH, nameCol, 0, true);
             }
 
@@ -5147,8 +5496,8 @@ export class Hud {
                 let totalW = ls * 1.1 + 8.0 + hintL.tw * fitH;
                 let sx0 = x + w * 0.5 - totalW * 0.5;
                 let hy = y + h - pd * 0.62 - hintL.th * fitH;
-                this.drawLock(renderer, sx0 + ls * 0.55, hy + hintL.th * fitH * 0.5, ls * 0.98, Color.rgba(210, 196, 172, 152));
-                this.drawLabel(renderer, hintL, sx0 + ls * 1.1 + 8.0, hy, Color.rgba(224, 212, 190, 206), 0, 1.0, fitH, true);
+                this.drawLock(renderer, sx0 + ls * 0.55, hy + hintL.th * fitH * 0.5, ls * 0.98, Color.rgba(220, 206, 180, 196));
+                this.drawLabel(renderer, hintL, sx0 + ls * 1.1 + 8.0, hy, Color.rgba(230, 218, 196, 238), 0, 1.0, fitH, true);
             }
         }
     }
@@ -5367,25 +5716,27 @@ export class Hud {
                         this.drawStar(renderer, sx, sy, sr, Color.rgb(255, 216, 136), true);
                     } else {
                         // dimmer unearned stars
-                        this.drawStar(renderer, sx, sy, sr * 0.82, Color.rgba(214, 202, 180, 32), false, 1.0);
+                        this.drawStar(renderer, sx, sy, sr * 0.88, Color.rgba(232, 220, 196, 112), false, 1.2);
                     }
                 }
             } else {
+                // Fully opaque locked tile so bright chain orbs behind the grid
+                // never show as coloured blobs through the number/lock area.
                 this.fillRoundGradStops(renderer, x, y, cell, cell, rad, [
-                    GradientStop(0.0, Color.rgba(18, 15, 13, 188)),
-                    GradientStop(1.0, Color.rgba(9, 7, 6, 202)),
+                    GradientStop(0.0, Color.rgba(27, 23, 18, 252)),
+                    GradientStop(1.0, Color.rgba(12, 10, 8, 255)),
                 ]);
-                this.drawChapterMotif(renderer, ch, x + cell * 0.16, y + cell * 0.08, cell * 0.68, cell * 0.62, 190, 178, 156, 18);
-                this.strokeRound(renderer, x + 0.6, y + 0.6, cell - 1.2, cell - 1.2, rad, 1.05, Color.rgba(214, 200, 176, 40));
+                this.drawChapterMotif(renderer, ch, x + cell * 0.16, y + cell * 0.08, cell * 0.68, cell * 0.62, 206, 194, 172, 28);
+                this.strokeRound(renderer, x + 0.6, y + 0.6, cell - 1.2, cell - 1.2, rad, 1.05, Color.rgba(224, 210, 186, 62));
                 if (tn != null) {
                     tn.set((i + 1).toString());
                     let tsc2 = (cell * 0.44) / digitH;
                     if (tsc2 > 1.0) { tsc2 = 1.0; }
-                    this.drawNumLabel(renderer, tn, x + cell * 0.5, this.vCenterTop(tn, y + cell * 0.33), Color.rgba(224, 210, 188, 126), 1, 1.0, tsc2, false);
+                    this.drawNumLabel(renderer, tn, x + cell * 0.5, this.vCenterTop(tn, y + cell * 0.33), Color.rgba(228, 214, 190, 152), 1, 1.0, tsc2, false);
                 }
                 let midY = y + cell * 0.56;
-                this.drawLine(renderer, x + cell * 0.36, midY, x + cell * 0.64, midY, 1.0, Color.rgba(200, 186, 162, 30));
-                this.drawLock(renderer, x + cell * 0.5, y + cell * 0.74, cell * 0.16, Color.rgba(210, 196, 172, 118));
+                this.drawLine(renderer, x + cell * 0.36, midY, x + cell * 0.64, midY, 1.0, Color.rgba(200, 186, 162, 36));
+                this.drawLock(renderer, x + cell * 0.5, y + cell * 0.74, cell * 0.16, Color.rgba(214, 200, 176, 144));
             }
         }
     }
@@ -5535,12 +5886,17 @@ export class Hud {
         this.drawDiamond(renderer, cx, this.cardY + 0.6, 2.6, 2.6, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 210));
 
         let showStars = info.mode == 0 && won && info.stars > 0;
+        // Win stars carry a wider glow than the loss emblem: give the star row
+        // extra breathing room under the subtitle divider and nudge the score
+        // block with it so every result layout stays clear and balanced.
+        let starShift: f64 = showStars ? (p ? 26.0 : (c ? 14.0 : 20.0)) : 0.0;
+        let starScoreShift: f64 = showStars ? (p ? 20.0 : (c ? 10.0 : 16.0)) : 0.0;
 
         let titleY = cy + this.resTitleOff;
         let subY = cy + this.resSubOff;
-        let emY = cy + this.resEmOff;
-        let capY = cy + this.resCapOff;
-        let scoreY = cy + this.resScoreOff;
+        let emY = cy + this.resEmOff + starShift;
+        let capY = cy + this.resCapOff + starScoreShift;
+        let scoreY = cy + this.resScoreOff + starScoreShift;
         let bestY = cy + this.resBestOff;
         let stat1Y = cy + this.resStat1Off;
         let stat2Y = cy + this.resStat2Off;
@@ -5580,7 +5936,7 @@ export class Hud {
                         let e = appear / 0.24;
                         if (e > 1.0) { e = 1.0; }
                         let pop = e + 0.35 * Math.sin(e * 3.14159);
-                        this.glowCircle(renderer, sx, emY, sr * 1.9 * e, C_GOLD_R, C_GOLD_G, C_GOLD_B, <i32>(140.0 * e));
+                        this.glowCircle(renderer, sx, emY, sr * 1.72 * e, C_GOLD_R, C_GOLD_G, C_GOLD_B, <i32>(105.0 * e));
                         this.drawStar(renderer, sx, emY, sr * pop * 1.10, Color.rgba(188, 128, 48, <i32>(230.0 * e)), true);
                         this.drawStar(renderer, sx, emY, sr * pop, Color.rgb(250, 214, 136), true);
                         this.drawStar(renderer, sx, emY, sr * pop * 0.52, Color.rgb(255, 242, 204), true);
@@ -6020,15 +6376,17 @@ export class Hud {
             pgL.set(pgStr);
             if (pgL.th > 1.0) { thP = pgL.th; }
         }
-        let blockH = thP + 6.0 + 5.0;
-        let topP = cyPage - blockH * 0.5;
+        let pipH = p ? 4.6 : (c ? 5.6 : 4.0);
+        let pipGap = p ? 8.0 : (c ? 7.0 : 7.0);
+        let pgBackH = thP + (p ? 18.0 : (c ? 18.0 : 16.0));
+        let blockH = pgBackH + pipGap + pipH;
+        let pillTop = cyPage - blockH * 0.5;
         if (pgL != null) {
             let centerMaxW = (p ? 250.0 : (c ? 240.0 : 200.0));
             let pgBackW = centerMaxW + (p ? 28.0 : (c ? 30.0 : 34.0));
-            let pgBackH = thP + (p ? 18.0 : (c ? 18.0 : 16.0));
-            this.fillRound(renderer, cx - pgBackW * 0.5, topP - 7.0, pgBackW, pgBackH, 6.0, Color.rgba(9, 7, 6, 168));
-            this.strokeRound(renderer, cx - pgBackW * 0.5 + 0.5, topP - 6.5, pgBackW - 1.0, pgBackH - 1.0, 6.0, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 48));
-            this.drawNumLabel(renderer, pgL, cx, topP, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, 1.0, true);
+            this.fillRound(renderer, cx - pgBackW * 0.5, pillTop, pgBackW, pgBackH, 6.0, Color.rgba(9, 7, 6, 168));
+            this.strokeRound(renderer, cx - pgBackW * 0.5 + 0.5, pillTop + 0.5, pgBackW - 1.0, pgBackH - 1.0, 6.0, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 48));
+            this.drawNumLabel(renderer, pgL, cx, pillTop + (pgBackH - thP) * 0.5, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, 1.0, true);
         }
         let maxPipW = p ? 220.0 : (c ? 240.0 : 180.0);
         let tickW = p ? 6.0 : (c ? 7.0 : 5.4);
@@ -6039,8 +6397,7 @@ export class Hud {
         if (total0 > maxPipW) { scP = maxPipW / total0; }
         let totalW = (<f64>pages - 1.0) * (tickW + tickGap) * scP + actW * scP;
         let px0 = cx - totalW * 0.5;
-        let pipY = topP + thP + (c ? 6.0 : 5.0);
-        let pipH = p ? 4.6 : (c ? 5.6 : 4.0);
+        let pipY = pillTop + pgBackH + pipGap;
         for (let i = 0; i < pages; i++) {
             let wI = (i == pg ? actW : tickW) * scP;
             if (i == pg) {

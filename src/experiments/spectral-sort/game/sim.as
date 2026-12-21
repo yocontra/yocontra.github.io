@@ -79,7 +79,10 @@ export const PATH_CORE_A1: f32 = 0.52359878;
 export const PATH_HANDLE_12: f32 = 0.34;
 export const PATH_HANDLE_23: f32 = 0.34;
 export const PATH_HANDLE_34: f32 = 0.30;
-export const SPACING: f32 = 0.155;
+// Chain spacing is logical: the path sampler stretches physical distance on
+// foreshortened track sections so every orb lands the same number of apparent
+// orb-diameters apart on screen (no bunching/interpenetration at hairpins).
+export const SPACING: f32 = 0.230;
 export const ORB_RADIUS: f32 = 0.072;
 export const HIT_RADIUS: f32 = 0.144;
 export const SHOOTER_X: f32 = 0.0;
@@ -693,6 +696,7 @@ export class Sim {
     pathTX: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathTZ: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathLen: f32 = 0.0;
+    pathForeshorten: f32 = 0.3605;
     pathReady: bool = false;
 
     // ---- orb queue / stream
@@ -799,6 +803,31 @@ export class Sim {
     // ================================================================
     // Path LUT
     // ================================================================
+
+    // Match the stage camera's vertical foreshortening so logical chain
+    // spacing maps to uniform apparent spacing in either landscape or portrait.
+    setPathView(aspect: f32): void {
+        let t: f32 = (aspect - 0.95) / 0.4;
+        if (t < 0.0) { t = 0.0; }
+        if (t > 1.0) { t = 1.0; }
+        let land: f32 = t * t * (3.0 - 2.0 * t);
+        let roY: f32 = 4.773 + (1.86 - 4.773) * land;
+        let roZ: f32 = 4.455 + (4.38 - 4.455) * land;
+        let taY: f32 = 0.30 + (0.26 - 0.30) * land;
+        let taZ: f32 = 0.38 + (0.24 - 0.38) * land;
+        let dy: f32 = roY - taY;
+        let dz: f32 = roZ - taZ;
+        let len: f32 = <f32>Math.sqrt(<f64>(dy * dy + dz * dz));
+        let k: f32 = len > 0.0001 ? dy / len : 0.3605;
+        if (k < 0.18) { k = 0.18; }
+        if (k > 1.0) { k = 1.0; }
+        let dk: f32 = k - this.pathForeshorten;
+        if (dk < 0.0) { dk = -dk; }
+        if (dk > 0.004) {
+            this.pathForeshorten = k;
+            this.pathReady = false;
+        }
+    }
 
     private ensurePath(): void {
         if (this.pathReady) { return; }
@@ -929,14 +958,37 @@ export class Sim {
             i += 1;
         }
         this.pathLen = acc;
+        // Build a logical measure along the path whose local rate is the
+        // screen-projected tangent length (vertical/depth tangents counted by
+        // sin(elevation)). Resampling physical positions uniformly in this
+        // measure makes a fixed SPACING appear equidistant on screen.
+        let cumL = new StaticArray<f32>(2049);
+        let kf = this.pathForeshorten;
+        cumL[0] = 0.0;
+        let fi = 1;
+        while (fi <= fine) {
+            let dx = fx[fi] - fx[fi - 1];
+            let dz = fz[fi] - fz[fi - 1];
+            let fl = <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+            let w: f32 = 1.0;
+            if (fl > 0.0000001) {
+                let tx = dx / fl;
+                let tz = dz / fl;
+                w = <f32>Math.sqrt(<f64>(tx * tx + tz * tz * kf * kf));
+                if (w < 0.05) { w = 0.05; }
+            }
+            cumL[fi] = cumL[fi - 1] + fl * w;
+            fi += 1;
+        }
+        let fineL = cumL[fine];
         let j = 0;
         let s = 0;
         while (s <= PATH_SAMPLES) {
-            let target = acc * <f32>s / <f32>PATH_SAMPLES;
-            while (j < fine - 1 && cum[j + 1] < target) { j += 1; }
-            let seg = cum[j + 1] - cum[j];
+            let target = fineL * <f32>s / <f32>PATH_SAMPLES;
+            while (j < fine - 1 && cumL[j + 1] < target) { j += 1; }
+            let seg = cumL[j + 1] - cumL[j];
             let f: f32 = 0.0;
-            if (seg > 0.0000001) { f = (target - cum[j]) / seg; }
+            if (seg > 0.0000001) { f = (target - cumL[j]) / seg; }
             if (f < 0.0) { f = 0.0; }
             if (f > 1.0) { f = 1.0; }
             this.pathX[s] = fx[j] + (fx[j + 1] - fx[j]) * f;
