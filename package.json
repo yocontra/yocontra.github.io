@@ -9,6 +9,7 @@
     "build:worker": "bun scripts/build-worker.ts",
     "preview": "bun --bun astro preview",
     "lint": "oxlint --deny-warnings && biome lint .",
+    "lint:type-aware": "oxlint --type-aware -D typescript/no-floating-promises -D typescript/no-misused-promises -D typescript/await-thenable",
     "format": "biome format --write . && bun run format:ts",
     "fix": "oxlint --fix && biome check --write . && bun run format:ts",
     "typecheck": "bun --bun astro check --tsconfig tsconfig.astro.json && tsrs --noEmit && tsrs -p api && tsrs -p scripts && tsrs -p tests && tsrs -p tools && tsrs -p src/experiments/shared && tsrs -p src/experiments/moonbell-manor && tsrs -p src/experiments/spirit-siege",
