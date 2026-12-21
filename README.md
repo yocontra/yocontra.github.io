@@ -37,7 +37,7 @@ rules and checks Astro, CSS and JSON. Astro uses Vite with Rolldown. Wrangler up
 Rolldown Worker bundle and its WebAssembly modules. Wrangler ships esbuild as a dependency.
 
 `bun run check` is the gate CI runs. A pre-push hook runs it too. hk installs the hook; run
-this once per clone (the last command removes the old `.githooks` setting, if it is set):
+this once per clone:
 
 ```bash
 mise install && hk install --mise && git config --unset core.hooksPath
