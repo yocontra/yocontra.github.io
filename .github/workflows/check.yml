@@ -35,13 +35,10 @@ jobs:
             /tools/art/characters/texture-encoding.json
             /tools/art/environments/frontier.plan.json
             /tools/art/environments/frontier-ground.json
-      - uses: actions/setup-node@v6
+      # Tool versions come from mise.toml.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          node-version: "24.14.1"
-          package-manager-cache: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
+          install_args: bun node
       - uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
@@ -65,13 +62,10 @@ jobs:
         with:
           docker: false
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v6
+      # Tool versions come from mise.toml.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          node-version: "24.14.1"
-          package-manager-cache: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
+          install_args: bun node python
       - uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
