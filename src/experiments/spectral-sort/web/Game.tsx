@@ -14,7 +14,6 @@ import riveWasmUrl from '@rive-app/webgl2/rive.wasm?url'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { MusicEngine } from './music.ts'
-import { CanvasBackingRatio } from './perf.ts'
 
 RuntimeLoader.setWasmUrl(riveWasmUrl)
 RuntimeLoader.setWasmFallbackUrl(null)
@@ -234,7 +233,6 @@ export default function Game() {
     let lastCursor = -1
     let lastMusicTrack = Number.NaN
     let lastMusicMute: boolean | null = null
-    const backingRatio = new CanvasBackingRatio()
 
     // Procedural score engine: created client-side only; the AudioContext is
     // created lazily on the first pointer/key gesture via resumeAudio below.
@@ -338,10 +336,6 @@ export default function Game() {
           music.setMuted(muted)
         }
       }
-      const nextDpr = backingRatio.tick(now, loaded && !document.hidden)
-      if (nextDpr > 0 && rive) {
-        rive.resizeDrawingSurfaceToCanvas(nextDpr)
-      }
       rafId = requestAnimationFrame(poll)
     }
 
@@ -410,7 +404,7 @@ export default function Game() {
         bootProp.value = readSavedGame() ?? ''
       }
       const loadedNow = performance.now()
-      rive.resizeDrawingSurfaceToCanvas(backingRatio.start(canvas, loadedNow))
+      rive.resizeDrawingSurfaceToCanvas()
       rive.play()
       loaded = true
       loadedAt = loadedNow
@@ -422,7 +416,7 @@ export default function Game() {
       if (disposed || failed || !loaded || !rive) {
         return
       }
-      rive.resizeDrawingSurfaceToCanvas(backingRatio.resize(canvas))
+      rive.resizeDrawingSurfaceToCanvas()
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {

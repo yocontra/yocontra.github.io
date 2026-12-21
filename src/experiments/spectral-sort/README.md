@@ -68,88 +68,81 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   `MusicEngine` (`setTrack`, `setMuted`, `setIntensity`, `resume`, `dispose`,
   `getDebugInfo`).
 
-## Rendering & performance — v13
+## Rendering & performance — v14
 
-- **Target & pipeline (`render.as` + `web/perf.ts`):** HDR scene → film post → FXAA
-  3.11 → vector HUD/Rive composite. At tiers 4–5 (q < 0.25) the post pass writes straight
-  to the GPU canvas, skipping the LDR target and FXAA pass. The 3D scene target runs a
-  0.60 → 0.45 → 0.32 → 0.22 → 0.14 → 0.075 MP adaptive ladder (1280 px full-quality side
-  cap) driven by quality q 0.08–1.0. Compact layouts (CSS min side ≤ 520, i.e. phones in
-  portrait or landscape) start in the phone tier q=0.42 / 0.32 MP instead of full desktop
-  quality; the controller climbs only after stable >59.2 fps (three 0.8 s windows, 2.2 s
-  cooldown, hysteresis between bands), so fast phones return toward full quality while
-  slower ones drop to the tier that holds 60 fps. Frame time uses the raw delta (not the
-  clamped sim dt): sub-15 fps jumps to the floor, <30 fps drops hard (or a steep step from
-  15–30), <46 and <54 step down immediately, 54–58.5 fps needs two bad windows, and
-  58.5–59.2 fps holds for 60 Hz jitter. A 1.25 s real-time warm-up (not the clamped sim
-  clock) absorbs shader compilation; isolated >0.75 s frame gaps reset the measurement
-  window, three in a row force the floor, and a layout resize restarts the window.
-  The Rive vector HUD/compositing canvas is capped in `web/perf.ts` at
-  `min(devicePixelRatio, 2)` and 4.2 MP (2x on a 3x iPhone instead of 3x, cutting the
-  redrawn backing store from ~2.2 MP to ~1 MP on iPhone 13 mini); a host fallback
-  (`CanvasBackingRatio`) steps that backing ratio down 0.25 at a time (2 → 1.5 → 1.25 →
-  1) after sustained <55 fps (two 1.2 s windows after a 2.5 s settle), never back up,
-  ignoring hidden tabs and >250 ms hitches. `rive.wasm` is bundled and preloaded locally
-  by the Astro page instead of loading from unpkg.
+- **Pipeline (`render.as` + `scene.wgsl` + `post.wgsl`):** one-time static plate bake +
+  per-frame dynamic pass at full native resolution.
+  - **Bake (first frame, layout resize, chapter change):** a neutral static UBO (no orbs,
+    fixed stage camera, three lit candles, emitters at rest) runs the full look-01
+    raymarch (`scene.wgsl` static branch) into an RGBA16F HDR target (radiance + ray
+    distance), then `post.wgsl` once into the RGBA16F static plate (display color in rgb,
+    linear ray depth × 1/16 in alpha). This is a one-time cost; there is no adaptive
+    resolution tier or pixel ladder.
+  - **Per frame:** the `scene.wgsl` dynamic branch samples the plate once, merges orb hit
+    tests and halo glows in one ray-sphere loop, shades the nearest hit against the plate
+    depth, adds ghost/candle/emitter glows, extinguishes baked flames for unlit candles,
+    applies the ghost flare and the display-space reactive overlays (flash, resonance,
+    burst, ghostPop, win, wrong, lose, danger), then writes straight to the
+    native-resolution GPU canvas. No raymarch, material shading, DOF, bloom stack, FXAA,
+    post pass or per-frame resolution change runs.
+  - **Native pixels:** `computeTarget` sets the 3D target to `round(layout × DPR)` with no
+    pixel budget; the Rive canvas uses its natural DPR via `resizeDrawingSurfaceToCanvas()`
+    and `web/perf.ts` / `CanvasBackingRatio` was removed. The FXAA pass and shader are
+    removed because 3D, canvas and vector HUD all share the display's true pixel grid.
+  - **Camera presentation:** the stage camera is fixed in the baked plate. Impact shake,
+    win/urgency zoom push and menu drift/zoom are applied as one 2D layer transform in
+    `draw()` (the scale opens the margin for a clamped offset; at rest in gameplay this is
+    the identity so the native plate maps 1:1 with no resampling) and are mirrored by
+    `project()` / `screenToPlane()` so world-anchored HUD guides stay locked. Menu
+    parallax/drift is preserved inside its margin; gameplay pointer parallax and camera
+    zoom-out are not warped.
+  - **Web host:** `@rive-app/webgl2` with locally bundled and preloaded `rive.wasm`; no
+    CDN fetch.
 - **Scene (`scene.wgsl`):** raymarched séance table in a gothic chamber with 12 distinct
-  chapter backdrops (landmark motifs, palettes, mood lighting). Spirit pearls and their
-  resonance ring are intersected analytically once per primary ray (exact ray-sphere +
-  planar ring glow) instead of being folded into every sphere-trace, normal, shadow and
-  AO step; primary rays skip the enclosed ghost SDF, which only interior/refraction/shadow
-  rays evaluate. Quality tiers 0–5 map to primary step caps 64/56/48/40/30/22,
-  conservative step scales 0.90/0.92/0.95/0.97/0.98/0.98, cloche refraction
-  14/12/10/8/10/8, flame samples 8/6/4/3/2/1, soft-shadow steps 4/3/2/2/1/0 and AO taps
-  2/2/1/1/1/0. Phone tiers 3–5 skip the decorative background props and expensive
-  per-pixel loops (per-orb local lights, orb caustic pools, varnish orb/emitter
-  reflections, the second orb halo, drifting wisps/motes/embers, candle cone/smoke, dust
-  and moonbeam smoke noise, glass dust film/motes, sigil border/rune/mote layers); tier 5
-  also drops candelabra stems, soft shadow and AO mapScene taps so the 22-step / 0.075 MP
-  emergency floor stays cheap enough for older phones. The table, track, pearls, cloche,
-  ghost, candles, gate and HUD stay intact at every tier. Track evaluation keeps
-  precomputed polar angles, skipped hairpin boxes, and up-facing-only orb caustic pools.
+  chapter backdrops (landmark motifs, palettes, mood lighting). The static bake uses the
+  full-quality scene (64 primary steps, cloche refraction, flame samples, soft shadow,
+  AO, DOF, chapter grade, bloom, tonemap, vignette, grain). Spirit pearls are intersected
+  analytically once per primary ray; the dynamic pass reuses `shadeOrbCore` with exact
+  ray-sphere normals and plate-depth occlusion. Track evaluation keeps precomputed polar
+  angles, skipped hairpin boxes, and up-facing-only orb caustic pools.
 - **Serpentine track:** a low raised obsidian channel generated from an exact, leak-free
   track SDF along the sim path (four lanes: outer R=1.74 10°→170°, left hairpin, middle
   R=1.40 164°→16°, right hairpin, inner R=1.06 22°→158°, left hairpin, core R=0.72
   152°→30°; total 14.53 units). The crown sits at y=0.122 while a shallow carved cradle
   dips to y=0.094 along the spine; chain orbs rest at y=0.194 (larger special kinds lift
-  by their extra radius) seated cleanly above the shelf. Each lane carries broad
-  flat-topped satin-brass ribbon inlays with sparse pearl cabochons, inset from the
-  groove and bevel; the rounded outer walls use reflection/orb-mirror/emission-damped
-  satin shading so the channel stays dark jewelled lacquer rather than neon. Planar
-  inlays are height-gated to their intended top or tabletop surface so the rail, dais,
-  border and medallion patterns never project down side walls. A conservative top-plane
-  step bound above the raised slab prevents rays from the camera from tunneling through
-  the crown and fragmenting the inlay into dashes in edge-on foreground views. Inlaid
-  rings, rune marks and polished wood grain spread across the séance table. A glowing
-  circular launcher dais with a focus-stone center sits at the front spawn, a
-  crescent-horn goal gate and origin collar mark the right-hand track terminals, and the
-  four flanking candelabra frame the front corners clear of the lanes; menu attract orbs
-  run along the same track.
-- **3D orbs:** analytic spherical glass/jewel shading (bounded cost, no per-pixel scene
-  march) — ball-lens refracted room gradient, spherical key falloff/terminator, upper-left
-  softbox glint + broad window reflection, cool Fresnel rim, warm candle bounce, inner
-  liquid currents, bottom caustic crescent, neighbor contact AO, and track contact
-  shadows/caustics. All 5 hues and veiled/cracked/wild/cursed/lead/resonant variants remain.
+  by their extra radius) seated cleanly above the shelf. Each lane carries a broad
+  flat-topped satin-brass ribbon inlay with sparse pearl cabochons; the rounded outer
+  walls use satin shading so the channel stays dark jewelled lacquer rather than neon.
+  Planar inlays are height-gated to their top/tabletop surface. A conservative top-plane
+  step bound above the raised slab prevents edge-on foreground tunneling. Inlaid rings,
+  rune marks and polished wood grain spread across the séance table; a glowing circular
+  launcher dais sits at the front spawn, a crescent-horn goal gate and origin collar mark
+  the right-hand track terminals, and four flanking candelabra frame the front corners.
+- **3D orbs:** analytic spherical glass/jewel shading (ball-lens refracted room gradient,
+  spherical key falloff, softbox glint + window reflection, Fresnel rim, warm candle
+  bounce, inner liquid currents, bottom caustic crescent, neighbour contact AO, and track
+  contact shadows/caustics). All 5 hues and veiled/cracked/wild/cursed/lead/resonant
+  variants remain. The dynamic pass adds orb halos, wide bloom spill and the resonance
+  ring; static table reflections are part of the baked plate.
 - **Apparition:** a luminous pearlescent shroud spirit inside the clear bell cloche —
   softly pointed hood crest, layered gauze veil and draped body tapering into a wispy
-  scalloped train, paired glowing eyes in a cool shadowed face, a pulsing heart-light
-  core, layered spectral aura and six slow orbiting spirit motes behind the glass. The
-  bell jar has a glass dome, knob finial, specular window reflection and silhouette
-  strips; the spirit reacts to mood/pop/flash/win.
-- **Post (`post.wgsl`):** depth-masked chapter grades, hue-preserving ACES rolloff,
-  protected jewel orbs and warm practicals, tightened DOF, softened vignette, dither/film
-  grain, cue-reactive spectral bloom/streak/CA. Post taps 29→22/16/11; tiers 4–5 use only
-  the base/CA taps (no DOF gather or bloom rings) and draw directly to the canvas.
+  scalloped train, paired glowing eyes in a cool shadowed face, pulsing heart-light core,
+  layered spectral aura and six slow orbiting spirit motes behind the glass. The bell jar
+  has a glass dome, knob finial, specular window reflection and silhouette strips. The
+  design and base pose live in the baked plate; the dynamic pass flairs the ghost on
+  mood/pop/flash/win.
+- **Post (`post.wgsl`):** runs once at bake — depth-masked chapter grades, hue-preserving
+  ACES rolloff, protected jewel orbs and warm practicals, tightened DOF, softened vignette,
+  dither/film grain, cue-reactive bloom/streak/CA — and writes plate alpha as normalized
+  linear depth. Per-frame reactive cues are recreated cheaply in `scene.wgsl`'s dynamic
+  branch.
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
-  hover lift, pulse, auto-fit, measured centered label + subline + icon groups). This fixed
-  Daily Séance alignment across desktop/portrait/compact and keeps all long labels
-  (`CONTINUE · LEVEL 300`, `DONE · 7-DAY STREAK`) centered without clipping. Includes
+  hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
   additive aim thread/target ring/insertion marker, muzzle/shot/impact/pop VFX, matching
   `HELD`/`NEXT` dock, bronze spirit-lamp lives, wick progress, translucent room plates and
-  responsive portrait/compact layouts (≥44 px touch targets). Desktop tutorial cards are
-  width-capped so their right edge stays clear of the center launcher orb; portrait and
-  compact interactive steps use the slim top hint strip.
+  responsive portrait/compact layouts (≥44 px touch targets). World-anchored guides stay
+  locked through the 2D camera presentation via `project()`.
 
 ## Architecture
 
@@ -166,17 +159,16 @@ game/
   levels.as        generated 300-level campaign queue/name/speed/colour bank
   collection.as    generated Spirit Album data + unlock helpers
   main.as          screens, input, tutorial, modes, save v3, stats/toasts, results,
-                   audio/haptics, camera, adaptive quality/resolution controller, host
-                   bridge writes (cursor, musicTrack, musicMute), aim-guide projection
-  render.as        GPU renderer, UBO v2 (1200 B, 32 orbs), h10.w quality tier, adaptive
-                   0.60–0.075 MP 3D target + phone preset, direct-canvas post at tiers
-                   4–5, project(), screenToPlane(), FXAA
+                   audio/haptics, camera modifiers, host bridge writes (cursor, musicTrack,
+                   musicMute), aim-guide projection
+  render.as        GPU renderer, UBO v2 (1200 B, 32 orbs), one-time static plate bake,
+                   full-native-pixel 3D/canvas targets, per-frame dynamic pass, 2D camera
+                   presentation, project()/screenToPlane()
   hud.as           reusable ControlSpec/drawControl toolkit + all screens; Zuma play HUD,
                    tutorial, chapters/levels/album/pause/result
-  scene.wgsl       gothic séance scene, exact serpentine track inlay, analytic ray-sphere
-                   orbs and resonance ring, veiled wraith, adaptive quality tiers 0–5
-  post.wgsl        film post pipeline + adaptive tap tiers (base-only at phone floors)
-  fxaa.wgsl        FXAA 3.11
+  scene.wgsl       gothic séance scene: static bake branch (raymarch + shading) and dynamic
+                   branch (plate sample + analytic pearls + glows + cue overlays)
+  post.wgsl        bake-only film post pipeline; writes display color + normalized depth
   audio/*.wav      42 synthesized SFX/ambient assets (ambient 10.0 s @ 32 kHz)
   fonts/*.ttf      Cormorant Garamond SemiBold/Italic, Spectral Regular/Italic,
                    Jost Regular/Medium (OFL)
@@ -184,8 +176,7 @@ tools/
   gen-collection.ts, gen-sfx.ts, gen-levels.ts, verify-seeds.ts
 lookdev/           look-dev Rive project (4 art directions; macro = chosen)
  web/Game.tsx       React host: @rive-app/webgl2 (local bundled rive.wasm), splash, bridge,
-                    host cursor, Web Audio music
- web/perf.ts        capped Rive canvas backing DPR + slow-phone CanvasBackingRatio fallback
+                    native-DPR canvas sizing, host cursor, Web Audio music
  web/music.ts       procedural MusicEngine, deterministic per-track score generator
 public/experiments/spectral-sort/spectral-sort.riv  published signed game
 ```
@@ -194,8 +185,8 @@ public/experiments/spectral-sort/spectral-sort.riv  published signed game
 
 Header `h0..h10` (offsets 0..172) + `orbs[32]` at 176 (stride 32).
 
-- `h10.z` = chapter palette index 0..11; `h10.w` = adaptive quality 0.15..1.0
-  (0/unwritten falls back to full quality; drives shader tiers 0–4 and the resolution ladder).
+- `h10.z` = chapter palette index 0..11; `h10.w` = shader quality (1.0 at the static bake
+  and dynamic pass; no resolution coupling and no per-frame resolution changes).
 - Orb `info.x` hue, `info.y` flash, `info.z` renderKind (0 normal, 1 wildcard, 2 veiled,
   5 cursed), `info.w` unused by Zuma; lane bits unused.
 
@@ -225,69 +216,44 @@ bun tools/gen-sfx.ts
 # Web (repo root)
 bun run dev                           # /experiments/spectral-sort/
 bun run build
- bunx oxlint --deny-warnings src/experiments/spectral-sort/tools/*.ts src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/perf.ts src/experiments/spectral-sort/web/music.ts
- bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/perf.ts src/experiments/spectral-sort/web/music.ts src/experiments/spectral-sort/tools/gen-sfx.ts src/pages/experiments/spectral-sort/index.astro
+ bunx oxlint --deny-warnings src/experiments/spectral-sort/tools/*.ts src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/music.ts
+ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/music.ts src/experiments/spectral-sort/tools/gen-sfx.ts src/pages/experiments/spectral-sort/index.astro
 ```
 
 ## Verified state
 
-- `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`: **57/57 passed**.
-- **Publish status (blocked; do not publish per iteration):** the signed `.riv` refresh
-  was intentionally not run because the Rive CLI workspace monthly allowance is exhausted
-  (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC), and further signed publishes wait
-  for an explicit go-ahead. The web runtime rejects unsigned `.riv` files, so
-  `public/experiments/spectral-sort/spectral-sort.riv` remains the previous signed build
-  from commit `343aab75` (**5.13 MB**, sha256 `da66ccc8…`), and the site still serves that
-  older build. Host-side changes (`web/Game.tsx`, `web/perf.ts`, `index.astro`) ship with
-  the site build and do not depend on signing; the Rive script/renderer optimizations need
-  the signed publish. After approval or reset, run `rive game --publish` in
-  `src/experiments/spectral-sort` and copy `game/build/spectral-sort.riv` to
-  `public/experiments/spectral-sort/`.
-- **Live browser:** earlier idle measurements on deployed build `343aab75` were 58–60 fps
-  in headless WebKit at 1365×768. During this session's overloaded host (load average
-  88–109 from unrelated processes), that deployed build measured 41–48 fps in Chromium at
-  1440×900 DPR 2 and 1365×768 in WebKit. The latest performance overhaul has not been
-  browser-tested because it is unpublished; local CLI checks cover it until the next
-  authorized signed publish. The iPhone 13 mini Simulator (iOS 27.0, Safari) loaded the
-  deployed build with the new host cap reporting a 750×1328 backing store (down from
-  1125×1992); its absolute frame rate was unusable while the host ran at load average
-  235–515, so device FPS still needs a measurement once a signed build is available.
-- **Software bench (latest source, `rive game --bench=60`, M2 Max headless, host load
-  average ~29–48 from unrelated processes):** full quality (tier 0, 0.60 MP) mean
-  **17.0 ms** (p50 17.5, p95 24.9); tier 4 (0.14 MP) mean **5.35 ms** (p50 4.08, p95
-  14.6); tier 5 (0.075 MP) mean **4.43 ms** (p50 3.52, p95 9.91). A reference run with the
-  renderer's 3D passes skipped (Rive artboard/HUD only) measured 2.15 ms mean under
-  similar load, so the floor's remaining scene+post GPU work is a few milliseconds on
-  this desktop GPU. Before the analytic-orb change, full quality measured 40.4 ms mean
-  under similar load and skipping the mapScene orb loop saved ~7.3 ms. Memory stayed flat
-  at 53→53 wasm pages in every run. These are desktop Metal numbers, not phone timings;
-  re-run on an idle host and on device after the signed build is refreshed.
-- **Adaptive-runtime validation (CLI headless):** phone-tier captures at 375×664 and
-  664×375 for the q=0.42 preset (0.32 MP), forced tier 4 (0.14 MP) and forced tier 5
-  (0.075 MP) verified the direct-to-canvas post path (LDR target and FXAA skipped at
-  tiers 4–5), readable ghost/pearls/rails and a sharp HUD; only decorative props, dust and
-  fine particle layers are omitted at the floors. Full-quality desktop title capture
-  remained unchanged. `CanvasBackingRatio` simulation stepped 2 → 1.75 → 1.5 → 1.25 → 1
-  under sustained 10 fps after the 2.5 s warm-up, made zero drops at 60 fps, and ignored
-  hidden tabs and >250 ms frame gaps.
-- **Music uniqueness check:** all 300 campaign levels have unique score hashes and
-  unique `(bpm, root, mode, melodyMotif, arpPattern, progressionHash, melodyHash)` tuples
-  across 305 checked IDs (300 campaign + 3 menu + title + tutorial); SSR instantiation safe.
-- **SFX:** all 42 WAVs validated (PCM16 mono, peak/RMS sane, unique SHA-256, deterministic
-  rebuild, no clicks/silence); 42 assets embedded in `.riv`.
-- **Local visual proof (latest source, CLI headless render):** desktop full-quality title
-  at 1365×768 plus phone-tier title, tutorial and landscape captures at 375×664 / 664×375
-  (q=0.42 preset, forced tier 4 and forced tier 5) inspected. Analytic pearls render as
-  smooth spheres, the resonance ring glows around the suggested pearl, the ghost stays
-  readable through the cloche, the satin-brass lanes remain continuous, and the HUD stays
-  crisp at every tier. Earlier captures cover title at 1600×1000, 844×390 and 390×844,
-  clean play, pause, tutorial welcome + aim + fire, and 220% channel-rim closeups. Daily
-  Séance label + subline centered; all buttons route through `drawControl`; SWAP dock
-  label centered; desktop tutorial card clears the middle lane; experiment thumbnail
-  refreshed from the 1600×1000 title capture.
-- **Web:** `bun run build` 21 pages; `astro check` 0 errors/0 warnings/0 hints;
-  `biome check` + `oxlint --deny-warnings` clean on changed TS/Astro. Spectral Sort is
-  listed on `/experiments/`.
+- **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
+  **57/57 passed**.
+- **Simulator (iPhone 13 mini, iOS 27.0, Rive CLI iOS player over live-link):** layout
+  `375×811.8 @2.88`, 3D/canvas target **1080×2338** (full native pixels), fixed full
+  quality. Title and dense level 61 gameplay logged steady 0.8 s windows at
+  **59.95–60.04 fps**; unrelated host processes kept load averages around 460–800 and
+  caused occasional 50–56 fps windows. A temporary 4× identical dynamic-draw stress held
+  ~60 fps at the same native target, confirming the per-frame pass has desktop-GPU
+  headroom; the one-time plate bake fits inside the launch settle window. Simulator
+  screenshots at 1080×2340 were inspected: native rails/plates are crisp, glass pearls
+  carry highlights and glow, aim line/target ring align with 3D orbs, and the title camera
+  drift shows no edge gaps.
+- **Web checks:** `astro check` **0 errors / 0 warnings / 0 hints** (46 files);
+  `oxlint --deny-warnings` and `biome check` clean on the changed TS/Astro files;
+  `bun run build` succeeded (**21 pages**) with local hashed/preloaded `rive.wasm`.
+- **Rive CLI visual flows:** headless `--commands` at 1365×768 captured title, tutorial,
+  clean play, shot and post-shot frames. Aim line, target ring and 3D pearls align; chain
+  colors and the HUD dock match; shot travel/insertion/cascade render correctly.
+- **Publish status (blocked; no publish run):** the Rive CLI workspace monthly allowance is
+  exhausted (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC) and no signed publish was
+  attempted. The web runtime rejects unsigned `.riv` files, so
+  `public/experiments/spectral-sort/spectral-sort.riv` remains the prior signed build and
+  the site still serves that older renderer. Host-side changes (`web/Game.tsx` native-DPR
+  canvas sizing, `index.astro` local wasm preload) ship with the site build; the static
+  bake + dynamic pass renderer needs a signed publish. After reset/approval, run
+  `rive game --publish` in `src/experiments/spectral-sort` and copy
+  `game/build/spectral-sort.riv` to `public/experiments/spectral-sort/`.
+- **Not yet measured:** physical iPhone frame rate on the signed web build (`@rive-app/webgl2`
+  in iOS Safari). The simulator runs the native Rive player, whose runtime costs differ from
+  mobile WebGL2, so final device FPS must be confirmed once a signed build is available.
+- **Unchanged systems:** music uniqueness checks (300 campaign scores), 42 validated SFX WAVs,
+  and i18n/monetization/TV/leaderboard deferrals from earlier passes remain as documented.
 
 ## Notes / limits
 
@@ -296,6 +262,11 @@ bun run build
   by `--publish`, `--publish=web` and `rive push`, and is currently exhausted until
   Jan 1, 2027 UTC; web runtimes reject unsigned `.riv` files, so source changes require
   a signed publish before they appear on the site.
+- The static plate is baked once per `(chapter, layout)` and cached. Chapter changes and
+  orientation/layout resizes trigger a one-time re-bake; gameplay itself does not resize
+  targets or drop resolution. Camera zoom-out and gameplay pointer parallax are intentionally
+  not warped in the 2D presentation (impact shake, win/urgency zoom-in, menu drift/parallax
+  are preserved).
 - `.riv` is ~5.13 MB (scripts, shaders, fonts, 42 PCM WAVs). Compress audio before mobile
   shipping if size matters. Music is procedural Web Audio (no audio files) and starts on
   the first pointer/key gesture per browser autoplay policy.

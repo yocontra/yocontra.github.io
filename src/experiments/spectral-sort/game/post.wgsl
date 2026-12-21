@@ -768,5 +768,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     col = col + vec3<f32>(dth);
 
     col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
-    return vec4<f32>(col, 1.0);
+    // Baking pass: alpha carries the linear ray distance for the dynamic
+    // pass's orb/depth tests (plate is sampled as rgba16float).
+    return vec4<f32>(col, centerDepth * 0.0625);
 }

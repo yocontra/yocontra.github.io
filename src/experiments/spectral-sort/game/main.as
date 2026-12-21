@@ -126,13 +126,6 @@ export class Game extends Layout {
 
     screen: i32 = SCREEN_TITLE;
     booted: bool = false;
-    fpsAcc: f64 = 0.0;
-    fpsFrames: i32 = 0;
-    fpsCooldown: f64 = 0.0;
-    fpsGood: i32 = 0;
-    fpsBad: i32 = 0;
-    fpsStall: i32 = 0;
-    bootRealT: f64 = 0.0;
     muted: bool = false;
     hapticSeq: f64 = 0.0;
     cursorSent: f64 = -1.0;
@@ -355,15 +348,6 @@ export class Game extends Layout {
         this.scale = scale;
         this.hud.layout(width, height, scale);
         this.gfx.resize(width, height, scale);
-        // A canvas-DPR or orientation change recreates the GPU target and may
-        // absorb a slow compositor frame; restart the FPS window so the
-        // adaptive controller does not mistake one resize for sustained lag.
-        if (this.booted) {
-            this.fpsAcc = 0.0;
-            this.fpsFrames = 0;
-            this.fpsBad = 0;
-            this.fpsCooldown = 0.5;
-        }
     }
 
     // ---- audio
@@ -2156,101 +2140,6 @@ export class Game extends Layout {
         // Transition timing + delayed haptic accents run every frame.
         this.tickTransition(dt);
         this.tickHaptics(dt);
-
-        // Adaptive quality + resolution: desktop starts at full (tier 0 =
-        // 0.60 MP); compact layout min-side <= 520 starts in the phone tier
-        // (0.32 MP) and lets fast devices climb. Use the raw frame delta so
-        // sub-10 fps stalls are not masked by the clamped simulation dt.
-        // Sub-15 fps jumps straight to the floor; <30 fps drops hard; <46
-        // steps down immediately; <54 steps down; 54-58.5 fps needs two bad
-        // windows; 58.5-59.2 holds; >59.2 climbs slowly. Crossing render.as
-        // bands swaps the 3D target once (0.60 -> 0.45 -> 0.32 -> 0.22 ->
-        // 0.14 -> 0.075 MP) while the Rive vector HUD keeps its own capped
-        // canvas DPR (with a host fallback from 2x down to 1x).
-        let rawDt = seconds;
-        if (rawDt > 0.75) {
-            // Isolated huge frame gaps (tab hidden/restored, system sleep, a
-            // compositor hitch) are not sustained slowness: discard the partial
-            // window and wait for normal frames. Three in a row means a true
-            // sub-1.3 fps emergency, so force the floor.
-            this.fpsStall += 1;
-            this.fpsAcc = 0.0;
-            this.fpsFrames = 0;
-            if (this.booted && this.fpsStall >= 3) {
-                this.fpsStall = 0;
-                this.fpsGood = 0;
-                this.fpsBad = 0;
-                this.gfx.setQuality(0.08);
-            }
-        } else {
-            this.fpsStall = 0;
-            let perfDt = rawDt;
-            if (perfDt < 0.0) { perfDt = 0.0; }
-            if (this.booted && this.bootRealT < 1.25) {
-                this.bootRealT += perfDt;
-            }
-            this.fpsAcc += perfDt;
-            this.fpsFrames += 1;
-            if (this.fpsCooldown > 0.0) { this.fpsCooldown -= perfDt; }
-        }
-        if (this.fpsAcc >= 0.8) {
-            let fps = <f64>this.fpsFrames / this.fpsAcc;
-            this.fpsAcc = 0.0;
-            this.fpsFrames = 0;
-            // Warm-up gate (1.25 s of real frame time; independent of the
-            // clamped simulation dt, so a 5 fps phone reaches it in 5 frames
-            // instead of 12+). Lets shader compilation and the first presented
-            // frames settle before the controller reacts.
-            if (this.booted && this.bootRealT >= 1.25 && this.fpsCooldown <= 0.0) {
-                if (fps < 58.5) {
-                    this.fpsGood = 0;
-                    this.fpsBad += 1;
-                    if (fps < 30.0) {
-                        this.fpsBad = 0;
-                        let nq: f32 = 0.08;
-                        if (fps >= 15.0) { nq = this.gfx.quality - 0.38; }
-                        if (nq < 0.08) { nq = 0.08; }
-                        this.gfx.setQuality(nq);
-                        this.fpsCooldown = 0.15;
-                    } else if (fps < 46.0) {
-                        let nq = this.gfx.quality - 0.24;
-                        if (nq < 0.08) { nq = 0.08; }
-                        this.gfx.setQuality(nq);
-                        this.fpsBad = 0;
-                        this.fpsCooldown = 0.4;
-                    } else if (fps < 54.0) {
-                        let nq = this.gfx.quality - 0.14;
-                        if (nq < 0.08) { nq = 0.08; }
-                        this.gfx.setQuality(nq);
-                        this.fpsBad = 0;
-                        this.fpsCooldown = 0.8;
-                    } else if (this.fpsBad >= 2) {
-                        let nq = this.gfx.quality - 0.08;
-                        if (nq < 0.08) { nq = 0.08; }
-                        this.gfx.setQuality(nq);
-                        this.fpsBad = 0;
-                        this.fpsCooldown = 1.2;
-                    }
-                } else if (fps > 59.2) {
-                    this.fpsBad = 0;
-                    this.fpsGood += 1;
-                    if (this.fpsGood >= 3) {
-                        if (this.gfx.quality < 0.999) {
-                            let nq = this.gfx.quality + 0.08;
-                            if (nq > 1.0) { nq = 1.0; }
-                            this.gfx.setQuality(nq);
-                            this.fpsCooldown = 2.2;
-                        }
-                        this.fpsGood = 0;
-                    }
-                } else {
-                    // Narrow hold band for 60 Hz jitter: no change, decay a
-                    // pending bad count so a single borderline window is ignored.
-                    this.fpsGood = 0;
-                    if (this.fpsBad > 0) { this.fpsBad -= 1; }
-                }
-            }
-        }
 
         this.tickToasts(dt);
 

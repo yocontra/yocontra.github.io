@@ -1,12 +1,22 @@
-// Spectral Sort — GPU renderer: HDR raymarched scene pass -> LDR look-01 post
-// pass -> FXAA 3.11 pass, composited into the Rive artboard. All game dynamics
-// travel in one 1200-byte uniform buffer (layout shared with scene.wgsl /
-// post.wgsl), UBO v2: orbs (32 slots), resonance, pointer parallax, shake,
-// zoom, and the adaptive quality tier in h10.w. Scene/post targets resize
-// only when adaptive quality changes bands or layout resizes (HUD stays
-// crisp on top); nothing resizes per frame. At the emergency floor the post
-// pass writes straight to the GPU canvas, dropping the LDR target and FXAA
-// pass so slow phones pay for one fewer full-target pass.
+// Spectral Sort — GPU renderer: one-time baked static plate + per-frame
+// dynamic pass, composited into the Rive artboard at full native pixels.
+//
+// Bake (first frame, layout resize, or chapter change): the full raymarched
+// look-01 scene + film post run once into a static plate texture (display
+// color in rgb, linear ray depth in alpha). The scene pass is fed a neutral
+// static UBO (no orbs, fixed camera, lit candles, emitters at rest).
+//
+// Per frame: scene.wgsl's dynamic branch samples that plate, draws the
+// analytic ray-traced glass pearls, adds additive glows/cue overlays, and
+// writes straight to the native-resolution GPU canvas. No raymarch, material
+// shading, DOF, bloom stack, FXAA or adaptive pixel ladder runs per frame;
+// the 3D target, canvas and Rive HUD all share the display's true pixel grid.
+// Camera shake / zoom pushes / menu drift are applied as one 2D layer transform
+// in draw() and mirrored by project()/screenToPlane() so HUD anchors stay locked.
+//
+// All game dynamics travel in one 1200-byte uniform buffer (layout shared
+// with scene.wgsl / post.wgsl), UBO v2: orbs (32 slots), resonance, cues and
+// camera modifiers.
 
 import { Context } from "rive/host";
 import { Renderer } from "rive/renderer";
@@ -51,22 +61,23 @@ export class RenderCore {
     context: Context? = null;
     canvas: GPUCanvas? = null;
     hdr: GPUTexture? = null;
-    ldr: GPUTexture? = null;
+    plate: GPUTexture? = null;
     hdrView: GPUTextureView? = null;
-    ldrView: GPUTextureView? = null;
+    plateView: GPUTextureView? = null;
     scenePipeline: GPUPipeline? = null;
+    dynamicPipeline: GPUPipeline? = null;
     postPipeline: GPUPipeline? = null;
-    fxaaPipeline: GPUPipeline? = null;
     sceneLayout: GPUBindGroupLayout? = null;
     postLayout: GPUBindGroupLayout? = null;
-    fxaaLayout: GPUBindGroupLayout? = null;
     sceneGroup: GPUBindGroup? = null;
+    bakeGroup: GPUBindGroup? = null;
     postGroup: GPUBindGroup? = null;
-    fxaaGroup: GPUBindGroup? = null;
     sampler: GPUSampler? = null;
     blitSampler: ImageSampler = ImageSampler();
     ubo: GPUBuffer? = null;
     ubuf: ArrayBuffer = Buffer.create(UBO_SIZE);
+    bakeUbo: GPUBuffer? = null;
+    bakeUbuf: ArrayBuffer = Buffer.create(UBO_SIZE);
     hdrFormat: TextureFormat = TextureFormat.rgba16float;
     ldrFormat: TextureFormat = TextureFormat.rgba8unorm;
     ready: bool = false;
@@ -77,12 +88,17 @@ export class RenderCore {
     renderW: i32 = 1280;
     renderH: i32 = 720;
     quality: f32 = 1.0;
-    // Adaptive 3D resolution ladder (0 = full 0.60 MP .. 4 = 0.14 MP). Only
-    // changes when quality crosses a hysteresis band in setQuality().
-    resTier: i32 = 0;
     targetW: i32 = 0;
     targetH: i32 = 0;
-    private phonePreset: bool = false;
+
+    // Static plate bake bookkeeping: one raymarch + post-pass bake per
+    // (chapter, layout) pair; every menu/gameplay frame after that is the
+    // cheap dynamic pass over the cached plate.
+    chapter: f32 = 0.0;
+    bakeChapter: f32 = -1.0;
+    bakeW: i32 = 0;
+    bakeH: i32 = 0;
+    bakePending: bool = true;
 
     orbPos: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
     orbMeta: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
@@ -93,6 +109,15 @@ export class RenderCore {
     camPy: f32 = 0.0;
     camShake: f32 = 0.0;
     camZoom: f32 = 0.0;
+    menuDrift: bool = false;
+    // 2D camera presentation applied to the finished 3D plate + HUD anchors:
+    // zoom about screen centre and a clamped shake/parallax offset in layout px.
+    // At rest (gameplay, zoom=0, shake=0) this is the identity, so the native
+    // 1080x2338 plate maps 1:1 with no resampling. Menus keep a 3.5% margin so
+    // their slow drift/parallax/zoom always has room to pan without edge gaps.
+    viewZ: f32 = 1.0;
+    viewSX: f32 = 0.0;
+    viewSY: f32 = 0.0;
     // Scratch table-plane point from demoPathAt (serpentine track).
     demoPX: f32 = 0.0;
     demoPZ: f32 = 0.0;
@@ -108,9 +133,8 @@ export class RenderCore {
         this.context = context;
         let scene = context.shader("scene");
         let post = context.shader("post");
-        let fxaa = context.shader("fxaa");
-        if (scene == null || post == null || fxaa == null) {
-            context.log("render: missing shader scene/post/fxaa");
+        if (scene == null || post == null) {
+            context.log("render: missing shader scene/post");
             return false;
         }
         let canvas = context.gpuCanvas(1280, 720);
@@ -126,7 +150,9 @@ export class RenderCore {
         }
 
         this.ubo = new GPUBuffer(BufferUsage.uniform, UBO_SIZE, this.ubuf);
+        this.bakeUbo = new GPUBuffer(BufferUsage.uniform, UBO_SIZE, this.bakeUbuf);
 
+        // Bake pipeline: raymarched static scene -> HDR target.
         let sceneDesc = new GPUPipelineDesc();
         sceneDesc.vertexModule = scene;
         sceneDesc.fragmentModule = scene;
@@ -135,41 +161,35 @@ export class RenderCore {
         sceneDesc.colorTargets = [sceneTarget];
         this.scenePipeline = new GPUPipeline(sceneDesc);
 
-        // Final LDR target and the FXAA destination share the canvas format,
-        // so FXAA reads display-space sRGB values as stored and writes them
-        // back without any format conversion.
+        // Display-space canvas format for the per-frame dynamic pass.
         this.ldrFormat = <TextureFormat>canvas.format;
 
+        let dynamicDesc = new GPUPipelineDesc();
+        dynamicDesc.vertexModule = scene;
+        dynamicDesc.fragmentModule = scene;
+        let dynamicTarget = new GPUColorTargetDesc();
+        dynamicTarget.format = this.ldrFormat;
+        dynamicDesc.colorTargets = [dynamicTarget];
+        this.dynamicPipeline = new GPUPipeline(dynamicDesc);
+
+        // Bake post: writes tonemapped display color + linear depth (alpha)
+        // into the RGBA16F static plate. No per-frame post or FXAA passes.
         let postDesc = new GPUPipelineDesc();
         postDesc.vertexModule = post;
         postDesc.fragmentModule = post;
         let postTarget = new GPUColorTargetDesc();
-        postTarget.format = this.ldrFormat;
+        postTarget.format = this.hdrFormat;
         postDesc.colorTargets = [postTarget];
         this.postPipeline = new GPUPipeline(postDesc);
 
-        let fxaaDesc = new GPUPipelineDesc();
-        fxaaDesc.vertexModule = fxaa;
-        fxaaDesc.fragmentModule = fxaa;
-        let fxaaTarget = new GPUColorTargetDesc();
-        fxaaTarget.format = this.ldrFormat;
-        fxaaDesc.colorTargets = [fxaaTarget];
-        this.fxaaPipeline = new GPUPipeline(fxaaDesc);
-
         let sceneLayout = GPUBindGroupLayout.fromShader(scene, 0);
         let postLayout = GPUBindGroupLayout.fromShader(post, 0);
-        let fxaaLayout = GPUBindGroupLayout.fromShader(fxaa, 0);
-        if (sceneLayout == null || postLayout == null || fxaaLayout == null) {
+        if (sceneLayout == null || postLayout == null) {
             context.log("render: no bind group layout");
             return false;
         }
         this.sceneLayout = sceneLayout;
         this.postLayout = postLayout;
-        this.fxaaLayout = fxaaLayout;
-        let ubo = this.ubo;
-        if (ubo != null) {
-            this.sceneGroup = new GPUBindGroup(sceneLayout, [new GPUBindGroupUBO(0, ubo)]);
-        }
         this.sampler = new GPUSampler(
             Filter.linear,
             Filter.linear,
@@ -181,61 +201,10 @@ export class RenderCore {
         return true;
     }
 
-    setQuality(q: f32): void {
-        // q drives both the shader tier (h10.w) and, across wide hysteresis
-        // bands, the 3D target pixel budget. A tier change recreates the HDR
-        // target once and then stays put, so normal quality nudges never
-        // allocate textures or hitch. On a slow phone the floor is q=0.08 with
-        // a 0.075 MP target (tier 5); on a fast GPU q stays 1.0 and the target
-        // stays 0.60 MP.
-        if (q < 0.08) { q = 0.08; }
-        if (q > 1.0) { q = 1.0; }
-        this.quality = q;
-        // Drops jump straight to the band implied by q (so an emergency drop
-        // reaches the floor in one step); recovery climbs one band at a time
-        // only after q clears a higher hysteresis threshold.
-        let lowBand = 0;
-        if (q < 0.14) { lowBand = 5; }
-        else if (q < 0.24) { lowBand = 4; }
-        else if (q < 0.36) { lowBand = 3; }
-        else if (q < 0.55) { lowBand = 2; }
-        else if (q < 0.76) { lowBand = 1; }
-        let nt = this.resTier;
-        if (lowBand > nt) { nt = lowBand; }
-        if (nt == 5 && q > 0.145) { nt = 4; }
-        else if (nt == 4 && q > 0.33) { nt = 3; }
-        else if (nt == 3 && q > 0.48) { nt = 2; }
-        else if (nt == 2 && q > 0.68) { nt = 1; }
-        else if (nt == 1 && q > 0.88) { nt = 0; }
-        if (nt != this.resTier) {
-            this.resTier = nt;
-            if (this.canvas != null && this.width > 0.0 && this.height > 0.0) {
-                this.computeTarget();
-                if (this.targetW > 0 && this.targetH > 0
-                    && (this.targetW != this.renderW || this.targetH != this.renderH)) {
-                    this.applyTarget(this.targetW, this.targetH);
-                }
-            }
-        }
-    }
-
     resize(width: f64, height: f64, scale: f64): void {
         this.width = width;
         this.height = height;
         this.scale = scale;
-        // A compact CSS side (<= 520) identifies a phone in portrait or
-        // landscape. Apply a mid-tier start the first time we see such a
-        // layout (even if Rive invoked resize once earlier with the desktop
-        // artboard size) so the first seconds already approach 60 fps, then
-        // let the adaptive controller climb toward full quality on capable
-        // devices. Never reset a quality the controller already adjusted.
-        if (!this.phonePreset && (width <= 520.0 || height <= 520.0)) {
-            this.phonePreset = true;
-            if (this.quality > 0.999) {
-                this.quality = 0.42;
-                this.resTier = 2;
-            }
-        }
         this.updateTargets();
     }
 
@@ -259,58 +228,17 @@ export class RenderCore {
     }
 
     private computeTarget(): void {
+        // Full native device pixels: plate bake, dynamic pass, canvas and HUD
+        // all share the display's true pixel grid. No pixel budget or fallback.
         let w = this.width;
         let h = this.height;
         if (w <= 0.0 || h <= 0.0) { return; }
-        let aspect = w / h;
-        // `scale` from Layout.resize is device pixels per layout point (DPR).
-        // Clamp to [1, 2]: crisp native density on 1x and Retina panels
-        // without paying 9x pixels at 3x. The adaptive tier lives in the UBO
-        // (h10.w) and drives both the shader tier and this pixel ladder.
         let dpr = this.scale;
         if (dpr < 1.0) { dpr = 1.0; }
-        if (dpr > 2.0) { dpr = 2.0; }
-        // Adaptive pixel budget ladder, preserving aspect: full quality caps
-        // the 3D scene target at ~0.60 MP (1280 max side), then sustained low
-        // FPS steps the target down through 0.45 / 0.32 / 0.22 / 0.14 / 0.075
-        // MP via the hysteresis bands in setQuality(). The host caps the Rive
-        // HUD's canvas backing DPR at 2x (with its own slow-device fallback),
-        // and FXAA smooths the upscaled 3D plate except at tiers 4-5, where
-        // post draws straight to the canvas. Targets are only recreated on a
-        // band change, not per frame.
-        let budgetPx: f64 = 600000.0;
-        if (this.resTier == 1) {
-            budgetPx = 450000.0;
-        } else if (this.resTier == 2) {
-            budgetPx = 320000.0;
-        } else if (this.resTier == 3) {
-            budgetPx = 220000.0;
-        } else if (this.resTier == 4) {
-            budgetPx = 140000.0;
-        } else if (this.resTier >= 5) {
-            budgetPx = 75000.0;
-        }
-        let MAX_SIDE: f64 = 1280.0;
-        let nativePx = w * dpr * h * dpr;
-        let budget = nativePx < budgetPx ? nativePx : budgetPx;
-        let th = Math.sqrt(budget / aspect);
-        let tw = th * aspect;
-        if (tw > MAX_SIDE) { tw = MAX_SIDE; th = MAX_SIDE / aspect; }
-        if (th > MAX_SIDE) { th = MAX_SIDE; tw = MAX_SIDE * aspect; }
-        let rh = <i32>(th + 0.5);
-        let rw = <i32>(<f64>rh * aspect + 0.5);
-        // Preserve aspect on tiny budgets so the camera framing stays sane;
-        // renderW/renderH are kept even so sampling stays stable.
-        if (rw < 128) {
-            rw = 128;
-            rh = <i32>(128.0 / aspect + 0.5);
-        }
-        if (rh < 128) {
-            rh = 128;
-            rw = <i32>(128.0 * aspect + 0.5);
-        }
-        if ((rw & 1) != 0) { rw += 1; }
-        if ((rh & 1) != 0) { rh += 1; }
+        let rw = <i32>(w * dpr + 0.5);
+        let rh = <i32>(h * dpr + 0.5);
+        if (rw < 1) { rw = 1; }
+        if (rh < 1) { rh = 1; }
         this.targetW = rw;
         this.targetH = rh;
     }
@@ -333,45 +261,155 @@ export class RenderCore {
         hdrDesc.format = this.hdrFormat;
         hdrDesc.renderTarget = true;
         let hdr = new GPUTexture(hdrDesc);
-        // LDR post target in the canvas format (display-space sRGB bytes).
-        let ldrDesc = new GPUTextureDesc();
-        ldrDesc.width = w;
-        ldrDesc.height = h;
-        ldrDesc.format = this.ldrFormat;
-        ldrDesc.renderTarget = true;
-        let ldr = new GPUTexture(ldrDesc);
-        // Views are immutable: build them once per target recreation.
+        // Static plate: display-space color in rgb, linear depth in alpha.
+        let plateDesc = new GPUTextureDesc();
+        plateDesc.width = w;
+        plateDesc.height = h;
+        plateDesc.format = this.hdrFormat;
+        plateDesc.renderTarget = true;
+        let plate = new GPUTexture(plateDesc);
         let hdrView = hdr.view();
-        let ldrView = ldr.view();
+        let plateView = plate.view();
         this.hdr = hdr;
-        this.ldr = ldr;
+        this.plate = plate;
         this.hdrView = hdrView;
-        this.ldrView = ldrView;
+        this.plateView = plateView;
+        this.bakePending = true;
 
-        let layout = this.postLayout;
+        let postL = this.postLayout;
+        let sceneL = this.sceneLayout;
         let sampler = this.sampler;
         let ubo = this.ubo;
-        if (layout != null && sampler != null && ubo != null) {
+        let bakeUbo = this.bakeUbo;
+        if (postL != null && sampler != null && bakeUbo != null) {
             this.postGroup = new GPUBindGroup(
-                layout,
-                [new GPUBindGroupUBO(2, ubo)],
+                postL,
+                [new GPUBindGroupUBO(2, bakeUbo)],
                 [new GPUBindGroupTexture(0, hdrView)],
                 [new GPUBindGroupSampler(1, sampler)],
             );
         } else {
             this.postGroup = null;
         }
-        let fxaaLayout = this.fxaaLayout;
-        if (fxaaLayout != null && sampler != null) {
-            this.fxaaGroup = new GPUBindGroup(
-                fxaaLayout,
-                [],
-                [new GPUBindGroupTexture(0, ldrView)],
-                [new GPUBindGroupSampler(1, sampler)],
+        if (sceneL != null && sampler != null && ubo != null) {
+            this.sceneGroup = new GPUBindGroup(
+                sceneL,
+                [new GPUBindGroupUBO(0, ubo)],
+                [new GPUBindGroupTexture(1, plateView)],
+                [new GPUBindGroupSampler(2, sampler)],
             );
         } else {
-            this.fxaaGroup = null;
+            this.sceneGroup = null;
         }
+        if (sceneL != null && sampler != null && bakeUbo != null) {
+            this.bakeGroup = new GPUBindGroup(
+                sceneL,
+                [new GPUBindGroupUBO(0, bakeUbo)],
+                [new GPUBindGroupTexture(1, plateView)],
+                [new GPUBindGroupSampler(2, sampler)],
+            );
+        } else {
+            this.bakeGroup = null;
+        }
+    }
+
+    private wbf(offset: u32, value: f32): void {
+        Buffer.writef32(this.bakeUbuf, <f64>offset, <f64>value);
+    }
+
+    // One-time static plate bake: packs a neutral mid-scene UBO (fixed camera,
+    // 3 lit candles, emitters at rest, no orbs), runs the full raymarch once
+    // into hdr, then runs post once into the plate (display color + depth).
+    private bake(chapter: f32): void {
+        let canvas = this.canvas;
+        let hdrView = this.hdrView;
+        let plateView = this.plateView;
+        let scenePipeline = this.scenePipeline;
+        let postPipeline = this.postPipeline;
+        let bakeGroup = this.bakeGroup;
+        let postGroup = this.postGroup;
+        let bakeUbo = this.bakeUbo;
+        if (canvas == null || hdrView == null || plateView == null) { return; }
+        if (scenePipeline == null || postPipeline == null) { return; }
+        if (bakeGroup == null || postGroup == null || bakeUbo == null) { return; }
+
+        let aspect = <f32>this.renderW / <f32>this.renderH;
+        this.wbf(0, 0.0);
+        this.wbf(4, aspect);
+        this.wbf(8, <f32>this.renderW);
+        this.wbf(12, <f32>this.renderH);
+        this.wbf(16, 0.0);
+        this.wbf(20, 0.0);
+        this.wbf(24, 0.72);
+        this.wbf(28, 0.0);
+        this.wbf(32, 0.55);
+        this.wbf(36, 0.32);
+        this.wbf(40, 0.82);
+        this.wbf(44, 0.24);
+        this.wbf(48, 0.48);
+        this.wbf(52, 31.0);
+        this.wbf(56, -2.0);
+        this.wbf(60, 0.5);
+        this.wbf(64, 0.30);
+        this.wbf(68, 0.26);
+        this.wbf(72, 0.34);
+        this.wbf(76, 0.22);
+        this.wbf(80, 0.30);
+        this.wbf(84, -1.0);
+        this.wbf(88, 0.15);
+        this.wbf(92, 0.0);
+        this.wbf(96, 1.0);
+        this.wbf(100, 1.0);
+        this.wbf(104, 0.94);
+        this.wbf(108, 0.0);
+        this.wbf(112, -1.0);
+        this.wbf(116, 0.0);
+        this.wbf(120, 1.0);
+        this.wbf(124, 0.0);
+        this.wbf(128, -2.0);
+        this.wbf(132, -1.0);
+        this.wbf(136, 0.0);
+        this.wbf(140, 1.0); // h8.w = static bake flag
+        this.wbf(144, 0.0);
+        this.wbf(148, 0.0);
+        this.wbf(152, 0.0);
+        this.wbf(156, 0.0);
+        this.wbf(160, 0.0);
+        this.wbf(164, 0.0);
+        this.wbf(168, chapter);
+        this.wbf(172, 1.0);
+        bakeUbo.update(0, this.bakeUbuf);
+
+        let att1 = new GPUColorAttachment();
+        att1.view = hdrView;
+        att1.loadOp = LoadOp.clear;
+        att1.storeOp = StoreOp.store;
+        att1.clearA = 14.0;
+        let pd1 = new GPUPassDesc();
+        pd1.color = [att1];
+        let pass1 = canvas.beginRenderPass(pd1);
+        pass1.setPipeline(scenePipeline);
+        pass1.setBindGroup(0, bakeGroup);
+        pass1.draw(3);
+        pass1.finish();
+
+        let att2 = new GPUColorAttachment();
+        att2.view = plateView;
+        att2.loadOp = LoadOp.clear;
+        att2.storeOp = StoreOp.store;
+        att2.clearA = 14.0;
+        let pd2 = new GPUPassDesc();
+        pd2.color = [att2];
+        let pass2 = canvas.beginRenderPass(pd2);
+        pass2.setPipeline(postPipeline);
+        pass2.setBindGroup(0, postGroup);
+        pass2.draw(3);
+        pass2.finish();
+
+        this.bakeChapter = chapter;
+        this.bakeW = this.renderW;
+        this.bakeH = this.renderH;
+        this.bakePending = false;
     }
 
     private wf(offset: u32, value: f32): void {
@@ -402,6 +440,8 @@ export class RenderCore {
         this.camPy = py;
         this.camShake = shake;
         this.camZoom = zoom;
+        this.chapter = chapter;
+        this.menuDrift = false;
 
         let aspect = <f32>this.renderW / <f32>this.renderH;
         this.wf(0, sim.time);
@@ -491,7 +531,7 @@ export class RenderCore {
         this.wf(148, py);
         this.wf(152, shake);
         this.wf(156, zoom);
-        // h10 (w = quality tier: 1.0 full, lower = cheaper scene/post loops)
+        // h10.w = full shader quality (1.0; static bake + dynamic pass are full quality)
         this.wf(160, sim.resFlash);
         this.wf(164, sim.slowTimer > 0.0 ? 1.0 : 0.0);
         this.wf(168, chapter);
@@ -535,6 +575,8 @@ export class RenderCore {
         this.camPy = py;
         this.camShake = shake;
         this.camZoom = zoom;
+        this.chapter = chapter;
+        this.menuDrift = true;
         let aspect = <f32>this.renderW / <f32>this.renderH;
         this.wf(0, t);
         this.wf(4, aspect);
@@ -579,7 +621,7 @@ export class RenderCore {
         this.wf(160, 0.0);
         this.wf(164, 0.0);
         this.wf(168, chapter);
-        // h10.w = quality tier, same as gameplay pack.
+        // h10.w = full shader quality (1.0).
         this.wf(172, this.quality);
 
         let count = 0;
@@ -739,27 +781,13 @@ export class RenderCore {
         let focal: f32 = focalP + (2.62 - focalP) * land;
 
         // UBO v2 camera modifiers (h9 = pointerX, pointerY, shake, zoom).
-        let parx = this.camPx * 0.22;
-        let pary = this.camPy * 0.10;
-        let shvx = <f32>Math.sin(<f64>(this.camTime * 73.0)) * 0.045 * this.camShake;
-        let shvy = <f32>Math.cos(<f64>(this.camTime * 91.0)) * 0.045 * this.camShake;
-
-        let prx = baseRox + parx + shvx;
-        let pry = baseRoy + pary + shvy;
-        let prz = baseRoz;
-        let ptx = baseTax + parx * 0.55 + shvx;
-        let pty = baseTay + pary * 0.55 + shvy;
-        let ptz = baseTaz;
-
-        let zk = 0.22 * this.camZoom;
-        let flx = 0.010 * <f32>Math.sin(<f64>(this.camTime * 0.27 + 0.6));
-        let fly = 0.008 * <f32>Math.sin(<f64>(this.camTime * 0.36));
-        let rox = prx + (ptx - prx) * zk + flx;
-        let roy = pry + (pty - pry) * zk + fly;
-        let roz = prz + (ptz - prz) * zk;
-        let tax = ptx + flx * 0.35;
-        let tay = pty + fly * 0.35;
-        let taz = ptz;
+        // Fixed stage camera matching scene.wgsl cameraBasis()/cameraRay().
+        let rox = baseRox;
+        let roy = baseRoy;
+        let roz = baseRoz;
+        let tax = baseTax;
+        let tay = baseTay;
+        let taz = baseTaz;
 
         let fx = tax - rox;
         let fy = tay - roy;
@@ -788,8 +816,17 @@ export class RenderCore {
         let pyv = vx * upx + vy * upy + vz * upz;
         let sx = (pxv / depth) * focal;
         let sy = (pyv / depth) * focal;
-        this.px = (sx / aspect) * <f32>0.5 + <f32>0.5;
-        this.py = <f32>0.5 - sy * <f32>0.5;
+        let baseX = (sx / aspect) * <f32>0.5 + <f32>0.5;
+        let baseY = <f32>0.5 - sy * <f32>0.5;
+        // Apply the same 2D zoom/shake about centre that gfx.draw applies to the
+        // 3D plate so world-anchored HUD guides stay locked to the pearls.
+        this.updateViewTransform();
+        let wf: f32 = <f32>this.width;
+        let hf: f32 = <f32>this.height;
+        let dx = (baseX * wf - wf * 0.5) * this.viewZ + wf * 0.5 + this.viewSX;
+        let dy = (baseY * hf - hf * 0.5) * this.viewZ + hf * 0.5 + this.viewSY;
+        this.px = dx / wf;
+        this.py = dy / hf;
     }
 
     // Inverse of project() for aim/picking: cast the pointer ray (normalized
@@ -809,27 +846,13 @@ export class RenderCore {
         if (focalP > 1.96) { focalP = 1.96; }
         let focal: f32 = focalP + (2.62 - focalP) * land;
 
-        let parx = this.camPx * 0.22;
-        let pary = this.camPy * 0.10;
-        let shvx = <f32>Math.sin(<f64>(this.camTime * 73.0)) * 0.045 * this.camShake;
-        let shvy = <f32>Math.cos(<f64>(this.camTime * 91.0)) * 0.045 * this.camShake;
-
-        let prx = baseRox + parx + shvx;
-        let pry = baseRoy + pary + shvy;
-        let prz = baseRoz;
-        let ptx = baseTax + parx * 0.55 + shvx;
-        let pty = baseTay + pary * 0.55 + shvy;
-        let ptz = baseTaz;
-
-        let zk = 0.22 * this.camZoom;
-        let flx = 0.010 * <f32>Math.sin(<f64>(this.camTime * 0.27 + 0.6));
-        let fly = 0.008 * <f32>Math.sin(<f64>(this.camTime * 0.36));
-        let rox = prx + (ptx - prx) * zk + flx;
-        let roy = pry + (pty - pry) * zk + fly;
-        let roz = prz + (ptz - prz) * zk;
-        let tax = ptx + flx * 0.35;
-        let tay = pty + fly * 0.35;
-        let taz = ptz;
+        // Fixed stage camera matching scene.wgsl cameraBasis()/cameraRay().
+        let rox = baseRox;
+        let roy = baseRoy;
+        let roz = baseRoz;
+        let tax = baseTax;
+        let tay = baseTay;
+        let taz = baseTaz;
 
         let fx = tax - rox;
         let fy = tay - roy;
@@ -848,9 +871,17 @@ export class RenderCore {
         let upy = rtz * fwx - rtx * fwz;
         let upz = rtx * fwy - rty * fwx;
 
+        // Invert the 2D camera presentation back into the fixed-camera uv.
+        this.updateViewTransform();
+        let wf: f32 = <f32>this.width;
+        let hf: f32 = <f32>this.height;
+        let bx = ((uvx * wf - wf * 0.5) - this.viewSX) / this.viewZ + wf * 0.5;
+        let by = ((uvy * hf - hf * 0.5) - this.viewSY) / this.viewZ + hf * 0.5;
+        let bux = bx / wf;
+        let buy = by / hf;
         // project(): px=(sx/aspect)*0.5+0.5, py=0.5-sy*0.5, sx=(pxv/depth)*focal.
-        let sx = (uvx * 2.0 - 1.0) * aspect;
-        let sy = (1.0 - uvy * 2.0);
+        let sx = (bux * 2.0 - 1.0) * aspect;
+        let sy = (1.0 - buy * 2.0);
         let kx = sx / focal;
         let ky = sy / focal;
         let rdx = fwx + rtx * kx + upx * ky;
@@ -871,74 +902,96 @@ export class RenderCore {
         return true;
     }
 
+    // 2D presentation: impact shake, win/urgency zoom push and menu drift move
+    // the finished 3D plate as one layer without re-running the raymarch. At
+    // rest in gameplay this is the identity (no resampling); when zoomed or
+    // shaken the scale opens the margin needed for the offset so no edge gap
+    // can ever show. HUD guides use the same mapping via project().
+    private updateViewTransform(): void {
+        let wf: f32 = <f32>this.width;
+        let hf: f32 = <f32>this.height;
+        if (wf <= 0.0 || hf <= 0.0) {
+            this.viewZ = 1.0;
+            this.viewSX = 0.0;
+            this.viewSY = 0.0;
+            return;
+        }
+        let zc = this.camZoom;
+        if (zc < -0.35) { zc = -0.35; }
+        if (zc > 0.90) { zc = 0.90; }
+        let z: f32 = 1.0 / (1.0 - 0.22 * zc);
+        if (z < 1.0) { z = 1.0; }
+        let sh = this.camShake;
+        if (sh < 0.0) { sh = 0.0; }
+        let zs = 1.0 + 0.055 * sh;
+        if (zs > z) { z = zs; }
+        if (this.menuDrift && z < 1.035) { z = 1.035; }
+        let mx = wf * (z - 1.0) * 0.45;
+        let my = hf * (z - 1.0) * 0.45;
+        let sx: f32 = 0.0;
+        let sy: f32 = 0.0;
+        if (sh > 0.001) {
+            sx = sx - <f32>Math.sin(<f64>(this.camTime * 73.0)) * 0.018 * sh * wf;
+            sy = sy + <f32>Math.cos(<f64>(this.camTime * 91.0)) * 0.009 * sh * hf;
+        }
+        if (this.menuDrift) {
+            sx = sx + this.camPx * 0.010 * wf + <f32>Math.sin(<f64>(this.camTime * 0.21)) * 0.004 * wf;
+            sy = sy + this.camPy * 0.006 * hf + <f32>Math.cos(<f64>(this.camTime * 0.17)) * 0.003 * hf;
+        }
+        if (sx > mx) { sx = mx; }
+        if (sx < -mx) { sx = -mx; }
+        if (sy > my) { sy = my; }
+        if (sy < -my) { sy = -my; }
+        this.viewZ = z;
+        this.viewSX = sx;
+        this.viewSY = sy;
+    }
+
     draw(renderer: Renderer): void {
         if (!this.ready) { return; }
         let canvas = this.canvas;
-        let hdrView = this.hdrView;
-        let ldrView = this.ldrView;
+        let plateView = this.plateView;
         let scenePipeline = this.scenePipeline;
+        let dynamicPipeline = this.dynamicPipeline;
         let postPipeline = this.postPipeline;
-        let fxaaPipeline = this.fxaaPipeline;
         let sceneGroup = this.sceneGroup;
+        let bakeGroup = this.bakeGroup;
         let postGroup = this.postGroup;
-        let fxaaGroup = this.fxaaGroup;
-        if (canvas == null || hdrView == null || ldrView == null) { return; }
-        if (scenePipeline == null || postPipeline == null || fxaaPipeline == null) { return; }
-        if (sceneGroup == null || postGroup == null || fxaaGroup == null) { return; }
+        if (canvas == null || plateView == null) { return; }
+        if (scenePipeline == null || dynamicPipeline == null || postPipeline == null) { return; }
+        if (sceneGroup == null || bakeGroup == null || postGroup == null) { return; }
 
-        // Pass 1: raymarched scene -> HDR target.
-        let att1 = new GPUColorAttachment();
-        att1.view = hdrView;
-        att1.loadOp = LoadOp.clear;
-        att1.storeOp = StoreOp.store;
-        att1.clearA = 14.0;
-        let pd1 = new GPUPassDesc();
-        pd1.color = [att1];
-        let pass1 = canvas.beginRenderPass(pd1);
-        pass1.setPipeline(scenePipeline);
-        pass1.setBindGroup(0, sceneGroup);
-        pass1.draw(3);
-        pass1.finish();
-
-        let skipFxaa = this.quality < 0.25;
-        // Pass 2: film post/tone. Normally targets the offscreen LDR texture;
-        // at the emergency floor it writes straight to the GPU canvas and
-        // skips FXAA entirely (the upscaled 3D plate is already soft at
-        // 0.14 MP, and dropping the pass saves mobile fill/memory).
-        let att2 = new GPUColorAttachment();
-        if (!skipFxaa) {
-            att2.view = ldrView;
-        }
-        att2.loadOp = LoadOp.clear;
-        att2.storeOp = StoreOp.store;
-        att2.clearA = 1.0;
-        let pd2 = new GPUPassDesc();
-        pd2.color = [att2];
-        let pass2 = canvas.beginRenderPass(pd2);
-        pass2.setPipeline(postPipeline);
-        pass2.setBindGroup(0, postGroup);
-        pass2.draw(3);
-        pass2.finish();
-
-        // Pass 3: FXAA on the LDR image -> GPU canvas, then blit into Rive.
-        if (!skipFxaa) {
-            let att3 = new GPUColorAttachment();
-            att3.loadOp = LoadOp.clear;
-            att3.storeOp = StoreOp.store;
-            att3.clearA = 1.0;
-            let pd3 = new GPUPassDesc();
-            pd3.color = [att3];
-            let pass3 = canvas.beginRenderPass(pd3);
-            pass3.setPipeline(fxaaPipeline);
-            pass3.setBindGroup(0, fxaaGroup);
-            pass3.draw(3);
-            pass3.finish();
+        // Re-bake only on the first frame, a layout resize, or a chapter change.
+        if (this.bakePending || this.bakeChapter != this.chapter
+            || this.bakeW != this.renderW || this.bakeH != this.renderH) {
+            this.bake(this.chapter);
         }
 
-        let sx = <f32>(this.width / <f64>canvas.width);
-        let sy = <f32>(this.height / <f64>canvas.height);
+        // Per-frame dynamic pass: cached plate + analytic pearls + glows + cues.
+        let att = new GPUColorAttachment();
+        att.loadOp = LoadOp.clear;
+        att.storeOp = StoreOp.store;
+        att.clearA = 1.0;
+        let pd = new GPUPassDesc();
+        pd.color = [att];
+        let pass = canvas.beginRenderPass(pd);
+        pass.setPipeline(dynamicPipeline);
+        pass.setBindGroup(0, sceneGroup);
+        pass.draw(3);
+        pass.finish();
+
+        this.updateViewTransform();
+        let wf: f32 = <f32>this.width;
+        let hf: f32 = <f32>this.height;
+        let sx = wf / <f32>canvas.width;
+        let sy = hf / <f32>canvas.height;
+        let m = Mat2D.identity();
+        m.xx = sx * this.viewZ;
+        m.yy = sy * this.viewZ;
+        m.tx = wf * 0.5 * (1.0 - this.viewZ) + this.viewSX;
+        m.ty = hf * 0.5 * (1.0 - this.viewZ) + this.viewSY;
         renderer.save();
-        renderer.transform(Mat2D.withScale(sx, sy));
+        renderer.transform(m);
         renderer.drawImage(canvas.image, this.blitSampler, BlendMode.srcOver, 1);
         renderer.restore();
     }

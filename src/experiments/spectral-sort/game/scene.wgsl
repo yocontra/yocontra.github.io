@@ -28,6 +28,8 @@ struct Frame {
 };
 
 @group(0) @binding(0) var<uniform> F: Frame;
+@group(0) @binding(1) var plateTex: texture_2d<f32>;
+@group(0) @binding(2) var plateSamp: sampler;
 
 // Five strongly separated jewel hues: amber-gold, deep teal, royal violet,
 // crimson-rose and cool pearl silver-blue (no cream/pink collapse).
@@ -4058,38 +4060,58 @@ fn candleCone(ro: vec3<f32>, rd: vec3<f32>, a: vec3<f32>, depth: f32, sc: f32) -
     return vec3<f32>(1.0, 0.50, 0.18) * (cone * 0.50 + near * 0.55) * sc;
 }
 
-@fragment
-fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+struct CamRig {
+    ro: vec3<f32>,
+    fw: vec3<f32>,
+    rt: vec3<f32>,
+    up: vec3<f32>,
+    focal: f32,
+};
+
+// Fixed stage camera shared by the static plate bake and the per-frame
+// dynamic pass. Keeping it fixed makes the baked background (color+depth)
+// reusable every frame; the dynamic shader uses the identical basis for
+// orb rays and depth tests.
+fn cameraBasis(aspect: f32) -> CamRig {
+    let land = smoothstep(0.95, 1.35, aspect);
+    let baseRo = mix(vec3<f32>(0.0, 4.773, 4.455), vec3<f32>(0.0, 1.86, 4.38), land);
+    let baseTa = mix(vec3<f32>(0.0, 0.30, 0.38), vec3<f32>(0.0, 0.26, 0.24), land);
+    let focalP = min(1.96, aspect * 2.75);
+    let focal = mix(focalP, 2.62, land);
+    let fw = normalizeSafe(baseTa - baseRo);
+    let rt = normalizeSafe(cross(fw, vec3<f32>(0.0, 1.0, 0.0)));
+    let up = cross(rt, fw);
+    var cam: CamRig;
+    cam.ro = baseRo;
+    cam.fw = fw;
+    cam.rt = rt;
+    cam.up = up;
+    cam.focal = focal;
+    return cam;
+}
+
+fn cameraRay(cam: CamRig, uv: vec2<f32>, aspect: f32) -> vec3<f32> {
+    let p = vec2<f32>((uv.x * 2.0 - 1.0) * aspect, 1.0 - uv.y * 2.0);
+    return normalizeSafe(cam.fw * cam.focal + cam.rt * p.x + cam.up * p.y);
+}
+
+fn cameraProject(cam: CamRig, p: vec3<f32>, aspect: f32) -> vec2<f32> {
+    let q = p - cam.ro;
+    let d = max(dot(q, cam.fw), 0.001);
+    let sx = (dot(q, cam.rt) / d) * cam.focal;
+    let sy = (dot(q, cam.up) / d) * cam.focal;
+    return vec2<f32>((sx / aspect) * 0.5 + 0.5, 0.5 - sy * 0.5);
+}
+
+fn fsStatic(in: VOut) -> vec4<f32> {
     let uv = in.pos.xy / F.h0.zw;
     let aspect = F.h0.y;
     let t = timeNow();
     let qTier = qualityTier();
 
-    // Shared camera rig (portrait top-down framed stage <-> landscape table view).
-    let land = smoothstep(0.95, 1.35, aspect);
-    let baseRo = mix(vec3<f32>(0.0, 4.773, 4.455), vec3<f32>(0.0, 1.86, 4.38), land);
-    let baseTa = mix(vec3<f32>(0.0, 0.30, 0.38), vec3<f32>(0.0, 0.26, 0.24), land);
-    // Narrow portrait viewports: reduce focal length so the full serpentine
-    // track width fits on screen instead of cropping the chain at the edges.
-    let focalP = min(1.96, aspect * 2.75);
-    let focal = mix(focalP, 2.62, land);
-    let par = vec3<f32>(F.h9.x * 0.22, F.h9.y * 0.10, 0.0);
-    let roPar = baseRo + par;
-    let taPar = baseTa + par * 0.55;
-    let shv = vec3<f32>(sin(t * 73.0), cos(t * 91.0), 0.0) * (0.045 * F.h9.z);
-    var ro = roPar + shv;
-    var ta = taPar + shv;
-    ro = ro + (ta - ro) * (0.22 * F.h9.w);
-    // subtle breathing float (mirrored exactly in render.as project/screenToPlane)
-    let flt = vec3<f32>(0.010 * sin(t * 0.27 + 0.6), 0.008 * sin(t * 0.36), 0.0);
-    ro = ro + flt;
-    ta = ta + flt * 0.35;
-
-    let p = vec2<f32>((uv.x * 2.0 - 1.0) * aspect, 1.0 - uv.y * 2.0);
-    let fw = normalizeSafe(ta - ro);
-    let rt = normalizeSafe(cross(fw, vec3<f32>(0.0, 1.0, 0.0)));
-    let up = cross(rt, fw);
-    let rd = normalizeSafe(fw * focal + rt * p.x + up * p.y);
+    let cam = cameraBasis(aspect);
+    let ro = cam.ro;
+    let rd = cameraRay(cam, uv, aspect);
 
     // Analytic spirit-pearl hit: exact ray-sphere once, then the scene march
     // runs with tmax clamped to the orb so it can never tunnel past or through
@@ -4309,4 +4331,302 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     }
 
     return vec4<f32>(max(col, vec3<f32>(0.0)), depth);
+}
+
+// ---------------------------------------------------------------- dynamic pass
+// Runs once per frame over the baked static plate. Samples the plate color
+// (display-space sRGB) and its linear depth (alpha), draws analytically
+// ray-traced glass pearls, adds additive glows for luminous elements, and
+// applies the reactive post overlays (flash, danger, loss, win, wrong).
+// All static raymarch, material shading, DOF and bloom cost is paid once at
+// bake time, never per frame.
+
+fn haloFast(ro: vec3<f32>, rd: vec3<f32>, lp: vec3<f32>, lc: vec3<f32>, k: f32, sceneDepth: f32) -> vec3<f32> {
+    let oc = lp - ro;
+    let tc = dot(oc, rd);
+    let d2 = max(dot(oc, oc) - tc * tc, 0.0);
+    if (d2 * k > 10.0) { return vec3<f32>(0.0); }
+    let vis = smoothstep(-0.04, 0.10, sceneDepth - tc);
+    if (vis <= 0.001) { return vec3<f32>(0.0); }
+    return lc * (1.0 / (1.0 + d2 * k)) * exp(-max(tc, 0.0) * 0.15) * vis;
+}
+
+fn dynLuma(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+fn dynAces(x: f32) -> f32 {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+fn dynHueTonemap(c: vec3<f32>) -> vec3<f32> {
+    let mx = max(c.r, max(c.g, c.b));
+    let mxS = max(mx, 1e-5);
+    let t = dynAces(mx);
+    var o = c * (t / mxS);
+    let wh = smoothstep(2.4, 9.0, mx);
+    o = mix(o, vec3<f32>(t), wh * 0.28);
+    return clamp(o, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn dynToSRGB(c: vec3<f32>) -> vec3<f32> {
+    let lo = c * 12.92;
+    let hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(lo, hi, c > vec3<f32>(0.0031308));
+}
+
+fn dynGrade(colIn: vec3<f32>) -> vec3<f32> {
+    var col = max(colIn, vec3<f32>(0.0));
+    col = mix(col, col * col * (vec3<f32>(3.0) - 2.0 * col), 0.36);
+    let l = dynLuma(col);
+    col = mix(vec3<f32>(l), col, 1.13);
+    return clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn fsDynamic(in: VOut) -> vec4<f32> {
+    let uv = in.pos.xy / F.h0.zw;
+    let aspect = F.h0.y;
+    let t = timeNow();
+
+    let cam = cameraBasis(aspect);
+    let ro = cam.ro;
+    let rd = cameraRay(cam, uv, aspect);
+
+    let plate = textureSampleLevel(plateTex, plateSamp, uv, 0.0);
+    var col = plate.rgb;
+    let plateDepth = plate.a * 16.0;
+
+    let combo = clamp(F.h1.x, 0.0, 1.0);
+    let danger = clamp(F.h1.y, 0.0, 1.0);
+    let mood = clamp(F.h1.z, 0.0, 1.0);
+    let flash = clamp(F.h1.w, 0.0, 1.0);
+    let ghostPop = clamp(F.h5.z, 0.0, 1.0);
+    let wrong = clamp(F.h6.w, 0.0, 1.0);
+    let wg = clamp(F.h8.z, 0.0, 1.0);
+    let resFlash = clamp(F.h10.x, 0.0, 1.0);
+    let burst = clamp(F.h10.y, 0.0, 1.0);
+
+    let expo = 0.96 + 0.05 * mood + 0.025 * resFlash + 0.012 * ghostPop;
+
+    // --- pearls: one pass over the orb table does both jobs. The same
+    // ray-sphere arithmetic yields the closest-approach distance for the halo
+    // (d_perp² = r² - disc) and the exact front hit, halving per-pixel orb
+    // work compared with separate hit and glow loops. Hits are depth-tested
+    // against the baked static plate so orbs behind the cloche/table stay occluded.
+    var glowOrb = vec3<f32>(0.0);
+    var glowEnv = vec3<f32>(0.0);
+    var ringGlow = vec3<f32>(0.0);
+    var orbShaded = false;
+    var bestT: f32 = 1e9;
+    var bestI: i32 = -1;
+    let count = orbCount();
+    for (var i = 0; i < MAX_ORBS; i = i + 1) {
+        if (i >= count) { break; }
+        let o = F.orbs[i];
+        let r = o.pos.w;
+        if (r > 0.001) {
+            let oc = ro - o.pos.xyz;
+            let qq = dot(oc, oc);
+            let b = dot(oc, rd);
+            let d2O = max(qq - b * b, 0.0);
+            let res = orbIsRes(o.info.w);
+            if (d2O * 15.0 < 10.0) {
+                let c = qq - r * r;
+                let disc = b * b - c;
+                let zv = i32(o.info.z + 0.5);
+                let ok = zv & 7;
+                var hc = hue(i32(o.info.x + 0.5)) * 0.55;
+                if (ok == 3) { hc = C_GOLD * 0.85; }
+                if (ok == 1) { hc = hc * 0.42; }
+                if (ok == 2) { hc = mix(hc, C_GOLD, 0.35) * 1.15; }
+                if (ok == 4) { hc = hc * 1.6; }
+                if (ok >= 5 && ok <= 7) {
+                    let ct3 = ok - 5;
+                    hc = mix(hc, vec3<f32>(0.30, 0.045, 0.05), 0.35);
+                    if (ct3 == 0) { hc = hc * 0.42; }
+                    if (ct3 == 1) { hc = mix(hc, C_GOLD, 0.28) * 1.20; }
+                    if (ct3 == 2) { hc = mix(hc, C_GOLD, 0.38) * 1.85; }
+                }
+                let isLeadO = o.info.w > 0.5;
+                if (isLeadO) { hc = hc + C_GOLD * 0.35; }
+                if (res) { hc = vec3<f32>(1.0, 0.80, 0.40) * 1.6; }
+                let hcSpec = hc;
+                let fl = min(o.info.y, 0.35);
+                let tcO = -b;
+                if (res) {
+                    let ringR = r * 1.75 + 0.018 * sin(t * 6.0);
+                    ringGlow = ringGlow + resRingLight(ro, rd, o.pos.xyz, ringR, plateDepth);
+                }
+                let visO = smoothstep(-0.04, 0.10, plateDepth - tcO);
+                if (visO > 0.001) {
+                    let fallO = exp(-max(tcO, 0.0) * 0.15) * visO;
+                    let s1 = select(1.0, 1.30, isLeadO);
+                    let s2 = select(1.0, 1.12, isLeadO);
+                    let specO = hcSpec * (0.58 + 0.42 * fl) * s1 / (1.0 + d2O * 46.0);
+                    let wideO = hc * (0.32 + 0.20 * fl) * s2 / (1.0 + d2O * 15.0);
+                    let bloomO = hcSpec * (0.16 + 0.12 * fl) / (1.0 + d2O * 9.0);
+                    glowOrb = glowOrb + (specO + wideO + bloomO) * fallO;
+                    if (res) {
+                        let hp2 = 0.65 + 0.35 * sin(t * 7.0);
+                        glowOrb = glowOrb + C_GOLD * (1.7 * hp2) / (1.0 + d2O * 14.0) * fallO;
+                    }
+                }
+                if (disc > 0.0) {
+                    let tHit = -b - sqrt(disc);
+                    if (tHit > 0.001 && tHit < bestT) {
+                        bestT = tHit;
+                        bestI = i;
+                    }
+                }
+            } else if (res) {
+                // The flat resonance ring can extend farther than the glow cutoff.
+                let ringR = r * 1.75 + 0.018 * sin(t * 6.0);
+                ringGlow = ringGlow + resRingLight(ro, rd, o.pos.xyz, ringR, plateDepth);
+            }
+        }
+    }
+    if (bestI >= 0 && bestT < plateDepth + 0.004) {
+        let hp = ro + rd * bestT;
+        let hn = normalizeSafe(hp - F.orbs[bestI].pos.xyz);
+        let orbHdr = shadeOrb(hp, hn, rd, bestI);
+        var ocLdr = dynToSRGB(dynHueTonemap(orbHdr * expo));
+        ocLdr = dynGrade(ocLdr);
+        col = ocLdr;
+        orbShaded = true;
+    }
+
+    let palF = chapPal();
+    let gcolF = ghostColor();
+    let hsF = heroScale();
+    let hkF = 1.0 / (hsF * hsF);
+    let ghc = gcolF * (0.42 + 0.52 * mood + 0.42 * flash + 0.32 * ghostPop + 0.28 * wg);
+    glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, 0.60 * hsF, 0.0), ghc, 34.0 * hkF, plateDepth) * 0.42;
+    glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, 0.90 * hsF, 0.02 * hsF), mix(gcolF, C_GOLD, 0.42 * wg) * (0.40 + 0.34 * ghostPop + 0.24 * flash), 130.0 * hkF, plateDepth) * 0.38;
+    glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, 0.58 * hsF, 0.04 * hsF), mix(gcolF, vec3<f32>(0.80, 0.92, 1.0), 0.40) * (0.30 + 0.32 * ghostPop + 0.22 * flash), 260.0 * hkF, plateDepth) * 0.38;
+    glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, 0.65 * hsF, 0.02 * hsF), mix(gcolF, palF.moon, 0.35) * (0.22 + 0.18 * mood + 0.22 * flash), 9.0 * hkF, plateDepth) * 0.36;
+    if (wg > 0.01) {
+        glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, 0.64 * hsF, 0.0), C_GOLD * (0.52 * wg), 10.0 * hkF, plateDepth);
+    }
+
+    for (var c = 0; c < 3; c = c + 1) {
+        let lit = candleLit(c);
+        let cp = candlePos(c);
+        let fp = vec3<f32>(cp.x, candleH(c) + 0.095, cp.z);
+        if (lit > 0.02) {
+            let flick = flameFlick(c);
+            glowEnv = glowEnv + haloFast(ro, rd, fp, vec3<f32>(1.0, 0.50, 0.18) * (0.58 * flick * lit), 96.0, plateDepth);
+            glowEnv = glowEnv + haloFast(ro, rd, fp, vec3<f32>(1.0, 0.76, 0.40) * (0.30 * lit), 260.0, plateDepth);
+        }
+        // Extinguished candle: mask the baked flame blob in the plate.
+        let unlit = 1.0 - clamp(lit, 0.0, 1.0);
+        if (unlit > 0.01) {
+            let oc = fp - ro;
+            let tc = max(dot(oc, rd), 0.001);
+            let perp = sqrt(max(dot(oc, oc) - tc * tc, 0.0)) / tc;
+            let m = (1.0 - smoothstep(0.006, 0.022, perp)) * unlit;
+            col = mix(col, col * 0.04 + vec3<f32>(0.002, 0.002, 0.003), m);
+        }
+    }
+
+    for (var j = 0; j < 5; j = j + 1) {
+        if (!emitterActive(j)) { continue; }
+        let ep = emitterPos(j);
+        let ch = emitterCharge(j);
+        let pu = emitterPulse(j);
+        let focus = emitterFocus(j);
+        let boost = 0.42 + 0.30 * ch + 0.70 * pu + 0.30 * focus;
+        glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(ep.x, 0.335, ep.z), vec3<f32>(1.0, 0.56, 0.22) * boost, 150.0, plateDepth) * 0.70;
+    }
+
+    // Ghost flare: brighten the baked apparition inside the bell jar on pops
+    // and flashes without re-running the cloche raymarch.
+    let gs = cameraProject(cam, vec3<f32>(0.0, 0.62 * hsF, 0.0), aspect);
+    let gd = vec2<f32>((uv.x - gs.x) * aspect, uv.y - gs.y) / max(0.17 * hsF * 0.16, 0.02);
+    let gm = max(1.0 - dot(gd, gd), 0.0);
+    let gboost = (0.10 * ghostPop + 0.12 * flash + 0.05 * mood + 0.08 * wg) * gm * gm;
+    col = col + gcolF * gboost;
+
+    // Glow HDR -> display additive over the tonemapped plate. Pearls get a
+    // stronger bloom + soft spill so they keep the glassy, luminous presence
+    // the full-scene post bloom gave them; static practicals are already
+    // baked into the plate and only need a gentle animated shimmer.
+    let orbGlowSkin = select(1.0, 0.55, orbShaded);
+    col = col + dynToSRGB(dynHueTonemap(glowOrb * 0.032 * expo * 1.25)) * orbGlowSkin;
+    col = col + dynToSRGB(dynHueTonemap(glowEnv * 0.032 * expo)) * 0.92;
+    col = col + ringGlow * 0.55 * expo;
+
+    // --- reactive overlays (mirrors the display-space tail of post.wgsl;
+    // the plate itself was baked neutral so nothing double-applies).
+    if (flash > 0.001) {
+        col = col + vec3<f32>(1.0, 0.84, 0.62) * flash * 0.055;
+        col = col * (1.0 + 0.030 * flash);
+    }
+    if (resFlash > 0.001) {
+        let rs = clamp(resFlash, 0.0, 1.0);
+        col = col + vec3<f32>(1.0, 0.80, 0.40) * rs * 0.040;
+        col = mix(col, col * vec3<f32>(1.10, 1.05, 0.94) + vec3<f32>(0.014, 0.009, 0.0), rs * 0.42);
+        let rdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
+        let re = smoothstep(0.34, 0.82, rdv);
+        col = col + vec3<f32>(0.04, 0.12, 0.24) * re * rs * 0.24;
+    }
+    if (burst > 0.001) {
+        let bdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
+        let be = smoothstep(0.30, 0.84, bdv);
+        col = mix(col, col * vec3<f32>(0.88, 0.98, 1.14) + vec3<f32>(0.0, 0.010, 0.024), 0.42 * burst);
+        col = col + vec3<f32>(0.05, 0.14, 0.26) * be * burst * 0.28;
+    }
+    if (ghostPop > 0.001) {
+        col = mix(col, col * vec3<f32>(0.94, 1.00, 1.10) + vec3<f32>(0.0, 0.006, 0.018), 0.32 * ghostPop);
+        col = col + vec3<f32>(0.05, 0.10, 0.16) * ghostPop * 0.10;
+    }
+    if (wg > 0.001) {
+        col = col + vec3<f32>(1.0, 0.83, 0.48) * wg * 0.032;
+        col = mix(col, col * vec3<f32>(1.08, 1.02, 0.88), wg * 0.45);
+    }
+    if (wrong > 0.001) {
+        let wdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
+        let we = smoothstep(0.38, 0.90, wdv);
+        let wl = dynLuma(col);
+        col = mix(col, vec3<f32>(wl) * vec3<f32>(1.10, 0.84, 0.80), clamp(wrong * 0.14, 0.0, 0.20));
+        col = mix(col, col * vec3<f32>(1.22, 0.58, 0.52) + vec3<f32>(0.045, 0.0, 0.0), clamp(we * wrong * 0.85, 0.0, 0.85));
+    }
+    let loseT = (1.0 - smoothstep(0.17, 0.26, mood))
+        * smoothstep(0.86, 0.97, danger)
+        * (1.0 - smoothstep(0.01, 0.06, wg));
+    if (loseT > 0.001) {
+        let lt = loseT;
+        let dl0 = dynLuma(col);
+        col = mix(vec3<f32>(dl0), col, 1.0 - 0.25 * lt);
+        col = col * (1.0 - 0.22 * lt);
+        let dlum = dynLuma(col);
+        col = col + vec3<f32>(0.020, 0.017, 0.038) * (1.0 - smoothstep(0.08, 0.55, dlum)) * lt;
+        col = max(col, vec3<f32>(0.062, 0.055, 0.108) * lt);
+    }
+    if (danger > 0.001) {
+        let dv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.006, 1.08));
+        let dPulse = danger * (0.78 + 0.22 * sin(t * 4.2 + 0.6));
+        let dEdge = smoothstep(0.46, 0.96, dv) * dPulse * (1.0 - 0.75 * loseT);
+        let dl = dynLuma(col);
+        col = mix(col, vec3<f32>(dl), 0.05 * danger * (1.0 - 0.70 * loseT));
+        col = col * (1.0 - 0.06 * danger * (1.0 - 0.70 * loseT));
+        col = mix(col, col * vec3<f32>(1.26, 0.46, 0.42) + vec3<f32>(0.060, 0.0, 0.006), clamp(dEdge * 1.10, 0.0, 0.90));
+    }
+
+    col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
+    return vec4<f32>(col, 1.0);
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+    // h8.w is 1 only on the one-time static plate bake UBO; all gameplay and
+    // menu frames run the cached-plate dynamic path.
+    if (F.h8.w > 0.5) {
+        return fsStatic(in);
+    }
+    return fsDynamic(in);
 }
