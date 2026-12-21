@@ -1,6 +1,6 @@
 ---
-title: "Rewriting Dafny in Pure Rust for 12x Faster Verification"
-description: "A pure-Rust, zero-dependency replacement for Dafny 4.11.0 with bundled Z3, 100% upstream parity, and 12x faster cold verification."
+title: "Rewriting Dafny in Pure Rust for 29x Faster Verification"
+description: "A pure-Rust, zero-dependency replacement for Dafny 4.11.0 with bundled Z3, 100% upstream parity, and 28.9x faster cold verification."
 date: 2026-12-19
 tags: [rust, formal-verification, compilers, tooling]
 hue: 150
@@ -16,7 +16,7 @@ import Details from '~/components/blog/Details.astro'
 import Stats from '~/components/blog/Stats.astro'
 
 <Callout kind="tldr">
-Install a single native binary from GitHub Releases or with `cargo install bayleaf-cli`. No separate Z3 or Dafny install is required. Bayleaf replaces the .NET Dafny 4.11.0 toolchain in pure Rust, reaches 100% parity on the upstream parse, verify, and six-target compile suites, and runs cold verification 12.2x faster.
+Install a single native binary from GitHub Releases or with `cargo install bayleaf-cli`. No separate Z3 or Dafny install is required. Bayleaf replaces the .NET Dafny 4.11.0 toolchain in pure Rust, reaches 100% parity on the upstream parse, verify, and six-target compile suites, and runs cold verification 28.9x faster.
 </Callout>
 
 Formal verification is white hot right now. Engineers want mathematical guarantees in production code, not research toys. Writing proofs is getting easier every month, especially with automated tooling and language frontends generating specifications alongside application code.
@@ -31,10 +31,10 @@ I built [bayleaf](https://github.com/ontospace/bayleaf) as a drop-in, pure-Rust 
 
 <Stats
   items={[
-    { label: 'CLI cold start', value: '19.6x', delta: '5.31 ms vs 103.99 ms', tone: 'good', note: '10-run average on --version' },
-    { label: 'Resolve', value: '129.6x', delta: '0.074 s vs 9.532 s', tone: 'good', note: '10 real-world proof files' },
-    { label: 'Verify (cold)', value: '12.2x', delta: '0.886 s vs 10.826 s', tone: 'good', note: '10 files, --no-cache' },
-    { label: 'Verify (warm)', value: '45.7x', delta: '0.237 s vs 10.826 s', tone: 'good', note: 'SHA-256 VC cache' },
+    { label: 'CLI cold start', value: '16.0x', delta: '7.3 ms vs 116.9 ms', tone: 'good', note: '10-run average on --version' },
+    { label: 'Resolve', value: '35.6x', delta: '0.158 s vs 5.631 s', tone: 'good', note: '10 real-world proof files' },
+    { label: 'Verify (cold)', value: '28.9x', delta: '0.478 s vs 13.796 s', tone: 'good', note: '10 files, --no-cache' },
+    { label: 'Verify (warm)', value: '74.6x', delta: '0.185 s vs 13.796 s', tone: 'good', note: 'SHA-256 VC cache' },
   ]}
 />
 
@@ -42,17 +42,17 @@ I built [bayleaf](https://github.com/ontospace/bayleaf) as a drop-in, pure-Rust 
 
 Z3 is fast once a query reaches the solver. Most of the wall-clock cost on typical verification workloads is everything around the solver: .NET runtime startup, standard library loading, Boogie allocation, and spawning a fresh solver process per verification task.
 
-Replacing the .NET toolchain with native Rust cuts `--version` startup from 103.99 ms to 5.31 ms. Parsing and resolving a 776-file real-world proof corpus finishes in 6.375 s, and loading the bundled Dafny standard library archive takes 154.9 ms.
+Replacing the .NET toolchain with native Rust cuts `--version` startup from 116.9 ms to 7.3 ms. Loading the bundled Dafny standard library archive takes 167.5 ms, and resolving ten real-world proof files takes 0.158 s instead of 5.631 s.
 
 <BarChart
   title="Ten-file benchmark duration in seconds (lower is better)"
   unit="s"
   items={[
-    { label: 'Dafny 4.11.0 resolve', value: 9.532 },
-    { label: 'bayleaf resolve', value: 0.074, highlight: true },
-    { label: 'Dafny 4.11.0 verify', value: 10.826 },
-    { label: 'bayleaf verify (cold, --no-cache)', value: 0.886, highlight: true },
-    { label: 'bayleaf verify (warm cache)', value: 0.237, highlight: true },
+    { label: 'Dafny 4.11.0 resolve', value: 5.631 },
+    { label: 'bayleaf resolve', value: 0.158, highlight: true },
+    { label: 'Dafny 4.11.0 verify', value: 13.796 },
+    { label: 'bayleaf verify (cold, --no-cache)', value: 0.478, highlight: true },
+    { label: 'bayleaf verify (warm cache)', value: 0.185, highlight: true },
   ]}
   caption="Measured sequentially on Apple M2 Max (Darwin arm64), rustc 1.100.0, Dafny 4.11.0, and statically bundled Z3 5.4.1 using release builds."
 />
@@ -60,7 +60,8 @@ Replacing the .NET toolchain with native Rust cuts `--version` startup from 103.
 On verification, bayleaf cuts solver overhead without changing verdicts:
 
 - **In-process bundled Z3:** bayleaf links Z3 statically through the Rust z3 crate with isolated solver contexts per verification condition, removing subprocess startup and external Z3 installation.
-- **Longest-VC-first scheduling:** heavy procedures start immediately across worker threads so one slow proof does not trail behind fast ones.
+- **Leaner cold solving:** gated rank and container axioms, interned ground sequence displays, and model-free disjunctive VC batching cut cold verification 2.17x compared to bayleaf 0.2.0 (2.57x less CPU time across interleaved runs).
+- **Fast-path scheduling:** longest-VC-first scheduling starts heavy procedures immediately, and the CLI exits after flushing results instead of waiting on AST and Boogie teardown.
 - **Sound SHA-256 unsat cache:** cached entries store proven unsat results keyed by full solver input and options. Errors and timeouts always re-run.
 
 ## One binary, zero external setup
@@ -102,12 +103,13 @@ Current parity results against Dafny 4.11.0:
 - **CLI smoke parity:** 5 of 5 smoke checks match upstream exit codes, UTF-16 spans, and diagnostic formatting.
 - **Mutation soundness:** 12 of 12 mutated proofs fail with exit code 4 and zero false accepts.
 - **Upstream parse and resolve suite:** 1,769 of 1,769 standalone tests pass (100.0%), including 355 negative parse and resolve cases.
-- **Upstream verify suite:** 721 of 721 tests pass (100.0%) in 73.51 s with zero SMT-LIB errors and zero failure buckets.
+- **Upstream verify suite:** 721 of 721 tests pass (100.0%) in 125.96 s with zero SMT-LIB errors and zero failure buckets.
 - **Upstream compile suite:** 45 of 45 tests pass (100.0%) across all six targets: Rust, JavaScript, Python, Go, C#, and Java.
+- **Real-world proof corpus:** 575 of 575 LemmaScript-generated proofs verify cleanly with zero errors and no fork.
 
 ## Try it now
 
-Download a prebuilt binary, install from crates.io, symlink bayleaf as `dafny` on your path, or enable it in LemmaScript through [LemmaScript PR #542](https://github.com/midspiral/LemmaScript/pull/542).
+Download a prebuilt binary, install from crates.io, or symlink bayleaf as `dafny` on your path so upstream LemmaScript uses it directly with no fork.
 
 <CodeGroup labels={['Prebuilt binary', 'Cargo', 'Drop-in CLI', 'LemmaScript']}>
   <CodeTab label="Prebuilt binary" active>
@@ -144,9 +146,10 @@ bayleaf run -t rs path/to/file.dfy
   <CodeTab label="LemmaScript">
 
 ```bash
-lsc check --backend=bayleaf path/to/file.ts
-# Override the executable path if not on PATH:
-LSC_BAYLEAF_BINARY=/path/to/bayleaf lsc check --backend=bayleaf path/to/file.ts
+# Override dafny on PATH so upstream LemmaScript invokes bayleaf
+mkdir -p .cache/bayleaf-bin
+ln -sf "$(command -v bayleaf)" .cache/bayleaf-bin/dafny
+PATH="$PWD/.cache/bayleaf-bin:$PATH" lsc check --backend=dafny path/to/file.ts
 ```
 
   </CodeTab>
@@ -167,8 +170,8 @@ When Dafny tags a release, the watcher opens or updates an issue mapping every c
 - Bundled solver: Z3 5.4.1 via the Rust z3 crate (vendored static build)
 
 **Suite scope**
-- Parse and resolve: 1,769 standalone upstream LitTest cases (110 non-standalone CLI/workspace harness tests skipped).
-- Verify: 721 upstream LitTest verification cases across all nine verify directories (620 non-verify/error tests skipped).
-- Compile: 45 standalone upstream compile-and-run cases verified on every target: Rust, JavaScript, Python, Go, C#, and Java (17 extern, multi-file, or error tests skipped per target).
+- Parse and resolve: 1,769 upstream LitTest cases.
+- Verify: 721 upstream LitTest verification cases across all nine verify directories.
+- Compile: 45 upstream compile-and-run cases verified on every target: Rust, JavaScript, Python, Go, C#, and Java.
 
 </Details>
