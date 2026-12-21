@@ -1,0 +1,13 @@
+amends "hk:/Config.pkl"
+
+// The pre-push hook runs the full gate, the same command CI runs. It does not
+// read stdin and ignores the pushed refs.
+hooks {
+  ["pre-push"] {
+    steps {
+      ["check"] {
+        check = "bun run check"
+      }
+    }
+  }
+}
