@@ -12,6 +12,15 @@ import {
     LEVEL_COLORS,
     LEVEL_CANDLES,
 } from "./levels";
+import {
+    TRACK_RX,
+    TRACK_RZ,
+    TRACK_Z0,
+    TRACK_LANE_R,
+    TRACK_LANE_A0,
+    TRACK_LANE_A1,
+    TRACK_HANDLES,
+} from "./track";
 
 export const MAX_QUEUE: i32 = 128;
 export const MAX_FLIGHTS: i32 = 6;
@@ -56,29 +65,12 @@ export const STATE_PLAYING: i32 = 0;
 export const STATE_WON: i32 = 1;
 export const STATE_LOST: i32 = 2;
 
-// ---- Zuma gameplay constants (front-visible nested serpentine on the séance table).
+// ---- Zuma gameplay constants (five-lap oval labyrinth around the bell jar).
+// The ghost fires from the center of the jar; the chain enters at back-right
+// and spirals inward to the veil basin at the jar's front base.
 export const MAX_CHAIN: i32 = 26;
-export const PATH_SAMPLES: i32 = 512;
+export const PATH_SAMPLES: i32 = 1024;
 export const PATH_Y: f32 = 0.194;
-// Four-lane front serpentine: outer arc (10deg -> 170deg), left hairpin,
-// middle arc (164deg -> 16deg), right hairpin, inner arc (22deg -> 158deg),
-// left hairpin, core arc (152deg -> 30deg). Total route ~14.53 world units.
-export const PATH_OUTER_R: f32 = 1.74;
-export const PATH_OUTER_A0: f32 = 0.17453293;
-export const PATH_OUTER_A1: f32 = 2.96705973;
-export const PATH_MID_R: f32 = 1.40;
-export const PATH_MID_A0: f32 = 2.86233997;
-export const PATH_MID_A1: f32 = 0.27925268;
-export const PATH_INNER_R: f32 = 1.06;
-export const PATH_INNER_A0: f32 = 0.38397244;
-export const PATH_INNER_A1: f32 = 2.75762022;
-export const PATH_CORE_R: f32 = 0.72;
-export const PATH_CORE_A0: f32 = 2.65290046;
-export const PATH_CORE_A1: f32 = 0.52359878;
-// Cubic Bezier hairpin handles along the arc tangents.
-export const PATH_HANDLE_12: f32 = 0.34;
-export const PATH_HANDLE_23: f32 = 0.34;
-export const PATH_HANDLE_34: f32 = 0.30;
 // Chain spacing is logical: the path sampler stretches physical distance on
 // foreshortened track sections so every orb lands the same number of apparent
 // orb-diameters apart on screen (no bunching/interpenetration at hairpins).
@@ -87,11 +79,12 @@ export const ORB_RADIUS: f32 = 0.072;
 export const HIT_RADIUS: f32 = 0.144;
 export const SHOOTER_X: f32 = 0.0;
 export const SHOOTER_Y: f32 = 0.300;
-export const SHOOTER_Z: f32 = 2.15;
+export const SHOOTER_Z: f32 = 0.0;
 export const SHOT_SPEED: f32 = 4.0;
 export const SHOT_LIFE: f32 = 1.6;
 export const FIRE_COOLDOWN: f32 = 0.16;
-export const AIM_MAX: f32 = 1.308997;
+// Legacy export kept for tests/hosts: aim rotates freely around the center.
+export const AIM_MAX: f32 = 3.14159265;
 export const TABLE_RADIUS: f32 = 2.40;
 export const BREACH_REWIND: f32 = 1.8;
 export const BREACH_GRACE: f32 = 0.8;
@@ -696,7 +689,7 @@ export class Sim {
     pathTX: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathTZ: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathLen: f32 = 0.0;
-    pathForeshorten: f32 = 0.3605;
+    pathForeshorten: f32 = 0.962;
     pathReady: bool = false;
 
     // ---- orb queue / stream
@@ -807,18 +800,12 @@ export class Sim {
     // Match the stage camera's vertical foreshortening so logical chain
     // spacing maps to uniform apparent spacing in either landscape or portrait.
     setPathView(aspect: f32): void {
-        let t: f32 = (aspect - 0.95) / 0.4;
-        if (t < 0.0) { t = 0.0; }
-        if (t > 1.0) { t = 1.0; }
-        let land: f32 = t * t * (3.0 - 2.0 * t);
-        let roY: f32 = 4.773 + (1.86 - 4.773) * land;
-        let roZ: f32 = 4.455 + (4.38 - 4.455) * land;
-        let taY: f32 = 0.30 + (0.26 - 0.30) * land;
-        let taZ: f32 = 0.38 + (0.24 - 0.38) * land;
-        let dy: f32 = roY - taY;
-        let dz: f32 = roZ - taZ;
+        // Top-down stage camera: ground-plane z foreshortening is nearly one,
+        // so the logical LUT mostly tracks physical arc length at every aspect.
+        let dy: f32 = 8.1;
+        let dz: f32 = 2.3;
         let len: f32 = <f32>Math.sqrt(<f64>(dy * dy + dz * dz));
-        let k: f32 = len > 0.0001 ? dy / len : 0.3605;
+        let k: f32 = len > 0.0001 ? dy / len : 0.962;
         if (k < 0.18) { k = 0.18; }
         if (k > 1.0) { k = 1.0; }
         let dk: f32 = k - this.pathForeshorten;
@@ -831,133 +818,95 @@ export class Sim {
 
     private ensurePath(): void {
         if (this.pathReady) { return; }
-        let narc: i32 = 256;
-        let nbez: i32 = 128;
-        let fine: i32 = narc * 4 + nbez * 3;
+        // Five oval laps around the bell jar, mapped from normalized circles:
+        // x = TRACK_RX * u, z = TRACK_Z0 + TRACK_RZ * v. Each lap is followed
+        // by a tangent-continuous cubic hairpin to the next inner lap.
+        let arcSteps: i32 = 256;
+        let bezSteps: i32 = 160;
         let fx = new StaticArray<f32>(2049);
         let fz = new StaticArray<f32>(2049);
         let cum = new StaticArray<f32>(2049);
-        // Arc 1 (outer) travels counter-clockwise to its left endpoint.
-        let p1ex: f32 = PATH_OUTER_R * <f32>Math.cos(<f64>PATH_OUTER_A1);
-        let p1ez: f32 = PATH_OUTER_R * <f32>Math.sin(<f64>PATH_OUTER_A1);
-        let t1ex: f32 = -<f32>Math.sin(<f64>PATH_OUTER_A1);
-        let t1ez: f32 = <f32>Math.cos(<f64>PATH_OUTER_A1);
-        // Arc 2 (middle) travels clockwise from left to right.
-        let p2sx: f32 = PATH_MID_R * <f32>Math.cos(<f64>PATH_MID_A0);
-        let p2sz: f32 = PATH_MID_R * <f32>Math.sin(<f64>PATH_MID_A0);
-        let t2sx: f32 = <f32>Math.sin(<f64>PATH_MID_A0);
-        let t2sz: f32 = -<f32>Math.cos(<f64>PATH_MID_A0);
-        let p2ex: f32 = PATH_MID_R * <f32>Math.cos(<f64>PATH_MID_A1);
-        let p2ez: f32 = PATH_MID_R * <f32>Math.sin(<f64>PATH_MID_A1);
-        let t2ex: f32 = <f32>Math.sin(<f64>PATH_MID_A1);
-        let t2ez: f32 = -<f32>Math.cos(<f64>PATH_MID_A1);
-        // Arc 3 (inner) travels counter-clockwise from right to left.
-        let p3sx: f32 = PATH_INNER_R * <f32>Math.cos(<f64>PATH_INNER_A0);
-        let p3sz: f32 = PATH_INNER_R * <f32>Math.sin(<f64>PATH_INNER_A0);
-        let t3sx: f32 = -<f32>Math.sin(<f64>PATH_INNER_A0);
-        let t3sz: f32 = <f32>Math.cos(<f64>PATH_INNER_A0);
-        let p3ex: f32 = PATH_INNER_R * <f32>Math.cos(<f64>PATH_INNER_A1);
-        let p3ez: f32 = PATH_INNER_R * <f32>Math.sin(<f64>PATH_INNER_A1);
-        let t3ex: f32 = -<f32>Math.sin(<f64>PATH_INNER_A1);
-        let t3ez: f32 = <f32>Math.cos(<f64>PATH_INNER_A1);
-        // Arc 4 (core) travels clockwise from left to the veil basin.
-        let p4sx: f32 = PATH_CORE_R * <f32>Math.cos(<f64>PATH_CORE_A0);
-        let p4sz: f32 = PATH_CORE_R * <f32>Math.sin(<f64>PATH_CORE_A0);
-        let t4sx: f32 = <f32>Math.sin(<f64>PATH_CORE_A0);
-        let t4sz: f32 = -<f32>Math.cos(<f64>PATH_CORE_A0);
-        // Hairpin Bezier controls along the arc endpoints' travel tangents.
-        let b1x: f32 = p1ex + PATH_HANDLE_12 * t1ex;
-        let b1z: f32 = p1ez + PATH_HANDLE_12 * t1ez;
-        let b2x: f32 = p2sx - PATH_HANDLE_12 * t2sx;
-        let b2z: f32 = p2sz - PATH_HANDLE_12 * t2sz;
-        let c1x: f32 = p2ex + PATH_HANDLE_23 * t2ex;
-        let c1z: f32 = p2ez + PATH_HANDLE_23 * t2ez;
-        let c2x: f32 = p3sx - PATH_HANDLE_23 * t3sx;
-        let c2z: f32 = p3sz - PATH_HANDLE_23 * t3sz;
-        let d1x: f32 = p3ex + PATH_HANDLE_34 * t3ex;
-        let d1z: f32 = p3ez + PATH_HANDLE_34 * t3ez;
-        let d2x: f32 = p4sx - PATH_HANDLE_34 * t4sx;
-        let d2z: f32 = p4sz - PATH_HANDLE_34 * t4sz;
-        let seg1: i32 = narc;
-        let seg2: i32 = narc + nbez;
-        let seg3: i32 = narc * 2 + nbez;
-        let seg4: i32 = narc * 2 + nbez * 2;
-        let seg5: i32 = narc * 3 + nbez * 2;
-        let seg6: i32 = narc * 3 + nbez * 3;
-        let prevX: f32 = 0.0;
-        let prevZ: f32 = 0.0;
+        let r0 = TRACK_LANE_R[0];
+        let a00 = TRACK_LANE_A0[0];
+        let x0 = TRACK_RX * r0 * <f32>Math.cos(<f64>a00);
+        let z0 = TRACK_Z0 + TRACK_RZ * r0 * <f32>Math.sin(<f64>a00);
+        fx[0] = x0;
+        fz[0] = z0;
+        cum[0] = 0.0;
+        let prevX: f32 = x0;
+        let prevZ: f32 = z0;
         let acc: f32 = 0.0;
-        let i = 0;
-        while (i <= fine) {
-            let x: f32 = 0.0;
-            let z: f32 = 0.0;
-            if (i <= seg1) {
-                let t: f32 = <f32>i / <f32>narc;
-                let a: f32 = PATH_OUTER_A0 + (PATH_OUTER_A1 - PATH_OUTER_A0) * t;
-                x = PATH_OUTER_R * <f32>Math.cos(<f64>a);
-                z = PATH_OUTER_R * <f32>Math.sin(<f64>a);
-            } else if (i <= seg2) {
-                let t: f32 = <f32>(i - seg1) / <f32>nbez;
-                let u: f32 = 1.0 - t;
-                let uu: f32 = u * u;
-                let tt: f32 = t * t;
-                let uuu: f32 = uu * u;
-                let ttt: f32 = tt * t;
-                let k1: f32 = <f32>3.0 * uu * t;
-                let k2: f32 = <f32>3.0 * u * tt;
-                x = uuu * p1ex + k1 * b1x + k2 * b2x + ttt * p2sx;
-                z = uuu * p1ez + k1 * b1z + k2 * b2z + ttt * p2sz;
-            } else if (i <= seg3) {
-                let t: f32 = <f32>(i - seg2) / <f32>narc;
-                let a: f32 = PATH_MID_A0 + (PATH_MID_A1 - PATH_MID_A0) * t;
-                x = PATH_MID_R * <f32>Math.cos(<f64>a);
-                z = PATH_MID_R * <f32>Math.sin(<f64>a);
-            } else if (i <= seg4) {
-                let t: f32 = <f32>(i - seg3) / <f32>nbez;
-                let u: f32 = 1.0 - t;
-                let uu: f32 = u * u;
-                let tt: f32 = t * t;
-                let uuu: f32 = uu * u;
-                let ttt: f32 = tt * t;
-                let k1: f32 = <f32>3.0 * uu * t;
-                let k2: f32 = <f32>3.0 * u * tt;
-                x = uuu * p2ex + k1 * c1x + k2 * c2x + ttt * p3sx;
-                z = uuu * p2ez + k1 * c1z + k2 * c2z + ttt * p3sz;
-            } else if (i <= seg5) {
-                let t: f32 = <f32>(i - seg4) / <f32>narc;
-                let a: f32 = PATH_INNER_A0 + (PATH_INNER_A1 - PATH_INNER_A0) * t;
-                x = PATH_INNER_R * <f32>Math.cos(<f64>a);
-                z = PATH_INNER_R * <f32>Math.sin(<f64>a);
-            } else if (i <= seg6) {
-                let t: f32 = <f32>(i - seg5) / <f32>nbez;
-                let u: f32 = 1.0 - t;
-                let uu: f32 = u * u;
-                let tt: f32 = t * t;
-                let uuu: f32 = uu * u;
-                let ttt: f32 = tt * t;
-                let k1: f32 = <f32>3.0 * uu * t;
-                let k2: f32 = <f32>3.0 * u * tt;
-                x = uuu * p3ex + k1 * d1x + k2 * d2x + ttt * p4sx;
-                z = uuu * p3ez + k1 * d1z + k2 * d2z + ttt * p4sz;
-            } else {
-                let t: f32 = <f32>(i - seg6) / <f32>narc;
-                let a: f32 = PATH_CORE_A0 + (PATH_CORE_A1 - PATH_CORE_A0) * t;
-                x = PATH_CORE_R * <f32>Math.cos(<f64>a);
-                z = PATH_CORE_R * <f32>Math.sin(<f64>a);
-            }
-            fx[i] = x;
-            fz[i] = z;
-            if (i > 0) {
+        let fine: i32 = 1;
+        let lane = 0;
+        while (lane < 5) {
+            let r = TRACK_LANE_R[lane];
+            let a0 = TRACK_LANE_A0[lane];
+            let a1 = TRACK_LANE_A1[lane];
+            let ka = 1;
+            while (ka <= arcSteps) {
+                let a = a0 + (a1 - a0) * <f32>ka / <f32>arcSteps;
+                let x = TRACK_RX * r * <f32>Math.cos(<f64>a);
+                let z = TRACK_Z0 + TRACK_RZ * r * <f32>Math.sin(<f64>a);
                 let dx = x - prevX;
                 let dz = z - prevZ;
                 acc += <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+                fx[fine] = x;
+                fz[fine] = z;
+                cum[fine] = acc;
+                prevX = x;
+                prevZ = z;
+                fine += 1;
+                ka += 1;
             }
-            cum[i] = acc;
-            prevX = x;
-            prevZ = z;
-            i += 1;
+            if (lane < 4) {
+                let r2 = TRACK_LANE_R[lane + 1];
+                let a2 = TRACK_LANE_A0[lane + 1];
+                let a1n = TRACK_LANE_A1[lane + 1];
+                let s1: f32 = a1 > a0 ? 1.0 : -1.0;
+                let s2: f32 = a1n > a2 ? 1.0 : -1.0;
+                let sa1 = <f32>Math.sin(<f64>a1);
+                let ca1 = <f32>Math.cos(<f64>a1);
+                let sa2 = <f32>Math.sin(<f64>a2);
+                let ca2 = <f32>Math.cos(<f64>a2);
+                let p0u = r * ca1;
+                let p0v = r * sa1;
+                let p3u = r2 * ca2;
+                let p3v = r2 * sa2;
+                let t1u = -sa1 * s1;
+                let t1v = ca1 * s1;
+                let t2u = -sa2 * s2;
+                let t2v = ca2 * s2;
+                let h = TRACK_HANDLES[lane];
+                let c1u = p0u + h * t1u;
+                let c1v = p0v + h * t1v;
+                let c2u = p3u - h * t2u;
+                let c2v = p3v - h * t2v;
+                let kb = 1;
+                while (kb <= bezSteps) {
+                    let t = <f32>kb / <f32>bezSteps;
+                    let u = 1.0 - t;
+                    let uu = u * u;
+                    let tt = t * t;
+                    let cA = 3.0 * uu * t;
+                    let cB = 3.0 * u * tt;
+                    let nu = uu * u * p0u + cA * c1u + cB * c2u + tt * t * p3u;
+                    let nv = uu * u * p0v + cA * c1v + cB * c2v + tt * t * p3v;
+                    let x = TRACK_RX * nu;
+                    let z = TRACK_Z0 + TRACK_RZ * nv;
+                    let dx = x - prevX;
+                    let dz = z - prevZ;
+                    acc += <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+                    fx[fine] = x;
+                    fz[fine] = z;
+                    cum[fine] = acc;
+                    prevX = x;
+                    prevZ = z;
+                    fine += 1;
+                    kb += 1;
+                }
+            }
+            lane += 1;
         }
-        this.pathLen = acc;
         // Build a logical measure along the path whose local rate is the
         // screen-projected tangent length (vertical/depth tangents counted by
         // sin(elevation)). Resampling physical positions uniformly in this
@@ -966,7 +915,7 @@ export class Sim {
         let kf = this.pathForeshorten;
         cumL[0] = 0.0;
         let fi = 1;
-        while (fi <= fine) {
+        while (fi < fine) {
             let dx = fx[fi] - fx[fi - 1];
             let dz = fz[fi] - fz[fi - 1];
             let fl = <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
@@ -980,12 +929,14 @@ export class Sim {
             cumL[fi] = cumL[fi - 1] + fl * w;
             fi += 1;
         }
-        let fineL = cumL[fine];
+        // pathInterp() indexes pathX/pathZ by d / pathLen * PATH_SAMPLES, so
+        // pathLen must equal the logical total the LUT is resampled in.
+        let fineL = cumL[fine - 1];
         let j = 0;
         let s = 0;
         while (s <= PATH_SAMPLES) {
             let target = fineL * <f32>s / <f32>PATH_SAMPLES;
-            while (j < fine - 1 && cumL[j + 1] < target) { j += 1; }
+            while (j < fine - 2 && cumL[j + 1] < target) { j += 1; }
             let seg = cumL[j + 1] - cumL[j];
             let f: f32 = 0.0;
             if (seg > 0.0000001) { f = (target - cumL[j]) / seg; }
@@ -1007,6 +958,7 @@ export class Sim {
             this.pathTZ[s] = tz / l;
             s += 1;
         }
+        this.pathLen = fineL;
         this.pathReady = true;
     }
 
@@ -1042,8 +994,8 @@ export class Sim {
 
     private setAimAngle(a: f32): void {
         let ang = a;
-        if (ang < -AIM_MAX) { ang = -AIM_MAX; }
-        if (ang > AIM_MAX) { ang = AIM_MAX; }
+        while (ang > 3.14159265) { ang -= 6.2831853; }
+        while (ang < -3.14159265) { ang += 6.2831853; }
         this.aimAngle = ang;
         this.aimX = <f32>Math.sin(<f64>ang);
         this.aimZ = -<f32>Math.cos(<f64>ang);
@@ -2088,15 +2040,70 @@ export class Sim {
         this.speedNow = 0.0;
     }
 
+    // Curated first tutorial wave: an amber opener (non-matching), a teal pair,
+    // and a violet pair so the SWAP prompt has an obvious match right beside
+    // the bell jar.
+    setupTutorialChain(): void {
+        this.ensurePath();
+        this.queueCount = 0;
+        this.spawnIndex = 0;
+        this.totalOrbs = 0;
+        this.remainingOrbs = 0;
+        this.deferredCount = 0;
+        this.activeColors = 3;
+        this.activeMask = 7;
+        let n = 14;
+        let head = this.pathLen - 0.28;
+        let minHead = <f32>n * SPACING + 0.30;
+        if (head < minHead) { head = minHead; }
+        if (head > this.pathLen - 0.05) { head = this.pathLen - 0.05; }
+        let order = new StaticArray<i32>(14);
+        order[0] = 0;
+        order[1] = 2;
+        order[2] = 2;
+        order[3] = 1;
+        order[4] = 2;
+        order[5] = 2;
+        order[6] = 1;
+        order[7] = 2;
+        order[8] = 2;
+        order[9] = 1;
+        order[10] = 2;
+        order[11] = 2;
+        order[12] = 1;
+        order[13] = 0;
+        let i = 0;
+        while (i < n) {
+            this.chainCode[i] = order[i];
+            this.chainDist[i] = head - <f32>i * SPACING;
+            this.seamFlag[i] = 0;
+            i += 1;
+        }
+        while (i < MAX_CHAIN) {
+            this.seamFlag[i] = 0;
+            i += 1;
+        }
+        this.chainCount = n;
+        this.hueCursor = 2;
+        this.heldHue = 0;
+        this.nextHue = 1;
+        // Open aimed at the lone amber head: firing amber there makes a pair
+        // without popping, leaving the violet pair intact for the SWAP lesson.
+        this.aimAt(this.pathPointX(head), this.pathPointZ(head));
+    }
+
     // Gentle looping tutorial wave: 6 normal orbs cycling exposure hues.
     private practiceRefill(): void {
         this.deferredCount = 0;
         this.spawnIndex = 0;
         this.queueCount = 0;
         let n = 6;
-        let head = this.pathLen * 0.28;
-        let alt = <f32>n * SPACING + 0.6;
-        if (alt < head) { head = alt; }
+        // Tutorial chain sits on the inner front lap beside the bell jar so the
+        // ghost's first aim, swap and match read clearly from the center.
+        let head = this.pathLen - 0.30;
+        let minHead = <f32>n * SPACING + 0.35;
+        if (head < minHead) { head = minHead; }
+        if (head > this.pathLen - 0.05) { head = this.pathLen - 0.05; }
         let i = 0;
         while (i < n) {
             this.chainCode[i] = i % 3;

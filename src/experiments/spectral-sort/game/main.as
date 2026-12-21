@@ -1288,6 +1288,7 @@ export class Game extends Layout {
     private startTutorial(replay: bool): void {
         this.sim.loadLevel(0);
         this.sim.practice = true;
+        this.sim.setupTutorialChain();
         this.tutOn = true;
         this.tutReplay = replay;
         this.bestShown = this.progBest[0];
@@ -2440,20 +2441,20 @@ export class Game extends Layout {
         let step = this.tutStep;
         if (step == TUT_WELCOME) {
             t.title = "THE VEIL STIRS";
-            t.body = "Spirits coil toward the cloche. Fire matching spirits into the chain to release them before the chain reaches the veil.";
+            t.body = "Spirits coil around the cloche. Fire matching spirits from the ghost in the jar into the chain to break the seal before it reaches the veil.";
             t.button = "BEGIN";
         } else if (step == TUT_AIM) {
             let touchUI = this.hud.portrait || this.hud.compact;
             t.title = touchUI ? "AIM & TAP TO FIRE" : "AIM & CLICK TO FIRE";
             t.body = touchUI
-                ? "Aim the launcher with the pointer or arrow keys, then tap or press Space to fire the held spirit."
-                : "Aim the launcher with the pointer or arrow keys, then click or press Space to fire the held spirit.";
+                ? "Aim the ghost's spirit orb with the pointer or arrow keys, then tap or press Space to fire."
+                : "Aim the ghost's spirit orb with the pointer or arrow keys, then click or press Space to fire.";
         } else if (step == TUT_MATCH) {
             t.title = "SWAP TO MATCH 3";
             t.body = "Use SWAP to bring the next spirit forward, then fire it into the matching pair to pop three.";
         } else if (step == TUT_DONE) {
             t.title = "CLEAR THE VEIL";
-            t.body = "Pop matching spirit chains and spare the candles. Don't let the chain reach the cloche.";
+            t.body = "Pop matching spirit chains and spare the candles. Don't let the chain close around the cloche.";
             t.button = "PLAY";
         }
         t.pointerTappable = t.button != "";
@@ -2545,7 +2546,7 @@ export class Game extends Layout {
         info.score = this.sim.score;
         info.newBest = this.newBestFlag;
         info.stars = (mode == MODE_CAMPAIGN && won) ? this.starsEarnedResult : 0;
-        info.title = won ? "SÉANCE COMPLETE" : "THE VEIL CLOSES";
+        info.title = won ? "SPIRIT UNBOUND" : "THE VEIL CLOSES";
         info.subtitle = "";
         info.stat1 = "";
         info.stat2 = "";

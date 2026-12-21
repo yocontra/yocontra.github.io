@@ -86,8 +86,8 @@ function tickShot(sim: Sim, maxSteps: i32): i32 {
 }
 
 function baseD(sim: Sim): f32 {
-    // ~50.65% along the four-lane serpentine is the middle front arc apex
-    // (x=0, z=1.40), a clear perpendicular tangent for aiming tests.
+    // ~50.65% along the five-lap oval labyrinth sits on the right side of
+    // lap 3, a clear aiming target from the center ghost emitter.
     return sim.pathLength() * 0.5065;
 }
 
@@ -303,19 +303,18 @@ export class SimTests extends Tests {
             test("path length and endpoints are deterministic", (expect) => {
                 let sim = new Sim();
                 let len = sim.pathLength();
-                expect.that(len > 13.5 && len < 15.5).is(true);
+                expect.that(len > 30.5 && len < 33.5).is(true);
                 expect.that(near(<f64>len, <f64>sim.pathLen)).is(true);
                 let sx = sim.pathPointX(0.0);
                 let sz = sim.pathPointZ(0.0);
                 let ex = sim.pathPointX(len);
                 let ez = sim.pathPointZ(len);
-                // Right outer start (1.714, 0.302), right-front veil basin (0.624, 0.36).
-                expect.that(near(<f64>sx, 1.7136)).is(true);
-                expect.that(near(<f64>sz, 0.3021)).is(true);
-                expect.that(sx > 0.0 && sz > 0.0).is(true);
-                expect.that(near(<f64>ex, 0.6235)).is(true);
-                expect.that(near(<f64>ez, 0.36)).is(true);
-                expect.that(ex > 0.0 && ez > 0.0).is(true);
+                // Back-right origin seal (0.985, -1.826), front-center veil basin (0, 0.802).
+                expect.that(nearEps(sx, 0.9851, 0.002)).is(true);
+                expect.that(nearEps(sz, -1.8263, 0.002)).is(true);
+                expect.that(sx > 0.0 && sz < 0.0).is(true);
+                expect.that(nearEps(ex, 0.0, 0.002)).is(true);
+                expect.that(nearEps(ez, 0.8016, 0.002)).is(true);
                 let sim2 = new Sim();
                 expect.that(near(<f64>sim2.pathLength(), <f64>len)).is(true);
                 expect.that(near(<f64>sim2.pathPointX(3.0), <f64>sim.pathPointX(3.0))).is(true);
@@ -324,7 +323,7 @@ export class SimTests extends Tests {
             test("path sampling is smooth with view-warped spacing", (expect) => {
                 let sim = new Sim();
                 let len = sim.pathLength();
-                let samples = 60;
+                let samples = 120;
                 let step = len / <f32>samples;
                 let px = sim.pathPointX(0.0);
                 let pz = sim.pathPointZ(0.0);
@@ -344,28 +343,31 @@ export class SimTests extends Tests {
                     i += 1;
                 }
                 expect.that(ok).is(true);
-                // Four nested front arcs cross x=0 at z ~1.74, 1.40, 1.06, 0.72.
-                let outer = false;
-                let mid = false;
-                let inner = false;
-                let core = false;
+                // Five nested oval laps cross x=0 at z ~2.00, 1.70, 1.40, 1.10, 0.80.
+                let l0 = false;
+                let l1 = false;
+                let l2 = false;
+                let l3 = false;
+                let l4 = false;
                 let k = 0;
-                while (k <= 360) {
-                    let d2 = len * <f32>k / 360.0;
+                while (k <= 720) {
+                    let d2 = len * <f32>k / 720.0;
                     let x2 = sim.pathPointX(d2);
                     if (x2 < 0.04 && x2 > -0.04) {
                         let z2 = sim.pathPointZ(d2);
-                        if (z2 > 1.70 && z2 < 1.78) { outer = true; }
-                        if (z2 > 1.36 && z2 < 1.44) { mid = true; }
-                        if (z2 > 1.02 && z2 < 1.10) { inner = true; }
-                        if (z2 > 0.68 && z2 < 0.76) { core = true; }
+                        if (z2 > 1.96 && z2 < 2.04) { l0 = true; }
+                        if (z2 > 1.66 && z2 < 1.74) { l1 = true; }
+                        if (z2 > 1.36 && z2 < 1.44) { l2 = true; }
+                        if (z2 > 1.06 && z2 < 1.14) { l3 = true; }
+                        if (z2 > 0.76 && z2 < 0.84) { l4 = true; }
                     }
                     k += 1;
                 }
-                expect.that(outer).is(true);
-                expect.that(mid).is(true);
-                expect.that(inner).is(true);
-                expect.that(core).is(true);
+                expect.that(l0).is(true);
+                expect.that(l1).is(true);
+                expect.that(l2).is(true);
+                expect.that(l3).is(true);
+                expect.that(l4).is(true);
             });
 
             test("path stays front-visible on table and away from shooter", (expect) => {
@@ -393,15 +395,15 @@ export class SimTests extends Tests {
                     if (sd < minShooter) { minShooter = sd; }
                     i += 1;
                 }
-                expect.that(maxR <= 1.80 && maxR > 1.70).is(true);
-                expect.that(minR >= 0.68 && minR <= 0.76).is(true);
-                expect.that(minZ >= 0.05).is(true);
-                expect.that(maxZ > 1.70 && maxZ < 1.80).is(true);
-                expect.that(minShooter > 0.35).is(true);
+                expect.that(maxR <= 2.20 && maxR > 2.00).is(true);
+                expect.that(minR >= 0.64 && minR <= 0.74).is(true);
+                expect.that(minZ < -1.80 && minZ > -2.00).is(true);
+                expect.that(maxZ > 1.94 && maxZ < 2.04).is(true);
+                expect.that(minShooter > 0.60).is(true);
                 expect.that(sim.shooterX == SHOOTER_X).is(true);
                 expect.that(sim.shooterY == SHOOTER_Y).is(true);
-                expect.that(near(<f64>sim.shooterZ, 2.15)).is(true);
-                expect.that(sim.shooterZ >= 2.05 && sim.shooterZ <= 2.25).is(true);
+                expect.that(near(<f64>sim.shooterZ, 0.0)).is(true);
+                expect.that(sim.shooterZ >= -0.05 && sim.shooterZ <= 0.05).is(true);
             });
 
             test("tangents are unit length and follow finite differences", (expect) => {
@@ -414,7 +416,7 @@ export class SimTests extends Tests {
                     let tx = sim.pathTangentX(d);
                     let tz = sim.pathTangentZ(d);
                     let tl = <f32>Math.sqrt(<f64>(tx * tx + tz * tz));
-                    if (!nearEps(tl, 1.0, 0.01)) { ok = false; }
+                    if (!nearEps(tl, 1.0, 0.02)) { ok = false; }
                     let x0 = sim.pathPointX(d - 0.02);
                     let z0 = sim.pathPointZ(d - 0.02);
                     let x1 = sim.pathPointX(d + 0.02);
@@ -444,37 +446,43 @@ export class SimTests extends Tests {
                 expect.that(sim.heldHue >= 0 && sim.heldHue < 5).is(true);
             });
 
-            test("aimAt points at target and aimRotate clamps to cone", (expect) => {
+            test("aimAt points at target and aimRotate wraps full circle", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
                 sim.aimAt(1.0, 1.15);
                 let tl = <f32>Math.sqrt(<f64>(sim.aimX * sim.aimX + sim.aimZ * sim.aimZ));
                 expect.that(nearEps(tl, 1.0, 0.001)).is(true);
-                // Direction should point toward (1.0, 1.15) from (0, 2.15).
-                expect.that(sim.aimX > 0.5 && sim.aimZ < 0.0).is(true);
+                // Direction points toward (1.0, 1.15) from the center (0, 0).
+                expect.that(sim.aimX > 0.5 && sim.aimZ > 0.5).is(true);
                 sim.aimRotate(100.0);
+                expect.that(sim.aimAngle >= -AIM_MAX - 0.0001).is(true);
                 expect.that(sim.aimAngle <= AIM_MAX + 0.0001).is(true);
-                expect.that(sim.aimAngle >= AIM_MAX - 0.0001).is(true);
                 sim.aimRotate(-100.0);
                 expect.that(sim.aimAngle >= -AIM_MAX - 0.0001).is(true);
-                expect.that(sim.aimAngle <= -AIM_MAX + 0.0001).is(true);
-                // Heading behind the shooter clamps into the forward cone (still -z).
-                sim.aimAt(0.0, 3.0);
-                expect.that(sim.aimZ < 0.0).is(true);
-                expect.that(sim.aimAngle <= AIM_MAX + 0.0001 && sim.aimAngle >= -AIM_MAX - 0.0001).is(true);
+                expect.that(sim.aimAngle <= AIM_MAX + 0.0001).is(true);
+                // Every cardinal direction is reachable around the center.
+                sim.aimAt(0.0, 2.0);
+                expect.that(sim.aimZ > 0.99 && sim.aimX < 0.01).is(true);
+                sim.aimAt(0.0, -2.0);
+                expect.that(sim.aimZ < -0.99 && sim.aimX < 0.01).is(true);
+                sim.aimAt(2.0, 0.0);
+                expect.that(sim.aimX > 0.99 && sim.aimZ < 0.01 && sim.aimZ > -0.01).is(true);
+                sim.aimAt(-2.0, 0.0);
+                expect.that(sim.aimX < -0.99 && sim.aimZ < 0.01 && sim.aimZ > -0.01).is(true);
             });
 
             test("aim guide reports table edge and chain hit point", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
-                sim.aimAt(0.0, 0.0);
+                // With an empty table, aim toward the back rim.
+                sim.aimAt(0.0, -2.0);
                 expect.that(sim.guideHit).is(false);
                 expect.that(sim.guideDist > 1.5).is(true);
                 let gx = sim.guideX;
                 let gz = sim.guideZ;
                 let gr = <f32>Math.sqrt(<f64>(gx * gx + gz * gz));
                 expect.that(nearEps(gr, TABLE_RADIUS, 0.03)).is(true);
-                // Put a ball straight ahead and check the guide stops on it.
+                // Place a ball on the right-side lap and check the guide stops on it.
                 let codes = new StaticArray<i32>(1);
                 let dists = new StaticArray<f32>(1);
                 codes[0] = orbCode(0, KIND_NORMAL);
@@ -482,8 +490,8 @@ export class SimTests extends Tests {
                 placeChain(sim, codes, dists, 1);
                 sim.aimAt(sim.ballX(0), sim.ballZ(0));
                 expect.that(sim.guideHit).is(true);
-                expect.that(sim.aimGuideDistance() < 1.2).is(true);
-                expect.that(sim.aimGuideDistance() > 0.2).is(true);
+                expect.that(sim.aimGuideDistance() < 1.6).is(true);
+                expect.that(sim.aimGuideDistance() > 0.5).is(true);
             });
 
             test("fire applies cooldown, consumes shot and reloads held from next", (expect) => {

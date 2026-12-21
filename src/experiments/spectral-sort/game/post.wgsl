@@ -374,19 +374,22 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     else if (q < 0.85) { dofN = 6; tightN = 4; midN = 3; wideN = 4; streakPairs = 1; }
 
     let land = smoothstep(0.95, 1.35, aspect);
-    let focus = mix(6.05, 4.02, land);
-    let nearStart = focus - mix(0.72, 1.10, land);
-    let farStart = focus + mix(0.62, 0.56, land);
-    let nearSpan = mix(1.00, 0.55, land);
-    let farSpan = mix(3.40, 3.80, land);
-    // Crisp photographic sharpness: only far room softens, gently.
-    let maxNear = clamp(res.y * 0.0035, 1.5, 5.0);
-    let maxFar = clamp(res.y * 0.015, 7.5, 16.0);
+    // Top-down stage camera sits ~8.5 units from the table; keep the whole
+    // tabletop, cloche, leads and props in crisp focus while distant walls and
+    // the sky plane still fall into the soft far-room treatment.
+    let focus: f32 = 8.53;
+    let nearStart: f32 = 4.55;
+    let farStart: f32 = 10.95;
+    let nearSpan: f32 = 2.2;
+    let farSpan: f32 = 4.0;
+    let maxNear = clamp(res.y * 0.0022, 1.0, 3.2);
+    let maxFar = clamp(res.y * 0.012, 6.0, 13.0);
 
     // Far room window (linear backdrop grade + haze + bloom attenuation).
-    // Old/sky plane sits at depth 14; new chamber planes grade in 6.7..10.6.
-    let farA = mix(7.6, 6.7, land);
-    let farB = mix(10.6, 9.6, land);
+    // In top-down view table/wall depths overlap (7.7..9.5), so only the sky
+    // plane and depths beyond the back wall receive the far-room grade.
+    let farA = 11.2;
+    let farB = 13.2;
 
     // Result-lose detector (render.as packs mood=0.18 + danger=1 on LOST,
     // winGlow=0; menu demo mood>=0.64, gameplay mood>=0.32 or danger<1).

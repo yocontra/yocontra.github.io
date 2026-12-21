@@ -53,6 +53,17 @@ import {
     KIND_CURSED,
     STATE_WON,
 } from "./sim";
+import {
+    TRACK_RX,
+    TRACK_RZ,
+    TRACK_Z0,
+    TRACK_LANE_R,
+    TRACK_LANE_A0,
+    TRACK_LANE_A1,
+    TRACK_HANDLES,
+    TRACK_SEG_LENS,
+    TRACK_TOTAL_LEN,
+} from "./track";
 
 export const UBO_SIZE: u32 = 1200;
 export const ORB_OFFSET: u32 = 176;
@@ -518,7 +529,9 @@ export class RenderCore {
         // h8
         let winGlow: f32 = 0.0;
         if (sim.state == STATE_WON) {
-            let w = <f32>sim.stateTimer / 0.5;
+            // Span the full pre-result beat so the jar-shatter breakout plays
+            // before the modal appears (RESULT_DELAY_WIN = 1.05s).
+            let w = <f32>sim.stateTimer / 1.05;
             if (w > 1.0) { w = 1.0; }
             winGlow = w;
         }
@@ -625,7 +638,7 @@ export class RenderCore {
         this.wf(172, this.quality);
 
         let count = 0;
-        let trackN = 14;
+        let trackN = 20;
         for (let i = 0; i < trackN; i++) {
             let u = <f32>i / <f32>trackN + t * 0.020;
             this.demoPathAt(u);
@@ -652,10 +665,15 @@ export class RenderCore {
         }
     }
 
+    // Normalized (u,v) point -> world oval mapping used by every demo sample.
+    private demoMap(u: f32, v: f32): void {
+        this.demoPX = TRACK_RX * u;
+        this.demoPZ = TRACK_Z0 + TRACK_RZ * v;
+    }
+
     private demoArc(R: f32, a0: f32, a1: f32, t: f32): void {
         let a = a0 + (a1 - a0) * t;
-        this.demoPX = R * <f32>Math.cos(<f64>a);
-        this.demoPZ = R * <f32>Math.sin(<f64>a);
+        this.demoMap(R * <f32>Math.cos(<f64>a), R * <f32>Math.sin(<f64>a));
     }
 
     private demoBezier(ax: f32, az: f32, bx: f32, bz: f32, cx: f32, cz: f32, dx: f32, dz: f32, t: f32): void {
@@ -664,121 +682,69 @@ export class RenderCore {
         let tt: f32 = t * t;
         let k1: f32 = 3.0 * uu * t;
         let k2: f32 = 3.0 * u * tt;
-        this.demoPX = uu * u * ax + k1 * bx + k2 * cx + tt * t * dx;
-        this.demoPZ = uu * u * az + k1 * bz + k2 * cz + tt * t * dz;
+        this.demoMap(uu * u * ax + k1 * bx + k2 * cx + tt * t * dx, uu * u * az + k1 * bz + k2 * cz + tt * t * dz);
     }
 
-    // Serpentine Zuma track point at normalized position u in [0,1). Mirrors
-    // sim.as path LUT: outer arc -> left hairpin -> middle arc -> right hairpin
-    // -> inner arc -> left hairpin -> core arc. Result in demoPX/demoPZ.
+    // Five-lap oval labyrinth point at normalized position u in [0,1). Mirrors
+    // sim.as path LUT (lanes, tangent hairpins, front basin) via track.as.
     private demoPathAt(u: f32): void {
-        let R1: f32 = 1.74;
-        let A10: f32 = 0.17453293;
-        let A11: f32 = 2.96705973;
-        let R2: f32 = 1.40;
-        let A20: f32 = 2.86233997;
-        let A21: f32 = 0.27925268;
-        let R3: f32 = 1.06;
-        let A30: f32 = 0.38397244;
-        let A31: f32 = 2.75762022;
-        let R4: f32 = 0.72;
-        let A40: f32 = 2.65290046;
-        let A41: f32 = 0.52359878;
-        let L1: f32 = (A11 - A10) * R1;
-        let LB1: f32 = 0.69158111;
-        let L2: f32 = (A20 - A21) * R2;
-        let LB2: f32 = 0.68398007;
-        let L3: f32 = (A31 - A30) * R3;
-        let LB3: f32 = 0.62858917;
-        let L4: f32 = (A40 - A41) * R4;
-        let tot: f32 = L1 + LB1 + L2 + LB2 + L3 + LB3 + L4;
         let uu = u - <f32>Math.floor(<f64>u);
-        let s0 = uu * tot;
-        if (s0 < L1) {
-            this.demoArc(R1, A10, A11, s0 / L1);
-            return;
+        let s = uu * TRACK_TOTAL_LEN;
+        let lane = 0;
+        while (lane < 5) {
+            let La = TRACK_SEG_LENS[lane * 2];
+            if (s < La) {
+                this.demoArc(TRACK_LANE_R[lane], TRACK_LANE_A0[lane], TRACK_LANE_A1[lane], s / La);
+                return;
+            }
+            s -= La;
+            if (lane < 4) {
+                let Lb = TRACK_SEG_LENS[lane * 2 + 1];
+                if (s < Lb) {
+                    let tt = s / Lb;
+                    let r1 = TRACK_LANE_R[lane];
+                    let a1 = TRACK_LANE_A1[lane];
+                    let a0s = TRACK_LANE_A0[lane];
+                    let r2 = TRACK_LANE_R[lane + 1];
+                    let a2 = TRACK_LANE_A0[lane + 1];
+                    let a2e = TRACK_LANE_A1[lane + 1];
+                    let s1: f32 = a1 > a0s ? 1.0 : -1.0;
+                    let s2: f32 = a2e > a2 ? 1.0 : -1.0;
+                    let sa1 = <f32>Math.sin(<f64>a1);
+                    let ca1 = <f32>Math.cos(<f64>a1);
+                    let sa2 = <f32>Math.sin(<f64>a2);
+                    let ca2 = <f32>Math.cos(<f64>a2);
+                    let p0u = r1 * ca1;
+                    let p0v = r1 * sa1;
+                    let p3u = r2 * ca2;
+                    let p3v = r2 * sa2;
+                    let h = TRACK_HANDLES[lane];
+                    let c1u = p0u + h * (-sa1 * s1);
+                    let c1v = p0v + h * (ca1 * s1);
+                    let c2u = p3u - h * (-sa2 * s2);
+                    let c2v = p3v - h * (ca2 * s2);
+                    this.demoBezier(p0u, p0v, c1u, c1v, c2u, c2v, p3u, p3v, tt);
+                    return;
+                }
+                s -= Lb;
+            }
+            lane += 1;
         }
-        let s1 = s0 - L1;
-        if (s1 < LB1) {
-            let tt = s1 / LB1;
-            let p1ex = R1 * <f32>Math.cos(<f64>A11);
-            let p1ez = R1 * <f32>Math.sin(<f64>A11);
-            let t1ex = -<f32>Math.sin(<f64>A11);
-            let t1ez = <f32>Math.cos(<f64>A11);
-            let p2sx = R2 * <f32>Math.cos(<f64>A20);
-            let p2sz = R2 * <f32>Math.sin(<f64>A20);
-            let t2sx = <f32>Math.sin(<f64>A20);
-            let t2sz = -<f32>Math.cos(<f64>A20);
-            let b1x = p1ex + 0.34 * t1ex;
-            let b1z = p1ez + 0.34 * t1ez;
-            let b2x = p2sx - 0.34 * t2sx;
-            let b2z = p2sz - 0.34 * t2sz;
-            this.demoBezier(p1ex, p1ez, b1x, b1z, b2x, b2z, p2sx, p2sz, tt);
-            return;
-        }
-        let s2 = s1 - LB1;
-        if (s2 < L2) {
-            this.demoArc(R2, A20, A21, s2 / L2);
-            return;
-        }
-        let s3 = s2 - L2;
-        if (s3 < LB2) {
-            let tt = s3 / LB2;
-            let p2ex = R2 * <f32>Math.cos(<f64>A21);
-            let p2ez = R2 * <f32>Math.sin(<f64>A21);
-            let t2ex = <f32>Math.sin(<f64>A21);
-            let t2ez = -<f32>Math.cos(<f64>A21);
-            let p3sx = R3 * <f32>Math.cos(<f64>A30);
-            let p3sz = R3 * <f32>Math.sin(<f64>A30);
-            let t3sx = -<f32>Math.sin(<f64>A30);
-            let t3sz = <f32>Math.cos(<f64>A30);
-            let c1x = p2ex + 0.34 * t2ex;
-            let c1z = p2ez + 0.34 * t2ez;
-            let c2x = p3sx - 0.34 * t3sx;
-            let c2z = p3sz - 0.34 * t3sz;
-            this.demoBezier(p2ex, p2ez, c1x, c1z, c2x, c2z, p3sx, p3sz, tt);
-            return;
-        }
-        let s4 = s3 - LB2;
-        if (s4 < L3) {
-            this.demoArc(R3, A30, A31, s4 / L3);
-            return;
-        }
-        let s5 = s4 - L3;
-        if (s5 < LB3) {
-            let tt = s5 / LB3;
-            let p3ex = R3 * <f32>Math.cos(<f64>A31);
-            let p3ez = R3 * <f32>Math.sin(<f64>A31);
-            let t3ex = -<f32>Math.sin(<f64>A31);
-            let t3ez = <f32>Math.cos(<f64>A31);
-            let p4sx = R4 * <f32>Math.cos(<f64>A40);
-            let p4sz = R4 * <f32>Math.sin(<f64>A40);
-            let t4sx = <f32>Math.sin(<f64>A40);
-            let t4sz = -<f32>Math.cos(<f64>A40);
-            let d1x = p3ex + 0.30 * t3ex;
-            let d1z = p3ez + 0.30 * t3ez;
-            let d2x = p4sx - 0.30 * t4sx;
-            let d2z = p4sz - 0.30 * t4sz;
-            this.demoBezier(p3ex, p3ez, d1x, d1z, d2x, d2z, p4sx, p4sz, tt);
-            return;
-        }
-        let s6 = s5 - LB3;
-        this.demoArc(R4, A40, A41, s6 / L4);
+        this.demoArc(TRACK_LANE_R[4], TRACK_LANE_A0[4], TRACK_LANE_A1[4], 1.0);
     }
 
     // World -> normalized screen uv (0..1, top-left origin). Result in px/py.
     // Mirrors the camera rig in scene.wgsl (UBO v2: pointer parallax, shake, zoom).
     project(wx: f32, wy: f32, wz: f32, aspect: f32): void {
-        let land = smoothstep(0.95, 1.35, aspect);
         let baseRox: f32 = 0.0;
-        let baseRoy: f32 = 4.773 + (1.86 - 4.773) * land;
-        let baseRoz: f32 = 4.455 + (4.38 - 4.455) * land;
+        let baseRoy: f32 = 8.2;
+        let baseRoz: f32 = 2.35;
         let baseTax: f32 = 0.0;
-        let baseTay: f32 = 0.30 + (0.26 - 0.30) * land;
-        let baseTaz: f32 = 0.38 + (0.24 - 0.38) * land;
-        let focalP: f32 = aspect * 2.75;
-        if (focalP > 1.96) { focalP = 1.96; }
-        let focal: f32 = focalP + (2.62 - focalP) * land;
+        let baseTay: f32 = 0.10;
+        let baseTaz: f32 = 0.05;
+        let focalP: f32 = aspect * 4.78;
+        if (focalP > 3.86) { focalP = 3.86; }
+        let focal: f32 = focalP;
 
         // UBO v2 camera modifiers (h9 = pointerX, pointerY, shake, zoom).
         // Fixed stage camera matching scene.wgsl cameraBasis()/cameraRay().
@@ -835,16 +801,15 @@ export class RenderCore {
     // returns false when the ray is parallel/behind the camera (planeOk mirrors it).
     screenToPlane(uvx: f32, uvy: f32, planeY: f32): bool {
         let aspect = <f32>this.renderW / <f32>this.renderH;
-        let land = smoothstep(0.95, 1.35, aspect);
         let baseRox: f32 = 0.0;
-        let baseRoy: f32 = 4.773 + (1.86 - 4.773) * land;
-        let baseRoz: f32 = 4.455 + (4.38 - 4.455) * land;
+        let baseRoy: f32 = 8.2;
+        let baseRoz: f32 = 2.35;
         let baseTax: f32 = 0.0;
-        let baseTay: f32 = 0.30 + (0.26 - 0.30) * land;
-        let baseTaz: f32 = 0.38 + (0.24 - 0.38) * land;
-        let focalP: f32 = aspect * 2.75;
-        if (focalP > 1.96) { focalP = 1.96; }
-        let focal: f32 = focalP + (2.62 - focalP) * land;
+        let baseTay: f32 = 0.10;
+        let baseTaz: f32 = 0.05;
+        let focalP: f32 = aspect * 4.78;
+        if (focalP > 3.86) { focalP = 3.86; }
+        let focal: f32 = focalP;
 
         // Fixed stage camera matching scene.wgsl cameraBasis()/cameraRay().
         let rox = baseRox;
@@ -995,11 +960,4 @@ export class RenderCore {
         renderer.drawImage(canvas.image, this.blitSampler, BlendMode.srcOver, 1);
         renderer.restore();
     }
-}
-
-function smoothstep(edge0: f32, edge1: f32, x: f32): f32 {
-    let t = (x - edge0) / (edge1 - edge0);
-    if (t < 0.0) { t = 0.0; }
-    if (t > 1.0) { t = 1.0; }
-    return t * t * (3.0 - 2.0 * t);
 }

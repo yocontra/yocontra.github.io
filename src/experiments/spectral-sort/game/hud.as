@@ -2821,6 +2821,77 @@ export class Hud {
             }
         }
 
+        // Chapter I slot 5 — Hands in the Dark: two spirit hands reach for a
+        // planchette on a lettered talking board. Dedicated motif so the plate
+        // matches its title instead of reusing the generic chalice art.
+        if (idx == 4) {
+            this.glowCircle(renderer, cx, cy - s * 0.02, s * 0.38, aR, aG, aB, 78);
+            // Talking board: slanted dark slab with brass rim and arc of letters.
+            this.fillEllipse(renderer, cx, cy + s * 0.23, s * 0.40, s * 0.16, Color.rgba(18, 15, 12, 238));
+            this.fillEllipse(renderer, cx, cy + s * 0.215, s * 0.37, s * 0.14, Color.rgba(tR + 12, tG + 10, tB + 8, 245));
+            this.strokeEllipse(renderer, cx, cy + s * 0.23, s * 0.40, s * 0.16, 2.0, Color.rgba(aR, aG, aB, 205));
+            this.strokeEllipse(renderer, cx, cy + s * 0.225, s * 0.33, s * 0.115, 1.0, Color.rgba(aR, aG, aB, 116));
+            for (let i = 0; i < 9; i++) {
+                let la = 0.45 + <f64>i * 0.28;
+                let lx = cx + Math.cos(la) * s * 0.29;
+                let ly = cy + s * 0.225 + Math.sin(la) * s * 0.092;
+                this.drawLine(renderer, lx, ly - s * 0.016, lx + s * 0.012, ly + s * 0.016, s * 0.010, Color.rgba(246, 236, 212, 180));
+                if ((i % 2) == 0) {
+                    this.drawLine(renderer, lx - s * 0.010, ly - s * 0.005, lx + s * 0.016, ly - s * 0.005, s * 0.008, Color.rgba(246, 236, 212, 140));
+                }
+            }
+            // Planchette: ivory heart-shaped pointer with a glowing window.
+            let px0 = cx;
+            let py0 = cy + s * 0.055;
+            this.glowCircle(renderer, px0, py0 + s * 0.035, s * 0.20, aR, aG, aB, 120);
+            this.fillCircle(renderer, px0 - s * 0.070, py0, s * 0.082, Color.rgba(244, 236, 218, 232));
+            this.fillCircle(renderer, px0 + s * 0.070, py0, s * 0.082, Color.rgba(244, 236, 218, 232));
+            this.fillPoly4(renderer, px0 - s * 0.142, py0 + s * 0.035, px0 + s * 0.142, py0 + s * 0.035, px0 + s * 0.092, py0 + s * 0.175, px0 - s * 0.092, py0 + s * 0.175, Color.rgba(244, 236, 218, 232));
+            this.strokeCircle(renderer, px0, py0 + s * 0.06, s * 0.042, 1.8, Color.rgba(aR, aG, aB, 220));
+            this.fillCircle(renderer, px0, py0 + s * 0.06, s * 0.026, Color.rgba(210, 240, 250, 235));
+            this.fillCircle(renderer, px0 - s * 0.006, py0 + s * 0.052, s * 0.010, Color.rgba(255, 252, 242, 245));
+            // Left spectral hand reaching in from the dark.
+            let lhC = Color.rgba(214, 230, 238, 224);
+            let lhS = Color.rgba(164, 190, 206, 196);
+            this.fillEllipse(renderer, cx - s * 0.32, cy + s * 0.095, s * 0.105, s * 0.070, lhS);
+            this.fillEllipse(renderer, cx - s * 0.205, cy + s * 0.085, s * 0.120, s * 0.082, lhC);
+            this.drawLine(renderer, cx - s * 0.155, cy + s * 0.045, cx - s * 0.055, cy + s * 0.018, s * 0.034, lhC);
+            this.drawLine(renderer, cx - s * 0.145, cy + s * 0.075, cx - s * 0.038, cy + s * 0.070, s * 0.036, lhC);
+            this.drawLine(renderer, cx - s * 0.155, cy + s * 0.110, cx - s * 0.060, cy + s * 0.128, s * 0.034, lhC);
+            this.drawLine(renderer, cx - s * 0.185, cy + s * 0.140, cx - s * 0.115, cy + s * 0.178, s * 0.030, lhS);
+            // Right spectral hand, slightly lower and reaching across.
+            let rhC = Color.rgba(204, 222, 232, 218);
+            let rhS = Color.rgba(154, 180, 198, 190);
+            this.fillEllipse(renderer, cx + s * 0.32, cy + s * 0.140, s * 0.105, s * 0.066, rhS);
+            this.fillEllipse(renderer, cx + s * 0.205, cy + s * 0.128, s * 0.118, s * 0.078, rhC);
+            this.drawLine(renderer, cx + s * 0.150, cy + s * 0.086, cx + s * 0.052, cy + s * 0.082, s * 0.034, rhC);
+            this.drawLine(renderer, cx + s * 0.150, cy + s * 0.120, cx + s * 0.045, cy + s * 0.134, s * 0.036, rhC);
+            this.drawLine(renderer, cx + s * 0.165, cy + s * 0.154, cx + s * 0.082, cy + s * 0.184, s * 0.032, rhS);
+            this.drawLine(renderer, cx + s * 0.200, cy + s * 0.170, cx + s * 0.135, cy + s * 0.212, s * 0.028, rhS);
+            // Crisp spectral fingers reaching onto the planchette rim.
+            let hCol = Color.rgba(234, 247, 252, 242);
+            let hCol2 = Color.rgba(188, 216, 232, 218);
+            this.drawLine(renderer, cx - s * 0.44, cy + s * 0.18, cx - s * 0.27, cy + s * 0.115, s * 0.095, hCol2);
+            this.fillEllipse(renderer, cx - s * 0.225, cy + s * 0.10, s * 0.10, s * 0.075, hCol);
+            this.drawLine(renderer, cx - s * 0.18, cy + s * 0.035, cx - s * 0.035, cy + s * 0.005, s * 0.030, hCol);
+            this.drawLine(renderer, cx - s * 0.17, cy + s * 0.070, cx - s * 0.015, cy + s * 0.060, s * 0.032, hCol);
+            this.drawLine(renderer, cx - s * 0.18, cy + s * 0.105, cx - s * 0.040, cy + s * 0.120, s * 0.030, hCol);
+            this.drawLine(renderer, cx - s * 0.22, cy + s * 0.140, cx - s * 0.105, cy + s * 0.185, s * 0.026, hCol2);
+            this.drawLine(renderer, cx - s * 0.235, cy + s * 0.060, cx - s * 0.130, cy + s * 0.005, s * 0.028, hCol2);
+            this.drawLine(renderer, cx + s * 0.44, cy + s * 0.225, cx + s * 0.27, cy + s * 0.155, s * 0.095, hCol2);
+            this.fillEllipse(renderer, cx + s * 0.225, cy + s * 0.145, s * 0.10, s * 0.072, hCol);
+            this.drawLine(renderer, cx + s * 0.18, cy + s * 0.085, cx + s * 0.045, cy + s * 0.072, s * 0.030, hCol);
+            this.drawLine(renderer, cx + s * 0.175, cy + s * 0.120, cx + s * 0.030, cy + s * 0.125, s * 0.032, hCol);
+            this.drawLine(renderer, cx + s * 0.190, cy + s * 0.155, cx + s * 0.065, cy + s * 0.175, s * 0.030, hCol);
+            this.drawLine(renderer, cx + s * 0.230, cy + s * 0.185, cx + s * 0.145, cy + s * 0.225, s * 0.026, hCol2);
+            this.drawLine(renderer, cx + s * 0.240, cy + s * 0.105, cx + s * 0.150, cy + s * 0.045, s * 0.028, hCol2);
+            // cold mist curls between the fingertips
+            this.glowCircle(renderer, cx, cy + s * 0.055, s * 0.21, 214, 238, 250, 115);
+            this.drawArc(renderer, cx - s * 0.04, cy + s * 0.015, s * 0.13, s * 0.014, Color.rgba(230, 244, 250, 176), 3.2, 5.0, 12);
+            this.drawArtFinish(renderer, x, y, w, h, rad, s, idx * 7 + 3, aR, aG, aB);
+            return;
+        }
+
         if (slot == 0) {
             // Spirit orb with orbit rings and rising wisps
             let R = s * 0.185;
@@ -3836,9 +3907,9 @@ export class Hud {
         this.fillRound(renderer, x, y0 + 3.0, w, h, rad, Color.rgba(0, 0, 0, 54));
         if (unlocked) {
             this.fillRoundGradStops(renderer, x, y0, w, h, rad, [
-                GradientStop(0.0, Color.rgba(32, 26, 20, 228)),
-                GradientStop(0.55, Color.rgba(20, 16, 13, 236)),
-                GradientStop(1.0, Color.rgba(11, 9, 8, 240)),
+                GradientStop(0.0, Color.rgba(34, 28, 21, 250)),
+                GradientStop(0.55, Color.rgba(22, 18, 14, 252)),
+                GradientStop(1.0, Color.rgba(12, 10, 8, 254)),
             ]);
             this.fillRoundGradStops(renderer, x + 1.0, y0 + 1.0, w - 2.0, h * 0.40, Math.max(1.0, rad - 1.0), [
                 GradientStop(0.0, Color.rgba(255, 236, 200, 14)),
@@ -3847,10 +3918,10 @@ export class Hud {
             this.strokeRound(renderer, x + 0.6, y0 + 0.6, w - 1.2, h - 1.2, rad, 1.1, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(100.0 + 84.0 * hov)));
         } else {
             this.fillRoundGradStops(renderer, x, y0, w, h, rad, [
-                GradientStop(0.0, Color.rgba(24, 20, 16, 234)),
-                GradientStop(1.0, Color.rgba(12, 10, 8, 242)),
+                GradientStop(0.0, Color.rgba(27, 22, 17, 248)),
+                GradientStop(1.0, Color.rgba(14, 12, 10, 252)),
             ]);
-            this.strokeRound(renderer, x + 0.6, y0 + 0.6, w - 1.2, h - 1.2, rad, 1.05, Color.rgba(204, 190, 166, 60));
+            this.strokeRound(renderer, x + 0.6, y0 + 0.6, w - 1.2, h - 1.2, rad, 1.05, Color.rgba(212, 198, 172, 82));
         }
         let pd = p ? 14.0 : (c ? 14.0 : 12.0);
         let dia = h - pd * 2.0;
@@ -3866,8 +3937,8 @@ export class Hud {
         let dl = this.lblHonorDesc;
         let vl = this.lblHonorVal;
         if (nl == null || dl == null || vl == null) { return; }
-        let nameCol = unlocked ? Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B) : Color.rgba(226, 214, 194, 194);
-        let descCol = unlocked ? Color.rgba(232, 220, 200, 188) : Color.rgba(212, 200, 180, 158);
+        let nameCol = unlocked ? Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B) : Color.rgba(236, 224, 204, 224);
+        let descCol = unlocked ? Color.rgba(238, 228, 210, 226) : Color.rgba(224, 212, 192, 198);
         let nTh = this.textH(nl);
         let dTh = this.textH(dl);
         let nLH = nTh * 1.06;
@@ -3888,8 +3959,9 @@ export class Hud {
         if (barW < 60.0) { barW = 60.0; }
         let barH = p ? 7.0 : (c ? 8.0 : 6.0);
         let barY = y0 + h - pd - 12.0;
-        this.fillRound(renderer, tx, barY - 1.2, barW + 2.4, barH + 2.4, (barH + 2.4) * 0.5, Color.rgba(6, 5, 4, 150));
-        this.fillRound(renderer, tx, barY, barW, barH, barH * 0.5, Color.rgba(240, 228, 208, 40));
+        this.fillRound(renderer, tx, barY - 1.2, barW + 2.4, barH + 2.4, (barH + 2.4) * 0.5, Color.rgba(6, 5, 4, 190));
+        this.fillRound(renderer, tx, barY, barW, barH, barH * 0.5, Color.rgba(236, 224, 198, 88));
+        this.strokeRound(renderer, tx + 0.5, barY + 0.5, barW - 1.0, Math.max(1.0, barH - 1.0), barH * 0.5, 1.0, Color.rgba(236, 224, 198, 58));
         if (frac > 0.001) {
             let fw = barW * frac;
             if (fw < barH) { fw = barH; }
@@ -3903,7 +3975,7 @@ export class Hud {
             }
         }
         let vlx = tx + barW + 14.0;
-        this.drawLabel(renderer, vl, vlx, barY + barH * 0.5 - vl.th * 0.5, unlocked ? Color.rgb(242, 216, 160) : Color.rgba(212, 200, 180, 186), 0, 1.0, 1.0, false);
+        this.drawLabel(renderer, vl, vlx, barY + barH * 0.5 - vl.th * 0.5, unlocked ? Color.rgb(250, 228, 178) : Color.rgba(234, 222, 202, 226), 0, 1.0, 1.0, false);
     }
 
     // ---- play HUD: top bar, Zuma aim guide + controls, banners, tutorial
@@ -5162,8 +5234,8 @@ export class Hud {
         } else {
             let topH = c ? 190.0 : 250.0;
             this.fillRectGradV(renderer, 0.0, 0.0, this.bw, topH, [
-                GradientStop(0.0, Color.rgba(4, 3, 3, 150)),
-                GradientStop(0.55, Color.rgba(4, 3, 3, 52)),
+                GradientStop(0.0, Color.rgba(4, 3, 3, 192)),
+                GradientStop(0.55, Color.rgba(4, 3, 3, 88)),
                 GradientStop(1.0, Color.rgba(4, 3, 3, 0)),
             ]);
             let sy = dock.y - (c ? 100.0 : 120.0);
@@ -5176,8 +5248,9 @@ export class Hud {
                 GradientStop(1.0, Color.rgba(4, 3, 3, 255)),
             ]);
             if (!c) {
-                // Dark soft radial breath behind the wordmark block.
-                this.glowCircle(renderer, cx, 92.0, 520.0, 4, 3, 3, 86);
+                // Soft dark veil behind the wordmark keeps track orbs from
+                // glowing through the title lettering.
+                this.glowCircle(renderer, cx, 86.0, 575.0, 4, 3, 3, 176);
             }
         }
 
@@ -5190,7 +5263,7 @@ export class Hud {
         if (p) {
             wmY = this.topPad + 68.0;
             wmMax = Math.min(this.bw - 96.0, 660.0);
-            this.glowCircle(renderer, lcx, wmY + 46.0, 360.0, 4, 3, 3, 96);
+            this.glowCircle(renderer, lcx, wmY + 46.0, 380.0, 4, 3, 3, 142);
         } else if (c) {
             wmY = this.topPad + 56.0;
             wmMax = Math.min(this.bw - this.pad * 2.0 - 220.0, 880.0);
@@ -5201,6 +5274,7 @@ export class Hud {
         let wmSc = wm != null ? this.fitScale(wm, wmMax) : 1.0;
         let wmH = wm != null ? wm.th * wmSc : 60.0;
         if (wm != null) {
+            if (c) { this.glowCircle(renderer, lcx, wmY + wmH * 0.5, 330.0, 4, 3, 3, 140); }
             let wl = c ? 180.0 : (p ? 230.0 : 300.0);
             this.glowCircle(renderer, lcx, wmY + wmH * 0.5, wl, 255, 214, 150, 22);
             this.drawFit(renderer, wm, lcx, wmY, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, wmMax, true);
@@ -5812,6 +5886,7 @@ export class Hud {
 
     private resultTitleTitle(raw: string): string {
         if (raw == "SÉANCE COMPLETE") { return "Séance Complete"; }
+        if (raw == "SPIRIT UNBOUND") { return "Spirit Unbound"; }
         if (raw == "THE VEIL CLOSES") { return "The Veil Closes"; }
         if (raw == "MIDNIGHT LOOP") { return "Midnight Loop"; }
         return raw;

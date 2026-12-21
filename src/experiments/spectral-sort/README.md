@@ -10,18 +10,21 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 
 ## Gameplay
 
-- **Aim and fire** spirit orbs from the launcher into a winding chain of coloured orbs.
-  The guide defaults to the chain orb nearest the launcher, so the opening aim line always
-  reads toward the chain. A shot inserts where it strikes; **3 or more matching** in a row
-  pop, gaps accelerate closed, and newly joined groups cascade for combo bonus.
-- **The chain** flows along a front-visible four-lane serpentine around the cloche (14.53
-  world units across four arcs and three hairpins), and the table's raised occult track
-  follows the exact same route. If its head reaches the veil basin, a candle is
-  extinguished and the chain is pushed back; lose all three candles and the run ends.
-  Clear the level's orb queue to win; campaign stars are 3/2/1 for 0/1/2 candles lost.
+- **Aim and fire** spirit orbs from the ghost trapped inside the central bell jar. The
+  top-down camera keeps radial aiming intuitive in all 360° around the jar; a shot inserts
+  where it strikes, **3 or more matching** in a row pop, gaps accelerate closed, and newly
+  joined groups cascade for combo bonus.
+- **The chain** spirals along a long five-lap oval labyrinth wrapping the cloche (32.84
+  world units; ~32 logical after view warp) built from concentric arcs in normalized
+  space, tangent-continuous hairpins and two offset hairpin sockets. The table's raised
+  occult track follows the exact same route. If its head reaches the veil basin, a candle
+  is extinguished and the chain is pushed back; lose all three candles and the run ends.
+  Clearing the queue shatters the jar and frees the spirit (`Spirit Unbound`); campaign
+  stars are 3/2/1 for 0/1/2 candles lost.
 - **Orb kinds:** normal colours, **wildcard** (joker, matches any colour), and veiled/
   cursed spirit variants that award bonus points and feed collection stats.
-- **Shooter:** held orb + next-orb preview + swap; shooter orb colours are always drawn
+- **Shooter:** center ghost emitter at (0, 0, 0.30) with full-circle aim, held orb +
+  next-orb preview + swap; shooter orb colours are always drawn
   from colours present in the active chain so streams cannot become unwinnable. 0.16 s
   cooldown; fired orbs fly at 4.0 u/s and collide via swept checks.
 - **Modes:** 300-level campaign (12 chapters × 25, existing queue/name/speed bank mapped
@@ -30,7 +33,8 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   Veiled Tide, Wild Hunt, Cursed Choir), **Midnight Loop** (continuous stream, colours
   3→4→5 at 10/28 released, ramping speed, never wins).
 - **Tutorial:** four-step interactive practice flow — welcome card, aim/fire step,
-  match-3 step, done card — with skip/replay support.
+  swap-into-matching-pair step (curated amber opener, violet pairs and teal singles so
+  SWAP is required), done card — with skip/replay support.
 - **Meta:** Spirit Album (60 photographs, 12 centerpieces, 24 curios, 80 honors), save v3
   (`SS3:...`) with legacy migration, toasts, streaks, bests, result modals.
 
@@ -105,19 +109,22 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   analytically once per primary ray; the dynamic pass reuses `shadeOrbCore` with exact
   ray-sphere normals and plate-depth occlusion. Track evaluation keeps precomputed polar
   angles, skipped hairpin boxes, and up-facing-only orb caustic pools.
-- **Serpentine track:** a low raised obsidian channel generated from an exact, leak-free
-  track SDF along the sim path (four lanes: outer R=1.74 10°→170°, left hairpin, middle
-  R=1.40 164°→16°, right hairpin, inner R=1.06 22°→158°, left hairpin, core R=0.72
-  152°→30°; total 14.53 units). The crown sits at y=0.122 while a shallow carved cradle
-  dips to y=0.094 along the spine; chain orbs rest at y=0.194 (larger special kinds lift
-  by their extra radius) seated cleanly above the shelf. Each lane carries a broad
-  flat-topped satin-brass ribbon inlay with sparse pearl cabochons; the rounded outer
-  walls use satin shading so the channel stays dark jewelled lacquer rather than neon.
-  Planar inlays are height-gated to their top/tabletop surface. A conservative top-plane
-  step bound above the raised slab prevents edge-on foreground tunneling. Inlaid rings,
-  rune marks and polished wood grain spread across the séance table; a glowing circular
-  launcher dais sits at the front spawn, a crescent-horn goal gate and origin collar mark
-  the right-hand track terminals, and four flanking candelabra frame the front corners.
+- **Oval labyrinth track:** a low raised obsidian channel generated from an exact,
+  leak-free track SDF along the sim path (five normalized laps R=1.00/0.86/0.72/0.58/0.44
+  mapped to an oval x=1.60u, z=-0.14+2.14v, plus four tangent-continuous cubic hairpins;
+  total ~32.84 world units). The crown sits at y=0.122 while a shallow carved cradle dips
+  along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their extra
+  radius). Each lane carries a satin-brass ribbon inlay with sparse pearl cabochons and a
+  glowing spectral trough; the narrower 0.094 bevel keeps five laps readable. Planar
+  inlays are height-gated to their top/tabletop surface. A conservative top-plane step
+  bound prevents edge-on foreground tunneling. Inlaid rings, rune marks and polished wood
+  grain spread across the séance table; a back-right origin seal and front-center veil
+  basin mark the track terminals, and candles, cards and specimen props frame the table.
+- **Top-down stage:** camera at (0, 8.2, 2.35) looking at (0, 0.10, 0.05), focal fitted
+  per aspect (`min(aspect*4.78, 3.86)`). The phone portrait view fills the screen with the
+  table and oval track; baked post focus is retuned to the ~8.5-unit top-down distance.
+  On win, `h8.z` drives a jar-shatter flash, radial spirit shafts, flying glass shards and
+  a rising freed-spirit wisp before the `Spirit Unbound` result modal.
 - **3D orbs:** analytic spherical glass/jewel shading (ball-lens refracted room gradient,
   spherical key falloff, softbox glint + window reflection, Fresnel rim, warm candle
   bounce, inner liquid currents, bottom caustic crescent, neighbour contact AO, and track
@@ -151,10 +158,11 @@ game/
   rive.yaml        main: Game, scripting: wasm, artboard 1920x1080
   game.rml         Artboard + Root Layout + ScriptedLayout("main.as") + Bridge ViewModel
                    + FontAssets (Cormorant/Spectral/Jost) + audio assets
-  sim.as           Zuma simulation: 512-sample equal-arc serpentine path LUT, default aim
-                   toward nearest chain orb, queue streaming, swept collision/insertion,
-                   match/cascade, combo/score, candles/breach/rewind, practice loop,
-                   Daily/Weekly/Endless, writeOrbs, events + legacy stubs
+  track.as         shared five-lap oval labyrinth geometry + segment lengths
+  sim.as           Zuma simulation: 1024-sample logical-warped oval path LUT, 360° center
+                   aim, queue streaming, swept collision/insertion, match/cascade,
+                   combo/score, candles/breach/rewind, curated tutorial wave, practice
+                   loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
   sim_test.as      57 AnimaScript tests
   levels.as        generated 300-level campaign queue/name/speed/colour bank
   collection.as    generated Spirit Album data + unlock helpers
