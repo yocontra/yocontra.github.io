@@ -183,9 +183,9 @@ function measure(label: string, samples: Sample[], release: number) {
     label === 'networked observing another rider'
       ? samples
       : samples.filter((sample) => sample.at <= release)
-  if (
-    !(first && before.some((sample) => Math.hypot(sample.x - first.x, sample.z - first.z) > 2.5))
-  ) {
+  if (!(
+    first && before.some((sample) => Math.hypot(sample.x - first.x, sample.z - first.z) > 2.5)
+  )) {
     throw new Error(`${label}: blocked path did not travel2.5m`)
   }
   const settled = after.find((_, index) =>

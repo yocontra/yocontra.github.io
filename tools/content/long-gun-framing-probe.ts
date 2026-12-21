@@ -57,14 +57,12 @@ function assertFinishMaps(instances: MeshInstance[], weapon: HeldWeapon): void {
       instance.node.enabled && !instance.skinInstance && instance.material?.name === 'Gun',
   )
   const finish = heldMesh?.material
-  if (
-    !(
-      finish instanceof StandardMaterial &&
-      finish.diffuseMap &&
-      finish.normalMap &&
-      finish.glossMap
-    )
-  ) {
+  if (!(
+    finish instanceof StandardMaterial &&
+    finish.diffuseMap &&
+    finish.normalMap &&
+    finish.glossMap
+  )) {
     throw new Error(`Missing native ${weapon} finish maps`)
   }
 }
@@ -87,18 +85,16 @@ export function captureFraming(weapon: HeldWeapon, identifyParts = false) {
   const domain = session.world.players[session.selfSlot]
   const player = session.players.get(session.selfId)
   const profile = SIGHTS.get(weapon)
-  if (
-    !(
-      app &&
-      camera instanceof Entity &&
-      camera.camera &&
-      actor instanceof Entity &&
-      layer &&
-      domain &&
-      player &&
-      profile
-    )
-  ) {
+  if (!(
+    app &&
+    camera instanceof Entity &&
+    camera.camera &&
+    actor instanceof Entity &&
+    layer &&
+    domain &&
+    player &&
+    profile
+  )) {
     throw new Error('Native framing actors are not ready')
   }
   const canvas = app.graphicsDevice.canvas as HTMLCanvasElement

@@ -116,14 +116,12 @@ function stripCoveredShirt(primitive: Primitive, ranges: Range[], obsolete: Rang
   const keep: number[] = []
   for (let i = 0; i < indices.getCount(); i += 3) {
     const triangle = [indices.getScalar(i), indices.getScalar(i + 1), indices.getScalar(i + 2)]
-    if (
-      !(
-        triangle.every((vertex) => obsolete.some((range) => inside(vertex, range))) ||
-        triangle.every(test) ||
-        (triangle.every((vertex) => decorative.some((range) => inside(vertex, range))) &&
-          triangle.some(test))
-      )
-    ) {
+    if (!(
+      triangle.every((vertex) => obsolete.some((range) => inside(vertex, range))) ||
+      triangle.every(test) ||
+      (triangle.every((vertex) => decorative.some((range) => inside(vertex, range))) &&
+        triangle.some(test))
+    )) {
       keep.push(...triangle)
     }
   }

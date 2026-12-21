@@ -121,12 +121,10 @@ export class GameInput {
       )
       const release = (event: PointerEvent): void => {
         this.held.delete(event.pointerId)
-        if (
-          !(
-            (bit === Buttons.aim && this.settings.adsMode === 'toggle') ||
-            [...this.held.values()].includes(bit)
-          )
-        ) {
+        if (!(
+          (bit === Buttons.aim && this.settings.adsMode === 'toggle') ||
+          [...this.held.values()].includes(bit)
+        )) {
           button.classList.remove('held')
         }
       }

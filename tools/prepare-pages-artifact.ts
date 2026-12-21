@@ -153,12 +153,10 @@ async function omitUnusedCharacterTextures(
     }
   }
   for (const [source, derivative] of Object.entries(encodings)) {
-    if (
-      !(
-        source.startsWith(`/${characterDirectory}/`) &&
-        derivative.startsWith(`/${characterDirectory}/`)
-      )
-    ) {
+    if (!(
+      source.startsWith(`/${characterDirectory}/`) &&
+      derivative.startsWith(`/${characterDirectory}/`)
+    )) {
       continue
     }
     const name = characterInput.exec(source.slice(characterDirectory.length + 2))?.groups?.name

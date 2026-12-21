@@ -202,16 +202,14 @@ export function qualifyProductionFixture(options: {
   ) {
     problems.push('Actual native renderer tier differs from the explicit override')
   }
-  if (
-    !(
-      build?.qaFlag &&
-      build.releaseEngine &&
-      !build.dirty &&
-      build.source === source &&
-      build.endSource === source &&
-      build.contentManifestSha256 === options.contentHash
-    )
-  ) {
+  if (!(
+    build?.qaFlag &&
+    build.releaseEngine &&
+    !build.dirty &&
+    build.source === source &&
+    build.endSource === source &&
+    build.contentManifestSha256 === options.contentHash
+  )) {
     problems.push('Clean matching QA build/content and release-engine provenance unavailable')
   }
   if (
@@ -255,15 +253,13 @@ export function qualifyProductionFixture(options: {
     problems.push('Authoritative ordinary/stress population not established')
   }
   const first = authority[0]?.self
-  if (
-    !(
-      first &&
-      authority.some(
-        ({ self }) =>
-          self && Math.hypot(self.x - first.x, self.z - first.z) > 0.5 && self.shots > first.shots,
-      )
+  if (!(
+    first &&
+    authority.some(
+      ({ self }) =>
+        self && Math.hypot(self.x - first.x, self.z - first.z) > 0.5 && self.shots > first.shots,
     )
-  ) {
+  )) {
     problems.push('Authoritative movement and firing not confirmed')
   }
   for (const type of ['glass_break', 'kill', 'respawn']) {

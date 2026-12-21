@@ -136,9 +136,11 @@ export async function remotePlayoutProof() {
     if (after.sourceRms < 0.01 || after.cloneRms < 0.01 || after.receiveRms < 0.01) {
       throw new Error('Native remote signal failed')
     }
-    if (
-      !(element.muted && element.defaultMuted && after.inbound.some((stat) => stat.duration > 0))
-    ) {
+    if (!(
+      element.muted &&
+      element.defaultMuted &&
+      after.inbound.some((stat) => stat.duration > 0)
+    )) {
       throw new Error('Silent activation or actual decoding failed')
     }
     playout.dispose()

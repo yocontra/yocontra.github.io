@@ -46,15 +46,13 @@ export async function dressDuelBluffs(document: Document) {
   const bluff = primitives?.[0]
   const positions = bluff?.getAttribute('POSITION')?.getArray()
   const uv = bluff?.getAttribute('TEXCOORD_0')
-  if (
-    !(
-      bluff &&
-      primitives?.length === 1 &&
-      positions &&
-      uv &&
-      bluff.getMaterial()?.getName() === 'ambiance.canvas'
-    )
-  ) {
+  if (!(
+    bluff &&
+    primitives?.length === 1 &&
+    positions &&
+    uv &&
+    bluff.getMaterial()?.getName() === 'ambiance.canvas'
+  )) {
     throw new Error('Duel bluff source mesh changed')
   }
 

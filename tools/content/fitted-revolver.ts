@@ -122,15 +122,13 @@ export async function fitRevolver(source: string, target: string): Promise<void>
   const position = old?.getAttribute('POSITION')
   const index = old?.getIndices()
   const faces = index?.getArray()
-  if (
-    !(
-      mesh &&
-      old &&
-      position &&
-      index &&
-      (faces instanceof Uint16Array || faces instanceof Uint32Array)
-    )
-  ) {
+  if (!(
+    mesh &&
+    old &&
+    position &&
+    index &&
+    (faces instanceof Uint16Array || faces instanceof Uint32Array)
+  )) {
     throw new Error(`Missing native revolver shell for ${target}`)
   }
   const groups = connectedFaces(position, faces)

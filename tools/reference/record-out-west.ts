@@ -14,29 +14,25 @@ import { captureRoundReturn } from './round-return.ts'
 import { captureSaloonRoute, prepareRouteAudio } from './saloon-route.ts'
 
 const [origin, output, tier, group, size = '812x375'] = process.argv.slice(2)
-if (
-  !(
-    origin &&
-    output &&
-    (tier === 'low' || tier === 'high') &&
-    ['campaign', 'noon', 'dusk', 'night', 'roof', 'round', 'bar'].includes(group ?? '')
-  )
-) {
+if (!(
+  origin &&
+  output &&
+  (tier === 'low' || tier === 'high') &&
+  ['campaign', 'noon', 'dusk', 'night', 'roof', 'round', 'bar'].includes(group ?? '')
+)) {
   throw new Error(
     'Expected URL EVIDENCE_DIR low|high campaign|noon|dusk|night|roof|round|bar [WIDTHxHEIGHT]',
   )
 }
 const [width, height] = size.split('x').map(Number)
-if (
-  !(
-    width &&
-    height &&
-    Number.isInteger(width) &&
-    Number.isInteger(height) &&
-    width > 0 &&
-    height > 0
-  )
-) {
+if (!(
+  width &&
+  height &&
+  Number.isInteger(width) &&
+  Number.isInteger(height) &&
+  width > 0 &&
+  height > 0
+)) {
   throw new Error('Expected a positive viewport such as 1280x720')
 }
 const ticksPerFrame = Number(process.env.OW_CAPTURE_TICKS_PER_FRAME ?? 0)

@@ -350,20 +350,18 @@ export async function installFrontierSandstone(document: Document) {
   const cloudUv = land?.getAttribute('TEXCOORD_1')?.getArray()
   const landIndices = land?.getIndices()
   const source = landIndices?.getArray()
-  if (
-    !(
-      mesh &&
-      masonry &&
-      buffer &&
-      landIndices &&
-      positions instanceof Float32Array &&
-      normals instanceof Int16Array &&
-      colors instanceof Uint8Array &&
-      dirtUv instanceof Float32Array &&
-      cloudUv instanceof Float32Array &&
-      source instanceof Uint16Array
-    )
-  ) {
+  if (!(
+    mesh &&
+    masonry &&
+    buffer &&
+    landIndices &&
+    positions instanceof Float32Array &&
+    normals instanceof Int16Array &&
+    colors instanceof Uint8Array &&
+    dirtUv instanceof Float32Array &&
+    cloudUv instanceof Float32Array &&
+    source instanceof Uint16Array
+  )) {
     throw new Error('Cannot find the packed Frontier terrain and shared sandstone material')
   }
   const ground = { positions, normals, colors, dirtUv, cloudUv }

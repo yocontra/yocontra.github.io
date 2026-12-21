@@ -46,14 +46,12 @@ export class ShotFeedback<T> {
     shotId: number,
     now: number,
   ): { duplicate: boolean; predicted: T | undefined } {
-    if (
-      !(
-        Number.isSafeInteger(shotId) &&
-        shotId >= 0 &&
-        Number.isSafeInteger(spawnTick) &&
-        spawnTick >= 0
-      )
-    ) {
+    if (!(
+      Number.isSafeInteger(shotId) &&
+      shotId >= 0 &&
+      Number.isSafeInteger(spawnTick) &&
+      spawnTick >= 0
+    )) {
       throw new Error('The town was updated. Reload the page to play.')
     }
     const rider = this.incarnation(id, spawnTick)

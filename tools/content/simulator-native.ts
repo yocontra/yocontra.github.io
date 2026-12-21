@@ -142,20 +142,18 @@ export function webFrame(value: unknown, page?: PageState): Frame | undefined {
         : []
     }
     const canvas = page?.canvas
-    if (
-      !(
-        page &&
-        canvas &&
-        entry.type === 'WebAccessibilityObjectWrapper' &&
-        entry.label === 'Out West game' &&
-        Array.isArray(entry.traits) &&
-        entry.traits.includes('WebContent') &&
-        canvas.x >= 0 &&
-        canvas.y >= 0 &&
-        canvas.x + canvas.width <= page.width &&
-        canvas.y + canvas.height <= page.height
-      )
-    ) {
+    if (!(
+      page &&
+      canvas &&
+      entry.type === 'WebAccessibilityObjectWrapper' &&
+      entry.label === 'Out West game' &&
+      Array.isArray(entry.traits) &&
+      entry.traits.includes('WebContent') &&
+      canvas.x >= 0 &&
+      canvas.y >= 0 &&
+      canvas.x + canvas.width <= page.width &&
+      canvas.y + canvas.height <= page.height
+    )) {
       return []
     }
     const scale = frame.width / canvas.width
