@@ -6,7 +6,7 @@ Eric Schoffstall's site: a static Astro build for GitHub Pages, a Cloudflare Wor
 ## Quick start
 
 ```bash
-# Node >=22.23.4 (or Node 26) and Bun 1.4.4
+mise install             # Bun, Node, Python and hk from mise.toml
 bun install
 bun dev                  # http://localhost:4321
 ```
@@ -28,6 +28,7 @@ bun run check            # lint, format, type checks, tests and asset checks
 bun run test             # API and client tests
 bun run typecheck        # Astro component checks and tsrs for every TypeScript project
 bun run fix              # apply lint fixes and format source
+bun run lint:type-aware  # type-aware Oxlint with tsrs (report only, not in check)
 bun run build            # static build into dist/
 ```
 
@@ -35,10 +36,11 @@ Oxlint checks TypeScript and Oxfmt formats it. Biome also enforces the projectâ€
 rules and checks Astro, CSS and JSON. Astro uses Vite with Rolldown. Wrangler uploads the
 Rolldown Worker bundle and its WebAssembly modules. Wrangler ships esbuild as a dependency.
 
-`bun run check` is the gate CI runs. A pre-push hook runs it too; enable once per clone:
+`bun run check` is the gate CI runs. A pre-push hook runs it too. hk installs the hook; run
+this once per clone (the last command removes the old `.githooks` setting, if it is set):
 
 ```bash
-git config core.hooksPath .githooks
+mise install && hk install --mise && git config --unset core.hooksPath
 ```
 
 ## Layout

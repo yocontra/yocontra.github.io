@@ -13,7 +13,7 @@ Posts live in `src/content/blog/` as either `.md` (plain Markdown) or `.mdx` (Ma
 Every post in `src/content/blog/` **must** read like a real engineer talking to peers and makers, never like AI-generated filler.
 
 1. **Always run `humanizer` before finishing any post.** Apply `/Users/contra/.agents/skills/humanizer/SKILL.md` across the entire file (title, description, prose, and captions) before committing.
-2. **Pass Vale prose linting (`scripts/vale-lint.sh`).** Configured in `.vale.ini` with rules in `styles/Blog/` (`Filler`, `Wordiness`, `AISlop`, `EmDash`) plus `write-good`, and enforced in `bun run check:static`, `.githooks/pre-push`, and CI.
+2. **Pass Vale prose linting (`scripts/vale-lint.sh`).** Configured in `.vale.ini` with rules in `styles/Blog/` (`Filler`, `Wordiness`, `AISlop`, `EmDash`) plus `write-good`, and enforced in `bun run check:static`, the pre-push hook, and CI.
 3. **Hard style rules:**
    - **No AI vocabulary or templates:** no `delve`, `pivotal`, `landscape`, `game-changer`, `seamlessly`, `utilize`, `table stakes`, `unlock`, `simply`, `obviously`, `it's not just X, it's Y`, or `in this post, we will...`.
    - **No em-dashes (`—`) in prose.** Use periods, commas, parentheses, or colons instead.

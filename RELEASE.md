@@ -29,7 +29,7 @@ Service-worker updates wait for existing games to close. Activation preserves do
 non-HTML assets, including the decoder and KTX2 files, while keeping the new shell HTML.
 `bun tools/test-playcanvas-cache.ts` verifies that transition and offline byte integrity in a real browser.
 
-Run `bun run check` before pushing, or enable the hook (`git config core.hooksPath .githooks`).
+Run `bun run check` before pushing, or install the hook (`hk install --mise`, see the README).
 The `Check` workflow gives a second, clean-runner result on every push.
 
 ## One-time setup (done)
