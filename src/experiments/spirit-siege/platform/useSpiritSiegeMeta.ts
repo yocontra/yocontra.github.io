@@ -1,9 +1,5 @@
 import { type Dispatch, type SetStateAction, useCallback, useRef } from 'react'
-import {
-  ACHIEVEMENTS,
-  getAchievementProgress,
-  HOME_UPGRADES,
-} from '../config/progression.ts'
+import { ACHIEVEMENTS, getAchievementProgress, HOME_UPGRADES } from '../config/progression.ts'
 import type { DailyGoalKind, GameState, HomeUpgradeId, StageWinReward } from '../types.ts'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
@@ -19,11 +15,7 @@ export interface SpiritSiegeMetaHandlers {
 
 const GOAL_LIFETIME_KEY: Record<
   DailyGoalKind,
-  | 'totalGhostsStopped'
-  | 'totalCombos'
-  | 'totalPowersUsed'
-  | 'totalUpgradesL3'
-  | 'totalEarlyWaves'
+  'totalGhostsStopped' | 'totalCombos' | 'totalPowersUsed' | 'totalUpgradesL3' | 'totalEarlyWaves'
 > = {
   stop_ghosts: 'totalGhostsStopped',
   trigger_combos: 'totalCombos',
