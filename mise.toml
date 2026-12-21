@@ -1,0 +1,10 @@
+# Tool versions for local work, hooks and CI. Vale stays pinned in .vale-version
+# (scripts/vale-lint.sh and the CI tarball step read it).
+min_version = "2026.9.7"
+
+[tools]
+bun = "1.4.4"
+node = "24.14.1"
+# tests/simulator-schedule.py and tools/build-fonts.ts call python3 from PATH.
+python = "3.12"
+hk = "2.18.0"
