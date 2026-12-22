@@ -80,20 +80,23 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   - **Bake (first frame, layout resize, chapter change):** a neutral static UBO (no orbs,
     fixed stage camera, three lit candles, emitters at rest) runs the full look-01
     raymarch (`scene.wgsl` static branch) into an RGBA16F HDR target (radiance + ray
-    distance), then `post.wgsl` once into the RGBA16F static plate (display color in rgb,
-    linear ray depth × 1/16 in alpha). This is a one-time cost; there is no adaptive
-    resolution tier or pixel ladder.
+    distance), then `post.wgsl` once into a raw RGBA16F plate (display color in rgb,
+    linear ray depth × 1/16 in alpha), then `fxaa.wgsl` once into the final baked plate,
+    preserving alpha depth so dynamic occlusion stays exact. All three passes are a
+    one-time cost; there is no adaptive resolution tier or pixel ladder.
   - **Per frame:** the `scene.wgsl` dynamic branch samples the plate once, merges orb hit
     tests and halo glows in one ray-sphere loop, shades the nearest hit against the plate
     depth, adds ghost/candle/emitter glows, extinguishes baked flames for unlit candles,
     applies the ghost flare and the display-space reactive overlays (flash, resonance,
     burst, ghostPop, win, wrong, lose, danger), then writes straight to the
-    native-resolution GPU canvas. No raymarch, material shading, DOF, bloom stack, FXAA,
-    post pass or per-frame resolution change runs.
+    native-resolution GPU canvas. No raymarch, material shading, DOF, bloom stack or
+    per-frame post resolves; only the thin pixel band straddling a pearl silhouette runs
+    a 9-tap coverage blend, and every final pixel receives a static 8-bit dither.
   - **Native pixels:** `computeTarget` sets the 3D target to `round(layout × DPR)` with no
     pixel budget; the Rive canvas uses its natural DPR via `resizeDrawingSurfaceToCanvas()`
-    and `web/perf.ts` / `CanvasBackingRatio` was removed. The FXAA pass and shader are
-    removed because 3D, canvas and vector HUD all share the display's true pixel grid.
+    and `web/perf.ts` / `CanvasBackingRatio` was removed. Static geometry gets the
+    one-time display FXAA pass; moving pearls get subpixel silhouette coverage; 3D,
+    canvas and vector HUD all share the display's true pixel grid.
   - **Camera presentation:** the stage camera is fixed in the baked plate. Impact shake,
     win/urgency zoom push and menu drift/zoom are applied as one 2D layer transform in
     `draw()` (the scale opens the margin for a clamped offset; at rest in gameplay this is
@@ -114,8 +117,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   leak-free track SDF along the sim path (five normalized laps R=1.00/0.86/0.72/0.58/0.44
   mapped to an oval x=RX·u, z=0.50+2.05v with RX=2.00 landscape / 1.60 portrait, plus four
   tangent-continuous cubic player-side hairpins; total ~41.86 world units). The crown sits at y=0.122 while a shallow carved cradle dips
-  along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their extra
-  radius). Each lane carries a satin-brass ribbon inlay with sparse pearl cabochons and a
+  along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their
+  extra radius). Each lane carries one continuous satin-brass ribbon inlay (no
+  sub-pixel cabochon chain that would break into dotted sparkle on phones) beside a
   glowing spectral trough; the narrower 0.094 bevel keeps five laps readable. Planar
   inlays are height-gated to their top/tabletop surface. A conservative top-plane step
   bound prevents edge-on foreground tunneling. Inlaid rings, rune marks and polished wood
@@ -129,12 +133,17 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   to 1.60), and baked post depth thresholds follow the same aspect blend.
   On win, `h8.z` drives a jar-shatter flash, radial spirit shafts, flying glass shards and
   a rising freed-spirit wisp before the `Spirit Unbound` result modal.
-- **3D orbs:** analytic spherical glass/jewel shading (ball-lens refracted room gradient,
-  spherical key falloff, softbox glint + window reflection, Fresnel rim, warm candle
-  bounce, inner liquid currents, bottom caustic crescent, neighbour contact AO, and track
-  contact shadows/caustics). All 5 hues and veiled/cracked/wild/cursed/lead/resonant
-  variants remain. The dynamic pass adds orb halos, wide bloom spill and the resonance
-  ring; static table reflections are part of the baked plate.
+- **3D orbs:** analytic spherical glass/jewel shading: a 5-tap band-limited plate
+  refraction through clear crystal, slow coherent liquid currents (droplet lattice fixed
+  in liquid space), a curved wetting meniscus rising up the glass walls, pooled bottom
+  caustic, directional Fresnel contour, widened studio highlight banks (no sub-pixel
+  pow-1400 sparkle), warm candle bounce, neighbour contact AO and track contact
+  shadows. Pearl silhouettes use a 9-tap subpixel coverage band so moving orbs stay
+  smooth without supersampling interiors; dynamic glows are statically dithered to avoid
+  8-bit banding. All 5 hues and veiled/cracked/wild/cursed/lead/resonant variants remain,
+  and the HUD held/next orbs mirror the same crystal-cap, curved-meniscus glass look.
+  The dynamic pass adds orb halos, wide bloom spill and the resonance ring; static table
+  reflections are part of the baked plate.
 - **Apparition:** a luminous pearlescent shroud spirit inside the clear bell cloche —
   softly pointed hood crest, layered gauze veil and draped body tapering into a wispy
   scalloped train, paired glowing eyes in a cool shadowed face, pulsing heart-light core,
@@ -142,11 +151,13 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   has a glass dome, knob finial, specular window reflection and silhouette strips. The
   design and base pose live in the baked plate; the dynamic pass flairs the ghost on
   mood/pop/flash/win.
-- **Post (`post.wgsl`):** runs once at bake — depth-masked chapter grades, hue-preserving
-  ACES rolloff, protected jewel orbs and warm practicals, tightened DOF, softened vignette,
-  dither/film grain, cue-reactive bloom/streak/CA — and writes plate alpha as normalized
-  linear depth. Per-frame reactive cues are recreated cheaply in `scene.wgsl`'s dynamic
-  branch.
+- **Post (`post.wgsl` + `fxaa.wgsl`):** runs once at bake — depth-masked chapter grades,
+  hue-preserving ACES rolloff, protected jewel orbs and warm practicals, tightened DOF,
+  softened vignette, restrained film grain (0.0085; heavy grain read as sandy speckle on
+  the static plate), dither, cue-reactive bloom/streak/CA — writes plate alpha as
+  normalized linear depth, then `fxaa.wgsl` smooths sub-pixel geometry in display space
+  while preserving depth. Per-frame reactive cues are recreated cheaply in
+  `scene.wgsl`'s dynamic branch.
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
@@ -181,6 +192,7 @@ game/
   scene.wgsl       gothic séance scene: static bake branch (raymarch + shading) and dynamic
                    branch (plate sample + analytic pearls + glows + cue overlays)
   post.wgsl        bake-only film post pipeline; writes display color + normalized depth
+  fxaa.wgsl        bake-only display-space FXAA pass over the post plate (depth preserved)
   audio/*.wav      42 synthesized SFX/ambient assets (ambient 10.0 s @ 32 kHz)
   fonts/*.ttf      Cormorant Garamond SemiBold/Italic, Spectral Regular/Italic,
                    Jost Regular/Medium (OFL)
@@ -237,17 +249,24 @@ bun run build
 - **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
   **59/59 passed**. Headless `--commands` / `--screenshot` renders at 1365×768, 844×390,
   1024×768, 768×1024, 390×844 and 375×812 confirm the encircling ring, player-side
-  hairpins, front entry/basin alignment and legible ghost across layouts.
-- **Simulator (iPhone 13 mini, iOS 27.0, Rive CLI iOS player over live-link):** layout
-  `375×811.8 @2.88`, 3D/canvas target **1080×2338** (full native pixels), fixed full
-  quality. Title and dense level 61 gameplay logged steady 0.8 s windows at
-  **59.95–60.04 fps**; unrelated host processes kept load averages around 460–800 and
-  caused occasional 50–56 fps windows. A temporary 4× identical dynamic-draw stress held
-  ~60 fps at the same native target, confirming the per-frame pass has desktop-GPU
-  headroom; the one-time plate bake fits inside the launch settle window. Simulator
-  screenshots at 1080×2340 were inspected: native rails/plates are crisp, glass pearls
-  carry highlights and glow, aim line/target ring align with 3D orbs, and the title camera
-  drift shows no edge gaps.
+  hairpins, front entry/basin alignment and legible ghost across layouts; post-polish
+  renders confirm smooth continuous brass rails, clear liquid-cap glass orbs with
+  antialiased silhouettes, matching crystal dock previews and clean plate edges.
+- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60.00 fps sampled
+  windows; advance mean 0.048 ms (p95 0.076 ms), render mean 3.511 ms (p50 3.35 ms,
+  p95 6.57 ms, max 8.39 ms), memory 57 → 57 wasm pages over 60 frames.
+- **Simulator (iPhone 13 mini, iOS 27.3, Rive CLI iOS player over live-link,
+  `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338** (full
+  native pixels), fixed full quality. Final build re-measured: title/demo (20 moving
+  glass pearls) logged **59.98–60.05 fps** across 0.8 s windows, and the in-run
+  tutorial welcome after tapping Begin logged **59.98–60.05 fps** (single transient
+  56 fps window on the tap transition). An earlier dense level 61 run also held steady
+  0.8 s windows at **59.95–60.04 fps**. Unrelated host processes during measurements
+  caused occasional 50–56 fps windows; isolating the mini player restored 60 fps.
+  Simulator screenshots at 1080×2340 were inspected at native scale: continuous brass
+  rails are clean, glass pearls show clear caps/liquid bodies without dot-chain
+  sparkle, rim edges are smooth, aim/HUD stay crisp, and the full ring encircles the
+  ghost with no edge gaps.
 - **Web checks:** `astro check` **0 errors / 0 warnings / 0 hints** (46 files);
   `oxlint --deny-warnings` and `biome check` clean on the changed TS/Astro files;
   `bun run build` succeeded (**21 pages**) with local hashed/preloaded `rive.wasm`.

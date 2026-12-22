@@ -80,17 +80,22 @@ export class RenderCore {
     context: Context? = null;
     canvas: GPUCanvas? = null;
     hdr: GPUTexture? = null;
+    rawPlate: GPUTexture? = null;
     plate: GPUTexture? = null;
     hdrView: GPUTextureView? = null;
+    rawPlateView: GPUTextureView? = null;
     plateView: GPUTextureView? = null;
     scenePipeline: GPUPipeline? = null;
     dynamicPipeline: GPUPipeline? = null;
     postPipeline: GPUPipeline? = null;
+    fxaaPipeline: GPUPipeline? = null;
     sceneLayout: GPUBindGroupLayout? = null;
     postLayout: GPUBindGroupLayout? = null;
+    fxaaLayout: GPUBindGroupLayout? = null;
     sceneGroup: GPUBindGroup? = null;
     bakeGroup: GPUBindGroup? = null;
     postGroup: GPUBindGroup? = null;
+    fxaaGroup: GPUBindGroup? = null;
     sampler: GPUSampler? = null;
     blitSampler: ImageSampler = ImageSampler();
     ubo: GPUBuffer? = null;
@@ -153,8 +158,9 @@ export class RenderCore {
         this.context = context;
         let scene = context.shader("scene");
         let post = context.shader("post");
-        if (scene == null || post == null) {
-            context.log("render: missing shader scene/post");
+        let fxaa = context.shader("fxaa");
+        if (scene == null || post == null || fxaa == null) {
+            context.log("render: missing shader scene/post/fxaa");
             return false;
         }
         let canvas = context.gpuCanvas(1280, 720);
@@ -202,14 +208,25 @@ export class RenderCore {
         postDesc.colorTargets = [postTarget];
         this.postPipeline = new GPUPipeline(postDesc);
 
+        // Final display-space FXAA over the baked plate (one-time cost).
+        let fxaaDesc = new GPUPipelineDesc();
+        fxaaDesc.vertexModule = fxaa;
+        fxaaDesc.fragmentModule = fxaa;
+        let fxaaTarget = new GPUColorTargetDesc();
+        fxaaTarget.format = this.hdrFormat;
+        fxaaDesc.colorTargets = [fxaaTarget];
+        this.fxaaPipeline = new GPUPipeline(fxaaDesc);
+
         let sceneLayout = GPUBindGroupLayout.fromShader(scene, 0);
         let postLayout = GPUBindGroupLayout.fromShader(post, 0);
-        if (sceneLayout == null || postLayout == null) {
+        let fxaaLayout = GPUBindGroupLayout.fromShader(fxaa, 0);
+        if (sceneLayout == null || postLayout == null || fxaaLayout == null) {
             context.log("render: no bind group layout");
             return false;
         }
         this.sceneLayout = sceneLayout;
         this.postLayout = postLayout;
+        this.fxaaLayout = fxaaLayout;
         this.sampler = new GPUSampler(
             Filter.linear,
             Filter.linear,
@@ -281,7 +298,14 @@ export class RenderCore {
         hdrDesc.format = this.hdrFormat;
         hdrDesc.renderTarget = true;
         let hdr = new GPUTexture(hdrDesc);
-        // Static plate: display-space color in rgb, linear depth in alpha.
+        // Raw baked plate (post output) and antialiased display plate sampled
+        // every frame by the dynamic pass.
+        let rawPlateDesc = new GPUTextureDesc();
+        rawPlateDesc.width = w;
+        rawPlateDesc.height = h;
+        rawPlateDesc.format = this.hdrFormat;
+        rawPlateDesc.renderTarget = true;
+        let rawPlate = new GPUTexture(rawPlateDesc);
         let plateDesc = new GPUTextureDesc();
         plateDesc.width = w;
         plateDesc.height = h;
@@ -289,15 +313,19 @@ export class RenderCore {
         plateDesc.renderTarget = true;
         let plate = new GPUTexture(plateDesc);
         let hdrView = hdr.view();
+        let rawPlateView = rawPlate.view();
         let plateView = plate.view();
         this.hdr = hdr;
+        this.rawPlate = rawPlate;
         this.plate = plate;
         this.hdrView = hdrView;
+        this.rawPlateView = rawPlateView;
         this.plateView = plateView;
         this.bakePending = true;
 
         let postL = this.postLayout;
         let sceneL = this.sceneLayout;
+        let fxaaL = this.fxaaLayout;
         let sampler = this.sampler;
         let ubo = this.ubo;
         let bakeUbo = this.bakeUbo;
@@ -310,6 +338,16 @@ export class RenderCore {
             );
         } else {
             this.postGroup = null;
+        }
+        if (fxaaL != null && sampler != null) {
+            this.fxaaGroup = new GPUBindGroup(
+                fxaaL,
+                [],
+                [new GPUBindGroupTexture(0, rawPlateView)],
+                [new GPUBindGroupSampler(1, sampler)],
+            );
+        } else {
+            this.fxaaGroup = null;
         }
         if (sceneL != null && sampler != null && ubo != null) {
             this.sceneGroup = new GPUBindGroup(
@@ -343,15 +381,18 @@ export class RenderCore {
     private bake(chapter: f32): void {
         let canvas = this.canvas;
         let hdrView = this.hdrView;
+        let rawPlateView = this.rawPlateView;
         let plateView = this.plateView;
         let scenePipeline = this.scenePipeline;
         let postPipeline = this.postPipeline;
+        let fxaaPipeline = this.fxaaPipeline;
         let bakeGroup = this.bakeGroup;
         let postGroup = this.postGroup;
+        let fxaaGroup = this.fxaaGroup;
         let bakeUbo = this.bakeUbo;
-        if (canvas == null || hdrView == null || plateView == null) { return; }
-        if (scenePipeline == null || postPipeline == null) { return; }
-        if (bakeGroup == null || postGroup == null || bakeUbo == null) { return; }
+        if (canvas == null || hdrView == null || rawPlateView == null || plateView == null) { return; }
+        if (scenePipeline == null || postPipeline == null || fxaaPipeline == null) { return; }
+        if (bakeGroup == null || postGroup == null || fxaaGroup == null || bakeUbo == null) { return; }
 
         let aspect = <f32>this.renderW / <f32>this.renderH;
         this.wbf(0, 0.0);
@@ -414,7 +455,7 @@ export class RenderCore {
         pass1.finish();
 
         let att2 = new GPUColorAttachment();
-        att2.view = plateView;
+        att2.view = rawPlateView;
         att2.loadOp = LoadOp.clear;
         att2.storeOp = StoreOp.store;
         att2.clearA = 14.0;
@@ -425,6 +466,21 @@ export class RenderCore {
         pass2.setBindGroup(0, postGroup);
         pass2.draw(3);
         pass2.finish();
+
+        // Display-space FXAA: smooth sub-pixel geometry once, preserving the
+        // baked depth alpha so dynamic occlusion/tests stay exact.
+        let att3 = new GPUColorAttachment();
+        att3.view = plateView;
+        att3.loadOp = LoadOp.clear;
+        att3.storeOp = StoreOp.store;
+        att3.clearA = 14.0;
+        let pd3 = new GPUPassDesc();
+        pd3.color = [att3];
+        let pass3 = canvas.beginRenderPass(pd3);
+        pass3.setPipeline(fxaaPipeline);
+        pass3.setBindGroup(0, fxaaGroup);
+        pass3.draw(3);
+        pass3.finish();
 
         this.bakeChapter = chapter;
         this.bakeW = this.renderW;

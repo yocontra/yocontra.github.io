@@ -4994,6 +4994,8 @@ export class Hud {
     }
 
     // Glass orb preview in the shared 5-hue spirit palette (amber/teal/violet/crimson/bone).
+    // Mirrors the 3D pearl: clear crystal cap with a polished specular arc over a
+    // curved meniscus of deep hue liquid, a caustic pool and a crisp glass rim.
     private drawHueOrb(renderer: Renderer, cx: f64, cy: f64, r: f64, hue: i32, time: f64): void {
         let h = hue;
         if (h < 0) { h = 0; }
@@ -5001,25 +5003,87 @@ export class Hud {
         let cr = HUE_R[h];
         let cg = HUE_G[h];
         let cb = HUE_B[h];
+        let rv: f32 = <f32>r;
+        let cxv: f32 = <f32>cx;
+        let cyv: f32 = <f32>cy;
         let sh = clampD(r * 0.42, 8.0, 16.0);
-        this.fillEllipse(renderer, cx, cy + r * 0.92, r * 0.94, sh * 0.42, Color.rgba(4, 3, 3, 138));
-        this.glowCircle(renderer, cx, cy, r * 2.05, cr, cg, cb, 80);
+        this.fillEllipse(renderer, cx, cy + r * 0.94, r * 0.94, sh * 0.44, Color.rgba(4, 3, 3, 150));
+        this.glowCircle(renderer, cx, cy, r * 2.05, cr, cg, cb, 76);
         let br = r + 2.6;
-        this.fillCircle(renderer, cx, cy + 1.0, br + 1.4, Color.rgba(20, 13, 8, 210));
+        this.fillCircle(renderer, cx, cy + 1.0, br + 1.4, Color.rgba(20, 13, 8, 214));
         this.strokeCircle(renderer, cx, cy, br, 2.2, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 214));
-        this.strokeCircle(renderer, cx, cy, br - 1.6, 1.0, Color.rgba(255, 244, 214, 88));
-        // Dark glass well + deep hue body + luminous core.
-        this.fillCircle(renderer, cx, cy, r, Color.rgba(mix(cr, 12, 0.58), mix(cg, 8, 0.58), mix(cb, 6, 0.58), 252));
-        this.fillCircle(renderer, cx, cy + r * 0.04, r * 0.86, Color.rgba(mix(cr, 16, 0.28), mix(cg, 10, 0.28), mix(cb, 8, 0.28), 250));
-        this.glowCircle(renderer, cx, cy - r * 0.06, r * 0.84, cr, cg, cb, 184);
-        this.fillCircle(renderer, cx, cy, r * 0.68, Color.rgba(mix(cr, 255, 0.16), mix(cg, 255, 0.16), mix(cb, 255, 0.16), 246));
-        this.fillCircle(renderer, cx - r * 0.05, cy - r * 0.10, r * 0.36, Color.rgba(mix(cr, 255, 0.52), mix(cg, 255, 0.52), mix(cb, 255, 0.52), 248));
-        // Glass dome specular + lower rim arc + breathing glint.
-        this.fillEllipse(renderer, cx - r * 0.30, cy - r * 0.42, r * 0.28, r * 0.15, Color.rgba(255, 250, 236, 164));
-        this.drawArc(renderer, cx, cy, r * 0.82, 1.7, Color.rgba(255, 238, 204, 110), 0.55, 2.55, 12);
-        this.strokeCircle(renderer, cx, cy, r - 0.8, 1.0, Color.rgba(255, 246, 230, 58));
+        this.strokeCircle(renderer, cx, cy, br - 1.6, 1.0, Color.rgba(255, 244, 214, 92));
+
+        // Dark crystal cap (translucent smoky glass body).
+        this.fillCircle(renderer, cx, cy, r, Color.rgba(mix(cr, 13, 0.60), mix(cg, 16, 0.55), mix(cb, 20, 0.52), 252));
+        this.fillCircle(renderer, cx - r * 0.12, cy - r * 0.16, r * 0.72, Color.rgba(mix(cr, 36, 0.34), mix(cg, 38, 0.31), mix(cb, 44, 0.29), 200));
+
+        // Curved liquid body: meniscus climbs the glass walls, dips at center.
+        let xe = rv * 0.985;
+        let yc = cyv + rv * 0.10;
+        let dip = rv * 0.13;
+        let surf = new Path();
+        surf.moveTo(Vector.xy(cxv - xe, yc - dip));
+        for (let k = 1; k <= 14; k++) {
+            let t = -1.0 + 2.0 * <f32>k / 14.0;
+            let sx = cxv + xe * t;
+            let sy = yc - dip * (1.0 - t * t) + rv * 0.025 * <f32>Math.sin(<f64>(t * 4.6 + <f32>h * 1.1));
+            surf.lineTo(Vector.xy(sx, sy));
+        }
+        // follow the bottom glass contour back to the start
+        let aR: f32 = -0.22;
+        let aL: f32 = 3.14159265 + 0.22;
+        for (let k = 1; k <= 20; k++) {
+            let a = aR + (aL - aR) * <f32>k / 20.0;
+            surf.lineTo(Vector.xy(
+                cxv + rv * 0.975 * <f32>Math.cos(<f64>a),
+                cyv + rv * 0.975 * <f32>Math.sin(<f64>a)));
+        }
+        surf.close();
+        let pf = this.paintFill;
+        pf.gradient = null;
+        pf.blendMode = BlendMode.srcOver;
+        pf.color = Color.rgba(mix(cr, 14, 0.46), mix(cg, 10, 0.48), mix(cb, 10, 0.46), 246);
+        renderer.drawPath(surf, pf);
+        // Liquid inner depth + luminous swirl core + bottom caustic pool.
+        this.glowCircle(renderer, cx, cy + r * 0.44, r * 0.66, cr, cg, cb, 132);
+        this.fillEllipse(renderer, cx, cy + r * 0.35, r * 0.54, r * 0.34,
+            Color.rgba(mix(cr, 255, 0.26), mix(cg, 255, 0.26), mix(cb, 255, 0.32), 150));
+        this.fillEllipse(renderer, cx - r * 0.10, cy + r * 0.62, r * 0.40, r * 0.15,
+            Color.rgba(mix(cr, 255, 0.66), mix(cg, 255, 0.64), mix(cb, 255, 0.58), 120));
+
+        // Meniscus rim highlight (thin bright glass/liquid interface).
+        let strokeP = this.paintStroke;
+        strokeP.gradient = null;
+        strokeP.thickness = <f32>Math.max(1.1, r * 0.055);
+        strokeP.color = Color.rgba(255, 246, 226, 168);
+        let men = new Path();
+        men.moveTo(Vector.xy(cxv - xe * 0.94, yc - dip * 0.10));
+        for (let k = 1; k <= 12; k++) {
+            let t = -0.94 + 1.88 * <f32>k / 12.0;
+            let sx = cxv + xe * t;
+            let sy = yc - dip * (1.0 - t * t) + rv * 0.025 * <f32>Math.sin(<f64>(t * 4.6 + <f32>h * 1.1));
+            men.lineTo(Vector.xy(sx, sy));
+        }
+        renderer.drawPath(men, strokeP);
+
+        // Glass shell: dark thick lower rim, bright cool key-side Fresnel arc,
+        // broad studio softbox highlight on the upper-left shoulder, and a
+        // secondary window reflection opposite it.
+        this.drawArc(renderer, cx, cy, r * 0.94, <f32>Math.max(1.4, r * 0.075),
+            Color.rgba(228, 242, 255, 86), 3.50, 5.30, 14);
+        this.drawArc(renderer, cx, cy, r * 0.84, <f32>Math.max(1.2, r * 0.065),
+            Color.rgba(mix(cr, 255, 0.45), mix(cg, 255, 0.45), mix(cb, 255, 0.45), 150), 3.56, 4.86, 12);
+        this.fillEllipse(renderer, cx - r * 0.32, cy - r * 0.40, r * 0.25, r * 0.12,
+            Color.rgba(255, 251, 240, 190));
+        this.fillEllipse(renderer, cx - r * 0.38, cy - r * 0.44, r * 0.10, r * 0.055,
+            Color.rgba(255, 255, 250, 232));
+        this.drawArc(renderer, cx, cy, r * 0.76, <f32>Math.max(1.0, r * 0.045),
+            Color.rgba(186, 222, 255, 72), 0.42, 1.32, 10);
+        // subtle breathing inner glint (very small, never a pulsing blob)
         let pu = 0.5 + 0.5 * Math.sin(time * 3.4 + <f64>h * 1.3);
-        this.glowCircle(renderer, cx - r * 0.30, cy - r * 0.40, r * 0.42, 255, 244, 214, clampA(36.0 + 26.0 * pu));
+        this.fillEllipse(renderer, cx - r * 0.36, cy - r * 0.42, r * 0.07, r * 0.038,
+            Color.rgba(255, 250, 238, clampA(120.0 + 50.0 * pu)));
     }
 
     // Bottom-right Zuma control dock: next-orb preview + SWAP button (desktop/touch).

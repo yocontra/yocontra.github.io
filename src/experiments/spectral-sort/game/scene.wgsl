@@ -1516,15 +1516,10 @@ fn tableInlay(p: vec3<f32>) -> vec3<f32> {
     dark = max(dark, (1.0 - smoothstep(0.082, 0.094, td)) * 0.96);
     // slightly deeper engraved trough along the spine
     dark = max(dark, (1.0 - smoothstep(0.018, 0.027, td)) * 0.40);
-    // satin-brass rail ribbon flanking the orb channel
-    brass = max(brass, trackBand(td - 0.0420, 0.0068, 0.0050) * topInk);
-    // sparse pearl cabochons inlaid down the center of the ribbon
-    let cs = along / 0.500;
-    let kCell = floor(cs + 0.5);
-    let uPearl = (cs - kCell) * 0.500;
-    let gemD = length(vec2<f32>(uPearl, td - 0.0420));
-    let gem = 1.0 - smoothstep(0.0052, 0.0088, gemD);
-    pearl = max(pearl, gem * topInk);
+    // Continuous satin-brass rail ribbon flanking the orb channel. A slightly
+    // wider, softer ribbon replaces the old sub-pixel pearl cabochon chain,
+    // which broke into dotted sparkle at phone resolution.
+    brass = max(brass, trackBand(td - 0.0420, 0.0082, 0.0068) * topInk);
 
     // ---- ornamental ends: origin seal (spirits enter) + veil basin (spirits drain)
     let ds0 = length(p.xz - trackStart());
@@ -2234,18 +2229,29 @@ fn orbPlateBg(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, r: f32) -> vec3<f32> {
     var rA = refract(rd, n, 0.640);
     if (dot(rA, rA) < 0.001) { rA = reflect(rd, n); }
     rA = normalizeSafe(rA);
-    let uA = clamp(cameraProject(cam, p + rA * (r * 2.15), aspect), vec2<f32>(0.002), vec2<f32>(0.998));
-    let sA = textureSampleLevel(plateTex, plateSamp, uA, 0.0).rgb;
     var rB = refract(rd, n, 0.705);
     if (dot(rB, rB) < 0.001) { rB = reflect(rd, n); }
     rB = normalizeSafe(rB);
-    let uB = clamp(cameraProject(cam, p + rB * (r * 2.30), aspect), vec2<f32>(0.002), vec2<f32>(0.998));
-    let sB = textureSampleLevel(plateTex, plateSamp, uB, 0.0).rgb;
-    let s = vec3<f32>(sA.r, mix(sA.g, sB.g, 0.5), sB.b);
-    // Approximate inverse of the display-space plate transfer so the refracted
-    // image sits naturally in the orb's HDR shading/tonemap chain.
+    // Thick glass softens the lensed room. Prefilter the baked plate with a
+    // 5-tap cross (band-limits gold rails / grain so refraction never crawls
+    // pixel by pixel as a pearl rolls) and keep a slight dispersion fringe.
+    let bY = clamp(r * 0.060, 0.0038, 0.0085);
+    let bl = vec2<f32>(bY / aspect, bY);
+    let uA = cameraProject(cam, p + rA * (r * 2.15), aspect);
+    let uB = cameraProject(cam, p + rB * (r * 2.30), aspect);
+    let sC = textureSampleLevel(plateTex, plateSamp, clamp(uA, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let sL = textureSampleLevel(plateTex, plateSamp, clamp(uA - vec2<f32>(bl.x, 0.0), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let sR = textureSampleLevel(plateTex, plateSamp, clamp(uA + vec2<f32>(bl.x, 0.0), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let sU = textureSampleLevel(plateTex, plateSamp, clamp(uA + vec2<f32>(0.0, bl.y), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let sD = textureSampleLevel(plateTex, plateSamp, clamp(uA - vec2<f32>(0.0, bl.y), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let soft = (sC * 0.34 + (sL + sR) * 0.19 + (sU + sD) * 0.14);
+    let sB = textureSampleLevel(plateTex, plateSamp, clamp(uB, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let s = vec3<f32>(mix(soft.r, sC.r, 0.25), soft.g, mix(soft.b, sB.b, 0.30));
+    // Inverse display transfer with a soft shoulder: refracted rails/windows
+    // keep their shape without clipping to a white blob inside clear crystal.
     let lin = pow(max(s, vec3<f32>(0.0)), vec3<f32>(1.80));
-    return lin * 1.62 + vec3<f32>(0.012, 0.013, 0.016);
+    let ict = lin / (vec3<f32>(1.0) + lin * 0.62);
+    return ict * 1.18 + vec3<f32>(0.010, 0.012, 0.016);
 }
 
 fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32> {
@@ -2299,65 +2305,77 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
     let bq = dot(q, rv);
     let rIn = 0.84;
     let disc = bq * bq - (1.0 - rIn * rIn);
-    let tsp = t * (1.0 + 1.2 * flash);
+    let tsp = t * (1.0 + 0.6 * flash);
     let ql = (q + rv * 0.94) / rIn;
-    let sp = tsp * select(1.0, 1.25, kind == 1);
+    // Calm, band-limited laminar swirl: fast / high-frequency whirls read as
+    // temporal aliasing on phone screens once the baked plate is replaced by
+    // the per-frame pass. Keep the liquid alive, slow and coherent.
+    let sp = tsp * select(0.42, 0.50, kind == 1);
     // liquid currents: rotate the refracted coordinates around the pearl's Y axis
     // (sheared by height) and sample coherent 3D noise -> swirling laminar veins, not
     // radial spokes. Bright veins are dense/luminous; between them the liquid stays
     // clear so the lensed background shows through.
-    let swAng = sp * 0.85 + ql.y * 1.35;
+    let swAng = sp * 0.85 + ql.y * 1.15;
     let cR = cos(swAng);
     let sR = sin(swAng);
     let rq = vec3<f32>(cR * ql.x - sR * ql.z, ql.y, sR * ql.x + cR * ql.z);
-    let qA = vec3<f32>(rq.x * 3.0 + 0.85 * sin(rq.y * 3.1 + sp * 0.7), rq.y * 2.3 - sp * 0.80, rq.z * 3.0 + 0.85 * cos(rq.y * 2.6 - sp * 0.6));
+    let qA = vec3<f32>(rq.x * 2.15 + 0.75 * sin(rq.y * 2.4 + sp * 0.5), rq.y * 1.70 - sp * 0.45, rq.z * 2.15 + 0.75 * cos(rq.y * 2.1 - sp * 0.4));
     let nA = vnoise3(qA);
-    let nB = vnoise3(qA * 1.85 + vec3<f32>(3.1, 1.7 - sp * 0.55, 5.3));
-    let qc = vec3<f32>(cos(ql.x * 1.6 + ql.y * 2.2 + sp * 0.4), ql.y * 2.6 - sp * 0.7, sin(ql.z * 1.7 - ql.y * 1.9 + sp * 0.3));
-    let nC = vnoise3(qc * 2.2 + vec3<f32>(1.3, 4.1, 2.7));
-    let vein = pow(clamp(1.0 - abs(2.0 * nA - 1.0), 0.0, 1.0), 3.0);
-    let vein2 = pow(clamp(1.0 - abs(2.0 * nB - 1.0), 0.0, 1.0), 3.4);
+    let nB = vnoise3(qA * 1.32 + vec3<f32>(3.1, 1.7 - sp * 0.32, 5.3));
+    let qc = vec3<f32>(cos(ql.x * 1.5 + ql.y * 1.9 + sp * 0.3), ql.y * 2.1 - sp * 0.4, sin(ql.z * 1.6 - ql.y * 1.7 + sp * 0.22));
+    let nC = vnoise3(qc * 1.55 + vec3<f32>(1.3, 4.1, 2.7));
+    let vein = pow(clamp(1.0 - abs(2.0 * nA - 1.0), 0.0, 1.0), 2.3);
+    let vein2 = pow(clamp(1.0 - abs(2.0 * nB - 1.0), 0.0, 1.0), 2.5);
     let cur = clamp(nB * 0.62 + nC * 0.38, 0.0, 1.0);
     let vortex = 1.0 - smoothstep(0.0, 0.58, length(ql.xz));
     let core2 = vortex * vortex;
     let core = vortex;
-    let dp = ql * 6.5 + vec3<f32>(sp * 0.35, -sp * 0.65, sp * 0.20);
+    // Droplet lattice is fixed in liquid space (no cells popping through a
+    // step threshold every frame); only its shimmer breathes gently.
+    let dp = ql * 4.2 + vec3<f32>(0.0, 0.0, 0.0);
     let dh = hash3(floor(dp));
-    let drop = (1.0 - smoothstep(0.09, 0.24, length(fract(dp) - 0.5))) * smoothstep(0.72, 0.95, dh) * (0.55 + 0.45 * sin(t * 3.4 + dh * 44.0));
+    let drop = (1.0 - smoothstep(0.10, 0.27, length(fract(dp) - 0.5))) * smoothstep(0.78, 0.97, dh) * (0.72 + 0.20 * sin(t * 1.6 + dh * 44.0));
     let chord = 2.0 * sqrt(max(disc, 0.0));
     let caust = smoothstep(0.20, 0.95, -ql.y) * (1.0 - smoothstep(0.0, 0.72, length(ql.xz - vec2<f32>(-0.15, 0.15))));
-    let dens = 0.30 + 0.55 * cur + 0.65 * vein + 0.45 * vein2;
+    let dens = 0.30 + 0.55 * cur + 0.56 * vein + 0.38 * vein2;
     // A gently sloshing liquid surface inside the glass: the top of the pearl
     // stays clear crystal (showing the lensed table/room), while the lower
     // volume carries the glowing spirit current and a bright curved meniscus.
-    let surfBase = 0.155 + 0.060 * sin(t * 1.15 + f32(idx) * 1.85 + c.x * 1.35);
-    let surfH = surfBase + 0.080 * q.x + 0.042 * q.z + 0.016 * sin(q.x * 15.0 + t * 2.3 + f32(idx) * 1.2);
-    let belowLiq = 1.0 - smoothstep(surfH - 0.050, surfH + 0.050, q.y);
-    let meniscus = (1.0 - smoothstep(0.0, 0.045, abs(q.y - surfH))) * smoothstep(0.0, 0.30, ndv);
+    let surfBase = 0.155 + 0.050 * sin(t * 0.75 + f32(idx) * 1.85 + c.x * 1.35);
+    // Wetting meniscus: the liquid climbs the curved glass walls toward the
+    // silhouette, turning the fill line into a believable shallow ellipse.
+    let wcurl = q.x * q.x + q.z * q.z;
+    let surfH = surfBase + 0.032 * q.x + 0.020 * q.z + 0.145 * wcurl
+        + 0.008 * sin(q.x * 6.0 + t * 1.05 + f32(idx) * 1.2);
+    let belowLiq = 1.0 - smoothstep(surfH - 0.032, surfH + 0.045, q.y);
+    let meniscus = (1.0 - smoothstep(0.0, 0.048, abs(q.y - surfH))) * smoothstep(0.0, 0.26, ndv);
 
     let envRefl = envColor(reflect(rd, n));
     let shellEnv = glassEnv(reflect(rd, n));
     let hk = normalizeSafe(keyDir() - rd);
-    let glint = pow(max(dot(n, hk), 0.0), 420.0) * mix(keyCol(), hcBase, 0.42) * 1.02;
-    let glintT = pow(max(dot(n, hk), 0.0), 1400.0) * mix(keyCol(), hcBase, 0.28) * 1.30;
-    let glintSoft = pow(max(dot(n, hk), 0.0), 38.0) * mix(keyCol(), hcBase, 0.35) * 0.04;
+    // Wide, soft specular banks instead of sub-pixel pinpoints: a pinpoint
+    // pow(1400) highlight turns into a sparkle/dropout per frame when a pearl
+    // rolls on the phone. Keep the studio softbox read without the flicker.
+    let glint = pow(max(dot(n, hk), 0.0), 92.0) * mix(keyCol(), vec3<f32>(1.0, 0.98, 0.95), 0.55) * 0.44;
+    let glintT = pow(max(dot(n, hk), 0.0), 280.0) * mix(keyCol(), hcBase, 0.24) * 0.24;
+    let glintSoft = pow(max(dot(n, hk), 0.0), 32.0) * mix(keyCol(), hcBase, 0.38) * 0.026;
     let hk2 = normalizeSafe(rimDir() - rd);
-    let glint2 = pow(max(dot(n, hk2), 0.0), 110.0) * mix(vec3<f32>(0.72, 0.82, 1.0), hcBase, 0.45) * 0.40;
+    let glint2 = pow(max(dot(n, hk2), 0.0), 56.0) * mix(vec3<f32>(0.72, 0.82, 1.0), hcBase, 0.48) * 0.22;
     let hr2 = normalizeSafe(normalizeSafe(vec3<f32>(-0.52, 0.42, 0.74)) - rd);
-    let glintWin = pow(max(dot(n, hr2), 0.0), 55.0) * vec3<f32>(0.72, 0.86, 1.0) * 0.28;
+    let glintWin = pow(max(dot(n, hr2), 0.0), 38.0) * vec3<f32>(0.72, 0.86, 1.0) * 0.15;
 
-    // crisp curved studio softbox arc + thin companion line, anchored at the key
-    // highlight and stretched along the glassy surface like a reflected strip light
+    // Compact curved studio strip + fine companion line: hue-tinted reflection
+    // shapes concentrated on the upper-left shoulder, not a milky white cap.
     let rr = reflect(rd, n);
     let at1 = normalizeSafe(cross(hk, vec3<f32>(0.0, 1.0, 0.0)));
     let at2 = cross(at1, hk);
     let au = dot(n, at1);
     let av = dot(n, at2);
-    let aFace = smoothstep(0.26, 0.60, dot(n, hk));
-    let arcWide = aFace * (1.0 - smoothstep(0.050, 0.140, abs(au - 0.050))) * (1.0 - smoothstep(0.28, 0.55, abs(av)));
-    let arcThin = aFace * (1.0 - smoothstep(0.014, 0.036, abs(au + 0.095))) * (1.0 - smoothstep(0.38, 0.68, abs(av)));
-    let arcCool = smoothstep(0.90, 0.996, max(dot(rr, COOL_C), 0.0));
-    let arcCol = mix(vec3<f32>(1.0, 0.95, 0.88), hcBase, 0.42);
+    let aFace = smoothstep(0.28, 0.68, dot(n, hk));
+    let arcWide = aFace * (1.0 - smoothstep(0.055, 0.150, abs(au - 0.050))) * (1.0 - smoothstep(0.28, 0.58, abs(av)));
+    let arcThin = aFace * (1.0 - smoothstep(0.020, 0.058, abs(au + 0.095))) * (1.0 - smoothstep(0.38, 0.68, abs(av)));
+    let arcCool = smoothstep(0.74, 0.95, max(dot(rr, COOL_C), 0.0));
+    let arcCol = mix(vec3<f32>(1.0, 0.95, 0.88), hcBase, 0.48);
     // caustic crescent pooled at the bottom of the pearl
     let botCres = smoothstep(0.28, 0.90, -q.y) * smoothstep(0.05, 0.60, ndv);
 
@@ -2373,63 +2391,63 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
         // luminous pale spirit liquid in clear glass: churning currents, bright vortex
         // core, levitating droplets and a caustic pool under a see-through lens
         let spiritCol = mix(hcBase, vec3<f32>(0.97, 0.94, 0.86), 0.07);
-        liqE = hcBase * (0.04 + 1.12 * vein + 0.66 * vein2 + 0.58 * cur * cur);
-        liqE = liqE + spiritCol * (0.34 * drop + 0.30 * caust) + white * (0.020 * core2 * core2 + 0.010 * core2);
+        liqE = hcBase * (0.045 + 0.90 * vein + 0.52 * vein2 + 0.48 * cur * cur);
+        liqE = liqE + spiritCol * (0.24 * drop + 0.26 * caust) + white * (0.016 * core2 * core2 + 0.008 * core2);
         sigmaL = 0.62;
         glassTint = vec3<f32>(1.0);
-        e = hcBase * rim * 0.78 + mix(hcBase, white, 0.10) * rimT * 0.64;
-        e = e + hcBase * pow(1.0 - ndv, 6.0) * 0.46;
-        let disp = 0.5 + 0.5 * cos(TAU * (ql.y * 0.52 + ndv * 1.0 + vec3<f32>(0.0, 0.33, 0.67)));
-        e = e + disp * rimT * 0.22;
-        e = e + mix(arcCol, hcBase, 0.28) * botCres * 0.78;
+        e = hcBase * rim * 0.30 + mix(hcBase, white, 0.08) * rimT * 0.19;
+        e = e + hcBase * pow(1.0 - ndv, 6.0) * 0.20;
+        let disp = 0.5 + 0.5 * cos(TAU * (ql.y * 0.46 + ndv * 0.9 + vec3<f32>(0.0, 0.33, 0.67)));
+        e = e + disp * rimT * 0.08;
+        e = e + mix(arcCol, hcBase, 0.28) * botCres * 0.42;
         refl = envRefl * (0.022 + fres * 0.66);
     } else if (kind == 1 || kind == 2) {
         let cracked = kind == 2;
         // irregular warped fracture planes: individual cracks, never a repeating lattice
         let wq = q + vec3<f32>(
-            vnoise2(vec2<f32>(q.y * 2.7 + 3.1, q.z * 2.9 + t * 0.05)) - 0.5,
-            vnoise2(vec2<f32>(q.z * 2.7 + 5.3, q.x * 2.9 + 1.7)) - 0.5,
-            vnoise2(vec2<f32>(q.x * 2.7 + 7.7, q.y * 2.9 + 4.1)) - 0.5) * 0.62;
+            vnoise2(vec2<f32>(q.y * 1.75 + 3.1, q.z * 1.85 + t * 0.025)) - 0.5,
+            vnoise2(vec2<f32>(q.z * 1.75 + 5.3, q.x * 1.85 + 1.7)) - 0.5,
+            vnoise2(vec2<f32>(q.x * 1.75 + 7.7, q.y * 1.85 + 4.1)) - 0.5) * 0.58;
         let f1 = abs(wq.x * 1.35 + wq.y * 0.95 - wq.z * 1.05 + 0.28);
         let f2 = abs(-wq.x * 0.85 + wq.y * 1.30 + wq.z * 1.15 - 0.22);
         let f3 = abs(wq.x * 1.10 - wq.y * 0.80 - wq.z * 1.25 + 0.34);
         let f4 = abs(wq.x * 0.55 + wq.y * 1.45 + wq.z * 0.65 - 0.68);
         let f5 = abs(-wq.x * 1.20 + wq.y * 0.55 + wq.z * 1.35 + 0.52);
         let fm = min(min(min(f1, f2), min(f3, f4)), f5);
-        let seamW = 0.042 + 0.024 * vnoise2(vec2<f32>(q.x * 4.0 + t * 0.2, q.y * 4.0 - q.z * 3.0));
+        let seamW = 0.052 + 0.024 * vnoise2(vec2<f32>(q.x * 2.8 + t * 0.10, q.y * 2.8 - q.z * 2.2));
         let seamRaw = 1.0 - smoothstep(0.0, seamW, fm);
-        let seam = seamRaw * (0.55 + 0.45 * vnoise2(vec2<f32>(q.y * 5.0 + 2.0, q.z * 5.0 + t * 0.15)));
-        let seamCore = pow(seamRaw, 3.0);
-        let smoke = 0.5 + 0.5 * vnoise2(vec2<f32>(q.x * 3.2 + q.y * 2.1 + t * 0.22, q.z * 2.8 - t * 0.16));
-        let seamPulse = 0.75 + 0.25 * sin(t * 2.6 + seamRaw * 4.0 + q.y * 3.0);
+        let seam = seamRaw * (0.62 + 0.38 * vnoise2(vec2<f32>(q.y * 3.0 + 2.0, q.z * 3.0 + t * 0.08)));
+        let seamCore = pow(seamRaw, 2.4);
+        let smoke = 0.5 + 0.5 * vnoise2(vec2<f32>(q.x * 2.2 + q.y * 1.5 + t * 0.12, q.z * 2.0 - t * 0.09));
+        let seamPulse = 0.80 + 0.18 * sin(t * 1.7 + seamRaw * 3.0 + q.y * 2.2);
         // liquid spirit slumbering inside the shell (denser near cracks)
         let liqCur = clamp(cur * (0.72 + 0.35 * seamRaw) + vein * 0.28, 0.0, 1.0);
         if (cracked) {
             // cracked spirit pearl: clear glass split by glowing golden fracture seams
             let hotCol = mix(hcBase, vec3<f32>(1.0, 0.80, 0.42), 0.58);
-            liqE = hcBase * (0.05 + 0.65 * vein + 0.36 * vein2 + 0.24 * vortex) + hotCol * (0.70 * vein + 0.34 * cur) + white * (0.55 * drop + 0.16 * core2 * core2);
+            liqE = hcBase * (0.05 + 0.55 * vein + 0.30 * vein2 + 0.22 * vortex) + hotCol * (0.55 * vein + 0.28 * cur) + white * (0.30 * drop + 0.12 * core2 * core2);
             sigmaL = 0.46;
             glassTint = vec3<f32>(1.0);
-            e = hotCol * seam * (1.45 * seamPulse) + mix(hotCol, vec3<f32>(1.0, 0.94, 0.82), 0.35) * seamCore * 0.30;
-            e = e + mix(hcBase, C_GOLD, 0.42) * rim * 0.78 + mix(hcBase, vec3<f32>(1.0, 0.92, 0.76), 0.30) * rimT * 0.78;
-            e = e + mix(arcCol, hotCol, 0.35) * botCres * 0.40;
+            e = hotCol * seam * (1.05 * seamPulse) + mix(hotCol, vec3<f32>(1.0, 0.94, 0.82), 0.35) * seamCore * 0.18;
+            e = e + mix(hcBase, C_GOLD, 0.42) * rim * 0.58 + mix(hcBase, vec3<f32>(1.0, 0.92, 0.76), 0.30) * rimT * 0.52;
+            e = e + mix(arcCol, hotCol, 0.35) * botCres * 0.30;
             refl = envRefl * (0.035 + fres * 0.78);
         } else {
             // veiled: frosted crystal crust over milk-glass; spirit liquid dimly glows within
-            let frost = 0.5 + 0.5 * vnoise2(vec2<f32>(q.x * 5.2 + q.y * 3.1 + t * 0.07, q.z * 5.0 - q.y * 2.2));
-            let frost2 = 0.5 + 0.5 * vnoise2(vec2<f32>(q.y * 9.0 + 3.0, q.x * 8.0 + q.z * 6.0 + t * 0.10));
-            let crustN = vnoise2(vec2<f32>(q.x * 12.0 + q.y * 8.0 + t * 0.05, q.z * 12.0 - q.y * 7.0));
-            let crust = smoothstep(0.56, 0.86, crustN) * (0.55 + 0.45 * frost2);
+            let frost = 0.5 + 0.5 * vnoise2(vec2<f32>(q.x * 3.0 + q.y * 1.9 + t * 0.035, q.z * 2.9 - q.y * 1.4));
+            let frost2 = 0.5 + 0.5 * vnoise2(vec2<f32>(q.y * 4.4 + 3.0, q.x * 4.0 + q.z * 3.2 + t * 0.05));
+            let crustN = vnoise2(vec2<f32>(q.x * 5.2 + q.y * 3.8 + t * 0.03, q.z * 5.0 - q.y * 3.4));
+            let crust = smoothstep(0.50, 0.84, crustN) * (0.55 + 0.45 * frost2);
             let milk = mix(vec3<f32>(0.66, 0.80, 0.88), hcBase, 0.36);
             frostCol = milk * (0.22 + 0.20 * frost + 0.36 * crust);
             shellFrost = 0.86;
             sigmaL = 0.90;
             glassTint = mix(vec3<f32>(1.0), milk, 0.35);
             liqE = hcBase * (0.06 + 0.62 * vein + 0.38 * cur + 0.26 * vortex) + milk * (0.10 * core2 + 0.09 * drop) * 0.86;
-            e = e + mix(milk, white, 0.30) * (crust * 0.28 + frost2 * 0.10) * (0.35 + 0.65 * rim);
-            e = e + hcBase * seam * (0.52 * seamPulse) + mix(hcBase, white, 0.20) * seamCore * 0.26;
-            e = e + hcBase * rim * 0.42 + mix(hcBase, white, 0.42) * rimT * 0.70;
-            e = e + mix(arcCol, milk, 0.40) * botCres * 0.34;
+            e = e + mix(milk, white, 0.30) * (crust * 0.20 + frost2 * 0.07) * (0.35 + 0.65 * rim);
+            e = e + hcBase * seam * (0.38 * seamPulse) + mix(hcBase, white, 0.20) * seamCore * 0.16;
+            e = e + hcBase * rim * 0.34 + mix(hcBase, white, 0.42) * rimT * 0.46;
+            e = e + mix(arcCol, milk, 0.40) * botCres * 0.24;
             refl = envRefl * vec3<f32>(0.94, 0.96, 1.0) * (0.045 + fres * 0.92);
         }
     } else if (kind == 3) {
@@ -2438,22 +2456,23 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
         let goldDeep = vec3<f32>(0.46, 0.19, 0.03);
         let goldLite = vec3<f32>(0.95, 0.64, 0.19);
         let goldBody = mix(goldDeep, goldLite, clamp(0.25 + 0.55 * cur + 0.42 * vortex, 0.0, 1.0));
-        let flow = ql.y * 3.4 - ql.x * 2.3 + ql.z * 2.0 + sin(ql.x * 2.8 + t * 0.9) * 1.7 + tsp * 1.05;
-        let ribbon = smoothstep(0.44, 0.94, 0.5 + 0.5 * sin(flow));
-        let rmask = clamp(max(ribbon, vein * 0.70 + vein2 * 0.35), 0.0, 1.0);
-        let hphase = ql.x * 1.15 + ql.y * 0.85 + ql.z * 1.05 + 0.28 * sin(ql.y * 2.4 - t * 1.2);
+        let flow = ql.y * 2.5 - ql.x * 1.7 + ql.z * 1.5 + sin(ql.x * 2.2 + t * 0.42) * 1.1 + tsp * 0.48;
+        let ribbon = smoothstep(0.40, 0.94, 0.5 + 0.5 * sin(flow));
+        let rmask = clamp(max(ribbon, vein * 0.64 + vein2 * 0.30), 0.0, 1.0);
+        let hphase = ql.x * 1.05 + ql.y * 0.78 + ql.z * 0.96 + 0.22 * sin(ql.y * 2.0 - t * 0.55);
         let rainbow = 0.5 + 0.5 * cos(TAU * (hphase + vec3<f32>(0.00, 0.33, 0.67)));
-        let rich = rainbow * rainbow * rainbow * 1.08;
-        let opalCol = mix(vec3<f32>(0.84, 0.56, 0.22), rich, 0.88) * (0.50 + 0.42 * cur);
-        let wc = mix(goldBody, opalCol, 0.08 + 0.74 * rmask);
-        liqE = wc * (0.36 + 0.50 * cur + 0.30 * vortex);
-        let fleck = pow(max(sin(ql.x * 12.0 + ql.y * 9.0 + t * 1.8) * sin(ql.y * 14.0 - ql.z * 11.0 - t * 1.1), 0.0), 16.0);
-        liqE = liqE + vec3<f32>(1.0, 0.90, 0.62) * (fleck * 0.55 + drop * 0.70) * (0.35 + 0.65 * ndv);
-        liqE = liqE + mix(vec3<f32>(1.0, 0.95, 0.82), rainbow, 0.30) * (caust * 0.75 + 0.55 * core2 * core2);
+        let rich = rainbow * rainbow * 1.08;
+        let opalCol = mix(vec3<f32>(0.84, 0.56, 0.22), rich, 0.84) * (0.50 + 0.36 * cur);
+        let wc = mix(goldBody, opalCol, 0.08 + 0.68 * rmask);
+        liqE = wc * (0.34 + 0.44 * cur + 0.26 * vortex);
+        // soft opal shimmer replaces sub-pixel high-frequency flecks
+        let fleck = pow(max(sin(ql.x * 5.0 + ql.y * 4.2 + t * 0.55) * sin(ql.y * 5.6 - ql.z * 4.4 - t * 0.38), 0.0), 4.0);
+        liqE = liqE + vec3<f32>(1.0, 0.90, 0.62) * (fleck * 0.24 + drop * 0.32) * (0.35 + 0.65 * ndv);
+        liqE = liqE + mix(vec3<f32>(1.0, 0.95, 0.82), rainbow, 0.30) * (caust * 0.65 + 0.42 * core2 * core2);
         sigmaL = 0.58;
         glassTint = vec3<f32>(1.0);
-        e = C_GOLD * rim * 0.68 + mix(C_GOLD, rainbow, 0.40) * rimT * 1.10;
-        e = e + mix(hcBase, C_GOLD, 0.40) * botCres * 0.32;
+        e = C_GOLD * rim * 0.52 + mix(C_GOLD, rainbow, 0.40) * rimT * 0.74;
+        e = e + mix(hcBase, C_GOLD, 0.40) * botCres * 0.24;
         refl = envRefl * vec3<f32>(1.0, 0.92, 0.78) * (fres * 0.92 + 0.024);
     } else if (kind >= 5 && kind <= 7) {
         // cursed spirit: iron-crimson smoked pearl bound in a hammered diamond cage
@@ -2473,7 +2492,7 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
         var eq = 1.0 - smoothstep(0.055, 0.088, abs(q.y));
         let ang = atan2(q.z, q.x);
         let rivet = pow(max(cos(ang * 13.0), 0.0), 20.0);
-        let hammer = vnoise2(vec2<f32>(q.x * 9.0 + q.y * 6.0 + t * 0.30, q.z * 10.0 - q.y * 4.0 + 3.0));
+        let hammer = vnoise2(vec2<f32>(q.x * 5.2 + q.y * 3.6 + t * 0.12, q.z * 5.6 - q.y * 2.6 + 3.0));
         // hit 2: cage fractures into loose shards
         let ca = floor(ua * cells + 0.5);
         let cb = floor(ub * cells + 0.5);
@@ -2513,26 +2532,26 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
         let nb = normalizeSafe(n + (bumpA + bumpB + bumpE) * 0.34);
         // warped fracture seams across the shell
         let wq = q + vec3<f32>(
-            vnoise2(vec2<f32>(q.y * 2.5 + 3.1, q.z * 2.7 + t * 0.04)) - 0.5,
-            vnoise2(vec2<f32>(q.z * 2.6 + 5.3, q.x * 2.6 + 1.7)) - 0.5,
-            vnoise2(vec2<f32>(q.x * 2.6 + 7.7, q.y * 2.5 + 4.1)) - 0.5) * 0.62;
+            vnoise2(vec2<f32>(q.y * 1.7 + 3.1, q.z * 1.8 + t * 0.02)) - 0.5,
+            vnoise2(vec2<f32>(q.z * 1.75 + 5.3, q.x * 1.75 + 1.7)) - 0.5,
+            vnoise2(vec2<f32>(q.x * 1.75 + 7.7, q.y * 1.7 + 4.1)) - 0.5) * 0.58;
         let f1 = abs(wq.x * 1.28 + wq.y * 0.88 - wq.z * 1.02 + 0.25);
         let f2 = abs(-wq.x * 0.82 + wq.y * 1.22 + wq.z * 1.14 - 0.28);
         let f3 = abs(wq.x * 1.04 - wq.y * 0.78 - wq.z * 1.20 + 0.40);
         let fm = min(min(f1, f2), f3);
-        let seamW = 0.014 + 0.007 * f32(tier) + 0.008 * vnoise2(vec2<f32>(q.x * 4.0 + t * 0.2, q.y * 4.0 - q.z * 3.0));
+        let seamW = 0.022 + 0.008 * f32(tier) + 0.008 * vnoise2(vec2<f32>(q.x * 2.6 + t * 0.08, q.y * 2.6 - q.z * 2.0));
         let seamRaw = 1.0 - smoothstep(0.0, seamW, fm);
-        let seamCore = pow(seamRaw, 4.0);
-        let seamPulse = 0.82 + 0.18 * sin(t * 2.4 + q.y * 3.0 + f32(tier) * 1.3);
-        let smoke = 0.5 + 0.5 * vnoise2(vec2<f32>(q.x * 3.3 + q.z * 1.7 + t * 0.18, q.y * 3.0 + q.z * 1.4 - t * 0.12));
+        let seamCore = pow(seamRaw, 2.6);
+        let seamPulse = 0.86 + 0.14 * sin(t * 1.5 + q.y * 2.2 + f32(tier) * 1.3);
+        let smoke = 0.5 + 0.5 * vnoise2(vec2<f32>(q.x * 2.1 + q.z * 1.1 + t * 0.09, q.y * 2.0 + q.z * 0.9 - t * 0.07));
         let hotCol = mix(hc, vec3<f32>(1.0, 0.68, 0.26), 0.50);
         let paleWhite = vec3<f32>(1.0, 0.91, 0.74);
         // hit 2 shell breaches: wide glowing splits at fractured cells
         var breach = 0.0;
         if (tier == 2) {
-            let bmoss = vnoise2(vec2<f32>(q.x * 2.3 + t * 0.22, q.y * 2.0 - q.z * 2.4 + 1.7));
-            breach = smoothstep(0.60, 0.88, hcell2 * 0.72 + bmoss * 0.48);
-            breach = breach * (0.80 + 0.20 * sin(t * 1.8 + hcell2 * 6.0));
+            let bmoss = vnoise2(vec2<f32>(q.x * 1.7 + t * 0.10, q.y * 1.5 - q.z * 1.8 + 1.7));
+            breach = smoothstep(0.56, 0.88, hcell2 * 0.72 + bmoss * 0.44);
+            breach = breach * (0.86 + 0.14 * sin(t * 1.1 + hcell2 * 6.0));
         }
         // dark ink-smoke liquid: strongly absorbing, slowly churning inside clear glass
         sigmaL = 1.65;
@@ -2556,7 +2575,7 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
         let envR = envColor(reflect(rd, nb));
         let ribLit = max(dot(nb, keyDir()), 0.0);
         let ribDiff = ribAlb * (0.34 + 0.85 * ribLit + 0.28 * ndv) * (0.78 + 0.22 * hammer);
-        let ribSpec = vec3<f32>(0.58, 0.55, 0.58) * pow(max(dot(nb, hkR), 0.0), 58.0) * 0.20;
+        let ribSpec = vec3<f32>(0.58, 0.55, 0.58) * pow(max(dot(nb, hkR), 0.0), 38.0) * 0.17;
         let ribEnv = envR * (0.045 + 0.14 * fres) * vec3<f32>(0.62, 0.50, 0.50);
         let ridgeHi = vec3<f32>(0.68, 0.59, 0.50) * ridge * (0.050 + 0.30 * pow(max(dot(nb, hkR), 0.0), 8.0)) * (0.45 + 0.55 * ndv);
         let ribCol = ribDiff + ribSpec + ribEnv + ridgeHi + hc * rim * 0.22 + hotCol * seamRaw * 0.25 * f32(tier) + vec3<f32>(0.22, 0.060, 0.050) * rivet * eq;
@@ -2568,8 +2587,8 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
             e = e + hotCol * seamRaw * (1.55 * seamPulse) + paleWhite * seamCore * 0.20;
             e = e + ribOn * hotCol * seamRaw * 0.70;
         } else {
-            e = e + hotCol * seamRaw * (1.85 * seamPulse) + paleWhite * seamCore * 0.26;
-            e = e + hotCol * breach * (0.62 + 0.16 * sin(t * 2.6 + q.y * 4.0));
+            e = e + hotCol * seamRaw * (1.30 * seamPulse) + paleWhite * seamCore * 0.16;
+            e = e + hotCol * breach * (0.48 + 0.12 * sin(t * 1.6 + q.y * 3.0));
             e = e + paleWhite * pow(breach, 4.0) * 0.06;
             e = e + ribOn * hotCol * (0.12 + 0.32 * ridge) * (0.6 + 0.4 * seamPulse);
         }
@@ -2580,8 +2599,8 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
         e = e + hc * rim * 0.36 + mix(hc, paleWhite, rimMix) * rimT * rimBoost;
         refl = envRefl * vec3<f32>(0.95, 0.82, 0.84) * (0.020 + fres * (0.22 - 0.05 * f32(tier)));
     } else {
-        let streak = 0.7 + 0.3 * sin(q.y * 9.0 - t * 16.0 + q.x * 4.0);
-        liqE = (hc * (0.3 + 0.9 * cur) + white * 0.5 * vortex) * streak * 1.35 + hc * 0.8 * vortex;
+        let streak = 0.72 + 0.28 * sin(q.y * 5.0 - t * 3.2 + q.x * 2.6);
+        liqE = (hc * (0.3 + 0.8 * cur) + white * 0.38 * vortex) * streak * 1.15 + hc * 0.65 * vortex;
         liqE = liqE * (1.1 + 0.9 * flash);
         sigmaL = 0.35;
         refl = envRefl * fres * 0.5;
@@ -2597,20 +2616,32 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
         let lensGain = 0.88 + 0.12 * (1.0 - shellFrost) * (1.0 - ndv * 0.35);
         let bgRaw = mix(bg, frostCol, shellFrost * 0.86);
         if (kind == 0 && !cursed) {
-            // ordinary spirit pearl: clear crystal headspace over swirling liquid
-            let clearTop = bgRaw * lensGain * 0.92 + hcBase * 0.014;
-            let liquidView = bgRaw * transV * lensGain * mix(glassTint, vec3<f32>(1.0), 0.22) * 0.86;
+            // Ordinary spirit pearl: clear, slightly smoky crystal headspace
+            // over a deep gem-toned liquid body. Low-contrast coherent swirl
+            // plus a soft curved meniscus; no milky fill or raster noise.
+            // Crystal cap: dark, lightly jewel-tinted transmission of the table
+            // (never a white cloud) with the liquid below deeper toward the base.
+            let capTint = mix(vec3<f32>(1.0), hcBase * 2.4 + vec3<f32>(0.05, 0.04, 0.035), 0.22);
+            let clearTop = bgRaw * lensGain * (0.34 + 0.10 * fres) * capTint + hcBase * 0.024;
+            let liquidView = bgRaw * transV * lensGain * mix(vec3<f32>(1.0), hcBase * 1.30 + vec3<f32>(0.04, 0.03, 0.03), 0.46)
+                * (0.34 + 0.34 * smoothstep(-0.90, 0.25, q.y));
             let bodySee = mix(clearTop, liquidView, belowLiq);
-            let liqGlow = liqE * chord * (0.10 + 0.60 * belowLiq);
-            e = e + bodySee + liqGlow;
-            let ws = 0.5 + 0.5 * sin(t * 2.4 + f32(idx) * 1.3 + q.x * 5.0);
-            e = e + mix(hcBase, vec3<f32>(1.0, 0.97, 0.92), 0.30) * meniscus * (0.30 + 0.16 * ws);
-            // tiny suspended bubbles drifting in the clear upper glass
-            let bubCell = floor(ql * vec3<f32>(5.0, 6.5, 5.0) + vec3<f32>(t * 0.10, -t * 0.22, f32(idx) * 1.7));
+            let depthShade = 0.30 + 0.70 * smoothstep(-1.0, 0.30, q.y);
+            let smoothGlow = hcBase * (0.34 + 0.40 * cur) * depthShade * (0.16 + 0.84 * belowLiq);
+            let veinGlow = mix(hcBase, white, 0.04) * (vein * 0.26 + vein2 * 0.15) * belowLiq * (0.42 + 0.58 * cur);
+            // pooled caustic crescent near the bottom of the liquid
+            let pool = smoothstep(0.18, 0.86, -q.y + 0.30 * q.x) * smoothstep(0.10, 0.72, ndv) * (0.55 + 0.45 * cur);
+            e = e + bodySee + (smoothGlow + veinGlow + mix(hcBase, white, 0.36) * pool * 0.42) * chord * 0.56;
+            let lip = (1.0 - smoothstep(0.0, 0.020, abs(q.y - surfH - 0.008)))
+                * (0.40 + 0.60 * smoothstep(-0.25, 0.85, q.y));
+            let ws = 0.5 + 0.5 * sin(t * 1.6 + f32(idx) * 1.3 + q.x * 2.4);
+            e = e + mix(hcBase, vec3<f32>(1.0, 0.97, 0.92), 0.36) * (meniscus * 0.11 + lip * 0.13) * (0.62 + 0.16 * ws);
+            // tiny suspended bubbles sitting in the clear crystal cap
+            let bubCell = floor(ql * vec3<f32>(3.2, 4.2, 3.2) + vec3<f32>(0.0, 0.0, f32(idx) * 1.7));
             let bubH = hash3(bubCell + vec3<f32>(2.3, 4.1, 1.7));
-            let bubF = fract(ql * vec3<f32>(5.0, 6.5, 5.0) + vec3<f32>(t * 0.10, -t * 0.22, f32(idx) * 1.7)) - 0.5;
-            let bub = (1.0 - smoothstep(0.070, 0.150, length(bubF))) * smoothstep(0.86, 0.98, bubH) * (1.0 - belowLiq);
-            e = e + mix(hcBase, vec3<f32>(1.0, 0.98, 0.94), 0.55) * bub * 0.62;
+            let bubF = fract(ql * vec3<f32>(3.2, 4.2, 3.2) + vec3<f32>(0.0, 0.0, f32(idx) * 1.7)) - 0.5;
+            let bub = (1.0 - smoothstep(0.060, 0.170, length(bubF))) * smoothstep(0.84, 0.98, bubH) * (1.0 - belowLiq);
+            e = e + mix(hcBase, vec3<f32>(1.0, 0.98, 0.94), 0.55) * bub * 0.18;
         } else {
             let bgSee = bgRaw * transV * lensGain * mix(glassTint, vec3<f32>(1.0), 1.0 - shellFrost) * (1.0 - 0.25 * shellFrost) * 0.72;
             let liqGlow = liqE * chord * (0.46 - 0.14 * shellFrost);
@@ -2622,14 +2653,21 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
     // softbox arc, cool moon arc and a soft caustic shimmer along the bottom
     let fresEdge = pow(1.0 - ndv, 4.2);
     if (!cursed) {
+        // Thick glass wall: slightly absorb light near the grazing contour so
+        // the bright Fresnel rim reads as a polished crystal shell with depth.
+        e = e * (1.0 - 0.17 * pow(1.0 - ndv, 3.0));
         let tintEdge = mix(vec3<f32>(0.68, 0.86, 1.0), hcBase, 0.68);
         let arcTint = mix(arcCol, hcBase, 0.60);
-        e = e + tintEdge * fresEdge * (0.50 + 0.28 * flash) + mix(hcBase, vec3<f32>(0.84, 0.94, 1.0), 0.22) * pow(1.0 - ndv, 6.0) * 0.46;
-        e = e + hcBase * rim * 0.34;
-        e = e + shellEnv * (0.07 + 0.40 * fres) * 0.30;
-        e = e + arcTint * (arcWide * 0.34 + arcThin * 0.76) * (0.40 + 0.70 * fres);
-        e = e + mix(hcBase, vec3<f32>(0.60, 0.80, 1.0), 0.28) * arcCool * (0.24 + 0.30 * fres);
-        e = e + mix(arcCol, hcBase, 0.45) * botCres * 0.20;
+        // Directional Fresnel: glass catches a bright cool contour only on the
+        // key/rim side; the opposite limb stays a dark, thick crystal edge.
+        let rimLight = smoothstep(-0.18, 0.92, dot(n, normalizeSafe(keyDir() + rimDir())));
+        e = e + mix(white, tintEdge, 0.42) * fresEdge * (0.10 + 0.25 * rimLight + 0.10 * flash)
+            + mix(hcBase, vec3<f32>(0.84, 0.94, 1.0), 0.22) * pow(1.0 - ndv, 6.0) * (0.045 + 0.055 * rimLight);
+        e = e + hcBase * rim * 0.07;
+        e = e + shellEnv * (0.06 + 0.34 * fres) * 0.20;
+        e = e + arcTint * (arcWide * 0.24 + arcThin * 0.38) * (0.50 + 0.55 * fres);
+        e = e + mix(hcBase, vec3<f32>(0.60, 0.80, 1.0), 0.28) * arcCool * (0.14 + 0.16 * fres);
+        e = e + mix(arcCol, hcBase, 0.45) * botCres * 0.14;
     } else {
         e = e + vec3<f32>(0.62, 0.64, 0.72) * fresEdge * 0.20;
         e = e + arcCol * (arcWide * 0.42 + arcThin * 0.70) * (0.25 + 0.55 * fres);
@@ -2652,13 +2690,13 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
     let isLead = lead > 0.5;
     let res = orbIsRes(lead);
     if (isLead) {
-        let pulse = 0.5 + 0.5 * sin(t * 5.2);
-        e = e + C_GOLD * rim * (0.55 + 0.45 * pulse) + C_GOLD * 0.06 * pulse;
+        let pulse = 0.5 + 0.5 * sin(t * 3.1);
+        e = e + C_GOLD * rim * (0.58 + 0.36 * pulse) + C_GOLD * 0.05 * pulse;
         if (res) {
-            let hot = 0.6 + 0.4 * sin(t * 8.0);
-            let goldHot = vec3<f32>(1.0, 0.80, 0.38) * (1.5 + 1.3 * hot) + white * 0.35;
-            e = mix(e, goldHot * (0.55 + 0.65 * core + 0.4 * rim), 0.62 + 0.20 * hot);
-            e = e + C_GOLD * rim * (1.6 * hot);
+            let hot = 0.6 + 0.4 * sin(t * 4.4);
+            let goldHot = vec3<f32>(1.0, 0.80, 0.38) * (1.45 + 1.05 * hot) + white * 0.28;
+            e = mix(e, goldHot * (0.55 + 0.65 * core + 0.4 * rim), 0.60 + 0.18 * hot);
+            e = e + C_GOLD * rim * (1.20 * hot);
         }
     }
     e = e * (1.0 + 0.50 * flash) + mix(hcBase, vec3<f32>(1.0), 0.30) * (0.12 * flash);
@@ -2679,29 +2717,29 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
         let sp4 = sp2 * sp2;
         let sp8 = sp4 * sp4;
         let sp16 = sp8 * sp8;
-        let topGlint = sp8 * sp8 * 0.32 + sp16 * sp16 * sp16 * 0.72;
-        e = e + mix(white, vec3<f32>(1.0), 0.40) * topGlint * (0.80 + 0.20 * flash);
+        let topGlint = sp8 * sp8 * 0.14 + sp16 * sp16 * 0.24;
+        e = e + mix(white, hcBase, 0.16) * topGlint * (0.80 + 0.20 * flash);
         // broad reflected studio softbox on the upper-left shoulder
         let rrS = reflect(rd, n);
         let bdS = dot(rrS, BOX_C);
         let invS = 1.0 / max(bdS, 0.07);
         let buS = dot(rrS, BOX_U) * invS;
         let bvS = dot(rrS, BOX_V) * invS;
-        let softbox = smoothstep(0.18, 0.46, bdS) * (1.0 - smoothstep(0.13, 0.27, abs(buS))) * (1.0 - smoothstep(0.42, 0.68, abs(bvS)));
-        e = e + mix(hcBase, vec3<f32>(0.92, 0.97, 1.0), 0.52) * softbox * 0.32;
+        let softbox = smoothstep(0.24, 0.58, bdS) * (1.0 - smoothstep(0.11, 0.28, abs(buS))) * (1.0 - smoothstep(0.38, 0.68, abs(bvS)));
+        e = e + mix(hcBase, vec3<f32>(0.92, 0.97, 1.0), 0.44) * softbox * 0.18;
         // broad cool reflected gothic window streak opposite the softbox
-        let winS = smoothstep(0.58, 0.94, max(dot(rrS, vec3<f32>(-0.73, 0.34, -0.59)), 0.0));
-        e = e + mix(hcBase, vec3<f32>(0.62, 0.80, 1.0), 0.55) * winS * 0.24;
+        let winS = smoothstep(0.52, 0.94, max(dot(rrS, vec3<f32>(-0.73, 0.34, -0.59)), 0.0));
+        e = e + mix(hcBase, vec3<f32>(0.62, 0.80, 1.0), 0.55) * winS * 0.13;
         // cool Fresnel rim
-        e = e + mix(hcBase, vec3<f32>(0.58, 0.84, 1.0), 0.50) * rim * 0.42;
+        e = e + mix(hcBase, vec3<f32>(0.58, 0.84, 1.0), 0.50) * rim * 0.30;
         // warm candle bounce from the table below
         let warmB = smoothstep(0.12, -0.90, q.y) * (0.35 + 0.65 * (1.0 - ndv));
-        e = e + vec3<f32>(1.0, 0.48, 0.16) * warmB * 0.30;
+        e = e + vec3<f32>(1.0, 0.48, 0.16) * warmB * 0.22;
         let hkW = normalizeSafe(normalizeSafe(vec3<f32>(0.35, -0.42, 0.84)) - rd);
-        e = e + vec3<f32>(1.0, 0.62, 0.28) * pow(max(dot(n, hkW), 0.0), 42.0) * 0.24;
+        e = e + vec3<f32>(1.0, 0.62, 0.28) * pow(max(dot(n, hkW), 0.0), 32.0) * 0.16;
         // colored caustic crescent pooled near the bottom of the sphere
-        let caustB = smoothstep(0.30, 0.92, -q.y + 0.25 * q.x) * (0.35 + 0.65 * ndv);
-        e = e + mix(hcBase, white, 0.35) * caustB * 0.38;
+        let caustB = smoothstep(0.24, 0.94, -q.y + 0.25 * q.x) * (0.35 + 0.65 * ndv);
+        e = e + mix(hcBase, white, 0.35) * caustB * 0.26;
         // gentle top translucency lift
         e = e + hcBase * smoothstep(-0.1, 0.9, q.y) * 0.045;
     } else {
@@ -3457,7 +3495,7 @@ fn resRingLight(ro: vec3<f32>, rd: vec3<f32>, lp: vec3<f32>, radius: f32, sceneD
     let dR = abs(rq - radius);
     let band = 1.0 - smoothstep(0.0030, 0.0110, dR);
     let tube = exp(-dR * dR * 16000.0);
-    let pulse = 0.6 + 0.4 * sin(timeNow() * 7.0);
+    let pulse = 0.6 + 0.4 * sin(timeNow() * 4.4);
     let gold = vec3<f32>(1.0, 0.80, 0.36) * (1.2 + 1.0 * pulse) + vec3<f32>(1.0, 0.96, 0.86) * 0.25;
     return gold * (band * 0.62 + tube * 0.45) * 0.80;
 }
@@ -3517,18 +3555,11 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
         // hairline of spectral fire tracing the spine of the channel
         let spineT = exp(-(td * td) / (0.010 * 0.010));
         em = em + mix(sig, cyan, 0.55) * spineT * (0.10 + 0.18 * flow + 0.06 * flow2) * 0.80;
-        // broad satin rails catch a smooth spectral shimmer across the curve
-        let rail1 = trackBand(td - 0.0420, 0.0068, 0.0050);
-        let railWave = 0.62 + 0.38 * sin(along * 2.4 - t * 1.8);
-        em = em + mix(gold, sig, 0.20) * (rail1 * 0.46) * railWave * topInk;
-        // sparse pearl cabochons pulse in sequence along the ribbon
-        let cs = along / 0.500;
-        let kCell = floor(cs + 0.5);
-        let uPearl = (cs - kCell) * 0.500;
-        let gemD = length(vec2<f32>(uPearl, td - 0.0420));
-        let gem = 1.0 - smoothstep(0.0060, 0.0105, gemD);
-        let gtw = 0.55 + 0.45 * sin(t * 2.1 + kCell * 0.7);
-        em = em + mix(cyan, vec3<f32>(1.0, 0.88, 0.62), 0.40) * gem * gtw * 0.54 * topInk;
+        // broad satin rails catch a smooth spectral shimmer across the curve;
+        // continuous smooth emission (no dot chain) reads clean at every DPI
+        let rail1 = trackBand(td - 0.0420, 0.0082, 0.0068);
+        let railWave = 0.70 + 0.30 * sin(along * 2.4 - t * 1.8);
+        em = em + mix(gold, sig, 0.20) * (rail1 * 0.34) * railWave * topInk;
     }
     // ---- track end medallions: quiet origin seal + gently pulsing veil basin
     let dsE = length(p.xz - trackStart());
@@ -4569,6 +4600,22 @@ fn dynGrade(colIn: vec3<f32>) -> vec3<f32> {
     return clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+// Shade the nearest visible pearl along an antialiasing sub-ray. Alpha is
+// coverage (1 = pearl hit in front of the baked plate, 0 = backdrop).
+fn dynOrbSample(ro: vec3<f32>, rd: vec3<f32>, plateDepth: f32, expo: f32) -> vec4<f32> {
+    let hit = orbRayHit(ro, rd);
+    if (hit.y < 0.0) { return vec4<f32>(0.0); }
+    let oi = i32(hit.y + 0.5);
+    let held = F.orbs[oi].info.y > 0.7;
+    if (hit.x > plateDepth + 0.004 && !held) { return vec4<f32>(0.0); }
+    let hp = ro + rd * hit.x;
+    let hn = normalizeSafe(hp - F.orbs[oi].pos.xyz);
+    let hdr = shadeOrb(hp, hn, rd, oi);
+    var ldr = dynToSRGB(dynHueTonemap(hdr * expo));
+    ldr = dynGrade(ldr);
+    return vec4<f32>(ldr, 1.0);
+}
+
 fn fsDynamic(in: VOut) -> vec4<f32> {
     let uv = in.pos.xy / F.h0.zw;
     let aspect = F.h0.y;
@@ -4603,6 +4650,7 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
     var glowEnv = vec3<f32>(0.0);
     var ringGlow = vec3<f32>(0.0);
     var orbShaded = false;
+    var edgeNear = false;
     var bestT: f32 = 1e9;
     var bestI: i32 = -1;
     // Table/track-plane contact shadow receiver. Select whichever of the raised
@@ -4636,6 +4684,20 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
             let b = dot(oc, rd);
             let d2O = max(qq - b * b, 0.0);
             let res = orbIsRes(o.info.w);
+            // Detect pixels on or just outside a pearl's projected silhouette
+            // so only that thin band pays for 4x rotated-grid AA. Interior
+            // pixels keep one shade; flicker comes from the edge crawl.
+            let tcF = dot(o.pos.xyz - ro, cam.fw);
+            if (tcF > 0.05) {
+                let oC = cameraProject(cam, o.pos.xyz, aspect);
+                let sdPx = length((uv - oC) * F.h0.zw);
+                let Rpx = 0.5 * cam.focal * r / tcF * F.h0.w;
+                let heldE = o.info.y > 0.7;
+                if (Rpx > 1.5 && abs(sdPx - Rpx) < 1.8
+                    && (heldE || tcF < plateDepth + 0.10)) {
+                    edgeNear = true;
+                }
+            }
             if (d2O * 15.0 < 10.0) {
                 let c = qq - r * r;
                 let disc = b * b - c;
@@ -4706,9 +4768,34 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
     }
     if (gOn > 0.5) {
         col = col * (1.0 - 0.44 * groundShade);
-        col = col + groundGlow * 0.050;
+        col = col + groundGlow * 0.042;
     }
-    if (bestI >= 0) {
+    let bgCol = col;
+    if (edgeNear) {
+        // 9-tap sub-pixel coverage on pearl silhouettes: only the 1-2px rim
+        // ring pays for supersampling, giving a smooth glass contour in
+        // motion without supersampling orb interiors or the whole frame.
+        var aaAcc = vec3<f32>(0.0);
+        var aaHits: f32 = 0.0;
+        let px = vec2<f32>(1.0) / F.h0.zw;
+        let aaOff = array<vec2<f32>, 9>(
+            vec2<f32>(-0.333, -0.333), vec2<f32>(0.0, -0.333), vec2<f32>(0.333, -0.333),
+            vec2<f32>(-0.333, 0.0), vec2<f32>(0.0, 0.0), vec2<f32>(0.333, 0.0),
+            vec2<f32>(-0.333, 0.333), vec2<f32>(0.0, 0.333), vec2<f32>(0.333, 0.333));
+        for (var si = 0; si < 9; si = si + 1) {
+            let uvS = uv + aaOff[si] * px;
+            let rdS = cameraRay(cam, uvS, aspect);
+            let sCol = dynOrbSample(ro, rdS, plateDepth, expo);
+            aaAcc = aaAcc + sCol.rgb * sCol.a;
+            aaHits = aaHits + sCol.a;
+        }
+        if (aaHits > 0.0) {
+            let cov = aaHits * 0.11111111;
+            let orbAvg = aaAcc / aaHits;
+            col = mix(bgCol, orbAvg, cov);
+            orbShaded = true;
+        }
+    } else if (bestI >= 0) {
         let heldBest = F.orbs[bestI].info.y > 0.7;
         if (bestT < plateDepth + 0.004 || heldBest) {
             let hp = ro + rd * bestT;
@@ -4777,7 +4864,7 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
     // the full-scene post bloom gave them; static practicals are already
     // baked into the plate and only need a gentle animated shimmer.
     let orbGlowSkin = select(1.0, 0.55, orbShaded);
-    col = col + dynToSRGB(dynHueTonemap(glowOrb * 0.032 * expo * 1.25)) * orbGlowSkin;
+    col = col + dynToSRGB(dynHueTonemap(glowOrb * 0.032 * expo * 1.04)) * orbGlowSkin;
     col = col + dynToSRGB(dynHueTonemap(glowEnv * 0.032 * expo)) * 0.92;
     col = col + ringGlow * 0.55 * expo;
 
@@ -4892,6 +4979,10 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
         col = mix(col, col * vec3<f32>(1.26, 0.46, 0.42) + vec3<f32>(0.060, 0.0, 0.006), clamp(dEdge * 1.10, 0.0, 0.90));
     }
 
+    // Static per-pixel triangular dither removes 8-bit banding in the
+    // per-frame glows and blended silhouettes (no temporal noise -> no flicker).
+    let dth = (hash2(in.pos.xy + vec2<f32>(0.37, 0.71)) + hash2(in.pos.xy + vec2<f32>(11.3, 5.9)) - 1.0) / 255.0;
+    col = col + vec3<f32>(dth);
     col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(col, 1.0);
 }

@@ -765,7 +765,10 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let coarse = vnoise(gp * 0.54 + vec2<f32>(tf * 5.3, tf * 3.1)) - 0.5;
     let gl = luminance(col);
     let gsh = 1.0 - 0.78 * smoothstep(0.40, 0.92, gl);
-    let grain = (fine * 0.58 + coarse * 0.42) * 0.020 * gsh;
+    // Restrained baked grain: the plate is static, so heavy per-pixel grain
+    // reads as sandy speckle rather than film texture. Keep a whisper for
+    // shadow tooth; dither below still kills 8-bit banding.
+    let grain = (fine * 0.74 + coarse * 0.26) * 0.0085 * gsh;
     col = col + vec3<f32>(grain);
     let dth = (hash2(in.pos.xy + vec2<f32>(0.37, 0.71)) + hash2(in.pos.xy + vec2<f32>(11.3, 5.9)) - 1.0) / 255.0;
     col = col + vec3<f32>(dth);
