@@ -25,6 +25,7 @@ import {
     SPACING,
     SHOOTER_X,
     SHOOTER_Y,
+    SHOOTER_Z,
     SHOT_SPEED,
     SHOT_LIFE,
     AIM_MAX,
@@ -41,6 +42,11 @@ import {
     BONUS_CURSED,
     BONUS_BURST,
     START_DELAY,
+    SEAT_DUR,
+    IMPACT_RIPPLE_DUR,
+    PUSH_DUR,
+    POP_FX_DUR,
+    MAX_POP_FX,
     speedFromRad,
     emitterX,
     emitterZ,
@@ -86,9 +92,10 @@ function tickShot(sim: Sim, maxSteps: i32): i32 {
 }
 
 function baseD(sim: Sim): f32 {
-    // ~50.65% along the five-lap oval labyrinth sits on the right side of
-    // lap 3, a clear aiming target from the center ghost emitter.
-    return sim.pathLength() * 0.5065;
+    // ~85.5% along the encircling five-lap labyrinth sits on the inner front
+    // arc with its tangent near-perpendicular to the shooter's line of fire,
+    // so direct shots and tangent-offset insertion tests are clean.
+    return sim.pathLength() * 0.855;
 }
 
 function orbCode(hue: i32, kind: i32): i32 {
@@ -303,18 +310,18 @@ export class SimTests extends Tests {
             test("path length and endpoints are deterministic", (expect) => {
                 let sim = new Sim();
                 let len = sim.pathLength();
-                expect.that(len > 30.5 && len < 33.5).is(true);
+                expect.that(len > 32.0 && len < 34.2).is(true);
                 expect.that(near(<f64>len, <f64>sim.pathLen)).is(true);
                 let sx = sim.pathPointX(0.0);
                 let sz = sim.pathPointZ(0.0);
                 let ex = sim.pathPointX(len);
                 let ez = sim.pathPointZ(len);
-                // Back-right origin seal (0.985, -1.826), front-center veil basin (0, 0.802).
-                expect.that(nearEps(sx, 0.9851, 0.002)).is(true);
-                expect.that(nearEps(sz, -1.8263, 0.002)).is(true);
-                expect.that(sx > 0.0 && sz < 0.0).is(true);
+                // Front-center outer entry seal (0, 2.550), inner veil basin (0, 1.402).
+                expect.that(nearEps(sx, 0.0, 0.002)).is(true);
+                expect.that(nearEps(sz, 2.550, 0.002)).is(true);
+                expect.that(sz > 0.0).is(true);
                 expect.that(nearEps(ex, 0.0, 0.002)).is(true);
-                expect.that(nearEps(ez, 0.8016, 0.002)).is(true);
+                expect.that(nearEps(ez, 1.402, 0.002)).is(true);
                 let sim2 = new Sim();
                 expect.that(near(<f64>sim2.pathLength(), <f64>len)).is(true);
                 expect.that(near(<f64>sim2.pathPointX(3.0), <f64>sim.pathPointX(3.0))).is(true);
@@ -343,7 +350,8 @@ export class SimTests extends Tests {
                     i += 1;
                 }
                 expect.that(ok).is(true);
-                // Five nested oval laps cross x=0 at z ~2.00, 1.70, 1.40, 1.10, 0.80.
+                // Five nested laps cross x=0 at back z ~-1.55,-1.26,-0.98,-0.69,-0.40,
+                // with the entry at front z=2.55 and basin at front z=1.402.
                 let l0 = false;
                 let l1 = false;
                 let l2 = false;
@@ -355,11 +363,11 @@ export class SimTests extends Tests {
                     let x2 = sim.pathPointX(d2);
                     if (x2 < 0.04 && x2 > -0.04) {
                         let z2 = sim.pathPointZ(d2);
-                        if (z2 > 1.96 && z2 < 2.04) { l0 = true; }
-                        if (z2 > 1.66 && z2 < 1.74) { l1 = true; }
-                        if (z2 > 1.36 && z2 < 1.44) { l2 = true; }
-                        if (z2 > 1.06 && z2 < 1.14) { l3 = true; }
-                        if (z2 > 0.76 && z2 < 0.84) { l4 = true; }
+                        if (z2 > 2.54 && z2 < 2.56) { l0 = true; }
+                        if (z2 > -1.29 && z2 < -1.24) { l1 = true; }
+                        if (z2 > -1.00 && z2 < -0.95) { l2 = true; }
+                        if (z2 > -0.71 && z2 < -0.67) { l3 = true; }
+                        if (z2 > -0.42 && z2 < -0.38) { l4 = true; }
                     }
                     k += 1;
                 }
@@ -395,15 +403,15 @@ export class SimTests extends Tests {
                     if (sd < minShooter) { minShooter = sd; }
                     i += 1;
                 }
-                expect.that(maxR <= 2.20 && maxR > 2.00).is(true);
-                expect.that(minR >= 0.64 && minR <= 0.74).is(true);
-                expect.that(minZ < -1.80 && minZ > -2.00).is(true);
-                expect.that(maxZ > 1.94 && maxZ < 2.04).is(true);
-                expect.that(minShooter > 0.60).is(true);
+                expect.that(maxR <= 2.60 && maxR > 2.50).is(true);
+                expect.that(minR >= 0.30 && minR <= 0.50).is(true);
+                expect.that(minZ < -1.45 && minZ > -1.65).is(true);
+                expect.that(maxZ > 2.50 && maxZ < 2.60).is(true);
+                expect.that(minShooter > 0.65).is(true);
                 expect.that(sim.shooterX == SHOOTER_X).is(true);
                 expect.that(sim.shooterY == SHOOTER_Y).is(true);
-                expect.that(near(<f64>sim.shooterZ, 0.0)).is(true);
-                expect.that(sim.shooterZ >= -0.05 && sim.shooterZ <= 0.05).is(true);
+                expect.that(near(<f64>sim.shooterZ, <f64>SHOOTER_Z)).is(true);
+                expect.that(sim.shooterZ >= 0.45 && sim.shooterZ <= 0.55).is(true);
             });
 
             test("tangents are unit length and follow finite differences", (expect) => {
@@ -449,10 +457,10 @@ export class SimTests extends Tests {
             test("aimAt points at target and aimRotate wraps full circle", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
-                sim.aimAt(1.0, 1.15);
+                sim.aimAt(1.5, 2.50);
                 let tl = <f32>Math.sqrt(<f64>(sim.aimX * sim.aimX + sim.aimZ * sim.aimZ));
                 expect.that(nearEps(tl, 1.0, 0.001)).is(true);
-                // Direction points toward (1.0, 1.15) from the center (0, 0).
+                // Direction points toward (1.5, 2.50) from the shooter (0, 0.70).
                 expect.that(sim.aimX > 0.5 && sim.aimZ > 0.5).is(true);
                 sim.aimRotate(100.0);
                 expect.that(sim.aimAngle >= -AIM_MAX - 0.0001).is(true);
@@ -460,14 +468,14 @@ export class SimTests extends Tests {
                 sim.aimRotate(-100.0);
                 expect.that(sim.aimAngle >= -AIM_MAX - 0.0001).is(true);
                 expect.that(sim.aimAngle <= AIM_MAX + 0.0001).is(true);
-                // Every cardinal direction is reachable around the center.
-                sim.aimAt(0.0, 2.0);
+                // Every cardinal direction is reachable around the shooter.
+                sim.aimAt(0.0, 1.50);
                 expect.that(sim.aimZ > 0.99 && sim.aimX < 0.01).is(true);
-                sim.aimAt(0.0, -2.0);
+                sim.aimAt(0.0, -0.50);
                 expect.that(sim.aimZ < -0.99 && sim.aimX < 0.01).is(true);
-                sim.aimAt(2.0, 0.0);
+                sim.aimAt(2.0, 0.50);
                 expect.that(sim.aimX > 0.99 && sim.aimZ < 0.01 && sim.aimZ > -0.01).is(true);
-                sim.aimAt(-2.0, 0.0);
+                sim.aimAt(-2.0, 0.50);
                 expect.that(sim.aimX < -0.99 && sim.aimZ < 0.01 && sim.aimZ > -0.01).is(true);
             });
 
@@ -490,7 +498,7 @@ export class SimTests extends Tests {
                 placeChain(sim, codes, dists, 1);
                 sim.aimAt(sim.ballX(0), sim.ballZ(0));
                 expect.that(sim.guideHit).is(true);
-                expect.that(sim.aimGuideDistance() < 1.6).is(true);
+                expect.that(sim.aimGuideDistance() < 4.0).is(true);
                 expect.that(sim.aimGuideDistance() > 0.5).is(true);
             });
 
@@ -1833,6 +1841,80 @@ export class SimTests extends Tests {
                 expect.that(count).is(28);
                 expect.that(count <= 28).is(true);
                 expect.that(MAX_ORBS >= 28).is(true);
+            });
+
+            test("shot impact seats the new orb and springs the pushed chain", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(4);
+                let dists = new StaticArray<f32>(4);
+                let b = baseD(sim);
+                codes[0] = orbCode(0, KIND_NORMAL);
+                codes[1] = orbCode(1, KIND_NORMAL);
+                codes[2] = orbCode(2, KIND_NORMAL);
+                codes[3] = orbCode(3, KIND_NORMAL);
+                let i = 0;
+                while (i < 4) {
+                    dists[i] = b - <f32>i * SPACING;
+                    i += 1;
+                }
+                placeChain(sim, codes, dists, 4);
+                let oldFX = sim.pathPointX(sim.chainDist[0]);
+                let oldFZ = sim.pathPointZ(sim.chainDist[0]);
+                fireAtBall(sim, 4, 1, 0.10);
+                tickShot(sim, 200);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.chainCount).is(5);
+                expect.that(sim.seatT > 0.0).is(true);
+                expect.that(sim.rippleT > 0.0).is(true);
+                expect.that(sim.pushT > 0.0).is(true);
+                let p = sim.lastInsertIndex;
+                let pos = new StaticArray<f32>(MAX_ORBS * 4);
+                let meta = new StaticArray<f32>(MAX_ORBS * 4);
+                let count = sim.writeOrbs(pos, meta);
+                expect.that(count).is(6);
+                // At the impact frame the new pearl starts at its contact point and
+                // the pushed front orb is still at its old on-screen position.
+                expect.that(nearEps(pos[p * 4], sim.seatFromX, 0.02)).is(true);
+                expect.that(nearEps(pos[p * 4 + 2], sim.seatFromZ, 0.02)).is(true);
+                expect.that(nearEps(pos[0], oldFX, 0.012)).is(true);
+                expect.that(nearEps(pos[2], oldFZ, 0.012)).is(true);
+                tickFor(sim, PUSH_DUR + SEAT_DUR + IMPACT_RIPPLE_DUR + 0.05);
+                expect.that(sim.seatT == 0.0).is(true);
+                expect.that(sim.pushT == 0.0).is(true);
+                sim.writeOrbs(pos, meta);
+                let tx = sim.pathPointX(sim.chainDist[p]);
+                let tz = sim.pathPointZ(sim.chainDist[p]);
+                expect.that(nearEps(pos[p * 4], tx, 0.005)).is(true);
+                expect.that(nearEps(pos[p * 4 + 2], tz, 0.005)).is(true);
+            });
+
+            test("matched pearls linger through the impact beat before fading", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                placePairPlusSentinel(sim, 1, 2);
+                expect.that(fireAtBall(sim, 1, 0, 0.0)).is(true);
+                tickShot(sim, 200);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.popFxOn).is(true);
+                expect.that(sim.popFxCount >= 3 && sim.popFxCount <= MAX_POP_FX).is(true);
+                let pos = new StaticArray<f32>(MAX_ORBS * 4);
+                let meta = new StaticArray<f32>(MAX_ORBS * 4);
+                let count = sim.writeOrbs(pos, meta);
+                expect.that(count >= 4 && count <= MAX_ORBS).is(true);
+                let k = 0;
+                let ok = true;
+                while (k < count) {
+                    let base = k * 4;
+                    if (!(pos[base + 3] > 0.0)) { ok = false; }
+                    if (meta[base + 3] != 0.0) { ok = false; }
+                    k += 1;
+                }
+                expect.that(ok).is(true);
+                tickFor(sim, POP_FX_DUR + 0.1);
+                expect.that(sim.popFxOn).is(false);
+                let c2 = sim.writeOrbs(pos, meta);
+                expect.that(c2).is(2);
             });
 
             test("held and next hues are drawn from chain colors and reload from next", (expect) => {

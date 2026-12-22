@@ -4742,54 +4742,58 @@ export class Hud {
             if (hue < 0) { hue = 0; }
             if (hue > 4) { hue = 4; }
             let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
-            let base = p ? 26.0 : (c ? 20.0 : 22.0);
-            let rr = base * 0.7 + age * (p ? 78.0 : (c ? 62.0 : 68.0));
-            this.glowRingAdd(renderer, view.impactX, view.impactY, rr * 0.72, rr * 1.16, cr, cg, cb, clampA(220.0 * a));
-            this.addStrokeCircle(renderer, view.impactX, view.impactY, rr, 1.2 + 2.6 * a, Color.rgba(this.mix(cr, 255, 0.40), this.mix(cg, 255, 0.40), this.mix(cb, 255, 0.40), clampA(238.0 * a)));
-            this.addStrokeCircle(renderer, view.impactX, view.impactY, rr * 0.55, 1.6, Color.rgba(255, 240, 206, clampA(174.0 * a)));
-            for (let k = 0; k < 12; k++) {
-                let aa = <f64>k * 0.5235988 + 0.18;
+            let base = p ? 24.0 : (c ? 18.0 : 20.0);
+            let rr = base * 0.7 + age * (p ? 56.0 : (c ? 46.0 : 50.0));
+            this.glowRingAdd(renderer, view.impactX, view.impactY, rr * 0.72, rr * 1.16, cr, cg, cb, clampA(125.0 * a));
+            this.addStrokeCircle(renderer, view.impactX, view.impactY, rr, 1.0 + 2.0 * a, Color.rgba(this.mix(cr, 255, 0.40), this.mix(cg, 255, 0.40), this.mix(cb, 255, 0.40), clampA(165.0 * a)));
+            for (let k = 0; k < 6; k++) {
+                let aa = <f64>k * 1.0471976 + 0.18;
                 let ca = Math.cos(aa);
                 let sa = Math.sin(aa);
-                let r0 = base * 0.8 + age * 14.0;
-                let r1 = r0 + (p ? 42.0 : (c ? 34.0 : 36.0)) * (0.55 + 0.55 * <f64>(k % 3) * 0.5) * (0.4 + 0.6 * age);
-                let col = (k % 2) == 0 ? Color.rgba(this.mix(cr, 255, 0.25), this.mix(cg, 255, 0.25), this.mix(cb, 255, 0.25), clampA(238.0 * a)) : Color.rgba(255, 232, 172, clampA(230.0 * a));
-                this.addLine(renderer, view.impactX + ca * r0, view.impactY + sa * r0, view.impactX + ca * r1, view.impactY + sa * r1, 2.6 * a + 0.8, col);
-                this.addDiamond(renderer, view.impactX + ca * r1, view.impactY + sa * r1, 2.2, 2.2, col);
+                let r0 = base * 0.8 + age * 12.0;
+                let r1 = r0 + (p ? 26.0 : (c ? 22.0 : 24.0)) * (0.55 + 0.55 * <f64>(k % 3) * 0.5) * (0.4 + 0.6 * age);
+                let col = (k % 2) == 0 ? Color.rgba(this.mix(cr, 255, 0.25), this.mix(cg, 255, 0.25), this.mix(cb, 255, 0.25), clampA(160.0 * a)) : Color.rgba(255, 232, 172, clampA(145.0 * a));
+                this.addLine(renderer, view.impactX + ca * r0, view.impactY + sa * r0, view.impactX + ca * r1, view.impactY + sa * r1, 1.6 * a + 0.5, col);
+                this.addDiamond(renderer, view.impactX + ca * r1, view.impactY + sa * r1, 1.5, 1.5, col);
             }
         }
-        // 4. Match-3 pop burst + score flourish rays
+        // 4. Match-3 pop burst + score flourish rays. Delayed a beat so the
+        // impacted pearls visibly seat and compress before the spirit bursts.
         if (view.popT > 0.004) {
-            let age = 1.0 - clampD(view.popT, 0.0, 1.0);
-            let a = clampD(1.0 - age, 0.0, 1.0);
-            let hue = view.popHue;
-            if (hue < 0) { hue = 0; }
-            if (hue > 4) { hue = 4; }
-            let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
-            let sz = 1.0 + <f64>(view.popCount > 8 ? 8 : view.popCount) * 0.10;
-            let base = p ? 24.0 : (c ? 18.0 : 20.0);
-            let rr = base * sz + age * (p ? 68.0 : (c ? 56.0 : 60.0)) * sz;
-            this.glowRingAdd(renderer, view.popX, view.popY, rr * 0.62, rr * 1.20, cr, cg, cb, clampA(238.0 * a));
-            this.addStrokeCircle(renderer, view.popX, view.popY, rr, 1.6 + 3.0 * a, Color.rgba(this.mix(cr, 255, 0.44), this.mix(cg, 255, 0.44), this.mix(cb, 255, 0.44), clampA(244.0 * a)));
-            this.addDashedArc(renderer, view.popX, view.popY, rr * 1.28, 2.0, Color.rgba(255, 232, 172, clampA(204.0 * a)), age * 2.0, age * 2.0 + 6.2831853, 12);
-            for (let k = 0; k < 14; k++) {
-                let aa = <f64>k * 0.4487989 + age * 0.9 + <f64>(hue) * 0.4;
-                let ca = Math.cos(aa);
-                let sa = Math.sin(aa);
-                let spike = 0.62 + 0.55 * <f64>((k * 3 + 1) % 4) * 0.333;
-                let r0 = rr * 0.32;
-                let r1 = r0 + (p ? 46.0 : (c ? 38.0 : 40.0)) * sz * spike * (0.35 + 0.65 * age);
-                let gold = (k % 3) == 0;
-                let col = gold ? Color.rgba(255, 236, 182, clampA(238.0 * a)) : Color.rgba(this.mix(cr, 255, 0.30), this.mix(cg, 255, 0.30), this.mix(cb, 255, 0.30), clampA(240.0 * a));
-                this.addLine(renderer, view.popX + ca * r0, view.popY + sa * r0, view.popX + ca * r1, view.popY + sa * r1, (gold ? 3.0 : 2.2) * a + 0.7, col);
-                this.addDiamond(renderer, view.popX + ca * r1, view.popY + sa * r1, gold ? 3.2 : 2.4, gold ? 3.8 : 2.8, col);
+            let rawAge = 1.0 - clampD(view.popT, 0.0, 1.0);
+            let delay = 0.13;
+            if (rawAge > delay) {
+                let age = (rawAge - delay) / (1.0 - delay);
+                let a = clampD(1.0 - age, 0.0, 1.0);
+                let hue = view.popHue;
+                if (hue < 0) { hue = 0; }
+                if (hue > 4) { hue = 4; }
+                let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
+                let sz = 1.0 + <f64>(view.popCount > 8 ? 8 : view.popCount) * 0.09;
+                let base = p ? 22.0 : (c ? 17.0 : 19.0);
+                let rr = base * sz + age * (p ? 62.0 : (c ? 52.0 : 55.0)) * sz;
+                this.glowRingAdd(renderer, view.popX, view.popY, rr * 0.62, rr * 1.20, cr, cg, cb, clampA(165.0 * a));
+                this.addStrokeCircle(renderer, view.popX, view.popY, rr, 1.5 + 2.4 * a, Color.rgba(this.mix(cr, 255, 0.40), this.mix(cg, 255, 0.40), this.mix(cb, 255, 0.40), clampA(200.0 * a)));
+                this.addDashedArc(renderer, view.popX, view.popY, rr * 1.26, 1.7, Color.rgba(255, 232, 172, clampA(132.0 * a)), age * 2.0, age * 2.0 + 6.2831853, 10);
+                for (let k = 0; k < 9; k++) {
+                    let aa = <f64>k * 0.6981317 + age * 0.8 + <f64>(hue) * 0.4;
+                    let ca = Math.cos(aa);
+                    let sa = Math.sin(aa);
+                    let spike = 0.62 + 0.55 * <f64>((k * 3 + 1) % 4) * 0.333;
+                    let r0 = rr * 0.34;
+                    let r1 = r0 + (p ? 40.0 : (c ? 33.0 : 35.0)) * sz * spike * (0.35 + 0.65 * age);
+                    let gold = (k % 4) == 0;
+                    let col = gold ? Color.rgba(255, 236, 182, clampA(190.0 * a)) : Color.rgba(this.mix(cr, 255, 0.28), this.mix(cg, 255, 0.28), this.mix(cb, 255, 0.28), clampA(195.0 * a));
+                    this.addLine(renderer, view.popX + ca * r0, view.popY + sa * r0, view.popX + ca * r1, view.popY + sa * r1, (gold ? 2.4 : 1.8) * a + 0.6, col);
+                    this.addDiamond(renderer, view.popX + ca * r1, view.popY + sa * r1, gold ? 2.6 : 2.0, gold ? 3.0 : 2.3, col);
+                }
+                // restrained central glint
+                let cr0 = (p ? 10.0 : 8.0) * sz * (1.0 - age * 0.45);
+                this.addDiamond(renderer, view.popX, view.popY, cr0, cr0 * 1.2, Color.rgba(255, 238, 190, clampA(175.0 * a)));
+                let fl = (p ? 30.0 : 24.0) * sz * (0.5 + 0.5 * age);
+                this.addLine(renderer, view.popX - fl, view.popY, view.popX + fl, view.popY, 1.4 * a + 0.4, Color.rgba(255, 232, 172, clampA(120.0 * a)));
+                this.addLine(renderer, view.popX, view.popY - fl * 0.75, view.popX, view.popY + fl * 0.75, 1.4 * a + 0.4, Color.rgba(255, 232, 172, clampA(120.0 * a)));
             }
-            // central flash diamond + score flourish cross
-            let cr0 = (p ? 14.0 : 10.0) * sz * (1.0 - age * 0.45);
-            this.addDiamond(renderer, view.popX, view.popY, cr0, cr0 * 1.25, Color.rgba(255, 238, 190, clampA(232.0 * a)));
-            let fl = (p ? 42.0 : 32.0) * sz * (0.5 + 0.5 * age);
-            this.addLine(renderer, view.popX - fl, view.popY, view.popX + fl, view.popY, 2.0 * a + 0.5, Color.rgba(255, 232, 172, clampA(182.0 * a)));
-            this.addLine(renderer, view.popX, view.popY - fl * 0.75, view.popX, view.popY + fl * 0.75, 2.0 * a + 0.5, Color.rgba(255, 232, 172, clampA(182.0 * a)));
         }
     }
 

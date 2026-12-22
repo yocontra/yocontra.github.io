@@ -12,6 +12,7 @@ import {
     LEVEL_COLORS,
     LEVEL_CANDLES,
 } from "./levels";
+import { cameraForeshorten, trackRX } from "./camera";
 import {
     TRACK_RX,
     TRACK_RZ,
@@ -65,9 +66,9 @@ export const STATE_PLAYING: i32 = 0;
 export const STATE_WON: i32 = 1;
 export const STATE_LOST: i32 = 2;
 
-// ---- Zuma gameplay constants (five-lap oval labyrinth around the bell jar).
-// The ghost fires from the center of the jar; the chain enters at back-right
-// and spirals inward to the veil basin at the jar's front base.
+// ---- Zuma gameplay constants (five-lap oval labyrinth behind the bell jar).
+// The ghost fires from the jar front-center (SHOOTER_Z); the chain enters at
+// back-right and spirals inward to the veil basin at the track's front-center.
 export const MAX_CHAIN: i32 = 26;
 export const PATH_SAMPLES: i32 = 1024;
 export const PATH_Y: f32 = 0.194;
@@ -79,13 +80,15 @@ export const ORB_RADIUS: f32 = 0.072;
 export const HIT_RADIUS: f32 = 0.144;
 export const SHOOTER_X: f32 = 0.0;
 export const SHOOTER_Y: f32 = 0.300;
-export const SHOOTER_Z: f32 = 0.0;
+export const SHOOTER_Z: f32 = 0.50;
 export const SHOT_SPEED: f32 = 4.0;
 export const SHOT_LIFE: f32 = 1.6;
 export const FIRE_COOLDOWN: f32 = 0.16;
 // Legacy export kept for tests/hosts: aim rotates freely around the center.
 export const AIM_MAX: f32 = 3.14159265;
-export const TABLE_RADIUS: f32 = 2.40;
+// Physical table radius bound for aim-guide clipping and shot misses (table
+// disc is 2.86; track outer lane + bevel reaches ~2.72).
+export const TABLE_RADIUS: f32 = 2.75;
 export const BREACH_REWIND: f32 = 1.8;
 export const BREACH_GRACE: f32 = 0.8;
 export const GRACE_SPEED: f32 = 0.5;
@@ -105,6 +108,12 @@ export const BONUS_VEILED: i32 = 15;
 export const BONUS_CURSED: i32 = 30;
 export const BONUS_BURST: i32 = 150;
 export const START_DELAY: f32 = 0.85;
+// Visual ball-impact timing (logic/scoring stays instantaneous).
+export const SEAT_DUR: f32 = 0.15;
+export const IMPACT_RIPPLE_DUR: f32 = 0.22;
+export const PUSH_DUR: f32 = 0.28;
+export const POP_FX_DUR: f32 = 0.24;
+export const MAX_POP_FX: i32 = 8;
 
 // Linear map from legacy radial speed (rad/s) to world units/s.
 export function speedFromRad(rad: f32): f32 {
@@ -118,13 +127,19 @@ export function speedFromRad(rad: f32): f32 {
 
 // Emitter world positions (must match scene.wgsl emitterPos).
 export function emitterX(j: i32): f32 {
-    let a = 2.617994 - <f32>j * 0.523599;
-    return 1.80 * <f32>Math.cos(a);
+    if (j == 0) { return -2.55; }
+    if (j == 1) { return -2.38; }
+    if (j == 2) { return 0.0; }
+    if (j == 3) { return 2.38; }
+    return 2.55;
 }
 
 export function emitterZ(j: i32): f32 {
-    let a = 2.617994 - <f32>j * 0.523599;
-    return 1.80 * <f32>Math.sin(a);
+    if (j == 0) { return 0.75; }
+    if (j == 1) { return -1.35; }
+    if (j == 2) { return -12.0; }
+    if (j == 3) { return -1.25; }
+    return 1.05;
 }
 
 // ---- Deterministic seed generators (Daily / Weekly / Endless).
@@ -689,7 +704,8 @@ export class Sim {
     pathTX: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathTZ: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathLen: f32 = 0.0;
-    pathForeshorten: f32 = 0.962;
+    pathForeshorten: f32 = 0.600;
+    pathRX: f32 = TRACK_RX;
     pathReady: bool = false;
 
     // ---- orb queue / stream
@@ -788,6 +804,32 @@ export class Sim {
     matchSize: i32 = 0;
     lastInsertIndex: i32 = 0;
 
+    // ---- transient ball physics / impact FX (render-only)
+    seatT: f32 = 0.0;
+    seatIndex: i32 = -1;
+    seatFromX: f32 = 0.0;
+    seatFromZ: f32 = 0.0;
+    rippleT: f32 = 0.0;
+    rippleD: f32 = 0.0;
+    pushT: f32 = 0.0;
+    lag: StaticArray<f32> = new StaticArray<f32>(MAX_CHAIN);
+    lagScratch: StaticArray<f32> = new StaticArray<f32>(MAX_CHAIN);
+    popFxOn: bool = false;
+    popFxT: f32 = 0.0;
+    popFxCount: i32 = 0;
+    popFxX: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    popFxY: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    popFxZ: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    popFxFromX: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    popFxFromZ: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    popFxHue: StaticArray<i32> = new StaticArray<i32>(MAX_POP_FX);
+    popFxKind: StaticArray<i32> = new StaticArray<i32>(MAX_POP_FX);
+    popFxSeat: StaticArray<i32> = new StaticArray<i32>(MAX_POP_FX);
+    popFxR: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    popFxDelay: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    popFxDirX: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    popFxDirZ: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+
     constructor() {
         this.ensurePath();
         this.loadLevel(0);
@@ -800,18 +842,17 @@ export class Sim {
     // Match the stage camera's vertical foreshortening so logical chain
     // spacing maps to uniform apparent spacing in either landscape or portrait.
     setPathView(aspect: f32): void {
-        // Top-down stage camera: ground-plane z foreshortening is nearly one,
-        // so the logical LUT mostly tracks physical arc length at every aspect.
-        let dy: f32 = 8.1;
-        let dz: f32 = 2.3;
-        let len: f32 = <f32>Math.sqrt(<f64>(dy * dy + dz * dz));
-        let k: f32 = len > 0.0001 ? dy / len : 0.962;
-        if (k < 0.18) { k = 0.18; }
-        if (k > 1.0) { k = 1.0; }
+        // Tilted 3D stage camera: ground-plane z tangents project at
+        // sin(downward tilt) (0.600 landscape, 0.898 portrait phone).
+        let k: f32 = cameraForeshorten(aspect);
         let dk: f32 = k - this.pathForeshorten;
         if (dk < 0.0) { dk = -dk; }
-        if (dk > 0.004) {
+        let rx: f32 = trackRX(aspect);
+        let drx: f32 = rx - this.pathRX;
+        if (drx < 0.0) { drx = -drx; }
+        if (dk > 0.004 || drx > 0.01) {
             this.pathForeshorten = k;
+            this.pathRX = rx;
             this.pathReady = false;
         }
     }
@@ -828,7 +869,7 @@ export class Sim {
         let cum = new StaticArray<f32>(2049);
         let r0 = TRACK_LANE_R[0];
         let a00 = TRACK_LANE_A0[0];
-        let x0 = TRACK_RX * r0 * <f32>Math.cos(<f64>a00);
+        let x0 = this.pathRX * r0 * <f32>Math.cos(<f64>a00);
         let z0 = TRACK_Z0 + TRACK_RZ * r0 * <f32>Math.sin(<f64>a00);
         fx[0] = x0;
         fz[0] = z0;
@@ -845,7 +886,7 @@ export class Sim {
             let ka = 1;
             while (ka <= arcSteps) {
                 let a = a0 + (a1 - a0) * <f32>ka / <f32>arcSteps;
-                let x = TRACK_RX * r * <f32>Math.cos(<f64>a);
+                let x = this.pathRX * r * <f32>Math.cos(<f64>a);
                 let z = TRACK_Z0 + TRACK_RZ * r * <f32>Math.sin(<f64>a);
                 let dx = x - prevX;
                 let dz = z - prevZ;
@@ -891,7 +932,7 @@ export class Sim {
                     let cB = 3.0 * u * tt;
                     let nu = uu * u * p0u + cA * c1u + cB * c2u + tt * t * p3u;
                     let nv = uu * u * p0v + cA * c1v + cB * c2v + tt * t * p3v;
-                    let x = TRACK_RX * nu;
+                    let x = this.pathRX * nu;
                     let z = TRACK_Z0 + TRACK_RZ * nv;
                     let dx = x - prevX;
                     let dz = z - prevZ;
@@ -1364,6 +1405,22 @@ export class Sim {
         this.lastPopZ = 0.0;
         this.lastPopCount = 0;
         this.lastGain = 0;
+        this.seatT = 0.0;
+        this.seatIndex = -1;
+        this.seatFromX = 0.0;
+        this.seatFromZ = 0.0;
+        this.rippleT = 0.0;
+        this.rippleD = 0.0;
+        this.pushT = 0.0;
+        let lz = 0;
+        while (lz < MAX_CHAIN) {
+            this.lag[lz] = 0.0;
+            this.lagScratch[lz] = 0.0;
+            lz += 1;
+        }
+        this.popFxOn = false;
+        this.popFxT = 0.0;
+        this.popFxCount = 0;
         this.sfx = 0;
         this.sfxHue = 0;
         this.sfxTier = 0;
@@ -1635,6 +1692,7 @@ export class Sim {
         while (r < n) {
             this.chainCode[r - shift] = this.chainCode[r];
             this.chainDist[r - shift] = this.chainDist[r];
+            this.lag[r - shift] = this.lag[r];
             r += 1;
         }
         let q = 0;
@@ -1653,6 +1711,11 @@ export class Sim {
             q += 1;
         }
         this.chainCount = n - shift;
+        let lgc2 = this.chainCount;
+        while (lgc2 < n) {
+            this.lag[lgc2] = 0.0;
+            lgc2 += 1;
+        }
         q = 0;
         while (q < MAX_CHAIN) {
             this.seamFlag[q] = this.flagScratch[q];
@@ -1684,6 +1747,7 @@ export class Sim {
         if (this.chainCount <= 0) {
             this.chainCode[0] = hue;
             this.chainDist[0] = 0.0;
+            this.lag[0] = 0.0;
             this.seamFlag[0] = 0;
             this.chainCount = 1;
             this.lastInsertIndex = 0;
@@ -1703,6 +1767,14 @@ export class Sim {
             if (k < 0) { k = 0; }
         }
         let n = this.chainCount;
+        // Snapshot the current on-screen chain (including any in-flight push lag)
+        // so the post-insertion jump can be eased back in with a spring.
+        let oscOld = this.pushOsc();
+        let sn = 0;
+        while (sn < n) {
+            this.lagScratch[sn] = this.chainDist[sn] - this.lag[sn] * oscOld;
+            sn += 1;
+        }
         let p = frontSide ? k : k + 1;
         if (p > n) { p = n; }
         if (p < 0) { p = 0; }
@@ -1769,17 +1841,142 @@ export class Sim {
                 }
             }
         }
+        let newN = this.chainCount;
+        let si = 0;
+        while (si < newN) {
+            let oi = -1;
+            if (si < p) { oi = si; }
+            else if (si > p) { oi = si - 1; }
+            if (oi >= 0 && oi < n) {
+                this.lag[si] = this.chainDist[si] - this.lagScratch[oi];
+            } else {
+                this.lag[si] = 0.0;
+            }
+            si += 1;
+        }
+        let lgc = newN;
+        while (lgc < MAX_CHAIN) {
+            this.lag[lgc] = 0.0;
+            lgc += 1;
+        }
+        this.pushT = 1.0;
         this.lastInsertIndex = p;
         return p;
     }
 
+    private pushOsc(): f32 {
+        if (this.pushT <= 0.0) { return 0.0; }
+        let u = 1.0 - this.pushT;
+        return (1.0 - u) * <f32>Math.exp(<f64>(-2.4 * u)) * <f32>Math.cos(<f64>(4.4 * u));
+    }
+
+    // Capture the matched orbs before applyPop removes them so their final
+    // slotting/pop can be animated. The inserted shot orb starts from the
+    // actual contact point and slides into its gap.
+    private capturePopFx(p: i32, hitX: f32, hitZ: f32): void {
+        let lo = this.matchLo;
+        let hi = this.matchHi;
+        let total = hi - lo + 1;
+        if (total > MAX_POP_FX) {
+            lo = p - 3;
+            if (lo < this.matchLo) { lo = this.matchLo; }
+            hi = lo + MAX_POP_FX - 1;
+            if (hi > this.matchHi) {
+                hi = this.matchHi;
+                lo = hi - MAX_POP_FX + 1;
+                if (lo < this.matchLo) { lo = this.matchLo; }
+            }
+        }
+        let n = hi - lo + 1;
+        if (n > MAX_POP_FX) { n = MAX_POP_FX; }
+        this.popFxCount = n;
+        this.popFxOn = true;
+        this.popFxT = 0.0;
+        let k = 0;
+        let j = lo;
+        let oscFx = this.pushOsc();
+        let gcx: f32 = 0.0;
+        let gcz: f32 = 0.0;
+        let gcN = 0;
+        let gj = lo;
+        while (gj <= hi && gcN < MAX_POP_FX) {
+            let gd = this.chainDist[gj] - this.lag[gj] * oscFx;
+            gcx += this.pathPointX(gd);
+            gcz += this.pathPointZ(gd);
+            gcN += 1;
+            gj += 1;
+        }
+        if (gcN > 0) {
+            gcx = gcx / <f32>gcN;
+            gcz = gcz / <f32>gcN;
+        }
+        while (j <= hi && k < MAX_POP_FX) {
+            let d = this.chainDist[j] - this.lag[j] * oscFx;
+            let code = this.chainCode[j];
+            let hue = code & 7;
+            let kind = (code >> 3) & 7;
+            let r = ORB_RADIUS;
+            if (kind == KIND_WILDCARD) { r = 0.080; }
+            else if (kind == KIND_VEILED) { r = 0.082; }
+            else if (kind == KIND_CURSED) { r = 0.088; }
+            let bx = this.pathPointX(d);
+            let bz = this.pathPointZ(d);
+            let by = PATH_Y + (r - ORB_RADIUS) + 0.004 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>j * 0.65);
+            this.popFxX[k] = bx;
+            this.popFxY[k] = by;
+            this.popFxZ[k] = bz;
+            if (j == p) {
+                this.popFxFromX[k] = hitX;
+                this.popFxFromZ[k] = hitZ;
+                this.popFxSeat[k] = 1;
+                this.popFxDelay[k] = 0.58;
+            } else {
+                this.popFxFromX[k] = bx;
+                this.popFxFromZ[k] = bz;
+                this.popFxSeat[k] = 0;
+                let distP = j - p;
+                if (distP < 0) { distP = -distP; }
+                let dl = 0.36 + 0.055 * <f32>distP;
+                if (dl > 0.50) { dl = 0.50; }
+                this.popFxDelay[k] = dl;
+            }
+            this.popFxHue[k] = hue;
+            this.popFxKind[k] = kind;
+            this.popFxR[k] = r;
+            // outward recoil direction for the pre-pop compression swell
+            let odx = bx - gcx;
+            let odz = bz - gcz;
+            let odl = <f32>Math.sqrt(<f64>(odx * odx + odz * odz));
+            if (odl > 0.0001 && j != p) {
+                this.popFxDirX[k] = odx / odl;
+                this.popFxDirZ[k] = odz / odl;
+            } else {
+                this.popFxDirX[k] = 0.0;
+                this.popFxDirZ[k] = 0.0;
+            }
+            k += 1;
+            j += 1;
+        }
+    }
+
     private resolveShotHit(hitIndex: i32, hue: i32, frontSide: bool): void {
+        let hitX = this.shotX;
+        let hitZ = this.shotZ;
         this.shotActive = false;
         this.shotT = 0.0;
         let p = this.insertBallAt(hitIndex, hue, frontSide);
+        // Start the visual seat spring + damped ripple along the chain.
+        this.seatIndex = p;
+        this.seatT = 1.0;
+        this.seatFromX = hitX;
+        this.seatFromZ = hitZ;
+        this.rippleT = 1.0;
+        this.rippleD = this.chainDist[p];
         // Match around inserted normal ball.
         this.scanGroupAround(p, hue);
         if (this.matchSize >= 3) {
+            this.capturePopFx(p, hitX, hitZ);
+            this.seatIndex = -1;
             this.applyPop(this.matchLo, this.matchHi, hue, false);
         }
     }
@@ -2153,6 +2350,33 @@ export class Sim {
             if (this.pulse[pj] < 0.001) { this.pulse[pj] = 0.0; }
             pj += 1;
         }
+        if (this.seatT > 0.0) {
+            this.seatT -= dt / SEAT_DUR;
+            if (this.seatT < 0.0) { this.seatT = 0.0; }
+        }
+        if (this.rippleT > 0.0) {
+            this.rippleT -= dt / IMPACT_RIPPLE_DUR;
+            if (this.rippleT < 0.0) { this.rippleT = 0.0; }
+        }
+        if (this.pushT > 0.0) {
+            this.pushT -= dt / PUSH_DUR;
+            if (this.pushT <= 0.0) {
+                this.pushT = 0.0;
+                let pz0 = 0;
+                while (pz0 < MAX_CHAIN) {
+                    this.lag[pz0] = 0.0;
+                    pz0 += 1;
+                }
+            }
+        }
+        if (this.popFxOn) {
+            this.popFxT += dt / POP_FX_DUR;
+            if (this.popFxT >= 1.0) {
+                this.popFxT = 0.0;
+                this.popFxOn = false;
+                this.popFxCount = 0;
+            }
+        }
         let c = 0;
         while (c < 3) {
             let target: f32 = this.state == STATE_LOST ? 0.0 : (c < this.candlesLeft ? 1.0 : 0.0);
@@ -2290,6 +2514,7 @@ export class Sim {
         let idx = this.chainCount;
         this.chainCode[idx] = code;
         this.chainDist[idx] = 0.0;
+        this.lag[idx] = 0.0;
         if (idx < MAX_CHAIN) { this.seamFlag[idx] = 0; }
         this.chainCount = idx + 1;
     }
@@ -2424,19 +2649,56 @@ export class Sim {
     writeOrbs(pos: StaticArray<f32>, meta: StaticArray<f32>): i32 {
         let count = 0;
         let i = 0;
+        let pushOscR = this.pushOsc();
         while (i < this.chainCount) {
             if (count >= MAX_ORBS) { break; }
             let d = this.chainDist[i];
             let code = this.chainCode[i];
             let hue = code & 7;
             let kind = (code >> 3) & 7;
-            let px = this.pathPointX(d);
-            let pz = this.pathPointZ(d);
+            let dBase = d - this.lag[i] * pushOscR;
+            let px0 = this.pathPointX(dBase);
+            let pz0 = this.pathPointZ(dBase);
+            let px = px0;
+            let pz = pz0;
             let r = ORB_RADIUS;
             if (kind == KIND_WILDCARD) { r = 0.080; }
             else if (kind == KIND_VEILED) { r = 0.082; }
             else if (kind == KIND_CURSED) { r = 0.088; }
             let py = PATH_Y + (r - ORB_RADIUS) + 0.004 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
+            let flash: f32 = 0.0;
+            let rr: f32 = r;
+            // Shot seating spring: the new pearl slides from the impact point
+            // into its gap with an overshoot bounce and a squash pulse.
+            if (this.seatT > 0.0 && i == this.seatIndex) {
+                let u = 1.0 - this.seatT;
+                let uu = u - 1.0;
+                let e = 1.0 + 2.70158 * uu * uu * uu + 1.70158 * uu * uu;
+                px = this.seatFromX + (px0 - this.seatFromX) * e;
+                pz = this.seatFromZ + (pz0 - this.seatFromZ) * e;
+                let env = 1.0 - u;
+                let rsc = 1.0 - 0.20 * env * <f32>Math.cos(<f64>(u * 9.0));
+                rr = r * rsc;
+                py = py + 0.032 * <f32>Math.sin(<f64>(u * 3.14159)) * (1.0 - 0.35 * u);
+                flash = 0.45 * (1.0 - u);
+            } else if (this.rippleT > 0.0) {
+                // Damped push wave through the chain: orbs ahead roll forward a
+                // touch and settle, the struck orb recoils slightly.
+                let dd = d - this.rippleD;
+                let ad = dd < 0.0 ? -dd : dd;
+                let fall = <f32>Math.exp(<f64>(-(ad * ad) / (0.30 * 0.30)));
+                if (fall > 0.003) {
+                    let u = 1.0 - this.rippleT;
+                    let wave = <f32>Math.sin(<f64>(u * 11.0)) * (1.0 - u);
+                    let dir: f32 = dd >= 0.0 ? 1.0 : -0.55;
+                    let dVis = dBase + 0.050 * dir * fall * wave;
+                    let dc: f32 = dVis < 0.0 ? 0.0 : (dVis > this.pathLen ? this.pathLen : dVis);
+                    px = this.pathPointX(dc);
+                    pz = this.pathPointZ(dc);
+                    py = py + 0.011 * fall * wave;
+                    flash = 0.30 * fall * this.rippleT;
+                }
+            }
             let renderKind = 0;
             if (kind == KIND_WILDCARD) { renderKind = 1; }
             else if (kind == KIND_VEILED) { renderKind = 2; }
@@ -2445,9 +2707,9 @@ export class Sim {
             pos[base] = px;
             pos[base + 1] = py;
             pos[base + 2] = pz;
-            pos[base + 3] = r;
+            pos[base + 3] = rr;
             meta[base] = <f32>hue;
-            meta[base + 1] = 0.0;
+            meta[base + 1] = flash;
             meta[base + 2] = <f32>renderKind;
             meta[base + 3] = 0.0;
             count += 1;
@@ -2458,7 +2720,7 @@ export class Sim {
             pos[base2] = this.shotX;
             pos[base2 + 1] = this.shotY;
             pos[base2 + 2] = this.shotZ;
-            pos[base2 + 3] = ORB_RADIUS;
+            pos[base2 + 3] = ORB_RADIUS * 1.04;
             meta[base2] = <f32>this.shotHue;
             meta[base2 + 1] = 0.6;
             meta[base2 + 2] = 0.0;
@@ -2468,15 +2730,77 @@ export class Sim {
         if (count < MAX_ORBS) {
             let base3 = count * 4;
             let bob = 0.022 * <f32>Math.sin(<f64>(this.time * 3.0));
+            // Reload spring: the next pearl pops up to full size as the
+            // fire cooldown clears.
+            let rl: f32 = 0.0;
+            if (FIRE_COOLDOWN > 0.0) { rl = this.fireCooldown / FIRE_COOLDOWN; }
+            if (rl < 0.0) { rl = 0.0; }
+            if (rl > 1.0) { rl = 1.0; }
+            let hs = 0.80 + 0.20 * (1.0 - rl * rl);
             pos[base3] = this.shooterX;
-            pos[base3 + 1] = SHOOTER_Y + bob;
+            pos[base3 + 1] = SHOOTER_Y + bob - 0.008 * rl * rl;
             pos[base3 + 2] = this.shooterZ;
-            pos[base3 + 3] = ORB_RADIUS;
+            pos[base3 + 3] = ORB_RADIUS * hs;
             meta[base3] = <f32>this.heldHue;
             meta[base3 + 1] = 0.8;
             meta[base3 + 2] = 0.0;
             meta[base3 + 3] = 0.0;
             count += 1;
+        }
+        // Popped-group linger: matched orbs flash, swell and dissolve; the
+        // inserted pearl first completes its slide from the contact point.
+        if (this.popFxOn) {
+            let u = this.popFxT;
+            let k = 0;
+            while (k < this.popFxCount && count < MAX_ORBS) {
+                let delay = this.popFxDelay[k];
+                let pRaw = (u - delay) / 0.42;
+                if (pRaw < 1.0) {
+                    let pp: f32 = pRaw < 0.0 ? 0.0 : pRaw;
+                    let bx = this.popFxX[k];
+                    let by = this.popFxY[k];
+                    let bz = this.popFxZ[k];
+                    let fx = bx;
+                    let fy = by;
+                    let fz = bz;
+                    if (this.popFxSeat[k] != 0) {
+                        let su: f32 = u / 0.58;
+                        let suc: f32 = su > 1.0 ? 1.0 : (su < 0.0 ? 0.0 : su);
+                        let sm = 1.0 - suc;
+                        let eu = 1.0 - sm * sm * sm;
+                        fx = this.popFxFromX[k] + (bx - this.popFxFromX[k]) * eu;
+                        fz = this.popFxFromZ[k] + (bz - this.popFxFromZ[k]) * eu;
+                        fy = by + 0.030 * <f32>Math.sin(<f64>(suc * 3.14159));
+                    } else {
+                        // matched pearls compress/swell outward before they burst
+                        let pr = delay > 0.001 ? u / delay : 1.0;
+                        let prc: f32 = pr > 1.0 ? 1.0 : (pr < 0.0 ? 0.0 : pr);
+                        let kick = 0.050 * <f32>Math.sin(<f64>(prc * 3.14159));
+                        fx = bx + this.popFxDirX[k] * kick;
+                        fz = bz + this.popFxDirZ[k] * kick;
+                        fy = by + 0.018 * <f32>Math.sin(<f64>(prc * 3.14159));
+                    }
+                    let pscale = (1.0 + 0.24 * <f32>Math.sin(<f64>(pp * 3.14159))) * (1.0 - pp * pp);
+                    let fr = this.popFxR[k] * pscale;
+                    let fflash = 0.34 + 0.16 * <f32>Math.sin(<f64>(pp * 3.14159));
+                    let fk = this.popFxKind[k];
+                    let rk: f32 = 0.0;
+                    if (fk == KIND_WILDCARD) { rk = 1.0; }
+                    else if (fk == KIND_VEILED) { rk = 2.0; }
+                    else if (fk == KIND_CURSED) { rk = 5.0; }
+                    let fb = count * 4;
+                    pos[fb] = fx;
+                    pos[fb + 1] = fy;
+                    pos[fb + 2] = fz;
+                    pos[fb + 3] = fr;
+                    meta[fb] = <f32>this.popFxHue[k];
+                    meta[fb + 1] = fflash;
+                    meta[fb + 2] = rk;
+                    meta[fb + 3] = 0.0;
+                    count += 1;
+                }
+                k += 1;
+            }
         }
         return count;
     }

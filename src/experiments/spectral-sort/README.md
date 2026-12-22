@@ -10,20 +10,21 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 
 ## Gameplay
 
-- **Aim and fire** spirit orbs from the ghost trapped inside the central bell jar. The
-  top-down camera keeps radial aiming intuitive in all 360° around the jar; a shot inserts
+- **Aim and fire** spirit orbs from the ghost trapped inside the bell jar at the center of
+  the board. The tilted 3D camera keeps radial aiming intuitive in all 360° around the jar; a shot inserts
   where it strikes, **3 or more matching** in a row pop, gaps accelerate closed, and newly
   joined groups cascade for combo bonus.
-- **The chain** spirals along a long five-lap oval labyrinth wrapping the cloche (32.84
-  world units; ~32 logical after view warp) built from concentric arcs in normalized
-  space, tangent-continuous hairpins and two offset hairpin sockets. The table's raised
-  occult track follows the exact same route. If its head reaches the veil basin, a candle
+- **The chain** spirals along a long five-lap oval labyrinth that fully encloses the cloche
+  (41.86 world units; ~33 logical after view warp) built from concentric 300–320° arcs in
+  normalized space and four tangent-continuous player-side hairpins. The chain enters at
+  the front-center outer lane (player side), wraps around the ghost, and spirals inward to
+  the front veil basin. The table's raised occult track follows the exact same route. If its head reaches the veil basin, a candle
   is extinguished and the chain is pushed back; lose all three candles and the run ends.
   Clearing the queue shatters the jar and frees the spirit (`Spirit Unbound`); campaign
   stars are 3/2/1 for 0/1/2 candles lost.
 - **Orb kinds:** normal colours, **wildcard** (joker, matches any colour), and veiled/
   cursed spirit variants that award bonus points and feed collection stats.
-- **Shooter:** center ghost emitter at (0, 0, 0.30) with full-circle aim, held orb +
+- **Shooter:** ghost emitter inside the jar at (0, 0.30, 0.50) with full-circle aim, held orb +
   next-orb preview + swap; shooter orb colours are always drawn
   from colours present in the active chain so streams cannot become unwinnable. 0.16 s
   cooldown; fired orbs fly at 4.0 u/s and collide via swept checks.
@@ -111,18 +112,21 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   angles, skipped hairpin boxes, and up-facing-only orb caustic pools.
 - **Oval labyrinth track:** a low raised obsidian channel generated from an exact,
   leak-free track SDF along the sim path (five normalized laps R=1.00/0.86/0.72/0.58/0.44
-  mapped to an oval x=1.60u, z=-0.14+2.14v, plus four tangent-continuous cubic hairpins;
-  total ~32.84 world units). The crown sits at y=0.122 while a shallow carved cradle dips
+  mapped to an oval x=RX·u, z=0.50+2.05v with RX=2.00 landscape / 1.60 portrait, plus four
+  tangent-continuous cubic player-side hairpins; total ~41.86 world units). The crown sits at y=0.122 while a shallow carved cradle dips
   along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their extra
   radius). Each lane carries a satin-brass ribbon inlay with sparse pearl cabochons and a
   glowing spectral trough; the narrower 0.094 bevel keeps five laps readable. Planar
   inlays are height-gated to their top/tabletop surface. A conservative top-plane step
   bound prevents edge-on foreground tunneling. Inlaid rings, rune marks and polished wood
-  grain spread across the séance table; a back-right origin seal and front-center veil
-  basin mark the track terminals, and candles, cards and specimen props frame the table.
-- **Top-down stage:** camera at (0, 8.2, 2.35) looking at (0, 0.10, 0.05), focal fitted
-  per aspect (`min(aspect*4.78, 3.86)`). The phone portrait view fills the screen with the
-  table and oval track; baked post focus is retuned to the ~8.5-unit top-down distance.
+  grain spread across the séance table; front-center entry seal and veil basin mark the
+  track terminals, and candles, cards and specimen props frame the table.
+- **Tilted 3D stage:** landscape telephoto rig at (0, 11.108, 15.015) looking at
+  (0, -0.323, -0.229) with focal 10.79 (~36.9° down); portrait high-angle rig at
+  (0, 6.935, 4.437) looking at (0, -0.563, 0.379) with focal fitted per aspect
+  (`2.063*aspect/0.462`, capped at 3.20); ultra-wide compact landscapes pull back 12%.
+  The track oval encloses the jar in both orientations (portrait narrows the ring X scale
+  to 1.60), and baked post depth thresholds follow the same aspect blend.
   On win, `h8.z` drives a jar-shatter flash, radial spirit shafts, flying glass shards and
   a rising freed-spirit wisp before the `Spirit Unbound` result modal.
 - **3D orbs:** analytic spherical glass/jewel shading (ball-lens refracted room gradient,
@@ -163,7 +167,7 @@ game/
                    aim, queue streaming, swept collision/insertion, match/cascade,
                    combo/score, candles/breach/rewind, curated tutorial wave, practice
                    loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
-  sim_test.as      57 AnimaScript tests
+  sim_test.as      59 AnimaScript tests
   levels.as        generated 300-level campaign queue/name/speed/colour bank
   collection.as    generated Spirit Album data + unlock helpers
   main.as          screens, input, tutorial, modes, save v3, stats/toasts, results,
@@ -212,7 +216,7 @@ reset to 0 after read), `ready`, `cursor` (0 default, 1 pointer, 2 crosshair), `
 # Rive CLI (v1.15.0, ~/.rive/bin)
 cd src/experiments/spectral-sort
 rive game --verify                    # compile scripts + WGSL, 0 errors / 0 warnings
-rive game --test                      # Zuma simulation tests (57/57)
+rive game --test                      # Zuma simulation tests (59/59)
 rive game --commands                  # scripted flows: pointer/key/data/screenshot/viewport
 rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
@@ -231,7 +235,9 @@ bun run build
 ## Verified state
 
 - **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
-  **57/57 passed**.
+  **59/59 passed**. Headless `--commands` / `--screenshot` renders at 1365×768, 844×390,
+  1024×768, 768×1024, 390×844 and 375×812 confirm the encircling ring, player-side
+  hairpins, front entry/basin alignment and legible ghost across layouts.
 - **Simulator (iPhone 13 mini, iOS 27.0, Rive CLI iOS player over live-link):** layout
   `375×811.8 @2.88`, 3D/canvas target **1080×2338** (full native pixels), fixed full
   quality. Title and dense level 61 gameplay logged steady 0.8 s windows at

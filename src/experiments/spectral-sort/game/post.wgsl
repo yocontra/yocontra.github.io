@@ -330,7 +330,7 @@ fn softBloom(c: vec3<f32>, thresh: f32, knee: f32) -> vec3<f32> {
 
 // Backdrop/depth selector shared by far grade and bloom-source attenuation.
 fn farDepth(d: f32, a: f32, b: f32) -> f32 {
-    return max(smoothstep(a, b, d), smoothstep(12.5, 13.8, d));
+    return smoothstep(a, b, d);
 }
 
 @fragment
@@ -373,23 +373,23 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     else if (q < 0.65) { dofN = 5; tightN = 2; midN = 2; wideN = 2; streakPairs = 1; }
     else if (q < 0.85) { dofN = 6; tightN = 4; midN = 3; wideN = 4; streakPairs = 1; }
 
-    let land = smoothstep(0.95, 1.35, aspect);
-    // Top-down stage camera sits ~8.5 units from the table; keep the whole
-    // tabletop, cloche, leads and props in crisp focus while distant walls and
-    // the sky plane still fall into the soft far-room treatment.
-    let focus: f32 = 8.53;
-    let nearStart: f32 = 4.55;
-    let farStart: f32 = 10.95;
-    let nearSpan: f32 = 2.2;
-    let farSpan: f32 = 4.0;
+    let land = smoothstep(0.90, 1.35, aspect);
+    // Tilted stage camera: landscape sits ~16.7-21.1 units from the tabletop
+    // and keeps the whole encircling board in crisp focus; portrait sits
+    // ~6.7-10.4 units from the closer high-angle rig. Backdrop/sky is written
+    // at FAR_DEPTH (30), so far grade/Dof only touches the room behind.
+    let focus: f32 = mix(7.2, 18.5, land);
+    let nearStart: f32 = mix(6.0, 15.0, land);
+    let farStart: f32 = mix(10.2, 21.0, land);
+    let nearSpan: f32 = mix(1.5, 2.0, land);
+    let farSpan: f32 = mix(4.0, 5.0, land);
     let maxNear = clamp(res.y * 0.0022, 1.0, 3.2);
     let maxFar = clamp(res.y * 0.012, 6.0, 13.0);
 
     // Far room window (linear backdrop grade + haze + bloom attenuation).
-    // In top-down view table/wall depths overlap (7.7..9.5), so only the sky
-    // plane and depths beyond the back wall receive the far-room grade.
-    let farA = 11.2;
-    let farB = 13.2;
+    // Anything beyond the tabletop/back wall (FAR_DEPTH sentinel) is far room.
+    let farA: f32 = mix(10.3, 21.1, land);
+    let farB: f32 = mix(12.5, 24.0, land);
 
     // Result-lose detector (render.as packs mood=0.18 + danger=1 on LOST,
     // winGlow=0; menu demo mood>=0.64, gameplay mood>=0.32 or danger<1).

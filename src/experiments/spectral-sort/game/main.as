@@ -2194,6 +2194,11 @@ export class Game extends Layout {
                     this.impactWX = this.sim.shotX;
                     this.impactWZ = this.sim.shotZ;
                     this.impactHue = this.sim.shotHue;
+                    // Small tactile camera punch on contact; matches add their
+                    // own pop-scaled accent in drainSimEvents.
+                    this.extraShake += 0.018;
+                    if (this.extraShake > 0.35) { this.extraShake = 0.35; }
+                    this.zoomVel += 0.03;
                     if (this.sim.sfx == 0) {
                         // Insertion with no match: crisp marble clack + light tick.
                         this.playSource(this.srcInsert, 0.72);
@@ -2210,7 +2215,7 @@ export class Game extends Layout {
                 if (this.muzzleT < 0.0) { this.muzzleT = 0.0; }
             }
             if (this.impactT > 0.0) {
-                this.impactT -= dt / 0.45;
+                this.impactT -= dt / 0.30;
                 if (this.impactT < 0.0) { this.impactT = 0.0; }
             }
             if (this.popFxT > 0.0) {
@@ -2497,7 +2502,8 @@ export class Game extends Layout {
             v.bestScore = this.endlessBest;
         }
         v.aimOn = this.screen == SCREEN_PLAY && this.sim.state == STATE_PLAYING
-            && !(this.tutOn && this.tutIsCard(this.tutStep));
+            && !(this.tutOn && this.tutIsCard(this.tutStep))
+            && !this.sim.shotActive && this.sim.seatT <= 0.0 && this.sim.rippleT <= 0.0;
         v.aimSX = this.aimSX;
         v.aimSY = this.aimSY;
         v.aimEX = this.aimEX;

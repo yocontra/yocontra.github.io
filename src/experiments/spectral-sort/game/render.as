@@ -54,6 +54,14 @@ import {
     STATE_WON,
 } from "./sim";
 import {
+    cameraFocal,
+    cameraRoY,
+    cameraRoZ,
+    cameraTaY,
+    cameraTaZ,
+    trackRX,
+} from "./camera";
+import {
     TRACK_RX,
     TRACK_RZ,
     TRACK_Z0,
@@ -132,6 +140,7 @@ export class RenderCore {
     // Scratch table-plane point from demoPathAt (serpentine track).
     demoPX: f32 = 0.0;
     demoPZ: f32 = 0.0;
+    demoRX: f32 = TRACK_RX;
 
     // Projection scratch (project = world->screen uv; screenToPlane = screen uv->table plane)
     px: f32 = 0.0;
@@ -591,6 +600,7 @@ export class RenderCore {
         this.chapter = chapter;
         this.menuDrift = true;
         let aspect = <f32>this.renderW / <f32>this.renderH;
+        this.demoRX = trackRX(aspect);
         this.wf(0, t);
         this.wf(4, aspect);
         this.wf(8, <f32>this.renderW);
@@ -667,7 +677,7 @@ export class RenderCore {
 
     // Normalized (u,v) point -> world oval mapping used by every demo sample.
     private demoMap(u: f32, v: f32): void {
-        this.demoPX = TRACK_RX * u;
+        this.demoPX = this.demoRX * u;
         this.demoPZ = TRACK_Z0 + TRACK_RZ * v;
     }
 
@@ -737,14 +747,12 @@ export class RenderCore {
     // Mirrors the camera rig in scene.wgsl (UBO v2: pointer parallax, shake, zoom).
     project(wx: f32, wy: f32, wz: f32, aspect: f32): void {
         let baseRox: f32 = 0.0;
-        let baseRoy: f32 = 8.2;
-        let baseRoz: f32 = 2.35;
+        let baseRoy: f32 = cameraRoY(aspect);
+        let baseRoz: f32 = cameraRoZ(aspect);
         let baseTax: f32 = 0.0;
-        let baseTay: f32 = 0.10;
-        let baseTaz: f32 = 0.05;
-        let focalP: f32 = aspect * 4.78;
-        if (focalP > 3.86) { focalP = 3.86; }
-        let focal: f32 = focalP;
+        let baseTay: f32 = cameraTaY(aspect);
+        let baseTaz: f32 = cameraTaZ(aspect);
+        let focal: f32 = cameraFocal(aspect);
 
         // UBO v2 camera modifiers (h9 = pointerX, pointerY, shake, zoom).
         // Fixed stage camera matching scene.wgsl cameraBasis()/cameraRay().
@@ -802,14 +810,12 @@ export class RenderCore {
     screenToPlane(uvx: f32, uvy: f32, planeY: f32): bool {
         let aspect = <f32>this.renderW / <f32>this.renderH;
         let baseRox: f32 = 0.0;
-        let baseRoy: f32 = 8.2;
-        let baseRoz: f32 = 2.35;
+        let baseRoy: f32 = cameraRoY(aspect);
+        let baseRoz: f32 = cameraRoZ(aspect);
         let baseTax: f32 = 0.0;
-        let baseTay: f32 = 0.10;
-        let baseTaz: f32 = 0.05;
-        let focalP: f32 = aspect * 4.78;
-        if (focalP > 3.86) { focalP = 3.86; }
-        let focal: f32 = focalP;
+        let baseTay: f32 = cameraTaY(aspect);
+        let baseTaz: f32 = cameraTaZ(aspect);
+        let focal: f32 = cameraFocal(aspect);
 
         // Fixed stage camera matching scene.wgsl cameraBasis()/cameraRay().
         let rox = baseRox;
