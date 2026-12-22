@@ -4,7 +4,7 @@
  * Run from the audio workdir:
  *   bun tools/gen-sfx.ts
  *
- * Writes 42 16-bit signed PCM mono WAV files into ./audio/.
+ * Writes 44 16-bit signed PCM mono WAV files into ./audio/.
  * Toolkit: additive modal synthesis (inharmonic struck glass/bell partials,
  * pitch-dropping brass/membrane drums, wooden body taps), liquid-glass bubble
  * chirps, Hertzian glass-marble clacks, 2-operator FM bells/celesta, soft
@@ -54,6 +54,8 @@ const DUR = {
   launch: 0.27,
   insert: 0.11,
   swap: 0.15,
+  bounce: 0.24,
+  veil: 1.05,
   ambient: AMBIENT_DURATION,
 } as const
 
@@ -3224,6 +3226,138 @@ function synthSwap(): Float64Array {
   return out
 }
 
+function synthBounce(): Float64Array {
+  const out = makeBuffer(DUR.bounce)
+  const rng = mulberry32(seedFor('bounce'))
+
+  // Lacquered rim pock: bright glass-marble clack + crisp high chime spark.
+  addMarbleClack(out, SR, rng, {
+    start: 0,
+    amp: 0.78,
+    bodyFreq: 1420,
+    shellFreq: 4100,
+    decayScale: 0.72,
+    clickAmp: 0.2,
+  })
+  addChime(out, SR, {
+    start: 0.002,
+    freq: midiToFreq(86), // D6
+    amp: 0.48,
+    decay: 0.036,
+    attack: 0.0014,
+    partials: STAR_GLASS_PARTIALS,
+  })
+  addFmBell(out, SR, {
+    start: 0.004,
+    freq: midiToFreq(86),
+    amp: 0.22,
+    decay: 0.05,
+    modRatio: 2.41,
+    modIndex: 0.72,
+    modDecay: 0.016,
+    chorusCents: 3.0,
+    chorusAmp: 0.2,
+  })
+  addWhoosh(out, SR, rng, {
+    start: 0,
+    duration: 0.10,
+    amp: 0.075,
+    attack: 0.012,
+    release: 0.05,
+    f0: 4200,
+    f1: 1400,
+    q: 1.3,
+    mode: 'swell',
+  })
+  applyHighPass(out, SR, 70)
+  applySaturation(out, 1.12, 0.12)
+  addReverb(out, SR, {
+    preset: 'table',
+    wetDb: -15.0,
+    decay: 0.24,
+    damping: 7200,
+  })
+  return out
+}
+
+function synthVeil(): Float64Array {
+  const out = makeBuffer(DUR.veil)
+  const rng = mulberry32(seedFor('veil'))
+
+  // Breach surge: rolling low thump, cold spectral swell and a dying jewel peal.
+  addSubThump(out, SR, {
+    start: 0,
+    fStart: 88,
+    fEnd: 46,
+    dropTime: 0.22,
+    amp: 0.52,
+    decay: 0.42,
+    attack: 0.01,
+    harmonic2: 0.16,
+  })
+  addWhoosh(out, SR, rng, {
+    start: 0.01,
+    duration: 0.68,
+    amp: 0.19,
+    attack: 0.10,
+    decay: 0.2,
+    release: 0.28,
+    f0: 240,
+    f1: 2600,
+    q: 1.15,
+    mode: 'swell',
+  })
+  addWhoosh(out, SR, rng, {
+    start: 0.06,
+    duration: 0.46,
+    amp: 0.11,
+    attack: 0.06,
+    decay: 0.16,
+    release: 0.2,
+    f0: 3400,
+    f1: 720,
+    q: 1.3,
+    mode: 'puff',
+    flutter: { hz: 6.2, depth: 0.22, phase: 0.4 },
+  })
+  addChime(out, SR, {
+    start: 0.05,
+    freq: midiToFreq(60), // C4
+    amp: 0.30,
+    decay: 0.34,
+    attack: 0.018,
+    partials: STAR_GLASS_PARTIALS,
+  })
+  addChime(out, SR, {
+    start: 0.14,
+    freq: midiToFreq(55), // G3
+    amp: 0.22,
+    decay: 0.28,
+    attack: 0.018,
+    partials: STAR_GLASS_PARTIALS,
+  })
+  addLiquidBubble(out, SR, {
+    start: 0.02,
+    fStart: 260,
+    fEnd: 84,
+    chirpTime: 0.22,
+    amp: 0.20,
+    decay: 0.2,
+    attack: 0.012,
+    harmonic2: 0.1,
+  })
+  applyHighPass(out, SR, 32)
+  applySaturation(out, 1.18, 0.18)
+  addReverb(out, SR, {
+    preset: 'hall',
+    wetDb: -10.5,
+    decay: 1.9,
+    preDelay: 0.014,
+    damping: 5200,
+  })
+  return out
+}
+
 // ---------------------------------------------------------------------------
 // Ambient séance-room bed (exactly 10.0 s file, periodic 9.85 s loop core)
 // ---------------------------------------------------------------------------
@@ -4085,6 +4219,8 @@ function main(): void {
   emitAsset('launch', synthLaunch(), { duration: DUR.launch, peakDb: -2.4, fadeOut: 0.055 })
   emitAsset('insert', synthInsert(), { duration: DUR.insert, peakDb: -2.4, fadeOut: 0.024 })
   emitAsset('swap', synthSwap(), { duration: DUR.swap, peakDb: -2.4, fadeOut: 0.032 })
+  emitAsset('bounce', synthBounce(), { duration: DUR.bounce, peakDb: -2.2, fadeOut: 0.05 })
+  emitAsset('veil', synthVeil(), { duration: DUR.veil, peakDb: -1.9, fadeOut: 0.16 })
 
   emitAsset('ambient', synthAmbient(), {
     duration: AMBIENT_DURATION,
@@ -4095,8 +4231,8 @@ function main(): void {
     ambient: true,
   })
 
-  if (generated.length !== 42) {
-    throw new Error(`Expected 42 generated assets, got ${generated.length}`)
+  if (generated.length !== 44) {
+    throw new Error(`Expected 44 generated assets, got ${generated.length}`)
   }
   const totalBytes = generated.reduce((sum, row) => sum + row.stats.bytes, 0)
   if (totalBytes > 3_500_000) {

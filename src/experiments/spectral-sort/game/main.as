@@ -23,6 +23,7 @@ import {
     STATE_LOST,
 } from "./sim";
 import { RenderCore } from "./render";
+import { DIFFICULTY_COUNT, DIFF_NORMAL, difficultyClamp } from "./difficulty";
 import { Hud, PlayView, TutInfo, HomeState, ResultInfo } from "./hud";
 import { LEVEL_COUNT, CHAPTER_COUNT, LEVELS_PER_CHAPTER } from "./levels";
 import {
@@ -130,6 +131,7 @@ export class Game extends Layout {
     screen: i32 = SCREEN_TITLE;
     booted: bool = false;
     muted: bool = false;
+    difficulty: i32 = DIFF_NORMAL;
     hapticSeq: f64 = 0.0;
     cursorSent: f64 = -1.0;
     musicTrackSent: i32 = -1;
@@ -256,6 +258,11 @@ export class Game extends Layout {
     aimEX: f64 = 0.0;
     aimEY: f64 = 0.0;
     aimHit: bool = false;
+    aimBankCount: i32 = 0;
+    aimB1X: f64 = 0.0;
+    aimB1Y: f64 = 0.0;
+    aimB2X: f64 = 0.0;
+    aimB2Y: f64 = 0.0;
     aimTX: f64 = 0.0;
     aimTY: f64 = 0.0;
     aimTR: f64 = 30.0;
@@ -285,6 +292,12 @@ export class Game extends Layout {
     popFxCount: i32 = 0;
     popX: f64 = 0.0;
     popY: f64 = 0.0;
+    bounceX: f64 = 0.0;
+    bounceY: f64 = 0.0;
+    missX: f64 = 0.0;
+    missY: f64 = 0.0;
+    breachX: f64 = 0.0;
+    breachY: f64 = 0.0;
 
     // Tutorial state machine
     tutOn: bool = false;
@@ -328,6 +341,8 @@ export class Game extends Layout {
     srcLaunch: AudioSource? = null;
     srcInsert: AudioSource? = null;
     srcSwap: AudioSource? = null;
+    srcBounce: AudioSource? = null;
+    srcVeil: AudioSource? = null;
 
     override init(context: Context): bool {
         this.ctx = context;
@@ -379,6 +394,8 @@ export class Game extends Layout {
         this.srcLaunch = context.audio("launch");
         this.srcInsert = context.audio("insert");
         this.srcSwap = context.audio("swap");
+        this.srcBounce = context.audio("bounce");
+        this.srcVeil = context.audio("veil");
     }
 
     private playSource(src: AudioSource?, volume: f64): void {
@@ -428,6 +445,9 @@ export class Game extends Layout {
             this.playSource(this.srcWin, 1.0);
         } else if (code == 8) {
             this.playSource(this.srcLose, 0.95);
+        } else if (code == 9) {
+            let v = tier >= 2 ? 0.70 : 0.84;
+            this.playSource(this.srcBounce, v);
         } else if (code == 10) {
             let idx = hue * 5 + tier;
             if (idx >= 0 && idx < this.hits.length) {
@@ -449,8 +469,9 @@ export class Game extends Layout {
         let y = this.hud.pdy;
         if (this.screen == SCREEN_TITLE) {
             let mutePad = this.hud.portrait ? 22.0 : (this.hud.compact ? 30.0 : 4.0);
-            if (this.hitPad(this.hud.muteRect.x, this.hud.muteRect.y, this.hud.muteRect.w, this.hud.muteRect.h, mutePad)) { return 1.0; }
-            if (this.hud.titleA.has(x, y) || this.hud.titleB.has(x, y) || this.hud.titleC.has(x, y)
+        if (this.hitPad(this.hud.muteRect.x, this.hud.muteRect.y, this.hud.muteRect.w, this.hud.muteRect.h, mutePad)) { return 1.0; }
+        if (this.hitPad(this.hud.diffRect.x, this.hud.diffRect.y, this.hud.diffRect.w, this.hud.diffRect.h, 4.0)) { return 1.0; }
+        if (this.hud.titleA.has(x, y) || this.hud.titleB.has(x, y) || this.hud.titleC.has(x, y)
                 || this.hud.titleD.has(x, y) || this.hud.titleE.has(x, y) || this.hud.titleF.has(x, y)) { return 1.0; }
             return 0.0;
         }
@@ -481,6 +502,7 @@ export class Game extends Layout {
             return 0.0;
         }
         if (this.screen == SCREEN_PAUSE) {
+            if (this.hitPad(this.hud.pauseDiffRect.x, this.hud.pauseDiffRect.y, this.hud.pauseDiffRect.w, this.hud.pauseDiffRect.h, 4.0)) { return 1.0; }
             if (this.hitPad(this.hud.pauseA.x, this.hud.pauseA.y, this.hud.pauseA.w, this.hud.pauseA.h, 5.0)
                 || this.hitPad(this.hud.pauseB.x, this.hud.pauseB.y, this.hud.pauseB.w, this.hud.pauseB.h, 5.0)
                 || this.hitPad(this.hud.pauseC.x, this.hud.pauseC.y, this.hud.pauseC.w, this.hud.pauseC.h, 5.0)
@@ -680,8 +702,8 @@ export class Game extends Layout {
         return 1.0 + 0.016 * (1.0 - easeOutCubic01(p));
     }
 
-    // ---- save v3 (see RELEASE_V3.md §4)
-    // SS3:<21 int fields>:<300 stars>:<300 comma bests>
+    // ---- save v4 (difficulty added to SS3 format)
+    // SS4:<22 int fields>:<300 stars>:<300 comma bests>:<difficulty>
     // Also migrates legacy SS2 / SS1 saves (chapter-1 progress only).
 
     private pos(v: i32): i32 {
@@ -697,6 +719,7 @@ export class Game extends Layout {
     private resetSaveState(): void {
         this.progMaxLevel = 1;
         this.muted = false;
+        this.difficulty = DIFF_NORMAL;
         this.tutorialDone = false;
         this.dailyLastDay = 0;
         this.dailyStreak = 0;
@@ -771,7 +794,7 @@ export class Game extends Layout {
             this.loadLegacy(str, false);
         } else if (ver == "SS2") {
             this.loadLegacy(str, true);
-        } else if (ver == "SS3") {
+        } else if (ver == "SS3" || ver == "SS4") {
             this.savePos = 4;
             this.progMaxLevel = this.clampI(this.nextSaveInt(str), 1, LEVEL_COUNT);
             this.muted = this.nextSaveInt(str) == 1;
@@ -812,12 +835,18 @@ export class Game extends Layout {
                 }
                 if (p < len && str.charCodeAt(p) == 44) { p++; }
             }
+            if (ver == "SS4") {
+                this.savePos = p;
+                if (p < len && str.charCodeAt(p) == 58) { this.savePos = p + 1; }
+                this.difficulty = difficultyClamp(this.nextSaveInt(str));
+            }
         } else {
             return;
         }
         if (this.progMaxLevel < 1) { this.progMaxLevel = 1; }
         if (this.progMaxLevel > LEVEL_COUNT) { this.progMaxLevel = LEVEL_COUNT; }
         this.levelChapter = this.clampI((this.progMaxLevel - 1) / LEVELS_PER_CHAPTER, 0, CHAPTER_COUNT - 1);
+        this.sim.setDifficulty(this.difficulty);
     }
 
     private writeSave(): void {
@@ -826,7 +855,7 @@ export class Game extends Layout {
         if (vm == null) { return; }
         let prop = vm.getString("save");
         if (prop == null) { return; }
-        let out = "SS3:" + this.progMaxLevel.toString()
+        let out = "SS4:" + this.progMaxLevel.toString()
             + ":" + (this.muted ? "1" : "0")
             + ":" + (this.tutorialDone ? "1" : "0")
             + ":" + this.dailyLastDay.toString()
@@ -856,6 +885,7 @@ export class Game extends Layout {
             if (i > 0) { out = out + ","; }
             out = out + this.progBest[i].toString();
         }
+        out = out + ":" + this.difficulty.toString();
         if (out != this.lastSave) {
             this.lastSave = out;
             let p = prop!;
@@ -866,6 +896,14 @@ export class Game extends Layout {
     private setMuted(m: bool): void {
         if (this.muted == m) { return; }
         this.muted = m;
+        this.writeSave();
+    }
+
+    private cycleDifficulty(): void {
+        this.difficulty = difficultyClamp((this.difficulty + 1) % DIFFICULTY_COUNT);
+        this.sim.setDifficulty(this.difficulty);
+        this.playUi("click");
+        this.sendHaptic(10);
         this.writeSave();
     }
 
@@ -943,6 +981,23 @@ export class Game extends Layout {
         this.gfx.project(sim.guideX, ORB_Y, sim.guideZ, aspect);
         this.aimEX = this.hud.designX(<f64>this.gfx.px);
         this.aimEY = this.hud.designY(<f64>this.gfx.py);
+        this.aimBankCount = sim.guideBounceCount;
+        if (sim.guideBounceCount >= 1) {
+            this.gfx.project(sim.guideB1X, ORB_Y, sim.guideB1Z, aspect);
+            this.aimB1X = this.hud.designX(<f64>this.gfx.px);
+            this.aimB1Y = this.hud.designY(<f64>this.gfx.py);
+        } else {
+            this.aimB1X = this.aimSX;
+            this.aimB1Y = this.aimSY;
+        }
+        if (sim.guideBounceCount >= 2) {
+            this.gfx.project(sim.guideB2X, ORB_Y, sim.guideB2Z, aspect);
+            this.aimB2X = this.hud.designX(<f64>this.gfx.px);
+            this.aimB2Y = this.hud.designY(<f64>this.gfx.py);
+        } else {
+            this.aimB2X = this.aimEX;
+            this.aimB2Y = this.aimEY;
+        }
         // Target orb center + predicted insertion slot along the chain tangent.
         this.aimHit = false;
         this.aimTX = this.aimEX;
@@ -951,10 +1006,10 @@ export class Game extends Layout {
         this.aimMY = this.aimEY;
         this.aimTR = this.heldR;
         if (sim.guideHit && sim.chainCount > 0 && sim.state == STATE_PLAYING) {
-            let dx = sim.aimX;
-            let dz = sim.aimZ;
-            let x0 = sim.shooterX;
-            let z0 = sim.shooterZ;
+            let dx = sim.guideRayDX;
+            let dz = sim.guideRayDZ;
+            let x0 = sim.guideRayX;
+            let z0 = sim.guideRayZ;
             let bestT: f32 = 1000000.0;
             let bestI: i32 = -1;
             let i = 0;
@@ -1024,6 +1079,21 @@ export class Game extends Layout {
             this.gfx.project(this.popFxWX, ORB_Y, this.popFxWZ, aspect);
             this.popX = this.hud.designX(<f64>this.gfx.px);
             this.popY = this.hud.designY(<f64>this.gfx.py);
+        }
+        if (sim.bounceFxT > 0.0) {
+            this.gfx.project(sim.bounceFxX, ORB_Y, sim.bounceFxZ, aspect);
+            this.bounceX = this.hud.designX(<f64>this.gfx.px);
+            this.bounceY = this.hud.designY(<f64>this.gfx.py);
+        }
+        if (sim.missFxT > 0.0) {
+            this.gfx.project(sim.missFxX, ORB_Y, sim.missFxZ, aspect);
+            this.missX = this.hud.designX(<f64>this.gfx.px);
+            this.missY = this.hud.designY(<f64>this.gfx.py);
+        }
+        if (sim.breachFxT > 0.0) {
+            this.gfx.project(sim.breachFxX, ORB_Y, sim.breachFxZ, aspect);
+            this.breachX = this.hud.designX(<f64>this.gfx.px);
+            this.breachY = this.hud.designY(<f64>this.gfx.py);
         }
     }
 
@@ -1432,6 +1502,7 @@ export class Game extends Layout {
         let resonant = sim.lastResonant;
         let manifest = sim.lastManifest;
         let breach = sim.lastBreach || sfx == 6 || sfx == 8;
+        let ricochet = sim.lastRicochet;
         let popX = sim.lastPopX;
         let popZ = sim.lastPopZ;
         // Haptic choreography: crisp match tick -> double pulse on big groups ->
@@ -1471,6 +1542,7 @@ export class Game extends Layout {
         sim.lastResonant = false;
         sim.lastManifest = false;
         sim.lastBreach = false;
+        sim.lastRicochet = false;
 
         if (this.screen == SCREEN_PLAY) {
             if (popCount > 0) {
@@ -1495,6 +1567,14 @@ export class Game extends Layout {
                     this.spawnFloat("MANIFEST", fx, my, 1);
                     this.runManifests += 1;
                 }
+                if (ricochet) {
+                    let ry = fy - (this.hud.portrait ? 42.0 : 34.0);
+                    if (resonant) { ry -= this.hud.portrait ? 42.0 : 34.0; }
+                    if (manifest) { ry -= this.hud.portrait ? 42.0 : 34.0; }
+                    this.spawnFloat("RICOCHET", fx, ry, 3);
+                    this.playSource(this.srcBounce, 0.9);
+                    this.queueHaptic(0.07, 2);
+                }
                 // Pop-scaled camera accent: bigger pops punch the zoom/shake.
                 let pc = popCount > 8 ? 8 : popCount;
                 this.extraShake += <f32>0.012 * <f32>pc;
@@ -1502,6 +1582,7 @@ export class Game extends Layout {
                 this.zoomVel += <f32>0.06 * <f32>pc;
             }
             if (breach) {
+                this.playSource(this.srcVeil, 0.88);
                 let endD = sim.pathLength();
                 let bx = sim.pathPointX(endD);
                 let bz = sim.pathPointZ(endD);
@@ -1686,6 +1767,10 @@ export class Game extends Layout {
                 this.sendHaptic(10);
                 return;
             }
+            if (this.hitPad(this.hud.diffRect.x, this.hud.diffRect.y, this.hud.diffRect.w, this.hud.diffRect.h, 4.0)) {
+                this.cycleDifficulty();
+                return;
+            }
             if (this.hud.titleA.has(this.hud.pdx, this.hud.pdy)) {
                 this.playUi("click");
                 this.sendHaptic(10);
@@ -1860,6 +1945,8 @@ export class Game extends Layout {
                 this.playUi("click");
                 this.sendHaptic(10);
                 this.beginTransition(ACT_RESTART, 0, TRANS_OUT_DUR, TRANS_IN_DUR);
+            } else if (this.hitPad(this.hud.pauseDiffRect.x, this.hud.pauseDiffRect.y, this.hud.pauseDiffRect.w, this.hud.pauseDiffRect.h, 4.0)) {
+                this.cycleDifficulty();
             } else if (this.hitPad(this.hud.pauseC.x, this.hud.pauseC.y, this.hud.pauseC.w, this.hud.pauseC.h, 5.0)) {
                 this.playUi("click");
                 this.sendHaptic(10);
@@ -2509,6 +2596,11 @@ export class Game extends Layout {
         v.aimEX = this.aimEX;
         v.aimEY = this.aimEY;
         v.aimHit = this.aimHit;
+        v.aimBankCount = this.aimBankCount;
+        v.aimB1X = this.aimB1X;
+        v.aimB1Y = this.aimB1Y;
+        v.aimB2X = this.aimB2X;
+        v.aimB2Y = this.aimB2Y;
         v.aimTX = this.aimTX;
         v.aimTY = this.aimTY;
         v.aimTR = this.aimTR;
@@ -2532,6 +2624,20 @@ export class Game extends Layout {
         v.popY = this.popY;
         v.popHue = this.popFxHue;
         v.popCount = this.popFxCount;
+        v.difficulty = this.difficulty;
+        v.bounceT = this.sim.bounceFxT;
+        v.bounceX = this.bounceX;
+        v.bounceY = this.bounceY;
+        v.bounceHue = this.sim.bounceFxHue;
+        v.bounceCount = this.sim.shotBounces;
+        v.missT = this.sim.missFxT;
+        v.missX = this.missX;
+        v.missY = this.missY;
+        v.missHue = this.sim.missFxHue;
+        v.breachT = this.sim.breachFxT;
+        v.breachX = this.breachX;
+        v.breachY = this.breachY;
+        v.breachHue = this.sim.breachFxHue;
         this.fillTutorial(v.tut);
     }
 
@@ -2692,7 +2798,7 @@ export class Game extends Layout {
 
         if (this.screen == SCREEN_TITLE) {
             this.fillHomeState();
-            this.hud.drawTitle(renderer, this.time, this.muted, this.home);
+            this.hud.drawTitle(renderer, this.time, this.muted, this.difficulty, this.home);
         } else if (this.screen == SCREEN_CHAPTERS) {
             this.hud.drawChapters(renderer, this.time, this.progMaxLevel, this.progStars);
         } else if (this.screen == SCREEN_LEVELS) {
@@ -2704,7 +2810,7 @@ export class Game extends Layout {
             if (this.albumPage < 0) { this.albumPage = 0; }
             this.hud.drawAlbum(renderer, this.time, this.albumTab, this.albumPage, this.albumDetail);
         } else if (this.screen == SCREEN_PAUSE) {
-            this.hud.drawPause(renderer, this.time, this.muted);
+            this.hud.drawPause(renderer, this.time, this.muted, this.difficulty);
         } else if (this.screen == SCREEN_PLAY) {
             let rt = this.resultT();
             if (rt >= 0.0) {

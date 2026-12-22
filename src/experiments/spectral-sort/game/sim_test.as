@@ -60,6 +60,22 @@ import {
     LEVEL_COLORS,
     LEVEL_CANDLES,
 } from "./levels";
+import {
+    DIFFICULTY_COUNT,
+    DIFF_NOVICE,
+    DIFF_NORMAL,
+    DIFF_HARD,
+    DIFF_NIGHTMARE,
+    DIFF_NAMES,
+    DIFF_SPEED,
+    DIFF_RAMP,
+    DIFF_COOLDOWN,
+    DIFF_LIVES,
+    DIFF_GRACE_SPEED,
+    DIFF_GRACE_TIME,
+    DIFF_COMBO_TIME,
+    DIFF_SCORE_PCT,
+} from "./difficulty";
 
 function near(a: f64, b: f64): bool {
     let d = a - b;
@@ -1371,7 +1387,7 @@ export class SimTests extends Tests {
                     if (sim.candlesMax != LEVEL_CANDLES[idx]) { ok = false; }
                     if (sim.candlesLeft != LEVEL_CANDLES[idx]) { ok = false; }
                     if (sim.state != STATE_PLAYING) { ok = false; }
-                    if (!near(<f64>sim.speed, <f64>speedFromRad(LEVEL_SPEEDS[idx]))) { ok = false; }
+                    if (!near(<f64>sim.speed, <f64>(speedFromRad(LEVEL_SPEEDS[idx]) * DIFF_SPEED[DIFF_NORMAL]))) { ok = false; }
                     if (!near(<f64>sim.pathLen, <f64>len)) { ok = false; }
                     if (sim.heldHue < 0 || sim.heldHue >= LEVEL_COLORS[idx]) { ok = false; }
                     if (sim.nextHue < 0 || sim.nextHue >= LEVEL_COLORS[idx]) { ok = false; }
@@ -1505,7 +1521,7 @@ export class SimTests extends Tests {
                     expect.that(sim.activeColors).is(5);
                     expect.that(sim.activeMask).is(31);
                     expect.that(sim.candlesMax).is(3);
-                    expect.that(near(<f64>sim.speed, <f64>WEEKLY_SPEEDS[mod])).is(true);
+                    expect.that(near(<f64>sim.speed, <f64>(WEEKLY_SPEEDS[mod] * DIFF_SPEED[DIFF_NORMAL]))).is(true);
                     expect.that(sim.chainCount).is(MAX_CHAIN);
                     seen[mod] = <i32>Math.round(<f64>(sim.speed * 10000.0));
                     mod += 1;
@@ -1749,6 +1765,20 @@ export class SimTests extends Tests {
                 expect.that(sim.state).is(STATE_WON);
                 expect.that(sim.absorbed > 0).is(true);
                 expect.that(sim.starsEarned() >= 1).is(true);
+            });
+
+            test("harder tiers remain winnable from the opening level", (expect) => {
+                let hard = new Sim();
+                hard.setDifficulty(DIFF_HARD);
+                hard.loadLevel(0);
+                expect.that(hard.candlesMax).is(2);
+                expect.that(autoPlayWin(hard, 45.0, 400)).is(true);
+
+                let night = new Sim();
+                night.setDifficulty(DIFF_NIGHTMARE);
+                night.loadLevel(0);
+                expect.that(night.candlesMax).is(1);
+                expect.that(autoPlayWin(night, 45.0, 400)).is(true);
             });
         });
 
@@ -2033,6 +2063,76 @@ export class SimTests extends Tests {
                 expect.that(ORB_RADIUS > 0.0 && PATH_Y > 0.0).is(true);
             });
 
+            test("difficulty tiers scale speed, survival, cadence, grace and score monotonically", (expect) => {
+                let sim = new Sim();
+                let d = 0;
+                while (d < DIFFICULTY_COUNT) {
+                    expect.that(DIFF_NAMES[d].length > 2).is(true);
+                    expect.that(DIFF_SPEED[d] > 0.0).is(true);
+                    expect.that(DIFF_COOLDOWN[d] > 0.0).is(true);
+                    if (d > 0) {
+                        expect.that(DIFF_SPEED[d] > DIFF_SPEED[d - 1]).is(true);
+                        expect.that(DIFF_RAMP[d] > DIFF_RAMP[d - 1]).is(true);
+                        expect.that(DIFF_COOLDOWN[d] > DIFF_COOLDOWN[d - 1]).is(true);
+                        expect.that(DIFF_SCORE_PCT[d] > DIFF_SCORE_PCT[d - 1]).is(true);
+                        expect.that(DIFF_GRACE_TIME[d] < DIFF_GRACE_TIME[d - 1]).is(true);
+                        expect.that(DIFF_GRACE_SPEED[d] > DIFF_GRACE_SPEED[d - 1]).is(true);
+                        expect.that(DIFF_COMBO_TIME[d] < DIFF_COMBO_TIME[d - 1]).is(true);
+                    }
+                    d += 1;
+                }
+                expect.that(DIFF_LIVES[DIFF_NOVICE]).is(3);
+                expect.that(DIFF_LIVES[DIFF_NORMAL]).is(3);
+                expect.that(DIFF_LIVES[DIFF_HARD]).is(2);
+                expect.that(DIFF_LIVES[DIFF_NIGHTMARE]).is(1);
+
+                // Changing profile mid-run rescales speed and clamps lives down without healing.
+                sim.setDifficulty(DIFF_HARD);
+                sim.loadLevel(0);
+                expect.that(sim.candlesMax).is(2);
+                expect.that(sim.candlesLeft).is(2);
+                expect.that(near(<f64>sim.speed, <f64>(speedFromRad(LEVEL_SPEEDS[0]) * DIFF_SPEED[DIFF_HARD]))).is(true);
+                sim.candlesLeft = 1;
+                sim.setDifficulty(DIFF_NIGHTMARE);
+                expect.that(sim.candlesMax).is(1);
+                expect.that(sim.candlesLeft).is(1);
+                sim.setDifficulty(DIFF_NOVICE);
+                expect.that(sim.candlesMax).is(3);
+                expect.that(sim.candlesLeft).is(1); // no free candle on lowering difficulty
+            });
+
+            test("difficulty alters firing cadence, score multiplier and in-wave pressure", (expect) => {
+                let sim = new Sim();
+                sim.setDifficulty(DIFF_HARD);
+                fresh(sim);
+                placePairPlusSentinel(sim, 1, 2);
+                sim.heldHue = 1;
+                sim.nextHue = 1;
+                aimBall(sim, 0, 0.0);
+                expect.that(sim.fire()).is(true);
+                expect.that(near(<f64>sim.fireCooldown, <f64>DIFF_COOLDOWN[DIFF_HARD])).is(true);
+                tickShot(sim, 200);
+                let base = POP_BASE * 3;
+                let expectGain = <i32>Math.round(<f64>(<f32>base * <f32>DIFF_SCORE_PCT[DIFF_HARD] / 100.0));
+                expect.that(sim.score).is(expectGain);
+                expect.that(sim.lastGain).is(expectGain);
+                expect.that(sim.comboTimer > DIFF_COMBO_TIME[DIFF_HARD] - 0.1).is(true);
+
+                // Normal campaign pressure ramps with cleared progress (Endless uses its own ramp).
+                let run = new Sim();
+                fresh(run);
+                run.speed = 0.2;
+                run.totalOrbs = 10;
+                run.cleared = 5;
+                run.queueCount = 1;
+                run.spawnIndex = 1;
+                run.chainCount = 1;
+                run.chainCode[0] = 0;
+                run.chainDist[0] = 0.0;
+                run.tick(1.0 / 60.0);
+                let expectSpeed = <f32>(0.2 * (1.0 + DIFF_RAMP[DIFF_NORMAL] * 0.5));
+                expect.that(near(<f64>run.speedNow, <f64>expectSpeed)).is(true);
+            });
             test("swapOrb and fire counters reset on loadLevel", (expect) => {
                 let sim = new Sim();
                 sim.loadLevel(2);
@@ -2056,6 +2156,59 @@ export class SimTests extends Tests {
                 expect.that(sim.popsSinceShot).is(0);
                 expect.that(sim.shotActive).is(false);
                 expect.that(sim.state).is(STATE_PLAYING);
+            });
+        });
+
+        group("difficulty rebalance & banking", () => {
+            test("rim shots bank twice, emit bounce FX, then shatter on miss", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                sim.mode = MODE_ENDLESS;
+                sim.queueCount = 0;
+                sim.spawnIndex = 0;
+                sim.totalOrbs = 0;
+                sim.chainCount = 0;
+                sim.shotActive = true;
+                sim.shotX = TABLE_RADIUS - 0.02;
+                sim.shotZ = 0.0;
+                sim.shotY = PATH_Y;
+                sim.shotVX = SHOT_SPEED;
+                sim.shotVZ = 0.0;
+                sim.shotHue = 2;
+                sim.shotT = 0.0;
+                sim.shotBounces = 0;
+                sim.tick(0.02);
+                expect.that(sim.shotActive).is(true);
+                expect.that(sim.shotBounces).is(1);
+                expect.that(sim.shotVX < 0.0).is(true);
+                expect.that(sim.sfx).is(9);
+                expect.that(sim.haptic).is(5);
+                expect.that(sim.bounceFxT > 0.0).is(true);
+                expect.that(sim.bounceSerial >= 1).is(true);
+                // Empty the live Queue so timeout resolves as a shatter miss at the shot endpoint.
+                sim.queueCount = 0;
+                sim.spawnIndex = 0;
+                sim.chainCount = 0;
+                sim.shotT = SHOT_LIFE - 0.01;
+                sim.tick(0.03);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.missFxT > 0.0).is(true);
+                expect.that(sim.sfx).is(5);
+                expect.that(sim.haptic).is(6);
+            });
+
+            test("aim guide predicts rim bank paths before reaching the chain or third wall", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                sim.aimAt(0.0, -3.0);
+                expect.that(sim.guideBounceCount).is(2);
+                let r1 = <f32>Math.sqrt(<f64>(sim.guideB1X * sim.guideB1X + sim.guideB1Z * sim.guideB1Z));
+                let r2 = <f32>Math.sqrt(<f64>(sim.guideB2X * sim.guideB2X + sim.guideB2Z * sim.guideB2Z));
+                let r3 = <f32>Math.sqrt(<f64>(sim.guideX * sim.guideX + sim.guideZ * sim.guideZ));
+                expect.that(nearEps(r1, TABLE_RADIUS, 0.03)).is(true);
+                expect.that(nearEps(r2, TABLE_RADIUS, 0.03)).is(true);
+                expect.that(nearEps(r3, TABLE_RADIUS, 0.03)).is(true);
+                expect.that(sim.guideHit).is(false);
             });
         });
     }

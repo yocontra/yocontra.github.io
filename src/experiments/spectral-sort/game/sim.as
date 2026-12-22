@@ -14,6 +14,23 @@ import {
 } from "./levels";
 import { cameraForeshorten, trackRX } from "./camera";
 import {
+    DIFF_NORMAL,
+    DIFF_SPEED,
+    DIFF_RAMP,
+    DIFF_COOLDOWN,
+    DIFF_LIVES,
+    DIFF_GRACE_SPEED,
+    DIFF_GRACE_TIME,
+    DIFF_COMBO_TIME,
+    DIFF_SCORE_PCT,
+    DIFF_ENDLESS_VEIL_CUT,
+    DIFF_ENDLESS_WILD_CUT,
+    DIFF_ENDLESS_CURSE_CUT,
+    DIFF_ENDLESS_FOUR_AT,
+    DIFF_ENDLESS_FIVE_AT,
+    difficultyClamp,
+} from "./difficulty";
+import {
     TRACK_RX,
     TRACK_RZ,
     TRACK_Z0,
@@ -21,6 +38,8 @@ import {
     TRACK_LANE_A0,
     TRACK_LANE_A1,
     TRACK_HANDLES,
+    TRACK_END_X,
+    TRACK_END_Z,
 } from "./track";
 
 export const MAX_QUEUE: i32 = 128;
@@ -82,7 +101,8 @@ export const SHOOTER_X: f32 = 0.0;
 export const SHOOTER_Y: f32 = 0.300;
 export const SHOOTER_Z: f32 = 0.50;
 export const SHOT_SPEED: f32 = 4.0;
-export const SHOT_LIFE: f32 = 1.6;
+export const SHOT_LIFE: f32 = 2.2;
+export const MAX_SHOT_BOUNCES: i32 = 2;
 export const FIRE_COOLDOWN: f32 = 0.16;
 // Legacy export kept for tests/hosts: aim rotates freely around the center.
 export const AIM_MAX: f32 = 3.14159265;
@@ -107,6 +127,7 @@ export const BONUS_CASCADE: i32 = 60;
 export const BONUS_VEILED: i32 = 15;
 export const BONUS_CURSED: i32 = 30;
 export const BONUS_BURST: i32 = 150;
+export const BONUS_RICOCHET: i32 = 80;
 export const START_DELAY: f32 = 0.85;
 // Visual ball-impact timing (logic/scoring stays instantaneous).
 export const SEAT_DUR: f32 = 0.15;
@@ -114,6 +135,9 @@ export const IMPACT_RIPPLE_DUR: f32 = 0.22;
 export const PUSH_DUR: f32 = 0.28;
 export const POP_FX_DUR: f32 = 0.24;
 export const MAX_POP_FX: i32 = 8;
+export const BOUNCE_FX_DUR: f32 = 0.34;
+export const MISS_FX_DUR: f32 = 0.62;
+export const BREACH_FX_DUR: f32 = 1.05;
 
 // Linear map from legacy radial speed (rad/s) to world units/s.
 export function speedFromRad(rad: f32): f32 {
@@ -744,12 +768,23 @@ export class Sim {
     shotT: f32 = 0.0;
     shotVX: f32 = 0.0;
     shotVZ: f32 = 0.0;
+    shotBounces: i32 = 0;
+    shotRicochet: bool = false;
 
-    // ---- aim guide (first collision or table edge along current aim)
+    // ---- aim guide (nearest chain hit along the banked ray, or final rim)
     guideX: f32 = 0.0;
     guideZ: f32 = -1.0;
     guideDist: f32 = 0.0;
     guideHit: bool = false;
+    guideBounceCount: i32 = 0;
+    guideB1X: f32 = 0.0;
+    guideB1Z: f32 = 0.0;
+    guideB2X: f32 = 0.0;
+    guideB2Z: f32 = 0.0;
+    guideRayX: f32 = 0.0;
+    guideRayZ: f32 = 0.0;
+    guideRayDX: f32 = 0.0;
+    guideRayDZ: f32 = -1.0;
 
     // ---- scoring / combos
     combo: i32 = 0;
@@ -769,8 +804,11 @@ export class Sim {
 
     // ---- speed / timers
     speedRad: f32 = 0.07;
+    baseSpeed: f32 = 0.20;
     speed: f32 = 0.20;
     speedNow: f32 = 0.20;
+    difficulty: i32 = DIFF_NORMAL;
+    baseCandles: i32 = 3;
     slowTimer: f32 = 0.0;
     graceTimer: f32 = 0.0;
     lastBreach: bool = false;
@@ -785,6 +823,7 @@ export class Sim {
     shake: f32 = 0.0;
     lastResonant: bool = false;
     lastManifest: bool = false;
+    lastRicochet: bool = false;
     lastLane: i32 = LANE_OUTER;
     sfx: i32 = 0;
     sfxHue: i32 = 0;
@@ -829,6 +868,19 @@ export class Sim {
     popFxDelay: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
     popFxDirX: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
     popFxDirZ: StaticArray<f32> = new StaticArray<f32>(MAX_POP_FX);
+    bounceFxT: f32 = 0.0;
+    bounceFxX: f32 = 0.0;
+    bounceFxZ: f32 = 0.0;
+    bounceFxHue: i32 = 0;
+    bounceSerial: i32 = 0;
+    missFxT: f32 = 0.0;
+    missFxX: f32 = 0.0;
+    missFxZ: f32 = 0.0;
+    missFxHue: i32 = 0;
+    breachFxT: f32 = 0.0;
+    breachFxX: f32 = 0.0;
+    breachFxZ: f32 = 0.0;
+    breachFxHue: i32 = 0;
 
     constructor() {
         this.ensurePath();
@@ -1106,44 +1158,90 @@ export class Sim {
         this.computeAimGuideDir(this.aimX, this.aimZ);
     }
 
-    private computeAimGuideDir(dx: f32, dz: f32): void {
+    private computeAimGuideDir(dxIn: f32, dzIn: f32): void {
         this.ensurePath();
+        let dx = dxIn;
+        let dz = dzIn;
         let x0 = this.shooterX;
         let z0 = this.shooterZ;
-        // Table edge intersection (ray starts inside the circle).
-        let b = 2.0 * (x0 * dx + z0 * dz);
-        let c = x0 * x0 + z0 * z0 - TABLE_RADIUS * TABLE_RADIUS;
-        let disc = b * b - 4.0 * c;
-        let edgeT: f32 = 1000.0;
-        if (disc > 0.0) {
-            let t = (-b + <f32>Math.sqrt(<f64>disc)) * 0.5;
-            if (t > 0.0) { edgeT = t; }
-        }
-        let bestT = edgeT;
-        let hit = false;
-        let i = 0;
-        while (i < this.chainCount) {
-            let bx = this.pathPointX(this.chainDist[i]);
-            let bz = this.pathPointZ(this.chainDist[i]);
-            let fx = x0 - bx;
-            let fz = z0 - bz;
-            let c2 = fx * fx + fz * fz - HIT_RADIUS * HIT_RADIUS;
-            let b2 = fx * dx + fz * dz;
-            if (c2 <= 0.0) {
-                if (0.0 < bestT) { bestT = 0.0; hit = true; }
-            } else {
-                let disc2 = b2 * b2 - c2;
-                if (disc2 >= 0.0) {
-                    let t2 = -b2 - <f32>Math.sqrt(<f64>disc2);
-                    if (t2 >= 0.0 && t2 < bestT) { bestT = t2; hit = true; }
-                }
+        let total: f32 = 0.0;
+        this.guideHit = false;
+        this.guideBounceCount = 0;
+        this.guideB1X = 0.0;
+        this.guideB1Z = 0.0;
+        this.guideB2X = 0.0;
+        this.guideB2Z = 0.0;
+        let R2 = TABLE_RADIUS * TABLE_RADIUS;
+        let seg = 0;
+        while (seg < 3) {
+            // Table edge intersection (ray starts inside the circle).
+            let b = 2.0 * (x0 * dx + z0 * dz);
+            let c = x0 * x0 + z0 * z0 - R2;
+            let disc = b * b - 4.0 * c;
+            let edgeT: f32 = 1000.0;
+            if (disc > 0.0) {
+                let t = (-b + <f32>Math.sqrt(<f64>disc)) * 0.5;
+                if (t > 0.0) { edgeT = t; }
             }
-            i += 1;
+            let bestT = edgeT;
+            let hit = false;
+            let i = 0;
+            while (i < this.chainCount) {
+                let bx = this.pathPointX(this.chainDist[i]);
+                let bz = this.pathPointZ(this.chainDist[i]);
+                let fx = x0 - bx;
+                let fz = z0 - bz;
+                let c2 = fx * fx + fz * fz - HIT_RADIUS * HIT_RADIUS;
+                let b2 = fx * dx + fz * dz;
+                if (c2 <= 0.0) {
+                    if (0.0 < bestT) { bestT = 0.0; hit = true; }
+                } else {
+                    let disc2 = b2 * b2 - c2;
+                    if (disc2 >= 0.0) {
+                        let t2 = -b2 - <f32>Math.sqrt(<f64>disc2);
+                        if (t2 >= 0.0 && t2 < bestT) { bestT = t2; hit = true; }
+                    }
+                }
+                i += 1;
+            }
+            this.guideRayX = x0;
+            this.guideRayZ = z0;
+            this.guideRayDX = dx;
+            this.guideRayDZ = dz;
+            if (hit) {
+                this.guideHit = true;
+                this.guideDist = total + bestT;
+                this.guideX = x0 + dx * bestT;
+                this.guideZ = z0 + dz * bestT;
+                return;
+            }
+            let wx = x0 + dx * bestT;
+            let wz = z0 + dz * bestT;
+            total += bestT;
+            if (seg >= MAX_SHOT_BOUNCES) {
+                this.guideDist = total;
+                this.guideX = wx;
+                this.guideZ = wz;
+                return;
+            }
+            // Reflect off the lacquered table rim and continue the prediction.
+            if (this.guideBounceCount == 0) {
+                this.guideB1X = wx;
+                this.guideB1Z = wz;
+            } else if (this.guideBounceCount == 1) {
+                this.guideB2X = wx;
+                this.guideB2Z = wz;
+            }
+            this.guideBounceCount += 1;
+            let nx = wx / TABLE_RADIUS;
+            let nz = wz / TABLE_RADIUS;
+            let vn = dx * nx + dz * nz;
+            dx = dx - 2.0 * vn * nx;
+            dz = dz - 2.0 * vn * nz;
+            x0 = wx - nx * 0.001;
+            z0 = wz - nz * 0.001;
+            seg += 1;
         }
-        this.guideHit = hit;
-        this.guideDist = bestT;
-        this.guideX = x0 + dx * bestT;
-        this.guideZ = z0 + dz * bestT;
     }
 
     swapOrb(): void {
@@ -1166,7 +1264,9 @@ export class Sim {
         this.shotT = 0.0;
         this.shotVX = this.aimX * SHOT_SPEED;
         this.shotVZ = this.aimZ * SHOT_SPEED;
-        this.fireCooldown = FIRE_COOLDOWN;
+        this.shotBounces = 0;
+        this.shotRicochet = false;
+        this.fireCooldown = DIFF_COOLDOWN[this.difficulty];
         this.shotsFired += 1;
         this.popsSinceShot = 0;
         this.heldHue = this.nextHue;
@@ -1302,8 +1402,20 @@ export class Sim {
         this.seed = index;
         this.fillQueueInterleaved(LEVEL_QUEUES_A[index], LEVEL_QUEUES_B[index]);
         this.speedRad = LEVEL_SPEEDS[index];
-        this.speed = speedFromRad(LEVEL_SPEEDS[index]);
+        this.baseSpeed = speedFromRad(LEVEL_SPEEDS[index]);
+        this.speed = this.baseSpeed * DIFF_SPEED[this.difficulty];
         this.resetPlay(LEVEL_COLORS[index], LEVEL_CANDLES[index]);
+    }
+
+    // Difficulty changes apply immediately (title/pause): rescale base speed,
+    // rebuild the live candle cap and never restore already-lost lives.
+    setDifficulty(d: i32): void {
+        this.difficulty = difficultyClamp(d);
+        this.speed = this.baseSpeed * DIFF_SPEED[this.difficulty];
+        let cap = DIFF_LIVES[this.difficulty];
+        let liveMax = this.baseCandles < cap ? this.baseCandles : cap;
+        this.candlesMax = liveMax;
+        if (this.candlesLeft > liveMax) { this.candlesLeft = liveMax; }
     }
 
     startDaily(seed: i32): void {
@@ -1315,7 +1427,8 @@ export class Sim {
         this.seed = seed;
         this.fillQueueInterleaved(q.a, q.b);
         this.speedRad = 0.095;
-        this.speed = DAILY_SPEED;
+        this.baseSpeed = DAILY_SPEED;
+        this.speed = this.baseSpeed * DIFF_SPEED[this.difficulty];
         this.resetPlay(4, 3);
     }
 
@@ -1329,7 +1442,8 @@ export class Sim {
         this.seed = seed;
         this.fillQueueInterleaved(q.a, q.b);
         this.speedRad = 0.12;
-        this.speed = WEEKLY_SPEEDS[mod];
+        this.baseSpeed = WEEKLY_SPEEDS[mod];
+        this.speed = this.baseSpeed * DIFF_SPEED[this.difficulty];
         this.resetPlay(5, 3);
     }
 
@@ -1353,7 +1467,8 @@ export class Sim {
         this.activeColors = 3;
         this.activeMask = 7;
         this.speedRad = 0.095;
-        this.speed = ENDLESS_BASE_SPEED;
+        this.baseSpeed = ENDLESS_BASE_SPEED;
+        this.speed = this.baseSpeed * DIFF_SPEED[this.difficulty];
         this.deferredCount = 0;
         this.endlessAppend(64);
         this.resetPlay(3, 3);
@@ -1367,11 +1482,14 @@ export class Sim {
         this.startDelay = START_DELAY;
         this.state = STATE_PLAYING;
         this.stateTimer = 0.0;
-        this.candlesMax = candles;
-        this.candlesLeft = candles;
+        this.baseCandles = candles;
+        let cap = DIFF_LIVES[this.difficulty];
+        let liveMax = candles < cap ? candles : cap;
+        this.candlesMax = liveMax;
+        this.candlesLeft = liveMax;
         let c = 0;
         while (c < 3) {
-            this.candleGlow[c] = c < candles ? 1.0 : 0.0;
+            this.candleGlow[c] = c < liveMax ? 1.0 : 0.0;
             c += 1;
         }
         this.activeColors = colors;
@@ -1421,6 +1539,19 @@ export class Sim {
         this.popFxOn = false;
         this.popFxT = 0.0;
         this.popFxCount = 0;
+        this.bounceFxT = 0.0;
+        this.bounceFxX = 0.0;
+        this.bounceFxZ = 0.0;
+        this.bounceFxHue = 0;
+        this.missFxT = 0.0;
+        this.missFxX = 0.0;
+        this.missFxZ = 0.0;
+        this.missFxHue = 0;
+        this.breachFxT = 0.0;
+        this.breachFxX = 0.0;
+        this.breachFxZ = 0.0;
+        this.breachFxHue = 0;
+        this.lastRicochet = false;
         this.sfx = 0;
         this.sfxHue = 0;
         this.sfxTier = 0;
@@ -1442,6 +1573,8 @@ export class Sim {
         this.shotHue = 0;
         this.shotVX = 0.0;
         this.shotVZ = 0.0;
+        this.shotBounces = 0;
+        this.shotRicochet = false;
         this.aimAngle = 0.0;
         this.aimX = 0.0;
         this.aimZ = -1.0;
@@ -1516,11 +1649,15 @@ export class Sim {
         if (hue > 4) { hue = 4; }
         let roll = this.randInt(1000);
         let code = hue;
-        if (roll < 60) {
+        let d = this.difficulty;
+        let veilCut = DIFF_ENDLESS_VEIL_CUT[d];
+        let wildCut = DIFF_ENDLESS_WILD_CUT[d];
+        let curseCut = DIFF_ENDLESS_CURSE_CUT[d];
+        if (roll < veilCut) {
             code = hue | (KIND_VEILED << 3);
-        } else if (roll < 100) {
+        } else if (roll < wildCut) {
             code = KIND_WILDCARD << 3;
-        } else if (roll < 130) {
+        } else if (roll < curseCut) {
             code = hue | (KIND_CURSED << 3);
         }
         return code;
@@ -1566,10 +1703,13 @@ export class Sim {
 
     private updateEndlessColors(): void {
         if (this.mode != MODE_ENDLESS) { return; }
-        if (this.cleared >= 28) {
+        let d = this.difficulty;
+        let fourAt = DIFF_ENDLESS_FOUR_AT[d];
+        let fiveAt = DIFF_ENDLESS_FIVE_AT[d];
+        if (this.cleared >= fiveAt) {
             this.activeColors = 5;
             this.activeMask = 31;
-        } else if (this.cleared >= 10) {
+        } else if (this.cleared >= fourAt) {
             if (this.activeColors < 4) {
                 this.activeColors = 4;
                 this.activeMask = 15;
@@ -1616,7 +1756,7 @@ export class Sim {
         if (count <= 0) { return; }
         this.combo += 1;
         if (this.combo > this.maxCombo) { this.maxCombo = this.combo; }
-        this.comboTimer = COMBO_TIME;
+        this.comboTimer = DIFF_COMBO_TIME[this.difficulty];
         let mult = this.comboMult();
         let baseGain = <i32>Math.round(<f64>(<f32>count * 10.0 * mult));
         let gain = baseGain;
@@ -1649,6 +1789,18 @@ export class Sim {
         if (manifest) { gain += BONUS_MANIFEST; }
         if (cascade) { gain += BONUS_CASCADE; }
         gain += veiledCount * BONUS_VEILED + cursedCount * BONUS_CURSED;
+        if (this.shotRicochet) {
+            gain += BONUS_RICOCHET;
+            this.lastRicochet = true;
+            this.shotRicochet = false;
+            this.flash += 0.12;
+            if (this.flash > 0.7) { this.flash = 0.7; }
+            this.resFlash = 1.0;
+        }
+        let scorePct = DIFF_SCORE_PCT[this.difficulty];
+        if (scorePct != 100) {
+            gain = <i32>Math.round(<f64>(<f32>gain * <f32>scorePct / 100.0));
+        }
         this.score += gain;
         this.lastGain = gain;
         this.lastPopCount = count;
@@ -1729,8 +1881,12 @@ export class Sim {
         if (this.combo > 0 && (this.combo % 10) == 0) {
             this.slowTimer = 1.35;
             this.burstCount += 1;
-            this.score += BONUS_BURST;
-            this.lastGain += BONUS_BURST;
+            let burstGain = BONUS_BURST;
+            if (scorePct != 100) {
+                burstGain = <i32>Math.round(<f64>(<f32>burstGain * <f32>scorePct / 100.0));
+            }
+            this.score += burstGain;
+            this.lastGain += burstGain;
             if (this.flash < 0.3) { this.flash = 0.3; }
             this.ghostPop = 1.0;
             this.sfx = 10;
@@ -1962,6 +2118,9 @@ export class Sim {
     private resolveShotHit(hitIndex: i32, hue: i32, frontSide: bool): void {
         let hitX = this.shotX;
         let hitZ = this.shotZ;
+        let bouncesUsed = this.shotBounces;
+        this.shotBounces = 0;
+        this.shotRicochet = bouncesUsed > 0;
         this.shotActive = false;
         this.shotT = 0.0;
         let p = this.insertBallAt(hitIndex, hue, frontSide);
@@ -1979,6 +2138,7 @@ export class Sim {
             this.seatIndex = -1;
             this.applyPop(this.matchLo, this.matchHi, hue, false);
         }
+        this.shotRicochet = false;
     }
 
     private sweepCircle(x0: f32, z0: f32, x1: f32, z1: f32, cx: f32, cz: f32, r: f32): f32 {
@@ -2032,6 +2192,54 @@ export class Sim {
             this.resolveShotHit(bestI, this.shotHue, dot >= 0.0);
             return;
         }
+        let rNow = x1 * x1 + z1 * z1;
+        if (rNow > TABLE_RADIUS * TABLE_RADIUS) {
+            // Bank off the lacquered table rim: a missed shot is not dead yet.
+            let vx = this.shotVX;
+            let vz = this.shotVZ;
+            let a = vx * vx + vz * vz;
+            let b = 2.0 * (x0 * vx + z0 * vz);
+            let c = x0 * x0 + z0 * z0 - TABLE_RADIUS * TABLE_RADIUS;
+            let disc = b * b - 4.0 * a * c;
+            let tW: f32 = 1.0;
+            if (disc > 0.0 && a > 0.0000001) {
+                let tw = (-b + <f32>Math.sqrt(<f64>disc)) / (2.0 * a);
+                if (tw > 0.0 && tw < tW) { tW = tw; }
+            }
+            let wx = x0 + vx * dt * tW;
+            let wz = z0 + vz * dt * tW;
+            if (this.shotBounces < MAX_SHOT_BOUNCES) {
+                let nx = wx / TABLE_RADIUS;
+                let nz = wz / TABLE_RADIUS;
+                let vn = vx * nx + vz * nz;
+                let damp: f32 = 0.96;
+                this.shotVX = (vx - 2.0 * vn * nx) * damp;
+                this.shotVZ = (vz - 2.0 * vn * nz) * damp;
+                this.shotX = wx - nx * 0.004;
+                this.shotZ = wz - nz * 0.004;
+                this.shotT += dt;
+                let liftB = 1.0 - this.shotT * 8.0;
+                if (liftB < 0.0) { liftB = 0.0; }
+                this.shotY = PATH_Y + (SHOOTER_Y - PATH_Y) * liftB;
+                this.shotBounces += 1;
+                this.bounceFxT = 1.0;
+                this.bounceFxX = wx;
+                this.bounceFxZ = wz;
+                this.bounceFxHue = this.shotHue;
+                this.bounceSerial += 1;
+                this.sfx = 9;
+                this.sfxHue = this.shotHue;
+                this.sfxTier = this.shotBounces;
+                this.haptic = 5;
+                if (this.shotT >= SHOT_LIFE) { this.shotMiss(); }
+                return;
+            }
+            this.shotX = x1;
+            this.shotZ = z1;
+            this.shotT += dt;
+            this.shotMiss();
+            return;
+        }
         this.shotX = x1;
         this.shotZ = z1;
         this.shotT += dt;
@@ -2040,14 +2248,20 @@ export class Sim {
         let lift = 1.0 - this.shotT * 8.0;
         if (lift < 0.0) { lift = 0.0; }
         this.shotY = PATH_Y + (SHOOTER_Y - PATH_Y) * lift;
-        if (this.shotT >= SHOT_LIFE || x1 * x1 + z1 * z1 > TABLE_RADIUS * TABLE_RADIUS) {
+        if (this.shotT >= SHOT_LIFE) {
             this.shotMiss();
         }
     }
 
     private shotMiss(): void {
+        this.missFxT = 1.0;
+        this.missFxX = this.shotX;
+        this.missFxZ = this.shotZ;
+        this.missFxHue = this.shotHue;
         this.shotActive = false;
         this.shotT = 0.0;
+        this.shotBounces = 0;
+        this.shotRicochet = false;
         this.combo = 0;
         this.comboTimer = 0.0;
         this.lastResonant = false;
@@ -2195,10 +2409,18 @@ export class Sim {
         this.lastManifest = false;
         this.lastBreach = true;
         this.shake = 1.0;
+        this.breachFxT = 1.0;
+        this.breachFxX = TRACK_END_X;
+        this.breachFxZ = TRACK_END_Z;
+        this.breachFxHue = this.chainCount > 0 ? (this.chainCode[0] & 7) : 0;
+        this.ghostPop = 1.0;
+        this.flash += 0.28;
+        if (this.flash > 0.7) { this.flash = 0.7; }
+        if (this.slowTimer < 0.34) { this.slowTimer = 0.34; }
         if (this.practice) {
             this.rewindChain();
             if (this.candlesLeft < 1) { this.candlesLeft = 1; }
-            this.graceTimer = BREACH_GRACE;
+            this.graceTimer = DIFF_GRACE_TIME[this.difficulty];
             this.sfx = 6;
             this.sfxHue = 0;
             this.sfxTier = 0;
@@ -2212,7 +2434,7 @@ export class Sim {
             return;
         }
         this.rewindChain();
-        this.graceTimer = BREACH_GRACE;
+        this.graceTimer = DIFF_GRACE_TIME[this.difficulty];
         this.sfx = 6;
         this.sfxHue = 0;
         this.sfxTier = 0;
@@ -2377,6 +2599,18 @@ export class Sim {
                 this.popFxCount = 0;
             }
         }
+        if (this.bounceFxT > 0.0) {
+            this.bounceFxT -= dt / BOUNCE_FX_DUR;
+            if (this.bounceFxT < 0.0) { this.bounceFxT = 0.0; }
+        }
+        if (this.missFxT > 0.0) {
+            this.missFxT -= dt / MISS_FX_DUR;
+            if (this.missFxT < 0.0) { this.missFxT = 0.0; }
+        }
+        if (this.breachFxT > 0.0) {
+            this.breachFxT -= dt / BREACH_FX_DUR;
+            if (this.breachFxT < 0.0) { this.breachFxT = 0.0; }
+        }
         let c = 0;
         while (c < 3) {
             let target: f32 = this.state == STATE_LOST ? 0.0 : (c < this.candlesLeft ? 1.0 : 0.0);
@@ -2422,7 +2656,7 @@ export class Sim {
             this.graceTimer -= dt;
             if (this.graceTimer < 0.0) { this.graceTimer = 0.0; }
         }
-        let gra: f32 = this.graceTimer > 0.0 ? GRACE_SPEED : 1.0;
+        let gra: f32 = this.graceTimer > 0.0 ? DIFF_GRACE_SPEED[this.difficulty] : 1.0;
         let slow: f32 = 1.0;
         if (this.slowTimer > 0.0) {
             this.slowTimer -= dt;
@@ -2434,6 +2668,9 @@ export class Sim {
             let add = <f32>this.cleared * ENDLESS_SPEED_RAMP;
             if (add > ENDLESS_RAMP_MAX) { add = ENDLESS_RAMP_MAX; }
             ramp = 1.0 + add;
+        } else {
+            // End-of-wave pressure climbs as the séance clears (higher tiers accelerate harder).
+            ramp = 1.0 + DIFF_RAMP[this.difficulty] * this.progress();
         }
         this.speedNow = this.speed * ramp * slow * gra;
 
@@ -2596,8 +2833,9 @@ export class Sim {
 
     starsEarned(): i32 {
         if (this.state != STATE_WON) { return 0; }
-        if (this.candlesLeft >= 3) { return 3; }
-        if (this.candlesLeft == 2) { return 2; }
+        let lost = this.baseCandles - this.candlesLeft;
+        if (lost <= 0) { return 3; }
+        if (lost == 1) { return 2; }
         return 1;
     }
 

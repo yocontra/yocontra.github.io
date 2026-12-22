@@ -1,7 +1,8 @@
 // Spectral Sort — game scene pass (raymarched, WGSL).
 // Look 01: Séance Table — macro product photography.
 // Writes linear HDR radiance in rgb and ray distance in alpha.
-// UBO v2 (1200 bytes): header h0..h10 + orbs[32] at byte offset 176, stride 32.
+// UBO v3 (1264 bytes): header h0..h10 + orbs[32] at byte offset 176, stride 32
+// + two shockwave FX slots at byte offsets 1200 and 1232.
 
 const PI: f32 = 3.14159265;
 const TAU: f32 = 6.28318530;
@@ -25,6 +26,10 @@ struct Frame {
     h9: vec4<f32>,   // pointerX, pointerY, shake, zoom
     h10: vec4<f32>,  // resFlash, burst, 0, chapter (0..11; post only)
     orbs: array<OrbU, 32>,
+    fx0: vec4<f32>,  // shockwave slot 0: centre xyz, ring radius
+    fx1: vec4<f32>,  // slot 0 info: hue, age 0..1, strength, kind
+    fx2: vec4<f32>,  // shockwave slot 1: centre xyz, ring radius
+    fx3: vec4<f32>,  // slot 1 info
 };
 
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -4770,6 +4775,43 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
         col = col * (1.0 - 0.44 * groundShade);
         col = col + groundGlow * 0.042;
     }
+    // ---- transient world-space shockwaves: rim ricochets, shard misses and
+    // the veil-basin breach beacon. Analytic table ring + soft spectral halo.
+    for (var fi2 = 0; fi2 < 2; fi2 = fi2 + 1) {
+        let fxp = select(F.fx0, F.fx2, fi2 == 1);
+        let fxi = select(F.fx1, F.fx3, fi2 == 1);
+        let fStrength = fxi.z;
+        if (fStrength > 0.001 && fxp.w > 0.001) {
+            let fAge = clamp(fxi.y, 0.0, 1.0);
+            let fKind = fxi.w;
+            let fHue = i32(clamp(fxi.x, 0.0, 4.0) + 0.5);
+            let fBase = hue(fHue);
+            let fCol = mix(fBase, vec3<f32>(1.0, 0.80, 0.46), select(0.28, 0.55, fKind > 0.5));
+            let fCenter = fxp.xyz;
+            let fR = fxp.w;
+            if (abs(rd.y) > 0.0005) {
+                let tp2 = (fCenter.y - ro.y) / rd.y;
+                if (tp2 > 0.0 && tp2 < plateDepth + 0.07) {
+                    let pl2 = ro + rd * tp2;
+                    let dxz = pl2.xz - fCenter.xz;
+                    let rr2 = length(dxz);
+                    let fw = 0.018 + 0.045 * fAge;
+                    let ringA = exp(-pow((rr2 - fR) / fw, 2.0));
+                    let ringB = exp(-pow((rr2 - fR * 0.72) / (fw * 1.9), 2.0));
+                    let angZ = atan2(dxz.y, dxz.x);
+                    let spinZ = select(1.0, -1.35, fKind > 0.5);
+                    let teeth = select(8.0, 6.0, fKind > 0.5);
+                    let swirlZ = 0.62 + 0.38 * sin(angZ * teeth + fAge * 7.0 * spinZ + fR * 9.0);
+                    let pulseZ = 0.55 + 0.45 * sin(fAge * 3.14159);
+                    col = col + fCol * (ringA * swirlZ + ringB * 0.36) * fStrength * pulseZ * 0.78;
+                    col = col + vec3<f32>(1.0, 0.94, 0.82) * exp(-pow((rr2 - fR) / (fw * 0.40), 2.0)) * fStrength * (1.0 - fAge) * 0.42;
+                }
+            }
+            let fh = fCenter + vec3<f32>(0.0, select(0.08, 0.16, fKind > 0.5), 0.0);
+            col = col + haloFast(ro, rd, fh, fCol * (fStrength * 0.95), select(150.0, 62.0, fKind > 0.5), plateDepth) * 0.42;
+        }
+    }
+
     let bgCol = col;
     if (edgeNear) {
         // 9-tap sub-pixel coverage on pearl silhouettes: only the 1-2px rim

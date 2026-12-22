@@ -14,9 +14,9 @@
 // Camera shake / zoom pushes / menu drift are applied as one 2D layer transform
 // in draw() and mirrored by project()/screenToPlane() so HUD anchors stay locked.
 //
-// All game dynamics travel in one 1200-byte uniform buffer (layout shared
-// with scene.wgsl / post.wgsl), UBO v2: orbs (32 slots), resonance, cues and
-// camera modifiers.
+// All game dynamics travel in one 1264-byte uniform buffer (layout shared
+// with scene.wgsl / post.wgsl), UBO v3: orbs (32 slots), resonance, cues,
+// camera modifiers and two transient world shockwave FX slots.
 
 import { Context } from "rive/host";
 import { Renderer } from "rive/renderer";
@@ -73,8 +73,9 @@ import {
     TRACK_TOTAL_LEN,
 } from "./track";
 
-export const UBO_SIZE: u32 = 1200;
+export const UBO_SIZE: u32 = 1264;
 export const ORB_OFFSET: u32 = 176;
+export const FX_OFFSET: u32 = 1200;
 
 export class RenderCore {
     context: Context? = null;
@@ -488,6 +489,78 @@ export class RenderCore {
         this.bakePending = false;
     }
 
+    // Two transient world-space shockwave slots (32 bytes each) ride after the
+    // orb table: xyz = centre, w = ring radius; info = hue, age 0..1, strength, kind.
+    private writeFxSlot(offset: u32, x: f32, y: f32, z: f32, radius: f32, hue: f32, age: f32, strength: f32, kind: f32): void {
+        this.wf(offset, x);
+        this.wf(offset + 4, y);
+        this.wf(offset + 8, z);
+        this.wf(offset + 12, radius);
+        this.wf(offset + 16, hue);
+        this.wf(offset + 20, age);
+        this.wf(offset + 24, strength);
+        this.wf(offset + 28, kind);
+    }
+
+    private clearFx(): void {
+        this.writeFxSlot(FX_OFFSET, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        this.writeFxSlot(FX_OFFSET + 32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    }
+
+    private packFx(sim: Sim): void {
+        // Slot 0: veil-basin breach surge.
+        if (sim.breachFxT > 0.0) {
+            let t = sim.breachFxT;
+            let age = 1.0 - t;
+            let strength = t * (0.45 + 0.55 * t);
+            this.writeFxSlot(
+                FX_OFFSET,
+                sim.breachFxX,
+                0.22,
+                sim.breachFxZ,
+                0.16 + age * 1.38,
+                <f32>sim.breachFxHue,
+                age,
+                strength * 1.25,
+                1.0,
+            );
+        } else {
+            this.writeFxSlot(FX_OFFSET, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        }
+        // Slot 1: missed-orb spectral shatter, otherwise the latest rim ricochet.
+        if (sim.missFxT > 0.0) {
+            let t = sim.missFxT;
+            let age = 1.0 - t;
+            this.writeFxSlot(
+                FX_OFFSET + 32,
+                sim.missFxX,
+                0.22,
+                sim.missFxZ,
+                0.08 + age * 0.62,
+                <f32>sim.missFxHue,
+                age,
+                t * t * 1.05,
+                0.0,
+            );
+        } else if (sim.bounceFxT > 0.0) {
+            let t = sim.bounceFxT;
+            let age = 1.0 - t;
+            this.writeFxSlot(
+                FX_OFFSET + 32,
+                sim.bounceFxX,
+                0.21,
+                sim.bounceFxZ,
+                0.07 + age * 0.46,
+                <f32>sim.bounceFxHue,
+                age,
+                t * t * 0.92,
+                0.0,
+            );
+        } else {
+            this.writeFxSlot(FX_OFFSET + 32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        }
+    }
+
     private wf(offset: u32, value: f32): void {
         Buffer.writef32(this.ubuf, <f64>offset, <f64>value);
     }
@@ -508,7 +581,7 @@ export class RenderCore {
         return 0.0;
     }
 
-    // Pack all per-frame dynamics and upload the uniform buffer (UBO v2).
+    // Pack all per-frame dynamics and upload the uniform buffer (UBO v3).
     // chapter (0..11) rides in h10.z for the post-pass chapter grade.
     pack(sim: Sim, px: f32, py: f32, shake: f32, zoom: f32, chapter: f32): void {
         this.camTime = sim.time;
@@ -619,6 +692,7 @@ export class RenderCore {
         if (count < 0) { count = 0; }
         if (count > MAX_ORBS) { count = MAX_ORBS; }
         this.wf(92, <f32>count);
+        this.packFx(sim);
         for (let i = 0; i < count; i++) {
             let src = i * 4;
             let dst = ORB_OFFSET + <u32>i * 32;
@@ -725,6 +799,7 @@ export class RenderCore {
             count += 1;
         }
         this.wf(92, <f32>count);
+        this.clearFx();
         let ubo = this.ubo;
         if (ubo != null) {
             ubo.update(0, this.ubuf);
@@ -800,7 +875,7 @@ export class RenderCore {
     }
 
     // World -> normalized screen uv (0..1, top-left origin). Result in px/py.
-    // Mirrors the camera rig in scene.wgsl (UBO v2: pointer parallax, shake, zoom).
+    // Mirrors the camera rig in scene.wgsl (UBO v3: pointer parallax, shake, zoom).
     project(wx: f32, wy: f32, wz: f32, aspect: f32): void {
         let baseRox: f32 = 0.0;
         let baseRoy: f32 = cameraRoY(aspect);
@@ -810,7 +885,7 @@ export class RenderCore {
         let baseTaz: f32 = cameraTaZ(aspect);
         let focal: f32 = cameraFocal(aspect);
 
-        // UBO v2 camera modifiers (h9 = pointerX, pointerY, shake, zoom).
+        // UBO v3 camera modifiers (h9 = pointerX, pointerY, shake, zoom).
         // Fixed stage camera matching scene.wgsl cameraBasis()/cameraRay().
         let rox = baseRox;
         let roy = baseRoy;

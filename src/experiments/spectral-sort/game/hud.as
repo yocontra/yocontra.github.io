@@ -21,6 +21,7 @@ import { Font, Text, TextRunStyle } from "rive/text";
 import { Mat2D } from "rive/mat2d";
 import { Sim, STATE_PLAYING } from "./sim";
 import { CHAPTER_NAMES } from "./levels";
+import { DIFF_NAMES, DIFF_NORMAL } from "./difficulty";
 import {
     STAT_COUNT,
     PHOTO_COUNT,
@@ -234,6 +235,11 @@ export class PlayView {
     aimEY: f64 = 0.0;
     // Aim guide target info (projected design units)
     aimHit: bool = false;
+    aimBankCount: i32 = 0;
+    aimB1X: f64 = 0.0;
+    aimB1Y: f64 = 0.0;
+    aimB2X: f64 = 0.0;
+    aimB2Y: f64 = 0.0;
     aimTX: f64 = 0.0;
     aimTY: f64 = 0.0;
     aimTR: f64 = 30.0;
@@ -253,11 +259,25 @@ export class PlayView {
     impactX: f64 = 0.0;
     impactY: f64 = 0.0;
     impactHue: i32 = 0;
+    difficulty: i32 = DIFF_NORMAL;
     popT: f64 = 0.0;
     popX: f64 = 0.0;
     popY: f64 = 0.0;
     popHue: i32 = 0;
     popCount: i32 = 0;
+    bounceT: f64 = 0.0;
+    bounceX: f64 = 0.0;
+    bounceY: f64 = 0.0;
+    bounceHue: i32 = 0;
+    bounceCount: i32 = 0;
+    missT: f64 = 0.0;
+    missX: f64 = 0.0;
+    missY: f64 = 0.0;
+    missHue: i32 = 0;
+    breachT: f64 = 0.0;
+    breachX: f64 = 0.0;
+    breachY: f64 = 0.0;
+    breachHue: i32 = 0;
 }
 
 class Label {
@@ -399,6 +419,7 @@ export class Hud {
     lblSubtitle: Label? = null;
     lblHint: Label? = null;
     lblMute: Label? = null;
+    lblDiff: Label? = null;
     lblBtnA: Label? = null;
     lblBtnB: Label? = null;
     lblBtnC: Label? = null;
@@ -512,6 +533,7 @@ export class Hud {
     emitHit: StaticArray<f64> = new StaticArray<f64>(5);
 
     muteRect: Rect = new Rect();
+    diffRect: Rect = new Rect();
     titleA: Rect = new Rect();
     titleB: Rect = new Rect();
     titleC: Rect = new Rect();
@@ -531,6 +553,7 @@ export class Hud {
     pauseC: Rect = new Rect();
     pauseD: Rect = new Rect();
     pauseE: Rect = new Rect();
+    pauseDiffRect: Rect = new Rect();
     resultA: Rect = new Rect();
     resultB: Rect = new Rect();
     resultC: Rect = new Rect();
@@ -683,6 +706,7 @@ export class Hud {
         this.lblSubtitle = this.makeLabel(fi, <f32>(p ? 28.0 : (c ? 25.0 : 28.0)), <f32>(p ? 0.5 : 0.4));
         this.lblHint = this.makeLabel(fi, <f32>(p ? 24.0 : (c ? 23.0 : 19.0)), 0.2);
         this.lblMute = this.makeLabel(fj, <f32>(p ? 23.0 : (c ? 22.0 : 17.0)), <f32>(p ? 1.8 : (c ? 1.6 : 2.2)));
+        this.lblDiff = this.makeLabel(fj, <f32>(p ? 18.0 : (c ? 17.0 : 15.0)), <f32>(p ? 1.5 : (c ? 1.3 : 1.6)));
         this.lblChip = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 21.0 : 17.0)), <f32>(p ? 1.8 : (c ? 1.6 : 2.0)));
 
         // ---- Button labels (Jost Medium; tracked couture caps)
@@ -879,6 +903,9 @@ export class Hud {
         } else {
             this.muteRect.set(this.bw - this.pad - 190.0, this.topPad + 4.0, 190.0, 46.0);
         }
+        // Difficulty chip sits beside the sound chip on the title screen.
+        let diffW = p ? 218.0 : (c ? 224.0 : 232.0);
+        this.diffRect.set(this.muteRect.x - diffW - 10.0, this.muteRect.y, diffW, this.muteRect.h);
 
         // Title buttons: primary continue + 2x2 menu + album.
         // Portrait: lower command stack leaving the hero window free above.
@@ -1013,6 +1040,9 @@ export class Hud {
         this.pauseC.set(pbtnX, pbtnY0 + (pbtnH + pbtnGap) * 2.0, pbtnW, pbtnH);
         this.pauseD.set(pbtnX, pbtnY0 + (pbtnH + pbtnGap) * 3.0, pbtnW, pbtnH);
         this.pauseE.set(pbtnX, pbtnY0 + (pbtnH + pbtnGap) * 4.0, pbtnW, pbtnH);
+        let pdw = p ? 190.0 : (this.compact ? 186.0 : 172.0);
+        let pdh = p ? 48.0 : (this.compact ? 42.0 : 38.0);
+        this.pauseDiffRect.set(this.pauseCardX + this.pauseCardW - pdw - (p ? 22.0 : 16.0), this.pauseCardY + (p ? 24.0 : 14.0), pdw, pdh);
 
         // Tutorial card geometry + rects (fixed header/content/footer template)
         if (p) {
@@ -4153,7 +4183,10 @@ export class Hud {
         let capY = p ? this.topPad + 2.0 : (c ? this.topPad : this.topPad - 2.0);
         let capH = sc != null ? sc.th : 20.0;
         if (sc != null) {
-            sc.set("SCORE");
+            let dIdx = view.difficulty;
+            if (dIdx < 0) { dIdx = 0; }
+            if (dIdx > 3) { dIdx = 3; }
+            sc.set(dIdx != DIFF_NORMAL ? DIFF_NAMES[dIdx] + " · SCORE" : "SCORE");
             let capW = sc.tw;
             this.drawLabel(renderer, sc, rx, capY, Color.rgba(240, 214, 160, 236), 2, 1.0, 1.0, true);
             this.drawDiamond(renderer, rx - capW - 11.0, capY + sc.th * 0.5, 2.8, 2.8, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 154));
@@ -4795,6 +4828,217 @@ export class Hud {
                 this.addLine(renderer, view.popX, view.popY - fl * 0.75, view.popX, view.popY + fl * 0.75, 1.4 * a + 0.4, Color.rgba(255, 232, 172, clampA(120.0 * a)));
             }
         }
+        // 5. Rim ricochet: bright glassy pock + radial chip sparks at the table edge.
+        if (view.bounceT > 0.004) {
+            let age = 1.0 - clampD(view.bounceT, 0.0, 1.0);
+            let a = clampD(1.0 - age, 0.0, 1.0);
+            let hue = view.bounceHue;
+            if (hue < 0) { hue = 0; }
+            if (hue > 4) { hue = 4; }
+            let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
+            let extra = view.bounceCount >= 2 ? 1.18 : 1.0;
+            let base = p ? 16.0 : (c ? 12.0 : 14.0);
+            let rr = base + age * (p ? 70.0 : (c ? 56.0 : 60.0)) * extra;
+            this.glowRingAdd(renderer, view.bounceX, view.bounceY, rr * 0.68, rr * 1.22, cr, cg, cb, clampA(138.0 * a));
+            this.addStrokeCircle(renderer, view.bounceX, view.bounceY, rr, 1.0 + 2.2 * a, Color.rgba(this.mix(cr, 255, 0.45), this.mix(cg, 255, 0.45), this.mix(cb, 255, 0.45), clampA(184.0 * a)));
+            this.addStrokeCircle(renderer, view.bounceX, view.bounceY, rr * 0.56, 1.0 + 1.2 * a, Color.rgba(255, 234, 186, clampA(120.0 * a)));
+            for (let k = 0; k < 8; k++) {
+                let aa = <f64>k * 0.7853982 + 0.35 + age * 0.45;
+                let ca = Math.cos(aa); let sa = Math.sin(aa);
+                let r0 = base * 0.55 + age * 10.0;
+                let r1 = r0 + (p ? 30.0 : 24.0) * (0.55 + 0.45 * <f64>(k % 3)) * (0.35 + 0.65 * age) * extra;
+                let col = (k & 1) == 0
+                    ? Color.rgba(this.mix(cr, 255, 0.30), this.mix(cg, 255, 0.30), this.mix(cb, 255, 0.30), clampA(176.0 * a))
+                    : Color.rgba(255, 238, 192, clampA(156.0 * a));
+                this.addLine(renderer, view.bounceX + ca * r0, view.bounceY + sa * r0, view.bounceX + ca * r1, view.bounceY + sa * r1, 1.6 * a + 0.5, col);
+                this.addDiamond(renderer, view.bounceX + ca * r1, view.bounceY + sa * r1, 2.0, 2.2, col);
+            }
+            let fl0 = (p ? 26.0 : 20.0) * (0.35 + 0.65 * a);
+            this.addDiamond(renderer, view.bounceX, view.bounceY, fl0 * 0.62, fl0 * 0.86, Color.rgba(255, 246, 220, clampA(190.0 * a)));
+        }
+        // 6. Missed orb shattering at the rim: implosion glint + shard halo + rising wisps.
+        if (view.missT > 0.004) {
+            let age = 1.0 - clampD(view.missT, 0.0, 1.0);
+            let a = clampD(1.0 - age, 0.0, 1.0);
+            let hue = view.missHue;
+            if (hue < 0) { hue = 0; }
+            if (hue > 4) { hue = 4; }
+            let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
+            let ir = this.mix(cr, 255, 0.42); let ig = this.mix(cg, 255, 0.42); let ib = this.mix(cb, 255, 0.42);
+            let sz = p ? 1.18 : (c ? 0.86 : 1.0);
+            let base = p ? 20.0 : (c ? 16.0 : 18.0);
+            let rr = base + age * (p ? 98.0 : (c ? 78.0 : 82.0)) * sz;
+            let burst = Math.sin(Math.min(age * 1.35, 1.0) * 3.14159);
+            this.glowCircleAdd(renderer, view.missX, view.missY, rr * 0.62, cr, cg, cb, clampA(72.0 * a * (0.4 + 0.6 * burst)));
+            this.glowRingAdd(renderer, view.missX, view.missY, rr * 0.68, rr * 1.20, cr, cg, cb, clampA(142.0 * a));
+            this.addStrokeCircle(renderer, view.missX, view.missY, rr, 1.2 + 2.2 * a, Color.rgba(ir, ig, ib, clampA(192.0 * a)));
+            this.addDashedArc(renderer, view.missX, view.missY, rr * 1.34, 1.6, Color.rgba(255, 234, 186, clampA(142.0 * a)), age * 2.6, age * 2.6 + 6.2831853, 12);
+            for (let k = 0; k < 12; k++) {
+                let aa = <f64>k * 0.5235988 + age * 0.55 + <f64>(hue) * 0.31;
+                let ca = Math.cos(aa); let sa = Math.sin(aa);
+                let spike = 0.56 + 0.52 * <f64>((k * 5 + 2) % 4) * 0.333;
+                let r0 = base * 0.75 + age * 18.0;
+                let r1 = r0 + (p ? 54.0 : (c ? 42.0 : 46.0)) * sz * spike * (0.32 + 0.68 * age);
+                let gold = (k % 4) == 0;
+                let col = gold
+                    ? Color.rgba(255, 238, 194, clampA(186.0 * a))
+                    : Color.rgba(ir, ig, ib, clampA(196.0 * a));
+                this.addLine(renderer, view.missX + ca * r0, view.missY + sa * r0, view.missX + ca * r1, view.missY + sa * r1, (gold ? 2.4 : 1.7) * a + 0.5, col);
+                this.addDiamond(renderer, view.missX + ca * r1, view.missY + sa * r1, gold ? 3.2 : 2.3, gold ? 3.6 : 2.6, col);
+            }
+            // drifting spirit wisps that curl upward as the glass fades
+            let wn = p ? 6 : 5;
+            for (let k = 0; k < wn; k++) {
+                let f = (<f64>k + 0.5) / <f64>wn;
+                let sway = Math.sin(time * 4.0 + <f64>k * 1.7) * (p ? 12.0 : 9.0) * age;
+                let wx = view.missX + (f - 0.5) * (p ? 78.0 : 62.0) + sway;
+                let wy = view.missY - age * (p ? 76.0 : 62.0) * (0.45 + 0.55 * f) - 6.0 * f;
+                let wfade = a * (0.35 + 0.65 * burst);
+                this.glowCircleAdd(renderer, wx, wy, p ? 9.0 : 7.0, ir, ig, ib, clampA(78.0 * wfade));
+                this.addDiamond(renderer, wx, wy, 2.0 + 1.0 * (1.0 - age), 3.0 + 1.6 * (1.0 - age), Color.rgba(255, 242, 212, clampA(162.0 * wfade)));
+            }
+            let core = (p ? 18.0 : 14.0) * (1.0 - age) * (1.0 - age);
+            if (core > 0.6) {
+                this.addDiamond(renderer, view.missX, view.missY, core, core * 1.25, Color.rgba(255, 248, 228, clampA(210.0 * (1.0 - age))));
+            }
+        }
+        // 7. Veil-basin breach: the haunted gate swallows the chain in a
+        // spectral implosion, rolling shock rings and rising torch wisps.
+        if (view.breachT > 0.004) {
+            let age = 1.0 - clampD(view.breachT, 0.0, 1.0);
+            let a = clampD(1.0 - age, 0.0, 1.0);
+            let hue = view.breachHue;
+            if (hue < 0) { hue = 0; }
+            if (hue > 4) { hue = 0; }
+            let cr0 = HUE_R[hue]; let cg0 = HUE_G[hue]; let cb0 = HUE_B[hue];
+            // Veil energy leans cold aqua + antique gold regardless of pearl hue.
+            let kr = 168.0; let kg = 232.0; let kb = 255.0;
+            let cr = <i32>(<f64>cr0 * 0.42 + kr * 0.58);
+            let cg = <i32>(<f64>cg0 * 0.42 + kg * 0.58);
+            let cb = <i32>(<f64>cb0 * 0.42 + kb * 0.58);
+            let sz = p ? 1.25 : (c ? 0.86 : 1.0);
+            let base = p ? 26.0 : (c ? 20.0 : 22.0);
+            let onset = clampD(1.0 - age * 3.2, 0.0, 1.0);
+            let roll = Math.sin(Math.min(age * 1.25, 1.0) * 3.14159);
+            // hot white-cyan flash at the basin at the instant of breach
+            if (onset > 0.003) {
+                this.glowCircleAdd(renderer, view.breachX, view.breachY, (p ? 76.0 : 60.0) * (0.55 + 0.45 * onset), cr, cg, cb, clampA(178.0 * onset));
+                this.addDiamond(renderer, view.breachX, view.breachY, (p ? 21.0 : 16.0) * (0.45 + 0.75 * onset), (p ? 32.0 : 24.0) * (0.45 + 0.75 * onset), Color.rgba(255, 250, 232, clampA(226.0 * onset)));
+            }
+            // three staggered shock rings rolling out of the veil well
+            let tiers = 3;
+            for (let k = 0; k < tiers; k++) {
+                let stag = <f64>k * 0.16;
+                let ua = clampD((age - stag) / (1.0 - stag), 0.0, 1.0);
+                if (age > stag && ua < 0.999) {
+                    let aa2 = clampD(1.0 - ua, 0.0, 1.0);
+                    let rr = base + ua * (p ? 168.0 : (c ? 132.0 : 140.0)) * sz * (1.0 - 0.10 * <f64>k);
+                    this.glowRingAdd(renderer, view.breachX, view.breachY, rr * 0.74, rr * 1.12, cr, cg, cb, clampA((132.0 - 26.0 * <f64>k) * aa2));
+                    this.addStrokeCircle(renderer, view.breachX, view.breachY, rr, (1.4 + 2.0 * aa2) * (1.0 - 0.16 * <f64>k), Color.rgba(this.mix(cr, 255, 0.28), this.mix(cg, 255, 0.28), this.mix(cb, 255, 0.28), clampA(178.0 * aa2)));
+                    this.addDashedArc(renderer, view.breachX, view.breachY, rr * 1.18, 1.5, Color.rgba(255, 232, 174, clampA(124.0 * aa2)), ua * 3.4 + <f64>k, ua * 3.4 + 6.2831853 + <f64>k, 10);
+                }
+            }
+            // spiralling veil arcs pulled down into the jewel
+            let rrA = base * 1.2 + (1.0 - age) * (p ? 74.0 : 58.0) * sz;
+            for (let k = 0; k < 2; k++) {
+                let ph = age * 5.4 + <f64>k * 3.14159;
+                this.addDashedArc(renderer, view.breachX, view.breachY, rrA * (1.0 - 0.26 * <f64>k), 2.2 * a + 0.5, Color.rgba(this.mix(cr, 255, 0.35), this.mix(cg, 255, 0.35), this.mix(cb, 255, 0.35), clampA(166.0 * a)), ph, ph + 4.35, 7);
+            }
+            // rising spectral torch wisps
+            let wn = p ? 9 : 7;
+            for (let k = 0; k < wn; k++) {
+                let f = (<f64>k + 0.5) / <f64>wn;
+                let spread = (f - 0.5) * (p ? 88.0 : 68.0);
+                let lift = (p ? 126.0 : 98.0) * age * (0.42 + 0.58 * f);
+                let sway = Math.sin(time * 4.6 + <f64>k * 1.9 + age * 4.0) * (10.0 + 8.0 * age);
+                let wx = view.breachX + spread + sway;
+                let wy = view.breachY - 8.0 - lift;
+                let wfade = a * (0.4 + 0.6 * roll);
+                this.glowCircleAdd(renderer, wx, wy, p ? 10.0 : 8.0, cr, cg, cb, clampA(92.0 * wfade));
+                this.addDiamond(renderer, wx, wy, 1.8 + 1.8 * (1.0 - age), 2.8 + 2.6 * (1.0 - age), Color.rgba(255, 244, 216, clampA(184.0 * wfade)));
+            }
+            // vertical veil beam at the well, fading from the start burst
+            if (roll > 0.02) {
+                let bh = (p ? 128.0 : 94.0) * roll;
+                this.addLine(renderer, view.breachX, view.breachY, view.breachX, view.breachY - bh, 12.0 * roll, Color.rgba(cr, cg, cb, clampA(58.0 * roll)));
+                this.addLine(renderer, view.breachX, view.breachY, view.breachX, view.breachY - bh * 0.9, 3.2 * roll, Color.rgba(255, 244, 218, clampA(156.0 * roll)));
+            }
+        }
+    }
+
+    // One braided guide-thread segment; alpha is scaled down on reflected legs.
+    private drawGuideSegment(renderer: Renderer, time: f64, x0In: f64, y0In: f64, x1: f64, y1: f64, cr: i32, cg: i32, cb: i32, ir: i32, ig: i32, ib: i32, p: bool, c: bool, pulse: f64, shimmer: f64, weight: f64, chevrons: bool, startPad: f64): void {
+        let dx = x1 - x0In;
+        let dy = y1 - y0In;
+        let len = Math.sqrt(dx * dx + dy * dy);
+        if (len <= startPad + 12.0) { return; }
+        let ux = dx / len;
+        let uy = dy / len;
+        let px = -uy;
+        let py = ux;
+        let s0 = startPad;
+        if (s0 > len * 0.45) { s0 = len * 0.45; }
+        let s1 = len - 2.0;
+        let x0 = x0In + ux * s0;
+        let y0 = y0In + uy * s0;
+        let x1c = x0In + ux * s1;
+        let y1c = y0In + uy * s1;
+        let sh = shimmer * weight;
+        this.addLine(renderer, x0, y0, x1c, y1c, p ? 10.5 : 8.4, Color.rgba(cr, cg, cb, clampA(34.0 * sh)));
+        this.addLine(renderer, x0, y0, x1c, y1c, p ? 5.4 : 4.4, Color.rgba(cr, cg, cb, clampA(74.0 * sh)));
+        this.addLine(renderer, x0, y0, x1c, y1c, p ? 2.2 : 1.8, Color.rgba(ir, ig, ib, clampA(180.0 * sh)));
+        let count = <i32>clampD((s1 - s0) / 22.0, 3.0, 32.0);
+        for (let i = 0; i < count; i++) {
+            let f = (<f64>i + 0.5) / <f64>count;
+            let bx = x0 + (x1c - x0) * f;
+            let by = y0 + (y1c - y0) * f;
+            let amp = (p ? 4.8 : 4.0) * (1.0 - 0.35 * f) * weight;
+            let side = (i & 1) == 0 ? 1.0 : -1.0;
+            let weave = Math.sin(f * <f64>count * 1.9 + time * 2.8) * amp * side;
+            let wx = bx + px * weave;
+            let wy = by + py * weave;
+            if ((i % 2) == 0) {
+                this.glowCircleAdd(renderer, wx, wy, p ? 6.4 : 5.2, cr, cg, cb, clampA((86.0 - 26.0 * f) * weight));
+                this.addDiamond(renderer, wx, wy, p ? 2.2 : 1.9, p ? 2.2 : 1.9, Color.rgba(ir, ig, ib, clampA((214.0 - 58.0 * f) * weight)));
+            } else {
+                this.addDiamond(renderer, wx, wy, p ? 1.5 : 1.3, p ? 1.5 : 1.3, Color.rgba(cr, cg, cb, clampA((168.0 - 44.0 * f) * weight)));
+            }
+        }
+        let bp = time * 0.72;
+        let bu = bp - Math.floor(bp);
+        let bx2 = x0 + (x1c - x0) * bu;
+        let by2 = y0 + (y1c - y0) * bu;
+        this.glowCircleAdd(renderer, bx2, by2, p ? 12.0 : 10.0, ir, ig, ib, clampA((104.0 + 26.0 * pulse) * weight));
+        this.addDiamond(renderer, bx2, by2, p ? 2.8 : 2.4, p ? 2.8 : 2.4, Color.rgba(255, 248, 226, clampA(234.0 * weight)));
+        this.addDiamond(renderer, bx2, by2, p ? 1.3 : 1.1, p ? 1.3 : 1.1, Color.rgba(cr, cg, cb, clampA(224.0 * weight)));
+        if (chevrons) {
+            let cLen = Math.min(13.0, len * 0.16);
+            let cHalf = cLen * 0.58;
+            let cPos = s0 + Math.min(10.0, len * 0.05);
+            for (let k = 0; k < 2; k++) {
+                let cp = cPos + <f64>k * 14.0;
+                if (cp + cLen < len - 10.0) {
+                    let tx = x0In + ux * cp;
+                    let ty = y0In + uy * cp;
+                    let wx = tx - ux * cLen;
+                    let wy = ty - uy * cLen;
+                    let aCh = clampA((198.0 - 56.0 * <f64>k) * (0.84 + 0.16 * pulse));
+                    let ccol = Color.rgba(ir, ig, ib, aCh);
+                    this.addLine(renderer, wx + px * cHalf, wy + py * cHalf, tx, ty, p ? 2.4 : 2.0, ccol);
+                    this.addLine(renderer, wx - px * cHalf, wy - py * cHalf, tx, ty, p ? 2.4 : 2.0, ccol);
+                }
+            }
+        }
+    }
+
+    // Small jewel-like marker where the aiming thread banks off the table rim.
+    private drawGuideBounce(renderer: Renderer, time: f64, x: f64, y: f64, cr: i32, cg: i32, cb: i32, ir: i32, ig: i32, ib: i32, p: bool, pulse: f64): void {
+        let rr = p ? 13.0 : 10.5;
+        this.glowRingAdd(renderer, x, y, rr * 0.52, rr * 1.62, cr, cg, cb, clampA(88.0 + 38.0 * pulse));
+        this.addStrokeCircle(renderer, x, y, rr, 1.7, Color.rgba(ir, ig, ib, 202));
+        this.addDashedArc(renderer, x, y, rr + 4.6, 1.2, Color.rgba(255, 232, 174, 158), time * 0.8, time * 0.8 + 6.2831853, 8);
+        this.addDiamond(renderer, x, y, 3.8 + 1.0 * pulse, 4.2 + 1.2 * pulse, Color.rgba(255, 244, 216, 222));
+        this.addDiamond(renderer, x, y, 1.7, 2.0, Color.rgba(cr, cg, cb, 224));
     }
 
     // Spectral aim guide: additive braided thread, launcher chevrons, target-orb ring + insertion marker.
@@ -4834,7 +5078,7 @@ export class Hud {
         let mx = r + 14.0;
         let myTop = 92.0;
         let myBot = this.bh - this.safeBot - r - 14.0;
-        if (ex < mx || ex > this.bw - mx || ey < myTop || ey > myBot) {
+        if (view.aimBankCount == 0 && (ex < mx || ex > this.bw - mx || ey < myTop || ey > myBot)) {
             let cdx = ex - sx;
             let cdy = ey - sy;
             let ct = 1.0;
@@ -4862,14 +5106,14 @@ export class Hud {
         let rawDy = ey - sy;
         let rawLen = Math.sqrt(rawDx * rawDx + rawDy * rawDy);
         let shortLen = p ? 176.0 : (c ? 150.0 : 150.0);
-        if (!view.aimHit && rawLen > shortLen) {
+        if (!view.aimHit && rawLen > shortLen && view.aimBankCount == 0) {
             ex = sx + rawDx * (shortLen / rawLen);
             ey = sy + rawDy * (shortLen / rawLen);
         }
         // With a real target, terminate the braided thread exactly on the
         // target ring's near edge instead of the collision sphere so the guide,
         // ring and gap marker read as one connected instrument.
-        if (view.aimHit) {
+        if (view.aimHit && view.aimBankCount == 0) {
             let tcx0 = view.aimTX;
             let tcy0 = view.aimTY;
             let tcr0 = view.aimTR < 8.0 ? 8.0 : view.aimTR;
@@ -4882,69 +5126,43 @@ export class Hud {
                 ey = tcy0 - (tdy0 / tdl0) * (ringR0 - 1.0);
             }
         }
+        // Banked aim: thread bounces off the rim and finishes at the target
+        // (or the third rim contact when no pearl intercepts it).
+        if (view.aimBankCount > 0) {
+            let lastX = view.aimBankCount >= 2 ? view.aimB2X : view.aimB1X;
+            let lastY = view.aimBankCount >= 2 ? view.aimB2Y : view.aimB1Y;
+            if (view.aimHit) {
+                let tcx0 = view.aimTX;
+                let tcy0 = view.aimTY;
+                let tcr0 = view.aimTR < 8.0 ? 8.0 : view.aimTR;
+                let ringR0 = tcr0 + (p ? 7.0 : 6.0) + 2.6 * pulse;
+                let tdx0 = tcx0 - lastX;
+                let tdy0 = tcy0 - lastY;
+                let tdl0 = Math.sqrt(tdx0 * tdx0 + tdy0 * tdy0);
+                if (tdl0 > ringR0 + heldR + 10.0) {
+                    ex = tcx0 - (tdx0 / tdl0) * (ringR0 - 1.0);
+                    ey = tcy0 - (tdy0 / tdl0) * (ringR0 - 1.0);
+                }
+            }
+            this.drawGuideSegment(renderer, time, sx, sy, view.aimB1X, view.aimB1Y, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 1.0, false, heldR + (p ? 12.0 : 9.0));
+            if (view.aimBankCount >= 2) {
+                this.drawGuideSegment(renderer, time, view.aimB1X, view.aimB1Y, view.aimB2X, view.aimB2Y, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 0.80, false, 0.0);
+                this.drawGuideSegment(renderer, time, view.aimB2X, view.aimB2Y, ex, ey, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 0.62, false, 0.0);
+            } else {
+                this.drawGuideSegment(renderer, time, view.aimB1X, view.aimB1Y, ex, ey, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 0.80, false, 0.0);
+            }
+            this.drawGuideBounce(renderer, time, view.aimB1X, view.aimB1Y, cr, cg, cb, ir, ig, ib, p, pulse);
+            if (view.aimBankCount >= 2) {
+                this.drawGuideBounce(renderer, time, view.aimB2X, view.aimB2Y, cr, cg, cb, ir, ig, ib, p, pulse);
+            }
+        }
         let dx = ex - sx;
         let dy = ey - sy;
         let len = Math.sqrt(dx * dx + dy * dy);
 
         // Spectral braided thread from launcher mouth -> contact/snap point (tapered, jewel-like).
-        if (len > heldR + 14.0) {
-            let ux = dx / len;
-            let uy = dy / len;
-            let px = -uy;
-            let py = ux;
-            let s0 = Math.min(heldR + (p ? 12.0 : 9.0), len * 0.44);
-            let s1 = len - 2.0;
-            let x0 = sx + ux * s0;
-            let y0 = sy + uy * s0;
-            let x1 = sx + ux * s1;
-            let y1 = sy + uy * s1;
-            // soft outer glow bed + delicate inner filament (never a laser beam)
-            this.addLine(renderer, x0, y0, x1, y1, p ? 10.5 : 8.4, Color.rgba(cr, cg, cb, clampA(34.0 * shimmer)));
-            this.addLine(renderer, x0, y0, x1, y1, p ? 5.4 : 4.4, Color.rgba(cr, cg, cb, clampA(74.0 * shimmer)));
-            this.addLine(renderer, x0, y0, x1, y1, p ? 2.2 : 1.8, Color.rgba(ir, ig, ib, clampA(180.0 * shimmer)));
-            // braided dotted beads weaving around the filament
-            let count = <i32>clampD((s1 - s0) / 22.0, 5.0, 32.0);
-            for (let i = 0; i < count; i++) {
-                let f = (<f64>i + 0.5) / <f64>count;
-                let bx = x0 + (x1 - x0) * f;
-                let by = y0 + (y1 - y0) * f;
-                let amp = (p ? 4.8 : 4.0) * (1.0 - 0.35 * f);
-                let side = (i & 1) == 0 ? 1.0 : -1.0;
-                let weave = Math.sin(f * <f64>count * 1.9 + time * 2.8) * amp * side;
-                let wx = bx + px * weave;
-                let wy = by + py * weave;
-                if ((i % 2) == 0) {
-                    this.glowCircleAdd(renderer, wx, wy, p ? 6.4 : 5.2, cr, cg, cb, clampA(86.0 - 26.0 * f));
-                    this.addDiamond(renderer, wx, wy, p ? 2.2 : 1.9, p ? 2.2 : 1.9, Color.rgba(ir, ig, ib, clampA(214.0 - 58.0 * f)));
-                } else {
-                    this.addDiamond(renderer, wx, wy, p ? 1.5 : 1.3, p ? 1.5 : 1.3, Color.rgba(cr, cg, cb, clampA(168.0 - 44.0 * f)));
-                }
-            }
-            // traveling energy bead
-            let bp = time * 0.72;
-            let bu = bp - Math.floor(bp);
-            let bx2 = x0 + (x1 - x0) * bu;
-            let by2 = y0 + (y1 - y0) * bu;
-            this.glowCircleAdd(renderer, bx2, by2, p ? 12.0 : 10.0, ir, ig, ib, clampA(104.0 + 26.0 * pulse));
-            this.addDiamond(renderer, bx2, by2, p ? 2.8 : 2.4, p ? 2.8 : 2.4, Color.rgba(255, 248, 226, 234));
-            this.addDiamond(renderer, bx2, by2, p ? 1.3 : 1.1, p ? 1.3 : 1.1, Color.rgba(cr, cg, cb, 224));
-            // small additive directional chevrons near launcher
-            let cLen = Math.min(13.0, len * 0.16);
-            let cHalf = cLen * 0.58;
-            let cPos = s0 + Math.min(10.0, len * 0.05);
-            for (let k = 0; k < 2; k++) {
-                let cp = cPos + <f64>k * 14.0;
-                if (cp + cLen < len - r * 0.4) {
-                    let tx = sx + ux * cp;
-                    let ty = sy + uy * cp;
-                    let wx = tx - ux * cLen;
-                    let wy = ty - uy * cLen;
-                    let aCh = clampA((198.0 - 56.0 * <f64>k) * (0.84 + 0.16 * pulse));
-                    let ccol = Color.rgba(ir, ig, ib, aCh);
-                    this.addLine(renderer, wx + px * cHalf, wy + py * cHalf, tx, ty, p ? 2.4 : 2.0, ccol);
-                    this.addLine(renderer, wx - px * cHalf, wy - py * cHalf, tx, ty, p ? 2.4 : 2.0, ccol);
-                }
-            }
+        if (view.aimBankCount == 0 && len > heldR + 14.0) {
+            this.drawGuideSegment(renderer, time, sx, sy, ex, ey, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 1.0, true, heldR + (p ? 12.0 : 9.0));
         }
 
         // Target orb: pulsing additive ring/halo placed outside the orb (never covering the chain).
@@ -5258,12 +5476,17 @@ export class Hud {
         if (chip == null) { return; }
         let done = state.dailyDone;
         let streak = state.dailyStreak;
-        let txt = "✦ DAILY SÉANCE READY";
+        let txt = p ? "DAILY READY" : "✦ DAILY SÉANCE READY";
         if (done) {
-            txt = streak > 1 ? "DONE · " + streak.toString() + "-DAY STREAK" : "TODAY COMPLETE";
+            if (streak > 1) {
+                txt = p ? "DONE · " + streak.toString() + "d" : "DONE · " + streak.toString() + "-DAY STREAK";
+            } else {
+                txt = p ? "DAILY COMPLETE" : "TODAY COMPLETE";
+            }
         }
         chip.set(txt);
-        let maxW = this.muteRect.x - this.pad - 34.0;
+        let leftEdge = this.diffRect.x < this.muteRect.x ? this.diffRect.x : this.muteRect.x;
+        let maxW = leftEdge - this.pad - 34.0;
         if (maxW < 120.0) { maxW = 120.0; }
         let cy = this.muteRect.cy();
         let startX = this.pad + 12.0;
@@ -5278,7 +5501,7 @@ export class Hud {
         this.drawFit(renderer, chip, startX + 15.0, this.vCenterTop(chip, cy), col, 0, 1.0, maxW - 15.0, true);
     }
 
-    drawTitle(renderer: Renderer, time: f64, muted: bool, state: HomeState): void {
+    drawTitle(renderer: Renderer, time: f64, muted: bool, difficulty: i32, state: HomeState): void {
         this.beginFrame(time);
         this.lastRoot = 0;
         let p = this.portrait;
@@ -5451,6 +5674,20 @@ export class Hud {
         spM.lift = 1.0;
         spM.hover = this.hoverFor(6, mr);
         this.drawControl(renderer, mr, spM);
+
+        // Difficulty chip: cycles Novice / Normal / Hard / Nightmare.
+        let diffR = this.diffRect;
+        let spDiff = this.prepControl(CTRL_GHOST);
+        spDiff.label = this.lblDiff;
+        let di = difficulty;
+        if (di < 0) { di = 0; }
+        if (di > 3) { di = 3; }
+        spDiff.text = "DIFF · " + DIFF_NAMES[di];
+        spDiff.tone = 1;
+        spDiff.radius = 4.0;
+        spDiff.lift = 1.0;
+        spDiff.hover = this.hoverFor(7, diffR);
+        this.drawControl(renderer, diffR, spDiff);
     }
 
     drawChapters(renderer: Renderer, time: f64, maxLevel: i32, stars: StaticArray<i32>): void {
@@ -5883,7 +6120,7 @@ export class Hud {
         }
     }
 
-    drawPause(renderer: Renderer, time: f64, muted: bool): void {
+    drawPause(renderer: Renderer, time: f64, muted: bool, difficulty: i32): void {
         this.beginFrame(time);
         this.lastRoot = 4;
         let p = this.portrait;
@@ -5931,6 +6168,19 @@ export class Hud {
         spC.text = "HOW TO PLAY";
         spC.hover = this.hoverFor(92, this.pauseC);
         this.drawControl(renderer, this.pauseC, spC);
+        // Difficulty chip in the pause header: cycles for this and future runs.
+        let pdRect = this.pauseDiffRect;
+        let spPd = this.prepControl(CTRL_GHOST);
+        spPd.label = this.lblDiff;
+        let dc = difficulty;
+        if (dc < 0) { dc = 0; }
+        if (dc > 3) { dc = 3; }
+        spPd.text = "DIFF · " + DIFF_NAMES[dc];
+        spPd.tone = 1;
+        spPd.radius = 4.0;
+        spPd.lift = 1.0;
+        spPd.hover = this.hoverFor(95, pdRect);
+        this.drawControl(renderer, pdRect, spPd);
         let spD = this.prepControl(CTRL_SECONDARY);
         spD.label = this.lblBtnD;
         spD.text = "CHAPTERS";
