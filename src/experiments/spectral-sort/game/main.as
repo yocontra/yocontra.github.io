@@ -7,6 +7,8 @@ import { PointerEvent } from "rive/events";
 import { Mat2D } from "rive/mat2d";
 import { ViewModel } from "rive/data";
 import { Audio, AudioSource } from "rive/audio";
+import { Image, ImageSampler } from "rive/image";
+import { BlendMode } from "rive/paint";
 import {
     Sim,
     ORB_Y,
@@ -21,6 +23,7 @@ import {
     STATE_PLAYING,
     STATE_WON,
     STATE_LOST,
+    SHOOTER_Z,
 } from "./sim";
 import { RenderCore } from "./render";
 import { DIFFICULTY_COUNT, DIFF_NORMAL, difficultyClamp } from "./difficulty";
@@ -258,11 +261,6 @@ export class Game extends Layout {
     aimEX: f64 = 0.0;
     aimEY: f64 = 0.0;
     aimHit: bool = false;
-    aimBankCount: i32 = 0;
-    aimB1X: f64 = 0.0;
-    aimB1Y: f64 = 0.0;
-    aimB2X: f64 = 0.0;
-    aimB2Y: f64 = 0.0;
     aimTX: f64 = 0.0;
     aimTY: f64 = 0.0;
     aimTR: f64 = 30.0;
@@ -292,8 +290,6 @@ export class Game extends Layout {
     popFxCount: i32 = 0;
     popX: f64 = 0.0;
     popY: f64 = 0.0;
-    bounceX: f64 = 0.0;
-    bounceY: f64 = 0.0;
     missX: f64 = 0.0;
     missY: f64 = 0.0;
     breachX: f64 = 0.0;
@@ -341,8 +337,11 @@ export class Game extends Layout {
     srcLaunch: AudioSource? = null;
     srcInsert: AudioSource? = null;
     srcSwap: AudioSource? = null;
-    srcBounce: AudioSource? = null;
     srcVeil: AudioSource? = null;
+
+    // High-resolution illustrated apparition inside the cloche.
+    ghostImg: Image? = null;
+    ghostSampler: ImageSampler = ImageSampler();
 
     override init(context: Context): bool {
         this.ctx = context;
@@ -353,6 +352,7 @@ export class Game extends Layout {
         this.vm = vm;
         if (!this.gfx.init(context)) { return false; }
         if (!this.hud.init(context)) { return false; }
+        this.ghostImg = context.image("ghost");
         this.hud.layout(1920.0, 1080.0, 1.0);
         for (let i = 0; i < 8; i++) { this.hapQueueT[i] = -1.0; }
         this.initAudio(context);
@@ -394,7 +394,6 @@ export class Game extends Layout {
         this.srcLaunch = context.audio("launch");
         this.srcInsert = context.audio("insert");
         this.srcSwap = context.audio("swap");
-        this.srcBounce = context.audio("bounce");
         this.srcVeil = context.audio("veil");
     }
 
@@ -445,9 +444,6 @@ export class Game extends Layout {
             this.playSource(this.srcWin, 1.0);
         } else if (code == 8) {
             this.playSource(this.srcLose, 0.95);
-        } else if (code == 9) {
-            let v = tier >= 2 ? 0.70 : 0.84;
-            this.playSource(this.srcBounce, v);
         } else if (code == 10) {
             let idx = hue * 5 + tier;
             if (idx >= 0 && idx < this.hits.length) {
@@ -981,23 +977,6 @@ export class Game extends Layout {
         this.gfx.project(sim.guideX, ORB_Y, sim.guideZ, aspect);
         this.aimEX = this.hud.designX(<f64>this.gfx.px);
         this.aimEY = this.hud.designY(<f64>this.gfx.py);
-        this.aimBankCount = sim.guideBounceCount;
-        if (sim.guideBounceCount >= 1) {
-            this.gfx.project(sim.guideB1X, ORB_Y, sim.guideB1Z, aspect);
-            this.aimB1X = this.hud.designX(<f64>this.gfx.px);
-            this.aimB1Y = this.hud.designY(<f64>this.gfx.py);
-        } else {
-            this.aimB1X = this.aimSX;
-            this.aimB1Y = this.aimSY;
-        }
-        if (sim.guideBounceCount >= 2) {
-            this.gfx.project(sim.guideB2X, ORB_Y, sim.guideB2Z, aspect);
-            this.aimB2X = this.hud.designX(<f64>this.gfx.px);
-            this.aimB2Y = this.hud.designY(<f64>this.gfx.py);
-        } else {
-            this.aimB2X = this.aimEX;
-            this.aimB2Y = this.aimEY;
-        }
         // Target orb center + predicted insertion slot along the chain tangent.
         this.aimHit = false;
         this.aimTX = this.aimEX;
@@ -1079,11 +1058,6 @@ export class Game extends Layout {
             this.gfx.project(this.popFxWX, ORB_Y, this.popFxWZ, aspect);
             this.popX = this.hud.designX(<f64>this.gfx.px);
             this.popY = this.hud.designY(<f64>this.gfx.py);
-        }
-        if (sim.bounceFxT > 0.0) {
-            this.gfx.project(sim.bounceFxX, ORB_Y, sim.bounceFxZ, aspect);
-            this.bounceX = this.hud.designX(<f64>this.gfx.px);
-            this.bounceY = this.hud.designY(<f64>this.gfx.py);
         }
         if (sim.missFxT > 0.0) {
             this.gfx.project(sim.missFxX, ORB_Y, sim.missFxZ, aspect);
@@ -1502,7 +1476,6 @@ export class Game extends Layout {
         let resonant = sim.lastResonant;
         let manifest = sim.lastManifest;
         let breach = sim.lastBreach || sfx == 6 || sfx == 8;
-        let ricochet = sim.lastRicochet;
         let popX = sim.lastPopX;
         let popZ = sim.lastPopZ;
         // Haptic choreography: crisp match tick -> double pulse on big groups ->
@@ -1542,7 +1515,6 @@ export class Game extends Layout {
         sim.lastResonant = false;
         sim.lastManifest = false;
         sim.lastBreach = false;
-        sim.lastRicochet = false;
 
         if (this.screen == SCREEN_PLAY) {
             if (popCount > 0) {
@@ -1566,14 +1538,6 @@ export class Game extends Layout {
                     if (resonant) { my -= this.hud.portrait ? 42.0 : 34.0; }
                     this.spawnFloat("MANIFEST", fx, my, 1);
                     this.runManifests += 1;
-                }
-                if (ricochet) {
-                    let ry = fy - (this.hud.portrait ? 42.0 : 34.0);
-                    if (resonant) { ry -= this.hud.portrait ? 42.0 : 34.0; }
-                    if (manifest) { ry -= this.hud.portrait ? 42.0 : 34.0; }
-                    this.spawnFloat("RICOCHET", fx, ry, 3);
-                    this.playSource(this.srcBounce, 0.9);
-                    this.queueHaptic(0.07, 2);
                 }
                 // Pop-scaled camera accent: bigger pops punch the zoom/shake.
                 let pc = popCount > 8 ? 8 : popCount;
@@ -2596,11 +2560,6 @@ export class Game extends Layout {
         v.aimEX = this.aimEX;
         v.aimEY = this.aimEY;
         v.aimHit = this.aimHit;
-        v.aimBankCount = this.aimBankCount;
-        v.aimB1X = this.aimB1X;
-        v.aimB1Y = this.aimB1Y;
-        v.aimB2X = this.aimB2X;
-        v.aimB2Y = this.aimB2Y;
         v.aimTX = this.aimTX;
         v.aimTY = this.aimTY;
         v.aimTR = this.aimTR;
@@ -2625,11 +2584,6 @@ export class Game extends Layout {
         v.popHue = this.popFxHue;
         v.popCount = this.popFxCount;
         v.difficulty = this.difficulty;
-        v.bounceT = this.sim.bounceFxT;
-        v.bounceX = this.bounceX;
-        v.bounceY = this.bounceY;
-        v.bounceHue = this.sim.bounceFxHue;
-        v.bounceCount = this.sim.shotBounces;
         v.missT = this.sim.missFxT;
         v.missX = this.missX;
         v.missY = this.missY;
@@ -2753,6 +2707,53 @@ export class Game extends Layout {
         return 11;
     }
 
+    // Draw the high-resolution illustrated apparition inside the cloche,
+    // anchored to the projected glass interior so it sits in the bell jar at
+    // every aspect, with a gentle breathing sway and a spectral additive bloom.
+    private drawGhostArt(renderer: Renderer, time: f64): void {
+        let img = this.ghostImg;
+        if (img == null) { return; }
+        let iw = <f64>img.width;
+        let ih = <f64>img.height;
+        if (iw < 1.0 || ih < 1.0) { return; }
+        // The freed spirit breaks out on a win -> shader carries the escape.
+        if (this.screen == SCREEN_PLAY && this.sim.state == STATE_WON) { return; }
+
+        let aspect = this.gfx.aspect();
+        this.gfx.project(0.0, 0.72, SHOOTER_Z, aspect);
+        let cx = this.hud.designX(<f64>this.gfx.px);
+        this.gfx.project(0.0, 1.20, SHOOTER_Z, aspect);
+        let yTop = this.hud.designY(<f64>this.gfx.py);
+        this.gfx.project(0.0, 0.14, SHOOTER_Z, aspect);
+        let yBot = this.hud.designY(<f64>this.gfx.py);
+        let glassH = yBot - yTop;
+        if (glassH < 8.0) { return; }
+
+        let pop = <f64>this.sim.ghostPop;
+        let flash = <f64>this.sim.flash;
+        let breath = 1.0 + 0.012 * Math.sin(time * 1.9 + 0.4) + 0.026 * pop;
+        let rectH = glassH * 0.985 * breath;
+        let rectW = rectH * (iw / ih);
+        if (this.hud.portrait) { rectW *= 1.34; }
+
+        let bobY = Math.sin(time * 1.35) * glassH * 0.010;
+        let bobX = Math.sin(time * 0.74 + 0.6) * glassH * 0.0035;
+        let x0 = cx - rectW * 0.5 + bobX;
+        let y0 = yTop + glassH * 0.008 - (rectH - glassH * 0.985) * 0.5 + bobY;
+
+        let m = Mat2D.identity();
+        m.xx = <f32>(rectW / iw);
+        m.yy = <f32>(rectH / ih);
+        m.tx = <f32>x0;
+        m.ty = <f32>y0;
+        let op = <f32>Math.min(1.0, 0.92 + 0.08 * pop + 0.04 * flash);
+        renderer.save();
+        renderer.transform(m);
+        renderer.drawImage(img, this.ghostSampler, BlendMode.additive, op * 0.24);
+        renderer.drawImage(img, this.ghostSampler, BlendMode.srcOver, op);
+        renderer.restore();
+    }
+
     override draw(renderer: Renderer): void {
         if (this.isMenuScreen()) {
             this.gfx.packDemoCam(
@@ -2795,6 +2796,8 @@ export class Game extends Layout {
             renderer.transform(fm);
         }
         if (fade < 0.999) { renderer.modulateOpacity(fade); }
+
+        this.drawGhostArt(renderer, this.time);
 
         if (this.screen == SCREEN_TITLE) {
             this.fillHomeState();

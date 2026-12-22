@@ -54,7 +54,6 @@ const DUR = {
   launch: 0.27,
   insert: 0.11,
   swap: 0.15,
-  bounce: 0.24,
   veil: 1.05,
   ambient: AMBIENT_DURATION,
 } as const
@@ -3226,60 +3225,6 @@ function synthSwap(): Float64Array {
   return out
 }
 
-function synthBounce(): Float64Array {
-  const out = makeBuffer(DUR.bounce)
-  const rng = mulberry32(seedFor('bounce'))
-
-  // Lacquered rim pock: bright glass-marble clack + crisp high chime spark.
-  addMarbleClack(out, SR, rng, {
-    start: 0,
-    amp: 0.78,
-    bodyFreq: 1420,
-    shellFreq: 4100,
-    decayScale: 0.72,
-    clickAmp: 0.2,
-  })
-  addChime(out, SR, {
-    start: 0.002,
-    freq: midiToFreq(86), // D6
-    amp: 0.48,
-    decay: 0.036,
-    attack: 0.0014,
-    partials: STAR_GLASS_PARTIALS,
-  })
-  addFmBell(out, SR, {
-    start: 0.004,
-    freq: midiToFreq(86),
-    amp: 0.22,
-    decay: 0.05,
-    modRatio: 2.41,
-    modIndex: 0.72,
-    modDecay: 0.016,
-    chorusCents: 3.0,
-    chorusAmp: 0.2,
-  })
-  addWhoosh(out, SR, rng, {
-    start: 0,
-    duration: 0.10,
-    amp: 0.075,
-    attack: 0.012,
-    release: 0.05,
-    f0: 4200,
-    f1: 1400,
-    q: 1.3,
-    mode: 'swell',
-  })
-  applyHighPass(out, SR, 70)
-  applySaturation(out, 1.12, 0.12)
-  addReverb(out, SR, {
-    preset: 'table',
-    wetDb: -15.0,
-    decay: 0.24,
-    damping: 7200,
-  })
-  return out
-}
-
 function synthVeil(): Float64Array {
   const out = makeBuffer(DUR.veil)
   const rng = mulberry32(seedFor('veil'))
@@ -3299,7 +3244,7 @@ function synthVeil(): Float64Array {
     start: 0.01,
     duration: 0.68,
     amp: 0.19,
-    attack: 0.10,
+    attack: 0.1,
     decay: 0.2,
     release: 0.28,
     f0: 240,
@@ -3323,7 +3268,7 @@ function synthVeil(): Float64Array {
   addChime(out, SR, {
     start: 0.05,
     freq: midiToFreq(60), // C4
-    amp: 0.30,
+    amp: 0.3,
     decay: 0.34,
     attack: 0.018,
     partials: STAR_GLASS_PARTIALS,
@@ -3341,7 +3286,7 @@ function synthVeil(): Float64Array {
     fStart: 260,
     fEnd: 84,
     chirpTime: 0.22,
-    amp: 0.20,
+    amp: 0.2,
     decay: 0.2,
     attack: 0.012,
     harmonic2: 0.1,
@@ -4219,7 +4164,6 @@ function main(): void {
   emitAsset('launch', synthLaunch(), { duration: DUR.launch, peakDb: -2.4, fadeOut: 0.055 })
   emitAsset('insert', synthInsert(), { duration: DUR.insert, peakDb: -2.4, fadeOut: 0.024 })
   emitAsset('swap', synthSwap(), { duration: DUR.swap, peakDb: -2.4, fadeOut: 0.032 })
-  emitAsset('bounce', synthBounce(), { duration: DUR.bounce, peakDb: -2.2, fadeOut: 0.05 })
   emitAsset('veil', synthVeil(), { duration: DUR.veil, peakDb: -1.9, fadeOut: 0.16 })
 
   emitAsset('ambient', synthAmbient(), {

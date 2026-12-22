@@ -235,11 +235,6 @@ export class PlayView {
     aimEY: f64 = 0.0;
     // Aim guide target info (projected design units)
     aimHit: bool = false;
-    aimBankCount: i32 = 0;
-    aimB1X: f64 = 0.0;
-    aimB1Y: f64 = 0.0;
-    aimB2X: f64 = 0.0;
-    aimB2Y: f64 = 0.0;
     aimTX: f64 = 0.0;
     aimTY: f64 = 0.0;
     aimTR: f64 = 30.0;
@@ -265,11 +260,6 @@ export class PlayView {
     popY: f64 = 0.0;
     popHue: i32 = 0;
     popCount: i32 = 0;
-    bounceT: f64 = 0.0;
-    bounceX: f64 = 0.0;
-    bounceY: f64 = 0.0;
-    bounceHue: i32 = 0;
-    bounceCount: i32 = 0;
     missT: f64 = 0.0;
     missX: f64 = 0.0;
     missY: f64 = 0.0;
@@ -4828,35 +4818,7 @@ export class Hud {
                 this.addLine(renderer, view.popX, view.popY - fl * 0.75, view.popX, view.popY + fl * 0.75, 1.4 * a + 0.4, Color.rgba(255, 232, 172, clampA(120.0 * a)));
             }
         }
-        // 5. Rim ricochet: bright glassy pock + radial chip sparks at the table edge.
-        if (view.bounceT > 0.004) {
-            let age = 1.0 - clampD(view.bounceT, 0.0, 1.0);
-            let a = clampD(1.0 - age, 0.0, 1.0);
-            let hue = view.bounceHue;
-            if (hue < 0) { hue = 0; }
-            if (hue > 4) { hue = 4; }
-            let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
-            let extra = view.bounceCount >= 2 ? 1.18 : 1.0;
-            let base = p ? 16.0 : (c ? 12.0 : 14.0);
-            let rr = base + age * (p ? 70.0 : (c ? 56.0 : 60.0)) * extra;
-            this.glowRingAdd(renderer, view.bounceX, view.bounceY, rr * 0.68, rr * 1.22, cr, cg, cb, clampA(138.0 * a));
-            this.addStrokeCircle(renderer, view.bounceX, view.bounceY, rr, 1.0 + 2.2 * a, Color.rgba(this.mix(cr, 255, 0.45), this.mix(cg, 255, 0.45), this.mix(cb, 255, 0.45), clampA(184.0 * a)));
-            this.addStrokeCircle(renderer, view.bounceX, view.bounceY, rr * 0.56, 1.0 + 1.2 * a, Color.rgba(255, 234, 186, clampA(120.0 * a)));
-            for (let k = 0; k < 8; k++) {
-                let aa = <f64>k * 0.7853982 + 0.35 + age * 0.45;
-                let ca = Math.cos(aa); let sa = Math.sin(aa);
-                let r0 = base * 0.55 + age * 10.0;
-                let r1 = r0 + (p ? 30.0 : 24.0) * (0.55 + 0.45 * <f64>(k % 3)) * (0.35 + 0.65 * age) * extra;
-                let col = (k & 1) == 0
-                    ? Color.rgba(this.mix(cr, 255, 0.30), this.mix(cg, 255, 0.30), this.mix(cb, 255, 0.30), clampA(176.0 * a))
-                    : Color.rgba(255, 238, 192, clampA(156.0 * a));
-                this.addLine(renderer, view.bounceX + ca * r0, view.bounceY + sa * r0, view.bounceX + ca * r1, view.bounceY + sa * r1, 1.6 * a + 0.5, col);
-                this.addDiamond(renderer, view.bounceX + ca * r1, view.bounceY + sa * r1, 2.0, 2.2, col);
-            }
-            let fl0 = (p ? 26.0 : 20.0) * (0.35 + 0.65 * a);
-            this.addDiamond(renderer, view.bounceX, view.bounceY, fl0 * 0.62, fl0 * 0.86, Color.rgba(255, 246, 220, clampA(190.0 * a)));
-        }
-        // 6. Missed orb shattering at the rim: implosion glint + shard halo + rising wisps.
+        // 5. Missed orb shattering at the rim: implosion glint + shard halo + rising wisps.
         if (view.missT > 0.004) {
             let age = 1.0 - clampD(view.missT, 0.0, 1.0);
             let a = clampD(1.0 - age, 0.0, 1.0);
@@ -5031,16 +4993,6 @@ export class Hud {
         }
     }
 
-    // Small jewel-like marker where the aiming thread banks off the table rim.
-    private drawGuideBounce(renderer: Renderer, time: f64, x: f64, y: f64, cr: i32, cg: i32, cb: i32, ir: i32, ig: i32, ib: i32, p: bool, pulse: f64): void {
-        let rr = p ? 13.0 : 10.5;
-        this.glowRingAdd(renderer, x, y, rr * 0.52, rr * 1.62, cr, cg, cb, clampA(88.0 + 38.0 * pulse));
-        this.addStrokeCircle(renderer, x, y, rr, 1.7, Color.rgba(ir, ig, ib, 202));
-        this.addDashedArc(renderer, x, y, rr + 4.6, 1.2, Color.rgba(255, 232, 174, 158), time * 0.8, time * 0.8 + 6.2831853, 8);
-        this.addDiamond(renderer, x, y, 3.8 + 1.0 * pulse, 4.2 + 1.2 * pulse, Color.rgba(255, 244, 216, 222));
-        this.addDiamond(renderer, x, y, 1.7, 2.0, Color.rgba(cr, cg, cb, 224));
-    }
-
     // Spectral aim guide: additive braided thread, launcher chevrons, target-orb ring + insertion marker.
     private drawZumaAim(renderer: Renderer, time: f64, view: PlayView, sim: Sim): void {
         if (!view.aimOn || sim.state != STATE_PLAYING) { return; }
@@ -5078,7 +5030,7 @@ export class Hud {
         let mx = r + 14.0;
         let myTop = 92.0;
         let myBot = this.bh - this.safeBot - r - 14.0;
-        if (view.aimBankCount == 0 && (ex < mx || ex > this.bw - mx || ey < myTop || ey > myBot)) {
+        if (ex < mx || ex > this.bw - mx || ey < myTop || ey > myBot) {
             let cdx = ex - sx;
             let cdy = ey - sy;
             let ct = 1.0;
@@ -5106,14 +5058,14 @@ export class Hud {
         let rawDy = ey - sy;
         let rawLen = Math.sqrt(rawDx * rawDx + rawDy * rawDy);
         let shortLen = p ? 176.0 : (c ? 150.0 : 150.0);
-        if (!view.aimHit && rawLen > shortLen && view.aimBankCount == 0) {
+        if (!view.aimHit && rawLen > shortLen) {
             ex = sx + rawDx * (shortLen / rawLen);
             ey = sy + rawDy * (shortLen / rawLen);
         }
         // With a real target, terminate the braided thread exactly on the
         // target ring's near edge instead of the collision sphere so the guide,
         // ring and gap marker read as one connected instrument.
-        if (view.aimHit && view.aimBankCount == 0) {
+        if (view.aimHit) {
             let tcx0 = view.aimTX;
             let tcy0 = view.aimTY;
             let tcr0 = view.aimTR < 8.0 ? 8.0 : view.aimTR;
@@ -5126,42 +5078,12 @@ export class Hud {
                 ey = tcy0 - (tdy0 / tdl0) * (ringR0 - 1.0);
             }
         }
-        // Banked aim: thread bounces off the rim and finishes at the target
-        // (or the third rim contact when no pearl intercepts it).
-        if (view.aimBankCount > 0) {
-            let lastX = view.aimBankCount >= 2 ? view.aimB2X : view.aimB1X;
-            let lastY = view.aimBankCount >= 2 ? view.aimB2Y : view.aimB1Y;
-            if (view.aimHit) {
-                let tcx0 = view.aimTX;
-                let tcy0 = view.aimTY;
-                let tcr0 = view.aimTR < 8.0 ? 8.0 : view.aimTR;
-                let ringR0 = tcr0 + (p ? 7.0 : 6.0) + 2.6 * pulse;
-                let tdx0 = tcx0 - lastX;
-                let tdy0 = tcy0 - lastY;
-                let tdl0 = Math.sqrt(tdx0 * tdx0 + tdy0 * tdy0);
-                if (tdl0 > ringR0 + heldR + 10.0) {
-                    ex = tcx0 - (tdx0 / tdl0) * (ringR0 - 1.0);
-                    ey = tcy0 - (tdy0 / tdl0) * (ringR0 - 1.0);
-                }
-            }
-            this.drawGuideSegment(renderer, time, sx, sy, view.aimB1X, view.aimB1Y, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 1.0, false, heldR + (p ? 12.0 : 9.0));
-            if (view.aimBankCount >= 2) {
-                this.drawGuideSegment(renderer, time, view.aimB1X, view.aimB1Y, view.aimB2X, view.aimB2Y, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 0.80, false, 0.0);
-                this.drawGuideSegment(renderer, time, view.aimB2X, view.aimB2Y, ex, ey, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 0.62, false, 0.0);
-            } else {
-                this.drawGuideSegment(renderer, time, view.aimB1X, view.aimB1Y, ex, ey, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 0.80, false, 0.0);
-            }
-            this.drawGuideBounce(renderer, time, view.aimB1X, view.aimB1Y, cr, cg, cb, ir, ig, ib, p, pulse);
-            if (view.aimBankCount >= 2) {
-                this.drawGuideBounce(renderer, time, view.aimB2X, view.aimB2Y, cr, cg, cb, ir, ig, ib, p, pulse);
-            }
-        }
         let dx = ex - sx;
         let dy = ey - sy;
         let len = Math.sqrt(dx * dx + dy * dy);
 
         // Spectral braided thread from launcher mouth -> contact/snap point (tapered, jewel-like).
-        if (view.aimBankCount == 0 && len > heldR + 14.0) {
+        if (len > heldR + 14.0) {
             this.drawGuideSegment(renderer, time, sx, sy, ex, ey, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 1.0, true, heldR + (p ? 12.0 : 9.0));
         }
 

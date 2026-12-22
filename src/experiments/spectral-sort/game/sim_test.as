@@ -2159,8 +2159,8 @@ export class SimTests extends Tests {
             });
         });
 
-        group("difficulty rebalance & banking", () => {
-            test("rim shots bank twice, emit bounce FX, then shatter on miss", (expect) => {
+        group("difficulty rebalance & rim misses", () => {
+            test("out-of-bounds shots shatter at the rim without bouncing", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
                 sim.mode = MODE_ENDLESS;
@@ -2176,38 +2176,20 @@ export class SimTests extends Tests {
                 sim.shotVZ = 0.0;
                 sim.shotHue = 2;
                 sim.shotT = 0.0;
-                sim.shotBounces = 0;
                 sim.tick(0.02);
-                expect.that(sim.shotActive).is(true);
-                expect.that(sim.shotBounces).is(1);
-                expect.that(sim.shotVX < 0.0).is(true);
-                expect.that(sim.sfx).is(9);
-                expect.that(sim.haptic).is(5);
-                expect.that(sim.bounceFxT > 0.0).is(true);
-                expect.that(sim.bounceSerial >= 1).is(true);
-                // Empty the live Queue so timeout resolves as a shatter miss at the shot endpoint.
-                sim.queueCount = 0;
-                sim.spawnIndex = 0;
-                sim.chainCount = 0;
-                sim.shotT = SHOT_LIFE - 0.01;
-                sim.tick(0.03);
                 expect.that(sim.shotActive).is(false);
+                expect.that(sim.shotVX > 0.0).is(true);
                 expect.that(sim.missFxT > 0.0).is(true);
                 expect.that(sim.sfx).is(5);
                 expect.that(sim.haptic).is(6);
             });
 
-            test("aim guide predicts rim bank paths before reaching the chain or third wall", (expect) => {
+            test("aim guide stops at the rim when no chain intercepts the ray", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
                 sim.aimAt(0.0, -3.0);
-                expect.that(sim.guideBounceCount).is(2);
-                let r1 = <f32>Math.sqrt(<f64>(sim.guideB1X * sim.guideB1X + sim.guideB1Z * sim.guideB1Z));
-                let r2 = <f32>Math.sqrt(<f64>(sim.guideB2X * sim.guideB2X + sim.guideB2Z * sim.guideB2Z));
-                let r3 = <f32>Math.sqrt(<f64>(sim.guideX * sim.guideX + sim.guideZ * sim.guideZ));
+                let r1 = <f32>Math.sqrt(<f64>(sim.guideX * sim.guideX + sim.guideZ * sim.guideZ));
                 expect.that(nearEps(r1, TABLE_RADIUS, 0.03)).is(true);
-                expect.that(nearEps(r2, TABLE_RADIUS, 0.03)).is(true);
-                expect.that(nearEps(r3, TABLE_RADIUS, 0.03)).is(true);
                 expect.that(sim.guideHit).is(false);
             });
         });

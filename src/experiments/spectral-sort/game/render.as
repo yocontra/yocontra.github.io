@@ -527,7 +527,7 @@ export class RenderCore {
         } else {
             this.writeFxSlot(FX_OFFSET, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         }
-        // Slot 1: missed-orb spectral shatter, otherwise the latest rim ricochet.
+        // Slot 1: missed-orb spectral shatter.
         if (sim.missFxT > 0.0) {
             let t = sim.missFxT;
             let age = 1.0 - t;
@@ -540,20 +540,6 @@ export class RenderCore {
                 <f32>sim.missFxHue,
                 age,
                 t * t * 1.05,
-                0.0,
-            );
-        } else if (sim.bounceFxT > 0.0) {
-            let t = sim.bounceFxT;
-            let age = 1.0 - t;
-            this.writeFxSlot(
-                FX_OFFSET + 32,
-                sim.bounceFxX,
-                0.21,
-                sim.bounceFxZ,
-                0.07 + age * 0.46,
-                <f32>sim.bounceFxHue,
-                age,
-                t * t * 0.92,
                 0.0,
             );
         } else {
