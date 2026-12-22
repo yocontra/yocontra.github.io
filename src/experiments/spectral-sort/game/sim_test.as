@@ -41,6 +41,8 @@ import {
     BONUS_VEILED,
     BONUS_CURSED,
     BONUS_BURST,
+    BONUS_BANISH,
+    BURST_START,
     START_DELAY,
     SEAT_DUR,
     IMPACT_RIPPLE_DUR,
@@ -157,6 +159,10 @@ function fresh(sim: Sim): void {
     sim.popsSinceShot = 0;
     sim.shotsFired = 0;
     sim.burstCount = 0;
+    sim.burstMeter = BURST_START;
+    sim.burstArmed = false;
+    sim.shotBomb = false;
+    sim.lastBanish = false;
     sim.poppedVeiled = 0;
     sim.poppedWild = 0;
     sim.poppedCursed = 0;
@@ -547,6 +553,60 @@ export class SimTests extends Tests {
                 expect.that(sim.fireCooldown == 0.0).is(true);
                 expect.that(sim.fire()).is(true);
                 expect.that(sim.shotsFired).is(2);
+            });
+
+            test("Spirit Burst charges then arms and cancels a bomb shot", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                expect.that(sim.armBurst()).is(false);
+                sim.burstMeter = 1.0;
+                sim.practice = true;
+                expect.that(sim.armBurst()).is(false);
+                sim.practice = false;
+                expect.that(sim.armBurst()).is(true);
+                expect.that(sim.burstArmed).is(true);
+                expect.that(sim.burstMeter).is(0.0);
+                expect.that(sim.armBurst()).is(false);
+                sim.cancelBurst();
+                expect.that(sim.burstArmed).is(false);
+                expect.that(sim.burstMeter).is(1.0);
+                expect.that(sim.armBurst()).is(true);
+                expect.that(sim.fire()).is(true);
+                expect.that(sim.shotBomb).is(true);
+                expect.that(sim.burstArmed).is(false);
+                expect.that(sim.shotHue).is(4);
+            });
+
+            test("banish shot clears a neighborhood and emits burst feedback", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(9);
+                let dists = new StaticArray<f32>(9);
+                let d0 = baseD(sim);
+                let i = 0;
+                while (i < 9) {
+                    codes[i] = orbCode(i % 5, KIND_NORMAL);
+                    dists[i] = d0 - <f32>i * SPACING;
+                    i += 1;
+                }
+                placeChain(sim, codes, dists, 9);
+                sim.burstMeter = 1.0;
+                expect.that(sim.armBurst()).is(true);
+                aimBall(sim, 4, 0.0);
+                expect.that(sim.fire()).is(true);
+                expect.that(sim.shotBomb).is(true);
+                let steps = tickShot(sim, 180);
+                expect.that(steps > 0).is(true);
+                expect.that(sim.lastBanish).is(true);
+                expect.that(sim.chainCount < 9).is(true);
+                expect.that(sim.chainCount >= 1).is(true);
+                expect.that(sim.lastPopCount >= 5).is(true);
+                expect.that(sim.popsCount).is(1);
+                expect.that(sim.combo).is(1);
+                expect.that(sim.sfx).is(9);
+                expect.that(sim.score >= BONUS_BANISH).is(true);
+                expect.that(sim.burstMeter > 0.3).is(true);
+                expect.that(sim.slowTimer > 0.0).is(true);
             });
 
             test("shot advances at configured speed", (expect) => {

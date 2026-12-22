@@ -7,8 +7,6 @@ import { PointerEvent } from "rive/events";
 import { Mat2D } from "rive/mat2d";
 import { ViewModel } from "rive/data";
 import { Audio, AudioSource } from "rive/audio";
-import { Image, ImageSampler } from "rive/image";
-import { BlendMode } from "rive/paint";
 import {
     Sim,
     ORB_Y,
@@ -23,7 +21,6 @@ import {
     STATE_PLAYING,
     STATE_WON,
     STATE_LOST,
-    SHOOTER_Z,
 } from "./sim";
 import { RenderCore } from "./render";
 import { DIFFICULTY_COUNT, DIFF_NORMAL, difficultyClamp } from "./difficulty";
@@ -224,6 +221,7 @@ export class Game extends Layout {
     // Run presentation state
     bannerT: f64 = 0.0;
     burstT: f64 = 0.0;
+    burstKind: i32 = 0;
     comboPop: f64 = 0.0;
     lastComboSeen: i32 = 0;
     burstSeen: i32 = 0;
@@ -339,12 +337,6 @@ export class Game extends Layout {
     srcSwap: AudioSource? = null;
     srcVeil: AudioSource? = null;
 
-    // Photoreal spectral apparition and layered glass integration inside the cloche.
-    ghostImg: Image? = null;
-    ghostGlowImg: Image? = null;
-    glassFrontImg: Image? = null;
-    ghostSampler: ImageSampler = ImageSampler();
-
     override init(context: Context): bool {
         this.ctx = context;
         let vm = context.viewModel();
@@ -354,9 +346,6 @@ export class Game extends Layout {
         this.vm = vm;
         if (!this.gfx.init(context)) { return false; }
         if (!this.hud.init(context)) { return false; }
-        this.ghostImg = context.image("ghost");
-        this.ghostGlowImg = context.image("ghostGlow");
-        this.glassFrontImg = context.image("glassFront");
         this.hud.layout(1920.0, 1080.0, 1.0);
         for (let i = 0; i < 8; i++) { this.hapQueueT[i] = -1.0; }
         this.initAudio(context);
@@ -448,6 +437,10 @@ export class Game extends Layout {
             this.playSource(this.srcWin, 1.0);
         } else if (code == 8) {
             this.playSource(this.srcLose, 0.95);
+        } else if (code == 9) {
+            this.playSource(this.srcManifest, 1.0);
+            this.playSource(this.srcCrack, 0.58);
+            this.playSource(this.srcWild, 0.46);
         } else if (code == 10) {
             let idx = hue * 5 + tier;
             if (idx >= 0 && idx < this.hits.length) {
@@ -528,7 +521,8 @@ export class Game extends Layout {
             }
             if (this.sim.state == STATE_PLAYING) {
                 if (this.hitPad(this.hud.pauseBtn.x, this.hud.pauseBtn.y, this.hud.pauseBtn.w, this.hud.pauseBtn.h, 18.0)
-                    || this.hud.swapRect.has(x, y)) { return 1.0; }
+                    || this.hud.swapRect.has(x, y)
+                    || (this.hud.abilityRect.has(x, y) && (this.sim.burstMeter >= 0.999 || this.sim.burstArmed))) { return 1.0; }
                 if (this.hud.playDockRect.has(x, y)) { return 0.0; }
                 return 2.0;
             }
@@ -1080,6 +1074,7 @@ export class Game extends Layout {
     private resetRunPresentation(): void {
         this.bannerT = 1.1;
         this.burstT = 0.0;
+        this.burstKind = 0;
         this.comboPop = 0.0;
         this.lastComboSeen = 0;
         this.burstSeen = 0;
@@ -1456,11 +1451,34 @@ export class Game extends Layout {
     }
 
     private tryFire(): void {
+        let armed = this.sim.burstArmed;
         if (this.sim.fire()) {
-            this.playSource(this.srcLaunch, 0.72);
-            this.sendHaptic(4);
+            this.playSource(this.srcLaunch, armed ? 0.96 : 0.72);
+            if (armed) {
+                this.sendHaptic(12);
+                this.queueHaptic(0.12, 3);
+            } else {
+                this.sendHaptic(4);
+            }
             this.drainSimEvents();
             this.tutorialProgress();
+        }
+    }
+
+    private tryArm(): void {
+        if (this.tutOn || this.sim.state != STATE_PLAYING) { return; }
+        if (this.sim.burstArmed) {
+            this.sim.cancelBurst();
+            this.playUi("back");
+            this.sendHaptic(10);
+            return;
+        }
+        if (this.sim.armBurst()) {
+            this.playUi("click");
+            this.playSource(this.srcWild, 0.58);
+            this.sendHaptic(11);
+            this.queueHaptic(0.12, 1);
+            this.zoomVel += 0.35;
         }
     }
 
@@ -1480,6 +1498,7 @@ export class Game extends Layout {
         let resonant = sim.lastResonant;
         let manifest = sim.lastManifest;
         let breach = sim.lastBreach || sfx == 6 || sfx == 8;
+        let banish = sim.lastBanish;
         let practice = sim.practice;
         let popX = sim.lastPopX;
         let popZ = sim.lastPopZ;
@@ -1489,6 +1508,7 @@ export class Game extends Layout {
             if (hap == 12) {
                 this.sendHaptic(12);
                 this.queueHaptic(0.18, 1);
+                if (banish) { this.queueHaptic(0.10, 2); }
             } else if (manifest) {
                 this.sendHaptic(14);
                 this.queueHaptic(0.10, 3);
@@ -1524,6 +1544,7 @@ export class Game extends Layout {
         sim.lastResonant = false;
         sim.lastManifest = false;
         sim.lastBreach = false;
+        sim.lastBanish = false;
 
         if (this.screen == SCREEN_PLAY) {
             if (popCount > 0) {
@@ -1547,6 +1568,14 @@ export class Game extends Layout {
                     if (resonant) { my -= this.hud.portrait ? 42.0 : 34.0; }
                     this.spawnFloat("MANIFEST", fx, my, 1);
                     this.runManifests += 1;
+                }
+                if (banish) {
+                    this.burstT = 1.0;
+                    this.burstKind = 1;
+                    this.zoomVel += 1.1;
+                    this.extraShake += 0.16;
+                    if (this.extraShake > 0.35) { this.extraShake = 0.35; }
+                    this.spawnFloat("BANISHED", fx, fy - (this.hud.portrait ? 150.0 : 122.0), 3);
                 }
                 // Pop-scaled camera accent: bigger pops punch the zoom/shake.
                 let pc = popCount > 8 ? 8 : popCount;
@@ -1899,6 +1928,10 @@ export class Game extends Layout {
                     this.beginTransition(ACT_SCREEN, SCREEN_PAUSE, TRANS_FAST_OUT, TRANS_FAST_IN);
                     return;
                 }
+                if (this.hud.abilityRect.has(this.hud.pdx, this.hud.pdy)) {
+                    this.tryArm();
+                    return;
+                }
                 if (this.hud.swapRect.has(this.hud.pdx, this.hud.pdy)) {
                     this.trySwap();
                     return;
@@ -2099,6 +2132,8 @@ export class Game extends Layout {
                     this.sim.aimRotate(0.09);
                 } else if (k == 17) {
                     this.trySwap();
+                } else if (k == 18) {
+                    this.tryArm();
                 } else if (k == 10) {
                     this.tryFire();
                 }
@@ -2320,7 +2355,10 @@ export class Game extends Layout {
             // Ecto burst banner + milestone camera/haptic accent
             if (this.sim.burstCount > this.burstSeen) {
                 this.burstSeen = this.sim.burstCount;
-                this.burstT = 1.0;
+                if (this.burstT < 0.6) {
+                    this.burstT = 1.0;
+                    this.burstKind = 0;
+                }
                 this.zoomVel += 0.9;
                 this.extraShake += 0.09;
                 if (this.extraShake > 0.35) { this.extraShake = 0.35; }
@@ -2506,20 +2544,20 @@ export class Game extends Layout {
         let step = this.tutStep;
         if (step == TUT_WELCOME) {
             t.title = "THE VEIL STIRS";
-            t.body = "Spirits coil around the cloche. Fire matching spirits from the ghost in the jar into the chain to break the seal before it reaches the veil.";
+            t.body = "Spirits coil around the crystal orb. Fire matching spirits from the orb into the chain to break the seal before it reaches the veil.";
             t.button = "BEGIN";
         } else if (step == TUT_AIM) {
             let touchUI = this.hud.portrait || this.hud.compact;
             t.title = touchUI ? "AIM & TAP TO FIRE" : "AIM & CLICK TO FIRE";
             t.body = touchUI
-                ? "Aim the ghost's spirit orb with the pointer or arrow keys, then tap or press Space to fire."
-                : "Aim the ghost's spirit orb with the pointer or arrow keys, then click or press Space to fire.";
+                ? "Aim the crystal orb's spirit with the pointer or arrow keys, then tap or press Space to fire."
+                : "Aim the crystal orb's spirit with the pointer or arrow keys, then click or press Space to fire.";
         } else if (step == TUT_MATCH) {
             t.title = "SWAP TO MATCH 3";
             t.body = "Use SWAP to bring the next spirit forward, then fire it into the matching pair to pop three.";
         } else if (step == TUT_DONE) {
             t.title = "CLEAR THE VEIL";
-            t.body = "Pop matching spirit chains and spare the candles. Don't let the chain close around the cloche.";
+            t.body = "Pop matching spirit chains and spare the candles. Don't let the chain close around the spirit orb.";
             t.button = "PLAY";
         }
         t.pointerTappable = t.button != "";
@@ -2530,6 +2568,7 @@ export class Game extends Layout {
         v.scoreShown = this.scoreShown;
         v.startBanner = this.bannerT;
         v.burstT = this.burstT;
+        v.burstKind = this.burstKind;
         v.comboPop = this.comboPop;
         v.combo = this.sim.combo;
         let mode = this.sim.mode;
@@ -2716,78 +2755,6 @@ export class Game extends Layout {
         return 11;
     }
 
-    // Composite the photoreal apparition inside the glass cloche: a soft
-    // additive ectoplasmic bloom, the luminous spectral figure, then the
-    // dome's front window sheen over both to seat her behind real glass.
-    private drawGhostArt(renderer: Renderer, time: f64): void {
-        let img = this.ghostImg;
-        if (img == null) { return; }
-        let iw = <f64>img.width;
-        let ih = <f64>img.height;
-        if (iw < 1.0 || ih < 1.0) { return; }
-        // The freed spirit breaks out on a win -> shader carries the escape.
-        if (this.screen == SCREEN_PLAY && this.sim.state == STATE_WON) { return; }
-
-        let aspect = this.gfx.aspect();
-        this.gfx.project(0.0, 0.72, SHOOTER_Z, aspect);
-        let cx = this.hud.designX(<f64>this.gfx.px);
-        this.gfx.project(0.0, 1.20, SHOOTER_Z, aspect);
-        let yTop = this.hud.designY(<f64>this.gfx.py);
-        this.gfx.project(0.0, 0.14, SHOOTER_Z, aspect);
-        let yBot = this.hud.designY(<f64>this.gfx.py);
-        let glassH = yBot - yTop;
-        if (glassH < 8.0) { return; }
-
-        let pop = <f64>this.sim.ghostPop;
-        let flash = <f64>this.sim.flash;
-        let breath = 1.0 + 0.010 * Math.sin(time * 1.9 + 0.4) + 0.024 * pop;
-        let rectH = glassH * 1.055 * breath;
-        let rectW = rectH * (iw / ih);
-        if (this.hud.portrait) { rectW *= 1.14; }
-
-        let bobY = Math.sin(time * 1.35) * glassH * 0.010;
-        let bobX = Math.sin(time * 0.74 + 0.6) * glassH * 0.0035;
-        let x0 = cx - rectW * 0.5 + bobX;
-        let y0 = yTop - glassH * 0.022 + bobY;
-
-        let m = Mat2D.identity();
-        m.xx = <f32>(rectW / iw);
-        m.yy = <f32>(rectH / ih);
-        m.tx = <f32>x0;
-        m.ty = <f32>y0;
-        let op = <f32>Math.min(1.0, 0.97 + 0.05 * pop + 0.03 * flash);
-        let pulse = <f32>(0.44 + 0.06 * Math.sin(time * 2.1 + 0.7) + 0.20 * pop + 0.12 * flash);
-        let glow = this.ghostGlowImg;
-        if (glow != null && glow.width > 0 && glow.height > 0) {
-            let gm = Mat2D.identity();
-            gm.xx = <f32>(rectW / <f64>glow.width);
-            gm.yy = <f32>(rectH / <f64>glow.height);
-            gm.tx = <f32>x0;
-            gm.ty = <f32>y0;
-            renderer.save();
-            renderer.transform(gm);
-            renderer.drawImage(glow, this.ghostSampler, BlendMode.additive, pulse * op);
-            renderer.restore();
-        }
-        renderer.save();
-        renderer.transform(m);
-        renderer.drawImage(img, this.ghostSampler, BlendMode.screen, op);
-        renderer.restore();
-        let sheen = this.glassFrontImg;
-        if (sheen != null && sheen.width > 0 && sheen.height > 0) {
-            let sm = Mat2D.identity();
-            sm.xx = <f32>(rectW / <f64>sheen.width);
-            sm.yy = <f32>(rectH / <f64>sheen.height);
-            sm.tx = <f32>x0;
-            sm.ty = <f32>y0;
-            let sh = <f32>(0.66 + 0.09 * Math.sin(time * 1.1 + 1.7));
-            renderer.save();
-            renderer.transform(sm);
-            renderer.drawImage(sheen, this.ghostSampler, BlendMode.screen, sh);
-            renderer.restore();
-        }
-    }
-
     override draw(renderer: Renderer): void {
         if (this.isMenuScreen()) {
             this.gfx.packDemoCam(
@@ -2830,8 +2797,6 @@ export class Game extends Layout {
             renderer.transform(fm);
         }
         if (fade < 0.999) { renderer.modulateOpacity(fade); }
-
-        this.drawGhostArt(renderer, this.time);
 
         if (this.screen == SCREEN_TITLE) {
             this.fillHomeState();

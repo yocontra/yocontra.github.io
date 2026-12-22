@@ -126,6 +126,12 @@ export const BONUS_CASCADE: i32 = 60;
 export const BONUS_VEILED: i32 = 15;
 export const BONUS_CURSED: i32 = 30;
 export const BONUS_BURST: i32 = 150;
+export const BONUS_BANISH: i32 = 80;
+export const BURST_START: f32 = 0.65;
+export const BURST_POP_GAIN: f32 = 0.06;
+export const BURST_CASCADE_GAIN: f32 = 0.08;
+export const BURST_SPECIAL_GAIN: f32 = 0.025;
+export const BANISH_RADIUS: f32 = 0.72;
 export const START_DELAY: f32 = 0.85;
 // Visual ball-impact timing (logic/scoring stays instantaneous).
 export const SEAT_DUR: f32 = 0.15;
@@ -781,6 +787,11 @@ export class Sim {
     maxCombo: i32 = 0;
     comboTimer: f32 = 0.0;
     score: i32 = 0;
+    // Spirit Burst: charges from matches, arms one targeted banish shot.
+    burstMeter: f32 = 0.0;
+    burstArmed: bool = false;
+    shotBomb: bool = false;
+    lastBanish: bool = false;
     absorbed: i32 = 0;
     cleared: i32 = 0;
     poppedVeiled: i32 = 0;
@@ -1195,16 +1206,37 @@ export class Sim {
         this.nextHue = t;
     }
 
+    // Arm one targeted Spirit Burst. Training waves cannot arm it.
+    armBurst(): bool {
+        if (this.state != STATE_PLAYING || this.practice || this.burstArmed) { return false; }
+        if (this.burstMeter < 1.0) { return false; }
+        this.burstMeter = 0.0;
+        this.burstArmed = true;
+        this.flash += 0.12;
+        if (this.flash > 0.7) { this.flash = 0.7; }
+        this.ghostPop = 0.55;
+        return true;
+    }
+
+    cancelBurst(): void {
+        if (!this.burstArmed || this.state != STATE_PLAYING) { return; }
+        this.burstArmed = false;
+        this.burstMeter = 1.0;
+    }
+
     fire(): bool {
         if (this.state != STATE_PLAYING) { return false; }
         if (this.startDelay > 0.0) { return false; }
         if (this.fireCooldown > 0.0) { return false; }
         if (this.shotActive) { return false; }
+        let bomb = this.burstArmed;
+        this.burstArmed = false;
+        this.shotBomb = bomb;
         this.shotActive = true;
         this.shotX = this.shooterX;
         this.shotZ = this.shooterZ;
         this.shotY = SHOOTER_Y;
-        this.shotHue = this.heldHue;
+        this.shotHue = bomb ? 4 : this.heldHue;
         this.shotT = 0.0;
         this.shotVX = this.aimX * SHOT_SPEED;
         this.shotVZ = this.aimZ * SHOT_SPEED;
@@ -1440,6 +1472,10 @@ export class Sim {
         this.maxCombo = 0;
         this.comboTimer = 0.0;
         this.score = 0;
+        this.burstMeter = BURST_START;
+        this.burstArmed = false;
+        this.shotBomb = false;
+        this.lastBanish = false;
         this.absorbed = 0;
         this.cleared = 0;
         this.poppedVeiled = 0;
@@ -1735,6 +1771,12 @@ export class Sim {
         this.lastPopZ = sumZ / <f32>count;
         this.lastResonant = cascade;
         this.lastManifest = manifest;
+        if (!this.burstArmed) {
+            let charge = BURST_POP_GAIN * <f32>count + (cascade ? BURST_CASCADE_GAIN : 0.0)
+                + <f32>(veiledCount + cursedCount) * BURST_SPECIAL_GAIN;
+            this.burstMeter += charge;
+            if (this.burstMeter > 1.0) { this.burstMeter = 1.0; }
+        }
         this.absorbed += count;
         this.cleared += count;
         this.remainingOrbs -= count;
@@ -2042,11 +2084,48 @@ export class Sim {
         }
     }
 
+    private resolveBanish(hitIndex: i32, hitX: f32, hitZ: f32): void {
+        if (hitIndex < 0 || hitIndex >= this.chainCount) { return; }
+        let dHit = this.chainDist[hitIndex];
+        let lo = hitIndex;
+        let hi = hitIndex;
+        while (lo > 0 && dHit - this.chainDist[lo - 1] <= BANISH_RADIUS) { lo -= 1; }
+        while (hi + 1 < this.chainCount && this.chainDist[hi + 1] >= dHit - BANISH_RADIUS) { hi += 1; }
+        this.matchLo = lo;
+        this.matchHi = hi;
+        this.capturePopFx(hitIndex, hitX, hitZ);
+        this.seatIndex = -1;
+        this.applyPop(lo, hi, 4, false);
+        let scorePct = DIFF_SCORE_PCT[this.difficulty];
+        let bonus = BONUS_BANISH;
+        if (scorePct != 100) {
+            bonus = <i32>Math.round(<f64>(<f32>bonus * <f32>scorePct / 100.0));
+        }
+        this.score += bonus;
+        this.lastGain += bonus;
+        this.lastBanish = true;
+        this.lastResonant = false;
+        this.sfx = 9;
+        this.sfxHue = 4;
+        this.sfxTier = 3;
+        this.haptic = 12;
+        if (this.slowTimer < 0.95) { this.slowTimer = 0.95; }
+        this.flash += 0.30;
+        if (this.flash > 0.7) { this.flash = 0.7; }
+        this.ghostPop = 1.0;
+    }
+
     private resolveShotHit(hitIndex: i32, hue: i32, frontSide: bool): void {
         let hitX = this.shotX;
         let hitZ = this.shotZ;
         this.shotActive = false;
         this.shotT = 0.0;
+        let wasBomb = this.shotBomb;
+        this.shotBomb = false;
+        if (wasBomb) {
+            this.resolveBanish(hitIndex, hitX, hitZ);
+            return;
+        }
         let p = this.insertBallAt(hitIndex, hue, frontSide);
         // Start the visual seat spring + damped ripple along the chain.
         this.seatIndex = p;
@@ -2156,6 +2235,10 @@ export class Sim {
         this.comboTimer = 0.0;
         this.lastResonant = false;
         this.lastManifest = false;
+        if (this.shotBomb) {
+            this.shotBomb = false;
+            this.burstMeter = 0.5;
+        }
         this.sfx = 5;
         this.sfxHue = this.shotHue;
         this.sfxTier = 0;
@@ -2850,7 +2933,7 @@ export class Sim {
             pos[base2 + 3] = ORB_RADIUS * 1.04;
             meta[base2] = <f32>this.shotHue;
             meta[base2 + 1] = 0.6;
-            meta[base2 + 2] = 0.0;
+            meta[base2 + 2] = this.shotBomb ? 1.0 : 0.0;
             meta[base2 + 3] = 0.0;
             count += 1;
         }
@@ -2870,7 +2953,7 @@ export class Sim {
             pos[base3 + 3] = ORB_RADIUS * hs;
             meta[base3] = <f32>this.heldHue;
             meta[base3 + 1] = 0.8;
-            meta[base3 + 2] = 0.0;
+            meta[base3 + 2] = this.burstArmed ? 1.0 : 0.0;
             meta[base3 + 3] = 0.0;
             count += 1;
         }

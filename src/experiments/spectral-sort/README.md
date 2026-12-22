@@ -5,16 +5,16 @@ Browser game inside the Astro site (`/experiments/spectral-sort/`), built as a R
 script-only project (AnimaScript + WGSL GPU canvas, true 3D).
 
 **Art direction:** Look 01 — _Séance Table / macro product photography_. Warm studio key
-and candles, mahogany, brass, glass cloche, veiled spirit, deep indigo gothic-chamber
+and candles, mahogany, brass, circular crystal spirit orb, deep indigo gothic-chamber
 backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 
 ## Gameplay
 
-- **Aim and fire** spirit orbs from the ghost trapped inside the bell jar at the center of
-  the board. The tilted 3D camera keeps radial aiming intuitive in all 360° around the jar; a shot inserts
+- **Aim and fire** spirit orbs from the circular crystal spirit ball at the center of the
+  board. The tilted 3D camera keeps radial aiming intuitive around the orb; a shot inserts
   where it strikes, **3 or more matching** in a row pop, gaps accelerate closed, and newly
   joined groups cascade for combo bonus.
-- **The chain** spirals along a long five-lap oval labyrinth that fully encloses the cloche
+- **The chain** spirals along a long five-lap oval labyrinth that fully encloses the spirit orb
   (41.86 world units; ~33 logical after view warp) built from concentric 300–320° arcs in
   normalized space and four tangent-continuous player-side hairpins. The chain enters at
   the front-center outer lane (player side), wraps around the ghost, and spirals inward to
@@ -24,7 +24,15 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   (3/2/1 for 0/1/2+ lost, so a flawless clear at any difficulty earns three stars).
 - **Orb kinds:** normal colours, **wildcard** (joker, matches any colour), and veiled/
   cursed spirit variants that award bonus points and feed collection stats.
-- **Shooter:** ghost emitter inside the jar at (0, 0.30, 0.50) with full-circle aim,
+- **Spirit Burst / Banish:** every match charges a spectral meter starting at 65% at run
+  start (+6% per popped orb, +8% per cascade, +2.5% per special orb). At full charge the
+  **BANISH** plaque (left of the dock on desktop, above it in portrait) lights ready; tap it
+  or press `B` to arm, and the next fired orb becomes a pearl-gold bomb. It detonates on
+  contact, clearing a 0.72-unit neighborhood of the chain (usually 5–8 orbs) regardless of
+  colour, grants +80 bonus, triggers a short slow-motion burst, and cascades naturally
+  from the closing gaps. Tapping BANISH again cancels and restores the charge; a missed
+  bomb refunds half the meter. Practice/tutorial waves cannot arm it.
+- **Shooter:** spirit emitter inside the crystal orb at (0, 0.30, 0.50) with full-circle aim,
   held orb + next-orb preview + swap; shooter orb colours are always drawn from colours
   present in the active chain so streams cannot become unwinnable. Fired orbs fly at 4.0 u/s
   with swept collision and follow a straight ray; the aim thread stops at the first target
@@ -160,16 +168,17 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   and the HUD held/next orbs mirror the same crystal-cap, curved-meniscus glass look.
   The dynamic pass adds orb halos, wide bloom spill and the resonance ring; static table
   reflections are part of the baked plate.
-- **Apparition:** a photoreal spectral bride in layered Victorian lace veil and ghostly
-  silk gown, her lower train dissolving into luminous cyan-white ectoplasm and mist
-  (`art/ghost.png`, 1053x1590 RGBA, subject-and-luminance matte on black). She composites
-  over the GPU plate in three layers matched to the projected cloche interior: a pre-blurred
-  additive ectoplasmic bloom (`art/ghost-glow.png`), the screen-blended spectral figure,
-  then a candle-window glass sheen (`art/glass-front.png`, generated from
-  `art-src/glass-front.svg`) so the figure sits behind the curved dome. The composite
-  breathes and sways with `ghostPop`/`flash`, adapts width for portrait framing, and hides
-  when `STATE_WON` triggers the jar shatter and freed-spirit wisp. The raymarch keeps the
-  clear glass, refracted room, six orbiting motes and cool spectral halo underneath.
+- **Apparition:** a compact circular crystal orb at the center of the oval — no bitmap,
+  billboard, tube, dome or towering jar, so every track lap remains visible and
+  unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.360`) seats on a low brass
+  cradle ring above the stand; inside, a smaller raymarched spirit sphere
+  (`GHOST_R = 0.218`) holds animated azure plasma: concentric currents, spiral tendrils,
+  bright veins, a compact white-cyan heart, pearlescent Fresnel rim and a small warm
+  candle kiss. `ghostOrbEmission` and `ghostOrbOpacity` keep the inner spirit translucent
+  and round, while orbiting spirit motes circle within the glass and window-reflection
+  arcs, a crisp specular dot and Fresnel sheen wrap the spherical shell. The orb breathes,
+  absorbs `ghostPop`/`flash`, and the shattered glass releases the freed-spirit wisp on
+  `STATE_WON`.
 - **Post (`post.wgsl` + `fxaa.wgsl`):** runs once at bake — depth-masked chapter grades,
   hue-preserving ACES rolloff, protected jewel orbs and warm practicals, tightened DOF,
   softened vignette, restrained film grain (0.0085; heavy grain read as sandy speckle on
@@ -197,7 +206,7 @@ game/
                    aim, queue streaming, swept collision/insertion, match/cascade,
                    combo/score, candles/breach/rewind, curated tutorial wave, practice
                    loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
-  sim_test.as      64 AnimaScript tests
+  sim_test.as      66 AnimaScript tests
   difficulty.as    shared Novice/Normal/Hard/Nightmare balance profiles
   levels.as        generated 300-level campaign queue/name/speed/colour bank
   collection.as    generated Spirit Album data + unlock helpers
@@ -241,9 +250,9 @@ hue, age 0..1, strength, kind).
 
 `boot`, `save` (SS4; SS1/SS2/SS3 migrate), `day`, `week`, `dayLabel` (refreshed every 30 s /
 on visibility), `haptic` (`seq*16+code`, codes 1..15), `key` (10 fire/confirm, 11 pause/back,
-12 restart, 13 mute, 14 back/skip, 15 aim left, 16 aim right, 17 swap; arrows may repeat;
-reset to 0 after read), `ready`, `cursor` (0 default, 1 pointer, 2 crosshair), `musicTrack`
-(score id), `musicMute` (0/1).
+12 restart, 13 mute, 14 back/skip, 15 aim left, 16 aim right, 17 swap, 18 arm/cancel Banish;
+arrows may repeat; reset to 0 after read), `ready`, `cursor` (0 default, 1 pointer,
+2 crosshair), `musicTrack` (score id), `musicMute` (0/1).
 
 ## Commands
 
@@ -251,7 +260,7 @@ reset to 0 after read), `ready`, `cursor` (0 default, 1 pointer, 2 crosshair), `
 # Rive CLI (v1.15.0, ~/.rive/bin)
 cd src/experiments/spectral-sort
 rive game --verify                    # compile scripts + WGSL, 0 errors / 0 warnings
-rive game --test                      # Zuma simulation tests (64/64)
+rive game --test                      # Zuma simulation tests (66/66)
 rive game --commands                  # scripted flows: pointer/key/data/screenshot/viewport
 rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
@@ -259,11 +268,6 @@ cp game/build/spectral-sort.riv ../../../public/experiments/spectral-sort/spectr
 
 # SFX (optional deterministic rebuild)
 bun tools/gen-sfx.ts
-
-# Glass-front sheen (source SVG); rebuild ghost-glow from art/ghost.png as needed
-rsvg-convert -w 1080 -h 1590 art-src/glass-front.svg -o game/art/glass-front.png
-magick game/art/ghost.png -resize 540x795 -channel A -blur 0x13 +channel \
-  -channel RGB -fill '#a9e2ff' -colorize 28% -evaluate multiply 1.1 game/art/ghost-glow.png
 
 # Web (repo root)
 bun run dev                           # /experiments/spectral-sort/
@@ -275,14 +279,16 @@ bun run build
 ## Verified state
 
 - **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
-  **64/64 passed**. Headless `--commands` / `--screenshot` renders at 1365×768, 844×390,
+  **66/66 passed**. Headless `--commands` / `--screenshot` renders at 1365×768, 844×390,
   1024×768, 768×1024, 390×844 and 375×812 confirm the encircling ring, player-side
-  hairpins, front entry/basin alignment and legible ghost across layouts; post-polish
+  hairpins, front entry/basin alignment and the circular spirit orb with all five laps visible; post-polish
   renders confirm smooth continuous brass rails, clear liquid-cap glass orbs with
   antialiased silhouettes, matching crystal dock previews and clean plate edges.
-- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60.00 fps sampled
-  windows; advance mean 0.048 ms (p95 0.076 ms), render mean 3.511 ms (p50 3.35 ms,
-  p95 6.57 ms, max 8.39 ms), memory 57 → 57 wasm pages over 60 frames.
+- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** in-run median render
+  time is **4.15 ms** with memory steady at **58 wasm pages**. The latest sampled run
+  happened while the shared host was heavily loaded (load average > 300), producing
+  load-induced p95/max outliers (81/207 ms) unrelated to median cost; measure on an
+  idle host before quoting tail latency.
 - **Simulator (iPhone 13 mini, iOS 27.3, Rive CLI iOS player over live-link,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338** (full
   native pixels), fixed full quality. Final build re-measured: title/demo (20 moving
@@ -294,7 +300,7 @@ bun run build
   Simulator screenshots at 1080×2340 were inspected at native scale: continuous brass
   rails are clean, glass pearls show clear caps/liquid bodies without dot-chain
   sparkle, rim edges are smooth, aim/HUD stay crisp, and the full ring encircles the
-  ghost with no edge gaps.
+  circular spirit orb with no edge gaps.
 - **Web checks:** `astro check` **0 errors / 0 warnings / 0 hints** (46 files);
   `oxlint --deny-warnings` and `biome check` clean on the changed TS/Astro files;
   `bun run build` succeeded (**21 pages**) with local hashed/preloaded `rive.wasm`.

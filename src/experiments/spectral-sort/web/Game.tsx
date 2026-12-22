@@ -118,6 +118,9 @@ function keyToCode(key: string): number {
     case 'S':
     case 'ArrowDown':
       return 17
+    case 'b':
+    case 'B':
+      return 18
     default:
       return 0
   }
@@ -509,20 +512,22 @@ export default function Game() {
         ref={canvasRef}
         className="ss-canvas"
         tabIndex={0}
-        aria-label="Spectral Sort. Aim and fire spirit orbs into the winding chain and match three or more to release them before the chain reaches the cloche. Campaign chapters, Daily Seance, Weekly Haunt, Midnight Loop endless mode, and the Spirit Album are on the title screen. Keyboard: arrows aim, Space fires, S swaps the next orb, P pauses, R restarts."
+        aria-label="Spectral Sort. Aim and fire spirit orbs into the winding chain and match three or more to release them before the chain reaches the cloche. Build Spirit Burst charge from matches, then arm Banish and fire an explosive orb into the chain. Campaign chapters, Daily Seance, Weekly Haunt, Midnight Loop endless mode, and the Spirit Album are on the title screen. Keyboard: arrows aim, Space fires, S swaps the next orb, B arms Banish, P pauses, R restarts."
         onPointerDown={handlePointerDown}
       />
       <div className="ss-sr-only" role="note" aria-label="Spectral Sort controls">
         <p>
           Spectral Sort controls: aim with the pointer or touch and fire the held spirit orb into
           the winding chain. Match three or more of the same colour to release them; clear gaps for
-          cascading combos, and do not let the chain reach the cloche. The next orb preview shows
-          what follows, and Swap exchanges it with the held orb. Three candles mark the veil's
-          remaining strength. The title screen offers Chapters, Daily Seance, Weekly Haunt, Midnight
-          Loop, and the Spirit Album. Keyboard: Left and Right arrows rotate aim, Space fires, S or
-          Down exchanges the held and next orb, P or Escape pauses or goes back, R restarts the
-          current level or mode, M mutes, Backspace goes back or skips the tutorial. In the Spirit
-          Album, press 1 to 4 to switch tabs.
+          cascading combos, and do not let the chain reach the cloche. Matches charge Spirit Burst;
+          when the Banish plaque reads Ready, arm it (or press B) and fire an explosive orb that
+          clears a whole cluster of the chain. The next orb preview shows what follows, and Swap
+          exchanges it with the held orb. Three candles mark the veil's remaining strength. The
+          title screen offers Chapters, Daily Seance, Weekly Haunt, Midnight Loop, and the Spirit
+          Album. Keyboard: Left and Right arrows rotate aim, Space fires, S or Down exchanges the
+          held and next orb, B arms or cancels Banish, P or Escape pauses or goes back, R restarts
+          the current level or mode, M mutes, Backspace goes back or skips the tutorial. In the
+          Spirit Album, press 1 to 4 to switch tabs.
         </p>
       </div>
       {failure ? (

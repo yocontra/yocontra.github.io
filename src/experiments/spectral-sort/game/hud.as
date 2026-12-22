@@ -219,6 +219,7 @@ export class PlayView {
     scoreShown: f64 = 0.0;
     startBanner: f64 = 0.0;
     burstT: f64 = 0.0;
+    burstKind: i32 = 0;
     comboPop: f64 = 0.0;
     bestScore: i32 = 0;
     combo: i32 = 0;
@@ -490,6 +491,8 @@ export class Hud {
     lblNextCap: Label? = null;
     lblSwap: Label? = null;
     lblAimHint: Label? = null;
+    lblBanish: Label? = null;
+    lblBanishSub: Label? = null;
 
     // Hit rects & geometry
     pad: f64 = 56.0;
@@ -537,6 +540,7 @@ export class Hud {
     albumBackRect: Rect = new Rect();
     pauseBtn: Rect = new Rect();
     swapRect: Rect = new Rect();
+    abilityRect: Rect = new Rect();
     playDockRect: Rect = new Rect();
     pauseA: Rect = new Rect();
     pauseB: Rect = new Rect();
@@ -715,6 +719,8 @@ export class Hud {
         this.lblNextCap = this.makeLabel(fj, <f32>(p ? 18.0 : (c ? 16.0 : 13.5)), <f32>(p ? 2.4 : (c ? 2.2 : 2.6)));
         this.lblSwap = this.makeLabel(fuj, <f32>(p ? 29.0 : (c ? 24.0 : 21.0)), <f32>(p ? 2.4 : (c ? 2.0 : 2.2)));
         this.lblAimHint = this.makeLabel(fj, <f32>(p ? 21.0 : (c ? 19.0 : 15.5)), <f32>(p ? 2.4 : (c ? 2.0 : 2.4)));
+        this.lblBanish = this.makeLabel(fuj, <f32>(p ? 25.0 : (c ? 20.0 : 18.0)), <f32>(p ? 2.2 : (c ? 1.8 : 2.0)));
+        this.lblBanishSub = this.makeLabel(fj, <f32>(p ? 17.0 : (c ? 15.0 : 12.5)), <f32>(p ? 1.8 : (c ? 1.4 : 1.6)));
 
         // ---- Display / editorial (Cormorant SemiBold)
         this.lblHeader = this.makeLabel(fd, <f32>(p ? 56.0 : (c ? 42.0 : 50.0)), 1.0);
@@ -4278,7 +4284,7 @@ export class Hud {
         }
         this.drawOrnamentRule(renderer, cx, ruleY, p ? 132.0 : 148.0, clampA(146.0 * a), 1.2, p ? 3.4 : 3.0);
     }
-    private drawBurstBanner(renderer: Renderer, time: f64, burstT: f64): void {
+    private drawBurstBanner(renderer: Renderer, time: f64, burstT: f64, kind: i32): void {
         let p = this.portrait;
         let c = this.compact;
         let appear = clampD((1.0 - burstT) / 0.12, 0.0, 1.0);
@@ -4309,11 +4315,11 @@ export class Hud {
         ]);
         this.glowCircle(renderer, cx, centerY, p ? 250.0 : 220.0, 255, 208, 128, clampA((50.0 + 34.0 * pulse) * a));
         let bt = this.lblBurst;
-        if (bt != null) { bt.set("ECTO BURST"); }
+        if (bt != null) { bt.set(kind == 1 ? "SPIRIT BURST" : "ECTO BURST"); }
         let fitB = bt != null ? this.fitScale(bt, this.bw - 260.0) : 1.0;
         let bTh = bt != null ? bt.th * fitB : 48.0;
         let sub = this.lblBurstSub;
-        if (sub != null) { sub.set("THE SPIRITS SLOW"); }
+        if (sub != null) { sub.set(kind == 1 ? "THE VEIL RECOILS" : "THE SPIRITS SLOW"); }
         let sTh = sub != null ? sub.th : 24.0;
         let pillH = p ? 44.0 : 36.0;
         if (pillH < sTh + 12.0) { pillH = sTh + 12.0; }
@@ -5002,14 +5008,15 @@ export class Hud {
         let sy = view.aimSY;
         let ex = view.aimEX;
         let ey = view.aimEY;
-        let hue = sim.heldHue;
+        let armed = sim.burstArmed;
+        let hue = armed ? 4 : sim.heldHue;
         if (hue < 0) { hue = 0; }
         if (hue > 4) { hue = 4; }
         let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
         let ir = this.mix(cr, 255, 0.34);
         let ig = this.mix(cg, 255, 0.34);
         let ib = this.mix(cb, 255, 0.34);
-        let pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+        let pulse = 0.5 + 0.5 * Math.sin(time * (armed ? 6.4 : 4.2));
         let shimmer = 0.88 + 0.12 * Math.sin(time * 3.4);
 
         // Held-orb seating: subtle brass cradle arc with tiny hue jewels (no white halo/ring).
@@ -5226,6 +5233,112 @@ export class Hud {
             Color.rgba(255, 250, 238, clampA(120.0 + 50.0 * pu)));
     }
 
+    // Spirit Burst control: rune plaque beside the dock (desktop) or above it
+    // (portrait). It shows charge fill, lights READY, and ARMED for a bomb shot.
+    private drawBanishPlaque(renderer: Renderer, sim: Sim, time: f64, gx: f64, gy: f64, gw: f64, gh: f64, show: bool): void {
+        if (!show) {
+            this.abilityRect.set(-10000.0, -10000.0, 0.0, 0.0);
+            return;
+        }
+        let p = this.portrait;
+        let c = this.compact;
+        let aw = p ? 300.0 : (c ? 158.0 : 170.0);
+        let ah = p ? 88.0 : (c ? 76.0 : 80.0);
+        let bx = 0.0;
+        let by = 0.0;
+        if (p) {
+            bx = gx + gw - aw;
+            by = gy - ah - 10.0;
+        } else {
+            bx = gx - aw - 18.0;
+            by = gy + gh - ah;
+        }
+        if (bx < 8.0) { bx = 8.0; }
+        if (by < 8.0) { by = 8.0; }
+        this.abilityRect.set(bx, by, aw, ah);
+        let ready = sim.burstMeter >= 0.999;
+        let armed = sim.burstArmed;
+        let active = ready || armed;
+        let hov = this.hoverFor(122, this.abilityRect, active);
+        let pulse = 0.5 + 0.5 * Math.sin(time * (armed ? 6.6 : 4.0));
+        let ar: i32 = armed ? 156 : 255;
+        let ag: i32 = armed ? 238 : 221;
+        let ab: i32 = armed ? 255 : 152;
+        let lift = 1.5 * hov;
+        let y0 = by - lift;
+        if (active) {
+            this.glowCircle(renderer, bx + aw * 0.5, y0 + ah * 0.5, aw * 0.62, ar, ag, ab,
+                clampA((armed ? 46.0 : 32.0) * (0.55 + 0.45 * pulse) + 22.0 * hov));
+        }
+        this.fillRound(renderer, bx - 1.0, y0 + 4.0, aw + 2.0, ah, ah * 0.31, Color.rgba(0, 0, 0, 120));
+        if (armed) {
+            this.fillRoundGrad(renderer, bx, y0, aw, ah, ah * 0.30, Color.rgba(28, 44, 50, 252), Color.rgba(8, 16, 20, 254));
+        } else if (ready) {
+            this.fillRoundGrad(renderer, bx, y0, aw, ah, ah * 0.30, Color.rgba(45, 33, 19, 252), Color.rgba(17, 12, 8, 254));
+        } else {
+            this.fillRoundGrad(renderer, bx, y0, aw, ah, ah * 0.30, Color.rgba(29, 24, 19, 250), Color.rgba(11, 9, 8, 252));
+        }
+        let edgeA = active ? clampA(150.0 + 84.0 * pulse + 20.0 * hov) : clampA(82.0 + 26.0 * hov);
+        this.strokeRound(renderer, bx + 0.6, y0 + 0.6, aw - 1.2, ah - 1.2, ah * 0.30, 1.25, Color.rgba(ar, ag, ab, edgeA));
+        this.strokeRound(renderer, bx + 3.4, y0 + 3.4, aw - 6.8, ah - 6.8, Math.max(1.0, ah * 0.30 - 1.8), 0.9, Color.rgba(255, 246, 224, 18));
+        let rr = ah * 0.29;
+        let cx0 = bx + ah * 0.48;
+        let cy0 = y0 + ah * 0.5;
+        this.fillCircle(renderer, cx0, cy0, rr + 3.2, Color.rgba(5, 5, 6, 244));
+        this.strokeCircle(renderer, cx0, cy0, rr + 3.2, 1.1, Color.rgba(ar, ag, ab, active ? clampA(132.0 + 80.0 * pulse) : 72));
+        this.drawArc(renderer, cx0, cy0, rr + 0.6, 3.2, Color.rgba(255, 244, 220, 34), -1.5707963, 4.7123890, 28);
+        let frac = clampD(<f64>sim.burstMeter, 0.0, 1.0);
+        if (armed) {
+            this.drawArc(renderer, cx0, cy0, rr + 0.6, 4.0, Color.rgba(ar, ag, ab, clampA(220.0 + 30.0 * pulse)), -1.5707963, 4.7123890, 28);
+            this.addDashedArc(renderer, cx0, cy0, rr + 7.0, 1.5, Color.rgba(170, 240, 255, clampA(140.0 + 80.0 * pulse)), time * 2.2, time * 2.2 + 6.2831853, 8);
+        } else if (frac > 0.004) {
+            let endA = -1.5707963 + 6.2831853 * frac;
+            this.drawArc(renderer, cx0, cy0, rr + 0.6, 3.8, Color.rgba(ar, ag, ab, ready ? clampA(210.0 + 35.0 * pulse) : 214), -1.5707963, endA, 28);
+            let exx = cx0 + Math.cos(endA) * (rr + 0.6);
+            let eyy = cy0 + Math.sin(endA) * (rr + 0.6);
+            if (ready) {
+                this.glowCircle(renderer, exx, eyy, rr * 0.28, ar, ag, ab, clampA(110.0 + 50.0 * pulse));
+            } else {
+                this.fillCircle(renderer, exx, eyy, 2.4, Color.rgba(255, 244, 214, 228));
+            }
+        }
+        if (active) {
+            this.glowCircle(renderer, cx0, cy0, rr * 0.88, ar, ag, ab, clampA(64.0 + 30.0 * pulse));
+        }
+        let icon = active ? Color.rgba(ar, ag, ab, clampA(230.0 + 25.0 * pulse)) : Color.rgba(150, 128, 100, 170);
+        this.drawDiamond(renderer, cx0, cy0, rr * 0.34, rr * 0.48, icon);
+        this.drawDiamond(renderer, cx0, cy0, rr * 0.13, rr * 0.19, Color.rgba(10, 11, 14, 224));
+        if (armed) {
+            let a0 = time * 1.7;
+            let k = 0;
+            while (k < 4) {
+                let aa = a0 + <f64>k * 1.5707963;
+                let d0 = rr * 0.58;
+                let d1 = rr * (0.82 + 0.10 * pulse);
+                this.addLine(renderer, cx0 + Math.cos(aa) * d0, cy0 + Math.sin(aa) * d0,
+                    cx0 + Math.cos(aa) * d1, cy0 + Math.sin(aa) * d1, 1.7,
+                    Color.rgba(190, 246, 255, clampA(180.0 + 50.0 * pulse)));
+                k += 1;
+            }
+        }
+        let tx = bx + ah * 0.83;
+        let tw = bx + aw - 12.0 - tx;
+        let bl = this.lblBanish;
+        if (bl != null) {
+            bl.set("BANISH");
+            let tc = active ? Color.rgba(255, 247, 226, 250) : Color.rgba(208, 180, 142, 196);
+            this.drawFit(renderer, bl, tx, y0 + ah * 0.13, tc, 0, 1.0, tw, active);
+        }
+        let bs = this.lblBanishSub;
+        if (bs != null) {
+            let pct = <i32>(Math.floor(<f64>sim.burstMeter * 100.0 + 0.5));
+            let sub = armed ? "ARMED · FIRE" : (ready ? (p ? "READY · TAP" : "READY · B") : "CHARGE " + pct.toString() + "%");
+            bs.set(sub);
+            let sc = armed ? Color.rgba(180, 240, 255, 244) : (ready ? Color.rgba(255, 224, 160, clampA(220.0 + 30.0 * pulse)) : Color.rgba(184, 155, 122, 190));
+            this.drawFit(renderer, bs, tx, y0 + ah * 0.57, sc, 0, 1.0, tw, false);
+        }
+    }
+
     // Bottom-right Zuma control dock: next-orb preview + SWAP button (desktop/touch).
     private drawZumaControls(renderer: Renderer, sim: Sim, time: f64, view: PlayView): void {
         let p = this.portrait;
@@ -5234,6 +5347,7 @@ export class Hud {
         let cardShown = tut.on && (tut.step == 0 || tut.step == 3);
         if (cardShown) {
             this.swapRect.set(-10000.0, -10000.0, 0.0, 0.0);
+            this.abilityRect.set(-10000.0, -10000.0, 0.0, 0.0);
             this.playDockRect.set(-10000.0, -10000.0, 0.0, 0.0);
             return;
         }
@@ -5323,6 +5437,12 @@ export class Hud {
         let nPop = 1.0 + 0.10 * (1.0 - nPopT) * (1.0 - nPopT);
         this.drawHueOrb(renderer, heldCX, orbCY, orbR * hPop, sim.heldHue, time);
         this.drawHueOrb(renderer, nextCX, orbCY, orbR * nPop, sim.nextHue, time);
+        if (sim.burstArmed) {
+            let bp = 0.5 + 0.5 * Math.sin(time * 6.6);
+            this.glowCircle(renderer, heldCX, orbCY, orbR * 2.35, 255, 232, 176, clampA(88.0 + 42.0 * bp));
+            this.strokeCircle(renderer, heldCX, orbCY, orbR + 5.5 + 1.5 * bp, 2.0, Color.rgba(170, 240, 255, clampA(178.0 + 56.0 * bp)));
+            this.addDashedArc(renderer, heldCX, orbCY, orbR + 10.0 + 2.0 * bp, 1.4, Color.rgba(255, 236, 184, clampA(140.0 * bp + 72.0)), -time * 1.6, -time * 1.6 + 6.2831853, 8);
+        }
         let capLbl = this.lblNextCap;
         if (capLbl != null) {
             capLbl.set("HELD");
@@ -5351,6 +5471,7 @@ export class Hud {
         spSwap.pulse = false;
         spSwap.hover = hovSw;
         this.drawControl(renderer, this.tmpRect, spSwap);
+        this.drawBanishPlaque(renderer, sim, time, gx, gy, gw, gh, !tut.on && view.startBanner <= 0.82);
 
         // Quiet start-of-run control hint (bottom-left, clear of the dock and banner lockup)
         if (!p && !tut.on && view.startBanner > 0.0) {
@@ -5387,7 +5508,7 @@ export class Hud {
         }
         this.drawZumaControls(renderer, sim, time, view);
         this.drawTutorial(renderer, time, view, sim);
-        this.drawBurstBanner(renderer, time, view.burstT);
+        this.drawBurstBanner(renderer, time, view.burstT, view.burstKind);
     }
 
     // ---- screens
