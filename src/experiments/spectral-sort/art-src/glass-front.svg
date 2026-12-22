@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1060" viewBox="0 0 720 1060" role="img">
+  <title>Bell jar front reflections and candle sheen</title>
+  <defs>
+    <filter id="soft" x="-30%" y="-10%" width="160%" height="120%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+    <filter id="softSmall" x="-20%" y="-8%" width="140%" height="116%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
+    <linearGradient id="windowPane" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="0.16" stop-color="#dff4ff" stop-opacity="0.16" />
+      <stop offset="0.46" stop-color="#f4fcff" stop-opacity="0.22" />
+      <stop offset="0.78" stop-color="#c7e8ff" stop-opacity="0.12" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="warmSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9be" stop-opacity="0" />
+      <stop offset="0.30" stop-color="#ffd392" stop-opacity="0.15" />
+      <stop offset="0.68" stop-color="#ffbf72" stop-opacity="0.11" />
+      <stop offset="1" stop-color="#ffd59a" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <!-- broad studio-window reflection on the left curve of the dome -->
+  <g filter="url(#soft)" opacity="0.72">
+    <path
+      d="M150 142 C132 336 132 566 160 790 L214 794 C186 566 188 338 206 144 Z"
+      fill="url(#windowPane)"
+    />
+    <path
+      d="M244 182 C230 366 232 586 252 780 L270 780 C250 586 250 368 262 180 Z"
+      fill="#e7f7ff"
+      opacity="0.08"
+    />
+    <path
+      d="M508 312 C528 470 526 634 500 778 L544 784 C572 636 574 466 550 306 Z"
+      fill="url(#warmSheen)"
+    />
+  </g>
+  <!-- narrow crisp glass edge highlight -->
+  <path
+    d="M157 198 C145 364 145 566 164 744"
+    fill="none"
+    stroke="#f5fdff"
+    stroke-width="3.2"
+    opacity="0.13"
+    filter="url(#softSmall)"
+  />
+  <path
+    d="M548 340 C560 466 558 606 542 720"
+    fill="none"
+    stroke="#ffe4b6"
+    stroke-width="2.4"
+    opacity="0.10"
+    filter="url(#softSmall)"
+  />
+</svg>

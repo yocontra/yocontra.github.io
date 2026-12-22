@@ -90,5 +90,7 @@
     <AudioAsset file="audio/swap.wav" name="swap" id="0:141"/>
     <AudioAsset file="audio/veil.wav" name="veil" id="0:143"/>
     <ImageAsset file="art/ghost.png" name="ghost" id="0:144"/>
+    <ImageAsset file="art/ghost-glow.png" name="ghostGlow" id="0:145"/>
+    <ImageAsset file="art/glass-front.png" name="glassFront" id="0:146"/>
     <ScriptAsset file="main.as" name="main" id="0:80"/>
 </Rive>

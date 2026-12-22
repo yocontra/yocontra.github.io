@@ -2362,7 +2362,10 @@ export class Sim {
         this.activeColors = 3;
         this.activeMask = 7;
         let n = 14;
-        let head = this.pathLen - 0.28;
+        // Keep the tutorial wave well clear of the veil basin so a new player
+        // can read the AIM card and line up the amber opener without an
+        // instant practice rewind.
+        let head = this.pathLen - 5.2;
         let minHead = <f32>n * SPACING + 0.30;
         if (head < minHead) { head = minHead; }
         if (head > this.pathLen - 0.05) { head = this.pathLen - 0.05; }
@@ -2409,7 +2412,7 @@ export class Sim {
         let n = 6;
         // Tutorial chain sits on the inner front lap beside the bell jar so the
         // ghost's first aim, swap and match read clearly from the center.
-        let head = this.pathLen - 0.30;
+        let head = this.pathLen - 5.6;
         let minHead = <f32>n * SPACING + 0.35;
         if (head < minHead) { head = minHead; }
         if (head > this.pathLen - 0.05) { head = this.pathLen - 0.05; }

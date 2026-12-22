@@ -7102,10 +7102,17 @@ export class Hud {
             this.glowCircle(renderer, x, y + lf.th * sc * 0.5, gw, 255, 214, 132, clampA(96.0 * opacity));
             this.glowCircle(renderer, x, y + lf.th * sc * 0.5, gw * 0.55, 255, 240, 200, clampA(56.0 * opacity));
         } else if (kind == 2) {
-            col = Color.rgb(250, 112, 102);
-            sc = scale * 0.98;
-            let gw = lf.tw * sc * 0.58 + 34.0;
-            this.glowCircle(renderer, x, y + lf.th * sc * 0.5, gw, 210, 52, 44, clampA(58.0 * opacity));
+            // Spirit lost: a dark-glass crimson-edged plate keeps the alert
+            // legible over bright rails and the jar's spectral glow.
+            col = Color.rgb(255, 226, 212);
+            sc = scale * 1.04;
+            let pillW = lf.tw * sc * 0.5 + 38.0;
+            let pillH = lf.th * sc + 22.0;
+            let pillY = y - 11.0;
+            this.fillRound(renderer, x - pillW, pillY + 4.0, pillW * 2.0, pillH, pillH * 0.5, Color.rgba(0, 0, 0, clampA(96.0 * opacity)));
+            this.fillRound(renderer, x - pillW, pillY, pillW * 2.0, pillH, pillH * 0.5, Color.rgba(24, 9, 13, clampA(212.0 * opacity)));
+            this.strokeRound(renderer, x - pillW + 1.2, pillY + 1.2, pillW * 2.0 - 2.4, pillH - 2.4, (pillH - 2.4) * 0.5, 1.3, Color.rgba(238, 142, 118, clampA(160.0 * opacity)));
+            this.glowCircle(renderer, x, y + lf.th * sc * 0.5, lf.th * sc * 1.55, 206, 56, 46, clampA(62.0 * opacity));
         } else if (kind == 3) {
             col = Color.rgb(255, 236, 170);
             sc = scale * 1.14;

@@ -339,8 +339,10 @@ export class Game extends Layout {
     srcSwap: AudioSource? = null;
     srcVeil: AudioSource? = null;
 
-    // High-resolution illustrated apparition inside the cloche.
+    // Photoreal spectral apparition and layered glass integration inside the cloche.
     ghostImg: Image? = null;
+    ghostGlowImg: Image? = null;
+    glassFrontImg: Image? = null;
     ghostSampler: ImageSampler = ImageSampler();
 
     override init(context: Context): bool {
@@ -353,6 +355,8 @@ export class Game extends Layout {
         if (!this.gfx.init(context)) { return false; }
         if (!this.hud.init(context)) { return false; }
         this.ghostImg = context.image("ghost");
+        this.ghostGlowImg = context.image("ghostGlow");
+        this.glassFrontImg = context.image("glassFront");
         this.hud.layout(1920.0, 1080.0, 1.0);
         for (let i = 0; i < 8; i++) { this.hapQueueT[i] = -1.0; }
         this.initAudio(context);
@@ -1476,6 +1480,7 @@ export class Game extends Layout {
         let resonant = sim.lastResonant;
         let manifest = sim.lastManifest;
         let breach = sim.lastBreach || sfx == 6 || sfx == 8;
+        let practice = sim.practice;
         let popX = sim.lastPopX;
         let popZ = sim.lastPopZ;
         // Haptic choreography: crisp match tick -> double pulse on big groups ->
@@ -1506,7 +1511,11 @@ export class Game extends Layout {
             sim.haptic = 0;
         }
         if (sfx != 0) {
-            this.playSfx(sfx, sim.sfxHue, sim.sfxTier);
+            // Practice breaches rewind silently for the tutorial instead of
+            // sounding like a real lost spirit.
+            if (!(practice && sfx == 6)) {
+                this.playSfx(sfx, sim.sfxHue, sim.sfxTier);
+            }
             sim.sfx = 0;
         }
         // Consume sticky event fields so each pop/breach reports once.
@@ -1545,7 +1554,7 @@ export class Game extends Layout {
                 if (this.extraShake > 0.35) { this.extraShake = 0.35; }
                 this.zoomVel += <f32>0.06 * <f32>pc;
             }
-            if (breach) {
+            if (breach && !practice) {
                 this.playSource(this.srcVeil, 0.88);
                 let endD = sim.pathLength();
                 let bx = sim.pathPointX(endD);
@@ -2588,7 +2597,7 @@ export class Game extends Layout {
         v.missX = this.missX;
         v.missY = this.missY;
         v.missHue = this.sim.missFxHue;
-        v.breachT = this.sim.breachFxT;
+        v.breachT = this.sim.practice ? 0.0 : this.sim.breachFxT;
         v.breachX = this.breachX;
         v.breachY = this.breachY;
         v.breachHue = this.sim.breachFxHue;
@@ -2707,9 +2716,9 @@ export class Game extends Layout {
         return 11;
     }
 
-    // Draw the high-resolution illustrated apparition inside the cloche,
-    // anchored to the projected glass interior so it sits in the bell jar at
-    // every aspect, with a gentle breathing sway and a spectral additive bloom.
+    // Composite the photoreal apparition inside the glass cloche: a soft
+    // additive ectoplasmic bloom, the luminous spectral figure, then the
+    // dome's front window sheen over both to seat her behind real glass.
     private drawGhostArt(renderer: Renderer, time: f64): void {
         let img = this.ghostImg;
         if (img == null) { return; }
@@ -2731,27 +2740,52 @@ export class Game extends Layout {
 
         let pop = <f64>this.sim.ghostPop;
         let flash = <f64>this.sim.flash;
-        let breath = 1.0 + 0.012 * Math.sin(time * 1.9 + 0.4) + 0.026 * pop;
-        let rectH = glassH * 0.985 * breath;
+        let breath = 1.0 + 0.010 * Math.sin(time * 1.9 + 0.4) + 0.024 * pop;
+        let rectH = glassH * 1.055 * breath;
         let rectW = rectH * (iw / ih);
-        if (this.hud.portrait) { rectW *= 1.34; }
+        if (this.hud.portrait) { rectW *= 1.14; }
 
         let bobY = Math.sin(time * 1.35) * glassH * 0.010;
         let bobX = Math.sin(time * 0.74 + 0.6) * glassH * 0.0035;
         let x0 = cx - rectW * 0.5 + bobX;
-        let y0 = yTop + glassH * 0.008 - (rectH - glassH * 0.985) * 0.5 + bobY;
+        let y0 = yTop - glassH * 0.022 + bobY;
 
         let m = Mat2D.identity();
         m.xx = <f32>(rectW / iw);
         m.yy = <f32>(rectH / ih);
         m.tx = <f32>x0;
         m.ty = <f32>y0;
-        let op = <f32>Math.min(1.0, 0.92 + 0.08 * pop + 0.04 * flash);
+        let op = <f32>Math.min(1.0, 0.97 + 0.05 * pop + 0.03 * flash);
+        let pulse = <f32>(0.44 + 0.06 * Math.sin(time * 2.1 + 0.7) + 0.20 * pop + 0.12 * flash);
+        let glow = this.ghostGlowImg;
+        if (glow != null && glow.width > 0 && glow.height > 0) {
+            let gm = Mat2D.identity();
+            gm.xx = <f32>(rectW / <f64>glow.width);
+            gm.yy = <f32>(rectH / <f64>glow.height);
+            gm.tx = <f32>x0;
+            gm.ty = <f32>y0;
+            renderer.save();
+            renderer.transform(gm);
+            renderer.drawImage(glow, this.ghostSampler, BlendMode.additive, pulse * op);
+            renderer.restore();
+        }
         renderer.save();
         renderer.transform(m);
-        renderer.drawImage(img, this.ghostSampler, BlendMode.additive, op * 0.24);
-        renderer.drawImage(img, this.ghostSampler, BlendMode.srcOver, op);
+        renderer.drawImage(img, this.ghostSampler, BlendMode.screen, op);
         renderer.restore();
+        let sheen = this.glassFrontImg;
+        if (sheen != null && sheen.width > 0 && sheen.height > 0) {
+            let sm = Mat2D.identity();
+            sm.xx = <f32>(rectW / <f64>sheen.width);
+            sm.yy = <f32>(rectH / <f64>sheen.height);
+            sm.tx = <f32>x0;
+            sm.ty = <f32>y0;
+            let sh = <f32>(0.66 + 0.09 * Math.sin(time * 1.1 + 1.7));
+            renderer.save();
+            renderer.transform(sm);
+            renderer.drawImage(sheen, this.ghostSampler, BlendMode.screen, sh);
+            renderer.restore();
+        }
     }
 
     override draw(renderer: Renderer): void {

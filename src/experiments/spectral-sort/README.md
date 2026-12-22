@@ -160,16 +160,16 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   and the HUD held/next orbs mirror the same crystal-cap, curved-meniscus glass look.
   The dynamic pass adds orb halos, wide bloom spill and the resonance ring; static table
   reflections are part of the baked plate.
-- **Apparition:** a high-resolution illustrated veiled spirit (`art/ghost.png`, rendered
-  from the editable `art/ghost.svg` at 1080x1590) composited in the Rive draw pass over
-  the GPU plate. It carries a pointed Victorian cowl, translucent layered veil, sorrowful
-  porcelain face, luminous inner folds and a scalloped gauze train that dissolves into
-  mist. Its rect is projected from the glass interior each frame, breathes and sways with
-  the sim's `ghostPop`, receives an additive spectral bloom pass, is widened for portrait
-  framing, and is hidden when `STATE_WON` triggers the jar shatter and freed-spirit wisp.
-  The raymarch keeps the clear glass, refracted room, six orbiting motes and cool spectral
-  halo underneath the art. Rebuild the PNG with
-  `rsvg-convert -w 1080 -h 1590 game/art/ghost.svg -o game/art/ghost.png`.
+- **Apparition:** a photoreal spectral bride in layered Victorian lace veil and ghostly
+  silk gown, her lower train dissolving into luminous cyan-white ectoplasm and mist
+  (`art/ghost.png`, 1053x1590 RGBA, subject-and-luminance matte on black). She composites
+  over the GPU plate in three layers matched to the projected cloche interior: a pre-blurred
+  additive ectoplasmic bloom (`art/ghost-glow.png`), the screen-blended spectral figure,
+  then a candle-window glass sheen (`art/glass-front.png`, generated from
+  `art-src/glass-front.svg`) so the figure sits behind the curved dome. The composite
+  breathes and sways with `ghostPop`/`flash`, adapts width for portrait framing, and hides
+  when `STATE_WON` triggers the jar shatter and freed-spirit wisp. The raymarch keeps the
+  clear glass, refracted room, six orbiting motes and cool spectral halo underneath.
 - **Post (`post.wgsl` + `fxaa.wgsl`):** runs once at bake — depth-masked chapter grades,
   hue-preserving ACES rolloff, protected jewel orbs and warm practicals, tightened DOF,
   softened vignette, restrained film grain (0.0085; heavy grain read as sandy speckle on
@@ -257,11 +257,13 @@ rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
 cp game/build/spectral-sort.riv ../../../public/experiments/spectral-sort/spectral-sort.riv
 
- # SFX (optional deterministic rebuild)
- bun tools/gen-sfx.ts
+# SFX (optional deterministic rebuild)
+bun tools/gen-sfx.ts
 
-# Apparition art (optional rebuild from SVG)
-rsvg-convert -w 1080 -h 1590 game/art/ghost.svg -o game/art/ghost.png
+# Glass-front sheen (source SVG); rebuild ghost-glow from art/ghost.png as needed
+rsvg-convert -w 1080 -h 1590 art-src/glass-front.svg -o game/art/glass-front.png
+magick game/art/ghost.png -resize 540x795 -channel A -blur 0x13 +channel \
+  -channel RGB -fill '#a9e2ff' -colorize 28% -evaluate multiply 1.1 game/art/ghost-glow.png
 
 # Web (repo root)
 bun run dev                           # /experiments/spectral-sort/
