@@ -58,9 +58,8 @@ jobs:
           curl -fsSL "https://github.com/errata-ai/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz" \
             | tar -xz -C "$HOME/.local/bin" vale
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: bun run check:static
       - id: api-filter
-        name: Detect API changes
+        name: Detect changed files
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
@@ -79,11 +78,19 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if [ -n "$files" ]; then
+            {
+              echo "CHECK_FILES<<__CHECK_FILES_EOF__"
+              printf '%s\n' "$files"
+              echo "__CHECK_FILES_EOF__"
+            } >> "$GITHUB_ENV"
+          fi
           if printf '%s\n' "$files" | grep -Eq '^(api/|src/experiments/out-west/|scripts/build-worker\.ts|package\.json|bun\.lock|patches/|\.github/workflows/deploy-api\.yml)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+      - run: bun run check:static
 
   test:
     runs-on: ubuntu-latest
@@ -105,6 +112,23 @@ jobs:
           key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
+      - name: Detect changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            exit 0
+          fi
+          if files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/compare/${BEFORE}...${SHA}" --jq '.files[].filename') && [ -n "$files" ]; then
+            {
+              echo "CHECK_FILES<<__CHECK_FILES_EOF__"
+              printf '%s\n' "$files"
+              echo "__CHECK_FILES_EOF__"
+            } >> "$GITHUB_ENV"
+          fi
       - run: bun run check:test
 
   build:

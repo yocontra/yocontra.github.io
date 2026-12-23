@@ -45,6 +45,23 @@ jobs:
           key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
+      - name: Detect changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            exit 0
+          fi
+          if files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/compare/${BASE}...${SHA}" --jq '.files[].filename') && [ -n "$files" ]; then
+            {
+              echo "CHECK_FILES<<__CHECK_FILES_EOF__"
+              printf '%s\n' "$files"
+              echo "__CHECK_FILES_EOF__"
+            } >> "$GITHUB_ENV"
+          fi
       - name: Install Vale
         run: |
           VALE_VERSION="$(cat .vale-version)"
@@ -72,4 +89,21 @@ jobs:
           key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
+      - name: Detect changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            exit 0
+          fi
+          if files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/compare/${BASE}...${SHA}" --jq '.files[].filename') && [ -n "$files" ]; then
+            {
+              echo "CHECK_FILES<<__CHECK_FILES_EOF__"
+              printf '%s\n' "$files"
+              echo "__CHECK_FILES_EOF__"
+            } >> "$GITHUB_ENV"
+          fi
       - run: bun run check:test
