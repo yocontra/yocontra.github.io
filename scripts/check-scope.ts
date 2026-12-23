@@ -152,10 +152,14 @@ function planStaticStages(files: readonly string[], existing: readonly string[])
   const fileSet = new Set(files)
 
   const astroStage: Stage = []
-  if (files.some((f) => ASTRO_CHECK_RE.test(f))) {
+  const needsAstro = files.some((f) => ASTRO_CHECK_RE.test(f))
+  const needsRootTs = files.some((f) => ROOT_TS_RE.test(f) && !ROOT_TS_EXCLUDED_RE.test(f))
+  if (needsAstro) {
     astroStage.push(['bun', '--bun', 'astro', 'check', '--tsconfig', 'tsconfig.astro.json'])
+  } else if (needsRootTs) {
+    astroStage.push(['bun', '--bun', 'astro', 'sync'])
   }
-  if (files.some((f) => ROOT_TS_RE.test(f) && !ROOT_TS_EXCLUDED_RE.test(f))) {
+  if (needsRootTs) {
     astroStage.push(['tsrs', '--noEmit'])
   }
   if (astroStage.length > 0) {
