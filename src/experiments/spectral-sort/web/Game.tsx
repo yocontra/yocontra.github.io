@@ -243,7 +243,7 @@ export default function Game() {
     let lastSave = ''
     let lastHaptic = 0
     let hapticQueue: number[] = []
-    let hapticTimer: number | undefined
+    let hapticTimer: NodeJS.Timeout | undefined
     let hapticBusyUntil = 0
     let lastCursor = -1
     let lastMusicTrack = Number.NaN

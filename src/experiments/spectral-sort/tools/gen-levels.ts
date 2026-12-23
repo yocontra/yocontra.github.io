@@ -731,7 +731,7 @@ function specialCountsFor(
   archetype: Archetype,
 ): { veiled: number; wild: number; cursed: number } {
   const [vm, wm, cm] = KIND_MULTIPLIERS[archetype]
-  const wb = 0.030 + 0.0015 * c
+  const wb = 0.03 + 0.0015 * c
   const wild = Math.max(1, Math.round(total * wb * wm * (archetype === 'respite' ? 1.6 : 1)))
   const noCursed = c === 1 && local < 2
   // Cap veiled + cursed to ~12% of the wave so late special orbs remain
@@ -1638,7 +1638,7 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
         }
       }
       if (archetype === 'respite') {
-        if (spec.wild < Math.floor(total * (0.030 + 0.0015 * c) * 1.7)) {
+        if (spec.wild < Math.floor(total * (0.03 + 0.0015 * c) * 1.7)) {
           errors.push(`L${level} wildcard respite needs more wildcards (${spec.wild})`)
         }
         if (alignedWildPairs(lv.queueA, lv.queueB) < 2) {
