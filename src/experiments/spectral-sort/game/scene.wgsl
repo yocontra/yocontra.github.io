@@ -823,9 +823,9 @@ fn ghostColor() -> vec3<f32> {
 fn ghostBob() -> f32 {
     return 0.022 * sin(timeNow() * 1.5) - 0.028 * F.h5.z;
 }
-// Hero scale is locked to 1.0: the encircling innermost lap sits close to the
-// plinth, so the cloche must fit its void at every aspect (the portrait camera
-// supplies the closer framing instead).
+// Hero scale is locked to 1.0: the front-arc fan sits below the crystal orb's
+// plinth, so the orb stays clear of every lane at every aspect (the portrait
+// camera supplies the closer/wide framing instead).
 fn heroScale() -> f32 {
     return 1.0;
 }

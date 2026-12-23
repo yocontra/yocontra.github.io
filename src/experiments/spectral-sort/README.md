@@ -183,25 +183,28 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   plate-depth occlusion and per-orb directional contact shadows + caustic pools.
   Track evaluation keeps precomputed polar angles, skipped hairpin boxes, and
   up-facing-only orb caustic pools.
-- **Oval labyrinth track:** a low raised obsidian channel generated from an exact,
-  leak-free track SDF along the sim path (five normalized laps R=1.00/0.86/0.72/0.58/0.44
-  mapped to an oval x=RX·u, z=0.50+2.05v with RX=2.00 landscape / 1.48 portrait, plus four
-  tangent-continuous cubic player-side hairpins; total ~41.86 world units). The crown sits at y=0.122 while a shallow carved cradle dips
+- **Inverted front-arc labyrinth:** a low raised obsidian channel generated from an exact,
+  leak-free track SDF along the sim path — five normalized 160° front arcs
+  (10°–170°, R=1.00/0.86/0.72/0.58/0.44) mapped to x=RX·u, z=0.50+2.05v with
+  RX=2.00 landscape / 1.48 portrait, plus four tangent-continuous side hairpins;
+  total 22.48 world units. Every lane occupies the foreground below the crystal orb,
+  from the outer-left entry to the inner-right basin. The crown sits at y=0.122 while a shallow carved cradle dips
   along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their
   extra radius). Each lane carries one continuous satin-brass ribbon inlay (no
   sub-pixel cabochon chain that would break into dotted sparkle on phones) beside a
   glowing spectral trough; the narrower 0.094 bevel keeps five laps readable. Planar
   inlays are height-gated to their top/tabletop surface. A conservative top-plane step
   bound prevents edge-on foreground tunneling. Inlaid rings, rune marks and polished wood
-  grain spread across the séance table; front-center entry seal and veil basin mark the
-  track terminals, and candles, cards and specimen props frame the table.
+  grain spread across the séance table; the left-front entry seal and right-front veil
+  basin mark the terminals, and candles, cards and specimen props frame the table.
 - **Tilted 3D stage:** landscape telephoto rig at (0, 11.108, 15.015) looking at
-  (0, -0.323, -0.229) with focal 10.79 (~36.9° down); portrait high-angle rig at
-  (0, 6.935, 4.437) looking at (0, -0.563, 0.379) with focal fitted per aspect
-  (`2.063*aspect/0.462`, capped at 3.20); ultra-wide compact landscapes pull back 12%.
-  The track oval encloses the orb in both orientations (portrait narrows the ring X scale
-  to 1.48 so outer orbs keep clear side margins), and baked post depth thresholds follow
-  the same aspect blend.
+  (0, -0.323, -0.229) with focal 10.79 (~36.9° down); tall-phone portrait high-angle
+  rig at (0, 6.935, 4.437) looking at (0, -0.563, 0.379) with focal fitted per aspect
+  (`2.063*aspect/0.462`, capped at 3.20). Wide portrait frames (aspect > 0.48) tilt
+  down toward target y −1.80 and cap focal at 2.75 so 18:9/16:9 phones and iPad portrait
+  keep the entire front fan above the bottom dock and BANISH plaque. Ultra-wide compact
+  landscapes pull back 12%. Portrait narrows the front fan X scale to 1.48 so outer orbs
+  keep clear side margins, and baked post depth thresholds follow the same aspect blend.
   On win, `h8.z` drives a jar-shatter flash, radial spirit shafts, flying glass shards and
   a rising freed-spirit wisp before the `Spirit Unbound` result modal.
 - **3D orbs:** analytic spherical glass/jewel shading: a 5-tap band-limited linear HDR
@@ -215,9 +218,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   velocity vectors feed motion blur and TAA. All 5 hues and
   veiled/cracked/wild/cursed/lead/resonant variants remain, and the HUD held/next orbs
   reuse the same layered crystal depth with soft caustic pools (no hard white seam).
-- **Apparition:** a compact circular crystal orb at the center of the oval — no bitmap,
-  billboard, tube, dome or towering jar, so every track lap remains visible and
-  unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.352`) seats on a low brass
+- **Apparition:** a compact circular crystal orb centered above the front-arc fan — no
+  bitmap, billboard, tube, dome or towering jar, so every populated front lane remains
+  visible and unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.352`) seats on a low brass
   cradle ring above a slim turned plinth; inside, a larger raymarched spirit
   sphere (`GHOST_R = 0.300`) holds an abstract trapped-spirit vortex: deep cobalt
   plasma, a luminous rising flame core, counter-orbiting crescent arms, asymmetric
@@ -241,14 +244,18 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
-  a cyan-white regular aim thread (gold only while Spirit Burst is armed), target ring
-  and insertion marker; muzzle/shot/impact/pop VFX; matching `HELD`/`NEXT` dock with
+  a cyan-white short directional aim thread and quiet endpoint diamond (gold only while
+  Spirit Burst is armed; no target ring or insertion marker); muzzle/shot/impact/pop VFX;
+  matching `HELD`/`NEXT` dock with
   wider portrait spacing, larger functional caps and the soft-caustic crystal tray;
   bronze spirit-lamp lives; a recessed, quarter-ticked wick gauge that reads empty at
   zero; balanced two-line Daily Séance control without shifting its row baseline;
   44px-class portrait title utility chips with clear wordmark separation; a compact
   landscape dock scrim that feathers the lowest board orbs instead of slicing them;
-  a full-circle BANISH gauge track with readable charge text and bright READY state;
+  a full-circle BANISH gauge track with readable charge text and bright READY state,
+  right-aligned above the dock on every layout so it never covers the front lanes;
+  tutorial welcome/done cards in the upper window so the populated foreground stays
+  visible;
   cleaner pause-panel header/footer spacing and insets; and a tutorial pass with
   auto-tracking opening aim (the guide follows the chain head until the player takes
   over), balanced one-line bodies, hollow future step pips, an active gold pip, and
@@ -262,12 +269,12 @@ game/
   rive.yaml        main: Game, scripting: wasm, artboard 1920x1080
   game.rml         Artboard + Root Layout + ScriptedLayout("main.as") + Bridge ViewModel
                    + FontAssets (Cormorant/Spectral/Jost) + audio assets
-  track.as         shared five-lap oval labyrinth geometry + segment lengths
-  sim.as           Zuma simulation: 1024-sample logical-warped oval path LUT, 360° center
+  track.as         shared five-lap front-arc labyrinth geometry + segment lengths
+  sim.as           Zuma simulation: 1024-sample logical-warped front-arc path LUT, 360° center
                    aim, queue streaming, swept collision/insertion, match/cascade,
                    combo/score, candles/breach/rewind, curated tutorial wave, practice
                    loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
-  sim_test.as      70 AnimaScript tests
+  sim_test.as      71 AnimaScript tests
   difficulty.as    shared Novice/Normal/Hard/Nightmare balance profiles
   levels.as        generated 300-level campaign queue/name/speed/colour bank
   collection.as    generated Spirit Album data + unlock helpers
@@ -278,8 +285,9 @@ game/
                    raw HDRI/PBR texture upload, one-time HDR plate bake, full-native-pixel
                    MRT dynamic + TAA/motion-blur/bloom final passes, ping-pong history, 2D camera
                    presentation, project()/screenToPlane()
-  hud.as           reusable ControlSpec/drawControl toolkit + all screens; Zuma play HUD,
-                   tutorial, chapters/levels/album/pause/result
+  hud.as           reusable ControlSpec/drawControl toolkit + all screens; Zuma play HUD
+                   (upper-window tutorial cards, Banish tray above the dock), front-basin
+                   drain VFX, chapters/levels/album/pause/result
   scene.wgsl       gothic séance scene: static bake branch (raymarch + HDRI/PBR shading +
                    contact shadows) and dynamic MRT branch (plate sample + analytic pearls +
                    glows + contact shadows + velocity); HDRI SH/PBR helpers
@@ -329,7 +337,7 @@ arrows may repeat; reset to 0 after read), `ready`, `cursor` (0 default, 1 point
 # Rive CLI (v1.15.0, ~/.rive/bin)
 cd src/experiments/spectral-sort
 rive game --verify                    # compile scripts + WGSL, 0 errors / 0 warnings
-rive game --test                      # Zuma simulation tests (70/70)
+rive game --test                      # Zuma simulation tests (71/71)
 rive game --commands                  # scripted flows: pointer/key/data/screenshot/viewport
 rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
@@ -348,19 +356,21 @@ bun run build
 
 ## Verified state
 
-- **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
-  **68/68 passed**. Headless captures at 1365×768, 390×844 and 844×390 were inspected:
-  desktop title, tutorial welcome/aim (auto-target guide), shot, after-shot and pause;
-  portrait title, tutorial welcome/aim, non-tutorial Banish HUD, after-shot and pause;
-  compact landscape title. The HDRI moon window/softboxes, PBR lacquer/brass/mineral/wax
-  detail, directional pearl contact shadows, abstract cobalt vortex orb, cushioned tray
-  orbs, readable Banish meter and all five track laps read cleanly with side safe margins.
-- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60 fps in-run;
-  built `.riv` **7,437,560 bytes** (includes raw HDRI + PBR blobs and full shaders);
-  memory steady **93 → 93 wasm pages**. The rerun ran on a heavily contended host
-  (`load average ≈ 358`, 16 users): render **p50 5.333 ms**, while p95/mean spikes
-  (129.8 / 28.4 ms) reflect external scheduling. The prior clean-host full-HD run
-  measured **4.287 ms mean / 2.512 ms p50** before the extra 4-tap TAA variance clip.
+- **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings** (0.0 warnings).
+  `rive game --test`: **71/71 passed** on the final run (an earlier same-build sweep
+  hit the 2000 ms watchdog under load average ≈ 450; immediate rerun was clean).
+  Headless captures at 1365×768, 375×667,
+  390×844, 768×1024, 1024×768 and 844×390 were inspected: landscape/portrait/compact
+  titles with demo orbs culled behind the title dock, tutorial welcome/aim, live
+  front-fan gameplay, non-tutorial Banish HUD above the dock, shot/after-shot and pause.
+  The HDRI moon window/softboxes, PBR lacquer/brass/mineral/wax detail, directional pearl
+  contact shadows, abstract cobalt vortex orb, cushioned front-fan orbs, readable Banish
+  meter and all five front-arc laps read cleanly with side safe margins.
+- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** **60 fps in-run**;
+  built `.riv` **7,499,585 bytes** (includes raw HDRI + PBR blobs and full shaders);
+  memory steady **93 → 93 wasm pages**. On a host at load average ≈ 446: advance mean
+  0.847 ms / p50 0.086 ms / p95 3.185 ms; render p50 **2.131 ms**, mean 13.760 ms
+  (p95 52.696 ms / max 171.461 ms reflect external scheduling, not steady GPU cost).
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,

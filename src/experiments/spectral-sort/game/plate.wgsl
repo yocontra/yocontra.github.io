@@ -382,8 +382,8 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 
     let land = smoothstep(0.90, 1.35, aspect);
     // Tilted stage camera: landscape sits ~16.7-21.1 units from the tabletop
-    // and keeps the whole encircling board in crisp focus; portrait sits
-    // ~6.7-10.4 units from the closer high-angle rig. Backdrop/sky is written
+    // and keeps the whole front-arc field in crisp focus; portrait sits
+    // ~6.7-10.4 units from the closer high-angle/lifted rig. Backdrop/sky is written
     // at FAR_DEPTH (30), so far grade/Dof only touches the room behind.
     let focus: f32 = mix(7.2, 18.5, land);
     let nearStart: f32 = mix(6.0, 15.0, land);

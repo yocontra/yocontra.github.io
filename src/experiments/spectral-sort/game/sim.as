@@ -83,10 +83,10 @@ export const STATE_PLAYING: i32 = 0;
 export const STATE_WON: i32 = 1;
 export const STATE_LOST: i32 = 2;
 
-// ---- Zuma gameplay constants (five-lap oval labyrinth behind the bell jar).
-// The ghost fires from the crystal orb's front socket (SHOOTER_Z), clear of
-// the orb chin; the chain enters at back-right and spirals inward to the veil
-// basin at the track's front-center.
+// ---- Zuma gameplay constants (five-lap inverted front-arc labyrinth below
+// the crystal orb). The ghost fires from the orb's front socket (SHOOTER_Z),
+// clear of the orb chin; the chain enters at outer-left front and spirals
+// inward to the veil basin on the inner-right front.
 export const MAX_CHAIN: i32 = 26;
 export const PATH_SAMPLES: i32 = 1024;
 export const PATH_Y: f32 = 0.194;
@@ -732,7 +732,7 @@ export class Sim {
     activeColors: i32 = 3;
     activeMask: i32 = 7;
 
-    // ---- path LUT (equal-arc Archimedean spiral around the cloche)
+    // ---- path LUT (equal-arc front-arc fan below the crystal orb)
     pathX: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathZ: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathTX: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);

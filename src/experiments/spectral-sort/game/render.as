@@ -183,6 +183,10 @@ export class RenderCore {
     viewZ: f32 = 1.0;
     viewSX: f32 = 0.0;
     viewSY: f32 = 0.0;
+    // Optional screen-space cutoff (px) for menu demo orbs: title/dock
+    // overlays hide the lower front arcs, so skip orbs that would peek
+    // through the menu buttons.
+    demoBottomY: f32 = 1000000.0;
     // Scratch table-plane point from demoPathAt (serpentine track).
     demoPX: f32 = 0.0;
     demoPZ: f32 = 0.0;
@@ -1045,25 +1049,32 @@ export class RenderCore {
             // Chain orbs rest on the carved serpentine cradle crown (slab top
             // at 0.122) with their full silhouettes clearing the brass rails.
             let oy = 0.194 + 0.004 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
-            let dst = ORB_OFFSET + <u32>count * 32;
-            this.wf(dst, ox);
-            this.wf(dst + 4, oy);
-            this.wf(dst + 8, oz);
-            this.wf(dst + 12, 0.072);
-            this.wf(dst + 16, <f32>(i % 5));
-            this.wf(dst + 20, 0.0);
-            this.wf(dst + 24, 0.0);
-            this.wf(dst + 28, 0.0);
-            let s = count * 4;
-            this.orbPos[s] = ox;
-            this.orbPos[s + 1] = oy;
-            this.orbPos[s + 2] = oz;
-            this.orbPos[s + 3] = 0.072;
-            this.orbMeta[s] = <f32>(i % 5);
-            this.orbMeta[s + 1] = 0.0;
-            this.orbMeta[s + 2] = 0.0;
-            this.orbMeta[s + 3] = 0.0;
-            count += 1;
+            let skipOrb = false;
+            if (this.demoBottomY < 100000.0) {
+                this.project(ox, oy, oz, aspect);
+                if (this.py * hfLog > this.demoBottomY) { skipOrb = true; }
+            }
+            if (!skipOrb) {
+                let dst = ORB_OFFSET + <u32>count * 32;
+                this.wf(dst, ox);
+                this.wf(dst + 4, oy);
+                this.wf(dst + 8, oz);
+                this.wf(dst + 12, 0.072);
+                this.wf(dst + 16, <f32>(i % 5));
+                this.wf(dst + 20, 0.0);
+                this.wf(dst + 24, 0.0);
+                this.wf(dst + 28, 0.0);
+                let s = count * 4;
+                this.orbPos[s] = ox;
+                this.orbPos[s + 1] = oy;
+                this.orbPos[s + 2] = oz;
+                this.orbPos[s + 3] = 0.072;
+                this.orbMeta[s] = <f32>(i % 5);
+                this.orbMeta[s + 1] = 0.0;
+                this.orbMeta[s + 2] = 0.0;
+                this.orbMeta[s + 3] = 0.0;
+                count += 1;
+            }
         }
         this.wf(92, <f32>count);
         this.clearFx();

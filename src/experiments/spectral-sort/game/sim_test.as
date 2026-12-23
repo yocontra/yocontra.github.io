@@ -111,7 +111,7 @@ function tickShot(sim: Sim, maxSteps: i32): i32 {
 }
 
 function baseD(sim: Sim): f32 {
-    // ~85.5% along the encircling five-lap labyrinth sits on the inner front
+    // ~85.5% along the inverted front-arc fan sits on the inner right front
     // arc with its tangent near-perpendicular to the shooter's line of fire,
     // so direct shots and tangent-offset insertion tests are clean.
     return sim.pathLength() * 0.855;

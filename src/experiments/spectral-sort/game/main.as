@@ -2707,6 +2707,13 @@ export class Game extends Layout {
 
     override draw(renderer: Renderer): void {
         if (this.isMenuScreen()) {
+            // On the title the command dock covers the lower front arcs;
+            // cull attract orbs that would peek out behind its buttons.
+            if (this.screen == SCREEN_TITLE) {
+                this.gfx.demoBottomY = <f32>(this.hud.titleDock.y * this.hud.k - 16.0);
+            } else {
+                this.gfx.demoBottomY = 1000000.0;
+            }
             this.gfx.packDemoCam(
                 this.demoTime,
                 this.parX,
