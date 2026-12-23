@@ -25,13 +25,11 @@ export function authorCover(geometry: FrontierGeometry, root: Node, layout: Town
     throw new Error('The saloon bar no longer matches its cover locations')
   }
   for (const [index, placement] of cover.entries()) {
-    if (
-      !(
-        isSaloonBar(placement) ||
-        hasFittedFence(placement) ||
-        hasFittedFurniture(placement, buildings, index)
-      )
-    ) {
+    if (!(
+      isSaloonBar(placement) ||
+      hasFittedFence(placement) ||
+      hasFittedFurniture(placement, buildings, index)
+    )) {
       coverModel(geometry, root, placement, index)
     }
   }

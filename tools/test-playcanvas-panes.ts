@@ -253,25 +253,23 @@ export const removeStyle = () => {};`,
     game.destroy()
     return { remaining }
   })
-  if (
-    !(
-      crossed > 0 &&
-      intact.rendered === intact.intact &&
-      broken.intact === intact.intact - crossed &&
-      broken.rendered === intact.rendered - crossed &&
-      restored.rendered === intact.rendered &&
-      restored.intact === intact.intact &&
-      intact.firstEnabled &&
-      !broken.firstEnabled &&
-      restored.firstEnabled &&
-      intact.adjacentEnabled &&
-      broken.adjacentEnabled &&
-      restored.adjacentEnabled &&
-      [intact, broken, restored].every((state) => state.shadows === 0) &&
-      lifecycle.remaining === 0 &&
-      errors.length === 0
-    )
-  ) {
+  if (!(
+    crossed > 0 &&
+    intact.rendered === intact.intact &&
+    broken.intact === intact.intact - crossed &&
+    broken.rendered === intact.rendered - crossed &&
+    restored.rendered === intact.rendered &&
+    restored.intact === intact.intact &&
+    intact.firstEnabled &&
+    !broken.firstEnabled &&
+    restored.firstEnabled &&
+    intact.adjacentEnabled &&
+    broken.adjacentEnabled &&
+    restored.adjacentEnabled &&
+    [intact, broken, restored].every((state) => state.shadows === 0) &&
+    lifecycle.remaining === 0 &&
+    errors.length === 0
+  )) {
     throw new Error(
       `Native pane regression: ${JSON.stringify({ intact, crossed, broken, restored, lifecycle, errors })}`,
     )

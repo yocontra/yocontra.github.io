@@ -34,9 +34,13 @@ it('same-stance authoritative adopts retain the native body and floor contact', 
     const entity = game.app.root.findByName('self')
     const physics = game.app.systems.rigidbody
     const collision = game.app.systems.collision
-    if (
-      !(entity instanceof Entity && entity.rigidbody && entity.collision && physics && collision)
-    ) {
+    if (!(
+      entity instanceof Entity &&
+      entity.rigidbody &&
+      entity.collision &&
+      physics &&
+      collision
+    )) {
       throw new Error('Missing native body or collision system')
     }
     const body = entity.rigidbody.body

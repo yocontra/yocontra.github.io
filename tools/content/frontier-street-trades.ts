@@ -149,12 +149,10 @@ export async function installStreetTrades(
     const cx = x + support.w / 2 + offsetX
     const cz = z + support.d / 2 + offsetZ
     const heading = turn ? -1 : 1
-    if (
-      !(
-        fitsSpan(fitting.min[0], fitting.max[0], support.w, heading * offsetX) &&
-        fitsSpan(fitting.min[2], fitting.max[2], support.d, heading * offsetZ)
-      )
-    ) {
+    if (!(
+      fitsSpan(fitting.min[0], fitting.max[0], support.w, heading * offsetX) &&
+      fitsSpan(fitting.min[2], fitting.max[2], support.d, heading * offsetZ)
+    )) {
       throw new Error(`Street fitting overhangs ${kind} at ${x}, ${z}`)
     }
     fitting.place(`${kind}-${x}-${z}`, [cx, support.top, cz], turn)

@@ -65,15 +65,13 @@ try {
         const mount = model?.findByName('mount.WristR.drawn')
         const muzzle = mount?.findByName('socket.muzzle')
         const upper = model?.findByName('upper-body-pose')
-        if (
-          !(
-            camera instanceof pc.Entity &&
-            camera.camera &&
-            mount &&
-            muzzle &&
-            upper instanceof pc.Entity
-          )
-        ) {
+        if (!(
+          camera instanceof pc.Entity &&
+          camera.camera &&
+          mount &&
+          muzzle &&
+          upper instanceof pc.Entity
+        )) {
           throw new Error('Missing actual equipped native body, gun or camera')
         }
         const screen = camera.camera.worldToScreen(muzzle.getPosition(), new pc.Vec3())

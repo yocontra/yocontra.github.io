@@ -38,20 +38,18 @@ const displayChanged = 'Simulator display changed during the operation'
 const deviceId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu
 export function nativeDisplay(ax: unknown): NativeDisplay {
   const value = (ax as { screen?: NativeDisplay } | null)?.screen
-  if (
-    !(
-      value?.coordinate_space === 'screen' &&
-      value.display &&
-      [value.width, value.height, value.display.rotation, value.display.scale].every(
-        Number.isFinite,
-      ) &&
-      value.width > 0 &&
-      value.height > 0 &&
-      value.display.scale > 0 &&
-      typeof value.display.unique_id === 'string' &&
-      value.display.unique_id.length > 0
-    )
-  ) {
+  if (!(
+    value?.coordinate_space === 'screen' &&
+    value.display &&
+    [value.width, value.height, value.display.rotation, value.display.scale].every(
+      Number.isFinite,
+    ) &&
+    value.width > 0 &&
+    value.height > 0 &&
+    value.display.scale > 0 &&
+    typeof value.display.unique_id === 'string' &&
+    value.display.unique_id.length > 0
+  )) {
     throw new Error('Actual native AX display geometry unavailable')
   }
   return structuredClone(value)

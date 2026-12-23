@@ -14,9 +14,6 @@
     "dist/**",
     ".claude/**",
     "**/.wrangler/**",
-    "tools/art/**",
-    "tools/content/frontier-mounts-install.ts",
-    "tools/content/head-throat-normal-authoring.ts",
-    "tools/content/waistcoat-fit.ts"
+    "tools/art/**"
   ]
 }

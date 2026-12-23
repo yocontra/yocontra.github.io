@@ -148,12 +148,9 @@ export function packFreight(covers: readonly FreightCover[]): FreightPlacement[]
     }
     const min: Point = [cover.x, cover.y0 ?? 0, cover.z]
     const dimensions: Point = [cover.w, (cover.top ?? 1) - min[1], cover.d]
-    if (
-      !(
-        min.every(Number.isFinite) &&
-        dimensions.every((value) => Number.isFinite(value) && value > 0)
-      )
-    ) {
+    if (!(
+      min.every(Number.isFinite) && dimensions.every((value) => Number.isFinite(value) && value > 0)
+    )) {
       throw new Error(`Invalid freight cover ${coverIndex}`)
     }
     const max = min.map((value, axis) => value + (dimensions[axis] ?? 0)) as Point

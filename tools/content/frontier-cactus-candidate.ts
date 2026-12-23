@@ -226,14 +226,12 @@ function requireParts(parts: Document, donor: Document) {
       throw new Error('Cactus needs position, normal, authored UV0 and vertex tint')
     }
     const m = primitive.getMaterial()
-    if (
-      !(
-        m?.getBaseColorTexture() &&
-        m.getNormalTexture() &&
-        m.getMetallicRoughnessTexture() &&
-        m.getOcclusionTexture()
-      )
-    ) {
+    if (!(
+      m?.getBaseColorTexture() &&
+      m.getNormalTexture() &&
+      m.getMetallicRoughnessTexture() &&
+      m.getOcclusionTexture()
+    )) {
       throw new Error('Cactus needs all native PBR maps')
     }
     if (m.getMetallicFactor() !== 0 || m.getName() !== CACTUS_MATERIAL) {
