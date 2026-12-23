@@ -32,6 +32,10 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   colour, grants +80 bonus, triggers a short slow-motion burst, and cascades naturally
   from the closing gaps. Tapping BANISH again cancels and restores the charge; a missed
   bomb refunds half the meter. Practice/tutorial waves cannot arm it.
+- **Live combo & breach telegraph:** active combos show a draining countdown bar and the
+  live `SCORE ×1.x` multiplier beneath the combo readout. As the chain lead closes within
+  2.6 units of the veil basin, an ember ring pulses at the gate and a restrained top-center
+  warning shifts from `VEIL CLOSING` to `BREACH IMMINENT`.
 - **Shooter:** spirit emitter inside the crystal orb at (0, 0.30, 0.50) with full-circle aim,
   held orb + next-orb preview + swap; shooter orb colours are always drawn from colours
   present in the active chain so streams cannot become unwinnable. Fired orbs fly at 4.0 u/s
@@ -172,13 +176,15 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   billboard, tube, dome or towering jar, so every track lap remains visible and
   unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.360`) seats on a low brass
   cradle ring above the stand; inside, a smaller raymarched spirit sphere
-  (`GHOST_R = 0.218`) holds animated azure plasma: concentric currents, spiral tendrils,
+  (`GHOST_R = 0.232`) holds animated azure plasma: concentric currents, spiral tendrils,
   bright veins, a compact white-cyan heart, pearlescent Fresnel rim and a small warm
-  candle kiss. `ghostOrbEmission` and `ghostOrbOpacity` keep the inner spirit translucent
-  and round, while orbiting spirit motes circle within the glass and window-reflection
-  arcs, a crisp specular dot and Fresnel sheen wrap the spherical shell. The orb breathes,
-  absorbs `ghostPop`/`flash`, and the shattered glass releases the freed-spirit wisp on
-  `STATE_WON`.
+  candle kiss. `orbVisage` carves a restrained spectral face into the inner emissive
+  sphere: hollow elongated eyes with pinprick pupils, soft shadowed brows and rising
+  flame ribbons, all contained within the circular silhouette. `ghostOrbEmission` and
+  `ghostOrbOpacity` keep the inner spirit translucent and round, while orbiting spirit
+  motes circle within the glass and window-reflection arcs, a crisp specular dot, and
+  cool/warm caustic rim arcs plus Fresnel sheen wrap the spherical shell. The orb breathes,
+  absorbs `ghostPop`/`flash`, and the shattered glass releases the freed-spirit wisp.
 - **Post (`post.wgsl` + `fxaa.wgsl`):** runs once at bake — depth-masked chapter grades,
   hue-preserving ACES rolloff, protected jewel orbs and warm practicals, tightened DOF,
   softened vignette, restrained film grain (0.0085; heavy grain read as sandy speckle on
@@ -260,7 +266,7 @@ arrows may repeat; reset to 0 after read), `ready`, `cursor` (0 default, 1 point
 # Rive CLI (v1.15.0, ~/.rive/bin)
 cd src/experiments/spectral-sort
 rive game --verify                    # compile scripts + WGSL, 0 errors / 0 warnings
-rive game --test                      # Zuma simulation tests (66/66)
+rive game --test                      # Zuma simulation tests (68/68)
 rive game --commands                  # scripted flows: pointer/key/data/screenshot/viewport
 rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
@@ -279,7 +285,7 @@ bun run build
 ## Verified state
 
 - **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
-  **66/66 passed**. Headless `--commands` / `--screenshot` renders at 1365×768, 844×390,
+  **68/68 passed**. Headless `--commands` / `--screenshot` renders at 1365×768, 844×390,
   1024×768, 768×1024, 390×844 and 375×812 confirm the encircling ring, player-side
   hairpins, front entry/basin alignment and the circular spirit orb with all five laps visible; post-polish
   renders confirm smooth continuous brass rails, clear liquid-cap glass orbs with

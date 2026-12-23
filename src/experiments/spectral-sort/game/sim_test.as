@@ -2253,5 +2253,38 @@ export class SimTests extends Tests {
                 expect.that(sim.guideHit).is(false);
             });
         });
+
+        group("play HUD telemetry", () => {
+            test("combo timer fraction mirrors remaining combo window", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                expect.that(sim.comboTimeFrac()).is(0.0);
+                sim.combo = 3;
+                sim.comboTimer = DIFF_COMBO_TIME[DIFF_NORMAL];
+                expect.that(near(<f64>sim.comboTimeFrac(), 1.0)).is(true);
+                sim.comboTimer = DIFF_COMBO_TIME[DIFF_NORMAL] * 0.5;
+                expect.that(near(<f64>sim.comboTimeFrac(), 0.5)).is(true);
+                sim.comboTimer = 0.0;
+                expect.that(sim.comboTimeFrac()).is(0.0);
+                sim.combo = 0;
+                sim.comboTimer = DIFF_COMBO_TIME[DIFF_NORMAL];
+                expect.that(sim.comboTimeFrac()).is(0.0);
+            });
+
+            test("breach threat stays quiet until the lead nears the basin", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(0);
+                sim.startDelay = 0.0;
+                sim.state = STATE_PLAYING;
+                expect.that(sim.chainCount > 0).is(true);
+                sim.chainDist[0] = 0.0;
+                expect.that(sim.breachThreat() < 0.02).is(true);
+                let total = sim.pathLength();
+                sim.chainDist[0] = total - 1.3;
+                expect.that(near(<f64>sim.breachThreat(), 0.5)).is(true);
+                sim.chainDist[0] = total + 0.2;
+                expect.that(sim.breachThreat()).is(1.0);
+            });
+        });
     }
 }

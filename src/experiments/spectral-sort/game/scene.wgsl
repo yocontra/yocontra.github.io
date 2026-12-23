@@ -756,7 +756,7 @@ const GHOST_BASE_Y: f32 = 0.140;
 const GHOST_Z_OFF: f32 = 0.0;
 const GHOST_ORB_Y: f32 = 0.585;
 const GHOST_GLASS_R: f32 = 0.360;
-const GHOST_R: f32 = 0.218;
+const GHOST_R: f32 = 0.232;
 
 fn ghostModel(p: vec3<f32>, bob: f32) -> vec3<f32> {
     return p - vec3<f32>(0.0, GHOST_ORB_Y + bob, 0.0);
@@ -2045,8 +2045,45 @@ fn getMat(p: vec3<f32>, mat: i32) -> Mat {
     return m;
 }
 
+// Spectral visage inside the orb: hollow sorrowful eyes with pinprick pupils,
+// soft brows, cheek highlights and a small parted mouth. All features are
+// confined to the inner sphere so the circular silhouette never changes.
+struct OrbVisage {
+    mask: f32,
+    socket: f32,
+    eye: f32,
+    pupil: f32,
+    brow: f32,
+    cheek: f32,
+    mouth: f32,
+}
+
+fn orbVisage(q: vec3<f32>) -> OrbVisage {
+    let front = smoothstep(0.010, 0.092, q.z);
+    let fu = q.x;
+    let fv = q.y + 0.004;
+    let au = abs(fu) - 0.074;
+    let ev = (fv - 0.034) + au * 0.30;
+    let ed = length(vec2<f32>(au / 0.064, ev / 0.027));
+    let sd = length(vec2<f32>(au / 0.082, ev / 0.041));
+    var v: OrbVisage;
+    let fd = length(vec2<f32>(fu / 0.134, (fv + 0.008) / 0.156));
+    v.mask = front * (1.0 - smoothstep(0.64, 1.03, fd));
+    v.socket = front * (1.0 - smoothstep(0.48, 1.06, sd));
+    v.eye = front * (1.0 - smoothstep(0.30, 1.00, ed));
+    let pd = length(vec2<f32>((au + 0.004) / 0.0150, (ev + 0.007) / 0.0100));
+    v.pupil = front * exp(-pd * pd * 1.55);
+    let browLine = fv - (0.092 - 0.145 * au);
+    v.brow = front * exp(-pow(browLine / 0.0125, 2.0)) * (1.0 - smoothstep(0.056, 0.094, abs(au)));
+    let cd = length(vec2<f32>((abs(fu) - 0.102) / 0.050, (fv + 0.052) / 0.060));
+    v.cheek = front * exp(-cd * cd * 1.6);
+    // The ghost has no painted mouth; its silence keeps the visage haunting rather than cute.
+    v.mouth = 0.0;
+    return v;
+}
+
 // Circular spirit core inside the crystal orb: swirling ectoplasm currents,
-// bright pooled core, pearlescent rim and a warm candle kiss. No silhouette
+// a calm trapped visage, pearlescent rim and a warm candle kiss. No silhouette
 // protrudes beyond the sphere, so tracks wrap the centre unobstructed.
 fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let t = timeNow();
@@ -2081,17 +2118,33 @@ fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let rNorm = length(q.xy) / GHOST_R;
     let rings = 0.5 + 0.5 * sin(rNorm * 13.0 + 4.2 * swirl - t * 0.78);
     // deep azure plasma sphere with concentric currents and a compact bright heart
-    var e = cDeep * 0.64 + cBlue * (0.46 + 0.34 * keyWrap) * (0.68 + 0.32 * swirl2);
-    e = e + cBlue * rings * (0.12 + 0.10 * keyWrap);
-    e = e + cCyan * tendril * (0.16 + 0.28 * keyWrap) * (0.56 + 0.44 * swirl);
-    e = e + cCyan * spiral * (0.13 + 0.24 * keyWrap) * (0.55 + 0.45 * pulse);
-    e = e + cCyan * veins * 0.20 * (0.55 + 0.45 * swirl);
+    var e = cDeep * 0.64 + cBlue * (0.36 + 0.28 * keyWrap) * (0.68 + 0.32 * swirl2);
+    e = e + cBlue * rings * (0.10 + 0.09 * keyWrap);
+    e = e + cCyan * tendril * (0.20 + 0.30 * keyWrap) * (0.56 + 0.44 * swirl);
+    e = e + cCyan * spiral * (0.16 + 0.26 * keyWrap) * (0.55 + 0.45 * pulse);
+    e = e + cCyan * veins * 0.24 * (0.55 + 0.45 * swirl);
     e = e + mix(cCyan, cWhite, 0.34) * heart * (0.36 + 0.14 * pulse);
     e = e + cWhite * sparks * 0.18;
     e = e + cCyan * rimW * rimW * (0.92 + 0.28 * pulse);
     e = e + cWhite * pow(rimW, 5.5) * (0.30 + 0.14 * flash);
     e = e + cWarm * warmD * (0.15 + 0.05 * mood);
     e = e + cWarm * pow(max(dot(n, normalizeSafe(vec3<f32>(0.68, 0.16, 0.72) - rd)), 0.0), 28.0) * 0.12;
+    // Ethereal face: lift a soft pallid veil across the front of the plasma so the
+    // hollow eyes and small mouth read clearly against it, then cut them dark.
+    let vis = orbVisage(q);
+    let cVeil = mix(cCyan, cWhite, 0.52);
+    e = mix(e, e * 0.48 + cVeil * (0.17 + 0.06 * swirl), 0.88 * vis.mask);
+    e = e * (1.0 - 0.42 * vis.socket);
+    e = e * (1.0 - 0.96 * vis.eye);
+    e = e * (1.0 - 0.30 * vis.brow);
+    e = e + cCyan * vis.cheek * 0.025;
+    e = e + cCyan * vis.pupil * 0.24;
+    // Spectral flame ribbons lift above the brow inside the orb.
+    let upY = smoothstep(0.012, 0.145, q.y);
+    let tonguePhase = q.x * 46.0 + sin(q.y * 28.0 - t * 1.9) * 2.2 + 3.4 * swirl;
+    let tongue = pow(clamp(0.5 + 0.5 * sin(tonguePhase), 0.0, 1.0), 5.0)
+        * upY * smoothstep(-0.045, 0.105, q.z);
+    e = e + mix(cCyan, cWhite, 0.28) * tongue * (0.50 + 0.20 * pulse);
     let glow = 1.0 + 0.07 * mood + 0.11 * pop + 0.12 * flash + 0.06 * wg;
     return e * glow * 1.10;
 }
@@ -2114,8 +2167,11 @@ fn ghostOrbOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
     a = a * (0.80 + 0.20 * wisp);
     a = a + 0.14 * heart * (0.72 + 0.28 * ndv);
     a = a + 0.10 * pow(1.0 - ndv, 3.0);
+    // Eyes and mouth become opaque dark wells inside the luminous veil.
+    let vis = orbVisage(q);
+    a = a + 0.16 * vis.mask + 0.26 * vis.socket + 0.48 * vis.eye - 0.06 * vis.pupil;
     a = a + 0.07 * pop + 0.06 * flash + 0.015 * mood;
-    return clamp(a, 0.12, 0.68);
+    return clamp(a, 0.12, 0.96);
 }
 
 // ---------------------------------------------------------------- emissive elements
@@ -4230,7 +4286,7 @@ fn shadeOrbGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
             let hn = calcNormal(hp, false, false);
             let gcol = ghostOrbEmission(hp, hn, rdir);
             let ga = ghostOrbOpacity(hp, hn, rdir);
-            inner = mix(inner, gcol, min(ga + 0.10, 0.90));
+            inner = mix(inner, gcol, min(ga + 0.10, 0.96));
         } else if (mi == 0 || mi == 1 || mi == 5 || mi == 21) {
             let hn = calcNormal(hp, false, false);
             let sc = shadeCheap(hp, hn, rdir, mi, false);
@@ -4257,6 +4313,11 @@ fn shadeOrbGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     col = col + vec3<f32>(0.90, 0.96, 1.00) * (win * 0.22 + win2 * 0.15) + vec3<f32>(0.96, 0.99, 1.00) * specDot * 0.42;
     let warm = exp(-pow((nx - 0.44) / 0.16, 2.0) - pow((ny + 0.06) / 0.22, 2.0)) * front;
     col = col + vec3<f32>(1.00, 0.68, 0.34) * warm * 0.18;
+    // caustic rim arcs: cool moonlight low-left, candle warmth low-right
+    let rimCool = exp(-pow((ny + 0.78) / 0.16, 2.0) - pow((nx - 0.02) / 0.58, 2.0)) * front;
+    let rimWarm = exp(-pow((ny + 0.70) / 0.14, 2.0) - pow((nx - 0.46) / 0.32, 2.0)) * front;
+    col = col + vec3<f32>(0.34, 0.66, 0.98) * rimCool * 0.12;
+    col = col + vec3<f32>(1.00, 0.62, 0.30) * rimWarm * 0.15;
     col = col + vec3<f32>(0.010, 0.016, 0.024) * pow(1.0 - ndvGeo, 9.0) * 0.20;
     return col;
 }

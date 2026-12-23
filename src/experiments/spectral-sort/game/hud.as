@@ -221,6 +221,10 @@ export class PlayView {
     burstT: f64 = 0.0;
     burstKind: i32 = 0;
     comboPop: f64 = 0.0;
+    comboFrac: f64 = 0.0;
+    threat: f64 = 0.0;
+    basinX: f64 = 0.0;
+    basinY: f64 = 0.0;
     bestScore: i32 = 0;
     combo: i32 = 0;
     mode: i32 = 0;
@@ -424,6 +428,8 @@ export class Hud {
     lblScoreCap: Label? = null;
     lblScore: Label? = null;
     lblCombo: Label? = null;
+    lblComboSub: Label? = null;
+    lblThreat: Label? = null;
     lblBest: Label? = null;
     lblStartTitle: Label? = null;
     lblStartSub: Label? = null;
@@ -762,6 +768,8 @@ export class Hud {
         this.lblLevelTag = this.makeLabel(fj, <f32>(p ? 23.0 : (c ? 22.0 : 17.0)), <f32>(p ? 2.6 : (c ? 2.2 : 2.8)));
         this.lblScoreCap = this.makeLabel(fj, <f32>(p ? 23.0 : (c ? 22.0 : 16.5)), <f32>(p ? 2.6 : (c ? 2.2 : 2.8)));
         this.lblCombo = this.makeLabel(fuj, <f32>(p ? 28.0 : (c ? 26.0 : 20.0)), 2.0);
+        this.lblComboSub = this.makeLabel(fj, <f32>(p ? 17.0 : (c ? 16.0 : 13.0)), 1.6);
+        this.lblThreat = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 20.0 : 18.0)), <f32>(p ? 3.0 : 2.8));
         this.lblBest = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 21.0 : 16.0)), 1.6);
         this.lblStartSub = this.makeLabel(fj, <f32>(p ? 25.0 : (c ? 22.0 : 18.0)), <f32>(p ? 3.0 : (c ? 2.4 : 3.0)));
         this.lblBurstSub = this.makeLabel(fj, <f32>(p ? 24.0 : (c ? 21.0 : 16.5)), 2.8);
@@ -4216,7 +4224,28 @@ export class Hud {
                 this.glowCircle(renderer, gx, gy, 112.0, 255, 210, 130, <i32>(36.0 + 34.0 * cp));
             }
             this.drawNumLabel(renderer, cb, rx, cy2, Color.rgb(crC, cgC, cbC), 2, 1.0, popScale, true);
-            bestY = cy2 + cbH + 10.0;
+            let barW = p ? 156.0 : (c ? 128.0 : 140.0);
+            let barH = p ? 4.5 : 4.0;
+            let barX = rx - barW;
+            let barY = cy2 + cbH + 2.0;
+            this.fillRound(renderer, barX, barY, barW, barH, barH * 0.5, Color.rgba(8, 6, 5, 190));
+            let cf = clampD(view.comboFrac, 0.0, 1.0);
+            if (cf > 0.004) {
+                let fillW = Math.max(barH, barW * cf);
+                this.fillRound(renderer, barX, barY, fillW, barH, barH * 0.5, Color.rgba(crC, cgC, cbC, 238));
+                this.glowCircle(renderer, barX + fillW, barY + barH * 0.5, 9.0, crC, cgC, cbC, 92);
+                this.fillCircle(renderer, barX + fillW, barY + barH * 0.5, 2.1, Color.rgba(255, 246, 222, 240));
+            }
+            let subY = barY + barH + 4.0;
+            let subH = 14.0;
+            let cs = this.lblComboSub;
+            if (cs != null) {
+                cs.set("SCORE " + comboMultText(combo));
+                let fitCS = this.fitScale(cs, p ? 230.0 : 200.0);
+                subH = cs.th * fitCS;
+                this.drawNumLabel(renderer, cs, rx, subY, Color.rgba(236, 220, 190, 204), 2, 1.0, fitCS, true);
+            }
+            bestY = subY + subH + 5.0;
         }
         if (view.bestScore > 0) {
             let bs = this.lblBest;
@@ -4226,6 +4255,40 @@ export class Hud {
                 this.drawNumLabel(renderer, bs, rx, bestY, Color.rgba(232, 216, 190, 190), 2, 1.0, fitBS, true);
                 let bhalf = bs.tw * fitBS * 0.5 + 13.0;
                 this.drawDiamond(renderer, rx - bhalf - 4.0, bestY + bs.th * fitBS * 0.5, 2.6, 2.6, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 140));
+            }
+        }
+
+        // Veil-basin proximity telegraph: a closing ember ring at the gate and a
+        // restrained warning line so players can feel the breach coming.
+        let threat = clampD(view.threat, 0.0, 1.0);
+        if (threat > 0.03) {
+            let tt = (threat - 0.03) / 0.97;
+            let tp = 0.5 + 0.5 * Math.sin(time * (5.5 + 4.5 * tt));
+            let ba = view.basinX;
+            let bb = view.basinY;
+            if (ba > 8.0 && ba < this.bw - 8.0 && bb > 8.0 && bb < this.bh - 8.0) {
+                let baseR = p ? 38.0 : 30.0;
+                let ringR = baseR + 7.0 * tt + 3.0 * tp;
+                this.glowRingAdd(renderer, ba, bb, baseR * 0.7, ringR + 18.0, 255, 140, 72,
+                    clampA((108.0 + 88.0 * tt) * (0.55 + 0.45 * tp)));
+                this.addStrokeCircle(renderer, ba, bb, ringR, 2.6 + 1.4 * tt,
+                    Color.rgba(255, 172, 96, clampA(170.0 + 70.0 * tt)));
+                this.addDashedArc(renderer, ba, bb, ringR + 9.0, 2.0,
+                    Color.rgba(255, 226, 180, clampA(176.0 + 64.0 * tp)), time * 1.6, time * 1.6 + 4.5, 8);
+            }
+            let lt = this.lblThreat;
+            if (lt != null) {
+                lt.set(threat > 0.72 ? "BREACH IMMINENT" : "VEIL CLOSING");
+                let ty = p ? this.topPad + 82.0 : this.topPad + 3.0;
+                let tx = this.bw * 0.5 - lt.tw * 0.5;
+                let tcol = threat > 0.72
+                    ? Color.rgba(255, 178, 126, clampA(228.0 + 27.0 * tp))
+                    : Color.rgba(252, 220, 168, 236);
+                this.glowCircle(renderer, this.bw * 0.5, ty + lt.th * 0.5, lt.tw * 0.58 + 22.0,
+                    255, 168, 92, clampA(18.0 + 34.0 * tt));
+                this.drawLabel(renderer, lt, tx, ty, tcol, 0, 1.0, 1.0, false);
+                this.addDiamond(renderer, tx - 16.0, ty + lt.th * 0.5, 3.0, 4.0, Color.rgba(255, 186, 120, clampA(160.0 + 70.0 * tt)));
+                this.addDiamond(renderer, tx + lt.tw + 16.0, ty + lt.th * 0.5, 3.0, 4.0, Color.rgba(255, 186, 120, clampA(160.0 + 70.0 * tt)));
             }
         }
     }
@@ -7255,6 +7318,14 @@ export class Hud {
     // Returns design-space screen coords from normalized uv
     designX(uv: f64): f64 { return uv * this.bw; }
     designY(uv: f64): f64 { return uv * this.bh; }
+}
+
+function comboMultText(combo: i32): string {
+    let c = combo - 1;
+    if (c < 0) { c = 0; }
+    if (c > 40) { c = 40; }
+    let tenths = 10 + c;
+    return "×" + (tenths / 10).toString() + "." + (tenths % 10).toString();
 }
 
 export function formatInt(n: i32): string {

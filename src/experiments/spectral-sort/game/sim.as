@@ -2789,6 +2789,27 @@ export class Sim {
         return 1.0 + 0.1 * <f32>c;
     }
 
+    comboTimeFrac(): f32 {
+        if (this.combo <= 0 || this.comboTimer <= 0.0) { return 0.0; }
+        let total = DIFF_COMBO_TIME[this.difficulty];
+        if (total <= 0.001) { return 0.0; }
+        let f = this.comboTimer / total;
+        if (f < 0.0) { f = 0.0; }
+        if (f > 1.0) { f = 1.0; }
+        return f;
+    }
+
+    // 0 = comfortable, rising to 1 as the chain lead closes on the veil basin.
+    breachThreat(): f32 {
+        if (this.state != STATE_PLAYING || this.chainCount <= 0) { return 0.0; }
+        let rem = this.pathLen - this.chainDist[0];
+        if (rem <= 0.0) { return 1.0; }
+        let t = 1.0 - rem / 2.6;
+        if (t < 0.0) { t = 0.0; }
+        if (t > 1.0) { t = 1.0; }
+        return t;
+    }
+
     progress(): f32 {
         if (this.mode == MODE_ENDLESS) { return 1.0; }
         if (this.totalOrbs <= 0) { return 1.0; }

@@ -292,6 +292,8 @@ export class Game extends Layout {
     missY: f64 = 0.0;
     breachX: f64 = 0.0;
     breachY: f64 = 0.0;
+    basinX: f64 = 0.0;
+    basinY: f64 = 0.0;
 
     // Tutorial state machine
     tutOn: bool = false;
@@ -1067,6 +1069,10 @@ export class Game extends Layout {
             this.breachX = this.hud.designX(<f64>this.gfx.px);
             this.breachY = this.hud.designY(<f64>this.gfx.py);
         }
+        let basinEnd = sim.pathLength();
+        this.gfx.project(sim.pathPointX(basinEnd), ORB_Y, sim.pathPointZ(basinEnd), aspect);
+        this.basinX = this.hud.designX(<f64>this.gfx.px);
+        this.basinY = this.hud.designY(<f64>this.gfx.py);
     }
 
     // ---- game flow
@@ -2571,6 +2577,10 @@ export class Game extends Layout {
         v.burstKind = this.burstKind;
         v.comboPop = this.comboPop;
         v.combo = this.sim.combo;
+        v.comboFrac = this.sim.comboTimeFrac();
+        v.threat = this.sim.practice ? 0.0 : this.sim.breachThreat();
+        v.basinX = this.basinX;
+        v.basinY = this.basinY;
         let mode = this.sim.mode;
         v.mode = mode;
         if (mode == MODE_CAMPAIGN) {
