@@ -127,7 +127,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
     RGBA16F targets. `post.wgsl` then resolves:
     1. **TAA:** Halton(2,3) sub-pixel ray jitter, ping-pong linear HDR history,
        reprojection through current/previous 2D camera presentation and orb velocity,
-       depth rejection and motion-adaptive blend weight.
+       depth rejection, local 4-neighbour variance clipping and motion-adaptive blend
+       weight (keeps crisp static edges while animated plasma, flames and particles
+       never smear).
     2. **Velocity motion blur:** 180° shutter integration along camera + pearl velocity
        (skipped under 0.35 px).
     3. **Subtle bloom:** 8-tap linear HDR two-ring bloom with pale-core protection and
@@ -166,7 +168,7 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   up-facing-only orb caustic pools.
 - **Oval labyrinth track:** a low raised obsidian channel generated from an exact,
   leak-free track SDF along the sim path (five normalized laps R=1.00/0.86/0.72/0.58/0.44
-  mapped to an oval x=RX·u, z=0.50+2.05v with RX=2.00 landscape / 1.60 portrait, plus four
+  mapped to an oval x=RX·u, z=0.50+2.05v with RX=2.00 landscape / 1.48 portrait, plus four
   tangent-continuous cubic player-side hairpins; total ~41.86 world units). The crown sits at y=0.122 while a shallow carved cradle dips
   along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their
   extra radius). Each lane carries one continuous satin-brass ribbon inlay (no
@@ -180,8 +182,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   (0, -0.323, -0.229) with focal 10.79 (~36.9° down); portrait high-angle rig at
   (0, 6.935, 4.437) looking at (0, -0.563, 0.379) with focal fitted per aspect
   (`2.063*aspect/0.462`, capped at 3.20); ultra-wide compact landscapes pull back 12%.
-  The track oval encloses the jar in both orientations (portrait narrows the ring X scale
-  to 1.60), and baked post depth thresholds follow the same aspect blend.
+  The track oval encloses the orb in both orientations (portrait narrows the ring X scale
+  to 1.48 so outer orbs keep clear side margins), and baked post depth thresholds follow
+  the same aspect blend.
   On win, `h8.z` drives a jar-shatter flash, radial spirit shafts, flying glass shards and
   a rising freed-spirit wisp before the `Spirit Unbound` result modal.
 - **3D orbs:** analytic spherical glass/jewel shading: a 5-tap band-limited linear HDR
@@ -194,22 +197,21 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   anti-aliasing with sub-pixel jitter replaces the old per-silhouette supersample;
   velocity vectors feed motion blur and TAA. All 5 hues and
   veiled/cracked/wild/cursed/lead/resonant variants remain, and the HUD held/next orbs
-  mirror the same crystal-cap, curved-meniscus glass look.
+  reuse the same layered crystal depth with soft caustic pools (no hard white seam).
 - **Apparition:** a compact circular crystal orb at the center of the oval — no bitmap,
   billboard, tube, dome or towering jar, so every track lap remains visible and
   unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.352`) seats on a low brass
   cradle ring above a slim turned plinth; inside, a larger raymarched spirit
-  sphere (`GHOST_R = 0.300`) holds deep cobalt plasma: layered electric ribbons, sharp
-  filament arcs, bright veins, a compact icy heart and a cool Fresnel rim.
-  `orbVisage` projects a camera-facing forgewrought obsidian mask: a gaunt pointed-shield
-  silhouette, deep eye cutouts with blazing cyan embers, raised metallic brows, cheek
-  facets, nose ridge and chin plate, plus a small glowing forehead diamond sigil. No
-  photo texture, human hair or protruding shape exists; the visage stays circular and
-  readable at every aspect. `ghostOrbEmission`/`ghostOrbOpacity` keep the plasma
-  translucent and the forged mask crisp, while orbiting motes, softened window-grid
-  reflections, crisp studio crescent highlights, a warm candle graze and cool/warm
-  caustic rims wrap the clear crystal shell (`GHOST_GLASS_R = 0.352`). The orb breathes,
-  absorbs `ghostPop`/`flash`, the front launcher socket sits clear of its chin, and the
+  sphere (`GHOST_R = 0.300`) holds an abstract trapped-spirit vortex: deep cobalt
+  plasma, a luminous rising flame core, counter-orbiting crescent arms, asymmetric
+  forked static arcs, crisp electric ribbons/veins and a brilliant central ember.
+  No face, mask, bitmap or protruding silhouette exists, so the orb stays circular
+  and never reads as an uncanny pair of eyes. `ghostOrbEmission`/`ghostOrbOpacity`
+  keep the body saturated and opaque while filaments stay brilliant, and local TAA
+  variance clipping keeps animated plasma crisp. Orbiting motes, softened window-grid
+  reflections, studio crescent highlights, a warm candle graze and cool/warm caustic
+  rims wrap the clear crystal shell (`GHOST_GLASS_R = 0.352`). The orb breathes, absorbs
+  `ghostPop`/`flash`, the front launcher socket sits clear of its lower edge, and the
   shattered glass releases the freed-spirit wisp.
 - **Plate (`plate.wgsl` + `fxaa.wgsl`) & final post (`post.wgsl`):** `plate.wgsl` runs
   once at bake — depth-masked DOF gather, far-room chapter grades and linear aerial
@@ -223,12 +225,18 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
   a cyan-white regular aim thread (gold only while Spirit Burst is armed), target ring
-  and insertion marker; muzzle/shot/impact/pop VFX; matching `HELD`/`NEXT` dock with wider
-  portrait spacing; bronze spirit-lamp lives; a recessed, quarter-ticked wick gauge that
-  reads empty at zero; balanced two-line Daily Séance control without shifting its row
-  baseline; 44px-class portrait title utility chips with clear wordmark separation; and
-  higher-contrast tutorial action prompts. World-anchored guides stay locked through the
-  2D camera presentation via `project()`.
+  and insertion marker; muzzle/shot/impact/pop VFX; matching `HELD`/`NEXT` dock with
+  wider portrait spacing, larger functional caps and the soft-caustic crystal tray;
+  bronze spirit-lamp lives; a recessed, quarter-ticked wick gauge that reads empty at
+  zero; balanced two-line Daily Séance control without shifting its row baseline;
+  44px-class portrait title utility chips with clear wordmark separation; a compact
+  landscape dock scrim that feathers the lowest board orbs instead of slicing them;
+  a full-circle BANISH gauge track with readable charge text and bright READY state;
+  cleaner pause-panel header/footer spacing and insets; and a tutorial pass with
+  auto-tracking opening aim (the guide follows the chain head until the player takes
+  over), balanced one-line bodies, hollow future step pips, an active gold pip, and
+  a crisp right arrow CTA. World-anchored guides stay locked through the 2D camera
+  presentation via `project()`.
 
 ## Architecture
 
@@ -325,14 +333,17 @@ bun run build
 
 - **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
   **68/68 passed**. Headless captures at 1365×768, 390×844 and 844×390 were inspected:
-  desktop title, tutorial/aim, mid-shot (motion/TAA), after-shot and pause; portrait
-  title, tutorial and gameplay; compact landscape title. The HDRI moon window/softboxes,
-  PBR lacquer/brass/mineral/wax detail, directional pearl contact shadows, circular
-  crystal orb and all five track laps read cleanly at every aspect.
+  desktop title, tutorial welcome/aim (auto-target guide), shot, after-shot and pause;
+  portrait title, tutorial welcome/aim, non-tutorial Banish HUD, after-shot and pause;
+  compact landscape title. The HDRI moon window/softboxes, PBR lacquer/brass/mineral/wax
+  detail, directional pearl contact shadows, abstract cobalt vortex orb, cushioned tray
+  orbs, readable Banish meter and all five track laps read cleanly with side safe margins.
 - **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60 fps in-run;
-  render **mean 4.287 ms**, p50 2.512 ms, p95 9.921 ms, max 48.846 ms (first-frame bake
-  spike); script advance mean 0.187 ms; memory steady **93 → 93 wasm pages**; built `.riv`
-  **7,453,238 bytes** (includes raw HDRI + PBR blobs and full shaders).
+  built `.riv` **7,437,560 bytes** (includes raw HDRI + PBR blobs and full shaders);
+  memory steady **93 → 93 wasm pages**. The rerun ran on a heavily contended host
+  (`load average ≈ 358`, 16 users): render **p50 5.333 ms**, while p95/mean spikes
+  (129.8 / 28.4 ms) reflect external scheduling. The prior clean-host full-HD run
+  measured **4.287 ms mean / 2.512 ms p50** before the extra 4-tap TAA variance clip.
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,
@@ -343,10 +354,10 @@ bun run build
   changed in this pass. `rive game --verify` and the headless captures above are the
   scoped verification. `astro check`/`bun run build` were not rerun for this render-only
   change.
-- **Rive CLI visual flows:** headless `--commands` verified title → tutorial → aim → shot →
-  after-shot → pause at 1365×768, portrait title → tutorial → gameplay at 390×844, and
-  compact title at 844×390. Simulation tests confirm aim, shot hit, insertion, cascade
-  and level completion still pass.
+- **Rive CLI visual flows:** headless `--commands` and `data key` verified title → tutorial
+  welcome → auto-tracked aim → Space fire → step 2 at 1365×768 and 390×844, tutorial skip
+  to Banish HUD (desktop and portrait), and pause; compact title at 844×390. Simulation
+  tests confirm aim, shot hit, insertion, cascade and level completion still pass.
 - **Publish status (blocked; no publish run):** the Rive CLI workspace monthly allowance is
   exhausted (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC) and no signed publish was
   attempted. The web runtime rejects unsigned `.riv` files, so

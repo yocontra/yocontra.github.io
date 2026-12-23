@@ -21,16 +21,16 @@ export const CAM_PORT_FOCAL: f32 = 2.063;
 export const CAM_PORT_ASPECT: f32 = 0.462;
 export const CAM_PORT_FOCAL_CAP: f32 = 3.20;
 
-// Portrait narrows the encircling ring in X (2.00 -> 1.60) while keeping the
-// same Z depth, so the oval fills the tall screen, stays clear of the side
-// edges, and lets the camera zoom in for a legible ghost. The inner lap still
-// clears the plinth at every aspect.
+// Portrait narrows the encircling ring in X (2.00 -> 1.48) while keeping the
+// same Z depth, so the oval fills the tall screen while outer orbs keep clear
+// side margins, and lets the camera zoom in for a legible spirit orb. The
+// inner lap still clears the plinth at every aspect.
 export function trackRX(aspect: f32): f32 {
     let x = (aspect - 0.55) / 0.50;
     if (x < 0.0) { x = 0.0; }
     if (x > 1.0) { x = 1.0; }
     let s = x * x * (3.0 - 2.0 * x);
-    return 1.60 + 0.40 * s;
+    return 1.48 + 0.52 * s;
 }
 
 export function cameraLand(aspect: f32): f32 {

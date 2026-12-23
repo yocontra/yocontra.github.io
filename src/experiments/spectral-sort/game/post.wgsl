@@ -432,9 +432,22 @@ fn fs_main(in: VOut) -> PostOut {
             let depthTol = max(0.16, curDepth * 0.025);
             let depthOk = abs(histDepth - curDepth) < depthTol;
             if depthOk {
+                // Variance clipping: bound the reprojected history by the
+                // current 4-neighbour colour box. Static edges keep their
+                // jittered temporal accumulation, while animated plasma,
+                // flames and particles cannot smear into ghosted trails.
+                let texel = vec2<f32>(1.0) / res;
+                let nbL = textureSampleLevel(srcTex, srcSamp, clamp(uv - vec2<f32>(texel.x, 0.0), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+                let nbR = textureSampleLevel(srcTex, srcSamp, clamp(uv + vec2<f32>(texel.x, 0.0), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+                let nbD = textureSampleLevel(srcTex, srcSamp, clamp(uv - vec2<f32>(0.0, texel.y), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+                let nbU = textureSampleLevel(srcTex, srcSamp, clamp(uv + vec2<f32>(0.0, texel.y), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+                let boxLo = min(curCol, min(min(nbL, nbR), min(nbD, nbU)));
+                let boxHi = max(curCol, max(max(nbL, nbR), max(nbD, nbU)));
+                let boxPad = (boxHi - boxLo) * 0.14 + vec3<f32>(0.0008);
+                let histClip = clamp(hist.rgb, boxLo - boxPad, boxHi + boxPad);
                 var alpha = clamp(0.07 + length(vPix) * 0.022, 0.07, 0.34);
-                if motionSample.a > 0.5 { alpha = max(alpha, 0.30); }
-                resolved = mix(hist.rgb, curCol, alpha);
+                if (motionSample.a > 0.5) { alpha = max(alpha, 0.30); }
+                resolved = mix(histClip, curCol, alpha);
             }
         }
     }

@@ -1134,6 +1134,14 @@ export class Sim {
         this.setAimAngle(this.aimAngle + delta);
     }
 
+    // Tutorial: keep the opening guide aligned with the travelling chain head
+    // until the player takes over with the pointer or arrow keys.
+    aimAtTutorialHead(): void {
+        if (this.chainCount <= 0) { return; }
+        let d = this.chainDist[0];
+        this.aimAt(this.pathPointX(d), this.pathPointZ(d));
+    }
+
     // Guide for a hypothetical ray from the shooter through (mx, mz).
     aimGuide(mx: f32, mz: f32): void {
         let dx = mx - this.shooterX;

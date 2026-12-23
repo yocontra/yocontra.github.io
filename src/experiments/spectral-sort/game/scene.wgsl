@@ -557,7 +557,7 @@ fn arcClosest(px: vec2<f32>, rr: f32, qa: f32, R: f32, lo: f32, hi: f32, mid: f3
 // oval fills the tall screen without clipping outer orbs or shrinking the jar.
 fn trackRX() -> f32 {
     let t = smoothstep(0.55, 1.05, F.h0.y);
-    return mix(1.60, 2.00, t);
+    return mix(1.48, 2.00, t);
 }
 
 // Returns (unsigned world distance to the oval track centreline, along-track
@@ -2205,73 +2205,9 @@ fn getMat(p: vec3<f32>, mat: i32) -> Mat {
     return m;
 }
 
-// Spectral visage inside the orb: hollow sorrowful eyes with pinprick pupils,
-// soft brows, cheek highlights and a small parted mouth. All features are
-// confined to the inner sphere so the circular silhouette never changes.
-struct OrbVisage {
-    mask: f32,
-    halo: f32,
-    rim: f32,
-    socket: f32,
-    eye: f32,
-    pupil: f32,
-    brow: f32,
-    cheek: f32,
-    chin: f32,
-    ridge: f32,
-    sigil: f32,
-}
-
-// Sculpted spectral mask in camera-facing coordinates (normalized to the inner
-// sphere radius). A tall, gaunt forgewrought shield with a pointed chin, high
-// temples, hollowed eye sockets that cut clean through the metal, raised brow
-// and cheek facets, a central nose ridge and a small burning forehead sigil.
-// No human hair, skin or mouth: it reads as an occult reliquary mask suspended
-// inside cobalt plasma at every aspect and every phone size.
-fn orbVisage(q: vec3<f32>) -> OrbVisage {
-    let u = q.x / GHOST_R;
-    let v = q.y / GHOST_R;
-    let z = q.z / GHOST_R;
-    let front = smoothstep(0.02, 0.46, z);
-    let taper = mix(0.175, 0.485, smoothstep(-0.56, 0.12, v));
-    let md = length(vec2<f32>(u / taper, (v + 0.035) / 0.575));
-    var res: OrbVisage;
-    res.mask = front * (1.0 - smoothstep(0.86, 1.02, md));
-    res.halo = front * smoothstep(0.62, 0.88, md) * (1.0 - smoothstep(0.94, 1.22, md));
-    res.rim = front * smoothstep(0.72, 0.90, md) * (1.0 - smoothstep(0.90, 1.01, md));
-
-    // Hollowed almond eye cutouts, outer corners dipping slightly.
-    let au = abs(u) - 0.205;
-    let ev = (v - 0.065) + 0.22 * au;
-    let ed = length(vec2<f32>(au / 0.118, ev / 0.070));
-    let sd = length(vec2<f32>(au / 0.160, (ev + 0.004) / 0.112));
-    res.eye = front * (1.0 - smoothstep(0.48, 1.00, ed));
-    res.socket = front * (1.0 - smoothstep(0.52, 1.06, sd));
-
-    // Elongated ember core burning deeper in each carved socket.
-    let pd = length(vec2<f32>((au + 0.006) / 0.054, (ev + 0.006) / 0.028));
-    res.pupil = front * exp(-pd * pd * 1.90);
-
-    // Raised metallic brow ridge, cheekbone facet, nose ridge and chin plate.
-    let browV = 0.232 - 0.22 * au - 0.12 * au * au;
-    res.brow = front * exp(-pow((v - browV) / 0.038, 2.0))
-        * (1.0 - smoothstep(0.105, 0.170, abs(au))) * res.mask;
-    let cd = length(vec2<f32>((abs(u) - 0.265) / 0.095, (v + 0.155) / 0.125));
-    res.cheek = front * exp(-cd * cd * 1.50) * res.mask;
-    let chd = length(vec2<f32>(u / 0.135, (v + 0.475) / 0.105));
-    res.chin = front * exp(-chd * chd * 1.45) * res.mask;
-    res.ridge = front * exp(-pow(u / 0.036, 2.0))
-        * smoothstep(-0.32, 0.12, v) * (1.0 - smoothstep(0.16, 0.34, v)) * res.mask;
-
-    // Forehead diamond sigil.
-    let dia = abs(u) / 0.044 + abs(v - 0.350) / 0.082;
-    res.sigil = front * (1.0 - smoothstep(0.72, 1.02, dia)) * res.mask;
-    return res;
-}
-
-// Circular spirit core inside the crystal orb: swirling ectoplasm currents,
-// a calm trapped visage, pearlescent rim and a warm candle kiss. No silhouette
-// protrudes beyond the sphere, so tracks wrap the centre unobstructed.
+// Circular trapped-spirit core: a deep cobalt plasma sphere with a rising
+// luminous flame, layered aurora ribbons and one central ember. No face, mask
+// or silhouette protrudes beyond the sphere, so all five track laps stay clear.
 fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let t = timeNow();
     let pal = chapPal();
@@ -2281,94 +2217,87 @@ fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let wg = clamp(F.h8.z, 0.0, 1.0);
     let ndv = clamp(dot(n, -rd), 0.0, 1.0);
     let rimW = 1.0 - ndv;
-    let q = ghostModel((p - vec3<f32>(0.0, 0.0, JAR_Z)) / heroScale(), ghostBob());
     let pulse = 0.72 + 0.24 * mood + 0.24 * pop + 0.28 * flash + 0.12 * wg;
-    let ang = atan2(q.z, q.x);
-    let swirl = fbm2(vec2<f32>(ang * 1.5 + t * 0.16, q.y * 3.8 - t * 0.13));
-    let swirl2 = fbm2(vec2<f32>(q.x * 10.0 + t * 0.11, q.y * 9.5 - q.z * 7.0 - t * 0.09));
-    let bands = 0.5 + 0.5 * sin(q.y * 21.0 + q.x * 13.0 - t * 0.72 + 3.6 * swirl);
-    let tendril = smoothstep(0.38, 0.86, mix(swirl, bands, 0.48));
-    let veins = pow(clamp(1.0 - abs(2.0 * swirl2 - 1.0), 0.0, 1.0), 3.0);
-    let heartD = length(q - vec3<f32>(0.0, 0.010, GHOST_R * 0.36));
-    let heart = exp(-heartD * heartD * 42.0);
+    let q = ghostModel((p - vec3<f32>(0.0, 0.0, JAR_Z)) / heroScale(), ghostBob());
+    let u = q.x / GHOST_R;
+    let v = q.y / GHOST_R;
+    let w = q.z / GHOST_R;
+    let rr = length(vec2<f32>(u, v));
+    let ang = atan2(v, u);
+    let front = smoothstep(-0.25, 0.62, w);
+
+    let swirl = fbm2(vec2<f32>(ang * 1.35 + t * 0.14, v * 2.9 - t * 0.11));
+    let cloud = fbm2(vec2<f32>(u * 4.2 + 1.15 * sin(v * 5.2 - t * 0.19), v * 4.7 - t * 0.13 + 0.9 * sin(u * 4.4 + t * 0.08)));
+    let fine = fbm2(vec2<f32>(u * 10.5 + t * 0.07, v * 9.4 - w * 5.5 - t * 0.05));
+
+    // Luminous spirit flame rising through the centre (wavy spine, tapered tip).
+    let sway = 0.060 * sin(v * 7.4 + t * 0.62) + 0.030 * sin(v * 13.5 - t * 0.41 + 1.7);
+    let fx = u - sway * smoothstep(-0.55, 0.55, v);
+    let flameW = 0.082 + 0.032 * (0.5 + 0.5 * v);
+    let flame = exp(-pow(fx / flameW, 2.0)) * smoothstep(-0.62, -0.16, v) * (1.0 - smoothstep(0.24, 0.64, v));
+    let flameCore = exp(-pow(fx / 0.028, 2.0)) * smoothstep(-0.38, 0.03, v) * (1.0 - smoothstep(0.16, 0.48, v));
+
+    // Counter-orbiting spectral crescents wrap the flame at uneven radii.
+    let armR1 = 0.54 + 0.065 * sin(ang + 1.10 + t * 0.21);
+    let armA = exp(-pow((rr - armR1) / 0.048, 2.0))
+        * pow(clamp(0.5 + 0.5 * cos(ang - 0.42 - 0.34 * sin(t * 0.23)), 0.0, 1.0), 4.0);
+    let armR2 = 0.71 + 0.050 * sin(ang * 2.0 - t * 0.18);
+    let armB = exp(-pow((rr - armR2) / 0.034, 2.0))
+        * pow(clamp(0.5 + 0.5 * cos(ang + 2.18 + 0.30 * sin(t * 0.17)), 0.0, 1.0), 5.0);
+
+    let ribbonA = pow(clamp(0.5 + 0.5 * sin(v * 13.0 - ang * 2.0 + swirl * 3.6 - t * 0.72), 0.0, 1.0), 8.0)
+        * smoothstep(0.10, 0.42, rr) * (1.0 - smoothstep(0.84, 0.99, rr));
+    let ribbonB = pow(clamp(0.5 + 0.5 * sin(v * 19.0 + ang - rr * 4.5 + cloud * 3.6 + t * 0.48), 0.0, 1.0), 14.0)
+        * smoothstep(0.08, 0.34, rr) * (1.0 - smoothstep(0.86, 1.0, rr));
+    let veins = pow(clamp(1.0 - abs(2.0 * fine - 1.0), 0.0, 1.0), 4.0);
+    let sparks = pow(clamp(0.5 + 0.5 * sin(u * 47.0 + cloud * 5.0 + t * 0.70) * sin(v * 43.0 - swirl * 4.0 - t * 0.55), 0.0, 1.0), 20.0);
+
+    // Two asymmetric forked arcs of static electricity thread the vortex.
+    let bolt1x = 0.23 * sin(v * 5.4 + t * 0.42 + swirl * 1.8) + 0.072 * sin(v * 12.5 - t * 0.35);
+    let boltA = exp(-pow((u - bolt1x) / 0.023, 2.0)) * smoothstep(-0.60, -0.28, v) * (1.0 - smoothstep(0.28, 0.56, v))
+        * (0.62 + 0.38 * sin(v * 13.0 + t * 0.82 + swirl * 3.0));
+    let bolt2x = -0.20 + 0.26 * sin(v * 3.9 - t * 0.31 + 1.5) + 0.090 * sin(v * 9.5 + t * 0.26);
+    let boltB = exp(-pow((u - bolt2x) / 0.020, 2.0)) * smoothstep(-0.48, -0.18, v) * (1.0 - smoothstep(0.35, 0.62, v))
+        * (0.58 + 0.42 * sin(v * 11.0 - t * 0.68 + 0.8));
+
+    let hd = q - vec3<f32>(0.0, -0.010, GHOST_R * 0.30);
+    let heart = exp(-dot(hd, hd) * 118.0);
+    let heartHalo = exp(-dot(hd, hd) * 26.0);
     let keyWrap = clamp((dot(n, normalize(vec3<f32>(-0.38, 0.56, 0.74))) + 0.45) / 1.45, 0.0, 1.0);
     let warmD = pow(clamp(dot(n, normalize(vec3<f32>(0.68, 0.16, 0.72))), 0.0, 1.0), 2.2);
-    let cDeep = vec3<f32>(0.0015, 0.0055, 0.0360) + pal.ghost * 0.0015;
-    let cBlue = mix(vec3<f32>(0.014, 0.070, 0.520), pal.ghost, 0.10);
+
+    let cDeep = vec3<f32>(0.0018, 0.0065, 0.0400) + pal.ghost * 0.0010;
+    let cBlue = mix(vec3<f32>(0.014, 0.068, 0.500), pal.ghost, 0.08);
     let cCyan = vec3<f32>(0.10, 0.47, 1.00);
-    let cIce = vec3<f32>(0.42, 0.78, 1.00);
-    let cWhite = vec3<f32>(0.82, 0.95, 1.00);
-    let cWarm = vec3<f32>(1.00, 0.60, 0.28);
-    let armPhase = q.y * 16.0 + ang * 2.0 + 4.2 * swirl - t * 0.86;
-    let spiral = pow(clamp(0.5 + 0.5 * sin(armPhase), 0.0, 1.0), 4.0);
-    let filament = pow(clamp(0.5 + 0.5 * sin(armPhase * 1.6 - 2.4 * swirl2 + t * 0.35), 0.0, 1.0), 12.0);
-    let sparks = pow(max(0.5 + 0.5 * sin(q.x * 53.0 + swirl2 * 4.0 + t * 0.7) * sin(q.y * 47.0 + swirl * 5.0 - t * 0.9), 0.0), 12.0);
-    let ribbonA = pow(0.5 + 0.5 * sin(q.y * 19.0 + ang * 3.0 + q.z * 7.0 + 3.0 * swirl - t * 0.92), 3.0);
-    let ribbonB = pow(0.5 + 0.5 * sin(q.y * 27.0 - ang * 2.0 - q.x * 11.0 + swirl2 * 4.0 + t * 0.63), 5.0);
+    let cIce = vec3<f32>(0.46, 0.80, 1.00);
+    let cWhite = vec3<f32>(0.88, 0.97, 1.00);
+    let cWarm = vec3<f32>(1.00, 0.58, 0.26);
 
-    let rNorm = length(q.xy) / GHOST_R;
-    let rings = 0.5 + 0.5 * sin(rNorm * 13.0 + 4.2 * swirl - t * 0.78);
-    // Luminous cobalt plasma with electric ribbons. The metal mask sits dark
-    // against it, so the plasma is the light and the visage is the negative.
-    // Deep sapphire body sits low; luminous currents, ribbons and veins are
-    // layered on top at full strength so the plasma has crisp cobalt contrast
-    // instead of washing into pale milky glass.
-    var e = cDeep * 0.52 + cBlue * (0.15 + 0.12 * keyWrap) * (0.56 + 0.44 * swirl2);
-    e = e + cBlue * rings * (0.045 + 0.035 * keyWrap);
-    e = e * vec3<f32>(0.48, 0.62, 1.04);
-    e = e + cCyan * tendril * tendril * (0.10 + 0.09 * keyWrap) * (0.55 + 0.45 * swirl);
-    e = e + cCyan * spiral * (0.28 + 0.25 * keyWrap) * (0.55 + 0.45 * pulse);
-    e = e + cIce * filament * (0.42 + 0.20 * pulse) * (0.35 + 0.65 * smoothstep(0.12, 0.80, rNorm));
-    e = e + mix(cCyan, cIce, 0.65) * ribbonA * (0.44 + 0.18 * keyWrap);
-    e = e + cIce * ribbonB * (0.26 + 0.11 * pulse);
-    e = e + cCyan * veins * 0.19 * (0.55 + 0.45 * swirl);
-    e = e + mix(cCyan, cIce, 0.62) * heart * (0.24 + 0.10 * pulse);
-    e = e + cWhite * sparks * 0.16;
-    e = e + cCyan * rimW * rimW * (0.90 + 0.30 * pulse);
-    e = e + cWhite * pow(rimW, 5.5) * (0.32 + 0.14 * flash);
-    e = e + cWarm * warmD * (0.12 + 0.04 * mood);
-    e = e + cWarm * pow(max(dot(n, normalizeSafe(vec3<f32>(0.68, 0.16, 0.72) - rd)), 0.0), 28.0) * 0.08;
-    // Push the plasma into saturated deep cobalt; the cold ribbons stay bright.
-    e = e * vec3<f32>(0.48, 0.60, 0.82);
+    // Abyssal cobalt depth with restrained nebula clouds; brighten the body
+    // separately so crisp arcs, ribbons and the core stay brilliant over it.
+    var e = cDeep * 0.62 + cBlue * (0.108 + 0.072 * keyWrap) * (0.52 + 0.48 * cloud);
+    e = e + cBlue * smoothstep(0.52, 0.92, swirl) * (0.055 + 0.045 * keyWrap);
+    e = e + cBlue * armB * (0.22 + 0.08 * keyWrap);
+    e = e * vec3<f32>(0.56, 0.66, 0.92);
+    e = e + mix(cCyan, cIce, 0.55) * armA * (0.30 + 0.10 * pulse);
+    e = e + cCyan * flame * (0.15 + 0.08 * keyWrap);
+    e = e + cIce * flameCore * (0.40 + 0.17 * pulse);
+    e = e + cCyan * boltA * (0.38 + 0.10 * pulse);
+    e = e + mix(cCyan, cIce, 0.68) * boltB * (0.30 + 0.08 * pulse);
+    e = e + mix(cCyan, cIce, 0.64) * ribbonA * (0.31 + 0.09 * keyWrap);
+    e = e + cIce * ribbonB * (0.23 + 0.08 * pulse);
+    e = e + cCyan * veins * (0.11 + 0.05 * cloud);
+    e = e + cCyan * sparks * 0.14;
+    e = e + mix(cCyan, cWhite, 0.78) * heart * (1.10 + 0.34 * pulse);
+    e = e + mix(cCyan, cBlue, 0.38) * heartHalo * 0.22;
+    e = e + cCyan * rimW * rimW * (0.44 + 0.14 * pulse);
+    e = e + cWhite * pow(rimW, 5.5) * (0.32 + 0.10 * flash);
+    e = e + cWarm * warmD * (0.10 + 0.04 * mood);
+    e = e + cWarm * pow(max(dot(n, normalizeSafe(vec3<f32>(0.68, 0.16, 0.72) - rd)), 0.0), 26.0) * 0.07;
 
-    // Camera-facing forgewrought mask: dark iridescent metal suspended in the
-    // plasma. Hollow cutouts expose two blazing cyan eyes, while the raised
-    // rim, brow, cheek facets, nose ridge and diamond sigil catch cold light.
-    let cam = cameraBasis(F.h0.y);
-    let vq = vec3<f32>(dot(q, cam.rt), dot(q, cam.up), -dot(q, cam.fw));
-    let vu = vq.x / GHOST_R;
-    let vv = vq.y / GHOST_R;
-    let vis = orbVisage(vq);
-    let eyeCut = clamp(vis.eye * vis.mask, 0.0, 1.0);
-    let solid = clamp(vis.mask * (1.0 - eyeCut), 0.0, 1.0);
-    let metalShade = clamp(0.42 + 0.46 * (-vu * 0.72 + vv * 0.55) + 0.14 * swirl2, 0.08, 1.15);
-    var maskCol = mix(vec3<f32>(0.0004, 0.0009, 0.0024), vec3<f32>(0.004, 0.009, 0.024), smoothstep(0.12, 0.92, metalShade));
-    maskCol = maskCol * (1.0 - 0.86 * vis.socket);
-    maskCol = maskCol + vec3<f32>(0.06, 0.12, 0.24) * (vis.brow * 0.24 + vis.cheek * 0.18 + vis.ridge * 0.30 + vis.chin * 0.14);
-    let leftLit = clamp(0.52 - vu * 0.55 + vv * 0.22, 0.0, 1.0);
-    let bevelCol = mix(vec3<f32>(0.006, 0.018, 0.045), vec3<f32>(0.26, 0.43, 0.70), leftLit);
-    maskCol = maskCol + bevelCol * vis.rim * 0.42;
-    maskCol = maskCol + vec3<f32>(1.00, 0.58, 0.26) * vis.rim * smoothstep(0.08, 0.66, vu) * 0.20;
-    let engrave = 0.5 + 0.5 * sin((vu * 24.0 + vv * 4.0) + 2.0 * swirl);
-    maskCol = maskCol * (0.90 + 0.14 * engrave);
-    let faceSpec = exp(-pow((vu + 0.16) / 0.085, 2.0) - pow((vv - 0.36) / 0.22, 2.0));
-    maskCol = maskCol + vec3<f32>(0.18, 0.32, 0.56) * faceSpec * 0.07 * (1.0 - vis.socket);
-
-    e = e + mix(cCyan, cWhite, 0.36) * vis.halo * (0.15 + 0.05 * pulse) * (1.0 - solid);
-    e = mix(e, maskCol, solid * 0.988);
-    let socketRim = clamp(vis.socket - vis.eye, 0.0, 1.0) * vis.mask;
-    e = e + cCyan * socketRim * (0.075 + 0.03 * pulse);
-    let eyeCol = cCyan * (0.58 + 0.18 * pulse)
-        + mix(cCyan, cWhite, 0.80) * vis.pupil * (1.95 + 0.55 * pulse);
-    e = mix(e, eyeCol, eyeCut);
-    e = e + mix(cCyan, cWhite, 0.55) * vis.sigil * (1.45 + 0.40 * pulse);
-
-    // One thin ribbon of plasma drifts in front of the mask's lower edge for depth.
-    let frontWisp = pow(clamp(0.5 + 0.5 * sin(vv * 7.0 + vu * 13.0 + 2.6 * swirl - t * 0.8), 0.0, 1.0), 8.0)
-        * smoothstep(-0.64, -0.30, vv) * (1.0 - smoothstep(0.02, 0.28, vv));
-    e = e + cCyan * frontWisp * 0.16 * (1.0 - 0.60 * eyeCut);
+    let frontGlow = 0.88 + 0.12 * front;
     let glow = 1.0 + 0.07 * mood + 0.11 * pop + 0.12 * flash + 0.06 * wg;
-    return e * glow;
+    return e * frontGlow * glow;
 }
 
 fn ghostOrbOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
@@ -2378,25 +2307,18 @@ fn ghostOrbOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
     let pop = clamp(F.h5.z, 0.0, 1.0);
     let flash = clamp(F.h1.w, 0.0, 1.0);
     let mood = clamp(F.h1.z, 0.0, 1.0);
-    let ang = atan2(q.z, q.x);
-    let swirl = fbm2(vec2<f32>(ang * 1.5 + t * 0.16, q.y * 3.8 - t * 0.13));
-    let bands = 0.5 + 0.5 * sin(q.y * 21.0 + q.x * 13.0 - t * 0.72 + 3.6 * swirl);
-    let wisp = smoothstep(0.30, 0.86, mix(swirl, bands, 0.48));
-    let heartD = length(q - vec3<f32>(0.0, 0.010, GHOST_R * 0.36));
-    let heart = exp(-heartD * heartD * 34.0);
-    // Translucent cobalt plasma; the forged mask and blazing eye cutouts are
-    // nearly opaque so the silhouette stays crisp against bright swirls.
-    var a = 0.050 + 0.105 * smoothstep(0.0, 0.90, ndv);
-    a = a * (0.82 + 0.18 * wisp);
-    a = a + 0.10 * heart * (0.72 + 0.28 * ndv);
-    a = a + 0.05 * pow(1.0 - ndv, 3.0);
-    let cam = cameraBasis(F.h0.y);
-    let vq = vec3<f32>(dot(q, cam.rt), dot(q, cam.up), -dot(q, cam.fw));
-    let vis = orbVisage(vq);
-    a = mix(a, 0.88 + 0.07 * ndv, clamp(vis.mask * 0.96, 0.0, 1.0));
-    a = mix(a, 0.94, vis.eye * vis.mask);
-    a = a + 0.05 * pop + 0.04 * flash + 0.008 * mood;
-    return clamp(a, 0.05, 0.95);
+    let ang = atan2(q.y, q.x);
+    let swirl = fbm2(vec2<f32>(ang * 1.35 + t * 0.14, q.y * 2.9 - t * 0.11));
+    let heartD = length(q - vec3<f32>(0.0, -0.010, GHOST_R * 0.30));
+    let heart = exp(-heartD * heartD * 46.0);
+    // Opaque deep-cobalt core so the glass never looks like milky blue fog;
+    // the silhouette edge still fades through the glass refraction and TAA.
+    var a = 0.48 + 0.16 * smoothstep(0.05, 0.92, ndv);
+    a = a * (0.88 + 0.12 * swirl);
+    a = a + 0.07 * pow(1.0 - ndv, 3.0);
+    a = a + 0.10 * heart;
+    a = a + 0.05 * pop + 0.04 * flash + 0.006 * mood;
+    return clamp(a, 0.44, 0.90);
 }
 
 // ---------------------------------------------------------------- emissive elements

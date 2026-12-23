@@ -302,6 +302,7 @@ export class Game extends Layout {
     tutMarkShots: i32 = 0;
     tutMarkPops: i32 = 0;
     tutMarkAbsorbed: i32 = 0;
+    tutAutoAim: bool = false;
 
     // Run counter snapshots (merged into totals at run completion)
     seenAbsorbed: i32 = 0;
@@ -950,6 +951,7 @@ export class Game extends Layout {
     // Pointer/touch aim: cast the pointer ray through the packed camera onto
     // the orb plane and hand the table point to the sim.
     private aimFromPointer(px: f64, py: f64): void {
+        this.tutAutoAim = false;
         if (this.w <= 0.0 || this.h <= 0.0) { return; }
         let uvx = <f32>(px / this.w);
         let uvy = <f32>(py / this.h);
@@ -1621,6 +1623,7 @@ export class Game extends Layout {
         this.tutStep = step;
         this.hud.tutStepSeen = step;
         this.hud.tutStepT = this.time;
+        this.tutAutoAim = step == TUT_AIM;
         if (step == TUT_AIM) {
             // Dismissing the WELCOME card releases the frozen sim right away.
             this.sim.startDelay = 0.0;
@@ -2133,8 +2136,10 @@ export class Game extends Layout {
                 } else if (k == 12) {
                     this.beginTransition(ACT_RESTART, 0, TRANS_OUT_DUR, TRANS_IN_DUR);
                 } else if (k == 15) {
+                    this.tutAutoAim = false;
                     this.sim.aimRotate(-0.09);
                 } else if (k == 16) {
+                    this.tutAutoAim = false;
                     this.sim.aimRotate(0.09);
                 } else if (k == 17) {
                     this.trySwap();
@@ -2281,6 +2286,9 @@ export class Game extends Layout {
                 let wasShotOn = this.sim.shotActive;
                 let prevChain = this.sim.chainCount;
                 this.sim.tick(<f32>dt);
+                if (this.tutAutoAim && this.tutOn && this.tutStep == TUT_AIM && this.sim.state == STATE_PLAYING) {
+                    this.sim.aimAtTutorialHead();
+                }
                 if (this.sim.shotsFired > this.seenShotsFired) {
                     this.seenShotsFired = this.sim.shotsFired;
                     this.muzzleT = 1.0;
@@ -2556,14 +2564,14 @@ export class Game extends Layout {
             let touchUI = this.hud.portrait || this.hud.compact;
             t.title = touchUI ? "AIM & TAP TO FIRE" : "AIM & CLICK TO FIRE";
             t.body = touchUI
-                ? "Aim the crystal orb's spirit with the pointer or arrow keys, then tap or press Space to fire."
-                : "Aim the crystal orb's spirit with the pointer or arrow keys, then click or press Space to fire.";
+                ? "Drag to aim the crystal spirit, then tap to fire."
+                : "Move the pointer or arrow keys, then click or press Space to fire.";
         } else if (step == TUT_MATCH) {
             t.title = "SWAP TO MATCH 3";
-            t.body = "Use SWAP to bring the next spirit forward, then fire it into the matching pair to pop three.";
+            t.body = "Swap in the next spirit, then fire it into a matching pair to pop three.";
         } else if (step == TUT_DONE) {
             t.title = "CLEAR THE VEIL";
-            t.body = "Pop matching spirit chains and spare the candles. Don't let the chain close around the spirit orb.";
+            t.body = "Pop matching spirits and spare the candles. Never let the chain reach the veil.";
             t.button = "PLAY";
         }
         t.pointerTappable = t.button != "";
