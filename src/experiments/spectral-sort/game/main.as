@@ -11,8 +11,6 @@ import {
     Sim,
     ORB_Y,
     ORB_RADIUS,
-    HIT_RADIUS,
-    SPACING,
     MODE_CAMPAIGN,
     MODE_DAILY,
     MODE_WEEKLY,
@@ -258,12 +256,6 @@ export class Game extends Layout {
     aimSY: f64 = 0.0;
     aimEX: f64 = 0.0;
     aimEY: f64 = 0.0;
-    aimHit: bool = false;
-    aimTX: f64 = 0.0;
-    aimTY: f64 = 0.0;
-    aimTR: f64 = 30.0;
-    aimMX: f64 = 0.0;
-    aimMY: f64 = 0.0;
     heldR: f64 = 24.0;
     shotHX: f64 = 0.0;
     shotHY: f64 = 0.0;
@@ -339,6 +331,7 @@ export class Game extends Layout {
     srcInsert: AudioSource? = null;
     srcSwap: AudioSource? = null;
     srcVeil: AudioSource? = null;
+    srcDrain: AudioSource? = null;
 
     override init(context: Context): bool {
         this.ctx = context;
@@ -391,6 +384,7 @@ export class Game extends Layout {
         this.srcInsert = context.audio("insert");
         this.srcSwap = context.audio("swap");
         this.srcVeil = context.audio("veil");
+        this.srcDrain = context.audio("drain");
     }
 
     private playSource(src: AudioSource?, volume: f64): void {
@@ -979,67 +973,6 @@ export class Game extends Layout {
         this.gfx.project(sim.guideX, ORB_Y, sim.guideZ, aspect);
         this.aimEX = this.hud.designX(<f64>this.gfx.px);
         this.aimEY = this.hud.designY(<f64>this.gfx.py);
-        // Target orb center + predicted insertion slot along the chain tangent.
-        this.aimHit = false;
-        this.aimTX = this.aimEX;
-        this.aimTY = this.aimEY;
-        this.aimMX = this.aimEX;
-        this.aimMY = this.aimEY;
-        this.aimTR = this.heldR;
-        if (sim.guideHit && sim.chainCount > 0 && sim.state == STATE_PLAYING) {
-            let dx = sim.guideRayDX;
-            let dz = sim.guideRayDZ;
-            let x0 = sim.guideRayX;
-            let z0 = sim.guideRayZ;
-            let bestT: f32 = 1000000.0;
-            let bestI: i32 = -1;
-            let i = 0;
-            while (i < sim.chainCount) {
-                let bx = sim.pathPointX(sim.chainDist[i]);
-                let bz = sim.pathPointZ(sim.chainDist[i]);
-                let fx = x0 - bx;
-                let fz = z0 - bz;
-                let c2 = fx * fx + fz * fz - HIT_RADIUS * HIT_RADIUS;
-                if (c2 <= 0.0) {
-                    if (0.0 < bestT) { bestT = 0.0; bestI = i; }
-                } else {
-                    let b2 = fx * dx + fz * dz;
-                    let disc2 = b2 * b2 - c2;
-                    if (disc2 >= 0.0) {
-                        let t2 = -b2 - <f32>Math.sqrt(<f64>disc2);
-                        if (t2 >= 0.0 && t2 < bestT) { bestT = t2; bestI = i; }
-                    }
-                }
-                i += 1;
-            }
-            if (bestI >= 0) {
-                let bd = sim.chainDist[bestI];
-                let bx2 = sim.pathPointX(bd);
-                let bz2 = sim.pathPointZ(bd);
-                this.gfx.project(bx2, ORB_Y, bz2, aspect);
-                this.aimTX = this.hud.designX(<f64>this.gfx.px);
-                this.aimTY = this.hud.designY(<f64>this.gfx.py);
-                this.gfx.project(bx2 + ORB_RADIUS, ORB_Y, bz2, aspect);
-                let tr1 = Math.abs(this.hud.designX(<f64>this.gfx.px) - this.aimTX);
-                this.gfx.project(bx2, ORB_Y, bz2 + ORB_RADIUS, aspect);
-                let tdx = this.hud.designX(<f64>this.gfx.px) - this.aimTX;
-                let tdy = this.hud.designY(<f64>this.gfx.py) - this.aimTY;
-                let tr2 = Math.sqrt(tdx * tdx + tdy * tdy);
-                this.aimTR = (tr1 + tr2) * 0.5;
-                if (this.aimTR < 8.0) { this.aimTR = 16.0; }
-                // predicted insertion slot: same side math as sim.insertBallAt
-                let txg = sim.pathTangentX(bd);
-                let tzg = sim.pathTangentZ(bd);
-                let dot = (sim.guideX - bx2) * txg + (sim.guideZ - bz2) * tzg;
-                let side: f32 = dot >= 0.0 ? 1.0 : -1.0;
-                let mwx = bx2 + txg * SPACING * 0.5 * side;
-                let mwz = bz2 + tzg * SPACING * 0.5 * side;
-                this.gfx.project(mwx, ORB_Y, mwz, aspect);
-                this.aimMX = this.hud.designX(<f64>this.gfx.px);
-                this.aimMY = this.hud.designY(<f64>this.gfx.py);
-                this.aimHit = true;
-            }
-        }
         // Live shot comet trail endpoints
         if (sim.shotActive && sim.state == STATE_PLAYING) {
             let sy = sim.shotY;
@@ -1591,15 +1524,18 @@ export class Game extends Layout {
                 if (this.extraShake > 0.35) { this.extraShake = 0.35; }
                 this.zoomVel += <f32>0.06 * <f32>pc;
             }
-            if (breach && !practice) {
-                this.playSource(this.srcVeil, 0.88);
-                let endD = sim.pathLength();
-                let bx = sim.pathPointX(endD);
-                let bz = sim.pathPointZ(endD);
-                this.gfx.project(bx, ORB_Y, bz, this.gfx.aspect());
-                let bxD = this.hud.designX(<f64>this.gfx.px);
-                let byD = this.hud.designY(<f64>this.gfx.py) - (this.hud.portrait ? 66.0 : 46.0);
-                this.spawnFloat("SPIRIT LOST", bxD, byD, 2);
+            if (breach) {
+                this.playSource(this.srcDrain, practice ? 0.55 : 0.82);
+                if (!practice) {
+                    this.playSource(this.srcVeil, 0.88);
+                    let endD = sim.pathLength();
+                    let bx = sim.pathPointX(endD);
+                    let bz = sim.pathPointZ(endD);
+                    this.gfx.project(bx, ORB_Y, bz, this.gfx.aspect());
+                    let bxD = this.hud.designX(<f64>this.gfx.px);
+                    let byD = this.hud.designY(<f64>this.gfx.py) - (this.hud.portrait ? 66.0 : 46.0);
+                    this.spawnFloat("SPIRIT LOST", bxD, byD, 2);
+                }
             }
         }
         this.syncRunCounters();
@@ -1719,9 +1655,11 @@ export class Game extends Layout {
             this.sendHaptic(10);
             return;
         }
+        // First run: skip hands off to the real level 0 stream at the track
+        // entry rather than leaving the curated practice chain mid-board.
+        this.startLevel(0);
         this.sim.startDelay = 0.8;
         this.zoomVel += 0.5;
-        this.playUi("click");
         this.sendHaptic(10);
     }
 
@@ -2625,12 +2563,6 @@ export class Game extends Layout {
         v.aimSY = this.aimSY;
         v.aimEX = this.aimEX;
         v.aimEY = this.aimEY;
-        v.aimHit = this.aimHit;
-        v.aimTX = this.aimTX;
-        v.aimTY = this.aimTY;
-        v.aimTR = this.aimTR;
-        v.aimMX = this.aimMX;
-        v.aimMY = this.aimMY;
         v.heldR = this.heldR;
         v.shotOn = this.sim.shotActive && this.sim.state == STATE_PLAYING;
         v.shotHX = this.shotHX;

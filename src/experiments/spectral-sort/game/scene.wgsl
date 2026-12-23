@@ -459,49 +459,58 @@ fn seg2(px: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
 }
 
 // ---------------------------------------------------------------- oval labyrinth track
-// Exact five-lap oval track from track.as/sim.as (chain orbs rest at y = 0.194).
-// Lanes are concentric circles in normalized (u,v) space, mapped to world by
+// Exact five-lap front-arc labyrinth from track.as/sim.as (chain orbs rest at
+// y = 0.194). Lanes are concentric circles in normalized (u,v) space, mapped
+// to world by:
 //   x = TRK_RX * u,  z = TRK_Z0 + TRK_RZ * v.
-// The track circles the bell jar: the route enters at front-center (player
-// side), wraps a full lap around the ghost, and spirals inward through four
-// player-side hairpins to the front veil basin.
-// Total world length ~41.86 units (logical chain length ~31 after view warp).
+// Only the front-half arc (10..170 deg) is carved, so every populated lap sits
+// below/in front of the crystal orb instead of wrapping behind it. The chain
+// enters on the outer-left front point, sweeps down across the foreground to
+// the right, and spirals inward through four side hairpins to the inner-right
+// veil basin. Total world length ~22.48 units (logical chain ~18.6 after view warp).
 const TRK_RX: f32 = 2.00;
 const TRK_RZ: f32 = 2.05;
 const TRK_Z0: f32 = 0.50;
-// Start terminal at front-center outer lane (tracks flip so the entry sits
-// on the player side for the bottom shooter).
-fn trackStart() -> vec2<f32> {
-    return vec2<f32>(0.0, 2.55);
+const TRK_START_X: f32 = -1.96961551;
+const TRK_START_Z: f32 = 0.85597876;
+const TRK_END_X: f32 = 0.86663082;
+const TRK_END_Z: f32 = 0.65663066;
+fn trackXScale() -> f32 {
+    return trackRX() / TRK_RX;
 }
-const TRK_END: vec2<f32> = vec2<f32>(0.0, 1.402);
+fn trackStart() -> vec2<f32> {
+    return vec2<f32>(TRK_START_X * trackXScale(), TRK_START_Z);
+}
+fn trackEnd() -> vec2<f32> {
+    return vec2<f32>(TRK_END_X * trackXScale(), TRK_END_Z);
+}
 // Bell jar / ghost shooter anchor at the track center (matches sim SHOOTER_Z).
 const JAR_Z: f32 = 0.50;
 // Depth sentinel for the backdrop wall / sky in the baked plate.
 const FAR_DEPTH: f32 = 30.0;
-// Normalized arc endpoints (lo < hi) and travel direction (inc for lanes 0,2,4).
-// Lane spans: 320, 300, 320, 300, 320 degrees — full laps around the ghost,
-// with all four hairpins and the entry on the bottom/player side.
-const TRK_R0: f32 = 1.00; const TRK_L0: f32 = 1.57079633; const TRK_H0: f32 = 7.15584993; const TRK_M0: f32 = 4.36332313; const TRK_LEN0: f32 = 5.585054; const TRK_SB0: f32 = 0.000000;
-const TRK_LO0: vec2<f32> = vec2<f32>(0.00000000, 1.00000000); const TRK_HI0: vec2<f32> = vec2<f32>(0.64278761, 0.76604444);
-const TRK_R1: f32 = 0.86; const TRK_L1: f32 = -4.36332313; const TRK_H1: f32 = 0.87266463; const TRK_M1: f32 = -1.74532925; const TRK_LEN1: f32 = 4.502949; const TRK_SB1: f32 = 5.840895;
-const TRK_LO1: vec2<f32> = vec2<f32>(-0.29413732, 0.80813565); const TRK_HI1: vec2<f32> = vec2<f32>(0.55279734, 0.65879822);
-const TRK_R2: f32 = 0.72; const TRK_L2: f32 = -4.36332313; const TRK_H2: f32 = 1.22173048; const TRK_M2: f32 = -1.57079633; const TRK_LEN2: f32 = 4.021239; const TRK_SB2: f32 = 10.618707;
-const TRK_LO2: vec2<f32> = vec2<f32>(-0.24625450, 0.67657869); const TRK_HI2: vec2<f32> = vec2<f32>(0.24625450, 0.67657869);
-const TRK_R3: f32 = 0.58; const TRK_L3: f32 = -4.01425728; const TRK_H3: f32 = 1.22173048; const TRK_M3: f32 = -1.39626340; const TRK_LEN3: f32 = 3.036873; const TRK_SB3: f32 = 14.914808;
-const TRK_LO3: vec2<f32> = vec2<f32>(-0.37281681, 0.44430578); const TRK_HI3: vec2<f32> = vec2<f32>(0.19837168, 0.54502172);
-const TRK_R4: f32 = 0.44; const TRK_L4: f32 = -4.01425728; const TRK_H4: f32 = 1.57079633; const TRK_M4: f32 = -1.22173048; const TRK_LEN4: f32 = 2.457424; const TRK_SB4: f32 = 18.207522;
-const TRK_LO4: vec2<f32> = vec2<f32>(-0.28282655, 0.33705955); const TRK_HI4: vec2<f32> = vec2<f32>(0.00000000, 0.44000000);
-// Normalized cubic hairpins (aligned U-turns at 50/110/70/130 deg), along-offsets and conservative AABBs.
-const TRK_B0_P0: vec2<f32> = vec2<f32>(0.64278761, 0.76604444); const TRK_B0_C1: vec2<f32> = vec2<f32>(0.55009623, 0.84382174); const TRK_B0_C2: vec2<f32> = vec2<f32>(0.46010597, 0.73657552); const TRK_B0_P3: vec2<f32> = vec2<f32>(0.55279734, 0.65879822); const TRK_B0_SB: f32 = 5.585054; const TRK_B0_LEN: f32 = 0.255841;
-const TRK_B0_MN: vec2<f32> = vec2<f32>(0.46010, 0.65879); const TRK_B0_MX: vec2<f32> = vec2<f32>(0.64280, 0.84383);
-const TRK_B1_P0: vec2<f32> = vec2<f32>(-0.29413732, 0.80813565); const TRK_B1_C1: vec2<f32> = vec2<f32>(-0.16633913, 0.85465039); const TRK_B1_C2: vec2<f32> = vec2<f32>(-0.11845631, 0.72309343); const TRK_B1_P3: vec2<f32> = vec2<f32>(-0.24625450, 0.67657869); const TRK_B1_SB: f32 = 10.343844; const TRK_B1_LEN: f32 = 0.274862;
-const TRK_B1_MN: vec2<f32> = vec2<f32>(-0.29415, 0.67657); const TRK_B1_MX: vec2<f32> = vec2<f32>(-0.11845, 0.85466);
-const TRK_B2_P0: vec2<f32> = vec2<f32>(0.24625450, 0.67657869); const TRK_B2_C1: vec2<f32> = vec2<f32>(0.11845631, 0.72309343); const TRK_B2_C2: vec2<f32> = vec2<f32>(0.07057349, 0.59153646); const TRK_B2_P3: vec2<f32> = vec2<f32>(0.19837168, 0.54502172); const TRK_B2_SB: f32 = 14.639946; const TRK_B2_LEN: f32 = 0.274862;
-const TRK_B2_MN: vec2<f32> = vec2<f32>(0.07056, 0.54501); const TRK_B2_MX: vec2<f32> = vec2<f32>(0.24626, 0.72310);
-const TRK_B3_P0: vec2<f32> = vec2<f32>(-0.37281681, 0.44430578); const TRK_B3_C1: vec2<f32> = vec2<f32>(-0.28012544, 0.52208308); const TRK_B3_C2: vec2<f32> = vec2<f32>(-0.19013517, 0.41483686); const TRK_B3_P3: vec2<f32> = vec2<f32>(-0.28282655, 0.33705955); const TRK_B3_SB: f32 = 17.951681; const TRK_B3_LEN: f32 = 0.255841;
-const TRK_B3_MN: vec2<f32> = vec2<f32>(-0.37283, 0.33705); const TRK_B3_MX: vec2<f32> = vec2<f32>(-0.19013, 0.52209);
-const TRK_ALONG: f32 = 2.0256;
+// Normalized arc endpoints (lo < hi) and travel direction. Every lane is the
+// same 160-degree front sector (10..170 deg); travel alternates across the
+// foreground so the four hairpins link lanes at the lower-left/right turns.
+const TRK_R0: f32 = 1.00; const TRK_L0: f32 = 0.17453293; const TRK_H0: f32 = 2.96705973; const TRK_M0: f32 = 1.57079633; const TRK_LEN0: f32 = 2.792527; const TRK_SB0: f32 = 0.000000;
+const TRK_LO0: vec2<f32> = vec2<f32>(0.98480775, 0.17364818); const TRK_HI0: vec2<f32> = vec2<f32>(-0.98480775, 0.17364818);
+const TRK_R1: f32 = 0.86; const TRK_L1: f32 = 0.17453293; const TRK_H1: f32 = 2.96705973; const TRK_M1: f32 = 1.57079633; const TRK_LEN1: f32 = 2.401573; const TRK_SB1: f32 = 3.048368;
+const TRK_LO1: vec2<f32> = vec2<f32>(0.84693467, 0.14933743); const TRK_HI1: vec2<f32> = vec2<f32>(-0.84693467, 0.14933743);
+const TRK_R2: f32 = 0.72; const TRK_L2: f32 = 0.17453293; const TRK_H2: f32 = 2.96705973; const TRK_M2: f32 = 1.57079633; const TRK_LEN2: f32 = 2.010619; const TRK_SB2: f32 = 5.724803;
+const TRK_LO2: vec2<f32> = vec2<f32>(0.70906158, 0.12502669); const TRK_HI2: vec2<f32> = vec2<f32>(-0.70906158, 0.12502669);
+const TRK_R3: f32 = 0.58; const TRK_L3: f32 = 0.17453293; const TRK_H3: f32 = 2.96705973; const TRK_M3: f32 = 1.57079633; const TRK_LEN3: f32 = 1.619666; const TRK_SB3: f32 = 8.010285;
+const TRK_LO3: vec2<f32> = vec2<f32>(0.57118850, 0.10071594); const TRK_HI3: vec2<f32> = vec2<f32>(-0.57118850, 0.10071594);
+const TRK_R4: f32 = 0.44; const TRK_L4: f32 = 0.17453293; const TRK_H4: f32 = 2.96705973; const TRK_M4: f32 = 1.57079633; const TRK_LEN4: f32 = 1.228712; const TRK_SB4: f32 = 9.885792;
+const TRK_LO4: vec2<f32> = vec2<f32>(0.43331541, 0.07640520); const TRK_HI4: vec2<f32> = vec2<f32>(-0.43331541, 0.07640520);
+// Normalized cubic hairpins (side U-turns at 10/170/10/170 deg), along-offsets and conservative AABBs.
+const TRK_B0_P0: vec2<f32> = vec2<f32>(0.98480775, 0.17364818); const TRK_B0_C1: vec2<f32> = vec2<f32>(1.00581918, 0.05448644); const TRK_B0_C2: vec2<f32> = vec2<f32>(0.86794610, 0.03017569); const TRK_B0_P3: vec2<f32> = vec2<f32>(0.84693467, 0.14933743); const TRK_B0_SB: f32 = 2.792527; const TRK_B0_LEN: f32 = 0.255841;
+const TRK_B0_MN: vec2<f32> = vec2<f32>(0.84693467, 0.03017569); const TRK_B0_MX: vec2<f32> = vec2<f32>(1.00581918, 0.17364818);
+const TRK_B1_P0: vec2<f32> = vec2<f32>(-0.84693467, 0.14933743); const TRK_B1_C1: vec2<f32> = vec2<f32>(-0.87055082, 0.01540358); const TRK_B1_C2: vec2<f32> = vec2<f32>(-0.73267773, -0.00890717); const TRK_B1_P3: vec2<f32> = vec2<f32>(-0.70906158, 0.12502669); const TRK_B1_SB: f32 = 5.449941; const TRK_B1_LEN: f32 = 0.274862;
+const TRK_B1_MN: vec2<f32> = vec2<f32>(-0.87055082, -0.00890717); const TRK_B1_MX: vec2<f32> = vec2<f32>(-0.70906158, 0.14933743);
+const TRK_B2_P0: vec2<f32> = vec2<f32>(0.70906158, 0.12502669); const TRK_B2_C1: vec2<f32> = vec2<f32>(0.73267773, -0.00890717); const TRK_B2_C2: vec2<f32> = vec2<f32>(0.59480465, -0.03321791); const TRK_B2_P3: vec2<f32> = vec2<f32>(0.57118850, 0.10071594); const TRK_B2_SB: f32 = 7.735423; const TRK_B2_LEN: f32 = 0.274862;
+const TRK_B2_MN: vec2<f32> = vec2<f32>(0.57118850, -0.03321791); const TRK_B2_MX: vec2<f32> = vec2<f32>(0.73267773, 0.12502669);
+const TRK_B3_P0: vec2<f32> = vec2<f32>(-0.57118850, 0.10071594); const TRK_B3_C1: vec2<f32> = vec2<f32>(-0.59219993, -0.01844580); const TRK_B3_C2: vec2<f32> = vec2<f32>(-0.45432684, -0.04275654); const TRK_B3_P3: vec2<f32> = vec2<f32>(-0.43331541, 0.07640520); const TRK_B3_SB: f32 = 9.629951; const TRK_B3_LEN: f32 = 0.255841;
+const TRK_B3_MN: vec2<f32> = vec2<f32>(-0.59219993, -0.04275654); const TRK_B3_MX: vec2<f32> = vec2<f32>(-0.43331541, 0.10071594);
+const TRK_ALONG: f32 = 2.02283;
 
 // Distance to a cubic Bezier plus its parameter t. 16 chord segments keep the
 // hairpin rails round at native resolution (chord error far below a pixel).
@@ -553,8 +562,8 @@ fn arcClosest(px: vec2<f32>, rr: f32, qa: f32, R: f32, lo: f32, hi: f32, mid: f3
     return vec2<f32>(dHi, sHi);
 }
 
-// Aspect-aware track width: portrait narrows the ring in X so the encircling
-// oval fills the tall screen without clipping outer orbs or shrinking the jar.
+// Aspect-aware track width: portrait narrows the front fan in X so the nested
+// arcs fill the tall screen without clipping outer orbs or shrinking the jar.
 fn trackRX() -> f32 {
     let t = smoothstep(0.55, 1.05, F.h0.y);
     return mix(1.48, 2.00, t);
@@ -567,14 +576,14 @@ fn trackInfo(px: vec2<f32>) -> vec2<f32> {
     let q = vec2<f32>(px.x / trx, (px.y - TRK_Z0) / TRK_RZ);
     let rr = length(q);
     let qa = atan2(q.y, q.x);
-    var best = arcClosest(q, rr, qa, TRK_R0, TRK_L0, TRK_H0, TRK_M0, true, TRK_SB0, TRK_LO0, TRK_HI0, TRK_LEN0);
-    let a1 = arcClosest(q, rr, qa, TRK_R1, TRK_L1, TRK_H1, TRK_M1, false, TRK_SB1, TRK_LO1, TRK_HI1, TRK_LEN1);
+    var best = arcClosest(q, rr, qa, TRK_R0, TRK_L0, TRK_H0, TRK_M0, false, TRK_SB0, TRK_LO0, TRK_HI0, TRK_LEN0);
+    let a1 = arcClosest(q, rr, qa, TRK_R1, TRK_L1, TRK_H1, TRK_M1, true, TRK_SB1, TRK_LO1, TRK_HI1, TRK_LEN1);
     if (a1.x < best.x) { best = a1; }
-    let a2 = arcClosest(q, rr, qa, TRK_R2, TRK_L2, TRK_H2, TRK_M2, true, TRK_SB2, TRK_LO2, TRK_HI2, TRK_LEN2);
+    let a2 = arcClosest(q, rr, qa, TRK_R2, TRK_L2, TRK_H2, TRK_M2, false, TRK_SB2, TRK_LO2, TRK_HI2, TRK_LEN2);
     if (a2.x < best.x) { best = a2; }
-    let a3 = arcClosest(q, rr, qa, TRK_R3, TRK_L3, TRK_H3, TRK_M3, false, TRK_SB3, TRK_LO3, TRK_HI3, TRK_LEN3);
+    let a3 = arcClosest(q, rr, qa, TRK_R3, TRK_L3, TRK_H3, TRK_M3, true, TRK_SB3, TRK_LO3, TRK_HI3, TRK_LEN3);
     if (a3.x < best.x) { best = a3; }
-    let a4 = arcClosest(q, rr, qa, TRK_R4, TRK_L4, TRK_H4, TRK_M4, true, TRK_SB4, TRK_LO4, TRK_HI4, TRK_LEN4);
+    let a4 = arcClosest(q, rr, qa, TRK_R4, TRK_L4, TRK_H4, TRK_M4, false, TRK_SB4, TRK_LO4, TRK_HI4, TRK_LEN4);
     if (a4.x < best.x) { best = a4; }
     // Hairpin Beziers are only sampled when their normalized control-hull box
     // can beat the current arcs (saves most cubic evaluations across the table).
@@ -1106,16 +1115,18 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
             let stud = min(length(vec2<f32>(sX, oq.y)), length(vec2<f32>(sZ, oq.y))) - 0.008;
             if (stud < d) { d = stud; m = 1.0; }
         }
-        let eRel = p.xz - TRK_END;
+        let tEnd = trackEnd();
+        let eRel = p.xz - tEnd;
         if (dot(eRel, eRel) < 0.080) {
-            let eC = p - vec3<f32>(TRK_END.x, 0.114, TRK_END.y);
+            let eC = p - vec3<f32>(tEnd.x, 0.114, tEnd.y);
             let ringE1 = sdTorusY(eC, 0.102, 0.0105);
             if (ringE1 < d) { d = ringE1; m = 1.0; }
             let ringE2 = sdTorusY(eC - vec3<f32>(0.0, -0.010, 0.0), 0.124, 0.0052);
             if (ringE2 < d) { d = ringE2; m = 1.0; }
-            // local gate plane: gx across the lane, gz along travel, ay = height
-            let gx = dot(eRel, vec2<f32>(0.8660254, 0.5));
-            let gz = dot(eRel, vec2<f32>(0.5, -0.8660254));
+            // local gate plane at the inner-right basin: gx across the lane,
+            // gz along the incoming travel direction (10 deg decreasing).
+            let gx = dot(eRel, vec2<f32>(0.98480775, 0.17364818));
+            let gz = dot(eRel, vec2<f32>(0.17364818, -0.98480775));
             let ay = p.y - 0.135;
             let rA = 0.124;
             // two mirrored crescent horns rising from the lane edges and
@@ -1132,7 +1143,7 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
             let kR = length(vec3<f32>(gx - rA, ay, gz)) - 0.017;
             if (kR < d) { d = kR; m = 1.0; }
             // floating spirit jewel nested in the open crown of the crescent
-            let jewel = sdEllipsoid(p - vec3<f32>(TRK_END.x, 0.292, TRK_END.y), vec3<f32>(0.025, 0.039, 0.025));
+            let jewel = sdEllipsoid(p - vec3<f32>(tEnd.x, 0.292, tEnd.y), vec3<f32>(0.025, 0.039, 0.025));
             if (jewel < d) { d = jewel; m = 22.0; }
         }
     }
@@ -1701,16 +1712,18 @@ fn tableInlay(p: vec3<f32>) -> vec3<f32> {
     // which broke into dotted sparkle at phone resolution.
     brass = max(brass, trackBand(td - 0.0420, 0.0082, 0.0068) * topInk);
 
-    // ---- ornamental ends: origin seal (spirits enter) + veil basin (spirits drain)
-    let ds0 = length(p.xz - trackStart());
+    // ---- ornamental ends: left-front origin seal + right-front veil basin
+    let s0 = trackStart();
+    let ds0 = length(p.xz - s0);
     dark = max(dark, (1.0 - smoothstep(0.036, 0.048, ds0)) * 0.94);
     brass = max(brass, polyMask(ds0 - 0.060, 0.0042) * topInk);
     pearl = max(pearl, (1.0 - smoothstep(0.014, 0.024, ds0)) * topInk);
     // small compass cross in the origin well
-    let scx = abs(p.x - trackStart().x);
-    let scz = abs(p.z - trackStart().y);
+    let scx = abs(p.x - s0.x);
+    let scz = abs(p.z - s0.y);
     brass = max(brass, (1.0 - smoothstep(0.004, 0.008, min(scx, scz))) * (1.0 - smoothstep(0.026, 0.036, ds0)) * 0.82 * topInk);
-    let de0 = length(p.xz - TRK_END);
+    let e0 = trackEnd();
+    let de0 = length(p.xz - e0);
     dark = max(dark, (1.0 - smoothstep(0.054, 0.070, de0)) * 0.96);
     brass = max(brass, polyMask(de0 - 0.088, 0.0056) * topInk);
     brass = max(brass, polyMask(de0 - 0.104, 0.0034) * 0.82 * topInk);
@@ -3930,7 +3943,7 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
         let ringS = polyMask(dsE - 0.060, 0.0055) * 0.55 + (1.0 - smoothstep(0.014, 0.028, dsE)) * 0.75;
         em = em + mix(gold, cyan, 0.32) * ringS * ew * 0.52 * topInk;
     }
-    let deE = length(p.xz - TRK_END);
+    let deE = length(p.xz - trackEnd());
     if (deE < 0.14) {
         let ew = 0.62 + 0.38 * sin(t * 2.0 + 0.9);
         let well = (1.0 - smoothstep(0.026, 0.046, deE)) * 0.85;
@@ -4761,17 +4774,20 @@ struct CamRig {
 // reusable every frame; the dynamic shader uses the identical basis for
 // orb rays and depth tests.
 fn cameraBasis(aspect: f32) -> CamRig {
-    // Tilted macro stage matching camera.as: a telephoto rig ~36.9 deg down in
-    // landscape and a closer high-angle rig in portrait, centered on the
-    // encircling oval and the bell jar inside it.
+    // Tilted macro stage matching camera.as: telephoto landscape frames the
+    // inverted front fan below the orb; tall phones use the close portrait
+    // rig, while wide portrait (16:9 / tablets) tilts down and pulls back to
+    // keep the front lanes above the bottom dock and Banish plaque.
     let land = smoothstep(0.90, 1.35, aspect);
+    let wide = smoothstep(0.48, 0.54, aspect) * (1.0 - land);
     let portRo = vec3<f32>(0.0, 6.935, 4.437);
     let landRo = vec3<f32>(0.0, 11.108, 15.015);
-    let portTa = vec3<f32>(0.0, -0.563, 0.379);
+    let portTa = vec3<f32>(0.0, mix(-0.563, -1.80, wide), 0.379);
     let landTa = vec3<f32>(0.0, -0.323, -0.229);
     let baseRo = mix(portRo, landRo, vec3<f32>(land));
     let baseTa = mix(portTa, landTa, vec3<f32>(land));
-    let portF = min(2.063 * aspect / 0.462, 3.20);
+    let portCap = mix(3.20, 2.75, wide);
+    let portF = min(2.063 * aspect / 0.462, portCap);
     var focal = mix(portF, 10.790, land);
     if (aspect > 1.7777778) {
         let t = (aspect - 1.7777778) / 0.3888889;

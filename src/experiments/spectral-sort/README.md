@@ -14,19 +14,27 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   board. The tilted 3D camera keeps radial aiming intuitive around the orb; a shot inserts
   where it strikes, **3 or more matching** in a row pop, gaps accelerate closed, and newly
   joined groups cascade for combo bonus.
-- **The chain** spirals along a long five-lap oval labyrinth that fully encloses the spirit orb
-  (41.86 world units; ~33 logical after view warp) built from concentric 300–320° arcs in
-  normalized space and four tangent-continuous player-side hairpins. The chain enters at
-  the front-center outer lane (player side), wraps around the ghost, and spirals inward to
-  the front veil basin. The table's raised occult track follows the exact same route. If its head reaches the veil basin, a
-  spectral breach flare swallows the lead pearl, a candle is extinguished and the chain is pushed back; lose all candles and the
-  run ends. Clearing the queue shatters the jar and frees the spirit (`Spirit Unbound`); campaign stars count candles lost
-  (3/2/1 for 0/1/2+ lost, so a flawless clear at any difficulty earns three stars).
+- **The chain** spirals along a five-lap inverted front-arc labyrinth in the visible
+  foreground below the crystal orb (22.48 world units; ~18.6 logical after view warp).
+  Five nested 160° arcs (10°–170° in normalized oval space) sweep the lower playfield
+  and turn through four side hairpins. The chain enters at the outer-left front seal,
+  sweeps across the foreground to the right, and spirals inward to the inner-right veil
+  basin. No lane passes behind the orb, so the whole populated, shootable playfield sits
+  in front of and below it. The table's raised occult track follows the exact same route.
+  Every wave starts with its tail on the left-front entry seal and new stream pearls
+  spawn there, so orbs visibly emerge from the start of the track rather than popping in
+  mid-board. If the lead reaches the veil basin, the opened drain well visibly swirls the
+  leading pearls down through the front lip with a layered drain SFX, a spectral breach
+  flare, a candle extinguishes and the chain is pushed back; lose all candles and the run
+  ends. Clearing the queue shatters the jar and frees the spirit (`Spirit Unbound`);
+  campaign stars count candles lost (3/2/1 for 0/1/2+ lost, so a flawless clear at any
+  difficulty earns three stars).
 - **Orb kinds:** normal colours, **wildcard** (joker, matches any colour), and veiled/
   cursed spirit variants that award bonus points and feed collection stats.
 - **Spirit Burst / Banish:** every match charges a spectral meter starting at 65% at run
   start (+6% per popped orb, +8% per cascade, +2.5% per special orb). At full charge the
-  **BANISH** plaque (left of the dock on desktop, above it in portrait) lights ready; tap it
+  **BANISH** plaque (right-aligned directly above the held/next/swap tray on every
+  layout, clear of the front lanes) lights ready; tap it
   or press `B` to arm, and the next fired orb becomes a pearl-gold bomb. It detonates on
   contact, clearing a 0.72-unit neighborhood of the chain (usually 5–8 orbs) regardless of
   colour, grants +80 bonus, triggers a short slow-motion burst, and cascades naturally
@@ -36,12 +44,18 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   live `SCORE ×1.x` multiplier beneath the combo readout. As the chain lead closes within
   2.6 units of the veil basin, an ember ring pulses at the gate and a restrained top-center
   warning shifts from `VEIL CLOSING` to `BREACH IMMINENT`.
-- **Shooter:** spirit emitter inside the crystal orb at (0, 0.30, 0.50) with full-circle aim,
-  held orb + next-orb preview + swap; shooter orb colours are always drawn from colours
+- **Shooter:** spirit emitter inside the crystal orb with the front socket at (0, 0.14, 0.72)
+  and full-circle aim, held orb + next-orb preview + swap; shooter orb colours are always drawn from colours
   present in the active chain so streams cannot become unwinnable. Fired orbs fly at 4.0 u/s
-  with swept collision and follow a straight ray; the aim thread stops at the first target
-  or the table rim. Shots never ricochet: crossing the lacquered rim or running out of
-  lifetime shatters the orb in a spectral burst instead of vanishing.
+  with swept collision and follow a straight ray; the aim thread stops at the first target,
+  the central crystal orb's projected glass silhouette, or the table rim. The central orb
+  is solid to spirit shots: a shot whose swept path crosses it breaks against the glass in
+  a spectral miss, so the ghost cannot be shot through. Outside the tutorial the aim
+  thread is a short directional guide (with a quiet endpoint diamond) rather than a full
+  line to a highlighted target, and no target ring or predicted-insertion marker is shown.
+  Shots never ricochet: crossing the lacquered rim or running out of lifetime shatters the
+  orb in a spectral burst instead of vanishing. In the inverted front layout every aim
+  ray and target orb stays below the central orb and fully in view.
 - **Difficulty (Novice / Normal / Hard / Nightmare):** cycle the chip on the title screen or in
   the pause header; it persists in save `SS4`. Tiers tune chain speed, end-of-wave
   acceleration, candle cap, firing cadence, post-breach grace, combo timing, score and
@@ -62,7 +76,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   each level's cleared fraction rises.
 - **Tutorial:** four-step interactive practice flow — welcome card, aim/fire step,
   swap-into-matching-pair step (curated amber opener, violet pairs and teal singles so
-  SWAP is required), done card — with skip/replay support.
+  SWAP is required), done card — with skip/replay support. Welcome/done cards and the
+  desktop AIM card sit in the upper window so the front playfield remains visible;
+  skipping the first-run tutorial hands off to a clean level 0 stream at the track entry.
 - **Meta:** Spirit Album (60 photographs, 12 centerpieces, 24 curios, 80 honors), save v4
   (`SS4:...`, adds difficulty; migrates SS1/SS2/SS3), toasts, streaks, bests, result modals.
 
@@ -81,11 +97,12 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 
 ## Audio & music — v11
 
-- **SFX (43 WAVs, `game/audio/`, generated by `tools/gen-sfx.ts` with agy):** tactile
+- **SFX (44 WAVs, `game/audio/`, generated by `tools/gen-sfx.ts` with agy):** tactile
   glass-marble pop family `hit_{hue}_{tier}` (5 hue timbres × 5 combo tiers), wild,
   crack/veiled, manifest, miss, candle snuff, win/lose, ascending star reveals, UI
   click/back/start, seamless ambient bed, **launch**, **insert**, **swap**, plus
-  **veil** (breach surge) one-shots. Deterministic,
+  **veil** (breach surge) and **drain** (four descending liquid gulp-plops, lip clacks
+  and a low glint as pearls fall through the basin well) one-shots. Deterministic,
   unique SHA-256, peak-normalized 16-bit PCM mono.
 - **Procedural score engine (`web/music.ts`):** Web Audio layers — detuned pad, formant
   choir, drawbar organ, celesta/music-box bells, harp arpeggios, warm bass, heartbeat/
@@ -250,7 +267,7 @@ game/
                    aim, queue streaming, swept collision/insertion, match/cascade,
                    combo/score, candles/breach/rewind, curated tutorial wave, practice
                    loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
-  sim_test.as      68 AnimaScript tests
+  sim_test.as      70 AnimaScript tests
   difficulty.as    shared Novice/Normal/Hard/Nightmare balance profiles
   levels.as        generated 300-level campaign queue/name/speed/colour bank
   collection.as    generated Spirit Album data + unlock helpers
@@ -312,7 +329,7 @@ arrows may repeat; reset to 0 after read), `ready`, `cursor` (0 default, 1 point
 # Rive CLI (v1.15.0, ~/.rive/bin)
 cd src/experiments/spectral-sort
 rive game --verify                    # compile scripts + WGSL, 0 errors / 0 warnings
-rive game --test                      # Zuma simulation tests (68/68)
+rive game --test                      # Zuma simulation tests (70/70)
 rive game --commands                  # scripted flows: pointer/key/data/screenshot/viewport
 rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)

@@ -12,7 +12,7 @@ import {
     LEVEL_COLORS,
     LEVEL_CANDLES,
 } from "./levels";
-import { cameraForeshorten, trackRX } from "./camera";
+import { cameraForeshorten, cameraProjectScreen, trackRX } from "./camera";
 import {
     DIFF_NORMAL,
     DIFF_SPEED,
@@ -38,8 +38,6 @@ import {
     TRACK_LANE_A0,
     TRACK_LANE_A1,
     TRACK_HANDLES,
-    TRACK_END_X,
-    TRACK_END_Z,
 } from "./track";
 
 export const MAX_QUEUE: i32 = 128;
@@ -101,6 +99,12 @@ export const HIT_RADIUS: f32 = 0.144;
 export const SHOOTER_X: f32 = 0.0;
 export const SHOOTER_Y: f32 = 0.14;
 export const SHOOTER_Z: f32 = 0.72;
+// Central crystal spirit orb (mirrors scene.wgsl GHOST_ORB_Y / GHOST_GLASS_R).
+// Shots that visually cross its silhouette shatter against the glass instead
+// of passing through the ghost.
+export const GHOST_ORB_Z: f32 = 0.50;
+export const GHOST_ORB_Y: f32 = 0.585;
+export const GHOST_GLASS_R: f32 = 0.352;
 export const SHOT_SPEED: f32 = 4.0;
 export const SHOT_LIFE: f32 = 2.2;
 export const FIRE_COOLDOWN: f32 = 0.16;
@@ -142,6 +146,8 @@ export const POP_FX_DUR: f32 = 0.24;
 export const MAX_POP_FX: i32 = 8;
 export const MISS_FX_DUR: f32 = 0.62;
 export const BREACH_FX_DUR: f32 = 1.05;
+export const DRAIN_FX_DUR: f32 = 0.78;
+export const MAX_DRAIN_ORBS: i32 = 4;
 
 // Linear map from legacy radial speed (rad/s) to world units/s.
 export function speedFromRad(rad: f32): f32 {
@@ -735,6 +741,13 @@ export class Sim {
     pathForeshorten: f32 = 0.600;
     pathRX: f32 = TRACK_RX;
     pathReady: bool = false;
+    viewAspect: f32 = 1.7777778;
+    ghostScrX: f32 = 0.0;
+    ghostScrY: f32 = 0.0;
+    ghostScrR: f32 = 0.0;
+    projA: StaticArray<f32> = new StaticArray<f32>(4);
+    projB: StaticArray<f32> = new StaticArray<f32>(4);
+    projC: StaticArray<f32> = new StaticArray<f32>(4);
 
     // ---- orb queue / stream
     queue: StaticArray<i32> = new StaticArray<i32>(MAX_QUEUE);
@@ -877,8 +890,12 @@ export class Sim {
     breachFxX: f32 = 0.0;
     breachFxZ: f32 = 0.0;
     breachFxHue: i32 = 0;
+    drainFxT: f32 = 0.0;
+    drainCount: i32 = 0;
+    drainHue: StaticArray<i32> = new StaticArray<i32>(MAX_DRAIN_ORBS);
 
     constructor() {
+        this.setPathView(1.7777778);
         this.ensurePath();
         this.loadLevel(0);
     }
@@ -890,6 +907,8 @@ export class Sim {
     // Match the stage camera's vertical foreshortening so logical chain
     // spacing maps to uniform apparent spacing in either landscape or portrait.
     setPathView(aspect: f32): void {
+        this.viewAspect = aspect;
+        this.updateGhostScreen();
         // Tilted 3D stage camera: ground-plane z tangents project at
         // sin(downward tilt) (0.600 landscape, 0.898 portrait phone).
         let k: f32 = cameraForeshorten(aspect);
@@ -905,11 +924,47 @@ export class Sim {
         }
     }
 
+    private updateGhostScreen(): void {
+        cameraProjectScreen(this.viewAspect, 0.0, GHOST_ORB_Y, GHOST_ORB_Z, this.projA);
+        this.ghostScrX = this.projA[0];
+        this.ghostScrY = this.projA[1];
+        let depth = this.projA[2];
+        if (depth < 0.001) { depth = 0.001; }
+        this.ghostScrR = (this.projA[3] * GHOST_GLASS_R) / depth;
+    }
+
+    // Fraction along a straight projectile segment where its screen-space
+    // silhouette first crosses the central orb silhouette. Returns -1 if the
+    // segment misses (or begins inside, so the launcher under the orb is free).
+    private ghostScreenHitT(x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32): f32 {
+        if (this.ghostScrR <= 0.0001) { return -1.0; }
+        cameraProjectScreen(this.viewAspect, x0, y0, z0, this.projA);
+        cameraProjectScreen(this.viewAspect, x1, y1, z1, this.projB);
+        let sx = this.projA[0];
+        let sy = this.projA[1];
+        let dx = this.projB[0] - sx;
+        let dy = this.projB[1] - sy;
+        let fx = sx - this.ghostScrX;
+        let fy = sy - this.ghostScrY;
+        let r = this.ghostScrR;
+        let c = fx * fx + fy * fy - r * r;
+        if (c <= 0.0) { return -1.0; }
+        let a = dx * dx + dy * dy;
+        if (a < 0.0000000001) { return -1.0; }
+        let b = 2.0 * (fx * dx + fy * dy);
+        let disc = b * b - 4.0 * a * c;
+        if (disc < 0.0) { return -1.0; }
+        let t = (-b - <f32>Math.sqrt(<f64>disc)) / (2.0 * a);
+        if (t >= 0.0 && t <= 1.0) { return t; }
+        return -1.0;
+    }
+
     private ensurePath(): void {
         if (this.pathReady) { return; }
-        // Five oval laps around the bell jar, mapped from normalized circles:
-        // x = TRACK_RX * u, z = TRACK_Z0 + TRACK_RZ * v. Each lap is followed
-        // by a tangent-continuous cubic hairpin to the next inner lap.
+        // Five nested front-half arcs below the crystal orb, mapped from
+        // normalized circles: x = TRACK_RX * u, z = TRACK_Z0 + TRACK_RZ * v.
+        // Each arc sweeps across the foreground and turns through a
+        // tangent-continuous side hairpin into the next inner lane.
         let arcSteps: i32 = 256;
         let bezSteps: i32 = 160;
         let fx = new StaticArray<f32>(2049);
@@ -1197,6 +1252,17 @@ export class Sim {
                 }
             }
             i += 1;
+        }
+        // Central crystal orb physically occludes shots: stop the guide at the
+        // glass silhouette when the aim line passes through the ghost.
+        if (bestT > 0.0) {
+            let gx = x0 + dx * bestT;
+            let gz = z0 + dz * bestT;
+            let gT = this.ghostScreenHitT(x0, SHOOTER_Y, z0, gx, PATH_Y, gz);
+            if (gT >= 0.0 && gT < 1.0) {
+                bestT = bestT * gT;
+                hit = false;
+            }
         }
         this.guideRayX = x0;
         this.guideRayZ = z0;
@@ -1534,6 +1600,8 @@ export class Sim {
         this.breachFxX = 0.0;
         this.breachFxZ = 0.0;
         this.breachFxHue = 0;
+        this.drainFxT = 0.0;
+        this.drainCount = 0;
         this.sfx = 0;
         this.sfxHue = 0;
         this.sfxTier = 0;
@@ -1564,15 +1632,11 @@ export class Sim {
         this.remainingOrbs = this.totalOrbs;
         this.cleared = 0;
         this.absorbed = 0;
-        // Initial wave fill: front starts ~55% along the longer four-lane
-        // serpentine so the opening chain lies across the visible middle lane.
+        // Initial wave fill: the tail starts at the track's entry seal and the
+        // rest of the procession extends forward along the outer lane.
         let n = this.queueCount;
         if (n > MAX_CHAIN) { n = MAX_CHAIN; }
-        let head = this.pathLen * 0.55;
-        let alt = <f32>n * SPACING + 0.18;
-        if (head < alt) { head = alt; }
-        let maxHead = this.pathLen - 0.4;
-        if (head > maxHead) { head = maxHead; }
+        let head: f32 = n > 0 ? <f32>(n - 1) * SPACING : 0.0;
         let i = 0;
         while (i < n) {
             this.chainCode[i] = this.queue[i];
@@ -1585,17 +1649,6 @@ export class Sim {
             i += 1;
         }
         this.chainCount = n;
-        if (n > 0) {
-            let tail = this.chainDist[n - 1];
-            if (tail < 0.0) {
-                let add = -tail;
-                let k = 0;
-                while (k < n) {
-                    this.chainDist[k] += add;
-                    k += 1;
-                }
-            }
-        }
         this.spawnIndex = n;
         this.hueCursor = 0;
         this.heldHue = this.pickHueFromChain();
@@ -2174,8 +2227,13 @@ export class Sim {
         if (!this.shotActive) { return; }
         let x0 = this.shotX;
         let z0 = this.shotZ;
+        let y0 = this.shotY;
         let x1 = x0 + this.shotVX * dt;
         let z1 = z0 + this.shotVZ * dt;
+        let nextT = this.shotT + dt;
+        let lift1 = 1.0 - nextT * 8.0;
+        if (lift1 < 0.0) { lift1 = 0.0; }
+        let y1 = PATH_Y + (SHOOTER_Y - PATH_Y) * lift1;
         let bestT: f32 = 2.0;
         let bestI = -1;
         let i = 0;
@@ -2189,7 +2247,8 @@ export class Sim {
             }
             i += 1;
         }
-        if (bestI >= 0 && bestT <= 1.0) {
+        let ghostT = this.ghostScreenHitT(x0, y0, z0, x1, y1, z1);
+        if (bestI >= 0 && bestT <= 1.0 && (ghostT < 0.0 || bestT <= ghostT)) {
             let cx = x0 + (x1 - x0) * bestT;
             let cz = z0 + (z1 - z0) * bestT;
             this.shotX = cx;
@@ -2201,6 +2260,19 @@ export class Sim {
             let tz = this.pathTangentZ(d);
             let dot = (cx - bx2) * tx + (cz - bz2) * tz;
             this.resolveShotHit(bestI, this.shotHue, dot >= 0.0);
+            return;
+        }
+        // The central ghost orb is solid to the spirit stream: a shot whose
+        // flight crosses its glass silhouette breaks against it.
+        if (ghostT >= 0.0 && ghostT <= 1.0) {
+            this.shotX = x0 + (x1 - x0) * ghostT;
+            this.shotY = y0 + (y1 - y0) * ghostT;
+            this.shotZ = z0 + (z1 - z0) * ghostT;
+            this.shotT += dt * ghostT;
+            this.ghostPop = 0.72;
+            this.flash += 0.07;
+            if (this.flash > 0.7) { this.flash = 0.7; }
+            this.shotMiss();
             return;
         }
         // Shots do not ricochet: crossing the lacquered rim shatters the orb.
@@ -2216,18 +2288,19 @@ export class Sim {
                 this.shotX = x0 + vx * tEdge;
                 this.shotZ = z0 + vz * tEdge;
                 this.shotT += tEdge;
+                let liftEdge = 1.0 - this.shotT * 8.0;
+                if (liftEdge < 0.0) { liftEdge = 0.0; }
+                this.shotY = PATH_Y + (SHOOTER_Y - PATH_Y) * liftEdge;
                 this.shotMiss();
                 return;
             }
         }
         this.shotX = x1;
         this.shotZ = z1;
-        this.shotT += dt;
+        this.shotT = nextT;
         // Ease the launched spirit from the hovering launcher down into the
         // chain's lane plane over the first 0.12s of flight.
-        let lift = 1.0 - this.shotT * 8.0;
-        if (lift < 0.0) { lift = 0.0; }
-        this.shotY = PATH_Y + (SHOOTER_Y - PATH_Y) * lift;
+        this.shotY = y1;
         if (this.shotT >= SHOT_LIFE) {
             this.shotMiss();
         }
@@ -2392,9 +2465,18 @@ export class Sim {
         this.lastBreach = true;
         this.shake = 1.0;
         this.breachFxT = 1.0;
-        this.breachFxX = TRACK_END_X;
-        this.breachFxZ = TRACK_END_Z;
+        let endD = this.pathLen;
+        this.breachFxX = this.pathPointX(endD);
+        this.breachFxZ = this.pathPointZ(endD);
         this.breachFxHue = this.chainCount > 0 ? (this.chainCode[0] & 7) : 0;
+        this.drainFxT = 1.0;
+        let dn = this.chainCount < MAX_DRAIN_ORBS ? this.chainCount : MAX_DRAIN_ORBS;
+        this.drainCount = dn;
+        let dk = 0;
+        while (dk < dn) {
+            this.drainHue[dk] = this.chainCode[dk] & 7;
+            dk += 1;
+        }
         this.ghostPop = 1.0;
         this.flash += 0.28;
         if (this.flash > 0.7) { this.flash = 0.7; }
@@ -2591,6 +2673,10 @@ export class Sim {
         if (this.breachFxT > 0.0) {
             this.breachFxT -= dt / BREACH_FX_DUR;
             if (this.breachFxT < 0.0) { this.breachFxT = 0.0; }
+        }
+        if (this.drainFxT > 0.0) {
+            this.drainFxT -= dt / DRAIN_FX_DUR;
+            if (this.drainFxT < 0.0) { this.drainFxT = 0.0; }
         }
         let c = 0;
         while (c < 3) {

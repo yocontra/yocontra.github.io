@@ -44,6 +44,7 @@ const DUR = {
   crack: 0.44,
   manifest: 1.25,
   miss: 0.24,
+  drain: 0.62,
   candle: 0.78,
   win: 2.35,
   lose: 2.05,
@@ -2309,6 +2310,98 @@ function synthMiss(): Float64Array {
   return out
 }
 
+function synthDrain(): Float64Array {
+  const out = makeBuffer(DUR.drain)
+  const rng = mulberry32(seedFor('drain'))
+
+  // Hollow basin inhale as the track-end seal opens.
+  addWhoosh(out, SR, rng, {
+    start: 0.004,
+    duration: 0.4,
+    amp: 0.17,
+    attack: 0.03,
+    decay: 0.11,
+    release: 0.15,
+    f0: 1500,
+    f1: 190,
+    q: 1.15,
+    mode: 'puff',
+    flutter: { hz: 8.4, depth: 0.2, phase: 0.3 },
+  })
+  addSubThump(out, SR, {
+    start: 0.008,
+    fStart: 88,
+    fEnd: 44,
+    dropTime: 0.16,
+    amp: 0.42,
+    decay: 0.2,
+    attack: 0.008,
+    harmonic2: 0.14,
+  })
+
+  // Four descending liquid gulp-plops, each lower and slightly deeper.
+  const plops = [
+    { at: 0.018, f0: 460, f1: 210, amp: 0.4, decay: 0.055 },
+    { at: 0.102, f0: 390, f1: 175, amp: 0.36, decay: 0.064 },
+    { at: 0.186, f0: 320, f1: 140, amp: 0.32, decay: 0.074 },
+    { at: 0.266, f0: 250, f1: 108, amp: 0.27, decay: 0.088 },
+  ]
+  for (const p of plops) {
+    addLiquidBubble(out, SR, {
+      start: p.at,
+      fStart: p.f0,
+      fEnd: p.f1,
+      chirpTime: 0.05,
+      amp: p.amp,
+      decay: p.decay,
+      attack: 0.0024,
+      harmonic2: 0.13,
+    })
+  }
+
+  // Porcelain/brass lip knocks as pearls pass the basin collar.
+  addMarbleClack(out, SR, rng, {
+    start: 0.02,
+    amp: 0.16,
+    bodyFreq: 760,
+    shellFreq: 2360,
+    decayScale: 0.85,
+    clickAmp: 0.035,
+  })
+  addMarbleClack(out, SR, rng, {
+    start: 0.188,
+    amp: 0.1,
+    bodyFreq: 640,
+    shellFreq: 2040,
+    decayScale: 0.95,
+    clickAmp: 0.022,
+  })
+  // Eerie low glint as the well closes.
+  addChime(out, SR, {
+    start: 0.3,
+    freq: midiToFreq(52),
+    amp: 0.16,
+    decay: 0.17,
+    attack: 0.008,
+    partials: [
+      { ratio: 0.5, amp: 0.22, decayScale: 1.1, phase: 0.2 },
+      { ratio: 1, amp: 1, decayScale: 1, phase: 0 },
+      { ratio: 2.01, amp: 0.16, decayScale: 0.48, phase: 0.4 },
+      { ratio: 2.74, amp: 0.06, decayScale: 0.3, phase: 0.6 },
+    ],
+  })
+
+  applyHighPass(out, SR, 32)
+  applySaturation(out, 1.22, 0.2)
+  addReverb(out, SR, {
+    preset: 'table',
+    wetDb: -13.0,
+    decay: 0.36,
+    damping: 5200,
+  })
+  return out
+}
+
 function synthCandle(): Float64Array {
   const out = makeBuffer(DUR.candle)
   const rng = mulberry32(seedFor('candle'))
@@ -4132,6 +4225,7 @@ function main(): void {
   emitAsset('crack', synthCrack(), { duration: DUR.crack, peakDb: -1.8, fadeOut: 0.075 })
   emitAsset('manifest', synthManifest(), { duration: DUR.manifest, peakDb: -1.6, fadeOut: 0.12 })
   emitAsset('miss', synthMiss(), { duration: DUR.miss, peakDb: -2.6, fadeOut: 0.055 })
+  emitAsset('drain', synthDrain(), { duration: DUR.drain, peakDb: -2.2, fadeOut: 0.09 })
   emitAsset('candle', synthCandle(), { duration: DUR.candle, peakDb: -2.0, fadeOut: 0.085 })
   emitAsset('win', synthWin(), { duration: DUR.win, peakDb: -1.6, fadeOut: 0.22 })
   emitAsset('lose', synthLose(), { duration: DUR.lose, peakDb: -1.8, fadeOut: 0.24 })

@@ -89,6 +89,7 @@
     <AudioAsset file="audio/insert.wav" name="insert" id="0:140"/>
     <AudioAsset file="audio/swap.wav" name="swap" id="0:141"/>
     <AudioAsset file="audio/veil.wav" name="veil" id="0:143"/>
+    <AudioAsset file="audio/drain.wav" name="drain" id="0:146"/>
     <BlobAsset file="textures/hdri_rgbe.bin" name="hdriRgbe" id="0:144"/>
     <BlobAsset file="textures/pbr_atlas.bin" name="pbrAtlas" id="0:145"/>
     <ScriptAsset file="main.as" name="main" id="0:80"/>

@@ -238,13 +238,6 @@ export class PlayView {
     aimSY: f64 = 0.0;
     aimEX: f64 = 0.0;
     aimEY: f64 = 0.0;
-    // Aim guide target info (projected design units)
-    aimHit: bool = false;
-    aimTX: f64 = 0.0;
-    aimTY: f64 = 0.0;
-    aimTR: f64 = 30.0;
-    aimMX: f64 = 0.0;
-    aimMY: f64 = 0.0;
     heldR: f64 = 30.0;
     // Live VFX projections
     shotOn: bool = false;
@@ -1052,11 +1045,12 @@ export class Hud {
             this.pauseCardY + (p ? 26.0 : (this.compact ? 16.0 : 18.0)),
             pdw, pdh);
 
-        // Tutorial card geometry + rects (fixed header/content/footer template)
+        // Tutorial card geometry + rects (fixed header/content/footer template).
+        // The cards sit in the upper window so the front playfield stays visible.
         if (p) {
             let tw = Math.min(this.bw - this.pad * 2.0, 700.0);
             let thT = 384.0;
-            let tyT = this.bh - this.safeBot - 4.0 - 144.0 - 16.0 - thT;
+            let tyT = this.topPad + 150.0;
             this.tutCard.set(this.bw * 0.5 - tw * 0.5, tyT, tw, thT);
             this.tutBtnRect.set(this.tutCard.x + tw - 36.0 - 360.0, this.tutCard.y + thT - 16.0 - 80.0, 360.0, 80.0);
             this.tutSkipCard.set(this.tutCard.x + tw - 20.0 - 136.0, this.tutCard.y + 12.0, 136.0, 80.0);
@@ -1066,7 +1060,7 @@ export class Hud {
         } else if (this.compact) {
             let cw = this.bw - this.pad * 2.0;
             let thC = 236.0;
-            let tyC = this.bh - this.safeBot - 2.0 - 112.0 - 10.0 - thC;
+            let tyC = this.topPad + 144.0;
             this.tutCard.set(this.pad, tyC, cw, thC);
             this.tutBtnRect.set(this.pad + cw - 22.0 - 320.0, tyC + thC - 12.0 - 72.0, 320.0, 72.0);
             this.tutSkipCard.set(this.pad + cw - 22.0 - 112.0, tyC + 10.0, 112.0, 52.0);
@@ -1074,14 +1068,15 @@ export class Hud {
             this.tutBodyW = cw - 64.0;
             this.tutTrayLift = 112.0;
         } else {
-            // Desktop: keep the card's right edge clear of the center launcher orb.
+            // Desktop/tablet landscape: upper-left card keeps its right edge
+            // clear of the crystal orb and its bottom clear of the front lanes.
             let dw = this.bw - this.pad * 2.0;
             if (dw > 900.0) { dw = 900.0; }
-            let dwCap = this.bw * 0.5 - this.pad - 70.0;
+            let dwCap = this.bw * 0.5 - this.pad - 120.0;
             if (dwCap < 420.0) { dwCap = 420.0; }
             if (dw > dwCap) { dw = dwCap; }
             let thD = 224.0;
-            let tyD = this.bh - this.safeBot - 36.0 - thD;
+            let tyD = this.topPad + 130.0;
             this.tutCard.set(this.pad, tyD, dw, thD);
             this.tutBtnRect.set(this.pad + dw - 26.0 - 220.0, tyD + thD - 16.0 - 48.0, 220.0, 48.0);
             this.tutSkipCard.set(this.pad + dw - 22.0 - 104.0, tyD + 12.0, 104.0, 44.0);
@@ -2309,6 +2304,27 @@ export class Hud {
         this.paintStroke.color = color;
         this.paintStroke.thickness = <f32>thickness;
         renderer.drawPath(this.ellipsePath(cx, cy, rx, ry), this.paintStroke);
+    }
+
+    // Lower/front half of an ellipse (from the left equator through the bottom
+    // to the right equator). Used as the front lip mask of the veil drain well.
+    private fillEllipseFront(renderer: Renderer, cx: f64, cy: f64, rx: f64, ry: f64, color: Color): void {
+        if (rx <= 0.0 || ry <= 0.0) { return; }
+        let fx: f32 = <f32>cx;
+        let fy: f32 = <f32>cy;
+        let frx: f32 = <f32>rx;
+        let fry: f32 = <f32>ry;
+        let kx: f32 = frx * 0.5522847498;
+        let ky: f32 = fry * 0.5522847498;
+        let p = new Path();
+        p.moveTo(Vector.xy(fx - frx, fy));
+        p.cubicTo(Vector.xy(fx - frx, fy + ky), Vector.xy(fx - kx, fy + fry), Vector.xy(fx, fy + fry));
+        p.cubicTo(Vector.xy(fx + kx, fy + fry), Vector.xy(fx + frx, fy + ky), Vector.xy(fx + frx, fy));
+        p.close();
+        this.paintFill.gradient = null;
+        this.paintFill.blendMode = BlendMode.srcOver;
+        this.paintFill.color = color;
+        renderer.drawPath(p, this.paintFill);
     }
 
     private fillTri(renderer: Renderer, x0: f64, y0: f64, x1: f64, y1: f64, x2: f64, y2: f64, color: Color): void {
@@ -5020,6 +5036,75 @@ export class Hud {
         }
     }
 
+    // Veil-basin drain: when the lead reaches the track end the front pearls
+    // visibly spiral down through the opened well instead of teleport-rewinding.
+    private drawDrainVfx(renderer: Renderer, time: f64, sim: Sim, view: PlayView): void {
+        if (sim.drainFxT <= 0.002 || sim.drainCount <= 0) { return; }
+        let p = this.portrait;
+        let c = this.compact;
+        let cx = view.basinX;
+        let cy = view.basinY;
+        let age = 1.0 - clampD(<f64>sim.drainFxT, 0.0, 1.0);
+        let open = clampD(age / 0.11, 0.0, 1.0);
+        let fade = clampD((1.0 - age) / 0.16, 0.0, 1.0);
+        let rx = (p ? 54.0 : (c ? 42.0 : 48.0)) * open;
+        let ry = rx * 0.46;
+        if (rx < 1.0 || fade <= 0.001) { return; }
+
+        // Soft spectral rim, dark throat, and rotating inner currents.
+        this.fillEllipse(renderer, cx, cy, rx * 1.55, ry * 1.85, Color.rgba(84, 176, 238, clampA(30.0 * fade)));
+        this.fillEllipse(renderer, cx, cy, rx, ry, Color.rgba(2, 5, 10, clampA(238.0 * fade)));
+        this.fillEllipse(renderer, cx, cy + ry * 0.10, rx * 0.76, ry * 0.68, Color.rgba(0, 2, 6, clampA(236.0 * fade)));
+        let sw = 0.5 + 0.5 * Math.sin(time * 10.0 + age * 9.0);
+        this.strokeEllipse(renderer, cx, cy + ry * 0.04, rx * 0.84, ry * 0.72, 1.8, Color.rgba(124, 216, 255, clampA((56.0 + 72.0 * sw) * fade)));
+        this.strokeEllipse(renderer, cx, cy + ry * 0.12, rx * 0.54, ry * 0.44, 1.3, Color.rgba(255, 220, 164, clampA(74.0 * fade)));
+        // Counter-rotating dashed current hints in the back of the throat.
+        this.addDashedArc(renderer, cx, cy + ry * 0.05, rx * 0.62, 1.5, Color.rgba(168, 228, 255, clampA(116.0 * fade)), age * 8.0, age * 8.0 + 4.4, 6);
+        this.addDashedArc(renderer, cx, cy + ry * 0.05, rx * 0.82, 1.3, Color.rgba(255, 226, 170, clampA(82.0 * fade)), -age * 6.4, -age * 6.4 + 3.6, 6);
+
+        // Four leading pearls peel off the procession and spiral down the well.
+        let orbR = view.heldR > 8.0 ? view.heldR : 20.0;
+        if (p) { orbR = orbR * 0.98; } else { orbR = orbR * 0.93; }
+        let k = 0;
+        while (k < sim.drainCount) {
+            let delay = 0.042 * <f64>k;
+            let u = (age - delay) / 0.56;
+            if (u > 0.0 && u < 1.0) {
+                let hue = sim.drainHue[k];
+                if (hue < 0) { hue = 0; }
+                if (hue > 4) { hue = 4; }
+                let dir = (k & 1) == 0 ? 1.0 : -1.0;
+                let ang = <f64>k * 1.57 + u * 5.1 * dir;
+                let swirl = Math.cos(ang) * rx * (0.74 * (1.0 - u * 0.74) + 0.08);
+                let ox = cx + swirl;
+                let oy = cy - ry * (1.62 - 3.05 * u) + Math.sin(ang) * ry * 0.32 * (1.0 - u * 0.45);
+                let rr = orbR * (1.0 - 0.38 * u);
+                if (rr > 2.0) {
+                    let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
+                    this.glowCircleAdd(renderer, ox, oy, rr * 2.1, cr, cg, cb, clampA(88.0 * (1.0 - u * 0.62)));
+                    // brief motion streak behind each descending pearl
+                    let sdx = -Math.sin(ang) * dir;
+                    let sdy = -1.0;
+                    this.addLine(renderer, ox - sdx * rr * 1.4, oy - sdy * rr * 1.7, ox, oy, rr * 0.24, Color.rgba(cr, cg, cb, clampA(70.0 * (1.0 - u * 0.5))));
+                    this.drawHueOrb(renderer, ox, oy, rr, hue, time);
+                }
+            }
+            k += 1;
+        }
+
+        // Front lip covers the half of each orb that has sunk below the mouth.
+        this.fillEllipseFront(renderer, cx, cy, rx, ry, Color.rgba(2, 5, 10, clampA(240.0 * fade)));
+        this.strokeEllipse(renderer, cx, cy, rx, ry, 2.6, Color.rgba(255, 224, 168, clampA(164.0 * fade)));
+        this.strokeEllipse(renderer, cx, cy, rx * 1.045, ry * 1.09, 1.3, Color.rgba(130, 220, 255, clampA(116.0 * fade)));
+
+        // Final gulp glint deep in the well as the last pearl drops.
+        let gulp = clampD(1.0 - Math.abs(age - 0.48) / 0.28, 0.0, 1.0);
+        if (gulp > 0.01) {
+            this.glowCircleAdd(renderer, cx, cy + ry * 0.24, rx * 0.42 * gulp, 165, 228, 255, clampA(82.0 * gulp * fade));
+            this.fillEllipse(renderer, cx, cy + ry * 0.20, rx * 0.30 * gulp, ry * 0.26 * gulp, Color.rgba(224, 246, 255, clampA(150.0 * gulp * fade)));
+        }
+    }
+
     // One braided guide-thread segment; alpha is scaled down on reflected legs.
     private drawGuideSegment(renderer: Renderer, time: f64, x0In: f64, y0In: f64, x1: f64, y1: f64, cr: i32, cg: i32, cb: i32, ir: i32, ig: i32, ib: i32, p: bool, c: bool, pulse: f64, shimmer: f64, weight: f64, chevrons: bool, startPad: f64): void {
         let dx = x1 - x0In;
@@ -5099,9 +5184,6 @@ export class Hud {
         if (hue < 0) { hue = 0; }
         if (hue > 4) { hue = 4; }
         let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
-        let ir = this.mix(cr, 255, 0.34);
-        let ig = this.mix(cg, 255, 0.34);
-        let ib = this.mix(cb, 255, 0.34);
         let pulse = 0.5 + 0.5 * Math.sin(time * (armed ? 6.4 : 4.2));
         let shimmer = 0.88 + 0.12 * Math.sin(time * 3.4);
 
@@ -5145,31 +5227,17 @@ export class Hud {
             ex = clampD(sx + cdx * ct, mx, this.bw - mx);
             ey = clampD(sy + cdy * ct, myTop, myBot);
         }
-        // Missing shots keep a short directional thread near the launcher; only a
-        // real chain contact draws the full guide out to the target orb.
+        // Playable shots keep only a short directional thread near the launcher.
+        // The tutorial (practice) may draw the full guide, but no target-orb
+        // reticle or predicted insertion diamond is ever shown.
         let rawDx = ex - sx;
         let rawDy = ey - sy;
         let rawLen = Math.sqrt(rawDx * rawDx + rawDy * rawDy);
-        let shortLen = p ? 176.0 : (c ? 150.0 : 150.0);
-        if (!view.aimHit && rawLen > shortLen) {
-            ex = sx + rawDx * (shortLen / rawLen);
-            ey = sy + rawDy * (shortLen / rawLen);
-        }
-        // With a real target, terminate the braided thread exactly on the
-        // target ring's near edge instead of the collision sphere so the guide,
-        // ring and gap marker read as one connected instrument.
-        if (view.aimHit) {
-            let tcx0 = view.aimTX;
-            let tcy0 = view.aimTY;
-            let tcr0 = view.aimTR < 8.0 ? 8.0 : view.aimTR;
-            let ringR0 = tcr0 + (p ? 7.0 : 6.0) + 2.6 * pulse;
-            let tdx0 = tcx0 - sx;
-            let tdy0 = tcy0 - sy;
-            let tdl0 = Math.sqrt(tdx0 * tdx0 + tdy0 * tdy0);
-            if (tdl0 > ringR0 + heldR + 10.0) {
-                ex = tcx0 - (tdx0 / tdl0) * (ringR0 - 1.0);
-                ey = tcy0 - (tdy0 / tdl0) * (ringR0 - 1.0);
-            }
+        let shortLen = p ? 132.0 : (c ? 116.0 : 118.0);
+        let maxLen = sim.practice ? 1000000.0 : shortLen;
+        if (rawLen > maxLen) {
+            ex = sx + rawDx * (maxLen / rawLen);
+            ey = sy + rawDy * (maxLen / rawLen);
         }
         let dx = ex - sx;
         let dy = ey - sy;
@@ -5188,50 +5256,11 @@ export class Hud {
             this.drawGuideSegment(renderer, time, sx, sy, ex, ey, gcR, gcG, gcB, giR, giG, giB, p, c, pulse, shimmer, 1.0, armed, heldR + (p ? 12.0 : 9.0));
         }
 
-        // Target orb: pulsing additive ring/halo placed outside the orb (never covering the chain).
-        if (view.aimHit) {
-            let tx = view.aimTX;
-            let ty = view.aimTY;
-            let tr = view.aimTR;
-            if (tr < 8.0) { tr = 8.0; }
-            let onScreen = tx > 8.0 && tx < this.bw - 8.0 && ty > 8.0 && ty < this.bh - 8.0;
-            if (onScreen) {
-                let ringR = tr + (p ? 7.0 : 6.0) + 2.6 * pulse;
-                this.glowRingAdd(renderer, tx, ty, tr + 1.0, ringR + (p ? 15.0 : 11.0), cr, cg, cb, clampA(116.0 + 62.0 * pulse));
-                this.addStrokeCircle(renderer, tx, ty, ringR, p ? 3.6 : 3.0, Color.rgba(ir, ig, ib, clampA(212.0 + 34.0 * pulse)));
-                this.addStrokeCircle(renderer, tx, ty, ringR + 4.6 + 1.8 * pulse, 1.5, Color.rgba(255, 238, 204, clampA(122.0 + 74.0 * pulse)));
-                this.addDashedArc(renderer, tx, ty, ringR + 9.0 + 2.2 * pulse, 1.4, Color.rgba(cr, cg, cb, clampA(174.0 * pulse + 60.0)), time * 0.6, time * 0.6 + 6.2831853, 10);
-            }
-            // predicted insertion slot: a compact jewel diamond + chevron between
-            // the balls (never a large reticle that reads like a rune on an orb)
-            let mx2 = view.aimMX;
-            let my2 = view.aimMY;
-            if (mx2 > 8.0 && mx2 < this.bw - 8.0 && my2 > 8.0 && my2 < this.bh - 8.0) {
-                let mr = tr * 0.30;
-                if (mr < 5.5) { mr = 5.5; }
-                this.glowCircleAdd(renderer, mx2, my2, mr * 2.4, cr, cg, cb, clampA(60.0 + 26.0 * pulse));
-                this.addDiamond(renderer, mx2, my2, mr * 0.68, mr * 0.88, Color.rgba(255, 242, 208, clampA(214.0 + 28.0 * pulse)));
-                this.addDiamond(renderer, mx2, my2, mr * 0.32, mr * 0.42, Color.rgba(cr, cg, cb, 232));
-                // slim direction chevron from contact toward the insertion slot
-                let mdx = mx2 - ex; let mdy = my2 - ey;
-                let ml = Math.sqrt(mdx * mdx + mdy * mdy);
-                if (ml > 4.0) {
-                    let mux = mdx / ml; let muy = mdy / ml;
-                    let mpx = -muy; let mpy = mux;
-                    let tx2 = mx2 - mux * (mr + 3.0);
-                    let ty2 = my2 - muy * (mr + 3.0);
-                    let cl = Math.min(6.5, ml * 0.34);
-                    this.addLine(renderer, tx2 - mux * cl + mpx * cl, ty2 - muy * cl + mpy * cl, tx2, ty2, 1.9, Color.rgba(255, 240, 204, 208));
-                    this.addLine(renderer, tx2 - mux * cl - mpx * cl, ty2 - muy * cl - mpy * cl, tx2, ty2, 1.9, Color.rgba(255, 240, 204, 208));
-                }
-            }
-        } else {
-            // No chain contact: tiny open diamond at the end of the short guide.
-            let mr = Math.max(5.0, heldR * 0.22);
-            this.glowCircleAdd(renderer, ex, ey, mr * 2.2, cr, cg, cb, clampA(42.0 + 20.0 * pulse));
-            this.addDiamond(renderer, ex, ey, mr * 0.78, mr * 1.02, Color.rgba(255, 240, 206, clampA(190.0 + 34.0 * pulse)));
-            this.addDiamond(renderer, ex, ey, mr * 0.34, mr * 0.48, Color.rgba(cr, cg, cb, 218));
-        }
+        // Quiet open diamond at the end of the guide (never a rune on a pearl).
+        let mr = Math.max(5.0, heldR * 0.22);
+        this.glowCircleAdd(renderer, ex, ey, mr * 2.2, cr, cg, cb, clampA(42.0 + 20.0 * pulse));
+        this.addDiamond(renderer, ex, ey, mr * 0.78, mr * 1.02, Color.rgba(255, 240, 206, clampA(190.0 + 34.0 * pulse)));
+        this.addDiamond(renderer, ex, ey, mr * 0.34, mr * 0.48, Color.rgba(cr, cg, cb, 218));
     }
 
     // Glass orb preview in the shared 5-hue spirit palette (amber/teal/violet/crimson/bone).
@@ -5333,13 +5362,10 @@ export class Hud {
         let ah = p ? 88.0 : (c ? 76.0 : 80.0);
         let bx = 0.0;
         let by = 0.0;
-        if (p) {
-            bx = gx + gw - aw;
-            by = gy - ah - 10.0;
-        } else {
-            bx = gx - aw - 18.0;
-            by = gy + gh - ah;
-        }
+        // Right-aligned directly above the held/next/swap tray, clear of the
+        // front track lanes on desktop and compact landscape.
+        bx = gx + gw - aw;
+        by = gy - ah - 10.0;
         if (bx < 8.0) { bx = 8.0; }
         if (by < 8.0) { by = 8.0; }
         this.abilityRect.set(bx, by, aw, ah);
@@ -5589,6 +5615,7 @@ export class Hud {
         let cx = this.bw * 0.5;
 
         this.drawPlayVfx(renderer, time, view);
+        this.drawDrainVfx(renderer, time, sim, view);
         this.drawZumaAim(renderer, time, view, sim);
         this.drawTopHud(renderer, sim, time, view);
         if (!view.tut.on) {
