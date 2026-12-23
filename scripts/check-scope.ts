@@ -104,6 +104,16 @@ const OUT_WEST_EXTRA_TESTS = [
   'tests/texture-memory.test.ts',
 ]
 
+const OUT_WEST_CLIENT_RUNTIME_TESTS = [
+  'tests/runtime/environment-response.test.ts',
+  'tests/runtime/gait.test.ts',
+  'tests/runtime/glass-shards.test.ts',
+  'tests/runtime/prediction-input.test.ts',
+  'tests/runtime/reconciliation.test.ts',
+  'tests/runtime/stance.test.ts',
+  'tests/runtime/window-contact.test.ts',
+]
+
 const SIMULATOR_TESTS = [
   'tests/simulator-capture.test.ts',
   'tests/simulator-client.test.ts',
@@ -179,7 +189,10 @@ function addBiomeStage(
 
 function addTsrsProjectStages(stages: Stage[], files: readonly string[]): void {
   const hasApi = files.some(
-    (f) => f.startsWith('api/') || f.startsWith('src/experiments/out-west/'),
+    (f) =>
+      f.startsWith('api/') ||
+      (f.startsWith('src/experiments/out-west/') &&
+        !f.startsWith('src/experiments/out-west/client/')),
   )
   const hasTools = files.some(isToolsSource)
   const hasShared = files.some((f) => f.startsWith('src/experiments/shared/'))
@@ -275,7 +288,10 @@ function collectTestTargets(files: readonly string[], existing: readonly string[
   for (const file of files) {
     addFileTestTargets(targets, file)
   }
-  return [...targets].sort((a, b) => a.localeCompare(b))
+  const sorted = [...targets].sort((a, b) => a.localeCompare(b))
+  return sorted.filter(
+    (target) => !sorted.some((other) => other !== target && target.startsWith(`${other}/`)),
+  )
 }
 
 function addFileTestTargets(targets: Set<string>, file: string): void {
@@ -306,7 +322,10 @@ function addFileTestTargets(targets: Set<string>, file: string): void {
   if (file.startsWith('api/') || file === 'scripts/build-worker.ts') {
     addAll(targets, API_FRONTIER_TESTS)
   }
-  if (file.startsWith('src/experiments/out-west/')) {
+  if (file.startsWith('src/experiments/out-west/client/')) {
+    addAll(targets, OUT_WEST_EXTRA_TESTS)
+    addAll(targets, OUT_WEST_CLIENT_RUNTIME_TESTS)
+  } else if (file.startsWith('src/experiments/out-west/')) {
     addAll(targets, API_FRONTIER_TESTS)
     addAll(targets, OUT_WEST_EXTRA_TESTS)
     if (file.startsWith('src/experiments/out-west/content/')) {

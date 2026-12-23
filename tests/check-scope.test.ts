@@ -84,4 +84,28 @@ describe('check-scope planner', () => {
     expect(targets).toContain('tests/runtime')
     expect(targets).not.toContain('tests/content-playcanvas')
   })
+
+  it('skips api and workerd runtime suites for out-west client-only edits', () => {
+    const files = ['src/experiments/out-west/client/input.ts']
+    const plan = planChecks(files, new Set(files))
+    expect(plan.mode).toBe('scoped')
+    expect(hasCmd(plan.staticStages, ['tsrs', '-p', 'api'])).toBe(false)
+    const targets = testTargets(plan.testStages)
+    expect(targets).toContain('tests/client-playcanvas')
+    expect(targets).toContain('tests/runtime/stance.test.ts')
+    expect(targets).not.toContain('api')
+    expect(targets).not.toContain('tests/runtime')
+    expect(targets).not.toContain('tests/content-playcanvas')
+  })
+
+  it('deduplicates child test files already covered by a parent directory', () => {
+    const files = [
+      'tools/content/bank-curb.ts',
+      'tests/content-playcanvas/player-head-fits.test.ts',
+    ]
+    const plan = planChecks(files, new Set(files))
+    const targets = testTargets(plan.testStages)
+    expect(targets).toContain('tests/content-playcanvas')
+    expect(targets).not.toContain('tests/content-playcanvas/player-head-fits.test.ts')
+  })
 })
