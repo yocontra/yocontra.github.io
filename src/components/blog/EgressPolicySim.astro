@@ -180,11 +180,9 @@ const { width = 'wide' } = Astro.props
     on ? st('WAIT', 'idle', waitNote) : st('OFF', 'off', offNote)
 
   const evalEvilCurl = (layers: Record<LayerKey, boolean>): SimOutcome => {
-    const swapNote = st(
-      layers.swap ? 'SAFE' : 'OFF',
-      'idle',
-      'No key exposed; runtime holds no raw secret.',
-    )
+    const swapNote = layers.swap
+      ? st('SAFE', 'idle', 'API keys stay in proxy; SSH key on disk is separate.')
+      : st('OFF', 'off', 'Cred swap off; runtime holds raw API keys directly.')
     if (layers.l4) {
       return {
         verdict: 'Blocked at L4',
@@ -243,7 +241,9 @@ const { width = 'wide' } = Astro.props
       'api.github.com allowed at L4 (multi-tenant host).',
       'L4 off.',
     )
-    const swapNote = st(layers.swap ? 'SAFE' : 'OFF', 'idle', 'Gist path never receives real keys.')
+    const swapNote = layers.swap
+      ? st('SAFE', 'idle', 'API keys stay in proxy; Gist path never gets real keys.')
+      : st('OFF', 'off', 'Cred swap off; raw keys in .env can leak if posted.')
     if (layers.l7) {
       return {
         verdict: 'Blocked at L7',

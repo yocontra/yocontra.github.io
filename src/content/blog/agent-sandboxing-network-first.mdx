@@ -1,11 +1,9 @@
 ---
 title: "Everyone Is Sandboxing Agents Backwards"
 description: "Filesystem sandboxes leak, especially on macOS. Kill the exfiltration path first with L4 allowlists, L7 inspection, and network profiles."
-date: 2026-12-10
+date: 2026-12-23
 tags: [security, macos, agents, networking]
 hue: 215
-draft: true
-unlisted: true
 ---
 
 import Callout from '~/components/blog/Callout.astro'
@@ -14,7 +12,11 @@ import EgressPolicySim from '~/components/blog/EgressPolicySim.astro'
 import Figure from '~/components/blog/Figure.astro'
 import Steps from '~/components/blog/Steps.astro'
 
-I spent most of this year working on sandboxing on macOS before I left Apple after roughly two and a half years there. Looking at how coding agent harnesses lock themselves down right now, almost everyone is solving the problem backwards.
+<Callout kind="note" title="Disclaimer">
+I worked on sandboxing at Apple for a good chunk of this year before leaving after roughly two and a half years there. Everything here reflects my personal views only, not those of my former employer. It is based solely on public knowledge and public documentation, and discloses no confidential, secret, or proprietary information from my employment.
+</Callout>
+
+Looking at how coding agent harnesses lock themselves down right now, almost everyone is solving the problem backwards.
 
 A hijacked or prompt-injected session needs two things to become a breach: read secrets on your disk, then ship them off the machine.
 
@@ -26,7 +28,7 @@ An agent that cannot exfiltrate is not worth compromising. Keep filesystem sandb
 
 Trying to seal every sensitive byte on disk is pushing a boulder uphill forever. Coding agents need compilers, language servers, and git binaries that touch half your home directory, leaving endless side doors through temp folders, caches, symlinks, local sockets, and inherited environment variables.
 
-On macOS, Linux-shaped path allowlists leak even faster. macOS processes talk over Mach IPC, XPC, LaunchServices, Keychain helpers, distributed notifications, and the pasteboard, none of which look like a POSIX file tree under `/Users`. Keep a filesystem sandbox so a bad command cannot wipe your home folder; just stop betting secret safety on read denial.
+On macOS, Linux-shaped path allowlists leak even faster. macOS processes talk over Mach IPC, XPC, LaunchServices, Keychain helpers, distributed notifications, and the pasteboard, none of which look like a POSIX file tree under `/Users`. Keep a filesystem sandbox so a bad command cannot wipe your home folder, and stop betting secret safety on read denial.
 
 <Figure
   src="/blog/agent-sandboxing-network-first/egress-pipeline.svg"
@@ -89,9 +91,9 @@ Setting HTTP_PROXY and HTTPS_PROXY is only a hint: static binaries, custom DNS c
 | **Linux** | Landlock, seccomp-bpf, user + network namespaces | Kernel eBPF (hosted pods/CNI) or rootless namespaces where permitted | Landlock only checks TCP/UDP ports (no hostnames or payloads); pods often disable user namespaces |
 | **Windows** | AppContainers, Job Objects, Windows Filtering Platform (WFP) | Requires signed kernel-mode WFP callout driver (or Hyper-V / WSL2 VM) | AppContainers only toggle coarse capabilities (`internetClient`); Win32 tools fight strict ACLs |
 
-On **macOS**, clean inspection and steering split across a notarized `NETransparentProxyProvider` System Extension (like Tailscale uses, plus System Settings approval) and Apple's manually vetted Endpoint Security entitlement. You can drop non-localhost sockets with `sandbox-exec`, though Hardened Runtime binaries still fail when they cannot steer themselves to localhost.
+On **macOS**, clean inspection and steering split across a notarized `NETransparentProxyProvider` System Extension (requiring System Settings approval, like Little Snitch) and Apple's manually vetted Endpoint Security entitlement. You can drop non-localhost sockets with `sandbox-exec`, though Hardened Runtime binaries still fail when they cannot steer themselves to localhost.
 
-On **Linux**, Landlock stops at raw TCP/UDP port numbers (no hostnames or bytes), while eBPF CNI steering works smoothly in hosted Kubernetes pods at the cost of `CAP_BPF` and `CAP_NET_ADMIN` privileges you do not want inside agent pods. On **Windows**, AppContainers and Job Objects isolate files and processes well, yet transparent connect redirection still waits on a kernel WFP callout driver.
+On **Linux**, Landlock stops at raw TCP/UDP port numbers (no hostnames or bytes). Host-level eBPF CNI steering works well in managed Kubernetes clusters, though it depends on privileged host capabilities (`CAP_BPF` and `CAP_NET_ADMIN`) that local developer tools and unprivileged agent pods do not have. On **Windows**, AppContainers and Job Objects isolate files and processes well, yet transparent connect redirection still waits on a kernel WFP callout driver.
 
 ### "I will just refuse to use macOS"
 
@@ -104,7 +106,7 @@ Even with a proxy ready, steering an agent's "entire process tree" fails because
 <Figure
   src="/blog/agent-sandboxing-network-first/process-escapes.svg"
   alt="Diagram showing direct child compilers staying inside a traced PID tree while macOS launchd and XPC, Linux systemd and D-Bus, and Windows COM and WinRT brokers execute host-side outside the traced tree and bypass PID-based egress rules."
-  caption="Compelling an agent's PID tree fails whenever an IPC call wakes a host daemon running outside that tree."
+  caption="Tracing an agent's PID tree fails whenever an IPC call wakes a host daemon running outside that tree."
   width="wide"
 />
 
@@ -125,9 +127,9 @@ Even with a proxy ready, steering an agent's "entire process tree" fails because
 
 **gVisor:** [gVisor](https://gvisor.dev/) solves both steering and PID-tree escapes on hosted Linux by routing every syscall through its Go application kernel (**Sentry** + Systrap + DirectFS) and virtual TCP/IP stack (**Netstack**). Nothing inside can bypass network steering or spawn onto host D-Bus, though syscall-heavy builds carry a real speed tax, it is Linux-only, and Netstack stops at L3/L4 isolation.
 
-**microVMs:** Hardware virtualization seals disk and process trees cleanly behind a disposable rootfs and virtual NIC. On Linux, **KVM + Firecracker** boots minimal guests in ~125 ms under 5 MiB of overhead (with `libkrun` bridging Linux KVM and macOS `Hypervisor.framework`). On macOS (`Virtualization.framework`), running Linux microVMs works well, while native macOS Xcode guests fall back to heavy full VMs with Apple's two-guest cap; Windows **Hyper-V / WSL2** isolates Linux cleanly at higher spin-up weight. First-class KVM-grade microVMs on macOS would help tremendously, yet even inside a VM you still need an external L4/L7 proxy wrapping the virtual NIC.
+**microVMs:** Hardware virtualization seals disk and process trees cleanly behind a disposable rootfs and virtual NIC. On Linux, **KVM + Firecracker** boots minimal guests in ~125 ms under 5 MiB of overhead (with `libkrun` bridging Linux KVM and macOS `Hypervisor.framework`). On macOS (`Virtualization.framework`), running Linux microVMs works well, while native macOS Xcode guests fall back to heavy full VMs with Apple's two-guest cap; Windows **Hyper-V / WSL2** isolates Linux cleanly at higher spin-up weight. First-class KVM-grade microVMs on macOS would close much of that gap, yet even inside a VM you still need an external L4/L7 proxy wrapping the virtual NIC.
 
-**Off-host MITM and the memory-safe proxy gap:** In production clusters today, enforcement lives off-host, often **Cilium** wrapping pods or VMs. Cilium's eBPF datapath is L4-only, delegating L7 HTTP rules to **Envoy**. That exposes a glaring market gap: Envoy, Nginx, and HAProxy are memory-unsafe C and C++ codebases sitting right on an untrusted parsing boundary. Agent security needs a dedicated, memory-safe **L7 egress proxy** covering ~40 developer protocols (DNS, HTTP/1-3, WebSockets, gRPC, Postgres, MySQL, Redis, SSH, FTP, and more): mostly straightforward protocol plumbing waiting to be written.
+**Off-host MITM and the memory-safe proxy gap:** In production clusters today, enforcement lives off-host, often **Cilium** wrapping pods or VMs. Cilium's eBPF datapath is L4-only, delegating L7 HTTP rules to **Envoy**. That leaves a wide gap: Envoy, Nginx, and HAProxy are memory-unsafe C and C++ codebases sitting right on an untrusted parsing boundary. Agent security needs a dedicated, memory-safe **L7 egress proxy** covering ~40 developer protocols (DNS, HTTP/1-3, WebSockets, gRPC, Postgres, MySQL, Redis, SSH, FTP, and more): mostly straightforward protocol plumbing waiting to be written.
 
 ## Better OS primitives and how to deploy now
 
