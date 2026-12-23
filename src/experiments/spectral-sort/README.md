@@ -135,7 +135,7 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
     4. **Cinematic finish:** ACES hue-preserving filmic tonemap, chapter far-room/fog
        grade, split-tone/gold protection, reactive flash/burst/lose/danger overlays,
        soft vignette and restrained 35mm grain.
-    Output MRT is `[sRGB canvas, TAA-resolved linear HDR history]`.
+      Output MRT is `[sRGB canvas, TAA-resolved linear HDR history]`.
   - **PBR lighting:** HDRI image-based diffuse (SH9) and roughness-prefiltered specular
     reflections feed every opaque material; normal/roughness map detail perturbs surface
     normals and roughness consistently across wood, brass, ceramic/obsidian, wax, paper,
