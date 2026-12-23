@@ -24,6 +24,7 @@ import { ImageSampler } from "rive/image";
 import { Mat2D } from "rive/mat2d";
 import { BlendMode } from "rive/paint";
 import { Buffer } from "rive/buffer";
+import { rive_gpu_texture_upload_v1 } from "rive/bindings";
 import {
     GPUPipeline,
     GPUPipelineDesc,
@@ -73,9 +74,19 @@ import {
     TRACK_TOTAL_LEN,
 } from "./track";
 
-export const UBO_SIZE: u32 = 1264;
+export const UBO_SIZE: u32 = 2352;
 export const ORB_OFFSET: u32 = 176;
 export const FX_OFFSET: u32 = 1200;
+export const POST_OFFSET: u32 = 1264;
+export const CUR_VIEW_OFFSET: u32 = 1280;
+export const PREV_VIEW_OFFSET: u32 = 1296;
+export const PREV_JITTER_OFFSET: u32 = 1312;
+export const PREV_ORBS_OFFSET: u32 = 1328;
+const HDRI_W: u32 = 512;
+const HDRI_H: u32 = 256;
+const PBR_W: u32 = 512;
+const PBR_H: u32 = 512;
+const TEX_UPLOAD = new rive_gpu_texture_upload_v1();
 
 export class RenderCore {
     context: Context? = null;
@@ -88,23 +99,49 @@ export class RenderCore {
     plateView: GPUTextureView? = null;
     scenePipeline: GPUPipeline? = null;
     dynamicPipeline: GPUPipeline? = null;
-    postPipeline: GPUPipeline? = null;
+    platePipeline: GPUPipeline? = null;
+    finalPipeline: GPUPipeline? = null;
     fxaaPipeline: GPUPipeline? = null;
     sceneLayout: GPUBindGroupLayout? = null;
-    postLayout: GPUBindGroupLayout? = null;
+    plateLayout: GPUBindGroupLayout? = null;
+    finalLayout: GPUBindGroupLayout? = null;
     fxaaLayout: GPUBindGroupLayout? = null;
     sceneGroup: GPUBindGroup? = null;
     bakeGroup: GPUBindGroup? = null;
-    postGroup: GPUBindGroup? = null;
+    plateGroup: GPUBindGroup? = null;
     fxaaGroup: GPUBindGroup? = null;
+    finalGroup0: GPUBindGroup? = null;
+    finalGroup1: GPUBindGroup? = null;
     sampler: GPUSampler? = null;
+    hdriSampler: GPUSampler? = null;
+    pbrSampler: GPUSampler? = null;
     blitSampler: ImageSampler = ImageSampler();
     ubo: GPUBuffer? = null;
     ubuf: ArrayBuffer = Buffer.create(UBO_SIZE);
     bakeUbo: GPUBuffer? = null;
     bakeUbuf: ArrayBuffer = Buffer.create(UBO_SIZE);
     hdrFormat: TextureFormat = TextureFormat.rgba16float;
+    motionFormat: TextureFormat = TextureFormat.rgba16float;
     ldrFormat: TextureFormat = TextureFormat.rgba8unorm;
+    hdriTex: GPUTexture? = null;
+    pbrTex: GPUTexture? = null;
+    hdriView: GPUTextureView? = null;
+    pbrView: GPUTextureView? = null;
+    dynHdr: GPUTexture? = null;
+    motionTex: GPUTexture? = null;
+    hist0: GPUTexture? = null;
+    hist1: GPUTexture? = null;
+    dynHdrView: GPUTextureView? = null;
+    motionView: GPUTextureView? = null;
+    histView0: GPUTextureView? = null;
+    histView1: GPUTextureView? = null;
+    historyIndex: i32 = 0;
+    historyValid: bool = false;
+    frameIndex: u32 = 0;
+    jitterX: f32 = 0.0;
+    jitterY: f32 = 0.0;
+    lastJitterX: f32 = 0.0;
+    lastJitterY: f32 = 0.0;
     ready: bool = false;
 
     width: f64 = 1920.0;
@@ -127,6 +164,9 @@ export class RenderCore {
 
     orbPos: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
     orbMeta: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
+    prevOrbPos: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
+    prevOrbMeta: StaticArray<f32> = new StaticArray<f32>(MAX_ORBS * 4);
+    prevOrbCount: i32 = 0;
 
     // Camera state matching the last packed frame (used by project()).
     camTime: f32 = 0.0;
@@ -158,10 +198,11 @@ export class RenderCore {
     init(context: Context): bool {
         this.context = context;
         let scene = context.shader("scene");
+        let plate = context.shader("plate");
         let post = context.shader("post");
         let fxaa = context.shader("fxaa");
-        if (scene == null || post == null || fxaa == null) {
-            context.log("render: missing shader scene/post/fxaa");
+        if (scene == null || plate == null || post == null || fxaa == null) {
+            context.log("render: missing shader scene/plate/post/fxaa");
             return false;
         }
         let canvas = context.gpuCanvas(1280, 720);
@@ -174,42 +215,62 @@ export class RenderCore {
         let features = context.features();
         if (!features.colorBufferHalfFloat) {
             this.hdrFormat = TextureFormat.rgba8unorm;
+            this.motionFormat = TextureFormat.rgba8unorm;
         }
+        this.ldrFormat = <TextureFormat>canvas.format;
 
         this.ubo = new GPUBuffer(BufferUsage.uniform, UBO_SIZE, this.ubuf);
         this.bakeUbo = new GPUBuffer(BufferUsage.uniform, UBO_SIZE, this.bakeUbuf);
 
-        // Bake pipeline: raymarched static scene -> HDR target.
+        // Upload the raw HDRI (Ward RGBE RGBA8) and PBR atlas once. They are
+        // bound globally to the scene shader; no image decode/premultiply.
+        this.uploadRawTexture("hdriRgbe", HDRI_W, HDRI_H);
+        this.uploadRawTexture("pbrAtlas", PBR_W, PBR_H);
+
+        // Static scene bake: raymarched HDR radiance + depth -> HDR target.
         let sceneDesc = new GPUPipelineDesc();
         sceneDesc.vertexModule = scene;
         sceneDesc.fragmentModule = scene;
+        sceneDesc.fragmentEntryPoint = "fsStaticMain";
         let sceneTarget = new GPUColorTargetDesc();
         sceneTarget.format = this.hdrFormat;
         sceneDesc.colorTargets = [sceneTarget];
         this.scenePipeline = new GPUPipeline(sceneDesc);
 
-        // Display-space canvas format for the per-frame dynamic pass.
-        this.ldrFormat = <TextureFormat>canvas.format;
-
+        // Per-frame dynamic pass: HDR color+depth + velocity (MRT).
         let dynamicDesc = new GPUPipelineDesc();
         dynamicDesc.vertexModule = scene;
         dynamicDesc.fragmentModule = scene;
-        let dynamicTarget = new GPUColorTargetDesc();
-        dynamicTarget.format = this.ldrFormat;
-        dynamicDesc.colorTargets = [dynamicTarget];
+        dynamicDesc.fragmentEntryPoint = "fsDynamicMain";
+        let dynamicColor = new GPUColorTargetDesc();
+        dynamicColor.format = this.hdrFormat;
+        let dynamicMotion = new GPUColorTargetDesc();
+        dynamicMotion.format = this.motionFormat;
+        dynamicDesc.colorTargets = [dynamicColor, dynamicMotion];
         this.dynamicPipeline = new GPUPipeline(dynamicDesc);
 
-        // Bake post: writes tonemapped display color + linear depth (alpha)
-        // into the RGBA16F static plate. No per-frame post or FXAA passes.
-        let postDesc = new GPUPipelineDesc();
-        postDesc.vertexModule = post;
-        postDesc.fragmentModule = post;
-        let postTarget = new GPUColorTargetDesc();
-        postTarget.format = this.hdrFormat;
-        postDesc.colorTargets = [postTarget];
-        this.postPipeline = new GPUPipeline(postDesc);
+        // Static plate pass: DOF / far grade / aerial perspective to linear HDR.
+        let plateDesc = new GPUPipelineDesc();
+        plateDesc.vertexModule = plate;
+        plateDesc.fragmentModule = plate;
+        let plateTarget = new GPUColorTargetDesc();
+        plateTarget.format = this.hdrFormat;
+        plateDesc.colorTargets = [plateTarget];
+        this.platePipeline = new GPUPipeline(plateDesc);
 
-        // Final display-space FXAA over the baked plate (one-time cost).
+        // Final per-frame post: TAA resolve + velocity motion blur + bloom +
+        // ACES tonemap/grading -> canvas (display) + history (linear HDR).
+        let finalDesc = new GPUPipelineDesc();
+        finalDesc.vertexModule = post;
+        finalDesc.fragmentModule = post;
+        let finalDisplay = new GPUColorTargetDesc();
+        finalDisplay.format = this.ldrFormat;
+        let finalHistory = new GPUColorTargetDesc();
+        finalHistory.format = this.hdrFormat;
+        finalDesc.colorTargets = [finalDisplay, finalHistory];
+        this.finalPipeline = new GPUPipeline(finalDesc);
+
+        // Static plate anti-aliasing (one-time cost).
         let fxaaDesc = new GPUPipelineDesc();
         fxaaDesc.vertexModule = fxaa;
         fxaaDesc.fragmentModule = fxaa;
@@ -219,14 +280,16 @@ export class RenderCore {
         this.fxaaPipeline = new GPUPipeline(fxaaDesc);
 
         let sceneLayout = GPUBindGroupLayout.fromShader(scene, 0);
-        let postLayout = GPUBindGroupLayout.fromShader(post, 0);
+        let plateLayout = GPUBindGroupLayout.fromShader(plate, 0);
+        let finalLayout = GPUBindGroupLayout.fromShader(post, 0);
         let fxaaLayout = GPUBindGroupLayout.fromShader(fxaa, 0);
-        if (sceneLayout == null || postLayout == null || fxaaLayout == null) {
+        if (sceneLayout == null || plateLayout == null || finalLayout == null || fxaaLayout == null) {
             context.log("render: no bind group layout");
             return false;
         }
         this.sceneLayout = sceneLayout;
-        this.postLayout = postLayout;
+        this.plateLayout = plateLayout;
+        this.finalLayout = finalLayout;
         this.fxaaLayout = fxaaLayout;
         this.sampler = new GPUSampler(
             Filter.linear,
@@ -235,8 +298,60 @@ export class RenderCore {
             WrapMode.clampToEdge,
             WrapMode.clampToEdge,
         );
+        this.hdriSampler = new GPUSampler(
+            Filter.linear,
+            Filter.linear,
+            Filter.linear,
+            WrapMode.repeat,
+            WrapMode.clampToEdge,
+        );
+        this.pbrSampler = new GPUSampler(
+            Filter.linear,
+            Filter.linear,
+            Filter.linear,
+            WrapMode.repeat,
+            WrapMode.repeat,
+        );
         this.ready = true;
         return true;
+    }
+
+    private loadBlobBytes(ctx: Context, name: string): ArrayBuffer {
+        let blob = ctx.blob(name);
+        if (blob == null || blob.byteLength == 0) {
+            ctx.log("render: missing texture blob " + name);
+            return new ArrayBuffer(4);
+        }
+        return blob.toArrayBuffer();
+    }
+
+    private uploadRawTexture(blobName: string, w: u32, h: u32): void {
+        let ctx = this.context;
+        if (ctx == null) { return; }
+        let data = this.loadBlobBytes(ctx, blobName);
+        let valid = <u32>data.byteLength == w * h * 4;
+        let texW: u32 = valid ? w : 1;
+        let texH: u32 = valid ? h : 1;
+        if (!valid) {
+            ctx.log("render: invalid texture blob size " + blobName);
+        }
+        let desc = new GPUTextureDesc();
+        desc.width = texW;
+        desc.height = texH;
+        desc.format = TextureFormat.rgba8unorm;
+        let tex = new GPUTexture(desc);
+        TEX_UPLOAD.width = texW;
+        TEX_UPLOAD.height = texH;
+        TEX_UPLOAD.bytesPerRow = texW * 4;
+        TEX_UPLOAD.rowsPerImage = texH;
+        tex.upload(TEX_UPLOAD, data);
+        if (blobName == "hdriRgbe") {
+            this.hdriTex = tex;
+            this.hdriView = tex.view();
+        } else if (blobName == "pbrAtlas") {
+            this.pbrTex = tex;
+            this.pbrView = tex.view();
+        }
     }
 
     resize(width: f64, height: f64, scale: f64): void {
@@ -291,54 +406,70 @@ export class RenderCore {
         this.createTargets(<u32>rw, <u32>rh);
     }
 
+    private makeTarget(w: u32, h: u32, fmt: TextureFormat): GPUTexture {
+        let d = new GPUTextureDesc();
+        d.width = w;
+        d.height = h;
+        d.format = fmt;
+        d.renderTarget = true;
+        return new GPUTexture(d);
+    }
+
     private createTargets(w: u32, h: u32): void {
-        // HDR scene target (linear radiance + ray distance in alpha).
-        let hdrDesc = new GPUTextureDesc();
-        hdrDesc.width = w;
-        hdrDesc.height = h;
-        hdrDesc.format = this.hdrFormat;
-        hdrDesc.renderTarget = true;
-        let hdr = new GPUTexture(hdrDesc);
-        // Raw baked plate (post output) and antialiased display plate sampled
-        // every frame by the dynamic pass.
-        let rawPlateDesc = new GPUTextureDesc();
-        rawPlateDesc.width = w;
-        rawPlateDesc.height = h;
-        rawPlateDesc.format = this.hdrFormat;
-        rawPlateDesc.renderTarget = true;
-        let rawPlate = new GPUTexture(rawPlateDesc);
-        let plateDesc = new GPUTextureDesc();
-        plateDesc.width = w;
-        plateDesc.height = h;
-        plateDesc.format = this.hdrFormat;
-        plateDesc.renderTarget = true;
-        let plate = new GPUTexture(plateDesc);
+        // Static bake targets: HDR scene -> linear HDR plate -> FXAA plate.
+        let hdr = this.makeTarget(w, h, this.hdrFormat);
+        let rawPlate = this.makeTarget(w, h, this.hdrFormat);
+        let plate = this.makeTarget(w, h, this.hdrFormat);
+        // Per-frame HDR + velocity + ping-pong temporal history.
+        let dynHdr = this.makeTarget(w, h, this.hdrFormat);
+        let motionTex = this.makeTarget(w, h, this.motionFormat);
+        let hist0 = this.makeTarget(w, h, this.hdrFormat);
+        let hist1 = this.makeTarget(w, h, this.hdrFormat);
         let hdrView = hdr.view();
         let rawPlateView = rawPlate.view();
         let plateView = plate.view();
+        let dynHdrView = dynHdr.view();
+        let motionView = motionTex.view();
+        let histView0 = hist0.view();
+        let histView1 = hist1.view();
         this.hdr = hdr;
         this.rawPlate = rawPlate;
         this.plate = plate;
+        this.dynHdr = dynHdr;
+        this.motionTex = motionTex;
+        this.hist0 = hist0;
+        this.hist1 = hist1;
         this.hdrView = hdrView;
         this.rawPlateView = rawPlateView;
         this.plateView = plateView;
+        this.dynHdrView = dynHdrView;
+        this.motionView = motionView;
+        this.histView0 = histView0;
+        this.histView1 = histView1;
+        this.historyIndex = 0;
+        this.historyValid = false;
         this.bakePending = true;
 
-        let postL = this.postLayout;
+        let plateL = this.plateLayout;
+        let finalL = this.finalLayout;
         let sceneL = this.sceneLayout;
         let fxaaL = this.fxaaLayout;
         let sampler = this.sampler;
+        let hdriSamp = this.hdriSampler;
+        let pbrSamp = this.pbrSampler;
         let ubo = this.ubo;
         let bakeUbo = this.bakeUbo;
-        if (postL != null && sampler != null && bakeUbo != null) {
-            this.postGroup = new GPUBindGroup(
-                postL,
+        let hdriView = this.hdriView;
+        let pbrView = this.pbrView;
+        if (plateL != null && sampler != null && bakeUbo != null) {
+            this.plateGroup = new GPUBindGroup(
+                plateL,
                 [new GPUBindGroupUBO(2, bakeUbo)],
                 [new GPUBindGroupTexture(0, hdrView)],
                 [new GPUBindGroupSampler(1, sampler)],
             );
         } else {
-            this.postGroup = null;
+            this.plateGroup = null;
         }
         if (fxaaL != null && sampler != null) {
             this.fxaaGroup = new GPUBindGroup(
@@ -350,30 +481,156 @@ export class RenderCore {
         } else {
             this.fxaaGroup = null;
         }
-        if (sceneL != null && sampler != null && ubo != null) {
+        if (sceneL != null && sampler != null && hdriSamp != null && pbrSamp != null
+            && ubo != null && hdriView != null && pbrView != null) {
             this.sceneGroup = new GPUBindGroup(
                 sceneL,
                 [new GPUBindGroupUBO(0, ubo)],
-                [new GPUBindGroupTexture(1, plateView)],
-                [new GPUBindGroupSampler(2, sampler)],
+                [
+                    new GPUBindGroupTexture(1, plateView),
+                    new GPUBindGroupTexture(3, hdriView),
+                    new GPUBindGroupTexture(5, pbrView),
+                ],
+                [
+                    new GPUBindGroupSampler(2, sampler),
+                    new GPUBindGroupSampler(4, hdriSamp),
+                    new GPUBindGroupSampler(6, pbrSamp),
+                ],
             );
         } else {
             this.sceneGroup = null;
         }
-        if (sceneL != null && sampler != null && bakeUbo != null) {
+        if (sceneL != null && sampler != null && hdriSamp != null && pbrSamp != null
+            && bakeUbo != null && hdriView != null && pbrView != null) {
             this.bakeGroup = new GPUBindGroup(
                 sceneL,
                 [new GPUBindGroupUBO(0, bakeUbo)],
-                [new GPUBindGroupTexture(1, plateView)],
-                [new GPUBindGroupSampler(2, sampler)],
+                [
+                    new GPUBindGroupTexture(1, plateView),
+                    new GPUBindGroupTexture(3, hdriView),
+                    new GPUBindGroupTexture(5, pbrView),
+                ],
+                [
+                    new GPUBindGroupSampler(2, sampler),
+                    new GPUBindGroupSampler(4, hdriSamp),
+                    new GPUBindGroupSampler(6, pbrSamp),
+                ],
             );
         } else {
             this.bakeGroup = null;
+        }
+        if (finalL != null && sampler != null && ubo != null && motionView != null) {
+            this.finalGroup0 = new GPUBindGroup(
+                finalL,
+                [new GPUBindGroupUBO(2, ubo)],
+                [
+                    new GPUBindGroupTexture(0, dynHdrView),
+                    new GPUBindGroupTexture(3, motionView),
+                    new GPUBindGroupTexture(5, histView0),
+                ],
+                [
+                    new GPUBindGroupSampler(1, sampler),
+                    new GPUBindGroupSampler(4, sampler),
+                    new GPUBindGroupSampler(6, sampler),
+                ],
+            );
+            this.finalGroup1 = new GPUBindGroup(
+                finalL,
+                [new GPUBindGroupUBO(2, ubo)],
+                [
+                    new GPUBindGroupTexture(0, dynHdrView),
+                    new GPUBindGroupTexture(3, motionView),
+                    new GPUBindGroupTexture(5, histView1),
+                ],
+                [
+                    new GPUBindGroupSampler(1, sampler),
+                    new GPUBindGroupSampler(4, sampler),
+                    new GPUBindGroupSampler(6, sampler),
+                ],
+            );
+        } else {
+            this.finalGroup0 = null;
+            this.finalGroup1 = null;
         }
     }
 
     private wbf(offset: u32, value: f32): void {
         Buffer.writef32(this.bakeUbuf, <f64>offset, <f64>value);
+    }
+
+    private halton(index: i32, base: i32): f32 {
+        let i = index;
+        let denom: f32 = 1.0;
+        let sum: f32 = 0.0;
+        while (i > 0) {
+            denom = denom / <f32>base;
+            sum = sum + denom * <f32>(i % base);
+            i = i / base;
+        }
+        return sum;
+    }
+
+    private writePrevOrbs(): void {
+        for (let i = 0; i < this.prevOrbCount; i++) {
+            let src = i * 4;
+            let dst = PREV_ORBS_OFFSET + <u32>i * 32;
+            this.wf(dst, this.prevOrbPos[src]);
+            this.wf(dst + 4, this.prevOrbPos[src + 1]);
+            this.wf(dst + 8, this.prevOrbPos[src + 2]);
+            this.wf(dst + 12, this.prevOrbPos[src + 3]);
+            this.wf(dst + 16, this.prevOrbMeta[src]);
+            this.wf(dst + 20, this.prevOrbMeta[src + 1]);
+            this.wf(dst + 24, this.prevOrbMeta[src + 2]);
+            this.wf(dst + 28, this.prevOrbMeta[src + 3]);
+        }
+    }
+
+    private commitTemporal(prevVZ: f32, prevSXF: f32, prevSYF: f32, count: i32): void {
+        let wf: f32 = this.width > 0.0 ? <f32>this.width : 1920.0;
+        let hf: f32 = this.height > 0.0 ? <f32>this.height : 1080.0;
+        let curSXF = this.viewSX / wf;
+        let curSYF = this.viewSY / hf;
+        this.wf(POST_OFFSET, this.jitterX);
+        this.wf(POST_OFFSET + 4, this.jitterY);
+        this.wf(POST_OFFSET + 8, <f32>this.frameIndex);
+        this.wf(POST_OFFSET + 12, this.historyValid ? 1.0 : 0.0);
+        this.wf(CUR_VIEW_OFFSET, this.viewZ);
+        this.wf(CUR_VIEW_OFFSET + 4, curSXF);
+        this.wf(CUR_VIEW_OFFSET + 8, curSYF);
+        this.wf(CUR_VIEW_OFFSET + 12, 0.0);
+        this.wf(PREV_VIEW_OFFSET, prevVZ);
+        this.wf(PREV_VIEW_OFFSET + 4, prevSXF);
+        this.wf(PREV_VIEW_OFFSET + 8, prevSYF);
+        this.wf(PREV_VIEW_OFFSET + 12, 0.0);
+        this.wf(PREV_JITTER_OFFSET, this.lastJitterX);
+        this.wf(PREV_JITTER_OFFSET + 4, this.lastJitterY);
+        this.wf(PREV_JITTER_OFFSET + 8, 1.0 / 60.0);
+        this.wf(PREV_JITTER_OFFSET + 12, this.motionFormat == TextureFormat.rgba16float ? 1.0 : 0.0);
+        this.writePrevOrbs();
+        // Preserve the current orb table as next frame's previous state.
+        let n = count < MAX_ORBS ? count : MAX_ORBS;
+        for (let i = 0; i < n; i++) {
+            let s = i * 4;
+            this.prevOrbPos[s] = this.orbPos[s];
+            this.prevOrbPos[s + 1] = this.orbPos[s + 1];
+            this.prevOrbPos[s + 2] = this.orbPos[s + 2];
+            this.prevOrbPos[s + 3] = this.orbPos[s + 3];
+            this.prevOrbMeta[s] = this.orbMeta[s];
+            this.prevOrbMeta[s + 1] = this.orbMeta[s + 1];
+            this.prevOrbMeta[s + 2] = this.orbMeta[s + 2];
+            this.prevOrbMeta[s + 3] = this.orbMeta[s + 3];
+        }
+        this.prevOrbCount = n;
+        this.lastJitterX = this.jitterX;
+        this.lastJitterY = this.jitterY;
+        this.historyValid = true;
+    }
+
+    private beginTemporal(chapter: f32): void {
+        this.frameIndex += 1;
+        this.jitterX = this.halton(<i32>(this.frameIndex), 2) - 0.5;
+        this.jitterY = this.halton(<i32>(this.frameIndex), 3) - 0.5;
+        if (this.bakeChapter != chapter) { this.historyValid = false; }
     }
 
     // One-time static plate bake: packs a neutral mid-scene UBO (fixed camera,
@@ -385,15 +642,15 @@ export class RenderCore {
         let rawPlateView = this.rawPlateView;
         let plateView = this.plateView;
         let scenePipeline = this.scenePipeline;
-        let postPipeline = this.postPipeline;
+        let platePipeline = this.platePipeline;
         let fxaaPipeline = this.fxaaPipeline;
         let bakeGroup = this.bakeGroup;
-        let postGroup = this.postGroup;
+        let plateGroup = this.plateGroup;
         let fxaaGroup = this.fxaaGroup;
         let bakeUbo = this.bakeUbo;
         if (canvas == null || hdrView == null || rawPlateView == null || plateView == null) { return; }
-        if (scenePipeline == null || postPipeline == null || fxaaPipeline == null) { return; }
-        if (bakeGroup == null || postGroup == null || fxaaGroup == null || bakeUbo == null) { return; }
+        if (scenePipeline == null || platePipeline == null || fxaaPipeline == null) { return; }
+        if (bakeGroup == null || plateGroup == null || fxaaGroup == null || bakeUbo == null) { return; }
 
         let aspect = <f32>this.renderW / <f32>this.renderH;
         this.wbf(0, 0.0);
@@ -463,8 +720,8 @@ export class RenderCore {
         let pd2 = new GPUPassDesc();
         pd2.color = [att2];
         let pass2 = canvas.beginRenderPass(pd2);
-        pass2.setPipeline(postPipeline);
-        pass2.setBindGroup(0, postGroup);
+        pass2.setPipeline(platePipeline);
+        pass2.setBindGroup(0, plateGroup);
         pass2.draw(3);
         pass2.finish();
 
@@ -577,6 +834,13 @@ export class RenderCore {
         this.camZoom = zoom;
         this.chapter = chapter;
         this.menuDrift = false;
+        this.beginTemporal(chapter);
+        let wfLog: f32 = this.width > 0.0 ? <f32>this.width : 1920.0;
+        let hfLog: f32 = this.height > 0.0 ? <f32>this.height : 1080.0;
+        let prevVZ = this.viewZ;
+        let prevSXF = this.viewSX / wfLog;
+        let prevSYF = this.viewSY / hfLog;
+        this.updateViewTransform();
 
         let aspect = <f32>this.renderW / <f32>this.renderH;
         this.wf(0, sim.time);
@@ -691,6 +955,7 @@ export class RenderCore {
             this.wf(dst + 24, this.orbMeta[src + 2]);
             this.wf(dst + 28, this.orbMeta[src + 3]);
         }
+        this.commitTemporal(prevVZ, prevSXF, prevSYF, count);
         let ubo = this.ubo;
         if (ubo != null) {
             ubo.update(0, this.ubuf);
@@ -715,6 +980,13 @@ export class RenderCore {
         this.camZoom = zoom;
         this.chapter = chapter;
         this.menuDrift = true;
+        this.beginTemporal(chapter);
+        let wfLog: f32 = this.width > 0.0 ? <f32>this.width : 1920.0;
+        let hfLog: f32 = this.height > 0.0 ? <f32>this.height : 1080.0;
+        let prevVZ = this.viewZ;
+        let prevSXF = this.viewSX / wfLog;
+        let prevSYF = this.viewSY / hfLog;
+        this.updateViewTransform();
         let aspect = <f32>this.renderW / <f32>this.renderH;
         this.demoRX = trackRX(aspect);
         this.wf(0, t);
@@ -782,10 +1054,20 @@ export class RenderCore {
             this.wf(dst + 20, 0.0);
             this.wf(dst + 24, 0.0);
             this.wf(dst + 28, 0.0);
+            let s = count * 4;
+            this.orbPos[s] = ox;
+            this.orbPos[s + 1] = oy;
+            this.orbPos[s + 2] = oz;
+            this.orbPos[s + 3] = 0.072;
+            this.orbMeta[s] = <f32>(i % 5);
+            this.orbMeta[s + 1] = 0.0;
+            this.orbMeta[s + 2] = 0.0;
+            this.orbMeta[s + 3] = 0.0;
             count += 1;
         }
         this.wf(92, <f32>count);
         this.clearFx();
+        this.commitTemporal(prevVZ, prevSXF, prevSYF, count);
         let ubo = this.ubo;
         if (ubo != null) {
             ubo.update(0, this.ubuf);
@@ -1041,13 +1323,19 @@ export class RenderCore {
         let plateView = this.plateView;
         let scenePipeline = this.scenePipeline;
         let dynamicPipeline = this.dynamicPipeline;
-        let postPipeline = this.postPipeline;
+        let finalPipeline = this.finalPipeline;
         let sceneGroup = this.sceneGroup;
         let bakeGroup = this.bakeGroup;
-        let postGroup = this.postGroup;
-        if (canvas == null || plateView == null) { return; }
-        if (scenePipeline == null || dynamicPipeline == null || postPipeline == null) { return; }
-        if (sceneGroup == null || bakeGroup == null || postGroup == null) { return; }
+        let finalGroup0 = this.finalGroup0;
+        let finalGroup1 = this.finalGroup1;
+        let dynHdrView = this.dynHdrView;
+        let motionView = this.motionView;
+        let histView0 = this.histView0;
+        let histView1 = this.histView1;
+        if (canvas == null || plateView == null || dynHdrView == null || motionView == null
+            || histView0 == null || histView1 == null) { return; }
+        if (scenePipeline == null || dynamicPipeline == null || finalPipeline == null) { return; }
+        if (sceneGroup == null || bakeGroup == null || finalGroup0 == null || finalGroup1 == null) { return; }
 
         // Re-bake only on the first frame, a layout resize, or a chapter change.
         if (this.bakePending || this.bakeChapter != this.chapter
@@ -1055,20 +1343,50 @@ export class RenderCore {
             this.bake(this.chapter);
         }
 
-        // Per-frame dynamic pass: cached plate + analytic pearls + glows + cues.
-        let att = new GPUColorAttachment();
-        att.loadOp = LoadOp.clear;
-        att.storeOp = StoreOp.store;
-        att.clearA = 1.0;
-        let pd = new GPUPassDesc();
-        pd.color = [att];
-        let pass = canvas.beginRenderPass(pd);
-        pass.setPipeline(dynamicPipeline);
-        pass.setBindGroup(0, sceneGroup);
-        pass.draw(3);
-        pass.finish();
+        // Per-frame dynamic pass: linear HDR scene + velocity MRT.
+        let attColor = new GPUColorAttachment();
+        attColor.view = dynHdrView;
+        attColor.loadOp = LoadOp.clear;
+        attColor.storeOp = StoreOp.store;
+        attColor.clearA = 0.0;
+        let attMotion = new GPUColorAttachment();
+        attMotion.view = motionView;
+        attMotion.loadOp = LoadOp.clear;
+        attMotion.storeOp = StoreOp.store;
+        attMotion.clearA = 0.0;
+        let dpd = new GPUPassDesc();
+        dpd.color = [attColor, attMotion];
+        let dpass = canvas.beginRenderPass(dpd);
+        dpass.setPipeline(dynamicPipeline);
+        dpass.setBindGroup(0, sceneGroup);
+        dpass.draw(3);
+        dpass.finish();
 
-        this.updateViewTransform();
+        // Final resolve: TAA + motion blur + bloom + ACES tonemap to canvas,
+        // and the linear resolved frame into the next ping-pong history.
+        let readIndex = this.historyIndex;
+        let writeIndex = 1 - readIndex;
+        let readGroup = readIndex == 0 ? finalGroup0 : finalGroup1;
+        let writeView = writeIndex == 0 ? histView0 : histView1;
+        let attDisplay = new GPUColorAttachment();
+        attDisplay.view = canvas.colorView();
+        attDisplay.loadOp = LoadOp.clear;
+        attDisplay.storeOp = StoreOp.store;
+        attDisplay.clearA = 1.0;
+        let attHistory = new GPUColorAttachment();
+        attHistory.view = writeView;
+        attHistory.loadOp = LoadOp.clear;
+        attHistory.storeOp = StoreOp.store;
+        attHistory.clearA = 0.0;
+        let fpd = new GPUPassDesc();
+        fpd.color = [attDisplay, attHistory];
+        let fpass = canvas.beginRenderPass(fpd);
+        fpass.setPipeline(finalPipeline);
+        fpass.setBindGroup(0, readGroup);
+        fpass.draw(3);
+        fpass.finish();
+        this.historyIndex = writeIndex;
+
         let wf: f32 = <f32>this.width;
         let hf: f32 = <f32>this.height;
         let sx = wf / <f32>canvas.width;

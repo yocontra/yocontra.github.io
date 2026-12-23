@@ -30,11 +30,20 @@ struct Frame {
     fx1: vec4<f32>,  // slot 0 info: hue, age 0..1, strength, kind
     fx2: vec4<f32>,  // shockwave slot 1: centre xyz, ring radius
     fx3: vec4<f32>,  // slot 1 info
+    post0: vec4<f32>,  // temporal jitter x/y in px, frame index, historyValid
+    curView: vec4<f32>, // viewZ, shiftX frac, shiftY frac, 0
+    prevView: vec4<f32>, // prevViewZ, prevShiftX frac, prevShiftY frac, 0
+    prevJitter: vec4<f32>, // prevJitter x/y px, dt, halfFloatMotion flag
+    prevOrbs: array<OrbU, 32>,
 };
 
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var plateTex: texture_2d<f32>;
 @group(0) @binding(2) var plateSamp: sampler;
+@group(0) @binding(3) var hdriTex: texture_2d<f32>;
+@group(0) @binding(4) var hdriSamp: sampler;
+@group(0) @binding(5) var pbrTex: texture_2d<f32>;
+@group(0) @binding(6) var pbrSamp: sampler;
 
 // Five strongly separated jewel hues: amber-gold, deep teal, royal violet,
 // crimson-rose and cool pearl silver-blue (no cream/pink collapse).
@@ -139,22 +148,29 @@ fn qFlameSteps() -> i32 {
     return 8;
 }
 
-// soft shadow steps: 4 / 3 / 2 / 2 / 1 / 0
+// soft shadow steps: high quality for the one-time HDR lightmap bake,
+// thinning only if an interactive preview forces a lower quality tier.
+// 8 / 6 / 4 / 3 / 2 / 0.
 fn qShadowSteps() -> i32 {
     let t = qualityTier();
     if (t >= 5) { return 0; }
-    if (t == 4) { return 1; }
-    if (t >= 2) { return 2; }
-    if (t == 1) { return 3; }
-    return 4;
+    if (t == 4) { return 2; }
+    if (t == 3) { return 3; }
+    if (t == 2) { return 4; }
+    if (t == 1) { return 6; }
+    return 8;
 }
 
-// ambient occlusion tap count (with weight gain to preserve darkening): 2 / 2 / 1 / 1 / 1 / 0
+// Multi-scale contact AO tap count (with weight gain to preserve darkening):
+// 5 / 4 / 3 / 2 / 1 / 0. The bake uses the full near/mid/far contact stack.
 fn qAoSamples() -> i32 {
     let t = qualityTier();
     if (t >= 5) { return 0; }
-    if (t >= 2) { return 1; }
-    return 2;
+    if (t == 4) { return 1; }
+    if (t == 3) { return 2; }
+    if (t == 2) { return 3; }
+    if (t == 1) { return 4; }
+    return 5;
 }
 
 fn qAoGain() -> f32 {
@@ -288,6 +304,151 @@ fn sdRoundBox(p: vec3<f32>, b: vec3<f32>, r: f32) -> f32 {
 
 fn normalizeSafe(v: vec3<f32>) -> vec3<f32> {
     return v / max(length(v), 0.00001);
+}
+
+
+// ---------------------------------------------------------------- HDRI & PBR texture pipeline
+// The HDRI is stored in a raw RGBA8 texture as Ward RGBE (rgb mantissa,
+// alpha exponent + 128). It is uploaded unsigned-normalised so decoding is
+// exact, with no sRGB transfer or premultiplication in the way.
+// Diffuse irradiance uses a 9-coefficient RGB spherical-harmonic projection
+// pre-integrated from the same image in tools/gen-render-assets.ts.
+const HDRI_SH0: vec3<f32> = vec3<f32>(0.938600, 1.138691, 1.511413);
+const HDRI_SH1: vec3<f32> = vec3<f32>(0.225885, 0.291394, 0.385804);
+const HDRI_SH2: vec3<f32> = vec3<f32>(-0.016082, -0.132844, -0.333919);
+const HDRI_SH3: vec3<f32> = vec3<f32>(0.244131, 0.299350, 0.366082);
+const HDRI_SH4: vec3<f32> = vec3<f32>(0.062022, 0.075354, 0.093763);
+const HDRI_SH5: vec3<f32> = vec3<f32>(0.034021, 0.025975, 0.007844);
+const HDRI_SH6: vec3<f32> = vec3<f32>(0.223937, 0.280317, 0.370993);
+const HDRI_SH7: vec3<f32> = vec3<f32>(0.098409, 0.109400, 0.122869);
+const HDRI_SH8: vec3<f32> = vec3<f32>(0.026555, 0.027291, 0.032422);
+
+fn hdriSample(dirIn: vec3<f32>) -> vec3<f32> {
+    let d = normalizeSafe(dirIn);
+    let uv = vec2<f32>(
+        atan2(d.x, -d.z) / TAU + 0.5,
+        acos(clamp(d.y, -1.0, 1.0)) / PI,
+    );
+    let t = textureSampleLevel(hdriTex, hdriSamp, uv, 0.0);
+    let aByte = t.a * 255.0;
+    if (aByte < 1.0) { return vec3<f32>(0.0); }
+    return t.rgb * exp2(aByte - 128.0);
+}
+
+// Smooth diffuse irradiance/π from the HDRI SH projection.
+fn hdriDiffuse(n: vec3<f32>) -> vec3<f32> {
+    let x = n.x;
+    let y = n.y;
+    let z = n.z;
+    var c = HDRI_SH0 * 0.282095;
+    c = c + HDRI_SH1 * (0.488603 * y);
+    c = c + HDRI_SH2 * (0.488603 * z);
+    c = c + HDRI_SH3 * (0.488603 * x);
+    c = c + HDRI_SH4 * (1.092548 * x * y);
+    c = c + HDRI_SH5 * (1.092548 * y * z);
+    c = c + HDRI_SH6 * (0.315392 * (3.0 * z * z - 1.0));
+    c = c + HDRI_SH7 * (1.092548 * x * z);
+    c = c + HDRI_SH8 * (0.546274 * (x * x - y * y));
+    return max(c, vec3<f32>(0.0));
+}
+
+// Roughness-prefiltered lookup: four lobe directions around the mirror
+// vector approximate a GGX prefiltered mip of the HDRI without requiring
+// runtime mip generation. Used once in the baked lightmap, cheap enough for
+// every rough opaque material.
+fn hdriSpecular(dirIn: vec3<f32>, rough: f32) -> vec3<f32> {
+    let d = normalizeSafe(dirIn);
+    let c0 = hdriSample(d);
+    if (rough <= 0.045) { return c0; }
+    let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(d.y) > 0.92);
+    let tx = normalizeSafe(cross(up, d));
+    let ty = cross(d, tx);
+    let spread = 0.018 + rough * rough * 0.74;
+    let c1 = hdriSample(normalize(d + tx * spread + ty * (spread * 0.42)));
+    let c2 = hdriSample(normalize(d - tx * (spread * 0.82) + ty * (spread * 0.50)));
+    let c3 = hdriSample(normalize(d + tx * (spread * 0.22) - ty * spread));
+    return c0 * 0.46 + c1 * 0.18 + c2 * 0.18 + c3 * 0.18;
+}
+
+struct PbrDetail {
+    n: vec3<f32>,
+    roughDelta: f32,
+};
+
+fn pbrAtlasSample(tile: vec2<i32>, local: vec2<f32>) -> vec4<f32> {
+    // Four 256px tiles in a 512px atlas; clamp 1.5 texels inside the cell so
+    // bilinear filtering never bleeds a neighbouring material across seams.
+    let inset = 1.5 / 256.0;
+    let loc = clamp(local, vec2<f32>(inset), vec2<f32>(1.0 - inset));
+    let uv = (vec2<f32>(f32(tile.x), f32(tile.y)) + loc) * 0.5;
+    return textureSampleLevel(pbrTex, pbrSamp, uv, 0.0);
+}
+
+// World-space normal + roughness detail for every opaque material. Tile 0:
+// mahogany; 1: brushed brass; 2: mineral/obsidian; 3: wax/fabric/paper.
+fn pbrDetail(p: vec3<f32>, nIn: vec3<f32>, mat: i32) -> PbrDetail {
+    let dn = normalizeSafe(nIn);
+    var tile = vec2<i32>(1, 1);
+    var nStrength = 0.30;
+    var rAmp = 0.26;
+    var rCenter = 0.66;
+    var scale = 2.4;
+    var off = vec2<f32>(0.0);
+    if (mat == 0) {
+        // Glossy lacquered mahogany: detail is a whisper, never plank stripes.
+        tile = vec2<i32>(0, 0);
+        nStrength = 0.030;
+        rAmp = 0.050;
+        rCenter = 0.32;
+        scale = 0.95;
+    } else if (mat == 1 || mat == 16 || mat == 18) {
+        tile = vec2<i32>(1, 0);
+        nStrength = 0.15;
+        rAmp = 0.24;
+        rCenter = 0.38;
+        scale = 2.6;
+    } else if (mat == 15 || mat == 19 || mat == 21 || mat == 23) {
+        tile = vec2<i32>(0, 1);
+        nStrength = 0.32;
+        rAmp = 0.22;
+        rCenter = 0.56;
+        scale = 1.9;
+        off = vec2<f32>(0.27, 0.61);
+    } else if (mat == 8 || mat == 14 || mat == 12) {
+        tile = vec2<i32>(1, 1);
+        nStrength = select(0.24, 0.34, mat == 14);
+        rAmp = 0.20;
+        rCenter = 0.66;
+        scale = 2.1;
+        off = vec2<f32>(0.13, 0.47);
+    }
+    // Dominant-axis projection gives stable tiling on the table, walls, jars,
+    // brass rings and props without needing a UV channel on the SDF surface.
+    var uv = vec2<f32>(p.x, p.z);
+    var t0 = vec3<f32>(1.0, 0.0, 0.0);
+    var b0 = vec3<f32>(0.0, 0.0, 1.0);
+    if (abs(dn.y) < 0.62) {
+        if (abs(dn.x) > abs(dn.z)) {
+            uv = vec2<f32>(p.z, p.y);
+            t0 = vec3<f32>(0.0, 0.0, 1.0);
+            b0 = vec3<f32>(0.0, 1.0, 0.0);
+        } else {
+            uv = vec2<f32>(p.x, p.y);
+            t0 = vec3<f32>(1.0, 0.0, 0.0);
+            b0 = vec3<f32>(0.0, 1.0, 0.0);
+        }
+    }
+    let s = pbrAtlasSample(tile, uv * scale + off);
+    let nx = (s.r * 2.0 - 1.0) * nStrength;
+    let ny = (s.g * 2.0 - 1.0) * nStrength;
+    var tang = t0 - dn * dot(t0, dn);
+    tang = normalizeSafe(tang);
+    var bitan = cross(dn, tang);
+    if (dot(bitan, b0) < 0.0) { bitan = -bitan; }
+    var out: PbrDetail;
+    out.n = normalizeSafe(dn + tang * nx + bitan * ny);
+    out.roughDelta = (s.b - rCenter) * rAmp;
+    return out;
 }
 
 fn seg2(px: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
@@ -1309,85 +1470,75 @@ fn march(ro: vec3<f32>, rd: vec3<f32>, withGlass: bool, tmax: f32, steps: i32, w
     return vec2<f32>(t, m);
 }
 
+// Penumbra-aware SDF soft shadow with a tight contact pass. The near taps
+// create crisp grounding shadows where objects touch the table; the longer
+// march gives broad candle/moon penumbrae. Runs only in the one-time bake.
 fn softShadow(p: vec3<f32>, l: vec3<f32>) -> f32 {
     var res = 1.0;
-    var t = 0.035;
     let maxS = qShadowSteps();
     if (maxS < 1) { return 1.0; }
     let tier = qualityTier();
-    let minStep = select(0.03, 0.042, tier >= 2);
-    let maxStep = select(0.26, 0.34, tier >= 2);
-    for (var i = 0; i < 14; i = i + 1) {
+    let minStep = select(0.022, 0.038, tier >= 2);
+    let maxStep = select(0.22, 0.32, tier >= 2);
+    // Hard-biased contact pass catches tight crevices far below the primary march.
+    let c0 = mapScene(p + l * 0.012, false, false).x;
+    let c1 = mapScene(p + l * 0.034, false, false).x;
+    let c2 = mapScene(p + l * 0.072, false, false).x;
+    let contact = min(min(18.0 * c0 / 0.012, 18.0 * c1 / 0.034), 18.0 * c2 / 0.072);
+    res = min(res, contact);
+    var t = 0.095;
+    for (var i = 0; i < 24; i = i + 1) {
         if (i >= maxS) { break; }
         let h = mapScene(p + l * t, false, false).x;
-        res = min(res, 10.0 * h / t);
+        let pen = 11.0 * h / t;
+        res = min(res, pen);
         t = t + clamp(h, minStep, maxStep);
-        if (res < 0.015 || t > 2.8) { break; }
+        if (res < 0.012 || t > 3.4) { break; }
     }
-    return clamp(res, 0.0, 1.0);
+    // Soften the very bottom of the penumbra so contact transitions read
+    // creamy rather than stamped.
+    return clamp(res, 0.0, 1.0) * clamp(res, 0.0, 1.0) * (3.0 - 2.0 * clamp(res, 0.0, 1.0));
 }
 
 fn calcAO(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    // Near-field contact AO + mid-field cavity AO + broad grounding.
     var occ = 0.0;
     var sca = 1.0;
     let maxN = qAoSamples();
     if (maxN < 1) { return 1.0; }
-    for (var i = 0; i < 4; i = i + 1) {
+    for (var i = 0; i < 5; i = i + 1) {
         if (i >= maxN) { break; }
-        let h = 0.016 + 0.080 * f32(i);
+        let h = 0.012 + 0.062 * f32(i) + 0.022 * f32(i * i);
         let d = mapScene(p + n * h, false, false).x;
-        occ = occ + max(h - d, 0.0) * sca;
-        sca = sca * 0.72;
+        let cavity = clamp((h - d) / max(h, 0.001), 0.0, 1.0);
+        occ = occ + cavity * (h + 0.02) * sca;
+        sca = sca * 0.70;
     }
-    // fewer taps sample the near field only: rescale so AO depth stays close to full
-    return clamp(1.0 - 2.1 * occ * qAoGain(), 0.0, 1.0);
+    // Contact term: very short range occlusion for crisp seams under props.
+    let dContact = mapScene(p + n * 0.008, false, false).x;
+    let contactOcc = clamp((0.008 - dContact) / 0.008, 0.0, 1.0);
+    return clamp(1.0 - (2.3 * occ + 0.45 * contactOcc) * qAoGain(), 0.0, 1.0);
 }
 
 // ---------------------------------------------------------------- environment & materials
 
+fn hdriTint() -> vec3<f32> {
+    let pal = chapPal();
+    return mix(vec3<f32>(1.0), min(pal.moon * 1.65, vec3<f32>(1.55)), 0.30);
+}
+
+fn hdriAmbient(n: vec3<f32>) -> vec3<f32> {
+    return hdriDiffuse(n) * hdriTint() * 0.030;
+}
+
 fn envColor(d: vec3<f32>) -> vec3<f32> {
     let pal = chapPal();
-    var c = vec3<f32>(0.0020, 0.0026, 0.0052) * (0.65 + 0.55 * pal.haze);
-    let kdot = max(dot(d, KEY_D), 0.0);
-    let k2 = kdot * kdot;
-    let soft = k2 * k2 * k2;
-    // cool moonlit softbox strip (vertical product highlight, chapter tinted)
-    let bd = dot(d, BOX_C);
-    let invBd = 1.0 / max(bd, 0.06);
-    let bu = dot(d, BOX_U) * invBd;
-    let bv = dot(d, BOX_V) * invBd;
-    let strip = smoothstep(0.08, 0.24, bd) * (1.0 - smoothstep(0.13, 0.25, abs(bu))) * (1.0 - smoothstep(0.55, 0.98, abs(bv)));
-    let coolStrip = smoothstep(0.90, 0.997, max(dot(d, COOL_C), 0.0));
-    // tall gothic moon window behind the scene (-z) with mullion cross
-    let wd = max(dot(d, vec3<f32>(0.0, 0.30, -0.954)), 0.0);
-    let win = smoothstep(0.30, 0.72, wd);
-    let invZ = 1.0 / max(-d.z, 0.10);
-    let winX = d.x * invZ;
-    let winY = d.y * invZ;
-    let archT = clamp((winY - 0.25) / 0.75, 0.0, 1.0);
-    let archW = 0.62 * (1.0 - archT) * (1.0 + 0.55 * archT);
-    let archIn = (1.0 - smoothstep(archW - 0.05, archW + 0.05, abs(winX))) * smoothstep(-0.55, -0.35, winY);
-    let barV = 1.0 - smoothstep(0.035, 0.085, abs(winX));
-    let barH = 1.0 - smoothstep(0.035, 0.085, abs(winY - 0.05));
-    let bars = max(barV, barH);
-    let moonWin = archIn * (0.22 + 0.78 * (1.0 - 0.85 * bars));
-    let winCol = pal.moon * (0.55 + 0.45 * smoothstep(-0.2, 0.7, winY));
-    // warm candle / chandelier practical points as hot accents
-    let pracWarm = smoothstep(0.88, 0.998, max(dot(d, WARM_C), 0.0));
-    let pracWarm2 = smoothstep(0.90, 0.998, max(dot(d, vec3<f32>(-0.3503, 0.1001, -0.9308)), 0.0));
-    let pracCrim = smoothstep(0.88, 0.998, max(dot(d, CRIM_C), 0.0));
-    let fdot = max(dot(d, FRONT_C), 0.0);
-    let f4 = fdot * fdot * fdot * fdot;
-    let frontWarm = f4 * f4 * fdot;
-    c = c + mix(vec3<f32>(0.86, 0.94, 1.0), pal.moon * 1.55, 0.45) * soft * 0.36;
-    c = c + vec3<f32>(0.90, 0.95, 1.0) * strip * 0.32;
-    c = c + mix(vec3<f32>(0.50, 0.70, 0.95), pal.moon, 0.55) * coolStrip * 0.28;
-    c = c + winCol * moonWin * 0.34;
-    c = c + pal.moon * win * 0.02;
-    c = c + vec3<f32>(1.00, 0.54, 0.20) * (pracWarm + pracWarm2) * 0.36;
-    c = c + vec3<f32>(1.00, 0.18, 0.22) * pracCrim * 0.08;
-    c = c + vec3<f32>(1.00, 0.60, 0.28) * frontWarm * 0.08;
-    c = c + pal.haze * 0.010 * smoothstep(-0.2, 0.85, d.y);
+    // Image-based reflection environment: HDRI radiance carries the moon
+    // window, softboxes, gothic tracery and warm practicals around every
+    // curved surface. A small chapter-coloured haze floor keeps the darks
+    // from collapsing on chapters whose ambient is tinted.
+    var c = hdriSample(d) * hdriTint() * 0.36;
+    c = c + pal.haze * 0.004 * smoothstep(-0.2, 0.85, d.y);
     return c;
 }
 
@@ -1396,6 +1547,7 @@ fn envColor(d: vec3<f32>) -> vec3<f32> {
 // the glass reads as clear crystal in a moonlit parlour.
 fn glassEnvEx(d: vec3<f32>, stripAmt: f32, mullAmt: f32) -> vec3<f32> {
     let pal = chapPal();
+    let ibl = hdriSpecular(d, 0.028) * hdriTint() * (0.32 + 0.22 * stripAmt);
     var c = vec3<f32>(0.0028, 0.0040, 0.0072) * (0.65 + 0.50 * pal.haze);
     let bd = dot(d, BOX_C);
     let invBd = 1.0 / max(bd, 0.08);
@@ -1427,7 +1579,9 @@ fn glassEnvEx(d: vec3<f32>, stripAmt: f32, mullAmt: f32) -> vec3<f32> {
     c = c + vec3<f32>(1.0, 0.68, 0.34) * (warmPoint * 0.05 + warm2 * 0.03);
     c = c + mix(pal.moon, vec3<f32>(0.85, 0.94, 1.0), 0.35) * win * winMull * 0.38;
     c = c + pal.haze * 0.012 * (0.6 + 0.4 * d.y);
-    return c;
+    // Keep the tailored studio calligraphy, but let the measured HDRI drive
+    // most of the reflected energy and colour.
+    return ibl + c * 0.52;
 }
 
 // Width-preserving wrapper for sphere reflections (orbs keep the full strips).
@@ -1441,6 +1595,9 @@ fn clocheRoom(rdir: vec3<f32>, t: f32) -> vec3<f32> {
     let pal = chapPal();
     let up = smoothstep(-0.85, 0.90, rdir.y);
     var c = mix(vec3<f32>(0.00025, 0.00060, 0.00170), pal.haze * 0.0016, 0.28 + 0.32 * up);
+    // Faint HDRI radiance behind the crystal: the far room is a real
+    // image-lit panorama rather than a flat fill.
+    c = c + hdriSample(rdir) * hdriTint() * 0.020;
     // faint distant gothic tracery hint near the back of the chamber
     let back = smoothstep(0.0, 0.84, -rdir.z);
     let panelW = 1.0 - smoothstep(0.12, 0.40, abs(rdir.x + 0.03));
@@ -2527,11 +2684,12 @@ fn orbPlateBg(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, r: f32) -> vec3<f32> {
     let soft = (sC * 0.34 + (sL + sR) * 0.19 + (sU + sD) * 0.14);
     let sB = textureSampleLevel(plateTex, plateSamp, clamp(uB, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
     let s = vec3<f32>(mix(soft.r, sC.r, 0.25), soft.g, mix(soft.b, sB.b, 0.30));
-    // Inverse display transfer with a soft shoulder: refracted rails/windows
-    // keep their shape without clipping to a white blob inside clear crystal.
-    let lin = pow(max(s, vec3<f32>(0.0)), vec3<f32>(1.80));
-    let ict = lin / (vec3<f32>(1.0) + lin * 0.62);
-    return ict * 1.18 + vec3<f32>(0.010, 0.012, 0.016);
+    // The baked plate is already linear HDR: preserve its dynamic range and
+    // apply only a gentle shoulder so lensed rails/windows keep shape without
+    // clipping to a white blob inside the clear crystal.
+    let lin = max(s, vec3<f32>(0.0));
+    let ict = lin / (vec3<f32>(1.0) + lin * 0.42);
+    return ict * 1.12 + vec3<f32>(0.010, 0.012, 0.016);
 }
 
 fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32> {
@@ -2630,8 +2788,10 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
     let belowLiq = 1.0 - smoothstep(surfH - 0.032, surfH + 0.045, q.y);
     let meniscus = (1.0 - smoothstep(0.0, 0.048, abs(q.y - surfH))) * smoothstep(0.0, 0.26, ndv);
 
-    let envRefl = envColor(reflect(rd, n));
-    let shellEnv = glassEnv(reflect(rd, n));
+    let pbrOrb = pbrDetail(p, n, 23);
+    let nD = normalizeSafe(n + (pbrOrb.n - n) * 0.10);
+    let envRefl = hdriSpecular(reflect(rd, nD), 0.035 + abs(pbrOrb.roughDelta) * 0.35) * hdriTint() * 0.36;
+    let shellEnv = glassEnv(reflect(rd, nD)) * (1.0 + pbrOrb.roughDelta * 0.14);
     let hk = normalizeSafe(keyDir() - rd);
     // Wide, soft specular banks instead of sub-pixel pinpoints: a pinpoint
     // pow(1400) highlight turns into a sparkle/dropout per frame when a pearl
@@ -3885,17 +4045,23 @@ fn sigilEmission(p: vec3<f32>) -> vec3<f32> {
     return em * (0.13 + 0.17 * beat);
 }
 
-fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool) -> vec3<f32> {
+fn shadeCheap(p: vec3<f32>, nIn: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool) -> vec3<f32> {
     if (mat == 2) { return vec3<f32>(0.0); }
     if (mat == 3 || mat == 5 || mat == 6 || mat == 7 || mat == 9 || mat == 10 || mat == 12 || mat == 13 || mat == 22) {
-        return emissiveColor(p, n, rd, mat);
+        return emissiveColor(p, nIn, rd, mat);
     }
     let v = -rd;
-    let mm = getMat(p, mat);
+    // PBR detail maps: normal perturbation + local roughness variation are
+    // applied to every non-emissive opaque material.
+    let pbr = pbrDetail(p, nIn, mat);
+    let n = pbr.n;
+    var mm = getMat(p, mat);
+    mm.rough = clamp(mm.rough + pbr.roughDelta, 0.035, 0.97);
     let qTier = qualityTier();
     let f0 = mix(vec3<f32>(0.04), mm.alb, mm.metal);
-    let ao = calcAO(p, n);
-    var col = mm.alb * ambientCol() * (0.35 + 0.65 * ao);
+    let ao = calcAO(p, nIn);
+    // Direct ambient + physically projected diffuse IBL from the HDRI SH.
+    var col = mm.alb * (ambientCol() + hdriAmbient(n)) * (0.35 + 0.65 * ao);
     // warm table bounce onto downward-facing undersides
     if (mat != 0) {
         col = col + mm.alb * (1.0 - mm.metal) * vec3<f32>(1.0, 0.42, 0.16) * max(-n.y, 0.0) * 0.10 * ao;
@@ -3917,10 +4083,11 @@ fn shadeCheap(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, shadows: bool
     col = col + mm.alb * (1.0 - mm.metal) / PI * ndr * rc * (0.5 + 0.5 * ao);
     col = col + ggx(n, v, lr, f0, mm.rough) * rc;
 
-    // environment reflection
+    // Roughness-prefiltered HDRI environment reflection. Micro normal and
+    // per-material roughness maps from the PBR atlas steer both lobes.
     let r0 = reflect(rd, n);
     let rN = normalizeSafe(r0 + vec3<f32>(vnoise(p.x * 23.0 + p.z * 11.0) - 0.5, 0.0, vnoise(p.z * 19.0 + p.y * 13.0) - 0.5) * (0.05 + 0.22 * mm.rough));
-    let env = envColor(select(rN, r0, mm.metal < 0.5));
+    let env = hdriSpecular(select(rN, r0, mm.metal < 0.5), mm.rough) * hdriTint() * 0.36;
     col = col + env * mix(vec3<f32>(0.04), mm.alb, mm.metal) * (1.0 - mm.rough * 0.5) * (0.35 + 0.65 * ao);
 
     // candle practicals
@@ -4163,10 +4330,13 @@ fn shadeGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let t = timeNow();
     let v = -rd;
     let angP = atan2(p.z, p.x);
-    // hand-blown antique ripple: tiny normal wobble keeps highlights alive
+    // hand-blown antique ripple + mapped micro normal (cloche shares the
+    // smoked-crystal mineral tile with the orb and plinth)
+    let pbrG = pbrDetail(pW, n, 23);
+    let nG = normalizeSafe(n + (pbrG.n - n) * 0.07);
     let wob1 = sin(p.y * 17.0 + angP * 3.0 + t * 0.25);
     let wob2 = cos(p.y * 21.0 - angP * 5.0 + p.x * 7.0 + 1.3);
-    let nR = normalizeSafe(n + vec3<f32>(wob1 * 0.0028 + wob2 * 0.0014, 0.0, wob2 * 0.0028 - wob1 * 0.0011));
+    let nR = normalizeSafe(nG + vec3<f32>(wob1 * 0.0028 + wob2 * 0.0014, 0.0, wob2 * 0.0028 - wob1 * 0.0011));
     let ndv = max(dot(nR, v), 0.0);
     let ndvGeo = max(dot(n, v), 0.0);
     let graze = 1.0 - ndvGeo;
@@ -4303,9 +4473,11 @@ fn shadeOrbGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let v = -rd;
     let oc = p - vec3<f32>(0.0, GHOST_ORB_Y, 0.0);
     let angP = atan2(oc.z, oc.x);
+    let pbrG = pbrDetail(pW, n, 23);
+    let nG = normalizeSafe(n + (pbrG.n - n) * 0.08);
     let wob1 = sin(p.y * 19.0 + angP * 3.0 + t * 0.25);
     let wob2 = cos(p.y * 23.0 - angP * 5.0 + p.x * 8.0 + 1.3);
-    let nR = normalizeSafe(n + vec3<f32>(wob1 * 0.0028 + wob2 * 0.0014, 0.0, wob2 * 0.0028 - wob1 * 0.0011));
+    let nR = normalizeSafe(nG + vec3<f32>(wob1 * 0.0028 + wob2 * 0.0014, 0.0, wob2 * 0.0028 - wob1 * 0.0011));
     let ndv = max(dot(nR, v), 0.0);
     let ndvGeo = max(dot(n, v), 0.0);
     let fres = 0.040 + 0.960 * pow(1.0 - ndv, 5.0);
@@ -4438,7 +4610,7 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
         // rounded edge reflects softly instead of sparkling at grazing angles
         let slabMute = smoothstep(0.096, 0.132, trackInfo(p.xz).x);
         let gloss = (0.64 + 0.08 * grainR) * mix(0.38, 1.0, slabMute);
-        col = mix(col, envColor(r) * 0.34, clamp((0.024 + 0.20 * fres) * gloss, 0.0, 0.30));
+        col = mix(col, envColor(r) * 0.20, clamp((0.020 + 0.16 * fres) * gloss, 0.0, 0.24));
         // tight, anchored varnish reflections of orbs (mirror position under each orb)
         if (qualityTier() < 3) {
         let count = orbCount();
@@ -4999,14 +5171,22 @@ fn dynOrbSample(ro: vec3<f32>, rd: vec3<f32>, plateDepth: f32, expo: f32) -> vec
     return vec4<f32>(ldr, 1.0);
 }
 
-fn fsDynamic(in: VOut) -> vec4<f32> {
+struct DynOut {
+    @location(0) color: vec4<f32>,
+    @location(1) motion: vec4<f32>,
+};
+
+fn fsDynamic(in: VOut) -> DynOut {
     let uv = in.pos.xy / F.h0.zw;
     let aspect = F.h0.y;
     let t = timeNow();
 
     let cam = cameraBasis(aspect);
     let ro = cam.ro;
-    let rd = cameraRay(cam, uv, aspect);
+    // Sub-pixel TAA jitter changes only the analytic ray; the baked plate is
+    // sampled at the stable pixel centre so static backgrounds stay rock solid.
+    let uvRay = uv + F.post0.xy / F.h0.zw;
+    let rd = cameraRay(cam, uvRay, aspect);
 
     let plate = textureSampleLevel(plateTex, plateSamp, uv, 0.0);
     var col = plate.rgb;
@@ -5033,7 +5213,6 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
     var glowEnv = vec3<f32>(0.0);
     var ringGlow = vec3<f32>(0.0);
     var orbShaded = false;
-    var edgeNear = false;
     var bestT: f32 = 1e9;
     var bestI: i32 = -1;
     // Table/track-plane contact shadow receiver. Select whichever of the raised
@@ -5067,20 +5246,6 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
             let b = dot(oc, rd);
             let d2O = max(qq - b * b, 0.0);
             let res = orbIsRes(o.info.w);
-            // Detect pixels on or just outside a pearl's projected silhouette
-            // so only that thin band pays for 4x rotated-grid AA. Interior
-            // pixels keep one shade; flicker comes from the edge crawl.
-            let tcF = dot(o.pos.xyz - ro, cam.fw);
-            if (tcF > 0.05) {
-                let oC = cameraProject(cam, o.pos.xyz, aspect);
-                let sdPx = length((uv - oC) * F.h0.zw);
-                let Rpx = 0.5 * cam.focal * r / tcF * F.h0.w;
-                let heldE = o.info.y > 0.7;
-                if (Rpx > 1.5 && abs(sdPx - Rpx) < 1.8
-                    && (heldE || tcF < plateDepth + 0.10)) {
-                    edgeNear = true;
-                }
-            }
             if (d2O * 15.0 < 10.0) {
                 let c = qq - r * r;
                 let disc = b * b - c;
@@ -5110,8 +5275,17 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
                     let gd2 = dgx * dgx + dgz * dgz;
                     if (gd2 < r * r * 16.0) {
                         let gr = sqrt(gd2);
-                        let gsh = 1.0 - smoothstep(r * 0.28, r * 1.85, gr);
-                        groundShade = max(groundShade, gsh * 0.58);
+                        // Tight ambient contact footprint directly beneath the pearl.
+                        let gshC = 1.0 - smoothstep(r * 0.20, r * 1.38, gr);
+                        // Key-light cast shadow: project the pearl centre onto the
+                        // receiver along the moon key, with a softer directional penumbra.
+                        let kdir = keyDir();
+                        let ky = max(kdir.y, 0.22);
+                        let sx = o.pos.x - kdir.x * (o.pos.y / ky);
+                        let sz = o.pos.z - kdir.z * (o.pos.y / ky);
+                        let ds2 = (gpx - sx) * (gpx - sx) + (gpz - sz) * (gpz - sz);
+                        let gshD = 1.0 - smoothstep(r * 0.42, r * 2.55, sqrt(ds2));
+                        groundShade = max(groundShade, max(gshC * 0.72, gshD * 0.46));
                         groundGlow = groundGlow + hc * exp(-gd2 / max(r * r * 2.4, 0.0008)) * (0.20 + 0.30 * fl);
                     }
                 }
@@ -5190,40 +5364,17 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
         }
     }
 
-    let bgCol = col;
-    if (edgeNear) {
-        // 9-tap sub-pixel coverage on pearl silhouettes: only the 1-2px rim
-        // ring pays for supersampling, giving a smooth glass contour in
-        // motion without supersampling orb interiors or the whole frame.
-        var aaAcc = vec3<f32>(0.0);
-        var aaHits: f32 = 0.0;
-        let px = vec2<f32>(1.0) / F.h0.zw;
-        let aaOff = array<vec2<f32>, 9>(
-            vec2<f32>(-0.333, -0.333), vec2<f32>(0.0, -0.333), vec2<f32>(0.333, -0.333),
-            vec2<f32>(-0.333, 0.0), vec2<f32>(0.0, 0.0), vec2<f32>(0.333, 0.0),
-            vec2<f32>(-0.333, 0.333), vec2<f32>(0.0, 0.333), vec2<f32>(0.333, 0.333));
-        for (var si = 0; si < 9; si = si + 1) {
-            let uvS = uv + aaOff[si] * px;
-            let rdS = cameraRay(cam, uvS, aspect);
-            let sCol = dynOrbSample(ro, rdS, plateDepth, expo);
-            aaAcc = aaAcc + sCol.rgb * sCol.a;
-            aaHits = aaHits + sCol.a;
-        }
-        if (aaHits > 0.0) {
-            let cov = aaHits * 0.11111111;
-            let orbAvg = aaAcc / aaHits;
-            col = mix(bgCol, orbAvg, cov);
-            orbShaded = true;
-        }
-    } else if (bestI >= 0) {
+    // Temporal anti-aliasing replaces the old 9-tap silhouette supersample:
+    // one HDR pearl shade per pixel plus sub-pixel jitter in TAA gives a
+    // cleaner silhouette at lower cost.
+    var orbDepth: f32 = plateDepth;
+    if (bestI >= 0) {
         let heldBest = F.orbs[bestI].info.y > 0.7;
         if (bestT < plateDepth + 0.004 || heldBest) {
             let hp = ro + rd * bestT;
             let hn = normalizeSafe(hp - F.orbs[bestI].pos.xyz);
-            let orbHdr = shadeOrb(hp, hn, rd, bestI);
-            var ocLdr = dynToSRGB(dynHueTonemap(orbHdr * expo));
-            ocLdr = dynGrade(ocLdr);
-            col = ocLdr;
+            col = shadeOrb(hp, hn, rd, bestI) * expo;
+            orbDepth = bestT;
             orbShaded = true;
         }
     }
@@ -5279,42 +5430,15 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
     let gboost = (0.10 * ghostPop + 0.12 * flash + 0.05 * mood + 0.08 * wg) * gm * gm;
     col = col + gcolF * gboost;
 
-    // Glow HDR -> display additive over the tonemapped plate. Pearls get a
-    // stronger bloom + soft spill so they keep the glassy, luminous presence
-    // the full-scene post bloom gave them; static practicals are already
-    // baked into the plate and only need a gentle animated shimmer.
+    // Linear HDR dynamic glows: final post handles bloom and cinematic tonemap.
     let orbGlowSkin = select(1.0, 0.55, orbShaded);
-    col = col + dynToSRGB(dynHueTonemap(glowOrb * 0.032 * expo * 1.04)) * orbGlowSkin;
-    col = col + dynToSRGB(dynHueTonemap(glowEnv * 0.032 * expo)) * 0.92;
+    col = col + glowOrb * 0.032 * expo * 1.04 * orbGlowSkin;
+    col = col + glowEnv * 0.032 * expo * 0.92;
     col = col + ringGlow * 0.55 * expo;
 
-    // --- reactive overlays (mirrors the display-space tail of post.wgsl;
-    // the plate itself was baked neutral so nothing double-applies).
-    if (flash > 0.001) {
-        col = col + vec3<f32>(1.0, 0.84, 0.62) * flash * 0.055;
-        col = col * (1.0 + 0.030 * flash);
-    }
-    if (resFlash > 0.001) {
-        let rs = clamp(resFlash, 0.0, 1.0);
-        col = col + vec3<f32>(1.0, 0.80, 0.40) * rs * 0.040;
-        col = mix(col, col * vec3<f32>(1.10, 1.05, 0.94) + vec3<f32>(0.014, 0.009, 0.0), rs * 0.42);
-        let rdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
-        let re = smoothstep(0.34, 0.82, rdv);
-        col = col + vec3<f32>(0.04, 0.12, 0.24) * re * rs * 0.24;
-    }
-    if (burst > 0.001) {
-        let bdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
-        let be = smoothstep(0.30, 0.84, bdv);
-        col = mix(col, col * vec3<f32>(0.88, 0.98, 1.14) + vec3<f32>(0.0, 0.010, 0.024), 0.42 * burst);
-        col = col + vec3<f32>(0.05, 0.14, 0.26) * be * burst * 0.28;
-    }
-    if (ghostPop > 0.001) {
-        col = mix(col, col * vec3<f32>(0.94, 1.00, 1.10) + vec3<f32>(0.0, 0.006, 0.018), 0.32 * ghostPop);
-        col = col + vec3<f32>(0.05, 0.10, 0.16) * ghostPop * 0.10;
-    }
+    // Win breakout is real scene geometry/lighting, kept in linear HDR.
+    // Reactive flash/wrong/lose/danger screen grades live in post.wgsl.
     if (wg > 0.001) {
-        col = col + vec3<f32>(1.0, 0.83, 0.48) * wg * 0.032;
-        col = mix(col, col * vec3<f32>(1.08, 1.02, 0.88), wg * 0.45);
 
         // ---- win breakout: the bell jar shatters and the ghost escapes ----
         let cc = cameraProject(cam, vec3<f32>(0.0, 0.62 * hsF, JAR_Z), aspect);
@@ -5370,49 +5494,43 @@ fn fsDynamic(in: VOut) -> vec4<f32> {
         let eyeR = exp(-pow(length(gq - vec2<f32>(gs * 0.26, -gs * 0.72)) / (gs * 0.11), 2.0));
         col = col - gCol * (eyeL + eyeR) * 0.42 * smoothstep(0.30, 0.58, wg) * fade;
     }
-    if (wrong > 0.001) {
-        let wdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
-        let we = smoothstep(0.38, 0.90, wdv);
-        let wl = dynLuma(col);
-        col = mix(col, vec3<f32>(wl) * vec3<f32>(1.10, 0.84, 0.80), clamp(wrong * 0.14, 0.0, 0.20));
-        col = mix(col, col * vec3<f32>(1.22, 0.58, 0.52) + vec3<f32>(0.045, 0.0, 0.0), clamp(we * wrong * 0.85, 0.0, 0.85));
-    }
-    let loseT = (1.0 - smoothstep(0.17, 0.26, mood))
-        * smoothstep(0.86, 0.97, danger)
-        * (1.0 - smoothstep(0.01, 0.06, wg));
-    if (loseT > 0.001) {
-        let lt = loseT;
-        let dl0 = dynLuma(col);
-        col = mix(vec3<f32>(dl0), col, 1.0 - 0.25 * lt);
-        col = col * (1.0 - 0.22 * lt);
-        let dlum = dynLuma(col);
-        col = col + vec3<f32>(0.020, 0.017, 0.038) * (1.0 - smoothstep(0.08, 0.55, dlum)) * lt;
-        col = max(col, vec3<f32>(0.062, 0.055, 0.108) * lt);
-    }
-    if (danger > 0.001) {
-        let dv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.006, 1.08));
-        let dPulse = danger * (0.78 + 0.22 * sin(t * 4.2 + 0.6));
-        let dEdge = smoothstep(0.46, 0.96, dv) * dPulse * (1.0 - 0.75 * loseT);
-        let dl = dynLuma(col);
-        col = mix(col, vec3<f32>(dl), 0.05 * danger * (1.0 - 0.70 * loseT));
-        col = col * (1.0 - 0.06 * danger * (1.0 - 0.70 * loseT));
-        col = mix(col, col * vec3<f32>(1.26, 0.46, 0.42) + vec3<f32>(0.060, 0.0, 0.006), clamp(dEdge * 1.10, 0.0, 0.90));
+    // MRT motion output: screen-space uv displacement of the hit pearl centre
+    // relative to the previous frame, plus coverage in alpha. Camera 2D drift
+    // is reprojected in post.wgsl from curView/prevView so static pixels have
+    // exact, analytically smooth motion vectors.
+    var motion = vec4<f32>(0.0);
+    var outDepth = plateDepth;
+    if (orbShaded && bestI >= 0) {
+        let o = F.orbs[bestI];
+        let po = F.prevOrbs[bestI];
+        var ov = vec2<f32>(0.0, 0.0);
+        if (po.pos.w > 0.001 && o.pos.w > 0.001) {
+            let cu = cameraProject(cam, o.pos.xyz, aspect);
+            let pu = cameraProject(cam, po.pos.xyz, aspect);
+            ov = cu - pu;
+        }
+        // Half-float targets store signed uv directly; 8-bit fallback stores
+        // signed velocity mapped into rg with enough range for fast launches.
+        if F.prevJitter.w > 0.5 {
+            motion = vec4<f32>(ov, 0.0, 1.0);
+        } else {
+            motion = vec4<f32>(ov * 2.0 + 0.5, 0.0, 1.0);
+        }
+        outDepth = orbDepth;
     }
 
-    // Static per-pixel triangular dither removes 8-bit banding in the
-    // per-frame glows and blended silhouettes (no temporal noise -> no flicker).
-    let dth = (hash2(in.pos.xy + vec2<f32>(0.37, 0.71)) + hash2(in.pos.xy + vec2<f32>(11.3, 5.9)) - 1.0) / 255.0;
-    col = col + vec3<f32>(dth);
-    col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
-    return vec4<f32>(col, 1.0);
+    var out: DynOut;
+    out.color = vec4<f32>(max(col, vec3<f32>(0.0)), outDepth * 0.0625);
+    out.motion = motion;
+    return out;
 }
 
 @fragment
-fn fs_main(in: VOut) -> @location(0) vec4<f32> {
-    // h8.w is 1 only on the one-time static plate bake UBO; all gameplay and
-    // menu frames run the cached-plate dynamic path.
-    if (F.h8.w > 0.5) {
-        return fsStatic(in);
-    }
+fn fsStaticMain(in: VOut) -> @location(0) vec4<f32> {
+    return fsStatic(in);
+}
+
+@fragment
+fn fsDynamicMain(in: VOut) -> DynOut {
     return fsDynamic(in);
 }

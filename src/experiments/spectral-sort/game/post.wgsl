@@ -48,6 +48,10 @@
 @group(0) @binding(0) var srcTex: texture_2d<f32>;
 @group(0) @binding(1) var srcSamp: sampler;
 @group(0) @binding(2) var<uniform> F: Frame;
+@group(0) @binding(3) var motionTex: texture_2d<f32>;
+@group(0) @binding(4) var motionSamp: sampler;
+@group(0) @binding(5) var histTex: texture_2d<f32>;
+@group(0) @binding(6) var histSamp: sampler;
 
 const MAX_ORBS: i32 = 32;
 
@@ -69,10 +73,24 @@ struct Frame {
     h9: vec4<f32>,
     h10: vec4<f32>,
     orbs: array<OrbU, 32>,
+    fx0: vec4<f32>,
+    fx1: vec4<f32>,
+    fx2: vec4<f32>,
+    fx3: vec4<f32>,
+    post0: vec4<f32>,
+    curView: vec4<f32>,
+    prevView: vec4<f32>,
+    prevJitter: vec4<f32>,
+    prevOrbs: array<OrbU, 32>,
 };
 
 struct VOut {
     @builtin(position) pos: vec4<f32>,
+};
+
+struct PostOut {
+    @location(0) display: vec4<f32>,
+    @location(1) history: vec4<f32>,
 };
 
 @vertex
@@ -334,7 +352,7 @@ fn farDepth(d: f32, a: f32, b: f32) -> f32 {
 }
 
 @fragment
-fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+fn fs_main(in: VOut) -> PostOut {
     let res = F.h0.zw;
     let aspect = F.h0.y;
     let time = F.h0.x;
@@ -349,7 +367,6 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let winGlow = clamp(F.h8.z, 0.0, 1.0);
     let resFlash = clamp(F.h10.x, 0.0, 1.0);
     let burst = clamp(F.h10.y, 0.0, 1.0);
-    // Chapter palette index from F.h10.z (halves); bad values fall back to 0.
     var chap = 0;
     let chapRaw = F.h10.z;
     if (chapRaw >= 0.0 && chapRaw <= 11.0) {
@@ -357,238 +374,116 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
         if (chapRaw == f32(ci)) { chap = ci; }
     }
     let cg = chapterGrade(chap);
-
-    // Quality tier from UBO h10.w (byte offset 172; FxaaDpiV5 writes
-    // this.quality). <= 0 means full quality for legacy callers/previews.
-    var q = F.h10.w;
-    if (q <= 0.0) { q = 1.0; }
-    if (q > 1.0) { q = 1.0; }
-    var dofN: i32 = 8;
-    var tightN: i32 = 4;
-    var midN: i32 = 4;
-    var wideN: i32 = 6;
-    var streakPairs: i32 = 2;
-    if (q < 0.25) { dofN = 0; tightN = 0; midN = 0; wideN = 0; streakPairs = 0; }
-    else if (q < 0.45) { dofN = 2; tightN = 2; midN = 1; wideN = 1; streakPairs = 1; }
-    else if (q < 0.65) { dofN = 5; tightN = 2; midN = 2; wideN = 2; streakPairs = 1; }
-    else if (q < 0.85) { dofN = 6; tightN = 4; midN = 3; wideN = 4; streakPairs = 1; }
-
     let land = smoothstep(0.90, 1.35, aspect);
-    // Tilted stage camera: landscape sits ~16.7-21.1 units from the tabletop
-    // and keeps the whole encircling board in crisp focus; portrait sits
-    // ~6.7-10.4 units from the closer high-angle rig. Backdrop/sky is written
-    // at FAR_DEPTH (30), so far grade/Dof only touches the room behind.
-    let focus: f32 = mix(7.2, 18.5, land);
-    let nearStart: f32 = mix(6.0, 15.0, land);
-    let farStart: f32 = mix(10.2, 21.0, land);
-    let nearSpan: f32 = mix(1.5, 2.0, land);
-    let farSpan: f32 = mix(4.0, 5.0, land);
-    let maxNear = clamp(res.y * 0.0022, 1.0, 3.2);
-    let maxFar = clamp(res.y * 0.012, 6.0, 13.0);
-
-    // Far room window (linear backdrop grade + haze + bloom attenuation).
-    // Anything beyond the tabletop/back wall (FAR_DEPTH sentinel) is far room.
     let farA: f32 = mix(10.3, 21.1, land);
     let farB: f32 = mix(12.5, 24.0, land);
 
-    // Result-lose detector (render.as packs mood=0.18 + danger=1 on LOST,
-    // winGlow=0; menu demo mood>=0.64, gameplay mood>=0.32 or danger<1).
+    // ---- Current linear HDR radiance + velocity.
+    let cur = textureSampleLevel(srcTex, srcSamp, uv, 0.0);
+    let curDepth = cur.a * 16.0;
+    let motionSample = textureSampleLevel(motionTex, motionSamp, uv, 0.0);
+    var orbVel = vec2<f32>(0.0, 0.0);
+    if F.prevJitter.w > 0.5 {
+        orbVel = motionSample.xy * motionSample.a;
+    } else {
+        // 8-bit fallback stores signed velocity in rg; keep it conservative.
+        let mv = motionSample.rg * 2.0 - 1.0;
+        orbVel = mv * 0.5 * select(0.0, 1.0, motionSample.a > 0.5);
+    }
+
+    // Camera 2D presentation (drift/zoom/shake) reprojects analytically from
+    // the same view transform applied by RenderCore.draw().
+    let curV = F.curView;
+    let prevV = F.prevView;
+    let curScreen = (uv - vec2<f32>(0.5)) * curV.x + vec2<f32>(0.5) + curV.yz;
+    let prevRaw = (curScreen - vec2<f32>(0.5) - prevV.yz) / max(prevV.x, 0.001) + vec2<f32>(0.5);
+    let camVel = uv - prevRaw;
+    let blurVel = camVel + orbVel;
+    let vPix = blurVel * res;
+    let historyValid = F.post0.w > 0.5;
+
+    // ---- Velocity-based motion blur: short 180-degree shutter integrated
+    // around the current sample. Skipped when sub-pixel so static gameplay
+    // pays nothing; orb motion vectors come from consecutive analytic centres.
+    var curCol = cur.rgb;
+    if (historyValid && length(vPix) > 0.35) {
+        let shutter = 0.34;
+        var acc = cur.rgb * 0.24;
+        for (var i = 0; i < 4; i = i + 1) {
+            let ft = (f32(i) + 0.5) / 4.0 - 0.5;
+            let uvs = clamp(uv + blurVel * (ft * shutter), vec2<f32>(0.001), vec2<f32>(0.999));
+            acc = acc + textureSampleLevel(srcTex, srcSamp, uvs, 0.0).rgb * 0.19;
+        }
+        curCol = acc;
+    }
+
+    // ---- Temporal anti-aliasing: reproject the previous resolved linear HDR
+    // history with sub-pixel jitter compensation (Halton jitter from
+    // RenderCore), depth rejection and a motion-adaptive resolve weight.
+    var resolved = curCol;
+    if (historyValid) {
+        let uvJ = uv + F.post0.xy / res;
+        let curScreenJ = (uvJ - vec2<f32>(0.5)) * curV.x + vec2<f32>(0.5) + curV.yz;
+        let prevRayJ = (curScreenJ - vec2<f32>(0.5) - prevV.yz) / max(prevV.x, 0.001) + vec2<f32>(0.5);
+        let histUv = prevRayJ - orbVel - F.prevJitter.xy / res;
+        if (histUv.x > 0.001 && histUv.x < 0.999 && histUv.y > 0.001 && histUv.y < 0.999) {
+            let hist = textureSampleLevel(histTex, histSamp, histUv, 0.0);
+            let histDepth = hist.a * 16.0;
+            let depthTol = max(0.16, curDepth * 0.025);
+            let depthOk = abs(histDepth - curDepth) < depthTol;
+            if depthOk {
+                var alpha = clamp(0.07 + length(vPix) * 0.022, 0.07, 0.34);
+                if motionSample.a > 0.5 { alpha = max(alpha, 0.30); }
+                resolved = mix(hist.rgb, curCol, alpha);
+            }
+        }
+    }
+
+    // ---- Subtle multi-tap bloom from linear HDR highlights (subtle at rest,
+    // swelling gently on pops / resonant / burst / ghost manifests).
+    let b0 = softBloom(cur.rgb, 1.10, 0.58);
+    var bloom = b0 * 0.42;
+    let tightR = 0.0042 * res.y;
+    let midR = 0.0135 * res.y;
+    let tapDirs = array<vec2<f32>, 8>(
+        vec2<f32>(1.0, 0.0), vec2<f32>(0.7071, 0.7071),
+        vec2<f32>(0.0, 1.0), vec2<f32>(-0.7071, 0.7071),
+        vec2<f32>(-1.0, 0.0), vec2<f32>(-0.7071, -0.7071),
+        vec2<f32>(0.0, -1.0), vec2<f32>(0.7071, -0.7071));
+    for (var i = 0; i < 8; i = i + 1) {
+        let inner = i < 4;
+        let ang = f32(i) * 1.5707963 + select(0.0, 0.392699, inner);
+        let dir = vec2<f32>(cos(ang), sin(ang));
+        let rr = select(midR, tightR, inner);
+        let off = dir * rr / res;
+        let s = textureSampleLevel(srcTex, srcSamp, clamp(uv + off, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+        bloom = bloom + softBloom(s, select(1.02, 1.10, inner), 0.54) * select(0.24, 0.34, inner);
+    }
+    bloom = bloom / 2.50;
+    let coreMx = max(cur.rgb.r, max(cur.rgb.g, cur.rgb.b));
+    let coreMn = min(cur.rgb.r, min(cur.rgb.g, cur.rgb.b));
+    let coreChroma = (coreMx - coreMn) / max(coreMx, 1e-4);
+    let paleCore = (1.0 - smoothstep(0.10, 0.42, coreChroma)) * smoothstep(0.82, 2.30, coreMx);
+    let coreProtect = 1.0 - 0.55 * paleCore;
+    let elec = clamp(0.45 * flash + 0.70 * resFlash + 0.55 * burst + 0.45 * ghostPop + 0.14 * combo, 0.0, 1.25);
+    let bloomStr = 0.095 + 0.045 * combo + 0.30 * flash + 0.26 * resFlash + 0.38 * winGlow + 0.20 * burst + 0.14 * ghostPop;
+    let bloomTint = mix(cg.bloom, vec3<f32>(1.08, 0.94, 0.72), clamp(winGlow * 0.42, 0.0, 0.42));
+    var col = resolved + bloom * bloomStr * bloomTint * coreProtect;
+    // Spectral cyan-violet lift on strong cues, never a foggy veil.
+    col = col + bloom * elec * 0.10 * vec3<f32>(0.34, 0.66, 1.18) * coreProtect;
+
+    // Far room depth haze in linear space (subtle, consistent with the baked
+    // plate's aerial perspective); affects only the far backdrop.
+    let farT = farDepth(curDepth, farA, farB);
+    if (farT > 0.001) {
+        let hazeCol = cg.haze * (0.45 + 0.25 * mood) + cg.bg * 0.012;
+        col = mix(col, col * 0.80 + hazeCol, farT * 0.22);
+    }
+
+    // Result-lose detector feeds both the pre-tonemap grade and display tail.
     let loseT = (1.0 - smoothstep(0.17, 0.26, mood))
         * smoothstep(0.86, 0.97, danger)
         * (1.0 - smoothstep(0.01, 0.06, winGlow));
-
-    // Cue-reactive chromatic energy (edges only, no extra taps: folded into
-    // the existing R/B radial offsets; center/playfield stays crisp).
-    let elecCA = clamp(0.55 * flash + 0.80 * resFlash + 0.60 * burst + 0.50 * ghostPop + 0.85 * wrong, 0.0, 1.8);
-
-    // --- Base taps: natural corner-weighted chromatic aberration (radial R/B
-    // scaling, near-zero at center, strongest in the corners), widening on
-    // cue flashes. The green channel holds lens center; depth comes from the
-    // unshifted sample.
-    let dir = uv - vec2<f32>(0.5);
-    let r2n = clamp(dot(dir, dir) * 2.0, 0.0, 1.0);
-    let caAmt = 0.00026 + (0.0017 + 0.0020 * elecCA + 0.0004 * combo) * r2n * r2n;
-    let base0 = tap(uv);
-    let baseR = tap(uv + dir * caAmt);
-    let baseB = tap(uv - dir * caAmt);
-    let base = vec4<f32>(baseR.r, base0.g, baseB.b, base0.a);
-    let centerDepth = base0.a;
-
-    let cocC = cocAt(centerDepth, nearStart, nearSpan, farStart, farSpan, maxNear, maxFar);
-
-    // --- Crisp depth of field (controlled highlight-weighted bokeh gather)
-    var col = base.rgb;
-    let radC = abs(cocC);
-    if (radC > 0.35 && dofN > 0) {
-        let ign = fract(52.9829189 * fract(dot(in.pos.xy, vec2<f32>(0.06711056, 0.00583715))));
-        let rot = ign * 6.2831853;
-        // Highlight-weighted gather: bright practicals resolve into creamy,
-        // round bokeh discs while the dark room softens evenly.
-        let baseHw = 1.0 + 0.80 * smoothstep(0.55, 2.20, luminance(base.rgb));
-        var acc = base.rgb * baseHw;
-        var wsum = baseHw;
-        for (var i = 0; i < dofN; i = i + 1) {
-            let ft = (f32(i) + 0.5) / f32(dofN);
-            let ang = f32(i) * 2.39996323 + rot;
-            let rad = sqrt(ft) * radC;
-            let off = vec2<f32>(cos(ang), sin(ang)) * rad / res;
-            let s = tap(uv + off);
-            let sc = cocAt(s.a, nearStart, nearSpan, farStart, farSpan, maxNear, maxFar);
-            // A sample contributes only by its own blur radius: sharp
-            // foreground stays crisp against bokeh (no halos / rosettes).
-            let cov = smoothstep(rad - 1.0, rad + 1.0, abs(sc));
-            // Smooth triangular disc kernel -> creamy, rim-free falloff.
-            // Count-scaled weight keeps kernel balance constant across tiers.
-            let k = (1.0 - ft) * cov * (12.0 / f32(dofN));
-            let hw = 1.0 + 0.80 * smoothstep(0.55, 2.20, luminance(s.rgb));
-            let w = k * hw;
-            acc = acc + s.rgb * w;
-            wsum = wsum + w;
-        }
-        col = acc / wsum;
-        // Whisper of tonal separation inside blurred regions only (in-focus
-        // ghost / chain / table / HUD never receive it).
-        if (centerDepth > farStart) {
-            let farD = smoothstep(farStart, farStart + farSpan * 0.9, centerDepth);
-            col = mix(col, col * vec3<f32>(0.90, 0.98, 1.08), farD * 0.22);
-        } else if (centerDepth < nearStart) {
-            let nearD = 1.0 - smoothstep(nearStart - nearSpan, nearStart, centerDepth);
-            col = col * mix(1.0, 0.94, nearD * 0.35);
-        }
-    }
-
-    // --- Far backdrop grading (linear): desaturate + darken ~1.3 stops +
-    // chapter key tint + restrained mist. Focal table/chain/ghost (depth <
-    // farA) are untouched so gameplay colours/readability stay pure.
-    let farT = farDepth(centerDepth, farA, farB);
-    if (farT > 0.001) {
-        let fl = luminance(col);
-        var fc = mix(vec3<f32>(fl), col, cg.bgSat);
-        fc = fc * (cg.bg * cg.bgExp);
-        fc = fc + cg.haze * (0.045 + 0.060 * min(fl, 1.2)) * (0.78 + 0.22 * mood);
-        col = mix(col, fc, farT);
-    }
-
-    // --- Thresholded multi-scale bloom:
-    //     tight core + mid halo + two-ring wide halo + streak + star glint.
-    //     Higher thresholds + tighter radii keep cores detailed and stop the
-    //     broad white veil / right-candle fog. Far-room sources are damped and
-    //     normalization is tier-exact (base sample weighted like each tap).
-    let ry = res.y;
-    let bBase = base.rgb * (1.0 - 0.55 * farDepth(centerDepth, farA, farB));
-
-    // Tight core (candle / ghost / orb speculars); the ring is phase-aligned
-    // so samples 0 and tightN/2 sit exactly above/below the pixel; their hot
-    // cores also feed the vertical star glint for free (no extra fetches).
-    var tight = softBloom(bBase, 1.42, 0.55) * 0.85;
-    var vglint = vec3<f32>(0.0);
-    for (var i = 0; i < tightN; i = i + 1) {
-        let ang = f32(i) * 6.2831853 / f32(tightN) + 1.5707963;
-        let off = vec2<f32>(cos(ang), sin(ang)) * (0.0038 * ry) / res;
-        let s = tap(uv + off);
-        let sm = s.rgb * (1.0 - 0.55 * farDepth(s.a, farA, farB));
-        tight = tight + softBloom(sm, 1.42, 0.55) * 0.85;
-        if (i == 0 || i == tightN / 2) {
-            vglint = vglint + softBloom(sm, 1.72, 0.40) * 0.90;
-        }
-    }
-    tight = tight / (0.85 * (1.0 + f32(tightN)));
-
-    // Soft vertical star-ray core (combined with horizontal streak = cross)
-    let glint = (softBloom(bBase, 1.72, 0.40) + vglint) / 2.8;
-
-    // Mid halo (tight threshold: controlled glow, no table veil)
-    var mid = softBloom(bBase, 1.28, 0.48);
-    for (var i = 0; i < midN; i = i + 1) {
-        let ang = f32(i) * 6.2831853 / f32(midN) + 0.6;
-        let off = vec2<f32>(cos(ang), sin(ang)) * (0.0110 * ry) / res;
-        let s = tap(uv + off);
-        let sm = s.rgb * (1.0 - 0.55 * farDepth(s.a, farA, farB));
-        mid = mid + softBloom(sm, 1.28, 0.48);
-    }
-    mid = mid / (1.0 + f32(midN));
-
-    // Wide soft halo: wideN taps split across two concentric rings (half inner
-    // at 0.020 ry + half outer at 0.036 ry), high threshold so only hot
-    // candle/ghost cores bloom; weights renormalize per tier.
-    var wide = softBloom(bBase, 1.18, 0.40);
-    let wideIn = wideN / 2;
-    let wideOut = wideN - wideIn;
-    for (var i = 0; i < wideN; i = i + 1) {
-        let inner = i < wideIn;
-        let ang = select(
-            f32(i - wideIn) * 6.2831853 / f32(wideOut) + 1.628599,
-            f32(i) * 6.2831853 / f32(wideIn) + 1.1,
-            inner);
-        let wr = select(0.036, 0.020, inner) * ry;
-        let off = vec2<f32>(cos(ang), sin(ang)) * wr / res;
-        let s = tap(uv + off);
-        let sm = s.rgb * (1.0 - 0.55 * farDepth(s.a, farA, farB));
-        wide = wide + softBloom(sm, 1.18, 0.40);
-    }
-    wide = wide / (1.0 + f32(wideN));
-
-    // Restrained anamorphic horizontal streak on candle / ghost highlights:
-    // mirrored pairs along the lens axis, count-tiered + normalized.
-    var streak = softBloom(bBase, 1.48, 0.50);
-    var srad = array<f32, 4>(0.0055, 0.0130, 0.021, 0.028);
-    var swt = array<f32, 4>(0.90, 0.70, 0.48, 0.30);
-    var ssum: f32 = 1.0;
-    for (var i = 0; i < streakPairs; i = i + 1) {
-        let sx = srad[i] * ry;
-        let wt = swt[i];
-        let sA = tap(uv + vec2<f32>(sx / res.x, 0.0));
-        let sB = tap(uv - vec2<f32>(sx / res.x, 0.0));
-        let smA = sA.rgb * (1.0 - 0.55 * farDepth(sA.a, farA, farB));
-        let smB = sB.rgb * (1.0 - 0.55 * farDepth(sB.a, farA, farB));
-        streak = streak + softBloom(smA, 1.48, 0.50) * wt;
-        streak = streak + softBloom(smB, 1.48, 0.50) * wt;
-        ssum = ssum + wt * 2.0;
-    }
-    streak = streak / ssum;
-
-    // Pale-core protection: bright, low-chroma cores (pale orbs, flame cores)
-    // receive less additive bloom so their colour/texture survives.
-    let baseMx = max(base.rgb.r, max(base.rgb.g, base.rgb.b));
-    let baseMn = min(base.rgb.r, min(base.rgb.g, base.rgb.b));
-    let baseChroma = (baseMx - baseMn) / max(baseMx, 1e-4);
-    let paleCore = (1.0 - smoothstep(0.10, 0.42, baseChroma)) * smoothstep(0.90, 2.50, baseMx);
-    let coreProtect = 1.0 - 0.55 * paleCore;
-
-    // Cue-reactive spectral energy (zero when calm).
-    let elec = clamp(0.45 * flash + 0.70 * resFlash + 0.55 * burst + 0.45 * ghostPop + 0.14 * combo, 0.0, 1.25);
-    let bloomStr = 0.17 + 0.09 * combo + 0.55 * flash + 0.50 * resFlash + 0.85 * winGlow + 0.32 * burst + 0.24 * ghostPop;
-    let bloomTint = mix(cg.bloom, vec3<f32>(1.08, 0.94, 0.72), clamp(winGlow * 0.50, 0.0, 0.5));
-    let farDamp = mix(1.0, 0.55, farT);
-    var glow = (tight * 0.50 + mid * 0.28 + wide * 0.22) * bloomStr * bloomTint;
-    glow = glow * coreProtect * farDamp;
-    col = col + glow;
-    // electric spectral bloom on pops / resonant / burst / ghost manifest:
-    // cool cyan-violet lift drawn from the hottest cores (never a veil)
-    col = col + (tight * 0.12 + mid * 0.05) * elec * vec3<f32>(0.30, 0.63, 1.15) * coreProtect * farDamp;
-    // filmic halation around strong highlights: warm amber on candle cores,
-    // cool blue around moon/ghost/spectral cores (no foggy veil)
-    let haloR = wide.r * 0.80 + mid.r * 0.14;
-    let haloB = wide.b * 0.80 + mid.b * 0.14;
-    col = col + vec3<f32>(haloR) * bloomStr * farDamp * vec3<f32>(0.14, 0.042, 0.004);
-    col = col + vec3<f32>(haloB) * bloomStr * (0.45 + 0.35 * elec) * farDamp * vec3<f32>(0.012, 0.040, 0.100);
-    // anamorphic streak (cool lens coating, picks up electric violet on cues)
-    let streakStr = 0.50 + 0.08 * combo + 0.55 * flash + 0.55 * resFlash + 0.45 * winGlow + 0.42 * burst + 0.30 * ghostPop;
-    let streakLum = dot(streak, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let streakTint = mix(
-        vec3<f32>(0.44, 0.72, 1.00) * mix(vec3<f32>(1.0), cg.bloom, 0.14),
-        vec3<f32>(0.64, 0.56, 1.08),
-        clamp(0.45 * burst + 0.30 * ghostPop + 0.25 * resFlash, 0.0, 0.75));
-    col = col + vec3<f32>(streakLum) * streakTint * streakStr * 0.34 * mix(0.55, 1.0, coreProtect) * farDamp;
-    // soft star glint: warm-white on candle sparks, cool spectral on cues
-    let glintStr = 0.45 + 0.20 * combo + 0.60 * ghostPop + 0.50 * resFlash + 0.42 * flash + 0.36 * burst;
-    let glintLum = dot(glint, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let glintTint = mix(
-        vec3<f32>(1.0, 0.91, 0.76),
-        vec3<f32>(0.62, 0.84, 1.18),
-        clamp(0.28 * elec, 0.0, 0.68));
-    col = col + vec3<f32>(glintLum) * glintTint * glintStr * 0.48 * coreProtect * farDamp;
-
     // --- Hue-preserving filmic tonemap: balanced exposure (warmth lives in
     //     candles + warm-protected highlights), clean ACES highlight shoulder.
     col = max(col, vec3<f32>(0.0));
@@ -774,7 +669,10 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     col = col + vec3<f32>(dth);
 
     col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
-    // Baking pass: alpha carries the linear ray distance for the dynamic
-    // pass's orb/depth tests (plate is sampled as rgba16float).
-    return vec4<f32>(col, centerDepth * 0.0625);
+    // MRT result: display-space sRGB to the canvas, plus the TAA-resolved
+    // linear HDR radiance and depth for next frame's history texture.
+    var out: PostOut;
+    out.display = vec4<f32>(col, 1.0);
+    out.history = vec4<f32>(max(resolved, vec3<f32>(0.0)), cur.a);
+    return out;
 }

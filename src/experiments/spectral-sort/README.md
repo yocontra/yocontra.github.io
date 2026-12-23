@@ -101,30 +101,51 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   `MusicEngine` (`setTrack`, `setMuted`, `setIntensity`, `resume`, `dispose`,
   `getDebugInfo`).
 
-## Rendering & performance — v14
+## Rendering & performance — AAA HDR pipeline
 
-- **Pipeline (`render.as` + `scene.wgsl` + `post.wgsl`):** one-time static plate bake +
-  per-frame dynamic pass at full native resolution.
+- **Pipeline (`render.as` + `scene.wgsl` + `plate.wgsl` + `post.wgsl` + `fxaa.wgsl`):**
+  one-time linear HDR lightmap bake + per-frame linear HDR temporal pipeline at full
+  native resolution.
+  - **GPU texture assets (`tools/gen-render-assets.ts`):** deterministic 512×256 Ward
+    RGBE HDRI (stored as raw RGBA8, alpha = exponent per byte, uploaded unsigned-normalised
+    with no decode/premultiply path) and a 512×512 PBR atlas (2×2 tiles of 256²: mahogany,
+    brushed brass, mineral/obsidian, wax/fabric; R/G = tangent normal XY, B = roughness,
+    A = opaque). Pre-integrated 9-coefficient RGB spherical harmonics drive diffuse IBL.
+    Both raw blobs are registered as `BlobAsset`s in `game.rml` and uploaded once behind
+    lazy 1×1 fallbacks.
   - **Bake (first frame, layout resize, chapter change):** a neutral static UBO (no orbs,
     fixed stage camera, three lit candles, emitters at rest) runs the full look-01
-    raymarch (`scene.wgsl` static branch) into an RGBA16F HDR target (radiance + ray
-    distance), then `post.wgsl` once into a raw RGBA16F plate (display color in rgb,
-    linear ray depth × 1/16 in alpha), then `fxaa.wgsl` once into the final baked plate,
-    preserving alpha depth so dynamic occlusion stays exact. All three passes are a
-    one-time cost; there is no adaptive resolution tier or pixel ladder.
-  - **Per frame:** the `scene.wgsl` dynamic branch samples the plate once, merges orb hit
-    tests and halo glows in one ray-sphere loop, shades the nearest hit against the plate
-    depth, adds ghost/candle/emitter glows, extinguishes baked flames for unlit candles,
-    applies the ghost flare and the display-space reactive overlays (flash, resonance,
-    burst, ghostPop, win, wrong, lose, danger), then writes straight to the
-    native-resolution GPU canvas. No raymarch, material shading, DOF, bloom stack or
-    per-frame post resolves; only the thin pixel band straddling a pearl silhouette runs
-    a 9-tap coverage blend, and every final pixel receives a static 8-bit dither.
+    raymarch (`scene.wgsl` `fsStaticMain`) into an RGBA16F HDR target (radiance + ray
+    distance). `plate.wgsl` runs DOF, far-room chapter grade and linear aerial perspective
+    into `rawPlate` (linear HDR + depth×1/16 in alpha); `fxaa.wgsl` produces the static
+    plate. All three passes are a one-time cost; there is no adaptive resolution tier or
+    pixel ladder.
+  - **Per frame:** `scene.wgsl` `fsDynamicMain` samples the linear HDR plate once, merges
+    analytic pearl hits/glows, shades the nearest pearl in HDR, applies directional
+    key-light contact shadows + caustic pools under every pearl, adds emitter/ghost
+    glows, and writes MRT `[linear HDR radiance+depth, screen-space pearl velocity]` into
+    RGBA16F targets. `post.wgsl` then resolves:
+    1. **TAA:** Halton(2,3) sub-pixel ray jitter, ping-pong linear HDR history,
+       reprojection through current/previous 2D camera presentation and orb velocity,
+       depth rejection and motion-adaptive blend weight.
+    2. **Velocity motion blur:** 180° shutter integration along camera + pearl velocity
+       (skipped under 0.35 px).
+    3. **Subtle bloom:** 8-tap linear HDR two-ring bloom with pale-core protection and
+       cue-reactive spectral lift.
+    4. **Cinematic finish:** ACES hue-preserving filmic tonemap, chapter far-room/fog
+       grade, split-tone/gold protection, reactive flash/burst/lose/danger overlays,
+       soft vignette and restrained 35mm grain.
+    Output MRT is `[sRGB canvas, TAA-resolved linear HDR history]`.
+  - **PBR lighting:** HDRI image-based diffuse (SH9) and roughness-prefiltered specular
+    reflections feed every opaque material; normal/roughness map detail perturbs surface
+    normals and roughness consistently across wood, brass, ceramic/obsidian, wax, paper,
+    props and lacquer, with micro-detail on glass/crystal/orbs. GGX direct lights cover
+    key/rim/candles/pearls; tight contact shadows, multi-scale AO and linear height/depth
+    fog ground the scene.
   - **Native pixels:** `computeTarget` sets the 3D target to `round(layout × DPR)` with no
     pixel budget; the Rive canvas uses its natural DPR via `resizeDrawingSurfaceToCanvas()`
-    and `web/perf.ts` / `CanvasBackingRatio` was removed. Static geometry gets the
-    one-time display FXAA pass; moving pearls get subpixel silhouette coverage; 3D,
-    canvas and vector HUD all share the display's true pixel grid.
+    and `web/perf.ts` / `CanvasBackingRatio` was removed. 3D HDR targets, motion/history
+    targets, canvas and vector HUD all share the display's true pixel grid.
   - **Camera presentation:** the stage camera is fixed in the baked plate. Impact shake,
     win/urgency zoom push and menu drift/zoom are applied as one 2D layer transform in
     `draw()` (the scale opens the margin for a clamped offset; at rest in gameplay this is
@@ -136,11 +157,13 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
     CDN fetch.
 - **Scene (`scene.wgsl`):** raymarched séance table in a gothic chamber with 12 distinct
   chapter backdrops (landmark motifs, palettes, mood lighting). The static bake uses the
-  full-quality scene (64 primary steps, cloche refraction, flame samples, soft shadow,
-  AO, DOF, chapter grade, bloom, tonemap, vignette, grain). Spirit pearls are intersected
-  analytically once per primary ray; the dynamic pass reuses `shadeOrbCore` with exact
-  ray-sphere normals and plate-depth occlusion. Track evaluation keeps precomputed polar
-  angles, skipped hairpin boxes, and up-facing-only orb caustic pools.
+  full-quality scene (64 primary steps, cloche/orb refraction, flame samples, 8-step
+  contact-hardened SDF soft shadows, multi-scale contact AO, HDRI IBL/PBR maps, 8-step
+  volumetric flames and mist). Spirit pearls are intersected analytically once per
+  primary ray; the dynamic pass reuses `shadeOrbCore` with exact ray-sphere normals,
+  plate-depth occlusion and per-orb directional contact shadows + caustic pools.
+  Track evaluation keeps precomputed polar angles, skipped hairpin boxes, and
+  up-facing-only orb caustic pools.
 - **Oval labyrinth track:** a low raised obsidian channel generated from an exact,
   leak-free track SDF along the sim path (five normalized laps R=1.00/0.86/0.72/0.58/0.44
   mapped to an oval x=RX·u, z=0.50+2.05v with RX=2.00 landscape / 1.60 portrait, plus four
@@ -161,17 +184,17 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   to 1.60), and baked post depth thresholds follow the same aspect blend.
   On win, `h8.z` drives a jar-shatter flash, radial spirit shafts, flying glass shards and
   a rising freed-spirit wisp before the `Spirit Unbound` result modal.
-- **3D orbs:** analytic spherical glass/jewel shading: a 5-tap band-limited plate
-  refraction through clear crystal, slow coherent liquid currents (droplet lattice fixed
-  in liquid space), a curved wetting meniscus rising up the glass walls, pooled bottom
-  caustic, directional Fresnel contour, widened studio highlight banks (no sub-pixel
-  pow-1400 sparkle), warm candle bounce, neighbour contact AO and track contact
-  shadows. Pearl silhouettes use a 9-tap subpixel coverage band so moving orbs stay
-  smooth without supersampling interiors; dynamic glows are statically dithered to avoid
-  8-bit banding. All 5 hues and veiled/cracked/wild/cursed/lead/resonant variants remain,
-  and the HUD held/next orbs mirror the same crystal-cap, curved-meniscus glass look.
-  The dynamic pass adds orb halos, wide bloom spill and the resonance ring; static table
-  reflections are part of the baked plate.
+- **3D orbs:** analytic spherical glass/jewel shading: a 5-tap band-limited linear HDR
+  plate refraction through clear crystal, slow coherent liquid currents (droplet lattice
+  fixed in liquid space), a curved wetting meniscus rising up the glass walls, pooled
+  bottom caustic, directional Fresnel contour, widened studio highlight banks, warm
+  candle bounce, neighbour contact AO, and per-pearl directional key-light contact
+  shadows + caustic pools. Micro normal/roughness detail from the PBR atlas and
+  roughness-prefiltered HDRI reflections tie the pearls to the scene lighting. Temporal
+  anti-aliasing with sub-pixel jitter replaces the old per-silhouette supersample;
+  velocity vectors feed motion blur and TAA. All 5 hues and
+  veiled/cracked/wild/cursed/lead/resonant variants remain, and the HUD held/next orbs
+  mirror the same crystal-cap, curved-meniscus glass look.
 - **Apparition:** a compact circular crystal orb at the center of the oval — no bitmap,
   billboard, tube, dome or towering jar, so every track lap remains visible and
   unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.352`) seats on a low brass
@@ -188,13 +211,14 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   caustic rims wrap the clear crystal shell (`GHOST_GLASS_R = 0.352`). The orb breathes,
   absorbs `ghostPop`/`flash`, the front launcher socket sits clear of its chin, and the
   shattered glass releases the freed-spirit wisp.
-- **Post (`post.wgsl` + `fxaa.wgsl`):** runs once at bake — depth-masked chapter grades,
-  hue-preserving ACES rolloff, protected jewel orbs and warm practicals, tightened DOF,
-  softened vignette, restrained film grain (0.0085; heavy grain read as sandy speckle on
-  the static plate), dither, cue-reactive bloom/streak/CA — writes plate alpha as
-  normalized linear depth, then `fxaa.wgsl` smooths sub-pixel geometry in display space
-  while preserving depth. Per-frame reactive cues are recreated cheaply in
-  `scene.wgsl`'s dynamic branch.
+- **Plate (`plate.wgsl` + `fxaa.wgsl`) & final post (`post.wgsl`):** `plate.wgsl` runs
+  once at bake — depth-masked DOF gather, far-room chapter grades and linear aerial
+  perspective into an RGBA16F linear HDR plate (depth in alpha); `fxaa.wgsl` smooths
+  static geometry once. `post.wgsl` runs every frame: TAA resolve with history
+  reprojection, 180° velocity motion blur from camera+pearl vectors, 8-tap multi-ring
+  bloom, ACES hue-preserving filmic tonemap, protected jewel/warm practical treatment,
+  reactive flash/burst/lose/danger overlays, vignette, fine grain and dither. Outputs to
+  the display canvas plus the linear HDR history target.
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
@@ -225,20 +249,26 @@ game/
   main.as          screens, input, tutorial, modes, save v4, stats/toasts, results,
                    audio/haptics, camera modifiers, host bridge writes (cursor, musicTrack,
                    musicMute), aim-guide projection
-  render.as        GPU renderer, UBO v3 (1264 B, 32 orbs + 2 world shockwave FX), one-time static plate bake,
-                   full-native-pixel 3D/canvas targets, per-frame dynamic pass, 2D camera
+  render.as        GPU renderer, UBO v3 (2352 B, 32 orbs + 2 world shockwave FX + temporal/jitter/previous-orb state),
+                   raw HDRI/PBR texture upload, one-time HDR plate bake, full-native-pixel
+                   MRT dynamic + TAA/motion-blur/bloom final passes, ping-pong history, 2D camera
                    presentation, project()/screenToPlane()
   hud.as           reusable ControlSpec/drawControl toolkit + all screens; Zuma play HUD,
                    tutorial, chapters/levels/album/pause/result
-  scene.wgsl       gothic séance scene: static bake branch (raymarch + shading) and dynamic
-                   branch (plate sample + analytic pearls + glows + cue overlays)
-  post.wgsl        bake-only film post pipeline; writes display color + normalized depth
-  fxaa.wgsl        bake-only display-space FXAA pass over the post plate (depth preserved)
+  scene.wgsl       gothic séance scene: static bake branch (raymarch + HDRI/PBR shading +
+                   contact shadows) and dynamic MRT branch (plate sample + analytic pearls +
+                   glows + contact shadows + velocity); HDRI SH/PBR helpers
+  plate.wgsl       bake-only linear HDR plate pass: DOF + chapter far grade + aerial perspective
+  post.wgsl        per-frame final post: TAA resolve + velocity motion blur + multi-ring bloom +
+                   ACES tonemap/grade/reactive overlays; outputs canvas + linear HDR history
+  fxaa.wgsl        bake-only FXAA pass over the static HDR plate (depth preserved)
+  textures/        generated hdri_rgbe.bin (512×256 RGBA8 RGBE), pbr_atlas.bin (512×512 RGBA8),
+                   hdri_sh.txt (diffuse SH constants)
   audio/*.wav      44 synthesized SFX/ambient assets (ambient 10.0 s @ 32 kHz)
   fonts/*.ttf      Cormorant Garamond SemiBold/Italic, Spectral Regular/Italic,
                    Jost Regular/Medium (OFL)
 tools/
-  gen-collection.ts, gen-sfx.ts, gen-levels.ts, verify-seeds.ts
+  gen-collection.ts, gen-sfx.ts, gen-levels.ts, gen-render-assets.ts, verify-seeds.ts
 lookdev/           look-dev Rive project (4 art directions; macro = chosen)
  web/Game.tsx       React host: @rive-app/webgl2 (local bundled rive.wasm), splash, bridge,
                     native-DPR canvas sizing, host cursor, Web Audio music
@@ -246,11 +276,13 @@ lookdev/           look-dev Rive project (4 art directions; macro = chosen)
 public/experiments/spectral-sort/spectral-sort.riv  published signed game
 ```
 
-### UBO v3 layout (1264 bytes)
+### UBO v3 layout (2352 bytes)
 
-Header `h0..h10` (offsets 0..172) + `orbs[32]` at 176 (stride 32) + two transient
-world-space shockwave FX slots at 1200 and 1232 (16 bytes each: centre xyz, ring radius,
-hue, age 0..1, strength, kind).
+Header `h0..h10` (offsets 0..172) + `orbs[32]` at 176 (stride 32, 1024 B) + two transient
+world-space shockwave FX slots (64 B at 1200..1263) + temporal state at 1264..1327
+(`post0` jitter/frame/historyValid, `curView`, `prevView`, `prevJitter`/format) +
+`prevOrbs[32]` at 1328 (1024 B) for analytic pearl velocity. Static bake uses the same
+frame prefix with all dynamic tables zeroed.
 
 - `h10.z` = chapter palette index 0..11; `h10.w` = shader quality (1.0 at the static bake
   and dynamic pass; no resolution coupling and no per-frame resolution changes).
@@ -278,8 +310,9 @@ rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
 cp game/build/spectral-sort.riv ../../../public/experiments/spectral-sort/spectral-sort.riv
 
-# SFX (optional deterministic rebuild)
+# SFX / render texture assets (optional deterministic rebuilds)
 bun tools/gen-sfx.ts
+bun tools/gen-render-assets.ts
 
 # Web (repo root)
 bun run dev                           # /experiments/spectral-sort/
@@ -291,27 +324,29 @@ bun run build
 ## Verified state
 
 - **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
-  **68/68 passed**. Latest `--commands` captures at 1365×768, 390×844 and 844×390 were
-  inspected after the final polish: desktop title, tutorial, aim, shot, impact and pause;
-  portrait title, tutorial hint bar and gameplay; compact landscape title. The forged
-  obsidian mask, cobalt plasma orb, clear crystal reflections, cyan-white aim thread,
-  separated launcher pearl, slim plinth, empty-wick gauge and aligned Daily Séance tile
-  all read clearly, with all five laps unobstructed.
+  **68/68 passed**. Headless captures at 1365×768, 390×844 and 844×390 were inspected:
+  desktop title, tutorial/aim, mid-shot (motion/TAA), after-shot and pause; portrait
+  title, tutorial and gameplay; compact landscape title. The HDRI moon window/softboxes,
+  PBR lacquer/brass/mineral/wax detail, directional pearl contact shadows, circular
+  crystal orb and all five track laps read cleanly at every aspect.
 - **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60 fps in-run;
-  render **mean 4.433 ms**, p50 4.474 ms, p95 8.372 ms, max 10.922 ms; script advance
-  mean 0.176 ms; memory steady **58 → 58 wasm pages**. Built `.riv` is **5,639,847 bytes**.
+  render **mean 4.287 ms**, p50 2.512 ms, p95 9.921 ms, max 48.846 ms (first-frame bake
+  spike); script advance mean 0.187 ms; memory steady **93 → 93 wasm pages**; built `.riv`
+  **7,453,238 bytes** (includes raw HDRI + PBR blobs and full shaders).
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,
-  and dense level 61 held 59.95–60.04 fps. The latest orb/mask and launcher polish was
-  not re-measured on the simulator in this pass; headless full-HD stays at 60 fps.
-- **Web checks (unchanged in this pass):** `astro check` **0 errors / 0 warnings / 0 hints** (46 files);
-  `oxlint --deny-warnings` and `biome check` clean on the changed TS/Astro files;
-  `bun run build` succeeded (**21 pages**) with local hashed/preloaded `rive.wasm`.
+  and dense level 61 held 59.95–60.04 fps. The HDRI/PBR/TAA pipeline was not re-measured
+  on the simulator in this pass; headless full-HD stays at 60 fps.
+- **Web checks:** repo-wide checks are unchanged from prior passes (pre-existing
+  unrelated format:check issues in 34 TS files); Rive build, shaders, textures and docs
+  changed in this pass. `rive game --verify` and the headless captures above are the
+  scoped verification. `astro check`/`bun run build` were not rerun for this render-only
+  change.
 - **Rive CLI visual flows:** headless `--commands` verified title → tutorial → aim → shot →
-  impact → pause flow at 1365×768, plus portrait and compact title layouts. The new front
-  shooter socket (0.14 y, 0.72 z) clears the orb chin at both orientations; simulation
-  tests confirm aim, shot hit, insertion, cascade and level completion still pass.
+  after-shot → pause at 1365×768, portrait title → tutorial → gameplay at 390×844, and
+  compact title at 844×390. Simulation tests confirm aim, shot hit, insertion, cascade
+  and level completion still pass.
 - **Publish status (blocked; no publish run):** the Rive CLI workspace monthly allowance is
   exhausted (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC) and no signed publish was
   attempted. The web runtime rejects unsigned `.riv` files, so
@@ -339,9 +374,10 @@ bun run build
   targets or drop resolution. Camera zoom-out and gameplay pointer parallax are intentionally
   not warped in the 2D presentation (impact shake, win/urgency zoom-in, menu drift/parallax
   are preserved).
-- `.riv` is ~5.64 MB (scripts, shaders, fonts, 44 PCM WAVs). Compress audio before mobile
-  shipping if size matters. Music is procedural Web Audio (no audio files) and starts on
-  the first pointer/key gesture per browser autoplay policy.
+- `.riv` is ~7.5 MB (scripts, shaders, 512×256 HDRI, 512×512 PBR atlas, fonts, 44 PCM
+  WAVs). Compress audio before mobile shipping if size matters. Music is procedural Web
+  Audio (no audio files) and starts on the first pointer/key gesture per browser
+  autoplay policy.
 - Haptics use `navigator.vibrate`; browsers without the Vibration API (notably iOS Safari
   web) stay silent-haptic while SFX/music play normally. Native app wrappers can map the
   same bridge codes to Core Haptics / Android HapticFeedback.
