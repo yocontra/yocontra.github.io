@@ -236,13 +236,15 @@ function localWall(node: Node, shell: Primitive, building: Building, interior: M
   const normals = shell.getAttribute('NORMAL')
   const source = shell.getIndices()
   const indices = source?.getArray()
-  if (!(
-    mesh &&
-    positions &&
-    normals &&
-    source &&
-    (indices instanceof Uint16Array || indices instanceof Uint32Array)
-  )) {
+  if (
+    !(
+      mesh &&
+      positions &&
+      normals &&
+      source &&
+      (indices instanceof Uint16Array || indices instanceof Uint32Array)
+    )
+  ) {
     throw new Error(`Missing indexed shell for ${building.id}`)
   }
   const indoor: number[] = []

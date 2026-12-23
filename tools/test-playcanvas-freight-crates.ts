@@ -187,9 +187,9 @@ export const removeStyle = () => {};`,
         device,
         execution: bodies,
       } satisfies NativeFreight)
-      if (!(
-        bodies.create.includes('_ownedMaterial') && bodies.destroy.includes('_ownedMaterial')
-      )) {
+      if (
+        !(bodies.create.includes('_ownedMaterial') && bodies.destroy.includes('_ownedMaterial'))
+      ) {
         throw new Error('Freight executing engine ownership gate failed')
       }
       return bodies
@@ -355,12 +355,14 @@ export const removeStyle = () => {};`,
           component.path.includes(`lod-far:freight-${placement.coverIndex}`),
         )
         const expectedNear = step >= 3 && step <= 5
-        if (!(
-          near.length > 0 &&
-          far.length > 0 &&
-          near.every((component) => component.enabled === expectedNear) &&
-          far.every((component) => component.enabled !== expectedNear)
-        )) {
+        if (
+          !(
+            near.length > 0 &&
+            far.length > 0 &&
+            near.every((component) => component.enabled === expectedNear) &&
+            far.every((component) => component.enabled !== expectedNear)
+          )
+        ) {
           throw new Error(`Freight native LOD hysteresis failed at step ${step}`)
         }
         records.push({ asset, transitionDistance: distance, expectedNear, ...transition })

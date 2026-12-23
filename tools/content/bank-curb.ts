@@ -102,9 +102,12 @@ function hiddenFaces(position: Accessor, indices: Accessor, toWorld: Mat4): Set<
   }
   const hidden = new Set<number>()
   for (const { pavement, curb, length } of spans.values()) {
-    if (!(
-      coveredRectangle(pavement, length * MIN_HEIGHT) && coveredRectangle(curb, length * MAX_HEIGHT)
-    )) {
+    if (
+      !(
+        coveredRectangle(pavement, length * MIN_HEIGHT) &&
+        coveredRectangle(curb, length * MAX_HEIGHT)
+      )
+    ) {
       throw new Error('A bank curb span does not fully cover the lower road-facing strip')
     }
     for (const face of pavement) {

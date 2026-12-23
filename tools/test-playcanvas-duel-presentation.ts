@@ -84,11 +84,13 @@ try {
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       throw new Error('Fake-outs interrupted spectator clips')
     }
-    if (!(
-      captions.includes('[a crow caws]') &&
-      captions.includes('[cards scatter]') &&
-      captions.includes('[the piano stops]')
-    )) {
+    if (
+      !(
+        captions.includes('[a crow caws]') &&
+        captions.includes('[cards scatter]') &&
+        captions.includes('[the piano stops]')
+      )
+    ) {
       throw new Error('Authored fake-out captions missing')
     }
     return { captions, spectators: before.length }

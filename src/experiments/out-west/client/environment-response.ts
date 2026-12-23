@@ -109,18 +109,20 @@ export class BreakableProps {
       return false
     }
     const material = this.materials[event.prop]
-    if (!(
-      material &&
-      Number.isInteger(event.prop) &&
-      [
-        event.point.x,
-        event.point.y,
-        event.point.z,
-        event.impulse.x,
-        event.impulse.y,
-        event.impulse.z,
-      ].every(Number.isFinite)
-    )) {
+    if (
+      !(
+        material &&
+        Number.isInteger(event.prop) &&
+        [
+          event.point.x,
+          event.point.y,
+          event.point.z,
+          event.impulse.x,
+          event.impulse.y,
+          event.impulse.z,
+        ].every(Number.isFinite)
+      )
+    ) {
       return false
     }
     this.bursts.add(event.prop)

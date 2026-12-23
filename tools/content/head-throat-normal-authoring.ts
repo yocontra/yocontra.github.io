@@ -39,19 +39,21 @@ const ranges = surface?.getExtras().pieceRanges as
 const head = (node?.getExtras().pieceRanges as { start: number; count: number }[] | undefined)?.[0]
 const patch = ranges?.find((range) => range.name === 'AnteriorJaw')
 const headJoint = skin?.listJoints().findIndex((joint) => joint.getName() === 'Head')
-if (!(
-  node &&
-  skin &&
-  position &&
-  normal &&
-  uv &&
-  indices &&
-  ranges &&
-  head &&
-  patch &&
-  headJoint !== undefined &&
-  headJoint >= 0
-)) {
+if (
+  !(
+    node &&
+    skin &&
+    position &&
+    normal &&
+    uv &&
+    indices &&
+    ranges &&
+    head &&
+    patch &&
+    headJoint !== undefined &&
+    headJoint >= 0
+  )
+) {
   throw new Error('Native normal bake requires the actual UV-safe anterior patch')
 }
 const inverseBind = skin.getInverseBindMatrices()

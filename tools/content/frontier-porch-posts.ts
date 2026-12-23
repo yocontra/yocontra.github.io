@@ -52,12 +52,9 @@ export async function readPorchPosts(path: string): Promise<Map<string, Timber[]
           const x = positions[i] ?? Number.NaN
           const y = positions[i + 1] ?? Number.NaN
           const z = positions[i + 2] ?? Number.NaN
-          if (!(
-            Math.abs(x) <= maxWidth &&
-            Math.abs(z) <= 0.0801 &&
-            y >= minHeight &&
-            y <= 3.0401
-          )) {
+          if (
+            !(Math.abs(x) <= maxWidth && Math.abs(z) <= 0.0801 && y >= minHeight && y <= 3.0401)
+          ) {
             throw new Error(`Porch post extends outside its original envelope ${name}`)
           }
           crossPositions.push(z, y, -x)

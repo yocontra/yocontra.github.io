@@ -161,11 +161,15 @@ function hideFormerForeparts(primitive: Primitive, kind: Kind): void {
   const vertex = primitive.getAttribute('POSITION')
   const index = primitive.getIndices()
   const values = index?.getArray()
-  if (!(
-    vertex &&
-    index &&
-    (values instanceof Uint8Array || values instanceof Uint16Array || values instanceof Uint32Array)
-  )) {
+  if (
+    !(
+      vertex &&
+      index &&
+      (values instanceof Uint8Array ||
+        values instanceof Uint16Array ||
+        values instanceof Uint32Array)
+    )
+  ) {
     throw new Error('Missing the authored held asset contact surfaces')
   }
   const removed = new Set<number>()

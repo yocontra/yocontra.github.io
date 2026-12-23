@@ -19,14 +19,16 @@ export class NativeModelLods {
         continue
       }
       const [distance, hysteresis] = node.name.slice(MODEL_LOD_PREFIX.length).split(':').map(Number)
-      if (!(
-        distance &&
-        hysteresis &&
-        Number.isFinite(distance) &&
-        Number.isFinite(hysteresis) &&
-        distance > hysteresis &&
-        hysteresis > 0
-      )) {
+      if (
+        !(
+          distance &&
+          hysteresis &&
+          Number.isFinite(distance) &&
+          Number.isFinite(hysteresis) &&
+          distance > hysteresis &&
+          hysteresis > 0
+        )
+      ) {
         throw new Error(`Invalid authored detail group ${node.name}`)
       }
       const near = node.children.find((child) => child.name.startsWith('lod-near:'))

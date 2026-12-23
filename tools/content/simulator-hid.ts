@@ -16,13 +16,15 @@ export interface Clock {
 }
 export function nativeTransform(web: Frame, page: PageState, orientation: string) {
   const scale = web.width / page.width
-  if (!(
-    scale > 0 &&
-    page.canvas &&
-    Math.abs(web.height - page.height * scale) < 4 &&
-    ['portrait', 'landscape'].includes(orientation) &&
-    (orientation === 'landscape' ? page.width > page.height : page.height > page.width)
-  )) {
+  if (
+    !(
+      scale > 0 &&
+      page.canvas &&
+      Math.abs(web.height - page.height * scale) < 4 &&
+      ['portrait', 'landscape'].includes(orientation) &&
+      (orientation === 'landscape' ? page.width > page.height : page.height > page.width)
+    )
+  ) {
     throw new Error('Native orientation/CSS/AX transform unproved')
   }
   return {
@@ -300,9 +302,11 @@ export function nativeForeground(
   }
 }
 export function recordingOptions(population: string, orientation: string) {
-  if (!(
-    ['ordinary', 'stress'].includes(population) && ['portrait', 'landscape'].includes(orientation)
-  )) {
+  if (
+    !(
+      ['ordinary', 'stress'].includes(population) && ['portrait', 'landscape'].includes(orientation)
+    )
+  ) {
     throw new Error('Expected ordinary/stress and portrait/landscape')
   }
   return {

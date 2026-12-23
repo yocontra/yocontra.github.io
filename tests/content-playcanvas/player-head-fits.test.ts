@@ -23,23 +23,27 @@ async function headSurface(url: string) {
   const face = skin[0]
   const indices = face?.getIndices()?.getArray()
   const position = face?.getAttribute('POSITION')
-  if (!(
-    face &&
-    indices &&
-    position &&
-    face.getAttribute('JOINTS_0') &&
-    face.getAttribute('WEIGHTS_0')
-  )) {
+  if (
+    !(
+      face &&
+      indices &&
+      position &&
+      face.getAttribute('JOINTS_0') &&
+      face.getAttribute('WEIGHTS_0')
+    )
+  ) {
     throw new Error(`Missing skinned head geometry on ${pathname}`)
   }
   const pbr = face.getMaterial()?.getExtras().nativePbr as
     | { albedo?: string; normal?: string; surface?: string }
     | undefined
-  if (!(
-    pbr?.surface === 'skin' &&
-    pbr.albedo?.endsWith('.color.ktx2') &&
-    pbr.normal?.endsWith('.data.ktx2')
-  )) {
+  if (
+    !(
+      pbr?.surface === 'skin' &&
+      pbr.albedo?.endsWith('.color.ktx2') &&
+      pbr.normal?.endsWith('.data.ktx2')
+    )
+  ) {
     throw new Error(`Missing tagged skin, color texture or normal map on ${pathname}`)
   }
   const styledHair = surfaces.filter(

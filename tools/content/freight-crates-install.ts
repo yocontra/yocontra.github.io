@@ -133,10 +133,12 @@ export function replaceFreightPlacement(
   try {
     checks = validate()
   } catch (error) {
-    if (!(
-      error instanceof Error &&
-      ['Freight contact', 'Freight envelope'].some((prefix) => error.message.startsWith(prefix))
-    )) {
+    if (
+      !(
+        error instanceof Error &&
+        ['Freight contact', 'Freight envelope'].some((prefix) => error.message.startsWith(prefix))
+      )
+    ) {
       throw error
     }
     fallbackReason = error.message
