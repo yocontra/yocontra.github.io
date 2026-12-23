@@ -1,0 +1,194 @@
+---
+title: "Earthmark: Open LiDAR Archaeology on a MacBook"
+description: "An open-source LiDAR pipeline that finds hidden ancient ruins locally on Apple Silicon, starting in Arizona and built to scale worldwide."
+date: 2026-12-23
+tags: [ai, lidar, archaeology, vision, apple-silicon]
+hue: 25
+cover: /blog/earthmark-open-lidar-archaeology/cover.png
+coverAlt: "Earthmark: Open LiDAR Archaeology banner showing topographic contour lines around a stone roomblock"
+repo: https://github.com/yocontra/earthmark
+repoLabel: See the code
+draft: true
+unlisted: true
+---
+
+import BarChart from '~/components/blog/BarChart.astro'
+import BeforeAfter from '~/components/blog/BeforeAfter.astro'
+import Callout from '~/components/blog/Callout.astro'
+import Compare from '~/components/blog/Compare.astro'
+import Figure from '~/components/blog/Figure.astro'
+import Gallery from '~/components/blog/Gallery.astro'
+import Stats from '~/components/blog/Stats.astro'
+import Steps from '~/components/blog/Steps.astro'
+
+<Callout kind="tldr">
+Earthmark is an open-source, fully local Apple Silicon pipeline that scans airborne 3D laser maps (LiDAR) to surface hidden ancient ruins and earthworks. It is built to work anywhere on Earth with public LiDAR. Our Phase 1 run covers 109.7 km² of Arizona, recovers 14 of 22 blind test ruins (34x over v1), and surfaces 441 new leads for expert review.
+</Callout>
+
+Satellite photos lie about what sits on the ground. In the American Southwest, collapsed stone pueblos fade into desert grass and scrub until they vanish completely from optical imagery. Under forest canopy or pasture elsewhere in the world, the problem gets worse.
+
+Airborne LiDAR flips that problem around. Laser pulses slip between branches and bushes to measure the bare earth underneath at half-meter resolution. Drag the slider below across a canyon rim in Agua Fria, Arizona. On the left, an ordinary aerial photo shows flat grass. On the right, bare-earth relief reveals a 25 m by 40 m grid of collapsed stone rooms.
+
+<BeforeAfter
+  before="/blog/earthmark-open-lidar-archaeology/agua-fria-aerial.png"
+  after="/blog/earthmark-open-lidar-archaeology/agua-fria-lidar.png"
+  beforeAlt="Aerial photograph of an Agua Fria canyon rim showing flat desert grass inside a red detection box"
+  afterAlt="Bare-earth Chiba Red Relief LiDAR image of the exact same Agua Fria tile revealing a multi-room stone pueblo inside the red detection box"
+  beforeLabel="Aerial photo"
+  afterLabel="Bare-earth LiDAR"
+  caption="Exact same Agua Fria tile, pixel-aligned. Optical imagery hides the structure completely; bare-earth relief exposes roomblock walls along the canyon rim."
+  width="prose"
+/>
+
+I built [Earthmark](https://github.com/yocontra/earthmark) to run that search automatically on a laptop. Every stage runs locally on Apple Silicon (MPS and MLX), so sensitive heritage inventories never leave your machine.
+
+<Stats
+  items={[
+    { label: 'Blind test recall', value: '63.6%', delta: '34.4x vs v1', tone: 'good', note: '14 of 22 held-out ruins' },
+    { label: 'Phase 1 scan', value: '109.7 km²', delta: '9 corridors', tone: 'accent', note: '2,187 tiles at 0.5 m' },
+    { label: 'Unmatched leads', value: '441', delta: '75 high-conf', tone: 'neutral', note: '14 blind known confirmations' },
+    { label: 'Critic peak RAM', value: '6.1 GB', delta: 'Local MLX', tone: 'good', note: 'Runs on a MacBook' },
+  ]}
+/>
+
+## Why Earthmark v1 failed
+
+Earthmark v1 was a negative result, and publishing that failure mattered. Our first pilot trained a patch classifier with a context U-Net on 1 m LiDAR tiles. On site-disjoint evaluation, recall hit 1.9% with a precision proxy of 0.1%, far too noisy for field review.
+
+One-meter pixels blurred low stone walls into the background. Per-tile normalization erased absolute elevation relief, so a 20 cm bump looked identical to a 2 m wall. Positive-only training encouraged the model to cheat with oversized blobs and modern earthwork shortcuts.
+
+Rather than tune a broken baseline, Earthmark v2 replaced the entire foundation.
+
+<Compare
+  leftTitle="Earthmark v1 (Failed pilot)"
+  rightTitle="Earthmark v2 (Current release)"
+  caption="Changing the terrain encoding and rejection gates mattered more than chasing a bigger backbone."
+>
+  <div slot="left">
+
+```text
+- 1 m pixels blur low masonry walls
+- Per-tile stretch erases real relief height
+- Recall 1.9%, precision proxy 0.1%
+- Oversized blobs inflate overlap scores
+- No deterministic veto or critic stage
+```
+
+  </div>
+  <div slot="right">
+
+```text
++ 0.5 m fixed-metric 8-band terrain stack
++ No per-tile stretching anywhere
++ Recall 63.6%, precision 63.6% on test set
++ Tight peak decoding + anti-blob checks
++ Rule-based GIS vetoes + local VLM critic
+```
+
+  </div>
+</Compare>
+
+## How the five-stage pipeline works
+
+Earthmark treats ruin detection as a staged evidence problem. Simple physics and map checks run before any language model sees a picture, and every surviving record gets sealed with a SHA-256 hash.
+
+<Steps>
+1. **Fixed-metric bare-earth terrain.** Each 0.5 m tile becomes an eight-band stack: local relief at 2 m, 6 m, and 15 m scales, positive and negative openness, sky-view factor, slope, and log ground-return density. Nothing is stretched per tile, so a low mound stays low across every region.
+2. **Terrain-primary vision proposer.** A self-supervised ConvNeXt-Small encoder pretrained with cross-view band masking pairs with a ResNet-18 aerial branch. Residual gating keeps terrain in charge, and 65% aerial dropout during training guarantees the detector still works when optical photos are missing. Averaging two checkpoints as a zero-training model soup (80/20 weights) lifted accuracy with zero extra inference cost.
+3. **Zero-ML geometry and map vetoes.** Deterministic checks remove sparse point-cloud voids, unpadded box support drops, steep cliffs, stream thalwegs, LiDAR striping artifacts, and OpenStreetMap roads, buildings, water, power lines, and mines. Archaeological tags in OpenStreetMap are excluded so known ruins do not veto themselves.
+4. **Local VLM second look.** Surviving candidates render into six-panel review sheets showing local relief, red relief, multi-azimuth hillshade, aerial imagery, ground-return density, and a radial cross-section. A local 4-bit Qwen2.5-VL 3B model with a LoRA adapter scores five competing hypotheses (archaeology, natural geology, modern ranching or mining, hydrology, and LiDAR artifacts) and names a falsifying check. Detector scores are stripped from its prompt to prevent anchoring.
+5. **Sealed evidence and interactive map.** Accepted candidates are written to an append-only, hash-sealed ledger and exported into a dark-theme browser map and gallery.
+</Steps>
+
+## Held-out benchmark progress
+
+We test against 22 public Southwest ruins and 14 empty or modern negative-control areas kept strictly disjoint by site ID and separated by at least 5 km from training data.
+
+<BarChart
+  title="Recall on frozen 22-ruin, 14-negative-control test set (higher is better)"
+  unit="%"
+  max={100}
+  items={[
+    { label: 'Earthmark v1 pilot (1 m)', value: 1.9, display: '1.9%' },
+    { label: 'Earthmark v2.0 (run 8 + critic)', value: 45.5, display: '45.5%' },
+    { label: 'Current v2 (model soup + critic)', value: 63.6, display: '63.6%', highlight: true },
+  ]}
+  caption="Post-critic precision rose from 0.1% (v1) to 58.8% (v2.0) to 63.6% (current v2). All 10 top-ranked test hits are real sites, and 12 of 14 negative controls are rejected."
+/>
+
+Adding the critic raised precision from 60.9% (14 of 23) to 63.6% (14 of 22) without losing a single true hit, and all 25 test verdicts parsed cleanly under JSON-schema decoding. One honest caveat: with 22 ruins and 14 controls, confidence intervals are still wide. A single missed tile swings recall by 4.5 percentage points, so we report both scores and intervals openly in the whitepaper.
+
+## Phase 1: 109.7 km² across Arizona
+
+To see how the pipeline behaves outside a benchmark, we ran a resumable coarse-to-fine scan across nine priority corridors in Arizona covering 2,187 map tiles (109.73 km²). After cross-corridor deduplication, the scan produced 441 unmatched leads, 75 high-confidence candidates, and 14 blind public known-site confirmations recovered within a 150 m match radius.
+
+Four plates from that run show what bare-earth LiDAR catches in practice:
+
+<Gallery
+  cols={2}
+  caption="Six-panel review sheets from the Phase 1 Arizona scan. Top row: local relief, Chiba red relief, and multi-azimuth hillshade. Bottom row: aerial photo, point-cloud support density, and radial height profile."
+>
+  ![Six-panel review sheet of an unmatched canyon-rim stone pueblo in Agua Fria](/blog/earthmark-open-lidar-archaeology/agua-fria-pueblo.png)
+  ![Six-panel review sheet of an unmatched multi-room stone pueblo cluster in Agua Fria](/blog/earthmark-open-lidar-archaeology/agua-fria-cluster.png)
+  ![Six-panel review sheet of Pueblo La Plata recovered blind](/blog/earthmark-open-lidar-archaeology/pueblo-la-plata.png)
+  ![Six-panel review sheet of an unmatched terraced hilltop complex near Montezuma Castle detected without aerial imagery](/blog/earthmark-open-lidar-archaeology/montezuma-hilltop.png)
+</Gallery>
+
+Two details stand out. First, the model recovered Pueblo La Plata completely blind, with dozens of stone rooms rising more than 4 m above the mesa rim. Second, the terraced hilltop complex near Montezuma Castle had no aerial photo available at scan time and was flagged from LiDAR alone, validating the 65% aerial-dropout training design.
+
+## What still fools the model
+
+Showing only the wins would be dishonest. Auditing the top-ranked candidates across all nine corridors surfaced three modern false-positive families that slip past both the detector and the current map filters.
+
+<Figure
+  src="/blog/earthmark-open-lidar-archaeology/verde-quarry-fp.png"
+  alt="Six-panel review sheet of a Verde Valley modern gravel quarry spoil pile that passed as a false positive"
+  caption="Verde Valley false positive: an untagged modern gravel quarry spoil pile produces a closed 5.1 m rim that mimics stone masonry in bare-earth relief."
+  width="wide"
+/>
+
+- **Untagged quarries:** Aggregate spoil piles missing from OpenStreetMap form crisp, closed high-relief rings.
+- **Rail yards:** Our current Overpass query omits a railway family, so Winslow yard tracks triggered a high-scoring hit.
+- **Agricultural rows:** Stacked farm material along irrigated field edges fooled both proposer and critic in Casa Grande.
+- **Rangeland ambiguities:** One circular ring-berm in Agua Fria looks as much like a historic earthen stock tank as a prehistoric enclosure, so we flag it as ambiguous instead of claiming a ruin.
+- **Scale sensitivity:** Doubling tile span from 128 m (256 px) to 256 m (512 px) drops recall from 63.6% to 45.5% and cuts precision from 60.9% to 13.2%. Multi-scale training is high on our next-iteration list.
+
+## Protecting sensitive sites by design
+
+<Callout kind="warn" title="A lead is a hypothesis, not a confirmed site">
+Remote-sensing geometry cannot establish cultural origin, age, or archaeological significance. Every unmatched candidate needs review by qualified archaeologists and coordination with state, federal, and tribal heritage authorities before anyone visits or publishes a site designation.
+</Callout>
+
+Three safeguards are baked into the pipeline rather than bolted onto docs:
+
+- **Local execution:** Restricted site records stay on your own Apple Silicon Mac.
+- **Structural redaction:** Any candidate matching a non-public record increments a counter and drops before evidence sealing, discovery exports, or map rendering. Two restricted matches came up during the Phase 1 Arizona scan, and we publish only the count.
+- **Public-only catalog exports:** Published coordinates are tile-level candidate centers for expert review, never legal site boundaries.
+
+## Built for the whole planet (Global Phase 2)
+
+Arizona is Phase 1, not the finish line. Fixed-metric bare-earth relief, terrain-primary fusion, OpenStreetMap vetoes, and the five-hypothesis critic make no assumptions tied to desert scrub or the American Southwest.
+
+Adding a new region means writing a region configuration with its local projected coordinate system, LiDAR source, optional aerial imagery, and the same global OpenStreetMap filters. Our Phase 2 roadmap targets open LiDAR datasets in Ireland (ADAF), the Maya lowlands (Chactún), and the United Kingdom (Historic England AIM), plus anywhere else public laser scans exist. No transfer results outside the US Southwest have been validated yet, and every new region will go through the same site-disjoint testing and planted-feature calibration gate before review.
+
+## Try it locally and read the paper
+
+You need macOS on Apple Silicon, Homebrew PDAL and GDAL, and the optional VLM extra for the local critic.
+
+```bash
+brew install pdal gdal
+uv sync --extra vlm
+
+# General scanner for any configured LiDAR region
+earthmark scan --checkpoint <path> --out <dir>
+
+# Phase 1 Arizona preset and browser review gallery
+earthmark scan-az --proposer-checkpoint <path> --out-dir <dir>
+earthmark build-report --scan-dir <dir> --out <dir>
+```
+
+Explore the full project, all 25 audited six-panel review sheets, and the complete technical manuscript:
+
+- **Source code (Apache-2.0):** [github.com/yocontra/earthmark](https://github.com/yocontra/earthmark)
+- **Findings gallery (25 review sheets):** [Arizona Discovery Findings](https://github.com/yocontra/earthmark/blob/main/FINDINGS.md)
+- **Technical whitepaper (full benchmarks & ablations):** [Earthmark v2 Whitepaper](https://github.com/yocontra/earthmark/blob/main/WHITEPAPER.md)
