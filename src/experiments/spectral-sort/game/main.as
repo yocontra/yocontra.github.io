@@ -19,6 +19,7 @@ import {
     STATE_PLAYING,
     STATE_WON,
     STATE_LOST,
+    BURST_READY,
 } from "./sim";
 import { RenderCore } from "./render";
 import { DIFFICULTY_COUNT, DIFF_NORMAL, difficultyClamp } from "./difficulty";
@@ -82,7 +83,7 @@ const TUT_DONE: i32 = 3;
 const FX_MAX: i32 = 12;
 const RESULT_DELAY_WIN: f64 = 1.05;
 const RESULT_DELAY_LOSE: f64 = 0.95;
-const RESULT_TAP_LOCK: f64 = 0.76;
+const RESULT_TAP_LOCK: f64 = 1.16;
 
 // Screen transition timing (dip-to-dark + focus ease). All transitions stay
 // within ~180-260 ms end to end.
@@ -122,9 +123,6 @@ export class Game extends Layout {
     scale: f64 = 1.0;
     time: f64 = 0.0;
     demoTime: f32 = 0.0;
-    perfWinT: f64 = 0.0;
-    perfWinFrames: i32 = 0;
-    perfLogIndex: i32 = 0;
 
     screen: i32 = SCREEN_TITLE;
     booted: bool = false;
@@ -292,9 +290,19 @@ export class Game extends Layout {
     tutStep: i32 = TUT_WELCOME;
     tutReplay: bool = false;
     tutMarkShots: i32 = 0;
+    tutMarkHits: i32 = 0;
     tutMarkPops: i32 = 0;
     tutMarkAbsorbed: i32 = 0;
+    tutSwapped: bool = false;
     tutAutoAim: bool = false;
+    // Host-published pointer and accessibility capabilities.
+    touchUI: bool = false;
+    reduceMotion: bool = false;
+    ptrTouchDown: bool = false;
+    ptrTouchId: f64 = -1.0;
+    ptrTouchX: f64 = 0.0;
+    ptrTouchY: f64 = 0.0;
+    autoPauseSeen: f64 = -1.0;
 
     // Run counter snapshots (merged into totals at run completion)
     seenAbsorbed: i32 = 0;
@@ -459,8 +467,8 @@ export class Game extends Layout {
         let y = this.hud.pdy;
         if (this.screen == SCREEN_TITLE) {
             let mutePad = this.hud.portrait ? 22.0 : (this.hud.compact ? 30.0 : 4.0);
-        if (this.hitPad(this.hud.muteRect.x, this.hud.muteRect.y, this.hud.muteRect.w, this.hud.muteRect.h, mutePad)) { return 1.0; }
         if (this.hitPad(this.hud.diffRect.x, this.hud.diffRect.y, this.hud.diffRect.w, this.hud.diffRect.h, 4.0)) { return 1.0; }
+        if (this.hitPad(this.hud.muteRect.x, this.hud.muteRect.y, this.hud.muteRect.w, this.hud.muteRect.h, mutePad)) { return 1.0; }
         if (this.hud.titleA.has(x, y) || this.hud.titleB.has(x, y) || this.hud.titleC.has(x, y)
                 || this.hud.titleD.has(x, y) || this.hud.titleE.has(x, y) || this.hud.titleF.has(x, y)) { return 1.0; }
             return 0.0;
@@ -507,6 +515,7 @@ export class Game extends Layout {
                     if (this.hitPad(this.hud.tutBtnRect.x, this.hud.tutBtnRect.y, this.hud.tutBtnRect.w, this.hud.tutBtnRect.h, 14.0)) { return 1.0; }
                     return 0.0;
                 }
+                if (this.tutGlassBlocked(x, y)) { return 0.0; }
             }
             let rt = this.resultT();
             if (rt >= 0.0) {
@@ -518,8 +527,8 @@ export class Game extends Layout {
             }
             if (this.sim.state == STATE_PLAYING) {
                 if (this.hitPad(this.hud.pauseBtn.x, this.hud.pauseBtn.y, this.hud.pauseBtn.w, this.hud.pauseBtn.h, 18.0)
-                    || this.hud.swapRect.has(x, y)
-                    || (this.hud.abilityRect.has(x, y) && (this.sim.burstMeter >= 0.999 || this.sim.burstArmed))) { return 1.0; }
+                    || (this.hud.swapRect.has(x, y) && this.sim.heldHue != this.sim.nextHue)
+                    || this.hud.abilityRect.has(x, y)) { return 1.0; }
                 if (this.hud.playDockRect.has(x, y)) { return 0.0; }
                 return 2.0;
             }
@@ -610,6 +619,7 @@ export class Game extends Layout {
 
     private beginTransition(act: i32, arg: i32, outDur: f64, inDur: f64): void {
         if (this.transPhase != TRANS_NONE) { return; }
+        this.ptrTouchDown = false;
         this.pendingAct = act;
         this.pendingArg = arg;
         this.transOutDur = outDur;
@@ -891,8 +901,13 @@ export class Game extends Layout {
     }
 
     private cycleDifficulty(): void {
-        this.difficulty = difficultyClamp((this.difficulty + 1) % DIFFICULTY_COUNT);
-        this.sim.setDifficulty(this.difficulty);
+        let next = difficultyClamp((this.difficulty + 1) % DIFFICULTY_COUNT);
+        if (!this.sim.setDifficulty(next, this.screen == SCREEN_PAUSE)) {
+            this.playUi("back");
+            this.sendHaptic(7);
+            return;
+        }
+        this.difficulty = this.sim.difficulty;
         this.playUi("click");
         this.sendHaptic(10);
         this.writeSave();
@@ -1058,6 +1073,8 @@ export class Game extends Layout {
         let idx = index;
         if (idx < 0) { idx = 0; }
         if (idx >= LEVEL_COUNT) { idx = LEVEL_COUNT - 1; }
+        this.ptrTouchDown = false;
+        this.ptrTouchId = -1.0;
         this.tutOn = false;
         this.tutReplay = false;
         this.sim.loadLevel(idx);
@@ -1414,6 +1431,13 @@ export class Game extends Layout {
             this.sendHaptic(10);
             return;
         }
+        if (this.sim.burstMeter < BURST_READY) {
+            this.playUi("back");
+            this.sendHaptic(7);
+            this.burstT = 1.4;
+            this.burstKind = 2;
+            return;
+        }
         if (this.sim.armBurst()) {
             this.playUi("click");
             this.playSource(this.srcWild, 0.58);
@@ -1425,9 +1449,18 @@ export class Game extends Layout {
 
     private trySwap(): void {
         if (this.sim.state != STATE_PLAYING) { return; }
+        if (this.sim.heldHue == this.sim.nextHue) {
+            if (this.tutOn && this.tutStep == TUT_MATCH) {
+                this.tutSwapped = true;
+                this.playUi("click");
+                this.sendHaptic(10);
+            }
+            return;
+        }
         this.sim.swapOrb();
         this.playSource(this.srcSwap, 0.68);
         this.sendHaptic(11);
+        if (this.tutOn && this.tutStep == TUT_MATCH) { this.tutSwapped = true; }
     }
 
     private drainSimEvents(): void {
@@ -1446,7 +1479,9 @@ export class Game extends Layout {
         // Haptic choreography: crisp match tick -> double pulse on big groups ->
         // cascade shimmer -> manifest overtone; non-pop events keep miss/breach/win/lose.
         if (hap != 0) {
-            if (hap == 12) {
+            if (practice && hap == 7) {
+                sim.haptic = 0;
+            } else if (hap == 12) {
                 this.sendHaptic(12);
                 this.queueHaptic(0.18, 1);
                 if (banish) { this.queueHaptic(0.10, 2); }
@@ -1525,8 +1560,8 @@ export class Game extends Layout {
                 this.zoomVel += <f32>0.06 * <f32>pc;
             }
             if (breach) {
-                this.playSource(this.srcDrain, practice ? 0.55 : 0.82);
                 if (!practice) {
+                    this.playSource(this.srcDrain, 0.82);
                     this.playSource(this.srcVeil, 0.88);
                     let endD = sim.pathLength();
                     let bx = sim.pathPointX(endD);
@@ -1554,6 +1589,14 @@ export class Game extends Layout {
         return step == TUT_WELCOME || step == TUT_DONE;
     }
 
+    // Instruction surfaces on steps 1-2 are glass, not playfield: block
+    // pointer throughput so tapping the hint strip or step card never fires.
+    private tutGlassBlocked(px: f64, py: f64): bool {
+        if (!this.tutOn || this.tutIsCard(this.tutStep)) { return false; }
+        if (this.hud.portrait || this.hud.compact) { return this.hud.tutHintRect.has(px, py); }
+        return this.hud.tutCard.has(px, py);
+    }
+
     private enterTutStep(step: i32): void {
         if (step > TUT_DONE) { step = TUT_DONE; }
         this.tutStep = step;
@@ -1564,7 +1607,9 @@ export class Game extends Layout {
             // Dismissing the WELCOME card releases the frozen sim right away.
             this.sim.startDelay = 0.0;
         }
+        if (step == TUT_MATCH) { this.tutSwapped = false; }
         this.tutMarkShots = this.sim.shotsFired;
+        this.tutMarkHits = this.sim.shotsHit;
         this.tutMarkPops = this.sim.popsCount;
         this.tutMarkAbsorbed = this.sim.absorbed;
     }
@@ -1577,11 +1622,12 @@ export class Game extends Layout {
         }
         let step = this.tutStep;
         if (step == TUT_AIM) {
-            if (this.sim.shotsFired > this.tutMarkShots) {
+            if (this.sim.shotsHit > this.tutMarkHits) {
                 this.enterTutStep(TUT_MATCH);
             }
         } else if (step == TUT_MATCH) {
-            if (this.sim.popsCount > this.tutMarkPops || this.sim.absorbed > this.tutMarkAbsorbed) {
+            if (this.tutSwapped
+                && (this.sim.popsCount > this.tutMarkPops || this.sim.absorbed > this.tutMarkAbsorbed)) {
                 this.enterTutStep(TUT_DONE);
             }
         }
@@ -1683,11 +1729,46 @@ export class Game extends Layout {
             let overDock = this.hud.playDockRect.has(this.hud.pdx, this.hud.pdy);
             let overPause = this.hitPad(this.hud.pauseBtn.x, this.hud.pauseBtn.y, this.hud.pauseBtn.w, this.hud.pauseBtn.h, 18.0);
             let overSkip = this.tutOn && this.hitPad(this.hud.tutSkipRect.x, this.hud.tutSkipRect.y, this.hud.tutSkipRect.w, this.hud.tutSkipRect.h, 20.0);
-            if (!overDock && !overPause && !overSkip) {
+            if (this.touchUI) {
+                if (this.ptrTouchDown && event.id == this.ptrTouchId && this.transPhase == TRANS_NONE) {
+                    this.aimFromPointer(px, py);
+                }
+            } else if (!overDock && !overPause && !overSkip
+                && !this.tutGlassBlocked(this.hud.pdx, this.hud.pdy)) {
                 this.aimFromPointer(px, py);
             }
         }
         event.hit();
+    }
+
+    override pointerExit(event: PointerEvent): void {
+        event.hit();
+        if (this.touchUI && this.ptrTouchDown && event.id == this.ptrTouchId) {
+            this.ptrTouchDown = false;
+        }
+    }
+
+    override pointerUp(event: PointerEvent): void {
+        let px = <f64>event.position.x;
+        let py = <f64>event.position.y;
+        this.hud.setPointer(px, py);
+        event.hit();
+        if (!this.booted || !this.touchUI || !this.ptrTouchDown || event.id != this.ptrTouchId) {
+            return;
+        }
+        this.ptrTouchDown = false;
+        if (this.transPhase != TRANS_NONE || this.screen != SCREEN_PLAY
+            || this.sim.state != STATE_PLAYING) { return; }
+        if (this.tutOn) {
+            if (this.tutIsCard(this.tutStep)) { return; }
+            if (this.tutGlassBlocked(this.hud.pdx, this.hud.pdy)) { return; }
+        }
+        if (this.hud.playDockRect.has(this.hud.pdx, this.hud.pdy)
+            || this.hud.abilityRect.has(this.hud.pdx, this.hud.pdy)
+            || this.hud.swapRect.has(this.hud.pdx, this.hud.pdy)) { return; }
+        if (this.hitPad(this.hud.pauseBtn.x, this.hud.pauseBtn.y, this.hud.pauseBtn.w, this.hud.pauseBtn.h, 18.0)) { return; }
+        this.aimFromPointer(px, py);
+        this.tryFire();
     }
 
     override pointerDown(event: PointerEvent): void {
@@ -1710,14 +1791,16 @@ export class Game extends Layout {
 
         if (this.screen == SCREEN_TITLE) {
             let mutePad = this.hud.portrait ? 22.0 : (this.hud.compact ? 30.0 : 4.0);
+            // Check the neighboring difficulty chip first: the sound chip's
+            // generous touch padding extends 10-20 design units into it.
+            if (this.hitPad(this.hud.diffRect.x, this.hud.diffRect.y, this.hud.diffRect.w, this.hud.diffRect.h, 4.0)) {
+                this.cycleDifficulty();
+                return;
+            }
             if (this.hitPad(this.hud.muteRect.x, this.hud.muteRect.y, this.hud.muteRect.w, this.hud.muteRect.h, mutePad)) {
                 this.setMuted(!this.muted);
                 this.playUi("click");
                 this.sendHaptic(10);
-                return;
-            }
-            if (this.hitPad(this.hud.diffRect.x, this.hud.diffRect.y, this.hud.diffRect.w, this.hud.diffRect.h, 4.0)) {
-                this.cycleDifficulty();
                 return;
             }
             if (this.hud.titleA.has(this.hud.pdx, this.hud.pdy)) {
@@ -1861,6 +1944,7 @@ export class Game extends Layout {
                     }
                     return;
                 }
+                if (this.tutGlassBlocked(this.hud.pdx, this.hud.pdy)) { return; }
             }
             let rt = this.resultT();
             if (rt >= 0.0) {
@@ -1885,6 +1969,15 @@ export class Game extends Layout {
                 }
                 // Taps on the held/next swatch tray are inert; never fire through the HUD.
                 if (this.hud.playDockRect.has(this.hud.pdx, this.hud.pdy)) { return; }
+                if (this.touchUI) {
+                    if (this.ptrTouchDown) { return; }
+                    this.ptrTouchDown = true;
+                    this.ptrTouchId = event.id;
+                    this.ptrTouchX = px;
+                    this.ptrTouchY = py;
+                    this.aimFromPointer(px, py);
+                    return;
+                }
                 this.aimFromPointer(px, py);
                 this.tryFire();
             }
@@ -1901,9 +1994,14 @@ export class Game extends Layout {
             } else if (this.hitPad(this.hud.pauseDiffRect.x, this.hud.pauseDiffRect.y, this.hud.pauseDiffRect.w, this.hud.pauseDiffRect.h, 4.0)) {
                 this.cycleDifficulty();
             } else if (this.hitPad(this.hud.pauseC.x, this.hud.pauseC.y, this.hud.pauseC.w, this.hud.pauseC.h, 5.0)) {
+                // Help stays in-place so pausing to check controls never
+                // abandons the live level state or score.
                 this.playUi("click");
                 this.sendHaptic(10);
-                this.beginTransition(ACT_START_TUTORIAL, 1, TRANS_OUT_DUR, TRANS_IN_DUR);
+                let helpBody = this.touchUI
+                    ? "Drag to aim, lift to fire. SWAP changes HELD/NEXT; match 3+ to pop. Charge BANISH from matches, then arm and fire it."
+                    : "Aim and click/Space to fire. S / Down swaps HELD/NEXT; match 3+ to pop. Charge BANISH from matches, then arm with B and fire.";
+                this.enqueueToast("HOW TO PLAY", helpBody);
             } else if (this.hitPad(this.hud.pauseD.x, this.hud.pauseD.y, this.hud.pauseD.w, this.hud.pauseD.h, 5.0)) {
                 this.playUi("back");
                 this.sendHaptic(10);
@@ -2114,26 +2212,6 @@ export class Game extends Layout {
         if (dt < 0.0) { dt = 0.0; }
         if (dt > 0.1) { dt = 0.1; }
         this.time += dt;
-        // TEMP-PERF: live frame pacing telemetry for simulator verification.
-        this.perfWinT += dt;
-        this.perfWinFrames += 1;
-        if (this.perfWinT >= 0.75) {
-            let pctx = this.ctx;
-            if (pctx != null) {
-                let pfps = <f64>this.perfWinFrames / this.perfWinT;
-                pctx!.log("SSFPS " + this.perfLogIndex.toString()
-                    + " fps=" + pfps.toString()
-                    + " win=" + this.perfWinT.toString()
-                    + " screen=" + this.screen.toString()
-                    + " layout=" + this.w.toString() + "x" + this.h.toString()
-                    + " dpr=" + this.scale.toString()
-                    + " target=" + this.gfx.targetW.toString() + "x" + this.gfx.targetH.toString()
-                    + " render=" + this.gfx.renderW.toString() + "x" + this.gfx.renderH.toString());
-            }
-            this.perfLogIndex += 1;
-            this.perfWinT = 0.0;
-            this.perfWinFrames = 0;
-        }
 
         let vm = this.vm;
         if (vm != null && !this.booted) {
@@ -2192,6 +2270,35 @@ export class Game extends Layout {
             }
             let hostVm = vm!;
             this.updateHostBridge(hostVm);
+            let tp = hostVm.getNumber("touchUI");
+            if (tp != null) { this.touchUI = tp!.value > 0.5; }
+            let rmp = hostVm.getNumber("reduceMotion");
+            if (rmp != null) { this.reduceMotion = rmp!.value > 0.5; }
+            let stp = hostVm.getNumber("safeTop");
+            let sbp = hostVm.getNumber("safeBottom");
+            let slp = hostVm.getNumber("safeLeft");
+            let srp = hostVm.getNumber("safeRight");
+            let nTop = stp != null ? stp!.value : 0.0;
+            let nBot = sbp != null ? sbp!.value : 0.0;
+            let nLeft = slp != null ? slp!.value : 0.0;
+            let nRight = srp != null ? srp!.value : 0.0;
+            if (nTop != this.hud.safeTopPx || nBot != this.hud.safeBottomPx
+                || nLeft != this.hud.safeLeftPx || nRight != this.hud.safeRightPx) {
+                this.hud.safeTopPx = nTop;
+                this.hud.safeBottomPx = nBot;
+                this.hud.safeLeftPx = nLeft;
+                this.hud.safeRightPx = nRight;
+                this.hud.layout(this.w, this.h, this.scale);
+            }
+            let ap = hostVm.getNumber("autoPause");
+            let apv = ap != null ? ap!.value : 0.0;
+            if (apv > this.autoPauseSeen && this.transPhase == TRANS_NONE) {
+                this.autoPauseSeen = apv;
+                if (this.screen == SCREEN_PLAY && this.sim.state == STATE_PLAYING
+                    && !(this.tutOn && this.tutIsCard(this.tutStep))) {
+                    this.beginTransition(ACT_SCREEN, SCREEN_PAUSE, TRANS_FAST_OUT, TRANS_FAST_IN);
+                }
+            }
         }
 
         if (vm != null) {
@@ -2367,6 +2474,19 @@ export class Game extends Layout {
     // ---- camera feel (always mirrors what render.as packs into h9)
 
     private tickCamera(dt: f64): void {
+        if (this.reduceMotion) {
+            this.parX = 0.0;
+            this.parY = 0.0;
+            this.zoomNow = 0.0;
+            this.zoomVel = 0.0;
+            this.shakeNow = 0.0;
+            this.shakeVel = 0.0;
+            this.extraShake = 0.0;
+            this.urgeNow = 0.0;
+            this.camZoomOut = 0.0;
+            this.camShakeOut = 0.0;
+            return;
+        }
         if (this.isMenuScreen()) {
             // Directed cinematic drift + breathing dolly, per screen, with a
             // delicate pointer lean layered on top. Never camera-shakes menus.
@@ -2499,10 +2619,10 @@ export class Game extends Layout {
             t.body = "Spirits coil around the crystal orb. Fire matching spirits from the orb into the chain to break the seal before it reaches the veil.";
             t.button = "BEGIN";
         } else if (step == TUT_AIM) {
-            let touchUI = this.hud.portrait || this.hud.compact;
-            t.title = touchUI ? "AIM & TAP TO FIRE" : "AIM & CLICK TO FIRE";
+            let touchUI = this.touchUI;
+            t.title = touchUI ? "AIM & LIFT TO FIRE" : "AIM & CLICK TO FIRE";
             t.body = touchUI
-                ? "Drag to aim the crystal spirit, then tap to fire."
+                ? "Drag to aim the crystal spirit, then lift your finger to fire."
                 : "Move the pointer or arrow keys, then click or press Space to fire.";
         } else if (step == TUT_MATCH) {
             t.title = "SWAP TO MATCH 3";

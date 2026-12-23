@@ -19,7 +19,7 @@ import { Vector } from "rive/vector";
 import { Color } from "rive/color";
 import { Font, Text, TextRunStyle } from "rive/text";
 import { Mat2D } from "rive/mat2d";
-import { Sim, STATE_PLAYING } from "./sim";
+import { Sim, STATE_PLAYING, BURST_READY } from "./sim";
 import { CHAPTER_NAMES } from "./levels";
 import { DIFF_NAMES, DIFF_NORMAL } from "./difficulty";
 import {
@@ -49,9 +49,11 @@ import {
     achProgressFor,
 } from "./collection";
 
-const HUE_R: StaticArray<i32> = [255, 70, 158, 255, 246];
-const HUE_G: StaticArray<i32> = [170, 224, 126, 86, 232];
-const HUE_B: StaticArray<i32> = [70, 196, 255, 106, 200];
+// Mirrors scene.wgsl's amber / teal / violet / crimson / cool pearl-blue
+// jewel hues so the dock swatches always match the orb that will fire.
+const HUE_R: StaticArray<i32> = [255, 70, 158, 255, 158];
+const HUE_G: StaticArray<i32> = [170, 224, 126, 86, 190];
+const HUE_B: StaticArray<i32> = [70, 196, 255, 106, 232];
 
 const C_BONE_R: i32 = 244;
 const C_BONE_G: i32 = 236;
@@ -499,6 +501,11 @@ export class Hud {
     botPad: f64 = 40.0;
     // Bottom-centre safe band (web watermark) expressed in design units (~44 CSS px min).
     safeBot: f64 = 56.0;
+    // Host-reported CSS-pixel safe-area insets (notches, rounded corners, home bar).
+    safeTopPx: f64 = 0.0;
+    safeBottomPx: f64 = 0.0;
+    safeLeftPx: f64 = 0.0;
+    safeRightPx: f64 = 0.0;
     // Result card vertical rhythm (offsets from cardY), computed per mode in layout().
     resTitleOff: f64 = 26.0;
     resSubOff: f64 = 92.0;
@@ -551,6 +558,7 @@ export class Hud {
     resultB: Rect = new Rect();
     resultC: Rect = new Rect();
     tutCard: Rect = new Rect();
+    tutHintRect: Rect = new Rect();
     tutBtnRect: Rect = new Rect();
     tutSkipRect: Rect = new Rect();
     tutSkipCard: Rect = new Rect();
@@ -888,6 +896,19 @@ export class Hud {
             this.botPad = 40.0;
             this.gridGap = 14.0;
         }
+        if (this.safeTopPx > 0.0) {
+            let needTop = this.safeTopPx / this.k + 10.0;
+            if (this.topPad < needTop) { this.topPad = needTop; }
+        }
+        if (this.safeBottomPx > 0.0) {
+            let needBot = this.safeBottomPx / this.k + 8.0;
+            if (this.safeBot < needBot) { this.safeBot = needBot; this.botPad = needBot; }
+        }
+        let sideInset = this.safeLeftPx > this.safeRightPx ? this.safeLeftPx : this.safeRightPx;
+        if (sideInset > 0.0) {
+            let needPad = sideInset / this.k + 10.0;
+            if (this.pad < needPad) { this.pad = needPad; }
+        }
 
         // Emitter control defaults (driven by setEmitters once projections exist)
         this.setEmitterDefaults();
@@ -1053,7 +1074,7 @@ export class Hud {
             let tyT = this.topPad + 150.0;
             this.tutCard.set(this.bw * 0.5 - tw * 0.5, tyT, tw, thT);
             this.tutBtnRect.set(this.tutCard.x + tw - 36.0 - 360.0, this.tutCard.y + thT - 16.0 - 80.0, 360.0, 80.0);
-            this.tutSkipCard.set(this.tutCard.x + tw - 20.0 - 136.0, this.tutCard.y + 12.0, 136.0, 80.0);
+            this.tutSkipCard.set(this.tutCard.x + tw - 36.0 - 144.0, this.tutCard.y + 10.0, 144.0, 88.0);
             this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
             this.tutBodyW = tw - 80.0;
             this.tutTrayLift = 144.0;
@@ -1578,7 +1599,10 @@ export class Hud {
         renderer.save();
         renderer.modulateOpacity(opacity);
         if (scale != 1.0) {
-            let ccx = <f32>(tx + label.tw * 0.5);
+            // Shrink anchored to the requested alignment edge, not the old
+            // text centre, so fit-to-width never pushes left/right labels
+            // past their container bounds.
+            let ccx = <f32>(align == 0 ? tx : (align == 2 ? x : x));
             let ccy = <f32>(y + label.th * 0.5);
             renderer.transform(Mat2D.withTranslation(ccx, ccy));
             renderer.transform(Mat2D.withScale(<f32>scale, <f32>scale));
@@ -4236,6 +4260,7 @@ export class Hud {
         let sv = this.lblScore;
         let scoreY = capY + capH + 2.0;
         if (p && scoreY < capY + 54.0) { scoreY = capY + 54.0; }
+        if (c && scoreY < capY + 34.0) { scoreY = capY + 34.0; }
         let scoreBot = scoreY;
         if (sv != null) {
             sv.set(formatInt(<i32>Math.round(view.scoreShown)));
@@ -4389,7 +4414,8 @@ export class Hud {
     private drawBurstBanner(renderer: Renderer, time: f64, burstT: f64, kind: i32): void {
         let p = this.portrait;
         let c = this.compact;
-        let appear = clampD((1.0 - burstT) / 0.12, 0.0, 1.0);
+        let maxT = burstT > 1.0 ? 1.4 : 1.0;
+        let appear = clampD((maxT - burstT) / 0.12, 0.0, 1.0);
         let fade = clampD(burstT / 0.32, 0.0, 1.0);
         let a = appear * fade;
         if (a <= 0.004) { return; }
@@ -4416,12 +4442,13 @@ export class Hud {
             GradientStop(1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 0)),
         ]);
         this.glowCircle(renderer, cx, centerY, p ? 250.0 : 220.0, 255, 208, 128, clampA((50.0 + 34.0 * pulse) * a));
+        let deny = kind == 2;
         let bt = this.lblBurst;
-        if (bt != null) { bt.set(kind == 1 ? "SPIRIT BURST" : "ECTO BURST"); }
+        if (bt != null) { bt.set(deny ? "BANISH NOT READY" : (kind == 1 ? "SPIRIT BURST" : "ECTO BURST")); }
         let fitB = bt != null ? this.fitScale(bt, this.bw - 260.0) : 1.0;
         let bTh = bt != null ? bt.th * fitB : 48.0;
         let sub = this.lblBurstSub;
-        if (sub != null) { sub.set(kind == 1 ? "THE VEIL RECOILS" : "THE SPIRITS SLOW"); }
+        if (sub != null) { sub.set(deny ? "BUILD CHARGE WITH MATCHES" : (kind == 1 ? "THE VEIL RECOILS" : "THE SPIRITS SLOW")); }
         let sTh = sub != null ? sub.th : 24.0;
         let pillH = p ? 44.0 : 36.0;
         if (pillH < sTh + 12.0) { pillH = sTh + 12.0; }
@@ -4500,7 +4527,7 @@ export class Hud {
     private drawPips(renderer: Renderer, x: f64, y: f64, step: i32, size: f64): void {
         // 8px-class diamond pips: gold active, dim future, hollow complete.
         let cur = step - 1;
-        if (cur > 1) { cur = 1; }
+        if (cur > 2) { cur = 2; }
         let gap = size * 2.5;
         for (let i = 0; i < 3; i++) {
             let px = x + <f64>i * gap;
@@ -4538,6 +4565,7 @@ export class Hud {
         // Clear the full top HUD cluster (level, candles, score, best).
         let y = p ? (this.topPad + 156.0) : (this.topPad + 132.0);
         y -= (1.0 - ease) * (p ? 12.0 : 10.0);
+        this.tutHintRect.set(x, y, w, h);
         let rad = p ? 12.0 : 10.0;
         renderer.save();
         renderer.modulateOpacity(ease);
@@ -4610,6 +4638,7 @@ export class Hud {
 
     private drawTutorial(renderer: Renderer, time: f64, view: PlayView, sim: Sim): void {
         let tut = view.tut;
+        this.tutHintRect.set(-10000.0, -10000.0, 0.0, 0.0);
         if (!tut.on) {
             this.tutStepSeen = -1;
             return;
@@ -4645,6 +4674,10 @@ export class Hud {
 
         let wrongPulse = tut.hint == 1 ? hInt : 0.0;
         let goodPulse = tut.hint == 2 ? hInt : 0.0;
+        this.fillRectGradV(renderer, 0.0, 0.0, this.bw, this.bh, [
+            GradientStop(0.0, Color.rgba(4, 3, 3, 86)),
+            GradientStop(1.0, Color.rgba(4, 3, 3, 132)),
+        ]);
         this.glowCircle(renderer, x + w * 0.5, y + h * 0.5, w * 0.7, 0, 0, 0, 120);
         if (wrongPulse > 0.0) {
             this.glowCircle(renderer, x + w * 0.5, y + h * 0.5, w * 0.66, 255, 80, 70, clampA(70.0 * wrongPulse));
@@ -5358,7 +5391,7 @@ export class Hud {
         }
         let p = this.portrait;
         let c = this.compact;
-        let aw = p ? 300.0 : (c ? 158.0 : 170.0);
+        let aw = p ? 300.0 : (c ? 196.0 : 170.0);
         let ah = p ? 88.0 : (c ? 76.0 : 80.0);
         let bx = 0.0;
         let by = 0.0;
@@ -5369,10 +5402,10 @@ export class Hud {
         if (bx < 8.0) { bx = 8.0; }
         if (by < 8.0) { by = 8.0; }
         this.abilityRect.set(bx, by, aw, ah);
-        let ready = sim.burstMeter >= 0.999;
+        let ready = sim.burstMeter >= BURST_READY;
         let armed = sim.burstArmed;
         let active = ready || armed;
-        let hov = this.hoverFor(122, this.abilityRect, active);
+        let hov = this.hoverFor(122, this.abilityRect, true);
         let pulse = 0.5 + 0.5 * Math.sin(time * (armed ? 6.6 : 4.0));
         let ar: i32 = armed ? 156 : 255;
         let ag: i32 = armed ? 238 : 221;
@@ -5445,7 +5478,8 @@ export class Hud {
         }
         let bs = this.lblBanishSub;
         if (bs != null) {
-            let pct = <i32>(Math.floor(<f64>sim.burstMeter * 100.0 + 0.5));
+            let pct = ready ? 100 : <i32>(Math.round(<f64>sim.burstMeter * 100.0));
+            if (!ready && pct > 99) { pct = 99; }
             let sub = armed ? "ARMED · FIRE" : (ready ? (p ? "READY · TAP" : "READY · B") : "CHARGE " + pct.toString() + "%");
             bs.set(sub);
             let sc = armed ? Color.rgba(180, 240, 255, 244) : (ready ? Color.rgba(255, 224, 160, clampA(220.0 + 30.0 * pulse)) : Color.rgba(230, 206, 172, 226));
@@ -5577,12 +5611,14 @@ export class Hud {
         this.tmpRect.set(swX, swY, swW, swH);
         this.swapRect.set(swX, swY, swW, swH);
         let against = this.lblSwap;
-        let hovSw = this.hoverFor(121, this.tmpRect);
+        let canSwap = sim.heldHue != sim.nextHue || (tut.on && tut.step == 2);
+        let hovSw = this.hoverFor(121, this.tmpRect, canSwap);
         let spSwap = this.prepControl(CTRL_GHOST);
         spSwap.label = against;
         spSwap.text = "SWAP";
         spSwap.icon = CTRL_ICON_SWAP;
         spSwap.pulse = false;
+        spSwap.enabled = canSwap;
         spSwap.hover = hovSw;
         this.drawControl(renderer, this.tmpRect, spSwap);
         this.drawBanishPlaque(renderer, sim, time, gx, gy, gw, gh, !tut.on && view.startBanner <= 0.82);
@@ -5614,6 +5650,14 @@ export class Hud {
         let c = this.compact;
         let cx = this.bw * 0.5;
 
+        // Quiet the table underside / flat backdrop below the playfield so the
+        // dock never floats over hard cut-out wedges on portrait tablets.
+        let scrimH = p ? 300.0 : (c ? 140.0 : 76.0);
+        this.fillRectGradV(renderer, 0.0, this.bh - scrimH, this.bw, scrimH, [
+            GradientStop(0.0, Color.rgba(4, 3, 3, 0)),
+            GradientStop(0.58, Color.rgba(4, 3, 3, 86)),
+            GradientStop(1.0, Color.rgba(4, 3, 3, 196)),
+        ]);
         this.drawPlayVfx(renderer, time, view);
         this.drawDrainVfx(renderer, time, sim, view);
         this.drawZumaAim(renderer, time, view, sim);
@@ -5634,7 +5678,7 @@ export class Hud {
         if (chip == null) { return; }
         let done = state.dailyDone;
         let streak = state.dailyStreak;
-        let txt = p ? "DAILY READY" : "✦ DAILY SÉANCE READY";
+        let txt = p ? "DAILY READY" : "DAILY SÉANCE READY";
         if (done) {
             if (streak > 1) {
                 txt = p ? "DONE · " + streak.toString() + "d" : "DONE · " + streak.toString() + "-DAY STREAK";
@@ -5647,7 +5691,7 @@ export class Hud {
         let maxW = leftEdge - this.pad - 34.0;
         if (maxW < 120.0) { maxW = 120.0; }
         let cy = this.muteRect.cy();
-        let startX = this.pad + 12.0;
+        let startX = this.pad;
         let dotP = 0.5 + 0.5 * Math.sin(time * 2.1);
         if (done) {
             this.drawCheck(renderer, startX, cy, 5.2, Color.rgba(232, 206, 156, 240));
@@ -5732,6 +5776,11 @@ export class Hud {
         } else {
             wmY = 44.0;
             wmMax = Math.min(this.bw - this.pad * 2.0 - 80.0, 820.0);
+            // Narrow landscape (iPad 4:3 class): keep the wordmark clear of
+            // the DIFF/SOUND chips instead of letting the chip row dim it.
+            if (this.diffRect.x < cx + wmMax * 0.5 + 28.0) {
+                wmY = this.muteRect.y + this.muteRect.h + 24.0;
+            }
         }
         let wmSc = wm != null ? this.fitScale(wm, wmMax) : 1.0;
         let wmH = wm != null ? wm.th * wmSc : 60.0;

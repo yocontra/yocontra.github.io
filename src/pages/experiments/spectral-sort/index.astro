@@ -164,9 +164,13 @@ import Bare from '~/layouts/Bare.astro'
         display: block;
         width: 100%;
         height: 100%;
-        outline: none;
+        outline: 2px solid transparent;
+        outline-offset: -2px;
         touch-action: none;
         background: transparent;
+      }
+      .ss-canvas:focus-visible {
+        outline-color: #ffd99a;
       }
       .ss-sr-only {
         position: absolute;

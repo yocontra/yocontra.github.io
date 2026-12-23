@@ -46,7 +46,7 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   warning shifts from `VEIL CLOSING` to `BREACH IMMINENT`.
 - **Shooter:** spirit emitter inside the crystal orb with the front socket at (0, 0.14, 0.72)
   and full-circle aim, held orb + next-orb preview + swap; shooter orb colours are always drawn from colours
-  present in the active chain so streams cannot become unwinnable. Fired orbs fly at 4.0 u/s
+  present in the active chain so streams cannot become unwinnable. Fired orbs fly at 6.8 u/s
   with swept collision and follow a straight ray; the aim thread stops at the first target,
   the central crystal orb's projected glass silhouette, or the table rim. The central orb
   is solid to spirit shots: a shot whose swept path crosses it breaks against the glass in
@@ -74,18 +74,21 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   3→4→5 at difficulty-scaled cleared thresholds, ramping speed, difficulty-scaled hazard
   mix, never wins). All modes read the same difficulty profile; wave pressure builds as
   each level's cleared fraction rises.
-- **Tutorial:** four-step interactive practice flow — welcome card, aim/fire step,
-  swap-into-matching-pair step (curated amber opener, violet pairs and teal singles so
-  SWAP is required), done card — with skip/replay support. Welcome/done cards and the
-  desktop AIM card sit in the upper window so the front playfield remains visible;
-  skipping the first-run tutorial hands off to a clean level 0 stream at the track entry.
+- **Tutorial:** four-step interactive practice flow — welcome card, aim/fire step
+  (requires a resolved hit), swap-into-matching-pair step (SWAP is enforced before a pop
+  completes it; curated amber opener, violet pairs and teal singles), done card — with
+  skip/replay support. Welcome/done cards and the desktop AIM card sit in the upper
+  window over a modal scrim; skipping the first-run tutorial hands off to a clean level 0
+  stream at the track entry. First Light is all plain orbs so specials arrive after the
+  core match/swap lesson.
 - **Meta:** Spirit Album (60 photographs, 12 centerpieces, 24 curios, 80 honors), save v4
   (`SS4:...`, adds difficulty; migrates SS1/SS2/SS3), toasts, streaks, bests, result modals.
 
 ## Controls
 
-- **Pointer / touch:** move/hover or touch to aim; click/tap to fire; Swap button (or
-  next-orb dock) swaps held and next orb; all menus/buttons are pointer/touch driven.
+- **Pointer / touch:** mouse moves/hovers to aim and clicks to fire; touch presses and drags to aim,
+  lifts to fire, or taps to fire at the tap point. The SWAP plaque swaps held and next
+  orbs (the held/next tray is inert); all menus/buttons are pointer/touch driven.
   Mouse cursor is host-driven from the bridge: pointer over every tappable control,
   crosshair over the table while aiming, default otherwise.
 - **Keyboard:** `Left` / `Right` arrows rotate aim, `Space`/`Enter` fire/confirm, `S` or
@@ -274,9 +277,11 @@ game/
                    aim, queue streaming, swept collision/insertion, match/cascade,
                    combo/score, candles/breach/rewind, curated tutorial wave, practice
                    loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
-  sim_test.as      71 AnimaScript tests
+  -  sim_test.as      73 AnimaScript tests
   difficulty.as    shared Novice/Normal/Hard/Nightmare balance profiles
-  levels.as        generated 300-level campaign queue/name/speed/colour bank
+  levels.as        generated 300-level campaign queue/name/speed/colour bank;
+                   chapters 2-12 stay five-colour and veiled+cursed cap near 12%,
+                   solver keeps a conservative multi-tap margin
   collection.as    generated Spirit Album data + unlock helpers
   main.as          screens, input, tutorial, modes, save v4, stats/toasts, results,
                    audio/haptics, camera modifiers, host bridge writes (cursor, musicTrack,
@@ -329,7 +334,13 @@ frame prefix with all dynamic tables zeroed.
 on visibility), `haptic` (`seq*16+code`, codes 1..15), `key` (10 fire/confirm, 11 pause/back,
 12 restart, 13 mute, 14 back/skip, 15 aim left, 16 aim right, 17 swap, 18 arm/cancel Banish;
 arrows may repeat; reset to 0 after read), `ready`, `cursor` (0 default, 1 pointer,
-2 crosshair), `musicTrack` (score id), `musicMute` (0/1).
+2 crosshair), `musicTrack` (score id), `musicMute` (0/1), `touchUI` (0 mouse / 1 touch
+gesture mode), `reduceMotion` (0/1), `safeTop`/`safeBottom`/`safeLeft`/`safeRight`
+(CSS-pixel safe-area insets), `autoPause` (monotonic hidden-tab sequence; each increment
+auto-pauses an active run once). Touch-capable web clients publish `touchUI`, the
+hidden-tab sequence auto-pauses an active run on return, reduced motion zeros camera
+shake/zoom/parallax, and safe insets raise HUD padding on compact landscape and notched
+phones.
 
 ## Commands
 
@@ -337,7 +348,7 @@ arrows may repeat; reset to 0 after read), `ready`, `cursor` (0 default, 1 point
 # Rive CLI (v1.15.0, ~/.rive/bin)
 cd src/experiments/spectral-sort
 rive game --verify                    # compile scripts + WGSL, 0 errors / 0 warnings
-rive game --test                      # Zuma simulation tests (71/71)
+rive game --test                      # Zuma simulation tests (73/73)
 rive game --commands                  # scripted flows: pointer/key/data/screenshot/viewport
 rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
@@ -357,30 +368,32 @@ bun run build
 ## Verified state
 
 - **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings** (0.0 warnings).
-  `rive game --test`: **71/71 passed** on the final run (an earlier same-build sweep
-  hit the 2000 ms watchdog under load average ≈ 450; immediate rerun was clean).
-  Headless captures at 1365×768, 375×667,
-  390×844, 768×1024, 1024×768 and 844×390 were inspected: landscape/portrait/compact
-  titles with demo orbs culled behind the title dock, tutorial welcome/aim, live
-  front-fan gameplay, non-tutorial Banish HUD above the dock, shot/after-shot and pause.
-  The HDRI moon window/softboxes, PBR lacquer/brass/mineral/wax detail, directional pearl
-  contact shadows, abstract cobalt vortex orb, cushioned front-fan orbs, readable Banish
-  meter and all five front-arc laps read cleanly with side safe margins.
-- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** **60 fps in-run**;
-  built `.riv` **7,499,585 bytes** (includes raw HDRI + PBR blobs and full shaders);
-  memory steady **93 → 93 wasm pages**. On a host at load average ≈ 446: advance mean
-  0.847 ms / p50 0.086 ms / p95 3.185 ms; render p50 **2.131 ms**, mean 13.760 ms
-  (p95 52.696 ms / max 171.461 ms reflect external scheduling, not steady GPU cost).
+  `rive game --test`: **73/73 passed** on the final run (a heavily loaded sweep can
+  hit the 2000 ms watchdog on the 300-level case; immediate rerun passes).
+  Headless captures at 1365×768, 375×667, 390×844, 768×1024, 1024×768 and 844×390 were
+  inspected: titles, tutorial cards/hint strips, live front-fan gameplay, distinct
+  HELD/NEXT hues, Banish denial banner, pause-help toast and pause. A touch-probe run
+  set `touchUI=1` and confirmed pointer-down only aims, drag updates aim, lift fires and
+  reloads, and `autoPause=1` enters the Paused modal. The HDRI moon window/softboxes, PBR
+  lacquer/brass/mineral/wax detail, directional pearl contact shadows, abstract cobalt
+  vortex orb, cushioned orbs, readable Banish meter and all five front-arc laps read
+  cleanly with side safe margins.
+- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** clean 60-frame run;
+  built `.riv` **7,502,201 bytes** (includes raw HDRI + PBR blobs and full shaders);
+  memory steady **93 → 93 wasm pages**. Advance mean 0.287 ms / p50 0.050 ms / p95
+  0.162 ms; render p50 **2.123 ms**, mean 6.864 ms (p95 21.170 ms / max 75.891 ms —
+  host scheduling spikes; p50 stays under the 16.7 ms 60 fps budget). The earlier
+  telemetry run on a contended host measured p50 2.131 ms with mean 13.760 ms; temporary
+  FPS console logging was removed after review.
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,
   and dense level 61 held 59.95–60.04 fps. The HDRI/PBR/TAA pipeline was not re-measured
   on the simulator in this pass; headless full-HD stays at 60 fps.
-- **Web checks:** repo-wide checks are unchanged from prior passes (pre-existing
-  unrelated format:check issues in 34 TS files); Rive build, shaders, textures and docs
-  changed in this pass. `rive game --verify` and the headless captures above are the
-  scoped verification. `astro check`/`bun run build` were not rerun for this render-only
-  change.
+- **Web checks:** `bunx biome check` on `web/Game.tsx` and `tools/gen-levels.ts` is clean,
+  and `bunx oxlint --deny-warnings` on the Spectral Sort web/tools is clean. Repo-wide
+  `format:check`/`astro check`/`bun run build` still have prior unrelated issues outside
+  this change and were not rerun for this scoped game pass.
 - **Rive CLI visual flows:** headless `--commands` and `data key` verified title → tutorial
   welcome → auto-tracked aim → Space fire → step 2 at 1365×768 and 390×844, tutorial skip
   to Banish HUD (desktop and portrait), and pause; compact title at 844×390. Simulation

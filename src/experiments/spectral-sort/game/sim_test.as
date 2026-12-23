@@ -617,7 +617,7 @@ export class SimTests extends Tests {
                 expect.that(sim.shotHue).is(4);
             });
 
-            test("banish shot clears a neighborhood and emits burst feedback", (expect) => {
+            test("banish shot clears a neighborhood without self-charging meter", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
                 let codes = new StaticArray<i32>(9);
@@ -645,7 +645,9 @@ export class SimTests extends Tests {
                 expect.that(sim.combo).is(1);
                 expect.that(sim.sfx).is(9);
                 expect.that(sim.score >= BONUS_BANISH).is(true);
-                expect.that(sim.burstMeter > 0.3).is(true);
+                // The ultimate spends its meter and does not refund charge from
+                // its own Banish pop; cascades can still earn charge normally.
+                expect.that(sim.burstMeter).is(0.0);
                 expect.that(sim.slowTimer > 0.0).is(true);
             });
 
@@ -778,6 +780,20 @@ export class SimTests extends Tests {
                 expect.that(nearEps(sim.ballX(sim.chainCount - 1), sim.pathPointX(0.0), 0.002)).is(true);
                 expect.that(nearEps(sim.ballZ(sim.chainCount - 1), sim.pathPointZ(0.0), 0.002)).is(true);
                 expect.that(len > expectedHead).is(true);
+            });
+
+            test("First Light introduces only plain matching orbs", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(0);
+                let allNormal = true;
+                let i = 0;
+                while (i < sim.queueCount) {
+                    if (((sim.queue[i] >> 3) & 7) != KIND_NORMAL) { allNormal = false; }
+                    i += 1;
+                }
+                expect.that(allNormal).is(true);
+                expect.that(sim.queueCount).is(12);
+                expect.that(sim.heldHue != sim.nextHue).is(true);
             });
 
             test("new stream pearls spawn at the track entry", (expect) => {
@@ -1262,19 +1278,19 @@ export class SimTests extends Tests {
         });
 
         group("breach, win & practice", () => {
-            test("breach costs a candle, rewinds chain and grants grace", (expect) => {
+            test("breach costs a candle, drains leading orbs, rewinds rest and grants grace", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
-                let codes = new StaticArray<i32>(3);
-                let dists = new StaticArray<f32>(3);
+                let codes = new StaticArray<i32>(6);
+                let dists = new StaticArray<f32>(6);
                 let len = sim.pathLength();
-                codes[0] = 0;
-                codes[1] = 1;
-                codes[2] = 2;
-                dists[0] = len - 0.001;
-                dists[1] = len - 0.001 - SPACING;
-                dists[2] = len - 0.001 - 2.0 * SPACING;
-                placeChain(sim, codes, dists, 3);
+                let k0 = 0;
+                while (k0 < 6) {
+                    codes[k0] = k0 % 3;
+                    dists[k0] = len - 0.001 - <f32>k0 * SPACING;
+                    k0 += 1;
+                }
+                placeChain(sim, codes, dists, 6);
                 sim.speed = 0.2;
                 sim.combo = 5;
                 sim.comboTimer = 3.0;
@@ -1287,17 +1303,18 @@ export class SimTests extends Tests {
                 expect.that(sim.comboTimer == 0.0).is(true);
                 expect.that(sim.lastBreach).is(true);
                 expect.that(sim.drainFxT > 0.0).is(true);
-                expect.that(sim.drainCount).is(3);
+                expect.that(sim.drainCount).is(4);
                 expect.that(sim.drainHue[0]).is(0);
                 expect.that(sim.graceTimer > 0.0).is(true);
+                expect.that(sim.chainCount).is(2);
                 expect.that(sim.chainDist[0] < len - BREACH_REWIND + 0.2).is(true);
                 let i = 0;
-                while (i < 3) {
+                while (i < 2) {
                     expect.that(sim.chainDist[i] >= 0.0).is(true);
                     i += 1;
                 }
                 let j = 1;
-                while (j < 3) {
+                while (j < 2) {
                     expect.that(sim.chainDist[j - 1] - sim.chainDist[j] >= SPACING - 0.002).is(true);
                     j += 1;
                 }
@@ -1305,6 +1322,27 @@ export class SimTests extends Tests {
                 sim.tick(0.05);
                 expect.that(sim.lastBreach).is(false);
                 expect.that(sim.speedNow < sim.speed).is(true);
+            });
+
+            test("non-practice breach drain never empties the chain into a win", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(2);
+                let dists = new StaticArray<f32>(2);
+                let len = sim.pathLength();
+                codes[0] = 0;
+                codes[1] = 1;
+                dists[0] = len - 0.01;
+                dists[1] = len - 0.01 - SPACING;
+                placeChain(sim, codes, dists, 2);
+                sim.totalOrbs = 2;
+                sim.remainingOrbs = 2;
+                sim.speed = 0.2;
+                sim.tick(0.05);
+                expect.that(sim.state).is(STATE_PLAYING);
+                expect.that(sim.state == STATE_WON).is(false);
+                expect.that(sim.chainCount).is(1);
+                expect.that(sim.candlesLeft).is(2);
             });
 
             test("third breach enters STATE_LOST", (expect) => {
@@ -1390,21 +1428,30 @@ export class SimTests extends Tests {
                 expect.that(sim.state).is(STATE_WON);
             });
 
-            test("starsEarned follows remaining candles", (expect) => {
+            test("starsEarned follows actual breaches across difficulty profiles", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
                 sim.state = STATE_PLAYING;
-                sim.candlesLeft = 3;
+                sim.livesLost = 0;
                 expect.that(sim.starsEarned()).is(0);
                 sim.state = STATE_WON;
-                sim.candlesLeft = 3;
+                sim.livesLost = 0;
                 expect.that(sim.starsEarned()).is(3);
-                sim.candlesLeft = 2;
+                sim.livesLost = 1;
                 expect.that(sim.starsEarned()).is(2);
-                sim.candlesLeft = 1;
+                sim.livesLost = 2;
                 expect.that(sim.starsEarned()).is(1);
-                sim.candlesLeft = 0;
-                expect.that(sim.starsEarned()).is(1);
+                // Hard/Nightmare flawless clears still earn three stars.
+                let hard = new Sim();
+                hard.setDifficulty(DIFF_HARD);
+                hard.loadLevel(0);
+                hard.state = STATE_WON;
+                expect.that(hard.starsEarned()).is(3);
+                let night = new Sim();
+                night.setDifficulty(DIFF_NIGHTMARE);
+                night.loadLevel(0);
+                night.state = STATE_WON;
+                expect.that(night.starsEarned()).is(3);
             });
 
             test("practice breach never loses and still emits breach event", (expect) => {
@@ -1733,6 +1780,8 @@ export class SimTests extends Tests {
                 sim.speed = 0.0;
                 // Keep a tail sentinel pinned at the entrance so nothing spawns mid-test.
                 let pops = 0;
+                let sawFour = false;
+                let sawFive = false;
                 while (pops < 10) {
                     let codes = new StaticArray<i32>(3);
                     let dists = new StaticArray<f32>(3);
@@ -1747,14 +1796,44 @@ export class SimTests extends Tests {
                     fireAtBall(sim, 0, 0, 0.0);
                     tickShot(sim, 200);
                     pops += 1;
-                    if (sim.cleared >= 10 && sim.cleared < 28) {
-                        expect.that(sim.activeColors).is(4);
-                        expect.that(sim.activeMask).is(15);
+                    if (sim.activeColors >= 4) {
+                        expect.that(sim.activeMask >= 15).is(true);
+                        let ci = 0;
+                        while (ci < sim.chainCount) {
+                            let ck = (sim.chainCode[ci] >> 3) & 7;
+                            if (ck != KIND_WILDCARD && (sim.chainCode[ci] & 7) == 3) { sawFour = true; }
+                            ci += 1;
+                        }
+                        let qi = sim.spawnIndex;
+                        let qe = qi + 4 < sim.queueCount ? qi + 4 : sim.queueCount;
+                        while (qi < qe) {
+                            let kk = (sim.queue[qi] >> 3) & 7;
+                            if (kk != KIND_WILDCARD && (sim.queue[qi] & 7) == 3) { sawFour = true; }
+                            qi += 1;
+                        }
+                    }
+                    if (sim.activeColors >= 5) {
+                        expect.that(sim.activeMask).is(31);
+                        let ci2 = 0;
+                        while (ci2 < sim.chainCount) {
+                            let ck2 = (sim.chainCode[ci2] >> 3) & 7;
+                            if (ck2 != KIND_WILDCARD && (sim.chainCode[ci2] & 7) == 4) { sawFive = true; }
+                            ci2 += 1;
+                        }
+                        let qi2 = sim.spawnIndex;
+                        let qe2 = qi2 + 4 < sim.queueCount ? qi2 + 4 : sim.queueCount;
+                        while (qi2 < qe2) {
+                            let kk2 = (sim.queue[qi2] >> 3) & 7;
+                            if (kk2 != KIND_WILDCARD && (sim.queue[qi2] & 7) == 4) { sawFive = true; }
+                            qi2 += 1;
+                        }
                     }
                 }
                 expect.that(sim.cleared).is(30);
                 expect.that(sim.activeColors).is(5);
                 expect.that(sim.activeMask).is(31);
+                expect.that(sawFour).is(true);
+                expect.that(sawFive).is(true);
                 expect.that(sim.state).is(STATE_PLAYING);
             });
 
@@ -2201,19 +2280,25 @@ export class SimTests extends Tests {
                 expect.that(DIFF_LIVES[DIFF_HARD]).is(2);
                 expect.that(DIFF_LIVES[DIFF_NIGHTMARE]).is(1);
 
-                // Changing profile mid-run rescales speed and clamps lives down without healing.
+                // Changing profile mid-run preserves actual breaches, refuses a
+                // lethal switch, and never heals a lost candle.
                 sim.setDifficulty(DIFF_HARD);
                 sim.loadLevel(0);
                 expect.that(sim.candlesMax).is(2);
                 expect.that(sim.candlesLeft).is(2);
                 expect.that(near(<f64>sim.speed, <f64>(speedFromRad(LEVEL_SPEEDS[0]) * DIFF_SPEED[DIFF_HARD]))).is(true);
+                sim.livesLost = 1;
                 sim.candlesLeft = 1;
-                sim.setDifficulty(DIFF_NIGHTMARE);
-                expect.that(sim.candlesMax).is(1);
+                expect.that(sim.setDifficulty(DIFF_NIGHTMARE)).is(false);
+                expect.that(sim.difficulty).is(DIFF_HARD);
                 expect.that(sim.candlesLeft).is(1);
-                sim.setDifficulty(DIFF_NOVICE);
+                expect.that(sim.setDifficulty(DIFF_NOVICE)).is(true);
                 expect.that(sim.candlesMax).is(3);
-                expect.that(sim.candlesLeft).is(1); // no free candle on lowering difficulty
+                expect.that(sim.candlesLeft).is(2);
+                // Title/menu changes ignore stale live-run lives from an earlier run.
+                sim.livesLost = 2;
+                expect.that(sim.setDifficulty(DIFF_NIGHTMARE, false)).is(true);
+                expect.that(sim.difficulty).is(DIFF_NIGHTMARE);
             });
 
             test("difficulty alters firing cadence, score multiplier and in-wave pressure", (expect) => {

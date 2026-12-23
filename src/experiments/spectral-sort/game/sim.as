@@ -105,7 +105,7 @@ export const SHOOTER_Z: f32 = 0.72;
 export const GHOST_ORB_Z: f32 = 0.50;
 export const GHOST_ORB_Y: f32 = 0.585;
 export const GHOST_GLASS_R: f32 = 0.352;
-export const SHOT_SPEED: f32 = 4.0;
+export const SHOT_SPEED: f32 = 6.8;
 export const SHOT_LIFE: f32 = 2.2;
 export const FIRE_COOLDOWN: f32 = 0.16;
 // Legacy export kept for tests/hosts: aim rotates freely around the center.
@@ -133,6 +133,7 @@ export const BONUS_CURSED: i32 = 30;
 export const BONUS_BURST: i32 = 150;
 export const BONUS_BANISH: i32 = 80;
 export const BURST_START: f32 = 0.65;
+export const BURST_READY: f32 = 0.999;
 export const BURST_POP_GAIN: f32 = 0.06;
 export const BURST_CASCADE_GAIN: f32 = 0.08;
 export const BURST_SPECIAL_GAIN: f32 = 0.025;
@@ -813,9 +814,14 @@ export class Sim {
     poppedCursed: i32 = 0;
     burstCount: i32 = 0;
     shotsFired: i32 = 0;
+    shotsHit: i32 = 0;
     popsCount: i32 = 0;
     popsSinceShot: i32 = 0;
     wrongTaps: i32 = 0;
+    livesLost: i32 = 0;
+    burstChargeBlock: bool = false;
+    endlessWave: i32 = 1;
+    endlessNewHuePending: bool = false;
 
     // ---- speed / timers
     speedRad: f32 = 0.07;
@@ -1284,7 +1290,7 @@ export class Sim {
     // Arm one targeted Spirit Burst. Training waves cannot arm it.
     armBurst(): bool {
         if (this.state != STATE_PLAYING || this.practice || this.burstArmed) { return false; }
-        if (this.burstMeter < 1.0) { return false; }
+        if (this.burstMeter < BURST_READY) { return false; }
         this.burstMeter = 0.0;
         this.burstArmed = true;
         this.flash += 0.12;
@@ -1319,13 +1325,14 @@ export class Sim {
         this.shotsFired += 1;
         this.popsSinceShot = 0;
         this.heldHue = this.nextHue;
-        this.nextHue = this.pickHueFromChain();
+        this.nextHue = this.pickHueFromChain(this.heldHue);
         this.refreshHeldColors();
         return true;
     }
 
-    private pickHueFromChain(): i32 {
+    private pickHueFromChain(exclude: i32 = -1): i32 {
         let mask = 0;
+        let ready = 0;
         let i = 0;
         while (i < this.chainCount) {
             let code = this.chainCode[i];
@@ -1336,7 +1343,34 @@ export class Sim {
             }
             i += 1;
         }
-        if (mask == 0) {
+        // Prefer hues that have an immediate neighbour match (including a
+        // wildcard neighbour) so SWAP opens real choices instead of filler.
+        i = 0;
+        while (i + 1 < this.chainCount) {
+            let ca = this.chainCode[i];
+            let cb = this.chainCode[i + 1];
+            let hi = ca & 7;
+            let hj = cb & 7;
+            let ki = (ca >> 3) & 7;
+            let kj = (cb >> 3) & 7;
+            if (ki == KIND_WILDCARD && kj != KIND_WILDCARD) {
+                if (hj < this.activeColors) { ready = ready | (1 << hj); }
+            } else if (kj == KIND_WILDCARD && ki != KIND_WILDCARD) {
+                if (hi < this.activeColors) { ready = ready | (1 << hi); }
+            } else if (ki != KIND_WILDCARD && kj != KIND_WILDCARD && hi == hj) {
+                if (hi < this.activeColors) { ready = ready | (1 << hi); }
+            }
+            i += 1;
+        }
+        let pool = ready != 0 ? ready : mask;
+        if (exclude >= 0) {
+            let exBit = 1 << exclude;
+            let altReady = ready & ~exBit;
+            let altMask = mask & ~exBit;
+            if (altReady != 0) { pool = altReady; }
+            else if (altMask != 0) { pool = altMask; }
+        }
+        if (pool == 0) {
             let uh = this.upcomingHue();
             if (uh >= 0) { return uh; }
             return 0;
@@ -1344,7 +1378,7 @@ export class Sim {
         let cnt = 0;
         let h2 = 0;
         while (h2 < 5) {
-            if ((mask & (1 << h2)) != 0) { cnt += 1; }
+            if ((pool & (1 << h2)) != 0) { cnt += 1; }
             h2 += 1;
         }
         if (cnt <= 0) { return 0; }
@@ -1353,7 +1387,7 @@ export class Sim {
         this.hueCursor += 1;
         let h3 = 0;
         while (h3 < 5) {
-            if ((mask & (1 << h3)) != 0) {
+            if ((pool & (1 << h3)) != 0) {
                 if (pick == 0) { return h3; }
                 pick -= 1;
             }
@@ -1399,8 +1433,8 @@ export class Sim {
             let h = this.pickHueFromChain();
             this.heldHue = h;
         }
-        if ((mask & (1 << this.nextHue)) == 0) {
-            let h2 = this.pickHueFromChain();
+        if ((mask & (1 << this.nextHue)) == 0 || this.nextHue == this.heldHue) {
+            let h2 = this.pickHueFromChain(this.heldHue);
             this.nextHue = h2;
         }
     }
@@ -1450,6 +1484,15 @@ export class Sim {
         this.weekMod = 0;
         this.seed = index;
         this.fillQueueInterleaved(LEVEL_QUEUES_A[index], LEVEL_QUEUES_B[index]);
+        if (index == 0) {
+            // First live level is pure three-colour matching; specials are
+            // introduced later after the player can read the core loop.
+            let oi = 0;
+            while (oi < this.queueCount) {
+                this.queue[oi] = this.queue[oi] & 7;
+                oi += 1;
+            }
+        }
         this.speedRad = LEVEL_SPEEDS[index];
         this.baseSpeed = speedFromRad(LEVEL_SPEEDS[index]);
         this.speed = this.baseSpeed * DIFF_SPEED[this.difficulty];
@@ -1458,13 +1501,20 @@ export class Sim {
 
     // Difficulty changes apply immediately (title/pause): rescale base speed,
     // rebuild the live candle cap and never restore already-lost lives.
-    setDifficulty(d: i32): void {
-        this.difficulty = difficultyClamp(d);
+    setDifficulty(d: i32, activeRun: bool = true): bool {
+        let nd = difficultyClamp(d);
+        let cap = DIFF_LIVES[nd];
+        let newMax = this.baseCandles < cap ? this.baseCandles : cap;
+        if (activeRun && this.livesLost > 0 && newMax <= this.livesLost) { return false; }
+        this.difficulty = nd;
         this.speed = this.baseSpeed * DIFF_SPEED[this.difficulty];
-        let cap = DIFF_LIVES[this.difficulty];
-        let liveMax = this.baseCandles < cap ? this.baseCandles : cap;
-        this.candlesMax = liveMax;
-        if (this.candlesLeft > liveMax) { this.candlesLeft = liveMax; }
+        if (!activeRun) { return true; }
+        this.candlesMax = newMax;
+        let left = newMax - this.livesLost;
+        if (left < 0) { left = 0; }
+        this.candlesLeft = left;
+        if (this.comboTimer > DIFF_COMBO_TIME[nd]) { this.comboTimer = DIFF_COMBO_TIME[nd]; }
+        return true;
     }
 
     startDaily(seed: i32): void {
@@ -1549,6 +1599,7 @@ export class Sim {
         this.score = 0;
         this.burstMeter = BURST_START;
         this.burstArmed = false;
+        this.burstChargeBlock = false;
         this.shotBomb = false;
         this.lastBanish = false;
         this.absorbed = 0;
@@ -1558,9 +1609,13 @@ export class Sim {
         this.poppedCursed = 0;
         this.burstCount = 0;
         this.shotsFired = 0;
+        this.shotsHit = 0;
         this.popsCount = 0;
         this.popsSinceShot = 0;
         this.wrongTaps = 0;
+        this.livesLost = 0;
+        this.endlessWave = 1;
+        this.endlessNewHuePending = false;
         this.wrongFlash = 0.0;
         this.wrongEmitter = -1;
         this.flash = 0.0;
@@ -1652,7 +1707,7 @@ export class Sim {
         this.spawnIndex = n;
         this.hueCursor = 0;
         this.heldHue = this.pickHueFromChain();
-        this.nextHue = this.pickHueFromChain();
+        this.nextHue = this.pickHueFromChain(this.heldHue);
         this.aimAtInitialTarget();
     }
 
@@ -1710,12 +1765,19 @@ export class Sim {
 
     private endlessAppend(n: i32): void {
         let added = 0;
+        let forcedNew = false;
         while (added < n) {
             if (this.queueCount >= MAX_QUEUE) {
                 this.compactQueue();
                 if (this.queueCount >= MAX_QUEUE) { break; }
             }
             let code = this.endlessRollOrb();
+            let ck = (code >> 3) & 7;
+            if (this.endlessNewHuePending && !forcedNew && ck != KIND_WILDCARD) {
+                code = (this.activeColors - 1) | (ck << 3);
+                this.endlessNewHuePending = false;
+                forcedNew = true;
+            }
             this.queue[this.queueCount] = code;
             this.queueCount += 1;
             this.totalOrbs += 1;
@@ -1736,6 +1798,7 @@ export class Sim {
 
     private updateEndlessColors(): void {
         if (this.mode != MODE_ENDLESS) { return; }
+        let oldColors = this.activeColors;
         let d = this.difficulty;
         let fourAt = DIFF_ENDLESS_FOUR_AT[d];
         let fiveAt = DIFF_ENDLESS_FIVE_AT[d];
@@ -1747,6 +1810,45 @@ export class Sim {
                 this.activeColors = 4;
                 this.activeMask = 15;
             }
+        }
+        let wave = 1 + this.cleared / 10;
+        while (this.endlessWave < wave) {
+            this.endlessWave += 1;
+            if (!this.burstArmed && !this.burstChargeBlock) {
+                this.burstMeter += 0.12;
+                if (this.burstMeter > 1.0) { this.burstMeter = 1.0; }
+            }
+            if (this.endlessWave >= 2 && this.queueCount > this.spawnIndex) {
+                this.queue[this.spawnIndex] = KIND_WILDCARD << 3;
+            }
+        }
+        if (this.activeColors > oldColors) {
+            // Unlock the new hue in the already-rolled lookahead immediately
+            // instead of making players wait out a full old-palette queue;
+            // guarantee the first non-wildcard entry carries the new hue.
+            this.endlessNewHuePending = true;
+            let n = 0;
+            let introduced = false;
+            let i = this.spawnIndex;
+            while (i < this.queueCount && n < 4) {
+                let code = this.queue[i];
+                let k = (code >> 3) & 7;
+                if (k != KIND_WILDCARD) {
+                    let h = 0;
+                    if (!introduced) {
+                        h = this.activeColors - 1;
+                        introduced = true;
+                    } else {
+                        h = this.randInt(this.activeColors);
+                    }
+                    if (h < 0) { h = 0; }
+                    if (h >= this.activeColors) { h = this.activeColors - 1; }
+                    this.queue[i] = h | (k << 3);
+                }
+                i += 1;
+                n += 1;
+            }
+            if (introduced) { this.endlessNewHuePending = false; }
         }
     }
 
@@ -1833,7 +1935,7 @@ export class Sim {
         this.lastPopZ = sumZ / <f32>count;
         this.lastResonant = cascade;
         this.lastManifest = manifest;
-        if (!this.burstArmed) {
+        if (!this.burstArmed && !this.burstChargeBlock) {
             let charge = BURST_POP_GAIN * <f32>count + (cascade ? BURST_CASCADE_GAIN : 0.0)
                 + <f32>(veiledCount + cursedCount) * BURST_SPECIAL_GAIN;
             this.burstMeter += charge;
@@ -2157,7 +2259,9 @@ export class Sim {
         this.matchHi = hi;
         this.capturePopFx(hitIndex, hitX, hitZ);
         this.seatIndex = -1;
+        this.burstChargeBlock = true;
         this.applyPop(lo, hi, 4, false);
+        this.burstChargeBlock = false;
         let scorePct = DIFF_SCORE_PCT[this.difficulty];
         let bonus = BONUS_BANISH;
         if (scorePct != 100) {
@@ -2181,6 +2285,7 @@ export class Sim {
         let hitX = this.shotX;
         let hitZ = this.shotZ;
         this.shotActive = false;
+        this.shotsHit += 1;
         this.shotT = 0.0;
         let wasBomb = this.shotBomb;
         this.shotBomb = false;
@@ -2435,6 +2540,35 @@ export class Sim {
     // Breach / win / practice
     // ================================================================
 
+    private drainLeading(count: i32): void {
+        let rem = count;
+        if (rem > this.chainCount) { rem = this.chainCount; }
+        if (rem <= 0) { return; }
+        let i = 0;
+        while (i + rem < this.chainCount) {
+            this.chainCode[i] = this.chainCode[i + rem];
+            this.chainDist[i] = this.chainDist[i + rem];
+            this.lag[i] = this.lag[i + rem];
+            this.seamFlag[i] = 0;
+            i += 1;
+        }
+        this.chainCount -= rem;
+        let lz = this.chainCount;
+        while (lz < MAX_CHAIN) {
+            this.lag[lz] = 0.0;
+            this.lagScratch[lz] = 0.0;
+            lz += 1;
+        }
+        this.remainingOrbs -= rem;
+        if (this.remainingOrbs < 0) { this.remainingOrbs = 0; }
+        if (this.seatIndex >= rem) { this.seatIndex -= rem; } else if (this.seatIndex >= 0) { this.seatIndex = -1; }
+        i = 0;
+        while (i < MAX_CHAIN) {
+            this.seamFlag[i] = 0;
+            i += 1;
+        }
+    }
+
     private rewindChain(): void {
         if (this.chainCount <= 0) { return; }
         let n = this.chainCount;
@@ -2492,11 +2626,25 @@ export class Sim {
             return;
         }
         this.candlesLeft -= 1;
+        this.livesLost += 1;
         if (this.candlesLeft <= 0) {
             this.candlesLeft = 0;
             this.lose();
             return;
         }
+        // A real breach carries up to four leading pearls into the veil well
+        // but always leaves at least one orb on the board, so a breach can
+        // never empty the chain and turn into an immediate win.
+        let drainN = this.chainCount - 1;
+        if (drainN > MAX_DRAIN_ORBS) { drainN = MAX_DRAIN_ORBS; }
+        if (drainN < 0) { drainN = 0; }
+        this.drainCount = drainN;
+        let dhx = 0;
+        while (dhx < drainN) {
+            this.drainHue[dhx] = this.chainCode[dhx] & 7;
+            dhx += 1;
+        }
+        this.drainLeading(drainN);
         this.rewindChain();
         this.graceTimer = DIFF_GRACE_TIME[this.difficulty];
         this.sfx = 6;
@@ -2735,6 +2883,8 @@ export class Sim {
             let add = <f32>this.cleared * ENDLESS_SPEED_RAMP;
             if (add > ENDLESS_RAMP_MAX) { add = ENDLESS_RAMP_MAX; }
             ramp = 1.0 + add;
+        } else if (this.practice || this.totalOrbs <= 0) {
+            ramp = 1.0;
         } else {
             // End-of-wave pressure climbs as the séance clears (higher tiers accelerate harder).
             ramp = 1.0 + DIFF_RAMP[this.difficulty] * this.progress();
@@ -2921,9 +3071,8 @@ export class Sim {
 
     starsEarned(): i32 {
         if (this.state != STATE_WON) { return 0; }
-        let lost = this.baseCandles - this.candlesLeft;
-        if (lost <= 0) { return 3; }
-        if (lost == 1) { return 2; }
+        if (this.livesLost <= 0) { return 3; }
+        if (this.livesLost == 1) { return 2; }
         return 1;
     }
 

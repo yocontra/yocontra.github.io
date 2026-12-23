@@ -26,6 +26,13 @@
         <ViewModelPropertyNumber name="cursor" id="0:73"/>
         <ViewModelPropertyNumber name="musicTrack" id="0:74"/>
         <ViewModelPropertyNumber name="musicMute" id="0:75"/>
+        <ViewModelPropertyNumber name="touchUI" id="0:76"/>
+        <ViewModelPropertyNumber name="reduceMotion" id="0:77"/>
+        <ViewModelPropertyNumber name="safeTop" id="0:78"/>
+        <ViewModelPropertyNumber name="safeBottom" id="0:79"/>
+        <ViewModelPropertyNumber name="safeLeft" id="0:83"/>
+        <ViewModelPropertyNumber name="safeRight" id="0:84"/>
+        <ViewModelPropertyNumber name="autoPause" id="0:85"/>
         <ViewModelInstance exports="true" name="Instance" id="0:51">
             <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:52"/>
             <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:53"/>
@@ -38,6 +45,13 @@
             <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:73"/>
             <ViewModelInstanceNumber propertyValue="1000" viewModelPropertyId="0:74"/>
             <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:75"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:76"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:77"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:78"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:79"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:83"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:84"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:85"/>
         </ViewModelInstance>
     </ViewModel>
     <FontAsset file="fonts/CormorantGaramond-SemiBold.ttf" name="Cormorant" id="0:60"/>

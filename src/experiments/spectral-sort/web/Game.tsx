@@ -1,4 +1,5 @@
 // biome-ignore-all lint/suspicious/noReactSpecificProps: React TSX component; className is required by React DOM.
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: React component wires Rive bridge, environment signals, and splash together.
 // biome-ignore-all lint/complexity/noExcessiveCognitiveComplexity: single Rive bridge setup keeps ordering explicit
 // biome-ignore-all lint/complexity/noExcessiveLinesPerFunction: React component wires Rive inputs, save state, and splash together
 import {
@@ -231,8 +232,19 @@ export default function Game() {
     let cursorProp: ViewModelInstanceNumber | null = null
     let musicTrackProp: ViewModelInstanceNumber | null = null
     let musicMuteProp: ViewModelInstanceNumber | null = null
+    let touchProp: ViewModelInstanceNumber | null = null
+    let reduceMotionProp: ViewModelInstanceNumber | null = null
+    let safeTopProp: ViewModelInstanceNumber | null = null
+    let safeBottomProp: ViewModelInstanceNumber | null = null
+    let safeLeftProp: ViewModelInstanceNumber | null = null
+    let safeRightProp: ViewModelInstanceNumber | null = null
+    let autoPauseProp: ViewModelInstanceNumber | null = null
+    let autoPauseSeq = 0
     let lastSave = ''
     let lastHaptic = 0
+    let hapticQueue: number[] = []
+    let hapticTimer: number | undefined
+    let hapticBusyUntil = 0
     let lastCursor = -1
     let lastMusicTrack = Number.NaN
     let lastMusicMute: boolean | null = null
@@ -275,6 +287,30 @@ export default function Game() {
       safeCleanup(dead)
     }
 
+    const runHaptic = (code: number) => {
+      const pattern = HAPTIC_PATTERNS[code]
+      if (!pattern || pattern.length === 0) {
+        return
+      }
+      vibrate(code)
+      const duration = pattern.reduce((sum, ms) => sum + ms, 0) + pattern.length * 8
+      hapticBusyUntil = performance.now() + duration
+      hapticTimer = globalThis.setTimeout(() => {
+        hapticTimer = undefined
+        const next = hapticQueue.shift()
+        if (next !== undefined) {
+          runHaptic(next)
+        }
+      }, duration)
+    }
+    const enqueueHaptic = (code: number) => {
+      if (hapticTimer === undefined && performance.now() >= hapticBusyUntil) {
+        runHaptic(code)
+      } else if (hapticQueue.length < 12) {
+        hapticQueue.push(code)
+      }
+    }
+
     const dismissSplashOnce = () => {
       if (splashDismissed) {
         return
@@ -309,7 +345,7 @@ export default function Game() {
         const value = hapticProp.value
         if (value !== lastHaptic) {
           lastHaptic = value
-          vibrate(decodeHapticCode(value))
+          enqueueHaptic(decodeHapticCode(value))
         }
       }
       if (cursorProp) {
@@ -374,6 +410,64 @@ export default function Game() {
       }
     }
 
+    const coarseMedia =
+      typeof globalThis.matchMedia === 'function'
+        ? globalThis.matchMedia('(pointer: coarse)')
+        : null
+    const reduceMedia =
+      typeof globalThis.matchMedia === 'function'
+        ? globalThis.matchMedia('(prefers-reduced-motion: reduce)')
+        : null
+    const readSafeInsets = () => {
+      const probe = document.createElement('div')
+      probe.style.position = 'fixed'
+      probe.style.inset = '0'
+      probe.style.visibility = 'hidden'
+      probe.style.pointerEvents = 'none'
+      probe.style.paddingTop = 'env(safe-area-inset-top, 0px)'
+      probe.style.paddingRight = 'env(safe-area-inset-right, 0px)'
+      probe.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)'
+      probe.style.paddingLeft = 'env(safe-area-inset-left, 0px)'
+      document.body.appendChild(probe)
+      const style = globalThis.getComputedStyle(probe)
+      const out = [
+        Number.parseFloat(style.paddingTop) || 0,
+        Number.parseFloat(style.paddingBottom) || 0,
+        Number.parseFloat(style.paddingLeft) || 0,
+        Number.parseFloat(style.paddingRight) || 0,
+      ] as const
+      probe.remove()
+      return out
+    }
+    const publishEnvironment = () => {
+      if (disposed || failed) {
+        return
+      }
+      if (touchProp) {
+        const coarse =
+          coarseMedia === null ? (navigator.maxTouchPoints ?? 0) > 0 : coarseMedia.matches
+        touchProp.value = coarse ? 1 : 0
+      }
+      if (reduceMotionProp) {
+        reduceMotionProp.value = reduceMedia?.matches === true ? 1 : 0
+      }
+      if (safeTopProp && safeBottomProp && safeLeftProp && safeRightProp) {
+        const [top, bottom, left, right] = readSafeInsets()
+        safeTopProp.value = top
+        safeBottomProp.value = bottom
+        safeLeftProp.value = left
+        safeRightProp.value = right
+      }
+    }
+    const recordAutoPause = () => {
+      if (document.visibilityState === 'hidden') {
+        autoPauseSeq += 1
+        if (autoPauseProp) {
+          autoPauseProp.value = autoPauseSeq
+        }
+      }
+    }
+
     const handleLoad = () => {
       if (disposed || failed || !rive) {
         return
@@ -394,6 +488,13 @@ export default function Game() {
       cursorProp = instance.number('cursor')
       musicTrackProp = instance.number('musicTrack')
       musicMuteProp = instance.number('musicMute')
+      touchProp = instance.number('touchUI')
+      reduceMotionProp = instance.number('reduceMotion')
+      safeTopProp = instance.number('safeTop')
+      safeBottomProp = instance.number('safeBottom')
+      safeLeftProp = instance.number('safeLeft')
+      safeRightProp = instance.number('safeRight')
+      autoPauseProp = instance.number('autoPause')
       lastSave = saveProp?.value ?? ''
       lastHaptic = hapticProp?.value ?? 0
       lastCursor = -1
@@ -402,7 +503,12 @@ export default function Game() {
       // UTC day / Monday-aligned week drive the seeded Daily Seance and Weekly
       // Haunt. The host is the clock; the Rive script stays deterministic.
       applyClock()
+      publishEnvironment()
       document.addEventListener('visibilitychange', handleClockVisibility)
+      document.addEventListener('visibilitychange', publishEnvironment)
+      document.addEventListener('visibilitychange', recordAutoPause)
+      coarseMedia?.addEventListener('change', publishEnvironment)
+      reduceMedia?.addEventListener('change', publishEnvironment)
       if (bootProp) {
         bootProp.value = readSavedGame() ?? ''
       }
@@ -420,6 +526,7 @@ export default function Game() {
         return
       }
       rive.resizeDrawingSurfaceToCanvas()
+      publishEnvironment()
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -430,9 +537,6 @@ export default function Game() {
       if (code === 0) {
         return
       }
-      if (code === 10 || code === 15 || code === 16 || code === 17) {
-        event.preventDefault()
-      }
       // Arrow keys repeat so aim rotation can be held; all other keys are one-shot.
       if (
         !keyProp ||
@@ -442,6 +546,9 @@ export default function Game() {
         event.altKey
       ) {
         return
+      }
+      if (code === 10 || code === 15 || code === 16 || code === 17) {
+        event.preventDefault()
       }
       keyProp.value = code
     }
@@ -474,7 +581,16 @@ export default function Game() {
     return () => {
       disposed = true
       stopLoop()
+      if (hapticTimer !== undefined) {
+        globalThis.clearTimeout(hapticTimer)
+        hapticTimer = undefined
+      }
+      hapticQueue = []
       document.removeEventListener('visibilitychange', handleClockVisibility)
+      document.removeEventListener('visibilitychange', publishEnvironment)
+      document.removeEventListener('visibilitychange', recordAutoPause)
+      coarseMedia?.removeEventListener('change', publishEnvironment)
+      reduceMedia?.removeEventListener('change', publishEnvironment)
       globalThis.removeEventListener('keydown', handleKeyDown)
       globalThis.removeEventListener('resize', handleResize)
       globalThis.visualViewport?.removeEventListener('resize', handleResize)

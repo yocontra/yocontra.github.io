@@ -4,9 +4,10 @@
 // Chapter 1 is the locked v2/v3 twenty-five levels (fixed names/queues/colors/candles/speeds).
 // Chapters 2-12 are composed from per-level pacing archetypes (chapter opener statement,
 // escalating rises, veiled procession / wildcard respite / cursed gauntlet set-pieces,
-// single-lane breath and sprint beats, and a distinct chapter finale) and verified by a
-// human solver that mirrors game/sim.as rules (two lanes, speed ramp, ecto-burst slow-mo,
-// veiled crack, cursed three-tap, wildcard) under human constraints:
+// single-lane breath and sprint beats, and a distinct chapter finale). The offline
+// validator is a deliberately conservative legacy two-lane model (slower tap cadence
+// than Normal, veiled/cursed multi-tap costs) so every emitted wave keeps a safety
+// margin under a harsher rule set than the current single interleaved chain:
 //   reaction latency >= 0.16s, global tap cadence >= 0.21s,
 //   greedy urgency policy (always tap the ready lead with the smallest time-to-veil).
 // Every level must be cleared with 0 candles lost and minimum margin >= 0.35s.
@@ -682,10 +683,10 @@ const CHAPTER_LEVEL_NAMES: string[][] = [
 const CHAPTER_ORB_MIN = [0, 32, 34, 38, 40, 44, 46, 50, 52, 56, 58, 60]
 const CHAPTER_ORB_MAX = [0, 48, 50, 54, 58, 62, 66, 70, 74, 78, 80, 84]
 const CHAPTER_SPEED_MIN = [
-  0, 0.108, 0.116, 0.122, 0.128, 0.134, 0.14, 0.146, 0.152, 0.158, 0.166, 0.185,
+  0, 0.162, 0.164, 0.166, 0.168, 0.17, 0.172, 0.174, 0.176, 0.178, 0.181, 0.185,
 ]
 const CHAPTER_SPEED_MAX = [
-  0, 0.128, 0.136, 0.142, 0.148, 0.156, 0.164, 0.172, 0.18, 0.186, 0.19, 0.195,
+  0, 0.17, 0.172, 0.174, 0.176, 0.178, 0.18, 0.182, 0.184, 0.188, 0.191, 0.195,
 ]
 
 // Pacing shapes across a chapter's 25 levels (fraction of the chapter orb/speed span).
@@ -730,20 +731,31 @@ function specialCountsFor(
   archetype: Archetype,
 ): { veiled: number; wild: number; cursed: number } {
   const [vm, wm, cm] = KIND_MULTIPLIERS[archetype]
-  const vb = 0.085 + 0.011 * c
-  const wb = 0.045 + 0.0025 * c
-  const cb = 0.022 + 0.0035 * c
-  const veiled = Math.max(1, Math.round(total * vb * vm))
-  const wild = Math.max(1, Math.round(total * wb * wm))
+  const wb = 0.030 + 0.0015 * c
+  const wild = Math.max(1, Math.round(total * wb * wm * (archetype === 'respite' ? 1.6 : 1)))
   const noCursed = c === 1 && local < 2
-  const cursed = noCursed ? 0 : Math.max(1, Math.round(total * cb * cm))
+  // Cap veiled + cursed to ~12% of the wave so late special orbs remain
+  // accents rather than becoming the default surface of every level.
+  const cap = Math.max(2, Math.floor(total * 0.12))
+  const vb = 0.045 + 0.002 * c
+  const cb = 0.015 + 0.001 * c
+  const rawV = Math.max(1, Math.round(total * vb * vm))
+  const rawC = noCursed ? 0 : Math.max(1, Math.round(total * cb * cm))
+  let veiled = rawV
+  let cursed = rawC
+  if (veiled + cursed > cap) {
+    const keepV = Math.max(1, Math.round((cap * veiled) / (veiled + cursed)))
+    const keepC = Math.max(noCursed ? 0 : 1, cap - keepV)
+    veiled = keepV
+    cursed = noCursed ? 0 : keepC
+  }
   return { veiled, wild, cursed }
 }
 
 function buildSpecs(): LevelSpec[] {
   const specs: LevelSpec[] = CHAPTER_ONE_SPECS.slice()
   for (let c = 1; c < CHAPTER_COUNT; c++) {
-    const colors = c === 1 || c === 2 ? 4 : 5
+    const colors = 5
     for (let local = 0; local < LEVELS_PER_CHAPTER; local++) {
       const orbSpan = CHAPTER_ORB_MAX[c] - CHAPTER_ORB_MIN[c]
       const total =
@@ -1562,8 +1574,8 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
       const total = spec.lenA + spec.lenB
       if (total < chapterMinOrb) chapterMinOrb = total
       if (total > chapterMaxOrb) chapterMaxOrb = total
-      if (spec.colors !== (c <= 2 ? 4 : 5)) {
-        errors.push(`L${level} colors ${spec.colors} != ${c <= 2 ? 4 : 5} in chapter ${c + 1}`)
+      if (spec.colors !== 5) {
+        errors.push(`L${level} colors ${spec.colors} != 5 in chapter ${c + 1}`)
       }
       if (spec.speed < CHAPTER_SPEED_MIN[c] - 1e-9 || spec.speed > CHAPTER_SPEED_MAX[c] + 1e-9) {
         errors.push(`L${level} speed ${spec.speed} out of chapter ${c + 1} range`)
@@ -1587,7 +1599,7 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
       // ---- Pacing archetype invariants.
       const archetype = archetypeOf(local)
       const specials = spec.veiled + spec.wild + spec.cursed
-      const baseDensity = 0.152 + 0.017 * c
+      const baseDensity = 0.11 + 0.003 * c
       if (local === 0 && level > 25) {
         if (firstSpecialIndex(lv.queueA) < 4 || firstSpecialIndex(lv.queueB) < 4) {
           errors.push(`L${level} opener must open with four normal orbs per lane`)
@@ -1601,7 +1613,7 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
       }
       if (
         archetype === 'procession' &&
-        spec.veiled < Math.floor(total * (0.085 + 0.011 * c) * 1.2)
+        spec.veiled < Math.floor(total * (0.045 + 0.002 * c) * 1.2)
       ) {
         errors.push(`L${level} veiled procession needs a heavier veiled cluster (${spec.veiled})`)
       }
@@ -1626,7 +1638,7 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
         }
       }
       if (archetype === 'respite') {
-        if (spec.wild < Math.floor(total * (0.045 + 0.0025 * c) * 1.7)) {
+        if (spec.wild < Math.floor(total * (0.030 + 0.0015 * c) * 1.7)) {
           errors.push(`L${level} wildcard respite needs more wildcards (${spec.wild})`)
         }
         if (alignedWildPairs(lv.queueA, lv.queueB) < 2) {
@@ -1634,7 +1646,7 @@ function validateLevels(levels: Level[], results: SolverResult[]): string[] {
         }
       }
       if (archetype === 'gauntlet') {
-        if (spec.cursed < Math.floor(total * (0.022 + 0.0035 * c) * 1.8)) {
+        if (spec.cursed < Math.floor(total * (0.015 + 0.001 * c) * 1.2)) {
           errors.push(`L${level} cursed gauntlet needs more cursed orbs (${spec.cursed})`)
         }
         if (crowdedCursed(lv.queueA) || crowdedCursed(lv.queueB)) {

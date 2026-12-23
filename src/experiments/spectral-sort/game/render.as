@@ -854,8 +854,7 @@ export class RenderCore {
 
         let comboNorm = <f32>sim.combo / 40.0;
         if (comboNorm > 1.0) { comboNorm = 1.0; }
-        let lost = sim.candlesMax - sim.candlesLeft;
-        let danger = <f32>lost / <f32>Math.max(sim.candlesMax, 1);
+        let danger = <f32>sim.livesLost / <f32>Math.max(sim.candlesMax, 1);
         let mood = 0.32 + 0.52 * sim.progress() + 0.30 * sim.ghostPop;
         if (mood > 1.15) { mood = 1.15; }
         if (sim.state == 1) { mood = 1.0; }
