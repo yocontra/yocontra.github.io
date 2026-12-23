@@ -1,7 +1,3 @@
-@import "@fontsource-variable/unbounded";
-@import "@fontsource-variable/inter-tight";
-@import "@fontsource-variable/jetbrains-mono";
-
 @font-face {
   font-family: "VCR";
   src: url("/fonts/vcr.woff2") format("woff2");
