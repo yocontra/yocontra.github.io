@@ -433,7 +433,7 @@ export class SimTests extends Tests {
                 expect.that(sim.shooterX == SHOOTER_X).is(true);
                 expect.that(sim.shooterY == SHOOTER_Y).is(true);
                 expect.that(near(<f64>sim.shooterZ, <f64>SHOOTER_Z)).is(true);
-                expect.that(sim.shooterZ >= 0.45 && sim.shooterZ <= 0.55).is(true);
+                expect.that(sim.shooterZ >= 0.65 && sim.shooterZ <= 0.75).is(true);
             });
 
             test("tangents are unit length and follow finite differences", (expect) => {
@@ -482,7 +482,7 @@ export class SimTests extends Tests {
                 sim.aimAt(1.5, 2.50);
                 let tl = <f32>Math.sqrt(<f64>(sim.aimX * sim.aimX + sim.aimZ * sim.aimZ));
                 expect.that(nearEps(tl, 1.0, 0.001)).is(true);
-                // Direction points toward (1.5, 2.50) from the shooter (0, 0.70).
+                // Direction points toward (1.5, 2.50) from the current front socket.
                 expect.that(sim.aimX > 0.5 && sim.aimZ > 0.5).is(true);
                 sim.aimRotate(100.0);
                 expect.that(sim.aimAngle >= -AIM_MAX - 0.0001).is(true);
@@ -495,9 +495,9 @@ export class SimTests extends Tests {
                 expect.that(sim.aimZ > 0.99 && sim.aimX < 0.01).is(true);
                 sim.aimAt(0.0, -0.50);
                 expect.that(sim.aimZ < -0.99 && sim.aimX < 0.01).is(true);
-                sim.aimAt(2.0, 0.50);
+                sim.aimAt(2.0, sim.shooterZ);
                 expect.that(sim.aimX > 0.99 && sim.aimZ < 0.01 && sim.aimZ > -0.01).is(true);
-                sim.aimAt(-2.0, 0.50);
+                sim.aimAt(-2.0, sim.shooterZ);
                 expect.that(sim.aimX < -0.99 && sim.aimZ < 0.01 && sim.aimZ > -0.01).is(true);
             });
 

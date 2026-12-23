@@ -716,12 +716,12 @@ export class Hud {
         this.lblBtnD = this.makeLabel(fuj, <f32>(p ? 28.0 : (c ? 24.0 : 19.0)), <f32>(p ? 2.0 : (c ? 1.6 : 1.8)));
         this.lblBtnE = this.makeLabel(fuj, <f32>(p ? 28.0 : (c ? 24.0 : 19.0)), <f32>(p ? 2.0 : (c ? 1.6 : 1.8)));
         this.lblMenu = this.makeLabel(fuj, <f32>(p ? 26.0 : (c ? 21.0 : 19.0)), <f32>(p ? 1.8 : (c ? 1.6 : 2.0)));
-        this.lblMenuSub = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 20.0 : 15.5)), <f32>(p ? 1.4 : (c ? 1.2 : 1.5)));
+        this.lblMenuSub = this.makeLabel(fj, <f32>(p ? 24.0 : (c ? 20.0 : 15.5)), <f32>(p ? 1.4 : (c ? 1.2 : 1.5)));
         this.lblPrimary = this.makeLabel(fuj, <f32>(p ? 33.0 : (c ? 28.0 : 21.0)), <f32>(p ? 2.6 : (c ? 2.2 : 2.6)));
         this.lblBack = this.makeLabel(fuj, <f32>(p ? 24.0 : (c ? 23.0 : 18.0)), <f32>(p ? 2.2 : (c ? 2.0 : 2.0)));
         this.lblTutBtn = this.makeLabel(fuj, <f32>(p ? 30.0 : (c ? 26.0 : 22.0)), 2.2);
         this.lblTutSkip = this.makeLabel(fj, <f32>(p ? 23.0 : (c ? 21.0 : 17.0)), 2.0);
-        this.lblTutAction = this.makeLabel(fuj, <f32>(p ? 23.0 : (c ? 21.0 : 17.5)), <f32>(p ? 1.8 : (c ? 1.6 : 1.8)));
+        this.lblTutAction = this.makeLabel(fuj, <f32>(p ? 26.0 : (c ? 23.0 : 19.5)), <f32>(p ? 1.8 : (c ? 1.6 : 1.8)));
         this.lblNextCap = this.makeLabel(fj, <f32>(p ? 18.0 : (c ? 16.0 : 13.5)), <f32>(p ? 2.4 : (c ? 2.2 : 2.6)));
         this.lblSwap = this.makeLabel(fuj, <f32>(p ? 29.0 : (c ? 24.0 : 21.0)), <f32>(p ? 2.4 : (c ? 2.0 : 2.2)));
         this.lblAimHint = this.makeLabel(fj, <f32>(p ? 21.0 : (c ? 19.0 : 15.5)), <f32>(p ? 2.4 : (c ? 2.0 : 2.4)));
@@ -899,16 +899,17 @@ export class Hud {
         // Emitter control defaults (driven by setEmitters once projections exist)
         this.setEmitterDefaults();
 
-        // Mute button (top-right)
+        // Mute button (top-right). Portrait uses 44pt-class plates so both
+        // utility chips stay comfortably tappable above the wordmark.
         if (p) {
-            this.muteRect.set(this.bw - this.pad - 230.0, this.topPad + 2.0, 230.0, 54.0);
+            this.muteRect.set(this.bw - this.pad - 224.0, this.topPad, 224.0, 88.0);
         } else if (this.compact) {
             this.muteRect.set(this.bw - this.pad - 196.0, this.topPad + 2.0, 196.0, 48.0);
         } else {
             this.muteRect.set(this.bw - this.pad - 190.0, this.topPad + 4.0, 190.0, 46.0);
         }
         // Difficulty chip sits beside the sound chip on the title screen.
-        let diffW = p ? 218.0 : (c ? 224.0 : 232.0);
+        let diffW = p ? 212.0 : (c ? 224.0 : 232.0);
         this.diffRect.set(this.muteRect.x - diffW - 10.0, this.muteRect.y, diffW, this.muteRect.h);
 
         // Title buttons: primary continue + 2x2 menu + album.
@@ -923,10 +924,10 @@ export class Hud {
             let halfW = (cw - 14.0) * 0.5;
             let row1 = dockY + 124.0;
             let row2 = row1 + 118.0;
-            this.titleB.set(dx, row1, halfW, 104.0);
-            this.titleC.set(dx + halfW + 14.0, row1, halfW, 104.0);
-            this.titleD.set(dx, row2, halfW, 104.0);
-            this.titleE.set(dx + halfW + 14.0, row2, halfW, 104.0);
+            this.titleB.set(dx, row1, halfW, 112.0);
+            this.titleC.set(dx + halfW + 14.0, row1, halfW, 112.0);
+            this.titleD.set(dx, row2, halfW, 112.0);
+            this.titleE.set(dx + halfW + 14.0, row2, halfW, 112.0);
             this.titleF.set(dx, row2 + 118.0, cw, 88.0);
         } else if (this.compact) {
             let dw = this.bw - this.pad * 2.0;
@@ -2045,15 +2046,13 @@ export class Hud {
             let subY = cy;
             let subCy = cy;
             if (hasSub && sl != null) {
+                // Keep the primary caption on the exact same optical centre as
+                // sibling controls; hang the state line beneath it instead of
+                // lifting the whole label block above the row baseline.
                 let vthS = sl.th * sS;
-                let lineGap = clampD(h * 0.014, 1.0, 2.5);
-                let c1 = vthM * ml.vc;
-                let c2 = vthM + lineGap + vthS * sl.vc;
-                let vTop = cy - (c1 + c2) * 0.5;
-                mainCy = vTop + c1;
-                mainY = mainCy - ml.th * (0.5 + sM * (ml.vc - 0.5));
-                subCy = vTop + vthM + lineGap + vthS * sl.vc;
-                subY = subCy - sl.th * (0.5 + sS * (sl.vc - 0.5));
+                let lineGap = clampD(h * 0.030, 2.0, 4.5);
+                subCy = cy + vthM * 0.5 + lineGap + vthS * 0.5;
+                subY = this.vCenterTopScaled(sl, subCy, sS);
             }
 
             if (icon != CTRL_ICON_NONE) {
@@ -4158,13 +4157,22 @@ export class Hud {
                 clusterEnd = wickX + wickW;
                 let wickH = p ? 6.0 : (c ? 6.0 : 5.0);
                 let wickY = lifeCy - wickH * 0.5;
-                // recessed warm track (no grey capsule bar)
-                this.fillRound(renderer, wickX, wickY, wickW, wickH, wickH * 0.5, Color.rgba(8, 6, 5, 168));
-                this.strokeRound(renderer, wickX, wickY, wickW, wickH, wickH * 0.5, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 54));
-                // tiny brass pips anchor the wick as a chain-progress gauge even at 0
-                this.drawDiamond(renderer, wickX, lifeCy, 2.0, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 126));
-                this.drawDiamond(renderer, wickX + wickW, lifeCy, 2.0, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 126));
-                let pr = clampD(<f64>sim.progress(), 0.0, 1.0);
+                // Deep recessed gauge: dark trough, quarter ticks, and brass end
+                // pips stay visible at zero so an empty wick never reads as a
+                // finished divider line.
+                this.fillRound(renderer, wickX, wickY, wickW, wickH, wickH * 0.5, Color.rgba(2, 2, 3, 232));
+                this.fillRound(renderer, wickX + 1.0, wickY + 0.6, wickW - 2.0, wickH * 0.44, wickH * 0.22, Color.rgba(80, 64, 44, 88));
+                this.strokeRound(renderer, wickX, wickY, wickW, wickH, wickH * 0.5, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 66));
+                for (let q = 1; q < 4; q++) {
+                    let qx = wickX + wickW * <f64>q * 0.25;
+                    this.fillRound(renderer, qx - 0.7, wickY - 1.7, 1.4, wickH + 3.4, 0.7, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 72));
+                }
+                this.drawDiamond(renderer, wickX, lifeCy, 2.0, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 142));
+                this.drawDiamond(renderer, wickX + wickW, lifeCy, 2.0, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 142));
+                // Tutorial intro has no orb quota yet; progress() reports 1 for
+                // that sentinel, so keep the gauge visibly empty until a clear
+                // actually registers.
+                let pr = sim.cleared <= 0 ? 0.0 : clampD(<f64>sim.progress(), 0.0, 1.0);
                 if (pr > 0.002) {
                     let fw = wickW * pr;
                     if (fw < wickH) { fw = wickH; }
@@ -5088,11 +5096,11 @@ export class Hud {
         let cradleR = heldR + (p ? 10.0 : (c ? 8.0 : 8.0));
         this.drawArc(renderer, sx, sy, cradleR + 1.4, p ? 4.0 : 3.2, Color.rgba(6, 5, 4, 130), 0.15 * 3.14159, 0.85 * 3.14159, 16);
         this.drawArc(renderer, sx, sy, cradleR, p ? 2.0 : 1.7, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 176), 0.15 * 3.14159, 0.85 * 3.14159, 16);
-        for (let k = 0; k < 3; k++) {
-            let aa = (0.15 + <f64>k * 0.35) * 3.14159;
+        for (let k = 0; k < 2; k++) {
+            let aa = (0.24 + <f64>k * 0.36) * 3.14159;
             let jx = sx + Math.cos(aa) * cradleR;
             let jy = sy + Math.sin(aa) * cradleR;
-            this.addDiamond(renderer, jx, jy, 2.7, 3.2, Color.rgba(cr, cg, cb, 220));
+            this.addDiamond(renderer, jx, jy, 2.2, 2.6, Color.rgba(cr, cg, cb, 212));
         }
 
         // Clamp the endpoint along the aim ray so guide/markers never clip off-screen.
@@ -5152,9 +5160,17 @@ export class Hud {
         let dy = ey - sy;
         let len = Math.sqrt(dx * dx + dy * dy);
 
-        // Spectral braided thread from launcher mouth -> contact/snap point (tapered, jewel-like).
+        // Spectral braided thread from launcher mouth -> contact/snap point.
+        // Regular shots read as a cold cyan-white spirit thread (clear of brass
+        // rails); only the armed Spirit Burst burns gold.
+        let gcR = armed ? 255 : 82;
+        let gcG = armed ? 212 : 188;
+        let gcB = armed ? 128 : 255;
+        let giR = armed ? 255 : 222;
+        let giG = armed ? 244 : 245;
+        let giB = armed ? 210 : 255;
         if (len > heldR + 14.0) {
-            this.drawGuideSegment(renderer, time, sx, sy, ex, ey, cr, cg, cb, ir, ig, ib, p, c, pulse, shimmer, 1.0, true, heldR + (p ? 12.0 : 9.0));
+            this.drawGuideSegment(renderer, time, sx, sy, ex, ey, gcR, gcG, gcB, giR, giG, giB, p, c, pulse, shimmer, 1.0, armed, heldR + (p ? 12.0 : 9.0));
         }
 
         // Target orb: pulsing additive ring/halo placed outside the orb (never covering the chain).
@@ -5479,9 +5495,9 @@ export class Hud {
         this.strokeRound(renderer, gx + 3.6, gy + 3.6, gw - 7.2, gh - 7.2, Math.max(1.0, rad - 2.0), 1.0, Color.rgba(C_BONE_R, C_BONE_G, C_BONE_B, 15));
 
         // HELD + NEXT swatches (same jewel material; exact sim.heldHue / sim.nextHue)
-        let leftW = p ? 216.0 : (c ? 174.0 : 194.0);
+        let leftW = p ? 276.0 : (c ? 174.0 : 194.0);
         let splitX = gx + leftW;
-        let orbR = p ? 27.0 : (c ? 22.0 : 20.0);
+        let orbR = p ? 29.0 : (c ? 22.0 : 20.0);
         let heldCX = gx + leftW * 0.28;
         let nextCX = gx + leftW * 0.72;
         let capY = gy + (p ? 15.0 : (c ? 10.0 : 10.0));
@@ -5658,7 +5674,7 @@ export class Hud {
         let wmY = 0.0;
         let wmMax = 0.0;
         if (p) {
-            wmY = this.topPad + 68.0;
+            wmY = this.topPad + 104.0;
             wmMax = Math.min(this.bw - 96.0, 660.0);
             this.glowCircle(renderer, lcx, wmY + 46.0, 380.0, 4, 3, 3, 142);
         } else if (c) {

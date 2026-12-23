@@ -174,17 +174,20 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   reflections are part of the baked plate.
 - **Apparition:** a compact circular crystal orb at the center of the oval — no bitmap,
   billboard, tube, dome or towering jar, so every track lap remains visible and
-  unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.360`) seats on a low brass
-  cradle ring above the stand; inside, a smaller raymarched spirit sphere
-  (`GHOST_R = 0.232`) holds animated azure plasma: concentric currents, spiral tendrils,
-  bright veins, a compact white-cyan heart, pearlescent Fresnel rim and a small warm
-  candle kiss. `orbVisage` carves a restrained spectral face into the inner emissive
-  sphere: hollow elongated eyes with pinprick pupils, soft shadowed brows and rising
-  flame ribbons, all contained within the circular silhouette. `ghostOrbEmission` and
-  `ghostOrbOpacity` keep the inner spirit translucent and round, while orbiting spirit
-  motes circle within the glass and window-reflection arcs, a crisp specular dot, and
-  cool/warm caustic rim arcs plus Fresnel sheen wrap the spherical shell. The orb breathes,
-  absorbs `ghostPop`/`flash`, and the shattered glass releases the freed-spirit wisp.
+  unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.352`) seats on a low brass
+  cradle ring above a slim turned plinth; inside, a larger raymarched spirit
+  sphere (`GHOST_R = 0.300`) holds deep cobalt plasma: layered electric ribbons, sharp
+  filament arcs, bright veins, a compact icy heart and a cool Fresnel rim.
+  `orbVisage` projects a camera-facing forgewrought obsidian mask: a gaunt pointed-shield
+  silhouette, deep eye cutouts with blazing cyan embers, raised metallic brows, cheek
+  facets, nose ridge and chin plate, plus a small glowing forehead diamond sigil. No
+  photo texture, human hair or protruding shape exists; the visage stays circular and
+  readable at every aspect. `ghostOrbEmission`/`ghostOrbOpacity` keep the plasma
+  translucent and the forged mask crisp, while orbiting motes, softened window-grid
+  reflections, crisp studio crescent highlights, a warm candle graze and cool/warm
+  caustic rims wrap the clear crystal shell (`GHOST_GLASS_R = 0.352`). The orb breathes,
+  absorbs `ghostPop`/`flash`, the front launcher socket sits clear of its chin, and the
+  shattered glass releases the freed-spirit wisp.
 - **Post (`post.wgsl` + `fxaa.wgsl`):** runs once at bake — depth-masked chapter grades,
   hue-preserving ACES rolloff, protected jewel orbs and warm practicals, tightened DOF,
   softened vignette, restrained film grain (0.0085; heavy grain read as sandy speckle on
@@ -195,10 +198,13 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
-  additive aim thread/target ring/insertion marker, muzzle/shot/impact/pop VFX, matching
-  `HELD`/`NEXT` dock, bronze spirit-lamp lives, wick progress, translucent room plates and
-  responsive portrait/compact layouts (≥44 px touch targets). World-anchored guides stay
-  locked through the 2D camera presentation via `project()`.
+  a cyan-white regular aim thread (gold only while Spirit Burst is armed), target ring
+  and insertion marker; muzzle/shot/impact/pop VFX; matching `HELD`/`NEXT` dock with wider
+  portrait spacing; bronze spirit-lamp lives; a recessed, quarter-ticked wick gauge that
+  reads empty at zero; balanced two-line Daily Séance control without shifting its row
+  baseline; 44px-class portrait title utility chips with clear wordmark separation; and
+  higher-contrast tutorial action prompts. World-anchored guides stay locked through the
+  2D camera presentation via `project()`.
 
 ## Architecture
 
@@ -212,7 +218,7 @@ game/
                    aim, queue streaming, swept collision/insertion, match/cascade,
                    combo/score, candles/breach/rewind, curated tutorial wave, practice
                    loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
-  sim_test.as      66 AnimaScript tests
+  sim_test.as      68 AnimaScript tests
   difficulty.as    shared Novice/Normal/Hard/Nightmare balance profiles
   levels.as        generated 300-level campaign queue/name/speed/colour bank
   collection.as    generated Spirit Album data + unlock helpers
@@ -285,34 +291,27 @@ bun run build
 ## Verified state
 
 - **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings**. `rive game --test`:
-  **68/68 passed**. Headless `--commands` / `--screenshot` renders at 1365×768, 844×390,
-  1024×768, 768×1024, 390×844 and 375×812 confirm the encircling ring, player-side
-  hairpins, front entry/basin alignment and the circular spirit orb with all five laps visible; post-polish
-  renders confirm smooth continuous brass rails, clear liquid-cap glass orbs with
-  antialiased silhouettes, matching crystal dock previews and clean plate edges.
-- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** in-run median render
-  time is **4.15 ms** with memory steady at **58 wasm pages**. The latest sampled run
-  happened while the shared host was heavily loaded (load average > 300), producing
-  load-induced p95/max outliers (81/207 ms) unrelated to median cost; measure on an
-  idle host before quoting tail latency.
-- **Simulator (iPhone 13 mini, iOS 27.3, Rive CLI iOS player over live-link,
-  `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338** (full
-  native pixels), fixed full quality. Final build re-measured: title/demo (20 moving
-  glass pearls) logged **59.98–60.05 fps** across 0.8 s windows, and the in-run
-  tutorial welcome after tapping Begin logged **59.98–60.05 fps** (single transient
-  56 fps window on the tap transition). An earlier dense level 61 run also held steady
-  0.8 s windows at **59.95–60.04 fps**. Unrelated host processes during measurements
-  caused occasional 50–56 fps windows; isolating the mini player restored 60 fps.
-  Simulator screenshots at 1080×2340 were inspected at native scale: continuous brass
-  rails are clean, glass pearls show clear caps/liquid bodies without dot-chain
-  sparkle, rim edges are smooth, aim/HUD stay crisp, and the full ring encircles the
-  circular spirit orb with no edge gaps.
-- **Web checks:** `astro check` **0 errors / 0 warnings / 0 hints** (46 files);
+  **68/68 passed**. Latest `--commands` captures at 1365×768, 390×844 and 844×390 were
+  inspected after the final polish: desktop title, tutorial, aim, shot, impact and pause;
+  portrait title, tutorial hint bar and gameplay; compact landscape title. The forged
+  obsidian mask, cobalt plasma orb, clear crystal reflections, cyan-white aim thread,
+  separated launcher pearl, slim plinth, empty-wick gauge and aligned Daily Séance tile
+  all read clearly, with all five laps unobstructed.
+- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60 fps in-run;
+  render **mean 4.433 ms**, p50 4.474 ms, p95 8.372 ms, max 10.922 ms; script advance
+  mean 0.176 ms; memory steady **58 → 58 wasm pages**. Built `.riv` is **5,639,847 bytes**.
+- **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
+  `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
+  full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,
+  and dense level 61 held 59.95–60.04 fps. The latest orb/mask and launcher polish was
+  not re-measured on the simulator in this pass; headless full-HD stays at 60 fps.
+- **Web checks (unchanged in this pass):** `astro check` **0 errors / 0 warnings / 0 hints** (46 files);
   `oxlint --deny-warnings` and `biome check` clean on the changed TS/Astro files;
   `bun run build` succeeded (**21 pages**) with local hashed/preloaded `rive.wasm`.
-- **Rive CLI visual flows:** headless `--commands` at 1365×768 captured title, tutorial,
-  clean play, shot and post-shot frames. Aim line, target ring and 3D pearls align; chain
-  colors and the HUD dock match; shot travel/insertion/cascade render correctly.
+- **Rive CLI visual flows:** headless `--commands` verified title → tutorial → aim → shot →
+  impact → pause flow at 1365×768, plus portrait and compact title layouts. The new front
+  shooter socket (0.14 y, 0.72 z) clears the orb chin at both orientations; simulation
+  tests confirm aim, shot hit, insertion, cascade and level completion still pass.
 - **Publish status (blocked; no publish run):** the Rive CLI workspace monthly allowance is
   exhausted (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC) and no signed publish was
   attempted. The web runtime rejects unsigned `.riv` files, so
@@ -340,7 +339,7 @@ bun run build
   targets or drop resolution. Camera zoom-out and gameplay pointer parallax are intentionally
   not warped in the 2D presentation (impact shake, win/urgency zoom-in, menu drift/parallax
   are preserved).
-- `.riv` is ~5.83 MB (scripts, shaders, fonts, 44 PCM WAVs). Compress audio before mobile
+- `.riv` is ~5.64 MB (scripts, shaders, fonts, 44 PCM WAVs). Compress audio before mobile
   shipping if size matters. Music is procedural Web Audio (no audio files) and starts on
   the first pointer/key gesture per browser autoplay policy.
 - Haptics use `navigator.vibrate`; browsers without the Vibration API (notably iOS Safari

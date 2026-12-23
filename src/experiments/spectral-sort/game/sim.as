@@ -86,8 +86,9 @@ export const STATE_WON: i32 = 1;
 export const STATE_LOST: i32 = 2;
 
 // ---- Zuma gameplay constants (five-lap oval labyrinth behind the bell jar).
-// The ghost fires from the jar front-center (SHOOTER_Z); the chain enters at
-// back-right and spirals inward to the veil basin at the track's front-center.
+// The ghost fires from the crystal orb's front socket (SHOOTER_Z), clear of
+// the orb chin; the chain enters at back-right and spirals inward to the veil
+// basin at the track's front-center.
 export const MAX_CHAIN: i32 = 26;
 export const PATH_SAMPLES: i32 = 1024;
 export const PATH_Y: f32 = 0.194;
@@ -98,8 +99,8 @@ export const SPACING: f32 = 0.230;
 export const ORB_RADIUS: f32 = 0.072;
 export const HIT_RADIUS: f32 = 0.144;
 export const SHOOTER_X: f32 = 0.0;
-export const SHOOTER_Y: f32 = 0.300;
-export const SHOOTER_Z: f32 = 0.50;
+export const SHOOTER_Y: f32 = 0.14;
+export const SHOOTER_Z: f32 = 0.72;
 export const SHOT_SPEED: f32 = 4.0;
 export const SHOT_LIFE: f32 = 2.2;
 export const FIRE_COOLDOWN: f32 = 0.16;

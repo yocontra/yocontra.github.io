@@ -755,8 +755,8 @@ const GHOST_SCALE: f32 = 1.0;
 const GHOST_BASE_Y: f32 = 0.140;
 const GHOST_Z_OFF: f32 = 0.0;
 const GHOST_ORB_Y: f32 = 0.585;
-const GHOST_GLASS_R: f32 = 0.360;
-const GHOST_R: f32 = 0.232;
+const GHOST_GLASS_R: f32 = 0.352;
+const GHOST_R: f32 = 0.300;
 
 fn ghostModel(p: vec3<f32>, bob: f32) -> vec3<f32> {
     return p - vec3<f32>(0.0, GHOST_ORB_Y + bob, 0.0);
@@ -878,17 +878,19 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
     if (dot(ppl, ppl) * hsH * hsH < plim * plim) {
         let prr = length(phP.xz);
         let yy = clamp(phP.y, 0.0, 0.150);
-        let prof = 0.495
-            + 0.060 * exp(-pow((yy - 0.008) / 0.030, 2.0))
-            + 0.020 * exp(-pow((yy - 0.092) / 0.040, 2.0))
-            - 0.045 * smoothstep(0.132, 0.150, yy);
+        // Slim turned reliquary collar: narrower than the crystal so the orb
+        // owns the silhouette instead of sitting on a broad cake-stand drum.
+        let prof = 0.400
+            + 0.052 * exp(-pow((yy - 0.008) / 0.030, 2.0))
+            + 0.018 * exp(-pow((yy - 0.092) / 0.040, 2.0))
+            - 0.038 * smoothstep(0.132, 0.150, yy);
         let body = max(max(prr - prof, phP.y - 0.150), -phP.y) * 0.72 * hsH;
         if (body < d) { d = body; m = 21.0; }
-        let plb1 = sdTorusY(phP - vec3<f32>(0.0, 0.012, 0.0), 0.548, 0.0075) * hsH;
+        let plb1 = sdTorusY(phP - vec3<f32>(0.0, 0.012, 0.0), 0.454, 0.0075) * hsH;
         if (plb1 < d) { d = plb1; m = 1.0; }
-        let plb2 = sdTorusY(phP - vec3<f32>(0.0, 0.052, 0.0), 0.512, 0.0055) * hsH;
+        let plb2 = sdTorusY(phP - vec3<f32>(0.0, 0.052, 0.0), 0.418, 0.0055) * hsH;
         if (plb2 < d) { d = plb2; m = 1.0; }
-        let plb4 = sdTorusY(phP - vec3<f32>(0.0, 0.088, 0.0), 0.516, 0.0026) * hsH;
+        let plb4 = sdTorusY(phP - vec3<f32>(0.0, 0.088, 0.0), 0.425, 0.0026) * hsH;
         if (plb4 < d) { d = plb4; m = 1.0; }
     }
 
@@ -1392,7 +1394,7 @@ fn envColor(d: vec3<f32>) -> vec3<f32> {
 // Polished-crystal moonlit environment for the cloche: cool moon-white softbox
 // strips, gothic moon window with mullions and warm candle practical points, so
 // the glass reads as clear crystal in a moonlit parlour.
-fn glassEnvEx(d: vec3<f32>, stripAmt: f32) -> vec3<f32> {
+fn glassEnvEx(d: vec3<f32>, stripAmt: f32, mullAmt: f32) -> vec3<f32> {
     let pal = chapPal();
     var c = vec3<f32>(0.0028, 0.0040, 0.0072) * (0.65 + 0.50 * pal.haze);
     let bd = dot(d, BOX_C);
@@ -1415,6 +1417,7 @@ fn glassEnvEx(d: vec3<f32>, stripAmt: f32) -> vec3<f32> {
     let warm2 = smoothstep(0.972, 0.9992, max(dot(d, vec3<f32>(-0.3503, 0.1001, -0.9308)), 0.0));
     let win = smoothstep(0.80, 0.93, dot(d, WIN_C));
     let mull = smoothstep(0.04, 0.11, abs(fract(d.x * 8.0 + d.z * 2.5) - 0.5)) * smoothstep(0.04, 0.11, abs(fract(d.y * 8.0) - 0.5));
+    let winMull = mix(0.72, 0.25 + 0.75 * mull, mullAmt);
     let coolTint = mix(vec3<f32>(0.92, 0.96, 1.0), pal.moon, 0.35);
     c = c + coolTint * strip * 0.18 * stripAmt;
     c = c + vec3<f32>(0.90, 0.95, 1.0) * stripLine * 1.00 * stripAmt;
@@ -1422,14 +1425,14 @@ fn glassEnvEx(d: vec3<f32>, stripAmt: f32) -> vec3<f32> {
     c = c + mix(vec3<f32>(0.50, 0.72, 1.0), pal.moon, 0.55) * coolStrip * 0.28;
     c = c + mix(vec3<f32>(0.30, 0.55, 0.85), pal.moon, 0.5) * coolBroad * 0.07;
     c = c + vec3<f32>(1.0, 0.68, 0.34) * (warmPoint * 0.05 + warm2 * 0.03);
-    c = c + mix(pal.moon, vec3<f32>(0.85, 0.94, 1.0), 0.35) * win * (0.25 + 0.75 * mull) * 0.38;
+    c = c + mix(pal.moon, vec3<f32>(0.85, 0.94, 1.0), 0.35) * win * winMull * 0.38;
     c = c + pal.haze * 0.012 * (0.6 + 0.4 * d.y);
     return c;
 }
 
 // Width-preserving wrapper for sphere reflections (orbs keep the full strips).
 fn glassEnv(d: vec3<f32>) -> vec3<f32> {
-    return glassEnvEx(d, 1.0);
+    return glassEnvEx(d, 1.0, 1.0);
 }
 
 // Dark near-black indigo backing seen through the clear cloche: a deep chamber
@@ -2050,36 +2053,63 @@ fn getMat(p: vec3<f32>, mat: i32) -> Mat {
 // confined to the inner sphere so the circular silhouette never changes.
 struct OrbVisage {
     mask: f32,
+    halo: f32,
+    rim: f32,
     socket: f32,
     eye: f32,
     pupil: f32,
     brow: f32,
     cheek: f32,
-    mouth: f32,
+    chin: f32,
+    ridge: f32,
+    sigil: f32,
 }
 
+// Sculpted spectral mask in camera-facing coordinates (normalized to the inner
+// sphere radius). A tall, gaunt forgewrought shield with a pointed chin, high
+// temples, hollowed eye sockets that cut clean through the metal, raised brow
+// and cheek facets, a central nose ridge and a small burning forehead sigil.
+// No human hair, skin or mouth: it reads as an occult reliquary mask suspended
+// inside cobalt plasma at every aspect and every phone size.
 fn orbVisage(q: vec3<f32>) -> OrbVisage {
-    let front = smoothstep(0.010, 0.092, q.z);
-    let fu = q.x;
-    let fv = q.y + 0.004;
-    let au = abs(fu) - 0.074;
-    let ev = (fv - 0.034) + au * 0.30;
-    let ed = length(vec2<f32>(au / 0.064, ev / 0.027));
-    let sd = length(vec2<f32>(au / 0.082, ev / 0.041));
-    var v: OrbVisage;
-    let fd = length(vec2<f32>(fu / 0.134, (fv + 0.008) / 0.156));
-    v.mask = front * (1.0 - smoothstep(0.64, 1.03, fd));
-    v.socket = front * (1.0 - smoothstep(0.48, 1.06, sd));
-    v.eye = front * (1.0 - smoothstep(0.30, 1.00, ed));
-    let pd = length(vec2<f32>((au + 0.004) / 0.0150, (ev + 0.007) / 0.0100));
-    v.pupil = front * exp(-pd * pd * 1.55);
-    let browLine = fv - (0.092 - 0.145 * au);
-    v.brow = front * exp(-pow(browLine / 0.0125, 2.0)) * (1.0 - smoothstep(0.056, 0.094, abs(au)));
-    let cd = length(vec2<f32>((abs(fu) - 0.102) / 0.050, (fv + 0.052) / 0.060));
-    v.cheek = front * exp(-cd * cd * 1.6);
-    // The ghost has no painted mouth; its silence keeps the visage haunting rather than cute.
-    v.mouth = 0.0;
-    return v;
+    let u = q.x / GHOST_R;
+    let v = q.y / GHOST_R;
+    let z = q.z / GHOST_R;
+    let front = smoothstep(0.02, 0.46, z);
+    let taper = mix(0.175, 0.485, smoothstep(-0.56, 0.12, v));
+    let md = length(vec2<f32>(u / taper, (v + 0.035) / 0.575));
+    var res: OrbVisage;
+    res.mask = front * (1.0 - smoothstep(0.86, 1.02, md));
+    res.halo = front * smoothstep(0.62, 0.88, md) * (1.0 - smoothstep(0.94, 1.22, md));
+    res.rim = front * smoothstep(0.72, 0.90, md) * (1.0 - smoothstep(0.90, 1.01, md));
+
+    // Hollowed almond eye cutouts, outer corners dipping slightly.
+    let au = abs(u) - 0.205;
+    let ev = (v - 0.065) + 0.22 * au;
+    let ed = length(vec2<f32>(au / 0.118, ev / 0.070));
+    let sd = length(vec2<f32>(au / 0.160, (ev + 0.004) / 0.112));
+    res.eye = front * (1.0 - smoothstep(0.48, 1.00, ed));
+    res.socket = front * (1.0 - smoothstep(0.52, 1.06, sd));
+
+    // Elongated ember core burning deeper in each carved socket.
+    let pd = length(vec2<f32>((au + 0.006) / 0.054, (ev + 0.006) / 0.028));
+    res.pupil = front * exp(-pd * pd * 1.90);
+
+    // Raised metallic brow ridge, cheekbone facet, nose ridge and chin plate.
+    let browV = 0.232 - 0.22 * au - 0.12 * au * au;
+    res.brow = front * exp(-pow((v - browV) / 0.038, 2.0))
+        * (1.0 - smoothstep(0.105, 0.170, abs(au))) * res.mask;
+    let cd = length(vec2<f32>((abs(u) - 0.265) / 0.095, (v + 0.155) / 0.125));
+    res.cheek = front * exp(-cd * cd * 1.50) * res.mask;
+    let chd = length(vec2<f32>(u / 0.135, (v + 0.475) / 0.105));
+    res.chin = front * exp(-chd * chd * 1.45) * res.mask;
+    res.ridge = front * exp(-pow(u / 0.036, 2.0))
+        * smoothstep(-0.32, 0.12, v) * (1.0 - smoothstep(0.16, 0.34, v)) * res.mask;
+
+    // Forehead diamond sigil.
+    let dia = abs(u) / 0.044 + abs(v - 0.350) / 0.082;
+    res.sigil = front * (1.0 - smoothstep(0.72, 1.02, dia)) * res.mask;
+    return res;
 }
 
 // Circular spirit core inside the crystal orb: swirling ectoplasm currents,
@@ -2106,47 +2136,82 @@ fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let heart = exp(-heartD * heartD * 42.0);
     let keyWrap = clamp((dot(n, normalize(vec3<f32>(-0.38, 0.56, 0.74))) + 0.45) / 1.45, 0.0, 1.0);
     let warmD = pow(clamp(dot(n, normalize(vec3<f32>(0.68, 0.16, 0.72))), 0.0, 1.0), 2.2);
-    let cDeep = vec3<f32>(0.002, 0.010, 0.045) + pal.ghost * 0.004;
-    let cBlue = mix(vec3<f32>(0.015, 0.120, 0.480), pal.ghost, 0.18);
-    let cCyan = mix(ghostColor(), vec3<f32>(0.30, 0.72, 1.00), 0.36);
-    let cWhite = vec3<f32>(0.80, 0.93, 1.00);
+    let cDeep = vec3<f32>(0.0015, 0.0055, 0.0360) + pal.ghost * 0.0015;
+    let cBlue = mix(vec3<f32>(0.014, 0.070, 0.520), pal.ghost, 0.10);
+    let cCyan = vec3<f32>(0.10, 0.47, 1.00);
+    let cIce = vec3<f32>(0.42, 0.78, 1.00);
+    let cWhite = vec3<f32>(0.82, 0.95, 1.00);
     let cWarm = vec3<f32>(1.00, 0.60, 0.28);
     let armPhase = q.y * 16.0 + ang * 2.0 + 4.2 * swirl - t * 0.86;
-    let spiral = smoothstep(0.50, 0.94, 0.5 + 0.5 * sin(armPhase));
+    let spiral = pow(clamp(0.5 + 0.5 * sin(armPhase), 0.0, 1.0), 4.0);
+    let filament = pow(clamp(0.5 + 0.5 * sin(armPhase * 1.6 - 2.4 * swirl2 + t * 0.35), 0.0, 1.0), 12.0);
     let sparks = pow(max(0.5 + 0.5 * sin(q.x * 53.0 + swirl2 * 4.0 + t * 0.7) * sin(q.y * 47.0 + swirl * 5.0 - t * 0.9), 0.0), 12.0);
+    let ribbonA = pow(0.5 + 0.5 * sin(q.y * 19.0 + ang * 3.0 + q.z * 7.0 + 3.0 * swirl - t * 0.92), 3.0);
+    let ribbonB = pow(0.5 + 0.5 * sin(q.y * 27.0 - ang * 2.0 - q.x * 11.0 + swirl2 * 4.0 + t * 0.63), 5.0);
 
     let rNorm = length(q.xy) / GHOST_R;
     let rings = 0.5 + 0.5 * sin(rNorm * 13.0 + 4.2 * swirl - t * 0.78);
-    // deep azure plasma sphere with concentric currents and a compact bright heart
-    var e = cDeep * 0.64 + cBlue * (0.36 + 0.28 * keyWrap) * (0.68 + 0.32 * swirl2);
-    e = e + cBlue * rings * (0.10 + 0.09 * keyWrap);
-    e = e + cCyan * tendril * (0.20 + 0.30 * keyWrap) * (0.56 + 0.44 * swirl);
-    e = e + cCyan * spiral * (0.16 + 0.26 * keyWrap) * (0.55 + 0.45 * pulse);
-    e = e + cCyan * veins * 0.24 * (0.55 + 0.45 * swirl);
-    e = e + mix(cCyan, cWhite, 0.34) * heart * (0.36 + 0.14 * pulse);
-    e = e + cWhite * sparks * 0.18;
-    e = e + cCyan * rimW * rimW * (0.92 + 0.28 * pulse);
-    e = e + cWhite * pow(rimW, 5.5) * (0.30 + 0.14 * flash);
-    e = e + cWarm * warmD * (0.15 + 0.05 * mood);
-    e = e + cWarm * pow(max(dot(n, normalizeSafe(vec3<f32>(0.68, 0.16, 0.72) - rd)), 0.0), 28.0) * 0.12;
-    // Ethereal face: lift a soft pallid veil across the front of the plasma so the
-    // hollow eyes and small mouth read clearly against it, then cut them dark.
-    let vis = orbVisage(q);
-    let cVeil = mix(cCyan, cWhite, 0.52);
-    e = mix(e, e * 0.48 + cVeil * (0.17 + 0.06 * swirl), 0.88 * vis.mask);
-    e = e * (1.0 - 0.42 * vis.socket);
-    e = e * (1.0 - 0.96 * vis.eye);
-    e = e * (1.0 - 0.30 * vis.brow);
-    e = e + cCyan * vis.cheek * 0.025;
-    e = e + cCyan * vis.pupil * 0.24;
-    // Spectral flame ribbons lift above the brow inside the orb.
-    let upY = smoothstep(0.012, 0.145, q.y);
-    let tonguePhase = q.x * 46.0 + sin(q.y * 28.0 - t * 1.9) * 2.2 + 3.4 * swirl;
-    let tongue = pow(clamp(0.5 + 0.5 * sin(tonguePhase), 0.0, 1.0), 5.0)
-        * upY * smoothstep(-0.045, 0.105, q.z);
-    e = e + mix(cCyan, cWhite, 0.28) * tongue * (0.50 + 0.20 * pulse);
+    // Luminous cobalt plasma with electric ribbons. The metal mask sits dark
+    // against it, so the plasma is the light and the visage is the negative.
+    // Deep sapphire body sits low; luminous currents, ribbons and veins are
+    // layered on top at full strength so the plasma has crisp cobalt contrast
+    // instead of washing into pale milky glass.
+    var e = cDeep * 0.52 + cBlue * (0.15 + 0.12 * keyWrap) * (0.56 + 0.44 * swirl2);
+    e = e + cBlue * rings * (0.045 + 0.035 * keyWrap);
+    e = e * vec3<f32>(0.48, 0.62, 1.04);
+    e = e + cCyan * tendril * tendril * (0.10 + 0.09 * keyWrap) * (0.55 + 0.45 * swirl);
+    e = e + cCyan * spiral * (0.28 + 0.25 * keyWrap) * (0.55 + 0.45 * pulse);
+    e = e + cIce * filament * (0.42 + 0.20 * pulse) * (0.35 + 0.65 * smoothstep(0.12, 0.80, rNorm));
+    e = e + mix(cCyan, cIce, 0.65) * ribbonA * (0.44 + 0.18 * keyWrap);
+    e = e + cIce * ribbonB * (0.26 + 0.11 * pulse);
+    e = e + cCyan * veins * 0.19 * (0.55 + 0.45 * swirl);
+    e = e + mix(cCyan, cIce, 0.62) * heart * (0.24 + 0.10 * pulse);
+    e = e + cWhite * sparks * 0.16;
+    e = e + cCyan * rimW * rimW * (0.90 + 0.30 * pulse);
+    e = e + cWhite * pow(rimW, 5.5) * (0.32 + 0.14 * flash);
+    e = e + cWarm * warmD * (0.12 + 0.04 * mood);
+    e = e + cWarm * pow(max(dot(n, normalizeSafe(vec3<f32>(0.68, 0.16, 0.72) - rd)), 0.0), 28.0) * 0.08;
+    // Push the plasma into saturated deep cobalt; the cold ribbons stay bright.
+    e = e * vec3<f32>(0.48, 0.60, 0.82);
+
+    // Camera-facing forgewrought mask: dark iridescent metal suspended in the
+    // plasma. Hollow cutouts expose two blazing cyan eyes, while the raised
+    // rim, brow, cheek facets, nose ridge and diamond sigil catch cold light.
+    let cam = cameraBasis(F.h0.y);
+    let vq = vec3<f32>(dot(q, cam.rt), dot(q, cam.up), -dot(q, cam.fw));
+    let vu = vq.x / GHOST_R;
+    let vv = vq.y / GHOST_R;
+    let vis = orbVisage(vq);
+    let eyeCut = clamp(vis.eye * vis.mask, 0.0, 1.0);
+    let solid = clamp(vis.mask * (1.0 - eyeCut), 0.0, 1.0);
+    let metalShade = clamp(0.42 + 0.46 * (-vu * 0.72 + vv * 0.55) + 0.14 * swirl2, 0.08, 1.15);
+    var maskCol = mix(vec3<f32>(0.0004, 0.0009, 0.0024), vec3<f32>(0.004, 0.009, 0.024), smoothstep(0.12, 0.92, metalShade));
+    maskCol = maskCol * (1.0 - 0.86 * vis.socket);
+    maskCol = maskCol + vec3<f32>(0.06, 0.12, 0.24) * (vis.brow * 0.24 + vis.cheek * 0.18 + vis.ridge * 0.30 + vis.chin * 0.14);
+    let leftLit = clamp(0.52 - vu * 0.55 + vv * 0.22, 0.0, 1.0);
+    let bevelCol = mix(vec3<f32>(0.006, 0.018, 0.045), vec3<f32>(0.26, 0.43, 0.70), leftLit);
+    maskCol = maskCol + bevelCol * vis.rim * 0.42;
+    maskCol = maskCol + vec3<f32>(1.00, 0.58, 0.26) * vis.rim * smoothstep(0.08, 0.66, vu) * 0.20;
+    let engrave = 0.5 + 0.5 * sin((vu * 24.0 + vv * 4.0) + 2.0 * swirl);
+    maskCol = maskCol * (0.90 + 0.14 * engrave);
+    let faceSpec = exp(-pow((vu + 0.16) / 0.085, 2.0) - pow((vv - 0.36) / 0.22, 2.0));
+    maskCol = maskCol + vec3<f32>(0.18, 0.32, 0.56) * faceSpec * 0.07 * (1.0 - vis.socket);
+
+    e = e + mix(cCyan, cWhite, 0.36) * vis.halo * (0.15 + 0.05 * pulse) * (1.0 - solid);
+    e = mix(e, maskCol, solid * 0.988);
+    let socketRim = clamp(vis.socket - vis.eye, 0.0, 1.0) * vis.mask;
+    e = e + cCyan * socketRim * (0.075 + 0.03 * pulse);
+    let eyeCol = cCyan * (0.58 + 0.18 * pulse)
+        + mix(cCyan, cWhite, 0.80) * vis.pupil * (1.95 + 0.55 * pulse);
+    e = mix(e, eyeCol, eyeCut);
+    e = e + mix(cCyan, cWhite, 0.55) * vis.sigil * (1.45 + 0.40 * pulse);
+
+    // One thin ribbon of plasma drifts in front of the mask's lower edge for depth.
+    let frontWisp = pow(clamp(0.5 + 0.5 * sin(vv * 7.0 + vu * 13.0 + 2.6 * swirl - t * 0.8), 0.0, 1.0), 8.0)
+        * smoothstep(-0.64, -0.30, vv) * (1.0 - smoothstep(0.02, 0.28, vv));
+    e = e + cCyan * frontWisp * 0.16 * (1.0 - 0.60 * eyeCut);
     let glow = 1.0 + 0.07 * mood + 0.11 * pop + 0.12 * flash + 0.06 * wg;
-    return e * glow * 1.10;
+    return e * glow;
 }
 
 fn ghostOrbOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
@@ -2162,16 +2227,19 @@ fn ghostOrbOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
     let wisp = smoothstep(0.30, 0.86, mix(swirl, bands, 0.48));
     let heartD = length(q - vec3<f32>(0.0, 0.010, GHOST_R * 0.36));
     let heart = exp(-heartD * heartD * 34.0);
-    // coherent round spirit: full-disc translucent veil, brighter at the limb
-    var a = 0.20 + 0.20 * smoothstep(0.0, 0.90, ndv);
-    a = a * (0.80 + 0.20 * wisp);
-    a = a + 0.14 * heart * (0.72 + 0.28 * ndv);
-    a = a + 0.10 * pow(1.0 - ndv, 3.0);
-    // Eyes and mouth become opaque dark wells inside the luminous veil.
-    let vis = orbVisage(q);
-    a = a + 0.16 * vis.mask + 0.26 * vis.socket + 0.48 * vis.eye - 0.06 * vis.pupil;
-    a = a + 0.07 * pop + 0.06 * flash + 0.015 * mood;
-    return clamp(a, 0.12, 0.96);
+    // Translucent cobalt plasma; the forged mask and blazing eye cutouts are
+    // nearly opaque so the silhouette stays crisp against bright swirls.
+    var a = 0.050 + 0.105 * smoothstep(0.0, 0.90, ndv);
+    a = a * (0.82 + 0.18 * wisp);
+    a = a + 0.10 * heart * (0.72 + 0.28 * ndv);
+    a = a + 0.05 * pow(1.0 - ndv, 3.0);
+    let cam = cameraBasis(F.h0.y);
+    let vq = vec3<f32>(dot(q, cam.rt), dot(q, cam.up), -dot(q, cam.fw));
+    let vis = orbVisage(vq);
+    a = mix(a, 0.88 + 0.07 * ndv, clamp(vis.mask * 0.96, 0.0, 1.0));
+    a = mix(a, 0.94, vis.eye * vis.mask);
+    a = a + 0.05 * pop + 0.04 * flash + 0.008 * mood;
+    return clamp(a, 0.05, 0.95);
 }
 
 // ---------------------------------------------------------------- emissive elements
@@ -4105,7 +4173,7 @@ fn shadeGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let fres = 0.040 + 0.960 * pow(1.0 - ndv, 5.0);
     let skirt = 1.0 - smoothstep(0.150, 0.215, p.y);
     let lip = smoothstep(0.195, 0.140, p.y) * 0.85;
-    let refl = glassEnvEx(reflect(rd, nR), 0.0);
+    let refl = glassEnvEx(reflect(rd, nR), 0.0, 1.0);
 
     // faint dust film near the base only (not a frosted coat); skipped on low
     // tiers where fbm2 per glass pixel is not worth the 1-2% transmittance
@@ -4241,7 +4309,9 @@ fn shadeOrbGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let ndv = max(dot(nR, v), 0.0);
     let ndvGeo = max(dot(n, v), 0.0);
     let fres = 0.040 + 0.960 * pow(1.0 - ndv, 5.0);
-    let refl = glassEnvEx(reflect(rd, nR), 0.0);
+    // Keep the polished window strip alive in the crystal reflection so the
+    // clear shell reads as solid glass, not a dark disc around the spirit.
+    let refl = glassEnvEx(reflect(rd, nR), 0.72, 0.18);
 
     var rdir = refract(rd, nR, 0.86);
     if (dot(rdir, rdir) < 0.001) { rdir = rd; }
@@ -4258,8 +4328,8 @@ fn shadeOrbGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let goc = ghC - p;
     let gtc = clamp(dot(goc, rdir), 0.0, 1.2);
     let gd = length(p + rdir * gtc - ghC);
-    let gMist = exp(-gd * gd * 24.0);
-    inner = inner + ghostColor() * gMist * (0.050 + 0.022 * moodG + 0.032 * popG + 0.040 * flashG);
+    let gMist = exp(-gd * gd * 34.0);
+    inner = inner + ghostColor() * gMist * (0.014 + 0.008 * moodG + 0.012 * popG + 0.016 * flashG);
 
     // orbiting spirit motes confined within the glass, circling the core
     if (qualityTier() < 3) {
@@ -4298,27 +4368,42 @@ fn shadeOrbGlass(pW: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     }
 
     var col = inner;
-    let rimFres = clamp(fres * 0.58 + pow(1.0 - ndvGeo, 3.0) * 0.26, 0.0, 0.74);
+    let rimFres = clamp(0.022 + fres * 0.34 + pow(1.0 - ndvGeo, 3.0) * 0.24, 0.0, 0.74);
     col = mix(col, refl * vec3<f32>(0.97, 0.985, 1.00), rimFres);
-    col = col + mix(ghostColor(), vec3<f32>(0.88, 0.95, 1.00), 0.55) * pow(1.0 - ndvGeo, 22.0) * 0.86;
-    col = col + vec3<f32>(0.94, 0.98, 1.00) * pow(1.0 - ndvGeo, 5.0) * 0.18;
+    col = col + mix(ghostColor(), vec3<f32>(0.88, 0.95, 1.00), 0.55) * pow(1.0 - ndvGeo, 6.0) * 0.30;
+    col = col + vec3<f32>(0.94, 0.98, 1.00) * pow(1.0 - ndvGeo, 5.0) * 0.08;
 
-    // studio window reflection arcs on the front-left glass + warm right kiss
-    let nx = oc.x / GHOST_GLASS_R;
-    let ny = oc.y / GHOST_GLASS_R;
+    // View-aligned studio reflection on the upper-left crystal shoulder: a
+    // broad softbox sheet, a crisp vertical window streak and a hot catchlight.
+    // Warm candle reflection and thin caustic crescents live low-right.
+    let camG = cameraBasis(F.h0.y);
+    let nx = dot(oc, camG.rt) / GHOST_GLASS_R;
+    let ny = dot(oc, camG.up) / GHOST_GLASS_R;
     let front = smoothstep(0.08, 0.82, ndvGeo);
-    let win = exp(-pow((nx + 0.34) / 0.17, 2.0) - pow((ny - 0.34) / 0.20, 2.0)) * front;
-    let win2 = exp(-pow((nx + 0.47) / 0.07, 2.0) - pow((ny - 0.17) / 0.26, 2.0)) * front;
-    let specDot = exp(-pow((nx + 0.27) / 0.055, 2.0) - pow((ny - 0.43) / 0.070, 2.0)) * front;
-    col = col + vec3<f32>(0.90, 0.96, 1.00) * (win * 0.22 + win2 * 0.15) + vec3<f32>(0.96, 0.99, 1.00) * specDot * 0.42;
-    let warm = exp(-pow((nx - 0.44) / 0.16, 2.0) - pow((ny + 0.06) / 0.22, 2.0)) * front;
-    col = col + vec3<f32>(1.00, 0.68, 0.34) * warm * 0.18;
+    let win = exp(-pow((nx + 0.36) / 0.14, 2.0) - pow((ny - 0.34) / 0.16, 2.0)) * front;
+    let winCore = exp(-pow((nx + 0.37) / 0.050, 2.0) - pow((ny - 0.38) / 0.16, 2.0)) * front;
+    let win2 = exp(-pow((nx + 0.47) / 0.022, 2.0) - pow((ny - 0.16) / 0.28, 2.0)) * front;
+    let specDot = exp(-pow((nx + 0.28) / 0.048, 2.0) - pow((ny - 0.44) / 0.060, 2.0)) * front;
+    col = col + vec3<f32>(0.88, 0.95, 1.00) * (win * 0.13 + winCore * 0.25 + win2 * 0.28)
+        + vec3<f32>(0.97, 0.99, 1.00) * specDot * 0.48;
+    // Crisp curved studio-window crescent at 10 o'clock and a tiny warm kiss at
+    // 4 o'clock give the polished crystal a readable specular signature.
+    let rrV = length(vec2<f32>(nx, ny));
+    let angV = atan2(ny, nx);
+    let arcCool = exp(-pow((rrV - 0.68) / 0.040, 2.0)) * exp(-pow((angV - 2.28) / 0.50, 4.0)) * front;
+    let arcDot = exp(-pow((rrV - 0.77) / 0.020, 2.0)) * exp(-pow((angV - 2.10) / 0.11, 2.0)) * front;
+    let arcWarmR = exp(-pow((rrV - 0.78) / 0.035, 2.0)) * exp(-pow((angV + 0.58) / 0.42, 4.0)) * front;
+    col = col + vec3<f32>(0.86, 0.95, 1.00) * (arcCool * 0.18 + arcDot * 0.42)
+        + vec3<f32>(1.00, 0.68, 0.34) * arcWarmR * 0.16;
+    let warm = exp(-pow((nx - 0.45) / 0.16, 2.0) - pow((ny + 0.08) / 0.23, 2.0)) * front;
+    let warmCore = exp(-pow((nx - 0.50) / 0.045, 2.0) - pow((ny + 0.26) / 0.16, 2.0)) * front;
+    col = col + vec3<f32>(1.00, 0.68, 0.34) * (warm * 0.12 + warmCore * 0.11);
     // caustic rim arcs: cool moonlight low-left, candle warmth low-right
     let rimCool = exp(-pow((ny + 0.78) / 0.16, 2.0) - pow((nx - 0.02) / 0.58, 2.0)) * front;
     let rimWarm = exp(-pow((ny + 0.70) / 0.14, 2.0) - pow((nx - 0.46) / 0.32, 2.0)) * front;
-    col = col + vec3<f32>(0.34, 0.66, 0.98) * rimCool * 0.12;
-    col = col + vec3<f32>(1.00, 0.62, 0.30) * rimWarm * 0.15;
-    col = col + vec3<f32>(0.010, 0.016, 0.024) * pow(1.0 - ndvGeo, 9.0) * 0.20;
+    col = col + vec3<f32>(0.34, 0.66, 0.98) * rimCool * 0.26;
+    col = col + vec3<f32>(1.00, 0.62, 0.30) * rimWarm * 0.26;
+    col = col + vec3<f32>(0.010, 0.016, 0.024) * pow(1.0 - ndvGeo, 9.0) * 0.08;
     return col;
 }
 
