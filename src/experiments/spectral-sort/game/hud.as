@@ -335,6 +335,7 @@ export class Hud {
     paintFill: Paint = new Paint();
     paintStroke: Paint = new Paint()..style = PaintStyle.stroke..join = StrokeJoin.round..cap = StrokeCap.round;
     paintShadow: Paint = new Paint()..color = Color.rgba(0, 0, 0, 150);
+    paintText: Paint = new Paint();
 
     // Reusable control scratch (reset before every drawControl call)
     ctrl: ControlSpec = new ControlSpec();
@@ -574,6 +575,15 @@ export class Hud {
     cacheBestVal: i32 = -1;
     cacheThreat: string = "";
     cacheThreatVal: i32 = -1;
+    cacheDaily: string = "";
+    cacheDailyDone: bool = false;
+    cacheDailyStreak: i32 = -99;
+    cacheDailyPortrait: bool = false;
+    cacheDailyInit: bool = false;
+    cachePrimary: string = "";
+    cachePrimaryCl: i32 = -1;
+    cacheDiffTitle: string = "";
+    cacheDiffTitleVal: i32 = -1;
 
     init(context: Context): bool {
         let fc = context.font("Cormorant");
@@ -1413,9 +1423,10 @@ export class Hud {
         }
         renderer.save();
         renderer.transform(Mat2D.withTranslation(<f32>(tx - label.ox), <f32>(y - label.oy)));
-        let tp = new Paint();
-        tp.color = color;
-        label.text.draw(renderer, tp);
+        this.paintText.gradient = null;
+        this.paintText.blendMode = BlendMode.srcOver;
+        this.paintText.color = color;
+        label.text.draw(renderer, this.paintText);
         renderer.restore();
         renderer.restore();
     }
@@ -4794,15 +4805,23 @@ export class Hud {
         if (chip == null) { return; }
         let done = state.dailyDone;
         let streak = state.dailyStreak;
-        let txt = p ? "DAILY READY" : "DAILY SÉANCE READY";
-        if (done) {
-            if (streak > 1) {
-                txt = p ? "DONE · " + streak.toString() + "d" : "DONE · " + streak.toString() + "-DAY STREAK";
-            } else {
-                txt = p ? "DAILY COMPLETE" : "TODAY COMPLETE";
+        if (!this.cacheDailyInit || this.cacheDailyDone != done
+            || this.cacheDailyStreak != streak || this.cacheDailyPortrait != p) {
+            let t0 = p ? "DAILY READY" : "DAILY SÉANCE READY";
+            if (done) {
+                if (streak > 1) {
+                    t0 = p ? "DONE · " + streak.toString() + "d" : "DONE · " + streak.toString() + "-DAY STREAK";
+                } else {
+                    t0 = p ? "DAILY COMPLETE" : "TODAY COMPLETE";
+                }
             }
+            this.cacheDaily = t0;
+            this.cacheDailyDone = done;
+            this.cacheDailyStreak = streak;
+            this.cacheDailyPortrait = p;
+            this.cacheDailyInit = true;
         }
-        chip.set(txt);
+        chip.set(this.cacheDaily);
         let leftEdge = this.diffRect.x < this.muteRect.x ? this.diffRect.x : this.muteRect.x;
         let maxW = leftEdge - this.pad - 34.0;
         if (maxW < 120.0) { maxW = 120.0; }
@@ -4958,7 +4977,11 @@ export class Hud {
             let cl = state.contLevel;
             if (cl < 1) { cl = 1; }
             if (cl > 300) { cl = 300; }
-            primaryText = "CONTINUE · LEVEL " + pad2(cl);
+            if (this.cachePrimaryCl != cl) {
+                this.cachePrimary = "CONTINUE · LEVEL " + pad2(cl);
+                this.cachePrimaryCl = cl;
+            }
+            primaryText = this.cachePrimary;
         }
         let spA = this.prepControl(CTRL_PRIMARY);
         spA.label = this.lblPrimary;
@@ -5018,7 +5041,11 @@ export class Hud {
         let di = difficulty;
         if (di < 0) { di = 0; }
         if (di > 3) { di = 3; }
-        spDiff.text = "DIFF · " + DIFF_NAMES[di];
+        if (this.cacheDiffTitleVal != di) {
+            this.cacheDiffTitle = "DIFF · " + DIFF_NAMES[di];
+            this.cacheDiffTitleVal = di;
+        }
+        spDiff.text = this.cacheDiffTitle;
         spDiff.tone = 1;
         spDiff.radius = 4.0;
         spDiff.lift = 1.0;

@@ -2215,10 +2215,17 @@ fn ghostOrbVisage(u: f32, v: f32, w: f32, t: f32) -> OrbVisage {
     let eyeL2 = length(vec2<f32>(av / 0.150, ev / 0.085));
     let eyeSocket = front * faceGate * (1.0 - smoothstep(0.44, 1.20, eyeL2));
     let eyeMask = front * faceGate * (1.0 - smoothstep(0.54, 1.04, eyeL));
-    let eyeIris = front * faceGate * exp(-pow(av / 0.036, 2.0) - pow(ev / 0.021, 2.0));
     let eyeHalo = front * faceGate * exp(-pow(av / 0.092, 2.0) - pow(ev / 0.064, 2.0));
-    let eyePupil = front * faceGate * exp(-pow(av / 0.014, 2.0) - pow(ev / 0.013, 2.0));
-    let eyeSpec = front * faceGate * exp(-pow((av + 0.012) / 0.008, 2.0) - pow((ev + 0.008) / 0.007, 2.0));
+    // Cursor gaze: shift the sample coordinate so both irises, pupils and
+    // catchlights track the pointer together inside the fixed sockets.
+    let gx = clamp(F.h9.x, -1.0, 1.0);
+    let gy = clamp(F.h9.y, -1.0, 1.0);
+    let uI = u - gx * 0.062;
+    let avI = abs(uI) - 0.132;
+    let evI = v - 0.125 + avI * 0.20 - gy * 0.034;
+    let eyeIris = front * faceGate * exp(-pow(avI / 0.036, 2.0) - pow(evI / 0.021, 2.0));
+    let eyePupil = front * faceGate * exp(-pow(avI / 0.014, 2.0) - pow(evI / 0.013, 2.0));
+    let eyeSpec = front * faceGate * exp(-pow((avI + 0.012) / 0.008, 2.0) - pow((evI + 0.008) / 0.007, 2.0));
     // Soft brow shadow above the sockets.
     let bv = v - 0.228 + abs(av) * 0.22;
     let brow = front * faceGate * exp(-pow(bv / 0.032, 2.0))
@@ -2371,14 +2378,10 @@ fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     e = e + mix(cCyan, cIce, 0.42) * vis.face * smoothstep(0.55, 0.96, strandSh) * 0.15;
     // Hollow cheeks and brow shadow carve the sorrowful visage.
     e = e * (1.0 - 0.52 * vis.brow) * (1.0 - 0.40 * vis.cheek);
-    // Soft sunken sockets, dark almond lids, glowing pale-blue irises,
-    // deep pupils and a pinpoint specular catchlight on each eye.
+    // Baked static plate keeps only the dark almond sockets; the live gaze
+    // irises, pupils and catchlights are composited dynamically each frame.
     e = mix(e, vec3<f32>(0.005, 0.013, 0.032), vis.eyeSocket * 0.86);
     e = mix(e, vec3<f32>(0.001, 0.003, 0.010), vis.eyeMask * 0.95);
-    e = e + cCyan * vis.eyeHalo * (0.18 + 0.07 * pulse);
-    e = e + mix(vec3<f32>(0.34, 0.72, 1.00), cIce, 0.45) * vis.eyeIris * (1.42 + 0.30 * pulse);
-    e = e * (1.0 - 0.92 * vis.eyePupil);
-    e = e + mix(cIce, cWhite, 0.86) * vis.eyeSpec * (2.40 + 0.35 * pulse);
     // Nose ridge catchlight and a dark parted mouth holding a cold breath.
     e = e + cIce * vis.nose * 0.14;
     e = mix(e, vec3<f32>(0.004, 0.010, 0.024), vis.mouth * 0.84);
@@ -2422,7 +2425,6 @@ fn ghostOrbOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
     a = mix(a, 0.86, visA.veilRim * 0.34);
     a = mix(a, 0.88, visA.body * 0.58);
     a = mix(a, 0.94, visA.eyeMask * 0.74);
-    a = mix(a, 0.94, visA.eyePupil * 0.70);
     a = a + 0.07 * pow(1.0 - ndv, 3.0);
     a = a + 0.10 * heart;
     a = a + 0.05 * pop + 0.04 * flash + 0.006 * mood;
@@ -4719,6 +4721,72 @@ struct DynOut {
     @location(1) motion: vec4<f32>,
 };
 
+// Live spectral eyes: refract through the crystal cloche, intersect the ghost
+// sphere, then evaluate the gaze-shifted visage on the refracted hit. Returns
+// rgb additive eye light and alpha pupil darkening. Only rays inside the small
+// glass silhouette pay for the visage evaluation.
+fn ghostGazeLight(ro: vec3<f32>, rd: vec3<f32>) -> vec4<f32> {
+    let wg = clamp(F.h8.z, 0.0, 1.0);
+    let fade = 1.0 - smoothstep(0.08, 0.46, wg);
+    if (fade < 0.005) { return vec4<f32>(0.0); }
+    let C = vec3<f32>(0.0, GHOST_ORB_Y, JAR_Z);
+    let ocG = ro - C;
+    let bG = dot(ocG, rd);
+    let cG = dot(ocG, ocG) - GHOST_GLASS_R * GHOST_GLASS_R;
+    let dG = bG * bG - cG;
+    if (dG <= 0.0) { return vec4<f32>(0.0); }
+    let tG = -bG - sqrt(dG);
+    if (tG <= 0.0) { return vec4<f32>(0.0); }
+    let pG = ro + rd * tG;
+    let nG = normalizeSafe(pG - C);
+    var rdir = refract(rd, nG, 0.86);
+    if (dot(rdir, rdir) < 0.001) { return vec4<f32>(0.0); }
+    rdir = normalizeSafe(rdir);
+    let Gh = vec3<f32>(0.0, GHOST_ORB_Y + ghostBob(), JAR_Z);
+    let ocH = pG - Gh;
+    let bH = dot(ocH, rdir);
+    let cH = dot(ocH, ocH) - GHOST_R * GHOST_R;
+    let dH = bH * bH - cH;
+    if (dH <= 0.0) { return vec4<f32>(0.0); }
+    let tH = -bH - sqrt(dH);
+    if (tH <= 0.0) { return vec4<f32>(0.0); }
+    let pH = pG + rdir * tH;
+    let q = (pH - Gh) / GHOST_R;
+    let u = q.x;
+    let v = (q.y - 0.50) / 0.72;
+    let w = q.z;
+    // Lightweight eye-only face evaluation (no hood/veil/shroud trig).
+    let front = smoothstep(-0.32, 0.28, w);
+    let faceR = length(vec2<f32>(u / 0.335, (v - 0.065) / 0.430));
+    let faceGate = 1.0 - smoothstep(0.84, 1.06, faceR);
+    let av = abs(u) - 0.132;
+    let ev = v - 0.125 + av * 0.20;
+    let eyeHalo = front * faceGate * exp(-pow(av / 0.092, 2.0) - pow(ev / 0.064, 2.0));
+    let gx = clamp(F.h9.x, -1.0, 1.0);
+    let gy = clamp(F.h9.y, -1.0, 1.0);
+    let uI = u - gx * 0.062;
+    let avI = abs(uI) - 0.132;
+    let evI = v - 0.125 + avI * 0.20 - gy * 0.034;
+    let eyeIris = front * faceGate * exp(-pow(avI / 0.036, 2.0) - pow(evI / 0.021, 2.0));
+    let eyePupil = front * faceGate * exp(-pow(avI / 0.014, 2.0) - pow(evI / 0.013, 2.0));
+    let eyeSpec = front * faceGate * exp(-pow((avI + 0.012) / 0.008, 2.0) - pow((evI + 0.008) / 0.007, 2.0));
+    let pulse = 0.72 + 0.24 * clamp(F.h1.z, 0.0, 1.0) + 0.24 * clamp(F.h5.z, 0.0, 1.0)
+        + 0.28 * clamp(F.h1.w, 0.0, 1.0) + 0.12 * wg;
+    let cCyan = vec3<f32>(0.10, 0.47, 1.00);
+    let cIce = vec3<f32>(0.46, 0.80, 1.00);
+    let cWhite = vec3<f32>(0.88, 0.97, 1.00);
+    let irisCol = mix(vec3<f32>(0.34, 0.72, 1.00), cIce, 0.45) * (1.62 + 0.32 * pulse);
+    let specCol = mix(cIce, cWhite, 0.86) * (2.70 + 0.38 * pulse);
+    let pupilGate = 1.0 - 0.92 * eyePupil;
+    let add = cCyan * eyeHalo * (0.18 + 0.07 * pulse)
+        + irisCol * eyeIris * pupilGate
+        + specCol * eyeSpec;
+    // Carry a soft dark eye-cavity backing under the moving iris so the
+    // glowing gaze keeps the same contrast over pale cheeks as in the socket.
+    let dark = clamp(0.60 * eyePupil + 0.26 * eyeIris, 0.0, 0.80);
+    return vec4<f32>(add * fade, dark * fade);
+}
+
 // Real 3D shot-trajectory guide: a braided luminous spirit tube following the
 // true aim ray from the launcher socket to the resolved world hit, plus a
 // physical 3D endpoint bead. Depth-tested against the baked plate and the
@@ -4978,8 +5046,20 @@ fn fsDynamic(in: VOut) -> DynOut {
     let hsF = heroScale();
     let hkF = 1.0 / (hsF * hsF);
     let ghc = gcolF * (0.42 + 0.52 * mood + 0.42 * flash + 0.32 * ghostPop + 0.28 * wg);
-    glowEnv = glowEnv + haloFast(ro, rd, ghostLocal(vec3<f32>(0.0), ghostBob()) * hsF + vec3<f32>(0.0, 0.0, JAR_Z), ghc, 34.0 * hkF, plateDepth) * 0.42;
-    glowEnv = glowEnv + haloFast(ro, rd, ghostLocal(vec3<f32>(0.0), ghostBob()) * hsF + vec3<f32>(0.0, 0.0, JAR_Z), mix(gcolF, C_GOLD, 0.42 * wg) * (0.40 + 0.34 * ghostPop + 0.24 * flash), 130.0 * hkF, plateDepth) * 0.38;
+    // Two nested ghost halos share a centre; one closest-approach + exp feeds both.
+    let ghostCtr = ghostLocal(vec3<f32>(0.0), ghostBob()) * hsF + vec3<f32>(0.0, 0.0, JAR_Z);
+    let ocG0 = ghostCtr - ro;
+    let tcG0 = max(dot(ocG0, rd), 0.0);
+    let d2G0 = max(dot(ocG0, ocG0) - tcG0 * tcG0, 0.0);
+    if (d2G0 * 34.0 * hkF < 10.0) {
+        let visG0 = smoothstep(-0.04, 0.10, plateDepth - tcG0);
+        if (visG0 > 0.001) {
+            let attG0 = exp(-tcG0 * 0.15) * visG0;
+            let gHue2 = mix(gcolF, C_GOLD, 0.42 * wg) * (0.40 + 0.34 * ghostPop + 0.24 * flash);
+            glowEnv = glowEnv + attG0 * (ghc * 0.42 / (1.0 + d2G0 * 34.0 * hkF)
+                + gHue2 * 0.38 / (1.0 + d2G0 * 130.0 * hkF));
+        }
+    }
     glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, GHOST_ORB_Y * hsF, JAR_Z + 0.03 * hsF), mix(gcolF, vec3<f32>(0.80, 0.92, 1.0), 0.40) * (0.30 + 0.32 * ghostPop + 0.22 * flash), 260.0 * hkF, plateDepth) * 0.38;
     glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, GHOST_ORB_Y * hsF, JAR_Z + 0.02 * hsF), mix(gcolF, palF.moon, 0.35) * (0.22 + 0.18 * mood + 0.22 * flash), 9.0 * hkF, plateDepth) * 0.36;
     if (wg > 0.01) {
@@ -4992,8 +5072,23 @@ fn fsDynamic(in: VOut) -> DynOut {
         let fp = vec3<f32>(cp.x, candleH(c) + 0.095, cp.z);
         if (lit > 0.02) {
             let flick = flameFlick(c);
-            glowEnv = glowEnv + haloFast(ro, rd, fp, vec3<f32>(1.0, 0.50, 0.18) * (0.58 * flick * lit), 96.0, plateDepth);
-            glowEnv = glowEnv + haloFast(ro, rd, fp, vec3<f32>(1.0, 0.76, 0.40) * (0.30 * lit), 260.0, plateDepth);
+            let ocC = fp - ro;
+            let tcC = max(dot(ocC, rd), 0.0);
+            let d2C = max(dot(ocC, ocC) - tcC * tcC, 0.0);
+            if (d2C * 96.0 < 10.0) {
+                let visC = smoothstep(-0.04, 0.10, plateDepth - tcC);
+                if (visC > 0.001) {
+                    let attC = exp(-tcC * 0.15) * visC;
+                    var contrib = vec3<f32>(0.0);
+                    if (d2C * 96.0 < 10.0) {
+                        contrib = contrib + vec3<f32>(1.0, 0.50, 0.18) * (0.58 * flick * lit) / (1.0 + d2C * 96.0);
+                    }
+                    if (d2C * 260.0 < 10.0) {
+                        contrib = contrib + vec3<f32>(1.0, 0.76, 0.40) * (0.30 * lit) / (1.0 + d2C * 260.0);
+                    }
+                    glowEnv = glowEnv + contrib * attC;
+                }
+            }
         }
         // Extinguished candle: mask the baked flame blob in the plate.
         let unlit = 1.0 - clamp(lit, 0.0, 1.0);
@@ -5112,6 +5207,9 @@ fn fsDynamic(in: VOut) -> DynOut {
         outDepth = orbDepth;
     }
 
+    // Live cursor-tracking eyes composited over the baked dark sockets.
+    let gaze = ghostGazeLight(ro, rd);
+    col = col * (1.0 - gaze.a) + gaze.rgb * expo;
     // 3D shot-trajectory guide (world-space braided beam + endpoint bead),
     // depth-tested against final scene/orb depth before film post.
     col = col + aimGuideLight(ro, rd, outDepth) * expo;

@@ -368,7 +368,7 @@ export class Game extends Layout {
             "bg_apparish",
             "bg_gilded",
             "bg_checkpoint",
-            "bg_seance",
+            "bg_unresolved",
         ];
         let bi = 0;
         while (bi < bgNames.length) {
@@ -378,9 +378,9 @@ export class Game extends Layout {
         }
     }
 
-    // Pick one of the Apparish tracks by level/mode. Menu screens use the
-    // dedicated seance parlor loop; campaign levels rotate across all six
-    // gameplay tracks so consecutive stages never share a score.
+    // Pick one of the Apparish tracks by level/mode. Menu screens use The
+    // Unresolved Waltz; campaign levels rotate across the six score beds so
+    // consecutive stages never share a track.
     private desiredMusicBank(): i32 {
         if (this.isMenuScreen()) { return 6; }
         if (this.sim.mode == MODE_CAMPAIGN) {
@@ -2740,6 +2740,8 @@ export class Game extends Layout {
     override draw(renderer: Renderer): void {
         if (this.isMenuScreen()) {
             this.gfx.trackVariant = 0;
+            this.gfx.gazeX = this.ptrX;
+            this.gfx.gazeY = this.ptrY;
             // On the title the command dock covers the lower front arcs;
             // cull attract orbs that would peek out behind its buttons.
             if (this.screen == SCREEN_TITLE) {
@@ -2757,6 +2759,8 @@ export class Game extends Layout {
             );
         } else {
             this.gfx.trackVariant = this.sim.trackVariant;
+            this.gfx.gazeX = this.ptrX;
+            this.gfx.gazeY = this.ptrY;
             this.gfx.aimGuide = this.screen == SCREEN_PLAY
                 && this.sim.state == STATE_PLAYING
                 && !(this.tutOn && this.tutIsCard(this.tutStep))

@@ -191,6 +191,10 @@ export class RenderCore {
     camTime: f32 = 0.0;
     camPx: f32 = 0.0;
     camPy: f32 = 0.0;
+    // Raw normalised pointer (-1..1) for the ghost's live gaze; h9.xy is
+    // unread by the static camera projection, so it carries gaze to the shader.
+    gazeX: f32 = 0.0;
+    gazeY: f32 = 0.0;
     camShake: f32 = 0.0;
     camZoom: f32 = 0.0;
     menuDrift: bool = false;
@@ -953,9 +957,9 @@ export class RenderCore {
         this.wf(132, lki);
         this.wf(136, winGlow);
         this.wf(140, <f32>this.trackVariant);
-        // h9
-        this.wf(144, px);
-        this.wf(148, py);
+        // h9.xy carries live cursor gaze; camera presentation stays CPU-side.
+        this.wf(144, this.gazeX);
+        this.wf(148, this.gazeY);
         this.wf(152, shake);
         this.wf(156, zoom);
         // h10.w = full shader quality (1.0; static bake + dynamic pass are full quality)
@@ -1045,8 +1049,8 @@ export class RenderCore {
         this.wf(132, -1.0);
         this.wf(136, 0.0);
         this.wf(140, 0.0);
-        this.wf(144, px);
-        this.wf(148, py);
+        this.wf(144, this.gazeX);
+        this.wf(148, this.gazeY);
         this.wf(152, shake);
         this.wf(156, zoom);
         this.wf(160, 0.0);

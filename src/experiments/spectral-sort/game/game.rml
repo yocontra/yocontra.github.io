@@ -109,7 +109,7 @@
     <AudioAsset file="audio/bg_checkpoint.mp3" name="bg_checkpoint" id="0:149"/>
     <AudioAsset file="audio/bg_gilded.mp3" name="bg_gilded" id="0:150"/>
     <AudioAsset file="audio/bg_hollows.mp3" name="bg_hollows" id="0:151"/>
-    <AudioAsset file="audio/bg_seance.mp3" name="bg_seance" id="0:152"/>
+    <AudioAsset file="audio/bg_unresolved.mp3" name="bg_unresolved" id="0:152"/>
     <AudioAsset file="audio/bg_waltz.mp3" name="bg_waltz" id="0:153"/>
     <BlobAsset file="textures/hdri_rgbe.bin" name="hdriRgbe" id="0:144"/>
     <BlobAsset file="textures/pbr_atlas.bin" name="pbrAtlas" id="0:145"/>

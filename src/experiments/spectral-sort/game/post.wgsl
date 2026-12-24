@@ -410,19 +410,20 @@ fn fs_main(in: VOut) -> PostOut {
     // ---- Subtle multi-tap bloom from linear HDR highlights (subtle at rest,
     // swelling gently on pops / resonant / burst / ghost manifests).
     let b0 = softBloom(cur.rgb, 1.10, 0.58);
-    var bloom = b0 * 0.42;
+    var bloom = b0 * 0.46;
     let tightR = 0.0042 * res.y;
     let midR = 0.0135 * res.y;
-    for (var i = 0; i < 8; i = i + 1) {
-        let inner = i < 4;
-        let ang = f32(i) * 1.5707963 + select(0.0, 0.392699, inner);
+    // Four diagonal taps at a blended tight/mid radius replace the old 8-tap
+    // two-ring kernel: half the full-res texture fetches, same soft bloom.
+    let bloomR = tightR + (midR - tightR) * 0.62;
+    for (var i = 0; i < 4; i = i + 1) {
+        let ang = f32(i) * 1.5707963 + 0.7853982;
         let dir = vec2<f32>(cos(ang), sin(ang));
-        let rr = select(midR, tightR, inner);
-        let off = dir * rr / res;
+        let off = dir * bloomR / res;
         let s = textureSampleLevel(srcTex, srcSamp, clamp(uv + off, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
-        bloom = bloom + softBloom(s, select(1.02, 1.10, inner), 0.54) * select(0.24, 0.34, inner);
+        bloom = bloom + softBloom(s, 1.06, 0.55) * 0.38;
     }
-    bloom = bloom / 2.50;
+    bloom = bloom / 1.85;
     let coreMx = max(cur.rgb.r, max(cur.rgb.g, cur.rgb.b));
     let coreMn = min(cur.rgb.r, min(cur.rgb.g, cur.rgb.b));
     let coreChroma = (coreMx - coreMn) / max(coreMx, 1e-4);

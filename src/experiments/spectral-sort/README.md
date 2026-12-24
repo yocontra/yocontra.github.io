@@ -121,8 +121,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 - **Background music (7 embedded MP3s, lifted from `../apparish-audio-memory`):**
   tracks transcoded to 44.1 kHz stereo 96 kbps and declared as `AudioAsset`s:
   `bg_hollows`, `bg_cathedral`, `bg_waltz`, `bg_apparish`, `bg_gilded`,
-  `bg_checkpoint` and the menu/seance loop `bg_seance`. Rive's native audio runtime
-  loops the current score at 0.24 volume; menus use `bg_seance`, campaign levels rotate
+  `bg_checkpoint` and the menu score `bg_unresolved` (The Unresolved Waltz). Rive's
+  native audio runtime loops the current score at 0.24 volume; menus use `bg_unresolved`,
+  campaign levels rotate
   the six gameplay tracks by level (daily/weekly by seed and week modifier, Midnight
   Loop by wave), and transitions stop the old track with a short fade. Mute stops/fades
   the score; unmute restarts the active track. The web host no longer builds a Web Audio
@@ -160,8 +161,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
        never smear).
     2. **Velocity motion blur:** 180° shutter integration along camera + pearl velocity
        (skipped under 0.35 px).
-    3. **Subtle bloom:** 8-tap linear HDR two-ring bloom with pale-core protection and
-       cue-reactive spectral lift.
+    3. **Subtle bloom:** 4-tap diagonal linear HDR ring bloom plus core with pale-core
+       protection and cue-reactive spectral lift (half the texture fetches of the old
+       two-ring kernel at the same native resolution).
     4. **Cinematic finish:** ACES hue-preserving filmic tonemap, chapter far-room/fog
        grade, split-tone/gold protection, reactive flash/burst/lose/danger overlays,
        soft vignette and restrained 35mm grain.
@@ -249,6 +251,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   a gauze shroud trailing to the base. The apparition is remapped into the
   camera-projected orb space so the face sits at the visual centre and the full
   hood and shroud fill the orb while staying inside its circular silhouette.
+  The baked plate keeps only the dark almond sockets; live irises, pupils and
+  catchlights are composited each frame in `ghostGazeLight` along the refracted
+  cloche ray and track the cursor (`h9.xy`, raw pointer −1..1) inside the sockets.
   `ghostOrbEmission`/`ghostOrbOpacity` drive the pale mask, occult cowl shadow
   and translucent folds, with counter-orbiting vortex arcs, electric ribbons
   and orbiting motes kept around it. Softened window-grid
@@ -260,8 +265,8 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   once at bake — depth-masked DOF gather, far-room chapter grades and linear aerial
   perspective into an RGBA16F linear HDR plate (depth in alpha); `fxaa.wgsl` smooths
   static geometry once. `post.wgsl` runs every frame: TAA resolve with history
-  reprojection, 180° velocity motion blur from camera+pearl vectors, 8-tap multi-ring
-  bloom, ACES hue-preserving filmic tonemap, protected jewel/warm practical treatment,
+  reprojection, 180° velocity motion blur from camera+pearl vectors, 4-tap ring bloom,
+  ACES hue-preserving filmic tonemap, protected jewel/warm practical treatment,
   reactive flash/burst/lose/danger overlays, vignette, fine grain and dither. Outputs to
   the display canvas plus the linear HDR history target.
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
