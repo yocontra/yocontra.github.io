@@ -82,6 +82,22 @@ export const CUR_VIEW_OFFSET: u32 = 1280;
 export const PREV_VIEW_OFFSET: u32 = 1296;
 export const PREV_JITTER_OFFSET: u32 = 1312;
 export const PREV_ORBS_OFFSET: u32 = 1328;
+// Menu attract-mode procession: 20 draped pearls at 0.020 path-units/s.
+// The last slice of each phase is spent physically falling into the carved
+// veil well instead of wrapping abruptly at the track end.
+export const DEMO_ORB_COUNT: i32 = 20;
+export const DEMO_FLOW_SPEED: f32 = 0.020;
+export const DEMO_FALL_FRAC: f32 = 0.012;
+const DEMO_FALL_DUR: f32 = 0.60;
+const DEMO_SPAWN_FRAC: f32 = 0.010;
+// Monotonic event counter: increments each time an attract pearl enters the
+// well drop (one every 2.5 s). Main uses it to trigger the basin drain SFX.
+export function demoDropKey(t: f32): i32 {
+    let raw = t * DEMO_FLOW_SPEED * <f32>DEMO_ORB_COUNT;
+    let threshold = <f32>DEMO_ORB_COUNT * (1.0 - DEMO_FALL_FRAC);
+    let frac = threshold - <f32>Math.floor(<f64>threshold);
+    return <i32>Math.floor(<f64>(raw - frac));
+}
 const HDRI_W: u32 = 512;
 const HDRI_H: u32 = 256;
 const PBR_W: u32 = 512;
@@ -1040,15 +1056,53 @@ export class RenderCore {
         this.wf(172, this.quality);
 
         let count = 0;
-        let trackN = 20;
+        let trackN = DEMO_ORB_COUNT;
+        let baseR: f32 = 0.072;
+        let endR: f32 = TRACK_LANE_R[4];
+        let endA: f32 = TRACK_LANE_A1[4];
+        let ex = this.demoRX * endR * <f32>Math.cos(<f64>endA);
+        let ez = TRACK_Z0 + TRACK_RZ * endR * <f32>Math.sin(<f64>endA);
+        let fallS: f32 = -1.0;
+        let fallHue: f32 = 0.0;
         for (let i = 0; i < trackN; i++) {
-            let u = <f32>i / <f32>trackN + t * 0.020;
-            this.demoPathAt(u);
-            let ox = this.demoPX;
-            let oz = this.demoPZ;
-            // Chain orbs rest on the carved serpentine cradle crown (slab top
-            // at 0.122) with their full silhouettes clearing the brass rails.
-            let oy = 0.194 + 0.004 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
+            let raw = <f32>i / <f32>trackN + t * DEMO_FLOW_SPEED;
+            let cyc = raw - <f32>Math.floor(<f64>raw);
+            let ox: f32 = 0.0;
+            let oy: f32 = 0.194;
+            let oz: f32 = 0.0;
+            let rr: f32 = baseR;
+            let flash: f32 = 0.0;
+            if (cyc >= 1.0 - DEMO_FALL_FRAC) {
+                // Peel over the veil well: spiral inward under the same gravity
+                // and swirl the gameplay drain pearls use. The baked well lip and
+                // deep shell occlude the sphere as it truly drops through the hole.
+                let s = (cyc - (1.0 - DEMO_FALL_FRAC)) / DEMO_FALL_FRAC;
+                let theta = <f32>i * 1.7 + s * 5.8;
+                let rad = 0.052 * (1.0 - 0.72 * s) + 0.007;
+                ox = ex + <f32>Math.cos(<f64>theta) * rad;
+                oz = ez + <f32>Math.sin(<f64>theta) * rad;
+                let ft = s * DEMO_FALL_DUR;
+                let drop = 0.14 * ft + 5.6 * (0.36 * ft * ft + 0.08 * ft * ft * ft);
+                oy = 0.194 - drop;
+                flash = 0.46 * (1.0 - 0.70 * s);
+                fallS = s;
+                fallHue = <f32>(i % 5);
+            } else {
+                this.demoPathAt(cyc);
+                ox = this.demoPX;
+                oz = this.demoPZ;
+                oy = 0.194 + 0.004 * <f32>Math.sin(<f64>(t * 1.9 + <f32>i * 1.3));
+                if (cyc < DEMO_SPAWN_FRAC) {
+                    // New procession pearl rises out of the origin seal and
+                    // pops to full size; removes the abrupt wrap pop at u=0.
+                    let sp = cyc / DEMO_SPAWN_FRAC;
+                    let e = sp * sp * (3.0 - 2.0 * sp);
+                    let pop = 1.0 + 0.10 * <f32>Math.sin(<f64>(sp * 3.14159));
+                    rr = baseR * (0.22 + 0.78 * e) * pop;
+                    oy = oy - 0.045 * (1.0 - e);
+                    flash = 0.55 * (1.0 - e);
+                }
+            }
             let skipOrb = false;
             if (this.demoBottomY < 100000.0) {
                 this.project(ox, oy, oz, aspect);
@@ -1059,25 +1113,30 @@ export class RenderCore {
                 this.wf(dst, ox);
                 this.wf(dst + 4, oy);
                 this.wf(dst + 8, oz);
-                this.wf(dst + 12, 0.072);
+                this.wf(dst + 12, rr);
                 this.wf(dst + 16, <f32>(i % 5));
-                this.wf(dst + 20, 0.0);
+                this.wf(dst + 20, flash);
                 this.wf(dst + 24, 0.0);
                 this.wf(dst + 28, 0.0);
-                let s = count * 4;
-                this.orbPos[s] = ox;
-                this.orbPos[s + 1] = oy;
-                this.orbPos[s + 2] = oz;
-                this.orbPos[s + 3] = 0.072;
-                this.orbMeta[s] = <f32>(i % 5);
-                this.orbMeta[s + 1] = 0.0;
-                this.orbMeta[s + 2] = 0.0;
-                this.orbMeta[s + 3] = 0.0;
+                let s2 = count * 4;
+                this.orbPos[s2] = ox;
+                this.orbPos[s2 + 1] = oy;
+                this.orbPos[s2 + 2] = oz;
+                this.orbPos[s2 + 3] = rr;
+                this.orbMeta[s2] = <f32>(i % 5);
+                this.orbMeta[s2 + 1] = flash;
+                this.orbMeta[s2 + 2] = 0.0;
+                this.orbMeta[s2 + 3] = 0.0;
                 count += 1;
             }
         }
         this.wf(92, <f32>count);
         this.clearFx();
+        if (fallS >= 0.0) {
+            // Spectral ripple expands around the well mouth while a pearl drops.
+            let strength = 0.58 * (1.0 - 0.62 * fallS);
+            this.writeFxSlot(FX_OFFSET, ex, 0.12, ez, 0.085 + fallS * 0.46, fallHue, fallS, strength, 1.0);
+        }
         this.commitTemporal(prevVZ, prevSXF, prevSYF, count);
         let ubo = this.ubo;
         if (ubo != null) {

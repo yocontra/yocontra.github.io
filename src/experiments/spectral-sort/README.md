@@ -179,6 +179,10 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
     rendered pixel count (1.0 at ≤2.5 MP, 0.78 at 2.5–4.2 MP, 0.58 at 4.2–7 MP, 0.38 above),
     trimming post taps and raymarch steps while preserving native resolution, tonemap
     balance and the full-quality baked plate.
+  - **Menu attract mode:** 20 pearls flow along the front-arc labyrinth; a pearl reaching
+    the track end no longer vanishes or wraps — it spirals into the carved veil well under
+    gravity with true 3D well-lip occlusion, a spectral basin ripple, and a quiet drain
+    cue, while new pearls rise out of the origin seal.
   - **Camera presentation:** the stage camera is fixed in the baked plate. Impact shake,
     win/urgency zoom push and menu drift/zoom are applied as one 2D layer transform in
     `draw()` (the scale opens the margin for a clamped offset; at rest in gameplay this is

@@ -20,7 +20,7 @@ import {
     STATE_LOST,
     BURST_READY,
 } from "./sim";
-import { RenderCore } from "./render";
+import { RenderCore, demoDropKey } from "./render";
 import { DIFFICULTY_COUNT, DIFF_NORMAL, difficultyClamp } from "./difficulty";
 import { Hud, PlayView, TutInfo, HomeState, ResultInfo } from "./hud";
 import { LEVEL_COUNT, CHAPTER_COUNT, LEVELS_PER_CHAPTER } from "./levels";
@@ -121,6 +121,7 @@ export class Game extends Layout {
     scale: f64 = 1.0;
     time: f64 = 0.0;
     demoTime: f32 = 0.0;
+    demoDropKeyLast: i32 = -2147483647;
 
     screen: i32 = SCREEN_TITLE;
     booted: bool = false;
@@ -2285,6 +2286,19 @@ export class Game extends Layout {
 
         if (this.isMenuScreen()) {
             this.demoTime += <f32>dt;
+            if (this.screen == SCREEN_TITLE) {
+                let dk = demoDropKey(this.demoTime);
+                if (this.demoDropKeyLast == -2147483647) {
+                    this.demoDropKeyLast = dk;
+                } else if (dk != this.demoDropKeyLast) {
+                    this.demoDropKeyLast = dk;
+                    if (this.booted && this.transPhase == TRANS_NONE) {
+                        this.playSource(this.srcDrain, 0.34);
+                    }
+                }
+            } else {
+                this.demoDropKeyLast = -2147483647;
+            }
         }
 
         if (this.screen == SCREEN_PLAY) {
