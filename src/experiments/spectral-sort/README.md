@@ -133,8 +133,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 ## Rendering & performance — AAA HDR pipeline
 
 - **Pipeline (`render.as` + `scene.wgsl` + `plate.wgsl` + `post.wgsl` + `fxaa.wgsl`):**
-  one-time linear HDR lightmap bake + per-frame linear HDR temporal pipeline at full
-  native resolution.
+  one-time linear HDR lightmap bake + per-frame linear HDR dynamic pipeline at full
+  native resolution. No temporal history: edges are analytically antialiased so frames
+  are deterministic and flicker-free.
   - **GPU texture assets (`tools/gen-render-assets.ts`):** deterministic 512×256 Ward
     RGBE HDRI (stored as raw RGBA8, alpha = exponent per byte, uploaded unsigned-normalised
     with no decode/premultiply path) and a 512×512 PBR atlas (2×2 tiles of 256²: mahogany,
@@ -150,24 +151,17 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
     plate. All three passes are a one-time cost and always run at full quality for the
     cached plate.
   - **Per frame:** `scene.wgsl` `fsDynamicMain` samples the linear HDR plate once, merges
-    analytic pearl hits/glows, shades the nearest pearl in HDR, applies directional
-    key-light contact shadows + caustic pools under every pearl, adds emitter/ghost
-    glows, and writes MRT `[linear HDR radiance+depth, screen-space pearl velocity]` into
-    RGBA16F targets. `post.wgsl` then resolves:
-    1. **TAA:** Halton(2,3) sub-pixel ray jitter, ping-pong linear HDR history,
-       reprojection through current/previous 2D camera presentation and orb velocity,
-       depth rejection, local 4-neighbour variance clipping and motion-adaptive blend
-       weight (keeps crisp static edges while animated plasma, flames and particles
-       never smear).
-    2. **Velocity motion blur:** 180° shutter integration along camera + pearl velocity
-       (skipped under 0.35 px).
-    3. **Subtle bloom:** 4-tap diagonal linear HDR ring bloom plus core with pale-core
-       protection and cue-reactive spectral lift (half the texture fetches of the old
-       two-ring kernel at the same native resolution).
-    4. **Cinematic finish:** ACES hue-preserving filmic tonemap, chapter far-room/fog
+    analytic pearl hits/glows (with one-pixel analytic edge coverage in world space),
+    shades the nearest pearl in HDR, applies directional key-light contact shadows +
+    caustic pools under every pearl, adds merged emitter/ghost glows, and writes a single
+    linear HDR radiance+depth target. `post.wgsl` then runs:
+    1. **Subtle bloom:** 4-tap diagonal linear HDR ring bloom plus core with pale-core
+       protection and cue-reactive spectral lift at native resolution.
+    2. **Cinematic finish:** ACES hue-preserving filmic tonemap, chapter far-room/fog
        grade, split-tone/gold protection, reactive flash/burst/lose/danger overlays,
        soft vignette and restrained 35mm grain.
-       Output MRT is `[sRGB canvas, TAA-resolved linear HDR history]`.
+       Output is the display canvas only — no history texture, motion-blur taps or TAA
+       resolve are bound or written, so moving pearls stay stable with no temporal shimmer.
   - **PBR lighting:** HDRI image-based diffuse (SH9) and roughness-prefiltered specular
     reflections feed every opaque material; normal/roughness map detail perturbs surface
     normals and roughness consistently across wood, brass, ceramic/obsidian, wax, paper,
@@ -175,12 +169,11 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
     key/rim/candles/pearls; tight contact shadows, multi-scale AO and linear height/depth
     fog ground the scene.
   - **Native pixels with fill-rate-aware post tiers:** `computeTarget` sets the 3D target
-    to `round(layout × DPR)` with no pixel budget or resolution cap; the canvas, HDR/motion/
-    history targets and HUD all share the display's true pixel grid. To hold frame rate on
-    dense Retina/4K and high-DPI phone targets, per-frame shader/post quality steps down by
-    rendered pixel count (1.0 at ≤2.5 MP, 0.78 at 2.5–4.2 MP, 0.58 at 4.2–7 MP, 0.38 above),
-    trimming post taps and raymarch steps while preserving native resolution, tonemap
-    balance and the full-quality baked plate.
+    to `round(layout × DPR)` with no pixel budget or resolution cap; the canvas, HDR target
+    and HUD all share the display's true pixel grid. To hold frame rate on dense Retina/4K
+    and high-DPI phone targets, the bake quality steps down by rendered pixel count (1.0 at
+    ≤2.5 MP, 0.70 at 2.5–4 MP, 0.50 at 4–7 MP, 0.34 above), trimming raymarch and static
+    post work while preserving native resolution, tonemap balance and the dynamic pass.
   - **Menu attract mode:** 20 pearls flow along the front-arc labyrinth; a pearl reaching
     the track end no longer vanishes or wraps — it spirals into the carved veil well under
     gravity with true 3D well-lip occlusion, a spectral basin ripple, and a quiet drain
@@ -235,9 +228,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   bottom caustic, directional Fresnel contour, widened studio highlight banks, warm
   candle bounce, neighbour contact AO, and per-pearl directional key-light contact
   shadows + caustic pools. Micro normal/roughness detail from the PBR atlas and
-  roughness-prefiltered HDRI reflections tie the pearls to the scene lighting. Temporal
-  anti-aliasing with sub-pixel jitter replaces the old per-silhouette supersample;
-  velocity vectors feed motion blur and TAA. All 5 hues and
+  roughness-prefiltered HDRI reflections tie the pearls to the scene lighting. The
+  silhouette uses analytical one-pixel edge coverage derived from ray-sphere distance, so
+  pearls stay smooth while moving without temporal jitter or history. All 5 hues and
   veiled/cracked/wild/cursed/lead/resonant variants remain, and the HUD held/next orbs
   reuse the same layered crystal depth with soft caustic pools (no hard white seam).
 - **Apparition:** a compact circular crystal orb centered above the front-arc fan — no
@@ -264,11 +257,10 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 - **Plate (`plate.wgsl` + `fxaa.wgsl`) & final post (`post.wgsl`):** `plate.wgsl` runs
   once at bake — depth-masked DOF gather, far-room chapter grades and linear aerial
   perspective into an RGBA16F linear HDR plate (depth in alpha); `fxaa.wgsl` smooths
-  static geometry once. `post.wgsl` runs every frame: TAA resolve with history
-  reprojection, 180° velocity motion blur from camera+pearl vectors, 4-tap ring bloom,
-  ACES hue-preserving filmic tonemap, protected jewel/warm practical treatment,
-  reactive flash/burst/lose/danger overlays, vignette, fine grain and dither. Outputs to
-  the display canvas plus the linear HDR history target.
+  static geometry once. `post.wgsl` runs every frame: 4-tap ring bloom, ACES
+  hue-preserving filmic tonemap, protected jewel/warm practical treatment, reactive
+  flash/burst/lose/danger overlays, vignette, fine grain and dither. Outputs only to the
+  display canvas.
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). All
@@ -316,19 +308,19 @@ game/
   main.as          screens, input, tutorial, modes, save v4, stats/toasts, results,
                    audio/haptics, camera modifiers, host bridge writes (cursor, musicTrack,
                    musicMute), aim-guide projection
-  render.as        GPU renderer, UBO v3 (2352 B, 32 orbs + 2 world shockwave FX + temporal/jitter/previous-orb state),
+  render.as        GPU renderer, UBO v5 (1264 B, 32 orbs + 2 world shockwave FX),
                    raw HDRI/PBR texture upload, one-time HDR plate bake, full-native-pixel
-                   MRT dynamic + TAA/motion-blur/bloom final passes, ping-pong history, 2D camera
+                   dynamic + bloom final passes, no temporal targets, 2D camera
                    presentation, project()/screenToPlane()
   hud.as           reusable ControlSpec/drawControl toolkit + all screens; Zuma play HUD
                    (upper-window tutorial cards, Banish tray above the dock),
                    chapters/levels/album/pause/result (no 2D object VFX)
   scene.wgsl       gothic séance scene: static bake branch (raymarch + HDRI/PBR shading +
-                   contact shadows) and dynamic MRT branch (plate sample + analytic pearls +
-                   glows + contact shadows + velocity); HDRI SH/PBR helpers
+                   contact shadows) and dynamic branch (plate sample + analytic pearls +
+                   edge AA + glows + contact shadows); HDRI SH/PBR helpers
   plate.wgsl       bake-only linear HDR plate pass: DOF + chapter far grade + aerial perspective
-  post.wgsl        per-frame final post: TAA resolve + velocity motion blur + multi-ring bloom +
-                   ACES tonemap/grade/reactive overlays; outputs canvas + linear HDR history
+  post.wgsl        per-frame final post: 4-tap diagonal bloom + ACES tonemap/grade/reactive
+                   overlays; outputs canvas only
   fxaa.wgsl        bake-only FXAA pass over the static HDR plate (depth preserved)
   textures/        generated hdri_rgbe.bin (512×256 RGBA8 RGBE), pbr_atlas.bin (512×512 RGBA8),
                    hdri_sh.txt (diffuse SH constants)
@@ -344,13 +336,11 @@ lookdev/           look-dev Rive project (4 art directions; macro = chosen)
 public/experiments/spectral-sort/spectral-sort.riv  published signed game
 ```
 
-### UBO v3 layout (2352 bytes)
+### UBO v5 layout (1264 bytes)
 
 Header `h0..h10` (offsets 0..172) + `orbs[32]` at 176 (stride 32, 1024 B) + two transient
-world-space shockwave FX slots (64 B at 1200..1263) + temporal state at 1264..1327
-(`post0` jitter/frame/historyValid, `curView`, `prevView`, `prevJitter`/format) +
-`prevOrbs[32]` at 1328 (1024 B) for analytic pearl velocity. Static bake uses the same
-frame prefix with all dynamic tables zeroed.
+world-space shockwave FX slots (64 B at 1200..1263). Static bake uses the same frame
+prefix with all dynamic tables zeroed; there is no temporal/history state.
 
 - `h10.z` = chapter palette index 0..11; `h10.w` = per-frame shader/post quality tier
   selected from rendered pixel count (static bake always writes/uses full quality).
@@ -417,20 +407,18 @@ bun run build
   vortex orb, cushioned orbs, readable Banish meter and all five front-arc laps read
   cleanly with side safe margins.
 - **Headless benchmark (`rive game --bench=120`, 1920×1080 @1x):** build
-  **21,766,199 bytes**; advance mean 0.327 ms / p50 0.053 ms / p95 0.235 ms (single
-  first-frame boot hit 16.865 ms); render p50 **1.296 ms**, mean 6.587 ms, p95 29.077 ms,
-  max 133.190 ms measured while the shared host carried load average ~300 (the render tail
-  is host GPU-scheduler contention, not per-frame script or memory growth); memory steady
-  **94 → 94 wasm pages**. Native resolution is kept everywhere; dense targets step
-  post/raymarch quality (.70 above 2.5 MP, .50 above 4 MP, .34 above 7 MP). Per-frame
-  pearl reflection uses one analytic plane + HDRI environment (the extra SSR probe was
-  removed), halo cutoff is tighter, orb contact AO is O(1), aim-guide trig/exp is gated to
-  the beam neighborhood, and shot collision uses cached camera projection.
+  **23,806,931 bytes**; advance mean 0.194 ms / p50 0.035 ms / p95 0.104 ms / max 8.184 ms;
+  render p50 **0.836 ms**, mean 6.259 ms, p95 28.448 ms, max 67.439 ms measured while the
+  shared host carried load average ~233 (the p95/max tail is host scheduling contention,
+  not memory growth); memory steady **92 → 92 wasm pages**. Native resolution is kept
+  everywhere. This pass removed the full-res motion/history MRTs, TAA history sampling,
+  velocity motion blur, and per-frame HUD `Path` allocations, and added analytic pearl
+  edge coverage plus merged ghost halo evaluation.
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,
-  and dense level 61 held 59.95–60.04 fps. The HDRI/PBR/TAA pipeline was not re-measured
-  on the simulator in this pass; headless full-HD stays at 60 fps.
+  and dense level 61 held 59.95–60.04 fps. The temporal-free analytic-AA pipeline was not
+  re-measured on the simulator in this pass.
 - **Web checks:** `bunx biome check` on `web/Game.tsx` and `tools/gen-levels.ts` is clean,
   and `bunx oxlint --deny-warnings` on the Spectral Sort web/tools is clean. Repo-wide
   `format:check`/`astro check`/`bun run build` still have prior unrelated issues outside

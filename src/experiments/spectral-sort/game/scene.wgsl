@@ -1,8 +1,7 @@
 // Spectral Sort — game scene pass (raymarched, WGSL).
 // Look 01: Séance Table — macro product photography.
 // Writes linear HDR radiance in rgb and ray distance in alpha.
-// UBO v4 (2352 bytes): h0..h10, orbs[32] at offset 176 (stride 32), fx0..fx3,
-// post0/curView/prevView/prevJitter, and prevOrbs[32] for temporal history.
+// UBO v5 (1264 bytes): h0..h10, orbs[32] at offset 176 (stride 32), fx0..fx3.
 
 const PI: f32 = 3.14159265;
 const TAU: f32 = 6.28318530;
@@ -30,11 +29,6 @@ struct Frame {
     fx1: vec4<f32>,  // slot 0 info: hue, age 0..1, strength, kind
     fx2: vec4<f32>,  // shockwave slot 1: centre xyz, ring radius
     fx3: vec4<f32>,  // slot 1 info
-    post0: vec4<f32>,  // temporal jitter x/y in px, frame index, historyValid
-    curView: vec4<f32>, // viewZ, shiftX frac, shiftY frac, 0
-    prevView: vec4<f32>, // prevViewZ, prevShiftX frac, prevShiftY frac, 0
-    prevJitter: vec4<f32>, // prevJitter x/y px, dt, halfFloatMotion flag
-    prevOrbs: array<OrbU, 32>,
 };
 
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -4718,7 +4712,6 @@ fn haloFast(ro: vec3<f32>, rd: vec3<f32>, lp: vec3<f32>, lc: vec3<f32>, k: f32, 
 
 struct DynOut {
     @location(0) color: vec4<f32>,
-    @location(1) motion: vec4<f32>,
 };
 
 // Live spectral eyes: refract through the crystal cloche, intersect the ghost
@@ -4863,10 +4856,7 @@ fn fsDynamic(in: VOut) -> DynOut {
 
     let cam = cameraBasis(aspect);
     let ro = cam.ro;
-    // Sub-pixel TAA jitter changes only the analytic ray; the baked plate is
-    // sampled at the stable pixel centre so static backgrounds stay rock solid.
-    let uvRay = uv + F.post0.xy / F.h0.zw;
-    let rd = cameraRay(cam, uvRay, aspect);
+    let rd = cameraRay(cam, uv, aspect);
 
     let plate = textureSampleLevel(plateTex, plateSamp, uv, 0.0);
     var col = plate.rgb;
@@ -4891,6 +4881,10 @@ fn fsDynamic(in: VOut) -> DynOut {
     var orbShaded = false;
     var bestT: f32 = 1e9;
     var bestI: i32 = -1;
+    var bestCov: f32 = 0.0;
+    // Key light direction is constant; hoist it out of the per-orb loop.
+    let kdir0 = keyDir();
+    let ky0 = max(kdir0.y, 0.22);
     // Table/track-plane contact shadow receiver. Select whichever of the raised
     // track top or tabletop the ray actually hits (within a tight depth tolerance)
     // so pearls seat visually on the lacquer with soft contact shadow + caustic.
@@ -4924,6 +4918,11 @@ fn fsDynamic(in: VOut) -> DynOut {
             if (d2O * 28.0 < 10.0) {
                 let c = qq - r * r;
                 let disc = b * b - c;
+                // Analytic edge coverage (one-pixel filter in world units):
+                // deterministic AA for moving/still pearls with no TAA.
+                let pxWorld = 2.0 * max(-b, 0.05) / (cam.focal * F.h0.w);
+                let edgeW = max(pxWorld * 0.55, 0.00035);
+                let covO = 1.0 - smoothstep(r - edgeW, r + edgeW, sqrt(d2O));
                 let zv = i32(o.info.z + 0.5);
                 let ok = zv & 7;
                 var hc = hue(i32(o.info.x + 0.5)) * 0.55;
@@ -4953,10 +4952,8 @@ fn fsDynamic(in: VOut) -> DynOut {
                         let gshC = 1.0 - smoothstep(r * 0.20, r * 1.38, gr);
                         // Key-light cast shadow: project the pearl centre onto the
                         // receiver along the moon key, with a softer directional penumbra.
-                        let kdir = keyDir();
-                        let ky = max(kdir.y, 0.22);
-                        let sx = o.pos.x - kdir.x * (o.pos.y / ky);
-                        let sz = o.pos.z - kdir.z * (o.pos.y / ky);
+                        let sx = o.pos.x - kdir0.x * (o.pos.y / ky0);
+                        let sz = o.pos.z - kdir0.z * (o.pos.y / ky0);
                         let ds2 = (gpx - sx) * (gpx - sx) + (gpz - sz) * (gpz - sz);
                         let gshD = 1.0 - smoothstep(r * 0.42, r * 2.55, sqrt(ds2));
                         groundShade = max(groundShade, max(gshC * 0.72, gshD * 0.46));
@@ -4975,11 +4972,21 @@ fn fsDynamic(in: VOut) -> DynOut {
                     let bloomO = hcSpec * (0.16 + 0.12 * fl) / (1.0 + d2O * 9.0);
                     glowOrb = glowOrb + (specO + wideO + bloomO) * fallO;
                 }
-                if (disc > 0.0) {
-                    let tHit = -b - sqrt(disc);
-                    if (tHit > 0.001 && tHit < bestT) {
-                        bestT = tHit;
-                        bestI = i;
+                if (covO > 0.001) {
+                    if (disc > 0.0) {
+                        let tHit = -b - sqrt(disc);
+                        if (tHit > 0.001 && tHit < bestT) {
+                            bestT = tHit;
+                            bestI = i;
+                            bestCov = covO;
+                        }
+                    } else {
+                        let tMiss = -b;
+                        if (tMiss > 0.05 && tMiss < bestT) {
+                            bestT = tMiss;
+                            bestI = i;
+                            bestCov = covO;
+                        }
                     }
                 }
             }
@@ -5026,18 +5033,18 @@ fn fsDynamic(in: VOut) -> DynOut {
         }
     }
 
-    // Temporal anti-aliasing replaces the old 9-tap silhouette supersample:
-    // one HDR pearl shade per pixel plus sub-pixel jitter in TAA gives a
-    // cleaner silhouette at lower cost.
+    // Analytical orb edges are antialiased in world space above, so the pearl
+    // silhouette is stable frame to frame without any temporal accumulation.
     var orbDepth: f32 = plateDepth;
     if (bestI >= 0) {
         let heldBest = F.orbs[bestI].info.y > 0.7;
         if (bestT < plateDepth + 0.004 || heldBest) {
             let hp = ro + rd * bestT;
             let hn = normalizeSafe(hp - F.orbs[bestI].pos.xyz);
-            col = shadeOrb(hp, hn, rd, bestI) * expo;
+            let shaded = shadeOrb(hp, hn, rd, bestI) * expo;
+            col = mix(col, shaded, clamp(bestCov, 0.0, 1.0));
             orbDepth = bestT;
-            orbShaded = true;
+            orbShaded = bestCov > 0.55;
         }
     }
 
@@ -5046,24 +5053,27 @@ fn fsDynamic(in: VOut) -> DynOut {
     let hsF = heroScale();
     let hkF = 1.0 / (hsF * hsF);
     let ghc = gcolF * (0.42 + 0.52 * mood + 0.42 * flash + 0.32 * ghostPop + 0.28 * wg);
-    // Two nested ghost halos share a centre; one closest-approach + exp feeds both.
-    let ghostCtr = ghostLocal(vec3<f32>(0.0), ghostBob()) * hsF + vec3<f32>(0.0, 0.0, JAR_Z);
+    // All ghost halo lobes share one centre: one closest-approach, visibility
+    // and attenuation evaluation feeds every lobe instead of five passes.
+    let ghostCtr = vec3<f32>(0.0, (GHOST_ORB_Y + ghostBob()) * hsF, JAR_Z);
     let ocG0 = ghostCtr - ro;
-    let tcG0 = max(dot(ocG0, rd), 0.0);
-    let d2G0 = max(dot(ocG0, ocG0) - tcG0 * tcG0, 0.0);
-    if (d2G0 * 34.0 * hkF < 10.0) {
+    let tcGRaw = dot(ocG0, rd);
+    let tcG0 = max(tcGRaw, 0.0);
+    let d2G0 = max(dot(ocG0, ocG0) - tcGRaw * tcGRaw, 0.0);
+    if (d2G0 * 9.0 * hkF < 10.0) {
         let visG0 = smoothstep(-0.04, 0.10, plateDepth - tcG0);
         if (visG0 > 0.001) {
             let attG0 = exp(-tcG0 * 0.15) * visG0;
             let gHue2 = mix(gcolF, C_GOLD, 0.42 * wg) * (0.40 + 0.34 * ghostPop + 0.24 * flash);
-            glowEnv = glowEnv + attG0 * (ghc * 0.42 / (1.0 + d2G0 * 34.0 * hkF)
-                + gHue2 * 0.38 / (1.0 + d2G0 * 130.0 * hkF));
+            var gsum = ghc * 0.42 / (1.0 + d2G0 * 34.0 * hkF)
+                + gHue2 * 0.38 / (1.0 + d2G0 * 130.0 * hkF)
+                + mix(gcolF, vec3<f32>(0.80, 0.92, 1.0), 0.40) * (0.30 + 0.32 * ghostPop + 0.22 * flash) * 0.38 / (1.0 + d2G0 * 260.0 * hkF)
+                + mix(gcolF, palF.moon, 0.35) * (0.22 + 0.18 * mood + 0.22 * flash) * 0.36 / (1.0 + d2G0 * 9.0 * hkF);
+            if (wg > 0.01) {
+                gsum = gsum + C_GOLD * (0.52 * wg) / (1.0 + d2G0 * 10.0 * hkF);
+            }
+            glowEnv = glowEnv + attG0 * gsum;
         }
-    }
-    glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, GHOST_ORB_Y * hsF, JAR_Z + 0.03 * hsF), mix(gcolF, vec3<f32>(0.80, 0.92, 1.0), 0.40) * (0.30 + 0.32 * ghostPop + 0.22 * flash), 260.0 * hkF, plateDepth) * 0.38;
-    glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, GHOST_ORB_Y * hsF, JAR_Z + 0.02 * hsF), mix(gcolF, palF.moon, 0.35) * (0.22 + 0.18 * mood + 0.22 * flash), 9.0 * hkF, plateDepth) * 0.36;
-    if (wg > 0.01) {
-        glowEnv = glowEnv + haloFast(ro, rd, vec3<f32>(0.0, GHOST_ORB_Y * hsF, JAR_Z), C_GOLD * (0.52 * wg), 10.0 * hkF, plateDepth);
     }
 
     for (var c = 0; c < 3; c = c + 1) {
@@ -5113,7 +5123,7 @@ fn fsDynamic(in: VOut) -> DynOut {
 
     // Ghost flare: brighten the baked apparition inside the bell jar on pops
     // and flashes without re-running the cloche raymarch.
-    let gs = cameraProject(cam, ghostLocal(vec3<f32>(0.0), ghostBob()) * hsF + vec3<f32>(0.0, 0.0, JAR_Z), aspect);
+    let gs = cameraProject(cam, ghostCtr, aspect);
     let gd = vec2<f32>((uv.x - gs.x) * aspect, uv.y - gs.y) / max(0.20 * hsF * 0.18, 0.02);
     let gm = max(1.0 - dot(gd, gd), 0.0);
     let gboost = (0.10 * ghostPop + 0.12 * flash + 0.05 * mood + 0.08 * wg) * gm * gm;
@@ -5182,30 +5192,7 @@ fn fsDynamic(in: VOut) -> DynOut {
         let eyeR = exp(-pow(length(gq - vec2<f32>(gs * 0.26, -gs * 0.72)) / (gs * 0.11), 2.0));
         col = col - gCol * (eyeL + eyeR) * 0.42 * smoothstep(0.30, 0.58, wg) * fade;
     }
-    // MRT motion output: screen-space uv displacement of the hit pearl centre
-    // relative to the previous frame, plus coverage in alpha. Camera 2D drift
-    // is reprojected in post.wgsl from curView/prevView so static pixels have
-    // exact, analytically smooth motion vectors.
-    var motion = vec4<f32>(0.0);
-    var outDepth = plateDepth;
-    if (orbShaded && bestI >= 0) {
-        let o = F.orbs[bestI];
-        let po = F.prevOrbs[bestI];
-        var ov = vec2<f32>(0.0, 0.0);
-        if (po.pos.w > 0.001 && o.pos.w > 0.001) {
-            let cu = cameraProject(cam, o.pos.xyz, aspect);
-            let pu = cameraProject(cam, po.pos.xyz, aspect);
-            ov = cu - pu;
-        }
-        // Half-float targets store signed uv directly; 8-bit fallback stores
-        // signed velocity mapped into rg with enough range for fast launches.
-        if F.prevJitter.w > 0.5 {
-            motion = vec4<f32>(ov, 0.0, 1.0);
-        } else {
-            motion = vec4<f32>(ov * 2.0 + 0.5, 0.0, 1.0);
-        }
-        outDepth = orbDepth;
-    }
+    let outDepth = select(plateDepth, orbDepth, orbShaded);
 
     // Live cursor-tracking eyes composited over the baked dark sockets.
     let gaze = ghostGazeLight(ro, rd);
@@ -5215,7 +5202,6 @@ fn fsDynamic(in: VOut) -> DynOut {
     col = col + aimGuideLight(ro, rd, outDepth) * expo;
     var out: DynOut;
     out.color = vec4<f32>(max(col, vec3<f32>(0.0)), outDepth * 0.0625);
-    out.motion = motion;
     return out;
 }
 

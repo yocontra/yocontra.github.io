@@ -37,15 +37,6 @@
 @group(0) @binding(0) var srcTex: texture_2d<f32>;
 @group(0) @binding(1) var srcSamp: sampler;
 @group(0) @binding(2) var<uniform> F: Frame;
-@group(0) @binding(3) var motionTex: texture_2d<f32>;
-@group(0) @binding(4) var motionSamp: sampler;
-@group(0) @binding(5) var histTex: texture_2d<f32>;
-@group(0) @binding(6) var histSamp: sampler;
-
-struct OrbU {
-    pos: vec4<f32>,
-    info: vec4<f32>,
-};
 
 struct Frame {
     h0: vec4<f32>,
@@ -59,16 +50,6 @@ struct Frame {
     h8: vec4<f32>,
     h9: vec4<f32>,
     h10: vec4<f32>,
-    orbs: array<OrbU, 32>,
-    fx0: vec4<f32>,
-    fx1: vec4<f32>,
-    fx2: vec4<f32>,
-    fx3: vec4<f32>,
-    post0: vec4<f32>,
-    curView: vec4<f32>,
-    prevView: vec4<f32>,
-    prevJitter: vec4<f32>,
-    prevOrbs: array<OrbU, 32>,
 };
 
 struct VOut {
@@ -77,7 +58,6 @@ struct VOut {
 
 struct PostOut {
     @location(0) display: vec4<f32>,
-    @location(1) history: vec4<f32>,
 };
 
 @vertex
@@ -333,79 +313,13 @@ fn fs_main(in: VOut) -> PostOut {
     let farA: f32 = mix(10.3, 21.1, land);
     let farB: f32 = mix(12.5, 24.0, land);
 
-    // ---- Current linear HDR radiance + velocity.
+    // ---- Current linear HDR radiance. Orb and guide silhouettes are
+    // analytically antialiased in the dynamic scene pass; there is no temporal
+    // history, jitter or motion-blur resampling, so moving pearls stay stable
+    // and the post pass only pays for bloom.
     let cur = textureSampleLevel(srcTex, srcSamp, uv, 0.0);
     let curDepth = cur.a * 16.0;
-    let motionSample = textureSampleLevel(motionTex, motionSamp, uv, 0.0);
-    var orbVel = vec2<f32>(0.0, 0.0);
-    if F.prevJitter.w > 0.5 {
-        orbVel = motionSample.xy * motionSample.a;
-    } else {
-        // 8-bit fallback stores signed velocity in rg; keep it conservative.
-        let mv = motionSample.rg * 2.0 - 1.0;
-        orbVel = mv * 0.5 * select(0.0, 1.0, motionSample.a > 0.5);
-    }
-
-    // Camera 2D presentation (drift/zoom/shake) reprojects analytically from
-    // the same view transform applied by RenderCore.draw().
-    let curV = F.curView;
-    let prevV = F.prevView;
-    let curScreen = (uv - vec2<f32>(0.5)) * curV.x + vec2<f32>(0.5) + curV.yz;
-    let prevRaw = (curScreen - vec2<f32>(0.5) - prevV.yz) / max(prevV.x, 0.001) + vec2<f32>(0.5);
-    let camVel = uv - prevRaw;
-    let blurVel = camVel + orbVel;
-    let vPix = blurVel * res;
-    let historyValid = F.post0.w > 0.5;
-
-    // ---- Velocity-based motion blur: short 180-degree shutter integrated
-    // around the current sample. Skipped when sub-pixel so static gameplay
-    // pays nothing; orb motion vectors come from consecutive analytic centres.
-    var curCol = cur.rgb;
-    if (historyValid && length(vPix) > 0.35) {
-        let shutter = 0.34;
-        var acc = cur.rgb * 0.24;
-        for (var i = 0; i < 4; i = i + 1) {
-            let ft = (f32(i) + 0.5) / 4.0 - 0.5;
-            let uvs = clamp(uv + blurVel * (ft * shutter), vec2<f32>(0.001), vec2<f32>(0.999));
-            acc = acc + textureSampleLevel(srcTex, srcSamp, uvs, 0.0).rgb * 0.19;
-        }
-        curCol = acc;
-    }
-
-    // ---- Temporal anti-aliasing: reproject the previous resolved linear HDR
-    // history with sub-pixel jitter compensation (Halton jitter from
-    // RenderCore), depth rejection and a motion-adaptive resolve weight.
-    var resolved = curCol;
-    if (historyValid) {
-        let uvJ = uv + F.post0.xy / res;
-        let curScreenJ = (uvJ - vec2<f32>(0.5)) * curV.x + vec2<f32>(0.5) + curV.yz;
-        let prevRayJ = (curScreenJ - vec2<f32>(0.5) - prevV.yz) / max(prevV.x, 0.001) + vec2<f32>(0.5);
-        let histUv = prevRayJ - orbVel - F.prevJitter.xy / res;
-        if (histUv.x > 0.001 && histUv.x < 0.999 && histUv.y > 0.001 && histUv.y < 0.999) {
-            let hist = textureSampleLevel(histTex, histSamp, histUv, 0.0);
-            let histDepth = hist.a * 16.0;
-            let depthTol = max(0.16, curDepth * 0.025);
-            let depthOk = abs(histDepth - curDepth) < depthTol;
-            if depthOk {
-                // Variance clipping: bound the reprojected history by the
-                // current 4-neighbour colour box. Static edges keep their
-                // jittered temporal accumulation, while animated plasma,
-                // flames and particles cannot smear into ghosted trails.
-                let texel = vec2<f32>(1.0) / res;
-                let nbL = textureSampleLevel(srcTex, srcSamp, clamp(uv - vec2<f32>(texel.x, 0.0), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
-                let nbR = textureSampleLevel(srcTex, srcSamp, clamp(uv + vec2<f32>(texel.x, 0.0), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
-                let nbD = textureSampleLevel(srcTex, srcSamp, clamp(uv - vec2<f32>(0.0, texel.y), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
-                let nbU = textureSampleLevel(srcTex, srcSamp, clamp(uv + vec2<f32>(0.0, texel.y), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
-                let boxLo = min(curCol, min(min(nbL, nbR), min(nbD, nbU)));
-                let boxHi = max(curCol, max(max(nbL, nbR), max(nbD, nbU)));
-                let boxPad = (boxHi - boxLo) * 0.14 + vec3<f32>(0.0008);
-                let histClip = clamp(hist.rgb, boxLo - boxPad, boxHi + boxPad);
-                var alpha = clamp(0.07 + length(vPix) * 0.022, 0.07, 0.34);
-                if (motionSample.a > 0.5) { alpha = max(alpha, 0.30); }
-                resolved = mix(histClip, curCol, alpha);
-            }
-        }
-    }
+    let curCol = cur.rgb;
 
     // ---- Subtle multi-tap bloom from linear HDR highlights (subtle at rest,
     // swelling gently on pops / resonant / burst / ghost manifests).
@@ -432,7 +346,7 @@ fn fs_main(in: VOut) -> PostOut {
     let elec = clamp(0.45 * flash + 0.70 * resFlash + 0.55 * burst + 0.45 * ghostPop + 0.14 * combo, 0.0, 1.25);
     let bloomStr = 0.095 + 0.045 * combo + 0.30 * flash + 0.26 * resFlash + 0.38 * winGlow + 0.20 * burst + 0.14 * ghostPop;
     let bloomTint = mix(cg.bloom, vec3<f32>(1.08, 0.94, 0.72), clamp(winGlow * 0.42, 0.0, 0.42));
-    var col = resolved + bloom * bloomStr * bloomTint * coreProtect;
+    var col = curCol + bloom * bloomStr * bloomTint * coreProtect;
     // Spectral cyan-violet lift on strong cues, never a foggy veil.
     col = col + bloom * elec * 0.10 * vec3<f32>(0.34, 0.66, 1.18) * coreProtect;
 
@@ -631,10 +545,7 @@ fn fs_main(in: VOut) -> PostOut {
     col = col + vec3<f32>(dth);
 
     col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
-    // MRT result: display-space sRGB to the canvas, plus the TAA-resolved
-    // linear HDR radiance and depth for next frame's history texture.
     var out: PostOut;
     out.display = vec4<f32>(col, 1.0);
-    out.history = vec4<f32>(max(resolved, vec3<f32>(0.0)), cur.a);
     return out;
 }

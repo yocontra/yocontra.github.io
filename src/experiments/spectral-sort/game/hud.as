@@ -336,6 +336,12 @@ export class Hud {
     paintStroke: Paint = new Paint()..style = PaintStyle.stroke..join = StrokeJoin.round..cap = StrokeCap.round;
     paintShadow: Paint = new Paint()..color = Color.rgba(0, 0, 0, 150);
     paintText: Paint = new Paint();
+    // Reusable ring of Path objects: HUD redraws every frame, so allocating
+    // paths per primitive churned the script heap (GC frame spikes). A path
+    // is only reset after the ring wraps (thousands of draws later), always
+    // a later frame, never in the frame that drew it.
+    pathRing: StaticArray<Path?> = new StaticArray<Path?>(4096);
+    pathCursor: i32 = 0;
 
     // Reusable control scratch (reset before every drawControl call)
     ctrl: ControlSpec = new ControlSpec();
@@ -1167,8 +1173,21 @@ export class Hud {
 
     // ---- low level drawing helpers
 
+    private takePath(): Path {
+        let i = this.pathCursor;
+        this.pathCursor = (i + 1) & 4095;
+        let cached = this.pathRing[i];
+        if (cached == null) {
+            let fresh = new Path();
+            this.pathRing[i] = fresh;
+            return fresh;
+        }
+        cached.reset();
+        return cached;
+    }
+
     private pathRoundRect(x: f64, y: f64, w: f64, h: f64, r: f64): Path {
-        let p = new Path();
+        let p = this.takePath();
         let rr: f32 = <f32>Math.min(r, Math.min(w, h) * 0.5);
         let fx: f32 = <f32>x;
         let fy: f32 = <f32>y;
@@ -1188,7 +1207,7 @@ export class Hud {
     }
 
     private circlePath(cx: f64, cy: f64, r: f64): Path {
-        let p = new Path();
+        let p = this.takePath();
         let k93: f32 = <f32>(r * 0.5522847498);
         let fx: f32 = <f32>cx;
         let fy: f32 = <f32>cy;
@@ -1241,7 +1260,7 @@ export class Hud {
         let p = this.paintFill;
         p.blendMode = BlendMode.srcOver;
         p.gradient = Gradient.linear(Vector.xy(<f32>x, <f32>y), Vector.xy(<f32>x, <f32>(y + h)), stops);
-        let path = new Path();
+        let path = this.takePath();
         path.moveTo(Vector.xy(<f32>x, <f32>y));
         path.lineTo(Vector.xy(<f32>(x + w), <f32>y));
         path.lineTo(Vector.xy(<f32>(x + w), <f32>(y + h)));
@@ -1255,7 +1274,7 @@ export class Hud {
         let p = this.paintFill;
         p.blendMode = BlendMode.srcOver;
         p.gradient = Gradient.linear(Vector.xy(<f32>x, <f32>y), Vector.xy(<f32>(x + w), <f32>y), stops);
-        let path = new Path();
+        let path = this.takePath();
         path.moveTo(Vector.xy(<f32>x, <f32>y));
         path.lineTo(Vector.xy(<f32>(x + w), <f32>y));
         path.lineTo(Vector.xy(<f32>(x + w), <f32>(y + h)));
@@ -1289,7 +1308,7 @@ export class Hud {
 
     private drawArc(renderer: Renderer, cx: f64, cy: f64, r: f64, thickness: f64, color: Color, a0: f64, a1: f64, steps: i32 = 24): void {
         if (r <= 0.0) { return; }
-        let p = new Path();
+        let p = this.takePath();
         let n = steps < 3 ? 3 : steps;
         for (let i = 0; i <= n; i++) {
             let a = a0 + (a1 - a0) * (<f64>i / <f64>n);
@@ -1305,7 +1324,7 @@ export class Hud {
 
     private dashedArc(renderer: Renderer, cx: f64, cy: f64, r: f64, thickness: f64, color: Color, a0: f64, a1: f64, count: i32): void {
         if (r <= 0.0 || count <= 0) { return; }
-        let p = new Path();
+        let p = this.takePath();
         let total = a1 - a0;
         let seg = total / <f64>count;
         let dash = seg * 0.58;
@@ -1327,7 +1346,7 @@ export class Hud {
     }
 
     private drawLine(renderer: Renderer, x0: f64, y0: f64, x1: f64, y1: f64, thickness: f64, color: Color): void {
-        let p = new Path();
+        let p = this.takePath();
         p.moveTo(Vector.xy(<f32>x0, <f32>y0));
         p.lineTo(Vector.xy(<f32>x1, <f32>y1));
         this.paintStroke.gradient = null;
@@ -1337,7 +1356,7 @@ export class Hud {
     }
 
     private drawDiamond(renderer: Renderer, cx: f64, cy: f64, rx: f64, ry: f64, color: Color): void {
-        let p = new Path();
+        let p = this.takePath();
         p.moveTo(Vector.xy(<f32>cx, <f32>(cy - ry)));
         p.lineTo(Vector.xy(<f32>(cx + rx), <f32>cy));
         p.lineTo(Vector.xy(<f32>cx, <f32>(cy + ry)));
@@ -1350,7 +1369,7 @@ export class Hud {
     }
 
     private starPath(cx: f64, cy: f64, r: f64): Path {
-        let p = new Path();
+        let p = this.takePath();
         for (let i = 0; i < 10; i++) {
             let rr = (i & 1) == 0 ? r : r * 0.44;
             let a = -1.5707963 + <f64>i * 0.62831853;
@@ -1378,7 +1397,7 @@ export class Hud {
     }
 
     private drawChevron(renderer: Renderer, cx: f64, cy: f64, s: f64, color: Color, thickness: f64): void {
-        let p = new Path();
+        let p = this.takePath();
         p.moveTo(Vector.xy(<f32>(cx + s * 0.5), <f32>(cy - s)));
         p.lineTo(Vector.xy(<f32>(cx - s * 0.5), <f32>(cy)));
         p.lineTo(Vector.xy(<f32>(cx + s * 0.5), <f32>(cy + s)));
@@ -1435,7 +1454,7 @@ export class Hud {
 
     private addLine(renderer: Renderer, x0: f64, y0: f64, x1: f64, y1: f64, thickness: f64, color: Color): void {
         if (thickness <= 0.0) { return; }
-        let p = new Path();
+        let p = this.takePath();
         p.moveTo(Vector.xy(<f32>x0, <f32>y0));
         p.lineTo(Vector.xy(<f32>x1, <f32>y1));
         this.paintStroke.gradient = null;
@@ -1468,7 +1487,7 @@ export class Hud {
     }
 
     private addDiamond(renderer: Renderer, cx: f64, cy: f64, rx: f64, ry: f64, color: Color): void {
-        let p = new Path();
+        let p = this.takePath();
         p.moveTo(Vector.xy(<f32>cx, <f32>(cy - ry)));
         p.lineTo(Vector.xy(<f32>(cx + rx), <f32>cy));
         p.lineTo(Vector.xy(<f32>cx, <f32>(cy + ry)));
@@ -1983,7 +2002,7 @@ export class Hud {
     private drawCornerMarks(renderer: Renderer, x: f64, y: f64, w: f64, h: f64, s: f64, col: Color, pad: f64 = 10.0): void {
         // Single hairline corner brackets (no nested filigree): restrained editorial framing.
         if (s <= 2.0 || w < s * 2.0 + pad * 2.1 || h < s * 2.0 + pad * 2.1) { return; }
-        let p = new Path();
+        let p = this.takePath();
         for (let k = 0; k < 4; k++) {
             let left = (k % 2) == 0;
             let top = k < 2;
@@ -2058,7 +2077,7 @@ export class Hud {
     }
 
     private ellipsePath(cx: f64, cy: f64, rx: f64, ry: f64): Path {
-        let p = new Path();
+        let p = this.takePath();
         let kx: f32 = <f32>(rx * 0.5522847498);
         let ky: f32 = <f32>(ry * 0.5522847498);
         let fx: f32 = <f32>cx;
@@ -2090,7 +2109,7 @@ export class Hud {
     }
 
     private fillTri(renderer: Renderer, x0: f64, y0: f64, x1: f64, y1: f64, x2: f64, y2: f64, color: Color): void {
-        let p = new Path();
+        let p = this.takePath();
         p.moveTo(Vector.xy(<f32>x0, <f32>y0));
         p.lineTo(Vector.xy(<f32>x1, <f32>y1));
         p.lineTo(Vector.xy(<f32>x2, <f32>y2));
@@ -2102,7 +2121,7 @@ export class Hud {
     }
 
     private fillPoly4(renderer: Renderer, x0: f64, y0: f64, x1: f64, y1: f64, x2: f64, y2: f64, x3: f64, y3: f64, color: Color): void {
-        let p = new Path();
+        let p = this.takePath();
         p.moveTo(Vector.xy(<f32>x0, <f32>y0));
         p.lineTo(Vector.xy(<f32>x1, <f32>y1));
         p.lineTo(Vector.xy(<f32>x2, <f32>y2));
@@ -2258,7 +2277,7 @@ export class Hud {
     }
 
     private drawSpeaker(renderer: Renderer, cx: f64, cy: f64, s: f64, col: Color, muted: bool, th: f64 = 1.6): void {
-        let p = new Path();
+        let p = this.takePath();
         p.moveTo(Vector.xy(<f32>(cx - s * 0.60), <f32>(cy - s * 0.20)));
         p.lineTo(Vector.xy(<f32>(cx - s * 0.28), <f32>(cy - s * 0.20)));
         p.lineTo(Vector.xy(<f32>(cx + s * 0.10), <f32>(cy - s * 0.52)));
@@ -2406,7 +2425,7 @@ export class Hud {
 
     private drawArtSpecks(renderer: Renderer, x: f64, y: f64, w: f64, h: f64, seed: i32, sized: f64, col: Color): void {
         if (w < 8.0 || h < 8.0) { return; }
-        let p = new Path();
+        let p = this.takePath();
         let st = (<f64>seed * 0.137 + 0.317) - Math.floor(<f64>seed * 0.137 + 0.317);
         for (let i = 0; i < 9; i++) {
             st = st * 1.6180339887 + 0.7548776662; st = st - Math.floor(st);
