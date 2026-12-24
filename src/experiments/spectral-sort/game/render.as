@@ -158,6 +158,8 @@ export class RenderCore {
     // cheap dynamic pass over the cached plate.
     chapter: f32 = 0.0;
     bakeChapter: f32 = -1.0;
+    trackVariant: i32 = 0;
+    bakeVariant: i32 = -1;
     bakeW: i32 = 0;
     bakeH: i32 = 0;
     bakePending: bool = true;
@@ -407,6 +409,13 @@ export class RenderCore {
         if (!canvas.resize(<u32>rw, <u32>rh)) { return; }
         this.renderW = rw;
         this.renderH = rh;
+        let px: f64 = <f64>rw * <f64>rh;
+        // Keep native pixel resolution; trim post/complexity tiers on dense
+        // Retina/4K and high-DPI phone targets so fill-rate stays at 60 fps.
+        if (px > 7000000.0) { this.quality = 0.38; }
+        else if (px > 4000000.0) { this.quality = 0.58; }
+        else if (px > 2500000.0) { this.quality = 0.78; }
+        else { this.quality = 1.0; }
         this.createTargets(<u32>rw, <u32>rh);
     }
 
@@ -692,7 +701,7 @@ export class RenderCore {
         this.wbf(128, -2.0);
         this.wbf(132, -1.0);
         this.wbf(136, 0.0);
-        this.wbf(140, 1.0); // h8.w = static bake flag
+        this.wbf(140, <f32>this.trackVariant); // h8.w = per-level track variant
         this.wbf(144, 0.0);
         this.wbf(148, 0.0);
         this.wbf(152, 0.0);
@@ -745,6 +754,7 @@ export class RenderCore {
         pass3.finish();
 
         this.bakeChapter = chapter;
+        this.bakeVariant = this.trackVariant;
         this.bakeW = this.renderW;
         this.bakeH = this.renderH;
         this.bakePending = false;
@@ -929,7 +939,7 @@ export class RenderCore {
         this.wf(128, lhi);
         this.wf(132, lki);
         this.wf(136, winGlow);
-        this.wf(140, 0.0);
+        this.wf(140, <f32>this.trackVariant);
         // h9
         this.wf(144, px);
         this.wf(148, py);
@@ -1349,6 +1359,7 @@ export class RenderCore {
 
         // Re-bake only on the first frame, a layout resize, or a chapter change.
         if (this.bakePending || this.bakeChapter != this.chapter
+            || this.bakeVariant != this.trackVariant
             || this.bakeW != this.renderW || this.bakeH != this.renderH) {
             this.bake(this.chapter);
         }

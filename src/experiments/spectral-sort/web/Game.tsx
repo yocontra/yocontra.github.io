@@ -14,7 +14,6 @@ import {
 import riveWasmUrl from '@rive-app/webgl2/rive.wasm?url'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { MusicEngine } from './music.ts'
 
 RuntimeLoader.setWasmUrl(riveWasmUrl)
 RuntimeLoader.setWasmFallbackUrl(null)
@@ -230,8 +229,6 @@ export default function Game() {
     let weekProp: ViewModelInstanceNumber | null = null
     let dayLabelProp: ViewModelInstanceString | null = null
     let cursorProp: ViewModelInstanceNumber | null = null
-    let musicTrackProp: ViewModelInstanceNumber | null = null
-    let musicMuteProp: ViewModelInstanceNumber | null = null
     let touchProp: ViewModelInstanceNumber | null = null
     let reduceMotionProp: ViewModelInstanceNumber | null = null
     let safeTopProp: ViewModelInstanceNumber | null = null
@@ -246,26 +243,6 @@ export default function Game() {
     let hapticTimer: NodeJS.Timeout | undefined
     let hapticBusyUntil = 0
     let lastCursor = -1
-    let lastMusicTrack = Number.NaN
-    let lastMusicMute: boolean | null = null
-
-    // Procedural score engine: created client-side only; the AudioContext is
-    // created lazily on the first pointer/key gesture via resumeAudio below.
-    const music = new MusicEngine()
-    const resumeAudio = () => {
-      music.resume()
-    }
-    globalThis.addEventListener('pointerdown', resumeAudio, { passive: true })
-    globalThis.addEventListener('keydown', resumeAudio)
-    if (import.meta.env.DEV) {
-      const debugGlobal = globalThis as {
-        ssMusic?: MusicEngine
-        ssMusicDebug?: () => unknown
-      }
-      debugGlobal.ssMusic = music
-      debugGlobal.ssMusicDebug = () => music.getDebugInfo()
-    }
-
     const stopLoop = () => {
       if (rafId !== 0) {
         cancelAnimationFrame(rafId)
@@ -359,20 +336,6 @@ export default function Game() {
           } else {
             canvas.style.cursor = 'default'
           }
-        }
-      }
-      if (musicTrackProp) {
-        const track = Math.trunc(musicTrackProp.value)
-        if (track !== lastMusicTrack) {
-          lastMusicTrack = track
-          music.setTrack(track)
-        }
-      }
-      if (musicMuteProp) {
-        const muted = Math.trunc(musicMuteProp.value) !== 0
-        if (muted !== lastMusicMute) {
-          lastMusicMute = muted
-          music.setMuted(muted)
         }
       }
       rafId = requestAnimationFrame(poll)
@@ -486,8 +449,6 @@ export default function Game() {
       weekProp = instance.number('week')
       dayLabelProp = instance.string('dayLabel')
       cursorProp = instance.number('cursor')
-      musicTrackProp = instance.number('musicTrack')
-      musicMuteProp = instance.number('musicMute')
       touchProp = instance.number('touchUI')
       reduceMotionProp = instance.number('reduceMotion')
       safeTopProp = instance.number('safeTop')
@@ -498,8 +459,6 @@ export default function Game() {
       lastSave = saveProp?.value ?? ''
       lastHaptic = hapticProp?.value ?? 0
       lastCursor = -1
-      lastMusicTrack = Number.NaN
-      lastMusicMute = null
       // UTC day / Monday-aligned week drive the seeded Daily Seance and Weekly
       // Haunt. The host is the clock; the Rive script stays deterministic.
       applyClock()
@@ -597,17 +556,6 @@ export default function Game() {
       resizeObserver?.disconnect()
       resizeObserver = null
       canvas.style.cursor = 'default'
-      globalThis.removeEventListener('pointerdown', resumeAudio)
-      globalThis.removeEventListener('keydown', resumeAudio)
-      if (import.meta.env.DEV) {
-        const debugGlobal = globalThis as {
-          ssMusic?: MusicEngine
-          ssMusicDebug?: () => unknown
-        }
-        Reflect.deleteProperty(debugGlobal, 'ssMusic')
-        Reflect.deleteProperty(debugGlobal, 'ssMusicDebug')
-      }
-      music.dispose()
       const dead = rive
       rive = null
       safeCleanup(dead)

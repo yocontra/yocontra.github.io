@@ -478,11 +478,50 @@ const TRK_END_Z: f32 = 0.65663066;
 fn trackXScale() -> f32 {
     return trackRX() / TRK_RX;
 }
+// Per-level track silhouette parameters mirrored exactly from track.as
+// through UBO h8.w (variant id) and baked into the static plate.
+fn trackVariantMod() -> i32 {
+    let v = i32(floor(F.h8.w + 0.5));
+    return ((v % 300) + 300) % 300;
+}
+fn trackLaneCount() -> i32 {
+    let r = (trackVariantMod() * 3 + 2) % 7;
+    if (r < 2) { return 4; }
+    return 5;
+}
+fn trackInnerR() -> f32 {
+    let m = f32(trackVariantMod());
+    return 0.44 + 0.04 * (1.0 - cos(m * 0.61));
+}
+fn trackHalfSpan() -> f32 {
+    let m = f32(trackVariantMod());
+    return 1.25663706 + 0.13962634 * cos(m * 0.61);
+}
+fn trackCenter() -> f32 {
+    let m = f32(trackVariantMod());
+    return 1.57079633 + 0.13962634 * sin(m * 0.37);
+}
+fn trackRZFor() -> f32 {
+    let m = f32(trackVariantMod());
+    return 2.05 + 0.05 * sin(m * 0.43);
+}
+fn trackLaneR(lane: i32) -> f32 {
+    let denom = max(f32(max(trackLaneCount() - 1, 1)), 1.0);
+    return mix(1.0, trackInnerR(), f32(lane) / denom);
+}
 fn trackStart() -> vec2<f32> {
-    return vec2<f32>(TRK_START_X * trackXScale(), TRK_START_Z);
+    let trx = trackRX();
+    let a = trackCenter() + trackHalfSpan();
+    let r = trackLaneR(0);
+    return vec2<f32>(trx * r * cos(a), TRK_Z0 + trackRZFor() * r * sin(a));
 }
 fn trackEnd() -> vec2<f32> {
-    return vec2<f32>(TRK_END_X * trackXScale(), TRK_END_Z);
+    let trx = trackRX();
+    let last = trackLaneCount() - 1;
+    let even = (last % 2) == 0;
+    let a = select(trackCenter() + trackHalfSpan(), trackCenter() - trackHalfSpan(), even);
+    let r = trackLaneR(last);
+    return vec2<f32>(trx * r * cos(a), TRK_Z0 + trackRZFor() * r * sin(a));
 }
 // Bell jar / ghost shooter anchor at the track center (matches sim SHOOTER_Z).
 const JAR_Z: f32 = 0.50;
@@ -573,46 +612,62 @@ fn trackRX() -> f32 {
 // coordinate scaled to world units for pearl/pulse cadence).
 fn trackInfo(px: vec2<f32>) -> vec2<f32> {
     let trx = trackRX();
-    let q = vec2<f32>(px.x / trx, (px.y - TRK_Z0) / TRK_RZ);
+    let lanes = trackLaneCount();
+    let center = trackCenter();
+    let half = trackHalfSpan();
+    let innerR = trackInnerR();
+    let trz = trackRZFor();
+    let q = vec2<f32>(px.x / trx, (px.y - TRK_Z0) / trz);
     let rr = length(q);
     let qa = atan2(q.y, q.x);
-    var best = arcClosest(q, rr, qa, TRK_R0, TRK_L0, TRK_H0, TRK_M0, false, TRK_SB0, TRK_LO0, TRK_HI0, TRK_LEN0);
-    let a1 = arcClosest(q, rr, qa, TRK_R1, TRK_L1, TRK_H1, TRK_M1, true, TRK_SB1, TRK_LO1, TRK_HI1, TRK_LEN1);
-    if (a1.x < best.x) { best = a1; }
-    let a2 = arcClosest(q, rr, qa, TRK_R2, TRK_L2, TRK_H2, TRK_M2, false, TRK_SB2, TRK_LO2, TRK_HI2, TRK_LEN2);
-    if (a2.x < best.x) { best = a2; }
-    let a3 = arcClosest(q, rr, qa, TRK_R3, TRK_L3, TRK_H3, TRK_M3, true, TRK_SB3, TRK_LO3, TRK_HI3, TRK_LEN3);
-    if (a3.x < best.x) { best = a3; }
-    let a4 = arcClosest(q, rr, qa, TRK_R4, TRK_L4, TRK_H4, TRK_M4, false, TRK_SB4, TRK_LO4, TRK_HI4, TRK_LEN4);
-    if (a4.x < best.x) { best = a4; }
-    // Hairpin Beziers are only sampled when their normalized control-hull box
-    // can beat the current arcs (saves most cubic evaluations across the table).
-    if (boxDist(q, TRK_B0_MN, TRK_B0_MX) <= best.x) {
-        let b0 = bezClosest(q, TRK_B0_P0, TRK_B0_C1, TRK_B0_C2, TRK_B0_P3);
-        let e0 = vec2<f32>(b0.x, TRK_B0_SB + b0.y * TRK_B0_LEN);
-        if (e0.x < best.x) { best = e0; }
-    }
-    if (boxDist(q, TRK_B1_MN, TRK_B1_MX) <= best.x) {
-        let b1 = bezClosest(q, TRK_B1_P0, TRK_B1_C1, TRK_B1_C2, TRK_B1_P3);
-        let e1 = vec2<f32>(b1.x, TRK_B1_SB + b1.y * TRK_B1_LEN);
-        if (e1.x < best.x) { best = e1; }
-    }
-    if (boxDist(q, TRK_B2_MN, TRK_B2_MX) <= best.x) {
-        let b2 = bezClosest(q, TRK_B2_P0, TRK_B2_C1, TRK_B2_C2, TRK_B2_P3);
-        let e2 = vec2<f32>(b2.x, TRK_B2_SB + b2.y * TRK_B2_LEN);
-        if (e2.x < best.x) { best = e2; }
-    }
-    if (boxDist(q, TRK_B3_MN, TRK_B3_MX) <= best.x) {
-        let b3 = bezClosest(q, TRK_B3_P0, TRK_B3_C1, TRK_B3_C2, TRK_B3_P3);
-        let e3 = vec2<f32>(b3.x, TRK_B3_SB + b3.y * TRK_B3_LEN);
-        if (e3.x < best.x) { best = e3; }
+    var best = vec2<f32>(1e9, 0.0);
+    var sBase = 0.0;
+    for (var i = 0; i < 5; i = i + 1) {
+        if (i >= lanes) { break; }
+        let fi = f32(i);
+        let r = mix(1.0, innerR, fi / f32(max(lanes - 1, 1)));
+        let even = (i % 2) == 0;
+        let aStart = select(center - half, center + half, even);
+        let aEnd = select(center + half, center - half, even);
+        let lo = min(aStart, aEnd);
+        let hi = max(aStart, aEnd);
+        let inc = aEnd > aStart;
+        let pLo = vec2<f32>(r * cos(lo), r * sin(lo));
+        let pHi = vec2<f32>(r * cos(hi), r * sin(hi));
+        let arcLen = abs(aEnd - aStart) * r;
+        let arc = arcClosest(q, rr, qa, r, lo, hi, center, inc, sBase, pLo, pHi, arcLen);
+        if (arc.x < best.x) { best = arc; }
+        sBase = sBase + arcLen;
+        if (i + 1 < lanes) {
+            let rNext = mix(1.0, innerR, f32(i + 1) / f32(max(lanes - 1, 1)));
+            let sa = sin(aEnd);
+            let ca = cos(aEnd);
+            let dir1 = select(-1.0, 1.0, inc);
+            let t1 = vec2<f32>(-sa * dir1, ca * dir1);
+            let dir2 = -dir1;
+            let t2 = vec2<f32>(-sa * dir2, ca * dir2);
+            let p0 = vec2<f32>(r * ca, r * sa);
+            let p3 = vec2<f32>(rNext * ca, rNext * sa);
+            let h = 0.86 * abs(r - rNext);
+            let c1 = p0 + h * t1;
+            let c2 = p3 - h * t2;
+            let mn = min(min(p0, c1), min(c2, p3));
+            let mx = max(max(p0, c1), max(c2, p3));
+            let hLen = 2.0 * h;
+            if (boxDist(q, mn, mx) <= best.x) {
+                let bz = bezClosest(q, p0, c1, c2, p3);
+                let e = vec2<f32>(bz.x, sBase + bz.y * hLen);
+                if (e.x < best.x) { best = e; }
+            }
+            sBase = sBase + hLen;
+        }
     }
     // Convert normalized distance to world distance using the local radial
     // scale of the oval mapping; keeps channel widths even around the table.
     let invr = 1.0 / max(rr, 0.0001);
     let cs = q.x * invr;
     let sn = q.y * invr;
-    let wscale = length(vec2<f32>(trx * cs, TRK_RZ * sn));
+    let wscale = length(vec2<f32>(trx * cs, trz * sn));
     return vec2<f32>(best.x * wscale, best.y * TRK_ALONG);
 }
 

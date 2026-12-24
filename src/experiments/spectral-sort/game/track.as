@@ -1,13 +1,13 @@
-// Spectral Sort — shared five-lap front-arc labyrinth on the séance table.
+// Spectral Sort — shared front-arc labyrinth geometry on the séance table.
 // Lanes are concentric in normalized (u, v) space and mapped to an oval
 // centered behind the playfield:
-//   x = TRACK_RX * u,  z = TRACK_Z0 + TRACK_RZ * v.
-// Only the front-half arc (10..170 deg, z in front of the crystal orb) is
-// used, so the whole populated chain sits below/in front of the orb instead
-// of wrapping behind it. The chain enters at the outer left-front point,
-// sweeps across the lower playfield to the right, and spirals inward through
-// four side hairpins (170/10/170/10 deg) to the veil basin on the inner right.
-// The shader constants in scene.wgsl mirror these values exactly.
+//   x = pathRX * u,  z = TRACK_Z0 + rz * v.
+// Only the front-half arc is carved so the whole populated chain sits below /
+// in front of the crystal orb. Levels select one of 12 deterministic variant
+// silhouettes (4/5 laps, inner radius, arc span, left/right skew and depth)
+// cycling across chapters so every stage changes track shape and challenge. Variant 0
+// matches the original 5-lap / 10..170 deg reference shape; scene.wgsl mirrors
+// these formulas through h8.w = variant id.
 
 export const TRACK_RX: f32 = 2.00;
 export const TRACK_RZ: f32 = 2.05;
@@ -24,7 +24,7 @@ export const TRACK_LANE_A1: StaticArray<f32> = [
 ];
 // Hairpin endpoints share the same angle on both lanes (true semicircular
 // U-turns); the cubic handles are tuned per lane for curvature-matched joins.
-export const TRACK_HANDLES: StaticArray<f32> = [0.121, 0.136, 0.136, 0.121];
+export const TRACK_HANDLES: StaticArray<f32> = [0.1204, 0.1204, 0.1204, 0.1204];
 
 // Approximate physical length of each segment in travel order:
 // lane0 arc, hp0, lane1 arc, hp1, lane2 arc, hp2, lane3 arc, hp3, lane4 arc.
@@ -38,3 +38,86 @@ export const TRACK_START_X: f32 = -1.96961551;
 export const TRACK_START_Z: f32 = 0.85597876;
 export const TRACK_END_X: f32 = 0.86663082;
 export const TRACK_END_Z: f32 = 0.65663066;
+
+// ---- Per-level variant geometry (mirrored in scene.wgsl trackInfo / trackStart / end)
+// Each parameter is a pure function of the variant id so the baked shader plate
+// and the simulation path LUT stay mathematically identical without tables.
+export function trackVariantMod(variant: i32): i32 {
+    let m = variant % 300;
+    if (m < 0) { m += 300; }
+    return m;
+}
+
+export function trackLaneCount(variant: i32): i32 {
+    let m = trackVariantMod(variant);
+    let r = (m * 3 + 2) % 7;
+    if (r < 2) { return 4; }
+    return 5;
+}
+
+export function trackInnerR(variant: i32): f32 {
+    let m = <f32>trackVariantMod(variant);
+    return <f32>0.44 + <f32>0.04 * (<f32>1.0 - <f32>Math.cos(<f64>(m * <f32>0.61)));
+}
+
+export function trackHalfSpan(variant: i32): f32 {
+    let m = <f32>trackVariantMod(variant);
+    let rad = <f32>1.25663706 + <f32>0.13962634 * <f32>Math.cos(<f64>(m * <f32>0.61));
+    return rad;
+}
+
+export function trackCenter(variant: i32): f32 {
+    let m = <f32>trackVariantMod(variant);
+    return <f32>1.57079633 + <f32>0.13962634 * <f32>Math.sin(<f64>(m * <f32>0.37));
+}
+
+export function trackRZFor(variant: i32): f32 {
+    let m = <f32>trackVariantMod(variant);
+    return <f32>2.05 + <f32>0.05 * <f32>Math.sin(<f64>(m * <f32>0.43));
+}
+
+export function trackLaneR(variant: i32, lane: i32): f32 {
+    let lanes = trackLaneCount(variant);
+    let denom: f32 = <f32>(lanes - 1);
+    let t: f32 = denom > 0.0 ? <f32>lane / denom : 0.0;
+    return <f32>1.0 + (trackInnerR(variant) - <f32>1.0) * t;
+}
+
+export function trackLaneA0(variant: i32, lane: i32): f32 {
+    let c = trackCenter(variant);
+    let h = trackHalfSpan(variant);
+    return (lane % 2) == 0 ? (c + h) : (c - h);
+}
+
+export function trackLaneA1(variant: i32, lane: i32): f32 {
+    let c = trackCenter(variant);
+    let h = trackHalfSpan(variant);
+    return (lane % 2) == 0 ? (c - h) : (c + h);
+}
+
+export function trackHandle(variant: i32, lane: i32): f32 {
+    let gap = trackLaneR(variant, lane) - trackLaneR(variant, lane + 1);
+    return <f32>0.86 * gap;
+}
+
+export function trackStartX(variant: i32, pathRX: f32): f32 {
+    let a = trackLaneA0(variant, 0);
+    return pathRX * trackLaneR(variant, 0) * <f32>Math.cos(<f64>a);
+}
+
+export function trackStartZ(variant: i32): f32 {
+    let a = trackLaneA0(variant, 0);
+    return TRACK_Z0 + trackRZFor(variant) * trackLaneR(variant, 0) * <f32>Math.sin(<f64>a);
+}
+
+export function trackEndX(variant: i32, pathRX: f32): f32 {
+    let last = trackLaneCount(variant) - 1;
+    let a = trackLaneA1(variant, last);
+    return pathRX * trackLaneR(variant, last) * <f32>Math.cos(<f64>a);
+}
+
+export function trackEndZ(variant: i32): f32 {
+    let last = trackLaneCount(variant) - 1;
+    let a = trackLaneA1(variant, last);
+    return TRACK_Z0 + trackRZFor(variant) * trackLaneR(variant, last) * <f32>Math.sin(<f64>a);
+}

@@ -2,6 +2,7 @@
 
 import { Tests } from "rive/test";
 import { cameraWide, cameraTaY, cameraFocal } from "./camera";
+import { trackLaneCount, trackInnerR } from "./track";
 import {
     Sim,
     STATE_PLAYING,
@@ -753,6 +754,47 @@ export class SimTests extends Tests {
                 expect.that(sim.haptic).is(6);
                 expect.that(sim.combo).is(0);
                 expect.that(sim.candlesLeft).is(3);
+            });
+
+            test("shot aimed between foreshortened orbs still seats on a visible orb", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(2);
+                let dists = new StaticArray<f32>(2);
+                codes[0] = orbCode(0, KIND_NORMAL);
+                codes[1] = orbCode(2, KIND_NORMAL);
+                dists[0] = 0.35;
+                dists[1] = 0.35 + SPACING;
+                placeChain(sim, codes, dists, 2);
+                let mx = (sim.ballX(0) + sim.ballX(1)) * 0.5;
+                let mz = (sim.ballZ(0) + sim.ballZ(1)) * 0.5;
+                sim.heldHue = 4;
+                sim.nextHue = 1;
+                sim.aimAt(mx, mz);
+                expect.that(sim.fire()).is(true);
+                tickFor(sim, 0.5);
+                expect.that(sim.shotActive).is(false);
+                expect.that(sim.shotsHit).is(1);
+                expect.that(sim.chainCount).is(3);
+            });
+
+            test("campaign levels vary track silhouette and lane count", (expect) => {
+                let sim = new Sim();
+                sim.loadLevel(0);
+                let len0 = sim.pathLength();
+                let sx0 = sim.pathPointX(len0 * 0.37);
+                expect.that(trackLaneCount(sim.trackVariant)).is(5);
+                sim.loadLevel(2);
+                let len2 = sim.pathLength();
+                let sx2 = sim.pathPointX(len2 * 0.37);
+                expect.that(trackLaneCount(sim.trackVariant)).is(4);
+                expect.that(sim.trackVariant).is(2);
+                expect.that(nearEps(len0, len2, 0.001)).is(false);
+                expect.that(nearEps(sx0, sx2, 0.001)).is(false);
+                expect.that(trackInnerR(2) > trackInnerR(0)).is(true);
+                sim.loadLevel(7);
+                expect.that(trackLaneCount(sim.trackVariant) >= 4).is(true);
+                expect.that(sim.pathLength() > 8.0).is(true);
             });
         });
 
@@ -1532,7 +1574,6 @@ export class SimTests extends Tests {
         group("modes", () => {
             test("all 300 campaign levels load with expected totals and chains", (expect) => {
                 let sim = new Sim();
-                let len = sim.pathLength();
                 let ok = true;
                 let idx = 0;
                 while (idx < LEVEL_COUNT) {
@@ -1554,7 +1595,8 @@ export class SimTests extends Tests {
                     if (sim.candlesLeft != LEVEL_CANDLES[idx]) { ok = false; }
                     if (sim.state != STATE_PLAYING) { ok = false; }
                     if (!near(<f64>sim.speed, <f64>(speedFromRad(LEVEL_SPEEDS[idx]) * DIFF_SPEED[DIFF_NORMAL]))) { ok = false; }
-                    if (!near(<f64>sim.pathLen, <f64>len)) { ok = false; }
+                    if (!(sim.pathLen > 8.0 && sim.pathLen <= 23.0)) { ok = false; }
+                    if (sim.trackVariant != idx % 12) { ok = false; }
                     if (sim.heldHue < 0 || sim.heldHue >= LEVEL_COLORS[idx]) { ok = false; }
                     if (sim.nextHue < 0 || sim.nextHue >= LEVEL_COLORS[idx]) { ok = false; }
                     let head = <f32>(expectedChain - 1) * SPACING;

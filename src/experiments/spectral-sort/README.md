@@ -14,13 +14,18 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   board. The tilted 3D camera keeps radial aiming intuitive around the orb; a shot inserts
   where it strikes, **3 or more matching** in a row pop, gaps accelerate closed, and newly
   joined groups cascade for combo bonus.
-- **The chain** spirals along a five-lap inverted front-arc labyrinth in the visible
-  foreground below the crystal orb (22.48 world units; ~18.6 logical after view warp).
-  Five nested 160° arcs (10°–170° in normalized oval space) sweep the lower playfield
-  and turn through four side hairpins. The chain enters at the outer-left front seal,
-  sweeps across the foreground to the right, and spirals inward to the inner-right veil
-  basin. No lane passes behind the orb, so the whole populated, shootable playfield sits
-  in front of and below it. The table's raised occult track follows the exact same route.
+- **The chain** spirals along a front-arc labyrinth in the visible foreground below the
+  crystal orb. Campaign levels cycle a deterministic **12-silhouette track palette**
+  (`levelIndex % 12`): 4 or 5 nested laps, 128°–160° arcs, inner radius 0.44–0.52,
+  center skew ±8°, oval depth 2.00–2.10 and matching hairpin handles. Variant 0 is the
+  original five-lap 160° (10°–170°) layout; later variants change lane count, sweep,
+  skew and depth so consecutive stages read as distinct tracks with different lane
+  spacing, path length and shot windows. `track.as` formulas mirror `scene.wgsl`
+  through UBO `h8.w`; each variant shares the same baked/native-resolution pipeline.
+  The chain enters at the outer-left front seal, sweeps across the foreground to the
+  right, and spirals inward to the inner-right veil basin. No lane passes behind the orb,
+  so the whole populated, shootable playfield sits in front of and below it. The table's
+  raised occult track follows the exact same route.
   Every wave starts with its tail on the left-front entry seal and new stream pearls
   spawn there, so orbs visibly emerge from the start of the track rather than popping in
   mid-board. If the lead reaches the veil basin, the opened drain well visibly swirls the
@@ -47,7 +52,10 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 - **Shooter:** spirit emitter inside the crystal orb with the front socket at (0, 0.14, 0.72)
   and full-circle aim, held orb + next-orb preview + swap; shooter orb colours are always drawn from colours
   present in the active chain so streams cannot become unwinnable. Fired orbs fly at 6.8 u/s
-  with swept collision and follow a straight ray; the aim thread stops at the first target,
+  with continuous **screen-space swept collision** against projected orb silhouettes (plus
+  a small contact margin), so a shot visibly passing through a ball seats even when logical
+  spacing warps physical gaps on depth-tilted hairpins; it cannot tunnel at high speed.
+  The aim thread stops at the first target,
   the central crystal orb's projected glass silhouette, or the table rim. The central orb
   is solid to spirit shots: a shot whose swept path crosses it breaks against the glass in
   a spectral miss, so the ghost cannot be shot through. Outside the tutorial the aim
@@ -107,19 +115,16 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   **veil** (breach surge) and **drain** (four descending liquid gulp-plops, lip clacks
   and a low glint as pearls fall through the basin well) one-shots. Deterministic,
   unique SHA-256, peak-normalized 16-bit PCM mono.
-- **Procedural score engine (`web/music.ts`):** Web Audio layers — detuned pad, formant
-  choir, drawbar organ, celesta/music-box bells, harp arpeggios, warm bass, heartbeat/
-  drum/brush/tick/chime percussion, stereo panning, generated convolution reverb,
-  tempo-synced delay, compressor — arranged in a 16-bar seamless loop.
-- **Unique music per level:** every campaign level (`0..299`) gets a deterministic score
-  from its chapter's mode/root/tempo/progression palette plus a seeded level variation
-  (tempo, root transposition, progression rotation/7ths, melody motif, arp pattern/rate,
-  bell register, density). Menus have distinct tracks (`900` tutorial, `1000` title,
-  `1001` chapters, `1002` levels, `1003` album); Daily (`2000+day`), Weekly
-  (`3000+week`) and Midnight Loop (`4000+run`) have their own seeded scores. Crossfades,
-  mute, hidden-tab suspend/resume and first-gesture AudioContext creation are handled by
-  `MusicEngine` (`setTrack`, `setMuted`, `setIntensity`, `resume`, `dispose`,
-  `getDebugInfo`).
+- **Background music (7 embedded MP3s, lifted from `../apparish-audio-memory`):**
+  tracks transcoded to 44.1 kHz stereo 96 kbps and declared as `AudioAsset`s:
+  `bg_hollows`, `bg_cathedral`, `bg_waltz`, `bg_apparish`, `bg_gilded`,
+  `bg_checkpoint` and the menu/seance loop `bg_seance`. Rive's native audio runtime
+  loops the current score at 0.24 volume; menus use `bg_seance`, campaign levels rotate
+  the six gameplay tracks by level (daily/weekly by seed and week modifier, Midnight
+  Loop by wave), and transitions stop the old track with a short fade. Mute stops/fades
+  the score; unmute restarts the active track. The web host no longer builds a Web Audio
+  synthesis graph, cutting CPU/audio scheduling while keeping music in both the Rive
+  preview and browser runtime.
 
 ## Rendering & performance — AAA HDR pipeline
 
@@ -138,8 +143,8 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
     raymarch (`scene.wgsl` `fsStaticMain`) into an RGBA16F HDR target (radiance + ray
     distance). `plate.wgsl` runs DOF, far-room chapter grade and linear aerial perspective
     into `rawPlate` (linear HDR + depth×1/16 in alpha); `fxaa.wgsl` produces the static
-    plate. All three passes are a one-time cost; there is no adaptive resolution tier or
-    pixel ladder.
+    plate. All three passes are a one-time cost and always run at full quality for the
+    cached plate.
   - **Per frame:** `scene.wgsl` `fsDynamicMain` samples the linear HDR plate once, merges
     analytic pearl hits/glows, shades the nearest pearl in HDR, applies directional
     key-light contact shadows + caustic pools under every pearl, adds emitter/ghost
@@ -164,10 +169,13 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
     props and lacquer, with micro-detail on glass/crystal/orbs. GGX direct lights cover
     key/rim/candles/pearls; tight contact shadows, multi-scale AO and linear height/depth
     fog ground the scene.
-  - **Native pixels:** `computeTarget` sets the 3D target to `round(layout × DPR)` with no
-    pixel budget; the Rive canvas uses its natural DPR via `resizeDrawingSurfaceToCanvas()`
-    and `web/perf.ts` / `CanvasBackingRatio` was removed. 3D HDR targets, motion/history
-    targets, canvas and vector HUD all share the display's true pixel grid.
+  - **Native pixels with fill-rate-aware post tiers:** `computeTarget` sets the 3D target
+    to `round(layout × DPR)` with no pixel budget or resolution cap; the canvas, HDR/motion/
+    history targets and HUD all share the display's true pixel grid. To hold frame rate on
+    dense Retina/4K and high-DPI phone targets, per-frame shader/post quality steps down by
+    rendered pixel count (1.0 at ≤2.5 MP, 0.78 at 2.5–4.2 MP, 0.58 at 4.2–7 MP, 0.38 above),
+    trimming post taps and raymarch steps while preserving native resolution, tonemap
+    balance and the full-quality baked plate.
   - **Camera presentation:** the stage camera is fixed in the baked plate. Impact shake,
     win/urgency zoom push and menu drift/zoom are applied as one 2D layer transform in
     `draw()` (the scale opens the margin for a clamped offset; at rest in gameplay this is
@@ -187,10 +195,11 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   Track evaluation keeps precomputed polar angles, skipped hairpin boxes, and
   up-facing-only orb caustic pools.
 - **Inverted front-arc labyrinth:** a low raised obsidian channel generated from an exact,
-  leak-free track SDF along the sim path — five normalized 160° front arcs
-  (10°–170°, R=1.00/0.86/0.72/0.58/0.44) mapped to x=RX·u, z=0.50+2.05v with
-  RX=2.00 landscape / 1.48 portrait, plus four tangent-continuous side hairpins;
-  total 22.48 world units. Every lane occupies the foreground below the crystal orb,
+  leak-free track SDF along the sim path — 12 deterministic front-arc silhouettes built
+  from 4–5 normalized lanes (inner R 0.44–0.52), 128°–160° arcs, ±8° center skew and
+  2.00–2.10 depth, mapped to x=RX·u, z=0.50+rz·v with RX=2.00 landscape / 1.48 portrait,
+  plus tangent-continuous side hairpins; variant 0 preserves the 22.48-unit five-lap
+  reference. Every lane occupies the foreground below the crystal orb,
   from the outer-left entry to the inner-right basin. The crown sits at y=0.122 while a shallow carved cradle dips
   along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their
   extra radius). Each lane carries one continuous satin-brass ribbon inlay (no
@@ -272,12 +281,13 @@ game/
   rive.yaml        main: Game, scripting: wasm, artboard 1920x1080
   game.rml         Artboard + Root Layout + ScriptedLayout("main.as") + Bridge ViewModel
                    + FontAssets (Cormorant/Spectral/Jost) + audio assets
-  track.as         shared five-lap front-arc labyrinth geometry + segment lengths
+  track.as         shared 12-variant front-arc labyrinth geometry (4/5 lanes, sweep,
+                   skew, depth, hairpin handles) + classic demo segment lengths
   sim.as           Zuma simulation: 1024-sample logical-warped front-arc path LUT, 360° center
                    aim, queue streaming, swept collision/insertion, match/cascade,
                    combo/score, candles/breach/rewind, curated tutorial wave, practice
                    loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
-  -  sim_test.as      73 AnimaScript tests
+  -  sim_test.as      75 AnimaScript tests
   difficulty.as    shared Novice/Normal/Hard/Nightmare balance profiles
   levels.as        generated 300-level campaign queue/name/speed/colour bank;
                    chapters 2-12 stay five-colour and veiled+cursed cap near 12%,
@@ -303,14 +313,14 @@ game/
   textures/        generated hdri_rgbe.bin (512×256 RGBA8 RGBE), pbr_atlas.bin (512×512 RGBA8),
                    hdri_sh.txt (diffuse SH constants)
   audio/*.wav      44 synthesized SFX/ambient assets (ambient 10.0 s @ 32 kHz)
+  audio/bg_*.mp3   7 embedded Apparish background scores (AudioAsset in game.rml)
   fonts/*.ttf      Cormorant Garamond SemiBold/Italic, Spectral Regular/Italic,
                    Jost Regular/Medium (OFL)
 tools/
   gen-collection.ts, gen-sfx.ts, gen-levels.ts, gen-render-assets.ts, verify-seeds.ts
 lookdev/           look-dev Rive project (4 art directions; macro = chosen)
  web/Game.tsx       React host: @rive-app/webgl2 (local bundled rive.wasm), splash, bridge,
-                    native-DPR canvas sizing, host cursor, Web Audio music
- web/music.ts       procedural MusicEngine, deterministic per-track score generator
+                    native-DPR canvas sizing, host cursor, input/haptics/environment
 public/experiments/spectral-sort/spectral-sort.riv  published signed game
 ```
 
@@ -322,8 +332,10 @@ world-space shockwave FX slots (64 B at 1200..1263) + temporal state at 1264..13
 `prevOrbs[32]` at 1328 (1024 B) for analytic pearl velocity. Static bake uses the same
 frame prefix with all dynamic tables zeroed.
 
-- `h10.z` = chapter palette index 0..11; `h10.w` = shader quality (1.0 at the static bake
-  and dynamic pass; no resolution coupling and no per-frame resolution changes).
+- `h10.z` = chapter palette index 0..11; `h10.w` = per-frame shader/post quality tier
+  selected from rendered pixel count (static bake always writes/uses full quality).
+- `h8.w` = current track variant id (0..11) during bake, gameplay pack, and 0 for menu
+  demo; the shader and simulation path derive identical lane/sweep/skew/depth formulas.
 - Orb `info.x` hue, `info.y` flash, `info.z` renderKind (0 normal, 1 wildcard, 2 veiled,
   5 cursed), `info.w` unused by Zuma; lane bits unused.
 - `fx0..fx3`: slot 0 = veil-basin breach beacon, slot 1 = missed-orb spectral shatter.
@@ -348,7 +360,7 @@ phones.
 # Rive CLI (v1.15.0, ~/.rive/bin)
 cd src/experiments/spectral-sort
 rive game --verify                    # compile scripts + WGSL, 0 errors / 0 warnings
-rive game --test                      # Zuma simulation tests (73/73)
+rive game --test                      # Zuma simulation tests (75/75)
 rive game --commands                  # scripted flows: pointer/key/data/screenshot/viewport
 rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
@@ -361,30 +373,33 @@ bun tools/gen-render-assets.ts
 # Web (repo root)
 bun run dev                           # /experiments/spectral-sort/
 bun run build
- bunx oxlint --deny-warnings src/experiments/spectral-sort/tools/*.ts src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/music.ts
- bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/web/music.ts src/experiments/spectral-sort/tools/gen-sfx.ts src/pages/experiments/spectral-sort/index.astro
+ bunx oxlint --deny-warnings src/experiments/spectral-sort/tools/*.ts src/experiments/spectral-sort/web/Game.tsx
+ bunx biome check src/experiments/spectral-sort/web/Game.tsx src/experiments/spectral-sort/tools/gen-sfx.ts src/pages/experiments/spectral-sort/index.astro
 ```
 
 ## Verified state
 
-- **Rive CLI:** `rive game --verify`: **0 errors / 0 warnings** (0.0 warnings).
-  `rive game --test`: **73/73 passed** on the final run (a heavily loaded sweep can
-  hit the 2000 ms watchdog on the 300-level case; immediate rerun passes).
+- **Rive CLI:** `rive game --verify`: **0 errors / 1 warning** (size warning for the
+  22.0 MB `.riv`, driven by the 7 embedded Apparish MP3s totaling ~15 MB).
+  `rive game --test`: **75/75 passed** on the final run with cached 12-variant LUTs;
+  new tests confirm distinct track silhouettes/lane counts and a shot aimed through a
+  foreshortened visible gap still seats on a projected orb.
   Headless captures at 1365×768, 375×667, 390×844, 768×1024, 1024×768 and 844×390 were
-  inspected: titles, tutorial cards/hint strips, live front-fan gameplay, distinct
-  HELD/NEXT hues, Banish denial banner, pause-help toast and pause. A touch-probe run
+  inspected: unlocked chapters/levels navigation, level 2 (5-lane skewed variant) and
+  level 3 (4-lane variant), distinct HELD/NEXT hues, Banish denial, pause help and pause. A touch-probe run
   set `touchUI=1` and confirmed pointer-down only aims, drag updates aim, lift fires and
   reloads, and `autoPause=1` enters the Paused modal. The HDRI moon window/softboxes, PBR
   lacquer/brass/mineral/wax detail, directional pearl contact shadows, abstract cobalt
   vortex orb, cushioned orbs, readable Banish meter and all five front-arc laps read
   cleanly with side safe margins.
-- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** clean 60-frame run;
-  built `.riv` **7,502,201 bytes** (includes raw HDRI + PBR blobs and full shaders);
-  memory steady **93 → 93 wasm pages**. Advance mean 0.287 ms / p50 0.050 ms / p95
-  0.162 ms; render p50 **2.123 ms**, mean 6.864 ms (p95 21.170 ms / max 75.891 ms —
-  host scheduling spikes; p50 stays under the 16.7 ms 60 fps budget). The earlier
-  telemetry run on a contended host measured p50 2.131 ms with mean 13.760 ms; temporary
-  FPS console logging was removed after review.
+- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60-frame run under
+  host load ≈ 500; bench build **21,741,557 bytes**, memory steady **93 → 93 wasm pages**.
+  Advance mean 1.210 ms / p50 0.047 ms / p95 0.116 ms (max 69.040 ms scheduling spike);
+  render p50 **1.663 ms**, mean 5.224 ms, p95 16.365 ms, max 104.448 ms (host contention;
+  p50 stays far inside the 16.7 ms 60 fps budget). Native resolution is kept everywhere;
+  dense Retina/4K and high-DPI phone targets step post/raymarch quality down by rendered
+  pixel count instead of capping resolution. The procedural Web Audio graph was removed
+  from the web host, eliminating that per-frame audio cost.
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,
@@ -398,9 +413,10 @@ bun run build
   welcome → auto-tracked aim → Space fire → step 2 at 1365×768 and 390×844, tutorial skip
   to Banish HUD (desktop and portrait), and pause; compact title at 844×390. Simulation
   tests confirm aim, shot hit, insertion, cascade and level completion still pass.
-- **Publish status (blocked; no publish run):** the Rive CLI workspace monthly allowance is
-  exhausted (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC) and no signed publish was
-  attempted. The web runtime rejects unsigned `.riv` files, so
+- **Publish status (blocked):** the Rive CLI workspace monthly allowance is exhausted
+  (**50/50 publishes/pushes**, resets Jan 1, 2027 UTC); a local `rive game --publish`
+  attempt returned the refusal, so no new signed build was written. The web runtime
+  rejects unsigned `.riv` files, so
   `public/experiments/spectral-sort/spectral-sort.riv` remains the prior signed build and
   the site still serves that older renderer. Host-side changes (`web/Game.tsx` native-DPR
   canvas sizing, `index.astro` local wasm preload) ship with the site build; the static
@@ -410,8 +426,9 @@ bun run build
 - **Not yet measured:** physical iPhone frame rate on the signed web build (`@rive-app/webgl2`
   in iOS Safari). The simulator runs the native Rive player, whose runtime costs differ from
   mobile WebGL2, so final device FPS must be confirmed once a signed build is available.
-- **Unchanged systems:** music uniqueness checks (300 campaign scores), 44 validated SFX WAVs,
-  and i18n/monetization/TV/leaderboard deferrals from earlier passes remain as documented.
+- **Unchanged systems:** 44 validated SFX WAVs and i18n/monetization/TV/leaderboard
+  deferrals from earlier passes remain as documented. Background music is now the embedded
+  Apparish track bank; the old `web/music.ts` procedural synth engine was deleted.
 
 ## Notes / limits
 
@@ -420,15 +437,18 @@ bun run build
   by `--publish`, `--publish=web` and `rive push`, and is currently exhausted until
   Jan 1, 2027 UTC; web runtimes reject unsigned `.riv` files, so source changes require
   a signed publish before they appear on the site.
-- The static plate is baked once per `(chapter, layout)` and cached. Chapter changes and
-  orientation/layout resizes trigger a one-time re-bake; gameplay itself does not resize
-  targets or drop resolution. Camera zoom-out and gameplay pointer parallax are intentionally
-  not warped in the 2D presentation (impact shake, win/urgency zoom-in, menu drift/parallax
-  are preserved).
-- `.riv` is ~7.5 MB (scripts, shaders, 512×256 HDRI, 512×512 PBR atlas, fonts, 44 PCM
-  WAVs). Compress audio before mobile shipping if size matters. Music is procedural Web
-  Audio (no audio files) and starts on the first pointer/key gesture per browser
-  autoplay policy.
+- The static plate is baked once per `(chapter, trackVariant, layout)` and cached.
+  Chapter/variant changes and orientation/layout resizes trigger a one-time re-bake;
+  gameplay frames do not resize targets or drop resolution, only post/shader quality tiers
+  adapt to rendered pixel count. Camera zoom-out and gameplay pointer parallax are
+  intentionally not warped in the 2D presentation (impact shake, win/urgency zoom-in,
+  menu drift/parallax are preserved).
+- `.riv` is ~22 MB (scripts, shaders, 512×256 HDRI, 512×512 PBR atlas, fonts, 44 PCM WAVs
+  plus the 7 embedded MP3 scores). Rive warns files over 10 MB can slow phone loading;
+  transcode or trim the music bank for mobile production. Direct `Audio.play` scores cannot
+  be captured by `--render-audio` (that command records AudioProcessor output only); build
+  and captures confirm no audio errors and embedded assets, but loudness/loop quality needs
+  a live listen.
 - Haptics use `navigator.vibrate`; browsers without the Vibration API (notably iOS Safari
   web) stay silent-haptic while SFX/music play normally. Native app wrappers can map the
   same bridge codes to Core Haptics / Android HapticFeedback.

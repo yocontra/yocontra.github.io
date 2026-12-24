@@ -6,7 +6,7 @@ import { Renderer } from "rive/renderer";
 import { PointerEvent } from "rive/events";
 import { Mat2D } from "rive/mat2d";
 import { ViewModel } from "rive/data";
-import { Audio, AudioSource } from "rive/audio";
+import { Audio, AudioSource, AudioSound } from "rive/audio";
 import {
     Sim,
     ORB_Y,
@@ -340,6 +340,12 @@ export class Game extends Layout {
     srcSwap: AudioSource? = null;
     srcVeil: AudioSource? = null;
     srcDrain: AudioSource? = null;
+    // Background score files lifted from Apparish's audio library: six
+    // level tracks rotated by level/mode plus a dedicated menu loop.
+    srcMusic: Array<AudioSource> = new Array<AudioSource>();
+    bgSound: AudioSound? = null;
+    bgTrack: i32 = -1;
+    bgStartT: f64 = 0.0;
 
     override init(context: Context): bool {
         this.ctx = context;
@@ -393,6 +399,77 @@ export class Game extends Layout {
         this.srcSwap = context.audio("swap");
         this.srcVeil = context.audio("veil");
         this.srcDrain = context.audio("drain");
+        let bgNames: Array<string> = [
+            "bg_hollows",
+            "bg_cathedral",
+            "bg_waltz",
+            "bg_apparish",
+            "bg_gilded",
+            "bg_checkpoint",
+            "bg_seance",
+        ];
+        let bi = 0;
+        while (bi < bgNames.length) {
+            let src = context.audio(bgNames[bi]);
+            if (src != null) { this.srcMusic.push(src!); }
+            bi += 1;
+        }
+    }
+
+    // Pick one of the Apparish tracks by level/mode. Menu screens use the
+    // dedicated seance parlor loop; campaign levels rotate across all six
+    // gameplay tracks so consecutive stages never share a score.
+    private desiredMusicBank(): i32 {
+        if (this.isMenuScreen()) { return 6; }
+        if (this.sim.mode == MODE_CAMPAIGN) {
+            let id = this.sim.levelIndex;
+            return (id * 5 + (id / 7) + (id / 19)) % 6;
+        }
+        if (this.sim.mode == MODE_DAILY) { return this.dayNum % 6; }
+        if (this.sim.mode == MODE_WEEKLY) { return (this.sim.weekMod + 2) % 6; }
+        let wave = this.sim.absorbed / 10;
+        return (wave + 1) % 6;
+    }
+
+    private updateMusic(): void {
+        if (this.muted || this.srcMusic.length < 7) {
+            if (this.bgSound != null) {
+                this.bgSound!.stop(Audio.sampleRate() * 0.16);
+                this.bgSound = null;
+                this.bgTrack = -1;
+            }
+            return;
+        }
+        let want = this.desiredMusicBank();
+        if (want < 0 || want >= 6) { want = 0; }
+        if (this.bgSound == null || this.bgTrack != want) {
+            if (this.bgSound != null) {
+                this.bgSound!.stop(Audio.sampleRate() * 0.24);
+                this.bgSound = null;
+            }
+            this.bgTrack = want;
+            let snd = Audio.play(this.srcMusic[want]);
+            if (snd != null) {
+                let s = snd!;
+                s.volume = 0.24;
+                this.bgSound = s;
+                this.bgStartT = this.time;
+            }
+            return;
+        }
+        let snd2 = this.bgSound!;
+        // Loop the track when it completes; the guard avoids rapid retries
+        // while the host audio device is still starting up.
+        if (snd2.completed() && this.time - this.bgStartT > 1.0) {
+            snd2.stop();
+            let again = Audio.play(this.srcMusic[want]);
+            if (again != null) {
+                let s2 = again!;
+                s2.volume = 0.24;
+                this.bgSound = s2;
+                this.bgStartT = this.time;
+            }
+        }
     }
 
     private playSource(src: AudioSource?, volume: f64): void {
@@ -2468,6 +2545,7 @@ export class Game extends Layout {
             }
         }
         this.tickCamera(dt);
+        this.updateMusic();
         return true;
     }
 
@@ -2827,6 +2905,7 @@ export class Game extends Layout {
 
     override draw(renderer: Renderer): void {
         if (this.isMenuScreen()) {
+            this.gfx.trackVariant = 0;
             // On the title the command dock covers the lower front arcs;
             // cull attract orbs that would peek out behind its buttons.
             if (this.screen == SCREEN_TITLE) {
@@ -2843,6 +2922,7 @@ export class Game extends Layout {
                 this.camZoomOut,
             );
         } else {
+            this.gfx.trackVariant = this.sim.trackVariant;
             this.gfx.pack(this.sim, this.parX, this.parY, this.camShakeOut, this.camZoomOut, <f32>this.simChapter());
         }
         let fade = this.transAlpha();

@@ -32,12 +32,13 @@ import {
 } from "./difficulty";
 import {
     TRACK_RX,
-    TRACK_RZ,
     TRACK_Z0,
-    TRACK_LANE_R,
-    TRACK_LANE_A0,
-    TRACK_LANE_A1,
-    TRACK_HANDLES,
+    trackLaneCount,
+    trackLaneR,
+    trackLaneA0,
+    trackLaneA1,
+    trackHandle,
+    trackRZFor,
 } from "./track";
 
 export const MAX_QUEUE: i32 = 128;
@@ -739,6 +740,19 @@ export class Sim {
     pathTX: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathTZ: StaticArray<f32> = new StaticArray<f32>(PATH_SAMPLES + 1);
     pathLen: f32 = 0.0;
+    // Cached LUTs for the 12 track silhouettes at the current aspect, so
+    // switching levels only copies arrays instead of re-tessellating trig.
+    cacheX: StaticArray<f32> = new StaticArray<f32>(12300);
+    cacheZ: StaticArray<f32> = new StaticArray<f32>(12300);
+    cacheTX: StaticArray<f32> = new StaticArray<f32>(12300);
+    cacheTZ: StaticArray<f32> = new StaticArray<f32>(12300);
+    cacheLen: StaticArray<f32> = new StaticArray<f32>(12);
+    cacheRX: StaticArray<f32> = new StaticArray<f32>(12);
+    cacheK: StaticArray<f32> = new StaticArray<f32>(12);
+    cacheReady: StaticArray<i32> = new StaticArray<i32>(12);
+    // Per-level track silhouette variant (0..299): mirrored by the shader
+    // through UBO h8.w and baked into the static plate for each level.
+    trackVariant: i32 = 0;
     pathForeshorten: f32 = 0.600;
     pathRX: f32 = TRACK_RX;
     pathReady: bool = false;
@@ -965,21 +979,53 @@ export class Sim {
         return -1.0;
     }
 
+    private setTrackVariant(variant: i32): void {
+        let v = variant % 12;
+        if (v < 0) { v += 12; }
+        if (v != this.trackVariant) {
+            this.trackVariant = v;
+            this.pathReady = false;
+        }
+    }
+
     private ensurePath(): void {
         if (this.pathReady) { return; }
-        // Five nested front-half arcs below the crystal orb, mapped from
-        // normalized circles: x = TRACK_RX * u, z = TRACK_Z0 + TRACK_RZ * v.
-        // Each arc sweeps across the foreground and turns through a
+        let variant = this.trackVariant;
+        if (variant < 0 || variant >= 12) { variant = 0; }
+        let cBase = variant * 1025;
+        let drx = this.pathRX - this.cacheRX[variant];
+        if (drx < 0.0) { drx = -drx; }
+        let dk = this.pathForeshorten - this.cacheK[variant];
+        if (dk < 0.0) { dk = -dk; }
+        if (this.cacheReady[variant] == 1 && drx < 0.0001 && dk < 0.0001) {
+            let ci = 0;
+            while (ci <= PATH_SAMPLES) {
+                this.pathX[ci] = this.cacheX[cBase + ci];
+                this.pathZ[ci] = this.cacheZ[cBase + ci];
+                this.pathTX[ci] = this.cacheTX[cBase + ci];
+                this.pathTZ[ci] = this.cacheTZ[cBase + ci];
+                ci += 1;
+            }
+            this.pathLen = this.cacheLen[variant];
+            this.pathReady = true;
+            return;
+        }
+        // Per-level front-half arcs below the crystal orb, mapped from
+        // normalized circles: x = pathRX * u, z = TRACK_Z0 + rz * v.
+        // Variant controls lane count, radius span, angular sweep, skew and
+        // depth; each arc sweeps the foreground then turns through a
         // tangent-continuous side hairpin into the next inner lane.
-        let arcSteps: i32 = 256;
-        let bezSteps: i32 = 160;
+        let lanes = trackLaneCount(variant);
+        let rz = trackRZFor(variant);
+        let arcSteps: i32 = 160;
+        let bezSteps: i32 = 112;
         let fx = new StaticArray<f32>(2049);
         let fz = new StaticArray<f32>(2049);
         let cum = new StaticArray<f32>(2049);
-        let r0 = TRACK_LANE_R[0];
-        let a00 = TRACK_LANE_A0[0];
+        let r0 = trackLaneR(variant, 0);
+        let a00 = trackLaneA0(variant, 0);
         let x0 = this.pathRX * r0 * <f32>Math.cos(<f64>a00);
-        let z0 = TRACK_Z0 + TRACK_RZ * r0 * <f32>Math.sin(<f64>a00);
+        let z0 = TRACK_Z0 + rz * r0 * <f32>Math.sin(<f64>a00);
         fx[0] = x0;
         fz[0] = z0;
         cum[0] = 0.0;
@@ -988,15 +1034,15 @@ export class Sim {
         let acc: f32 = 0.0;
         let fine: i32 = 1;
         let lane = 0;
-        while (lane < 5) {
-            let r = TRACK_LANE_R[lane];
-            let a0 = TRACK_LANE_A0[lane];
-            let a1 = TRACK_LANE_A1[lane];
+        while (lane < lanes) {
+            let r = trackLaneR(variant, lane);
+            let a0 = trackLaneA0(variant, lane);
+            let a1 = trackLaneA1(variant, lane);
             let ka = 1;
             while (ka <= arcSteps) {
                 let a = a0 + (a1 - a0) * <f32>ka / <f32>arcSteps;
                 let x = this.pathRX * r * <f32>Math.cos(<f64>a);
-                let z = TRACK_Z0 + TRACK_RZ * r * <f32>Math.sin(<f64>a);
+                let z = TRACK_Z0 + rz * r * <f32>Math.sin(<f64>a);
                 let dx = x - prevX;
                 let dz = z - prevZ;
                 acc += <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
@@ -1008,10 +1054,10 @@ export class Sim {
                 fine += 1;
                 ka += 1;
             }
-            if (lane < 4) {
-                let r2 = TRACK_LANE_R[lane + 1];
-                let a2 = TRACK_LANE_A0[lane + 1];
-                let a1n = TRACK_LANE_A1[lane + 1];
+            if (lane + 1 < lanes) {
+                let r2 = trackLaneR(variant, lane + 1);
+                let a2 = trackLaneA0(variant, lane + 1);
+                let a1n = trackLaneA1(variant, lane + 1);
                 let s1: f32 = a1 > a0 ? 1.0 : -1.0;
                 let s2: f32 = a1n > a2 ? 1.0 : -1.0;
                 let sa1 = <f32>Math.sin(<f64>a1);
@@ -1026,7 +1072,7 @@ export class Sim {
                 let t1v = ca1 * s1;
                 let t2u = -sa2 * s2;
                 let t2v = ca2 * s2;
-                let h = TRACK_HANDLES[lane];
+                let h = trackHandle(variant, lane);
                 let c1u = p0u + h * t1u;
                 let c1v = p0v + h * t1v;
                 let c2u = p3u - h * t2u;
@@ -1042,7 +1088,7 @@ export class Sim {
                     let nu = uu * u * p0u + cA * c1u + cB * c2u + tt * t * p3u;
                     let nv = uu * u * p0v + cA * c1v + cB * c2v + tt * t * p3v;
                     let x = this.pathRX * nu;
-                    let z = TRACK_Z0 + TRACK_RZ * nv;
+                    let z = TRACK_Z0 + rz * nv;
                     let dx = x - prevX;
                     let dz = z - prevZ;
                     acc += <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
@@ -1109,6 +1155,18 @@ export class Sim {
             s += 1;
         }
         this.pathLen = fineL;
+        this.cacheLen[variant] = fineL;
+        this.cacheRX[variant] = this.pathRX;
+        this.cacheK[variant] = this.pathForeshorten;
+        this.cacheReady[variant] = 1;
+        let cs = 0;
+        while (cs <= PATH_SAMPLES) {
+            this.cacheX[cBase + cs] = this.pathX[cs];
+            this.cacheZ[cBase + cs] = this.pathZ[cs];
+            this.cacheTX[cBase + cs] = this.pathTX[cs];
+            this.cacheTZ[cBase + cs] = this.pathTZ[cs];
+            cs += 1;
+        }
         this.pathReady = true;
     }
 
@@ -1478,6 +1536,7 @@ export class Sim {
     loadLevel(index: i32): void {
         if (index < 0) { index = 0; }
         if (index >= LEVEL_COUNT) { index = LEVEL_COUNT - 1; }
+        this.setTrackVariant(index % 12);
         this.ensurePath();
         this.levelIndex = index;
         this.mode = MODE_CAMPAIGN;
@@ -1518,6 +1577,7 @@ export class Sim {
     }
 
     startDaily(seed: i32): void {
+        this.setTrackVariant(seed % 12);
         this.ensurePath();
         let q = buildDailyQueues(seed);
         this.levelIndex = 0;
@@ -1532,6 +1592,7 @@ export class Sim {
     }
 
     startWeekly(seed: i32): void {
+        this.setTrackVariant(seed % 12);
         this.ensurePath();
         let mod = ((seed % 4) + 4) % 4;
         let q = buildWeeklyQueues(seed);
@@ -1547,6 +1608,7 @@ export class Sim {
     }
 
     startEndless(seed: i32): void {
+        this.setTrackVariant(seed % 12);
         this.ensurePath();
         this.levelIndex = 0;
         this.mode = MODE_ENDLESS;
@@ -2310,16 +2372,24 @@ export class Sim {
         }
     }
 
-    private sweepCircle(x0: f32, z0: f32, x1: f32, z1: f32, cx: f32, cz: f32, r: f32): f32 {
-        let dx = x1 - x0;
-        let dz = z1 - z0;
-        let fx = x0 - cx;
-        let fz = z0 - cz;
-        let a = dx * dx + dz * dz;
-        let c = fx * fx + fz * fz - r * r;
+    // Continuous screen-space segment vs projected orb circle. The chain's
+    // logical spacing warps physical world distances on depth-tilted sections;
+    // a world-space radius can leave visual gaps between neighbours that a
+    // shot appears to thread through. Testing the same silhouette the player
+    // sees guarantees any visible contact seats the orb.
+    private sweepScreen(
+        sx: f32, sy: f32, ex: f32, ey: f32,
+        cx: f32, cy: f32, r: f32,
+    ): f32 {
+        let dx = ex - sx;
+        let dy = ey - sy;
+        let fx = sx - cx;
+        let fy = sy - cy;
+        let a = dx * dx + dy * dy;
+        let c = fx * fx + fy * fy - r * r;
         if (c <= 0.0) { return 0.0; }
-        if (a < 0.00000001) { return 2.0; }
-        let b = 2.0 * (fx * dx + fz * dz);
+        if (a < 0.0000000001) { return 2.0; }
+        let b = 2.0 * (fx * dx + fy * dy);
         let disc = b * b - 4.0 * a * c;
         if (disc < 0.0) { return 2.0; }
         let sq = <f32>Math.sqrt(<f64>disc);
@@ -2339,16 +2409,29 @@ export class Sim {
         let lift1 = 1.0 - nextT * 8.0;
         if (lift1 < 0.0) { lift1 = 0.0; }
         let y1 = PATH_Y + (SHOOTER_Y - PATH_Y) * lift1;
+        // Project the shot segment once, then sweep its visible silhouette
+        // against every orb's projected silhouette.
+        cameraProjectScreen(this.viewAspect, x0, y0, z0, this.projA);
+        cameraProjectScreen(this.viewAspect, x1, y1, z1, this.projB);
+        let ssx = this.projA[0];
+        let ssy = this.projA[1];
+        let sex = this.projB[0];
+        let sey = this.projB[1];
         let bestT: f32 = 2.0;
         let bestI = -1;
         let i = 0;
         while (i < this.chainCount) {
             let bx = this.pathPointX(this.chainDist[i]);
             let bz = this.pathPointZ(this.chainDist[i]);
-            let t = this.sweepCircle(x0, z0, x1, z1, bx, bz, HIT_RADIUS);
-            if (t < bestT - 0.000001) {
-                bestT = t;
-                bestI = i;
+            cameraProjectScreen(this.viewAspect, bx, PATH_Y, bz, this.projA);
+            let bd = this.projA[2];
+            if (bd > 0.001) {
+                let rad = (HIT_RADIUS + 0.012) * this.projA[3] / bd;
+                let t = this.sweepScreen(ssx, ssy, sex, sey, this.projA[0], this.projA[1], rad);
+                if (t < bestT - 0.000001) {
+                    bestT = t;
+                    bestI = i;
+                }
             }
             i += 1;
         }
