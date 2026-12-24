@@ -12,7 +12,15 @@ import {
     LEVEL_COLORS,
     LEVEL_CANDLES,
 } from "./levels";
-import { cameraForeshorten, cameraProjectScreen, trackRX } from "./camera";
+import {
+    cameraForeshorten,
+    cameraRoY,
+    cameraRoZ,
+    cameraTaY,
+    cameraTaZ,
+    cameraFocal,
+    trackRX,
+} from "./camera";
 import {
     DIFF_NORMAL,
     DIFF_SPEED,
@@ -33,6 +41,8 @@ import {
 import {
     TRACK_RX,
     TRACK_Z0,
+    TRACK_WELL_R,
+    TRACK_WELL_DEPTH,
     trackLaneCount,
     trackLaneR,
     trackLaneA0,
@@ -150,6 +160,9 @@ export const MISS_FX_DUR: f32 = 0.62;
 export const BREACH_FX_DUR: f32 = 1.05;
 export const DRAIN_FX_DUR: f32 = 0.78;
 export const MAX_DRAIN_ORBS: i32 = 4;
+export const MAX_FALL_ORBS: i32 = 8;
+export const FALL_GRAVITY: f32 = 5.6;
+export const FALL_SPIN: f32 = 5.2;
 
 // Linear map from legacy radial speed (rad/s) to world units/s.
 export function speedFromRad(rad: f32): f32 {
@@ -913,6 +926,27 @@ export class Sim {
     drainFxT: f32 = 0.0;
     drainCount: i32 = 0;
     drainHue: StaticArray<i32> = new StaticArray<i32>(MAX_DRAIN_ORBS);
+    // Real falling pearls (rendered as 3D spheres by writeOrbs until they
+    // drop out of the well): replaces the old 2D HUD spiral-drain sprites.
+    fallCount: i32 = 0;
+    fallX: StaticArray<f32> = new StaticArray<f32>(MAX_FALL_ORBS);
+    fallY: StaticArray<f32> = new StaticArray<f32>(MAX_FALL_ORBS);
+    fallZ: StaticArray<f32> = new StaticArray<f32>(MAX_FALL_ORBS);
+    fallVX: StaticArray<f32> = new StaticArray<f32>(MAX_FALL_ORBS);
+    fallVY: StaticArray<f32> = new StaticArray<f32>(MAX_FALL_ORBS);
+    fallVZ: StaticArray<f32> = new StaticArray<f32>(MAX_FALL_ORBS);
+    fallHue: StaticArray<i32> = new StaticArray<i32>(MAX_FALL_ORBS);
+    fallKind: StaticArray<i32> = new StaticArray<i32>(MAX_FALL_ORBS);
+    fallAge: StaticArray<f32> = new StaticArray<f32>(MAX_FALL_ORBS);
+    // Cached camera projection row used by fast screen-space collision.
+    projRoY: f32 = 0.0;
+    projRoZ: f32 = 0.0;
+    projFwy: f32 = 0.0;
+    projFwz: f32 = 0.0;
+    projUpy: f32 = 0.0;
+    projUpz: f32 = 0.0;
+    projRx: f32 = 1.0;
+    projFocal: f32 = 1.0;
 
     constructor() {
         this.setPathView(1.7777778);
@@ -928,6 +962,23 @@ export class Sim {
     // spacing maps to uniform apparent spacing in either landscape or portrait.
     setPathView(aspect: f32): void {
         this.viewAspect = aspect;
+        let roY = cameraRoY(aspect);
+        let roZ = cameraRoZ(aspect);
+        let taY = cameraTaY(aspect);
+        let taZ = cameraTaZ(aspect);
+        let focal = cameraFocal(aspect);
+        let fy = taY - roY;
+        let fz = taZ - roZ;
+        let fl = <f32>Math.sqrt(<f64>(fy * fy + fz * fz));
+        this.projFwy = fy / fl;
+        this.projFwz = fz / fl;
+        this.projRoY = roY;
+        this.projRoZ = roZ;
+        this.projFocal = focal;
+        let rxSign: f32 = this.projFwz > 0.0 ? -1.0 : 1.0;
+        this.projRx = rxSign;
+        this.projUpy = -this.projRx * this.projFwz;
+        this.projUpz = this.projRx * this.projFwy;
         this.updateGhostScreen();
         // Tilted 3D stage camera: ground-plane z tangents project at
         // sin(downward tilt) (0.600 landscape, 0.898 portrait phone).
@@ -944,12 +995,30 @@ export class Sim {
         }
     }
 
+    private projectCached(wx: f32, wy: f32, wz: f32, out: StaticArray<f32>): void {
+        let vy = wy - this.projRoY;
+        let vz = wz - this.projRoZ;
+        let depth = vy * this.projFwy + vz * this.projFwz;
+        let px = wx * this.projRx;
+        let py = vy * this.projUpy + vz * this.projUpz;
+        if (depth > 0.001) {
+            out[0] = (px / depth) * this.projFocal;
+            out[1] = (py / depth) * this.projFocal;
+            out[2] = depth;
+            out[3] = this.projFocal;
+        } else {
+            out[0] = 0.0;
+            out[1] = 0.0;
+            out[2] = 0.001;
+            out[3] = this.projFocal;
+        }
+    }
+
     private updateGhostScreen(): void {
-        cameraProjectScreen(this.viewAspect, 0.0, GHOST_ORB_Y, GHOST_ORB_Z, this.projA);
+        this.projectCached(0.0, GHOST_ORB_Y, GHOST_ORB_Z, this.projA);
         this.ghostScrX = this.projA[0];
         this.ghostScrY = this.projA[1];
         let depth = this.projA[2];
-        if (depth < 0.001) { depth = 0.001; }
         this.ghostScrR = (this.projA[3] * GHOST_GLASS_R) / depth;
     }
 
@@ -958,8 +1027,8 @@ export class Sim {
     // segment misses (or begins inside, so the launcher under the orb is free).
     private ghostScreenHitT(x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32): f32 {
         if (this.ghostScrR <= 0.0001) { return -1.0; }
-        cameraProjectScreen(this.viewAspect, x0, y0, z0, this.projA);
-        cameraProjectScreen(this.viewAspect, x1, y1, z1, this.projB);
+        this.projectCached(x0, y0, z0, this.projA);
+        this.projectCached(x1, y1, z1, this.projB);
         let sx = this.projA[0];
         let sy = this.projA[1];
         let dx = this.projB[0] - sx;
@@ -1719,6 +1788,7 @@ export class Sim {
         this.breachFxHue = 0;
         this.drainFxT = 0.0;
         this.drainCount = 0;
+        this.fallCount = 0;
         this.sfx = 0;
         this.sfxHue = 0;
         this.sfxTier = 0;
@@ -2411,8 +2481,8 @@ export class Sim {
         let y1 = PATH_Y + (SHOOTER_Y - PATH_Y) * lift1;
         // Project the shot segment once, then sweep its visible silhouette
         // against every orb's projected silhouette.
-        cameraProjectScreen(this.viewAspect, x0, y0, z0, this.projA);
-        cameraProjectScreen(this.viewAspect, x1, y1, z1, this.projB);
+        this.projectCached(x0, y0, z0, this.projA);
+        this.projectCached(x1, y1, z1, this.projB);
         let ssx = this.projA[0];
         let ssy = this.projA[1];
         let sex = this.projB[0];
@@ -2423,7 +2493,7 @@ export class Sim {
         while (i < this.chainCount) {
             let bx = this.pathPointX(this.chainDist[i]);
             let bz = this.pathPointZ(this.chainDist[i]);
-            cameraProjectScreen(this.viewAspect, bx, PATH_Y, bz, this.projA);
+            this.projectCached(bx, PATH_Y, bz, this.projA);
             let bd = this.projA[2];
             if (bd > 0.001) {
                 let rad = (HIT_RADIUS + 0.012) * this.projA[3] / bd;
@@ -2699,6 +2769,7 @@ export class Sim {
         if (this.flash > 0.7) { this.flash = 0.7; }
         if (this.slowTimer < 0.34) { this.slowTimer = 0.34; }
         if (this.practice) {
+            this.spawnFallingFromChain(dn, endD);
             this.rewindChain();
             if (this.candlesLeft < 1) { this.candlesLeft = 1; }
             this.graceTimer = DIFF_GRACE_TIME[this.difficulty];
@@ -2727,6 +2798,7 @@ export class Sim {
             this.drainHue[dhx] = this.chainCode[dhx] & 7;
             dhx += 1;
         }
+        this.spawnFallingFromChain(drainN, endD);
         this.drainLeading(drainN);
         this.rewindChain();
         this.graceTimer = DIFF_GRACE_TIME[this.difficulty];
@@ -2734,6 +2806,117 @@ export class Sim {
         this.sfxHue = 0;
         this.sfxTier = 0;
         this.haptic = 7;
+    }
+
+    // Spawn real 3D pearls peeling over the well mouth. They render through
+    // the normal orb sphere path and fall under gravity inside the carved well.
+    private spawnFallingFromChain(count: i32, endD: f32): void {
+        if (count <= 0) { return; }
+        let ex = this.pathPointX(endD);
+        let ez = this.pathPointZ(endD);
+        let tx = this.pathTangentX(endD);
+        let tz = this.pathTangentZ(endD);
+        let k = 0;
+        while (k < count && this.fallCount < MAX_FALL_ORBS) {
+            let idx = this.fallCount;
+            let code = this.chainCode[k];
+            let ang = <f32>k * 2.31 + this.time * 1.7;
+            let off = <f32>0.022 + <f32>0.009 * <f32>k;
+            let ca = <f32>Math.cos(<f64>ang);
+            let sa = <f32>Math.sin(<f64>ang);
+            this.fallX[idx] = ex + ca * off;
+            this.fallZ[idx] = ez + sa * off;
+            this.fallY[idx] = PATH_Y + <f32>0.010 * <f32>k;
+            this.fallVX[idx] = tx * <f32>0.16 - sa * <f32>0.24;
+            this.fallVZ[idx] = tz * <f32>0.16 + ca * <f32>0.24;
+            this.fallVY[idx] = <f32>-0.14 - <f32>0.05 * <f32>k;
+            this.fallHue[idx] = code & 7;
+            this.fallKind[idx] = (code >> 3) & 7;
+            this.fallAge[idx] = 0.0;
+            this.fallCount += 1;
+            k += 1;
+        }
+    }
+
+    private updateFalling(dt: f32): void {
+        if (this.fallCount <= 0) { return; }
+        let ex = this.pathPointX(this.pathLen);
+        let ez = this.pathPointZ(this.pathLen);
+        let maxR = TRACK_WELL_R - ORB_RADIUS * <f32>0.90;
+        let i = 0;
+        while (i < this.fallCount) {
+            let age = this.fallAge[i] + dt;
+            let x = this.fallX[i];
+            let y = this.fallY[i];
+            let z = this.fallZ[i];
+            var vx = this.fallVX[i];
+            var vy = this.fallVY[i];
+            var vz = this.fallVZ[i];
+            vy -= FALL_GRAVITY * dt * (0.72 + 0.48 * age);
+            let dx = x - ex;
+            let dz = z - ez;
+            let r = <f32>Math.sqrt(<f64>(dx * dx + dz * dz));
+            if (r > 0.012) {
+                // Vortex current inside the well: pearls spiral inward as they fall.
+                let swirl = FALL_SPIN * (0.55 + 0.75 * age);
+                vx += (-dz / r) * swirl * dt;
+                vz += (dx / r) * swirl * dt;
+            }
+            let drag = <f32>1.0 - <f32>0.85 * dt;
+            vx *= drag;
+            vz *= drag;
+            x += vx * dt;
+            y += vy * dt;
+            z += vz * dt;
+            let dx2 = x - ex;
+            let dz2 = z - ez;
+            let r2 = <f32>Math.sqrt(<f64>(dx2 * dx2 + dz2 * dz2));
+            if (r2 > maxR) {
+                let nx = dx2 / r2;
+                let nz = dz2 / r2;
+                x = ex + nx * maxR;
+                z = ez + nz * maxR;
+                let vrad = vx * nx + vz * nz;
+                if (vrad > 0.0) {
+                    vx -= <f32>1.45 * vrad * nx;
+                    vz -= <f32>1.45 * vrad * nz;
+                }
+                vx *= <f32>0.86;
+                vz *= <f32>0.86;
+            }
+            if (y < -TRACK_WELL_DEPTH + <f32>0.045) {
+                let last = this.fallCount - 1;
+                this.fallX[i] = this.fallX[last];
+                this.fallY[i] = this.fallY[last];
+                this.fallZ[i] = this.fallZ[last];
+                this.fallVX[i] = this.fallVX[last];
+                this.fallVY[i] = this.fallVY[last];
+                this.fallVZ[i] = this.fallVZ[last];
+                this.fallHue[i] = this.fallHue[last];
+                this.fallKind[i] = this.fallKind[last];
+                this.fallAge[i] = this.fallAge[last];
+                this.fallCount -= 1;
+            } else {
+                this.fallX[i] = x;
+                this.fallY[i] = y;
+                this.fallZ[i] = z;
+                this.fallVX[i] = vx;
+                this.fallVY[i] = vy;
+                this.fallVZ[i] = vz;
+                this.fallAge[i] = age;
+                i += 1;
+            }
+        }
+    }
+
+    private packOrbKind(renderKind: i32, prev: i32, next: i32): f32 {
+        let p = prev + 1;
+        let n = next + 1;
+        if (p < 0) { p = 0; }
+        if (p > 31) { p = 31; }
+        if (n < 0) { n = 0; }
+        if (n > 31) { n = 31; }
+        return <f32>(renderKind + p * 8 + n * 256);
     }
 
     private win(): void {
@@ -2909,6 +3092,7 @@ export class Sim {
             this.drainFxT -= dt / DRAIN_FX_DUR;
             if (this.drainFxT < 0.0) { this.drainFxT = 0.0; }
         }
+        this.updateFalling(dt);
         let c = 0;
         while (c < 3) {
             let target: f32 = this.state == STATE_LOST ? 0.0 : (c < this.candlesLeft ? 1.0 : 0.0);
@@ -3268,10 +3452,34 @@ export class Sim {
             pos[base + 3] = rr;
             meta[base] = <f32>hue;
             meta[base + 1] = flash;
-            meta[base + 2] = <f32>renderKind;
+            let cPrev = i > 0 ? i - 1 : -1;
+            let cNext = i + 1 < this.chainCount ? i + 1 : -1;
+            meta[base + 2] = this.packOrbKind(renderKind, cPrev, cNext);
             meta[base + 3] = 0.0;
             count += 1;
             i += 1;
+        }
+        // Physical end-of-track drain pearls rendered through the same 3D sphere
+        // shader while they fall through the carved veil well.
+        let fi = 0;
+        while (fi < this.fallCount && count + 2 < MAX_ORBS) {
+            let fk = this.fallKind[fi];
+            let fr = ORB_RADIUS;
+            let frk = 0;
+            if (fk == KIND_WILDCARD) { fr = 0.080; frk = 1; }
+            else if (fk == KIND_VEILED) { fr = 0.082; frk = 2; }
+            else if (fk == KIND_CURSED) { fr = 0.088; frk = 5; }
+            let fb2 = count * 4;
+            pos[fb2] = this.fallX[fi];
+            pos[fb2 + 1] = this.fallY[fi];
+            pos[fb2 + 2] = this.fallZ[fi];
+            pos[fb2 + 3] = fr;
+            meta[fb2] = <f32>this.fallHue[fi];
+            meta[fb2 + 1] = 0.42;
+            meta[fb2 + 2] = <f32>frk;
+            meta[fb2 + 3] = 0.0;
+            count += 1;
+            fi += 1;
         }
         if (this.shotActive && count < MAX_ORBS) {
             let base2 = count * 4;

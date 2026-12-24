@@ -38,6 +38,9 @@ export const TRACK_START_X: f32 = -1.96961551;
 export const TRACK_START_Z: f32 = 0.85597876;
 export const TRACK_END_X: f32 = 0.86663082;
 export const TRACK_END_Z: f32 = 0.65663066;
+// Real 3D veil well carved through the table and track slab at trackEnd.
+export const TRACK_WELL_R: f32 = 0.155;
+export const TRACK_WELL_DEPTH: f32 = 0.36;
 
 // ---- Per-level variant geometry (mirrored in scene.wgsl trackInfo / trackStart / end)
 // Each parameter is a pure function of the variant id so the baked shader plate

@@ -28,8 +28,10 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   raised occult track follows the exact same route.
   Every wave starts with its tail on the left-front entry seal and new stream pearls
   spawn there, so orbs visibly emerge from the start of the track rather than popping in
-  mid-board. If the lead reaches the veil basin, the opened drain well visibly swirls the
-  leading pearls down through the front lip with a layered drain SFX, a spectral breach
+  mid-board. If the lead reaches the veil basin, the carved 3D well physically swallows
+  the leading pearls: moving spheres peel over the rim, collide with the well wall,
+  spiral under gravity and sink below the floor (depth-occluded by the real lip and
+  wall), with layered drain SFX, a spectral breach
   flare, a candle extinguishes and the chain is pushed back; lose all candles and the run
   ends. Clearing the queue shatters the jar and frees the spirit (`Spirit Unbound`);
   campaign stars count candles lost (3/2/1 for 0/1/2+ lost, so a flawless clear at any
@@ -202,9 +204,10 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   reference. Every lane occupies the foreground below the crystal orb,
   from the outer-left entry to the inner-right basin. The crown sits at y=0.122 while a shallow carved cradle dips
   along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their
-  extra radius). Each lane carries one continuous satin-brass ribbon inlay (no
-  sub-pixel cabochon chain that would break into dotted sparkle on phones) beside a
-  glowing spectral trough; the narrower 0.094 bevel keeps five laps readable. Planar
+  extra radius). Each lane is flanked by two real swept 3D satin-brass rail tubes
+  (offset ±0.086, radius 0.013, centred y=0.137) with true PBR normals, contact shadows
+  and scene/HDRI reflections, above a carved obsidian trough; the old painted rail bands
+  were removed. Planar
   inlays are height-gated to their top/tabletop surface. A conservative top-plane step
   bound prevents edge-on foreground tunneling. Inlaid rings, rune marks and polished wood
   grain spread across the séance table; the left-front entry seal and right-front veil
@@ -257,7 +260,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
   a cyan-white short directional aim thread and quiet endpoint diamond (gold only while
-  Spirit Burst is armed; no target ring or insertion marker); muzzle/shot/impact/pop VFX;
+  Spirit Burst is armed; no target ring or insertion marker); all 2D muzzle/comet/impact/pop/
+  miss/breach HUD VFX and drain billboards were deleted — shot, pop, miss, breach and
+  falling-pearl effects render through the 3D scene/orb pipeline;
   matching `HELD`/`NEXT` dock with
   wider portrait spacing, larger functional caps and the soft-caustic crystal tray;
   bronze spirit-lamp lives; a recessed, quarter-ticked wick gauge that reads empty at
@@ -287,7 +292,7 @@ game/
                    aim, queue streaming, swept collision/insertion, match/cascade,
                    combo/score, candles/breach/rewind, curated tutorial wave, practice
                    loop, Daily/Weekly/Endless, writeOrbs, events + legacy stubs
-  -  sim_test.as      75 AnimaScript tests
+  -  sim_test.as      76 AnimaScript tests
   difficulty.as    shared Novice/Normal/Hard/Nightmare balance profiles
   levels.as        generated 300-level campaign queue/name/speed/colour bank;
                    chapters 2-12 stay five-colour and veiled+cursed cap near 12%,
@@ -301,8 +306,8 @@ game/
                    MRT dynamic + TAA/motion-blur/bloom final passes, ping-pong history, 2D camera
                    presentation, project()/screenToPlane()
   hud.as           reusable ControlSpec/drawControl toolkit + all screens; Zuma play HUD
-                   (upper-window tutorial cards, Banish tray above the dock), front-basin
-                   drain VFX, chapters/levels/album/pause/result
+                   (upper-window tutorial cards, Banish tray above the dock),
+                   chapters/levels/album/pause/result (no 2D object VFX)
   scene.wgsl       gothic séance scene: static bake branch (raymarch + HDRI/PBR shading +
                    contact shadows) and dynamic MRT branch (plate sample + analytic pearls +
                    glows + contact shadows + velocity); HDRI SH/PBR helpers
@@ -359,8 +364,8 @@ phones.
 ```sh
 # Rive CLI (v1.15.0, ~/.rive/bin)
 cd src/experiments/spectral-sort
-rive game --verify                    # compile scripts + WGSL, 0 errors / 0 warnings
-rive game --test                      # Zuma simulation tests (75/75)
+rive game --verify                    # compile scripts + WGSL, 0 errors
+rive game --test                      # Zuma simulation tests (76/76)
 rive game --commands                  # scripted flows: pointer/key/data/screenshot/viewport
 rive game --bench=60                  # advance/render/memory bench
 rive game --publish                   # signed game/build/spectral-sort.riv (free-plan splash)
@@ -379,27 +384,32 @@ bun run build
 
 ## Verified state
 
-- **Rive CLI:** `rive game --verify`: **0 errors / 1 warning** (size warning for the
-  22.0 MB `.riv`, driven by the 7 embedded Apparish MP3s totaling ~15 MB).
-  `rive game --test`: **75/75 passed** on the final run with cached 12-variant LUTs;
-  new tests confirm distinct track silhouettes/lane counts and a shot aimed through a
-  foreshortened visible gap still seats on a projected orb.
+- **Rive CLI:** `rive game --verify`: **0 errors / 4 warnings** (22.0 MB `.riv` size
+  warning from the 7 embedded Apparish MP3s, plus 3 hoisted-var lint notices in
+  `updateFalling`).
+  `rive game --test`: **76/76 passed** on the final run with cached 12-variant LUTs;
+  new tests confirm distinct track silhouettes/lane counts, a shot aimed through a
+  foreshortened visible gap seats on a projected orb, and breached pearls fall
+  through the 3D well under gravity and render as spheres.
   Headless captures at 1365×768, 375×667, 390×844, 768×1024, 1024×768 and 844×390 were
-  inspected: unlocked chapters/levels navigation, level 2 (5-lane skewed variant) and
-  level 3 (4-lane variant), distinct HELD/NEXT hues, Banish denial, pause help and pause. A touch-probe run
+  inspected: unlocked chapters/levels navigation, level 2 (5-lane variant) and level 3
+  (4-lane variant) with swept 3D brass rail tubes, the carved well opening, physically
+  reflective HDRI/SSR pearl shells, distinct HELD/NEXT hues, Banish denial and pause. A touch-probe run
   set `touchUI=1` and confirmed pointer-down only aims, drag updates aim, lift fires and
   reloads, and `autoPause=1` enters the Paused modal. The HDRI moon window/softboxes, PBR
   lacquer/brass/mineral/wax detail, directional pearl contact shadows, abstract cobalt
   vortex orb, cushioned orbs, readable Banish meter and all five front-arc laps read
   cleanly with side safe margins.
 - **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60-frame run under
-  host load ≈ 500; bench build **21,741,557 bytes**, memory steady **93 → 93 wasm pages**.
-  Advance mean 1.210 ms / p50 0.047 ms / p95 0.116 ms (max 69.040 ms scheduling spike);
-  render p50 **1.663 ms**, mean 5.224 ms, p95 16.365 ms, max 104.448 ms (host contention;
+  host load ≈ 500; bench build **21,746,383 bytes**, memory steady **93 → 93 wasm pages**.
+  Advance mean 0.205 ms / p50 0.078 ms / p95 1.041 ms; render p50 **1.793 ms**,
+  mean 3.954 ms, p95 10.238 ms, max 40.570 ms (host contention;
   p50 stays far inside the 16.7 ms 60 fps budget). Native resolution is kept everywhere;
   dense Retina/4K and high-DPI phone targets step post/raymarch quality down by rendered
   pixel count instead of capping resolution. The procedural Web Audio graph was removed
-  from the web host, eliminating that per-frame audio cost.
+  from the web host, eliminating that per-frame audio cost. Orb contact AO is O(1) via
+  packed neighbor indices, shot collision uses a cached per-view projection, and SSR is
+  skipped on low quality tiers.
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,

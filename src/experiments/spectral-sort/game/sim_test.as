@@ -1366,6 +1366,33 @@ export class SimTests extends Tests {
                 expect.that(sim.speedNow < sim.speed).is(true);
             });
 
+            test("breached pearls physically fall through the 3D well and render", (expect) => {
+                let sim = new Sim();
+                fresh(sim);
+                let codes = new StaticArray<i32>(6);
+                let dists = new StaticArray<f32>(6);
+                let len = sim.pathLength();
+                let k0 = 0;
+                while (k0 < 6) {
+                    codes[k0] = k0 % 3;
+                    dists[k0] = len - 0.001 - <f32>k0 * SPACING;
+                    k0 += 1;
+                }
+                placeChain(sim, codes, dists, 6);
+                sim.speed = 0.2;
+                sim.tick(0.05);
+                expect.that(sim.fallCount > 0).is(true);
+                let y0 = sim.fallY[0];
+                let pos = new StaticArray<f32>(MAX_ORBS * 4);
+                let meta = new StaticArray<f32>(MAX_ORBS * 4);
+                let count = sim.writeOrbs(pos, meta);
+                expect.that(count > sim.chainCount).is(true);
+                sim.tick(0.12);
+                expect.that(sim.fallY[0] < y0).is(true);
+                tickFor(sim, 1.2);
+                expect.that(sim.fallCount).is(0);
+            });
+
             test("non-practice breach drain never empties the chain into a win", (expect) => {
                 let sim = new Sim();
                 fresh(sim);
@@ -2045,12 +2072,13 @@ export class SimTests extends Tests {
                 let meta = new StaticArray<f32>(MAX_ORBS * 4);
                 let count = sim.writeOrbs(pos, meta);
                 expect.that(count).is(6);
-                // Chain slots.
+                // Chain slots (info.z packs renderKind in bits 0..2 plus
+                // prev/next neighbour indices for O(1) contact shading).
                 expect.that(meta[0]).is(0.0);
-                expect.that(meta[2]).is(0.0); // normal
-                expect.that(meta[4 + 2]).is(1.0); // wildcard
-                expect.that(meta[8 + 2]).is(2.0); // veiled
-                expect.that(meta[12 + 2]).is(5.0); // cursed
+                expect.that((<i32>meta[2]) & 7).is(0); // normal
+                expect.that((<i32>meta[4 + 2]) & 7).is(1); // wildcard
+                expect.that((<i32>meta[8 + 2]) & 7).is(2); // veiled
+                expect.that((<i32>meta[12 + 2]) & 7).is(5); // cursed
                 expect.that(meta[8]).is(1.0); // veiled hue
                 expect.that(meta[12]).is(2.0); // cursed hue
                 expect.that(meta[3]).is(0.0);
@@ -2075,7 +2103,7 @@ export class SimTests extends Tests {
                 expect.that(near(<f64>pos[hb + 2], <f64>sim.shooterZ)).is(true);
                 expect.that(pos[hb + 1] > SHOOTER_Y - 0.04 && pos[hb + 1] < SHOOTER_Y + 0.04).is(true);
                 expect.that(meta[hb]).is(3.0);
-                expect.that(meta[hb + 2]).is(0.0);
+                expect.that((<i32>meta[hb + 2]) & 7).is(0);
                 expect.that(meta[hb + 3]).is(0.0);
                 expect.that(pos[sb + 3] > 0.0 && pos[hb + 3] > 0.0).is(true);
                 // Without a shot the held orb is slot 4.
