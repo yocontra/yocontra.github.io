@@ -238,13 +238,16 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   bitmap, billboard, tube, dome or towering jar, so every populated front lane remains
   visible and unobstructed. The transparent sphere (`GHOST_GLASS_R = 0.352`) seats on a low brass
   cradle ring above a slim turned plinth; inside, a larger raymarched spirit
-  sphere (`GHOST_R = 0.300`) holds an abstract trapped-spirit vortex: deep cobalt
-  plasma, a luminous rising flame core, counter-orbiting crescent arms, asymmetric
-  forked static arcs, crisp electric ribbons/veins and a brilliant central ember.
-  No face, mask, bitmap or protruding silhouette exists, so the orb stays circular
-  and never reads as an uncanny pair of eyes. `ghostOrbEmission`/`ghostOrbOpacity`
-  keep the body saturated and opaque while filaments stay brilliant, and local TAA
-  variance clipping keeps animated plasma crisp. Orbiting motes, softened window-grid
+  sphere (`GHOST_R = 0.300`) holds the trapped veiled specter over deep cobalt
+  plasma: a recessed dark cowl, cold shaded oval mask with hollow cheeks and
+  brow, glowing pale-blue irises with dark pupils and pinpoint catchlights,
+  parted mouth holding a faint cold breath, ragged luminous veil filaments and
+  a gauze shroud trailing to the base. The apparition is remapped into the
+  camera-projected orb space so the face sits at the visual centre and the full
+  hood and shroud fill the orb while staying inside its circular silhouette.
+  `ghostOrbEmission`/`ghostOrbOpacity` drive the pale mask, occult cowl shadow
+  and translucent folds, with counter-orbiting vortex arcs, electric ribbons
+  and orbiting motes kept around it. Softened window-grid
   reflections, studio crescent highlights, a warm candle graze and cool/warm caustic
   rims wrap the clear crystal shell (`GHOST_GLASS_R = 0.352`). The orb breathes, absorbs
   `ghostPop`/`flash`, the front launcher socket sits clear of its lower edge, and the

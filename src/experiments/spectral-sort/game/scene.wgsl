@@ -2326,9 +2326,102 @@ fn getMat(p: vec3<f32>, mat: i32) -> Mat {
     return m;
 }
 
-// Circular trapped-spirit core: a deep cobalt plasma sphere with a rising
-// luminous flame, layered aurora ribbons and one central ember. No face, mask
-// or silhouette protrudes beyond the sphere, so all five track laps stay clear.
+// Spectral veiled visage carried inside the trapped-spirit orb: recessed
+// pale mask, deep sorrowful sockets with icy pupils, hooded veil rim and a
+// trailing shroud. All geometry stays inside the orb sphere so the five track
+// laps remain clear while the ghost stays unmistakable at a glance.
+struct OrbVisage {
+    front: f32,
+    faceR: f32,
+    face: f32,
+    hoodFill: f32,
+    hoodWisp: f32,
+    veilRim: f32,
+    body: f32,
+    brow: f32,
+    cheek: f32,
+    eyeSocket: f32,
+    eyeMask: f32,
+    eyeIris: f32,
+    eyeHalo: f32,
+    eyePupil: f32,
+    eyeSpec: f32,
+    nose: f32,
+    mouth: f32,
+}
+
+fn ghostOrbVisage(u: f32, v: f32, w: f32, t: f32) -> OrbVisage {
+    let front = smoothstep(-0.32, 0.28, w);
+    // Tapered veil hood: narrow crown above, broad draped shoulders below.
+    let hoodW = mix(0.86, 0.58, smoothstep(-0.08, 0.62, v));
+    let hoodR = length(vec2<f32>(u / hoodW, (v - 0.04) / 0.69));
+    let hoodFill = front * (1.0 - smoothstep(0.84, 1.06, hoodR));
+    let angH = atan2(v - 0.04, u);
+    let wispMod = 0.50 + 0.30 * sin(angH * 5.0 + 0.9) + 0.20 * sin(angH * 13.0 - 0.4);
+    let hoodWisp = front * smoothstep(0.68, 0.91, hoodR) * (1.0 - smoothstep(0.98, 1.18, hoodR))
+        * clamp(wispMod, 0.0, 1.0)
+        * smoothstep(-0.52, 0.20, v + 0.11 * sin(angH * 3.0));
+    // Gaunt oval mask: high brow, sunken cheeks, tapered chin.
+    let faceR = length(vec2<f32>(u / 0.335, (v - 0.065) / 0.430));
+    let faceGate = 1.0 - smoothstep(0.84, 1.06, faceR);
+    let face = front * (1.0 - smoothstep(0.70, 1.02, faceR));
+    let cheek = front * faceGate * smoothstep(0.15, 0.42, abs(u)) * (1.0 - smoothstep(0.52, 0.97, faceR));
+    // Ragged veil framing the face, broken into drifting filaments.
+    let angF = atan2(v - 0.065, u);
+    let veilNoise = 0.46 + 0.34 * sin(angF * 4.0 + 1.2 * sin(angF * 3.0 - t * 0.25))
+        + 0.20 * sin(u * 9.0 - v * 6.0 + t * 0.32);
+    let veilRim = front * smoothstep(0.82, 0.97, faceR) * (1.0 - smoothstep(1.05, 1.23, faceR))
+        * clamp(veilNoise, 0.0, 1.0) * smoothstep(-0.72, 0.22, v + 0.12 * sin(u * 6.0 + t * 0.4));
+    // Translucent shroud flowing down inside the sphere.
+    let shW = mix(0.78, 1.12, clamp((0.12 - v) * 1.1, 0.0, 1.0));
+    let shX = abs(u) / shW;
+    let body = front * (1.0 - smoothstep(0.00, 0.16, v)) * smoothstep(-1.90, -0.65, v)
+        * (1.0 - smoothstep(0.64, 1.0, shX));
+    // Sorrowful almond eyes: tilted outer corners, deep soft sockets.
+    let av = abs(u) - 0.132;
+    let ev = v - 0.125 + av * 0.20;
+    let eyeL = length(vec2<f32>(av / 0.094, ev / 0.040));
+    let eyeL2 = length(vec2<f32>(av / 0.150, ev / 0.085));
+    let eyeSocket = front * faceGate * (1.0 - smoothstep(0.44, 1.20, eyeL2));
+    let eyeMask = front * faceGate * (1.0 - smoothstep(0.54, 1.04, eyeL));
+    let eyeIris = front * faceGate * exp(-pow(av / 0.036, 2.0) - pow(ev / 0.021, 2.0));
+    let eyeHalo = front * faceGate * exp(-pow(av / 0.092, 2.0) - pow(ev / 0.064, 2.0));
+    let eyePupil = front * faceGate * exp(-pow(av / 0.014, 2.0) - pow(ev / 0.013, 2.0));
+    let eyeSpec = front * faceGate * exp(-pow((av + 0.012) / 0.008, 2.0) - pow((ev + 0.008) / 0.007, 2.0));
+    // Soft brow shadow above the sockets.
+    let bv = v - 0.228 + abs(av) * 0.22;
+    let brow = front * faceGate * exp(-pow(bv / 0.032, 2.0))
+        * (1.0 - smoothstep(0.03, 0.22, abs(av)));
+    // Delicate nose ridge and muted parted lips.
+    let nose = front * faceGate * exp(-pow(u / 0.026, 2.0))
+        * smoothstep(-0.015, 0.025, v) * (1.0 - smoothstep(0.105, 0.150, v));
+    let md = length(vec2<f32>(u / 0.072, (v + 0.088) / 0.042));
+    let mouth = front * faceGate * (1.0 - smoothstep(0.42, 1.02, md));
+    var o: OrbVisage;
+    o.front = front;
+    o.faceR = faceR;
+    o.face = face;
+    o.hoodFill = hoodFill;
+    o.hoodWisp = hoodWisp;
+    o.veilRim = veilRim;
+    o.body = body;
+    o.brow = brow;
+    o.cheek = cheek;
+    o.eyeSocket = eyeSocket;
+    o.eyeMask = eyeMask;
+    o.eyeIris = eyeIris;
+    o.eyeHalo = eyeHalo;
+    o.eyePupil = eyePupil;
+    o.eyeSpec = eyeSpec;
+    o.nose = nose;
+    o.mouth = mouth;
+    return o;
+}
+
+// Circular trapped-spirit core: a deep cobalt plasma sphere wrapped around a
+// pale veiled specter (hood, sorrowful eyes, trailing shroud) plus rising
+// spirit flame, aurora ribbons and one central ember. Everything remains
+// inside the sphere so all five track laps stay clear.
 fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let t = timeNow();
     let pal = chapPal();
@@ -2346,6 +2439,10 @@ fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let rr = length(vec2<f32>(u, v));
     let ang = atan2(v, u);
     let front = smoothstep(-0.25, 0.62, w);
+    // Camera tilt projects the front hemisphere low; remap art space into
+    // projected screen space so the veiled face sits centered and the full
+    // hood + trailing shroud fill the visible orb.
+    let vis = ghostOrbVisage(u, (v - 0.50) / 0.72, w, t);
 
     let swirl = fbm2(vec2<f32>(ang * 1.35 + t * 0.14, v * 2.9 - t * 0.11));
     let cloud = fbm2(vec2<f32>(u * 4.2 + 1.15 * sin(v * 5.2 - t * 0.19), v * 4.7 - t * 0.13 + 0.9 * sin(u * 4.4 + t * 0.08)));
@@ -2416,6 +2513,57 @@ fn ghostOrbEmission(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     e = e + cWarm * warmD * (0.10 + 0.04 * mood);
     e = e + cWarm * pow(max(dot(n, normalizeSafe(vec3<f32>(0.68, 0.16, 0.72) - rd)), 0.0), 26.0) * 0.07;
 
+    // ---- veiled specter: translucent pale mask emerging from a deep
+    // indigo cowl, hollow cheeks, soft sorrowful eyes and icy irises. ----
+    let foldSh = 0.5 + 0.5 * sin(u * 25.0 + v * 9.0 + 1.7 * sin(v * 7.0 - t * 0.62));
+    let strandSh = pow(clamp(0.5 + 0.5 * sin(u * 34.0 + v * 4.5 + 1.4 * sin(v * 8.0 - t * 0.5)), 0.0, 1.0), 9.0);
+    let bodyStrand = pow(clamp(0.5 + 0.5 * sin(u * 29.0 + v * 5.2 + 1.7 * sin(v * 8.5 - t * 0.58) + 0.8), 0.0, 1.0), 6.0);
+    // Deep occult cowl and shroud occlude the plasma behind the apparition.
+    e = mix(e, cDeep * 1.02 + cBlue * 0.010, vis.hoodFill * 0.94);
+    e = mix(e, cDeep * 0.84 + cBlue * 0.024, vis.body * 0.72);
+    // Translucent gauze shroud: deep indigo valleys, pale fibrous crests.
+    let shroudCol = mix(cDeep * 0.62 + cBlue * 0.38, cBlue * 0.90 + cIce * 0.42, 0.20 + 0.36 * foldSh);
+    e = mix(e, shroudCol, vis.body * 0.58);
+    e = e + mix(cCyan, cIce, 0.56) * vis.body
+        * (strandSh * 0.40 + bodyStrand * 0.28 + pow(foldSh, 4.0) * 0.24) * (0.74 + 0.26 * pulse);
+    // Recessed cowl shadow directly behind the mask, then torn hood filaments
+    // and drifting veil strands catching the moon key at the outer edge.
+    let cowlBack = vis.front * smoothstep(0.90, 1.00, vis.faceR) * (1.0 - smoothstep(1.18, 1.34, vis.faceR));
+    e = mix(e, cDeep * 1.04, cowlBack * 0.58);
+    e = e + mix(cCyan, cIce, 0.58) * vis.hoodWisp * (0.46 + 0.32 * strandSh) * (0.78 + 0.12 * pulse);
+    e = e + mix(cCyan, cIce, 0.46) * vis.veilRim * (0.28 + 0.16 * strandSh) * (0.80 + 0.10 * pulse);
+    // Cold shaded veil-mask, lit from the upper left, dissolving into the cowl.
+    let faceLight = clamp(0.15 + 0.40 * (1.0 - vis.faceR * 0.84) + 0.14 * keyWrap - 0.36 * vis.cheek, 0.0, 0.82);
+    let faceCol = mix(vec3<f32>(0.028, 0.070, 0.130), vec3<f32>(0.36, 0.52, 0.66), faceLight);
+    e = mix(e, faceCol, vis.face * 0.88);
+    // Hairline mist weaving across the brow and mask border.
+    e = e + mix(cCyan, cIce, 0.42) * vis.face * smoothstep(0.55, 0.96, strandSh) * 0.15;
+    // Hollow cheeks and brow shadow carve the sorrowful visage.
+    e = e * (1.0 - 0.52 * vis.brow) * (1.0 - 0.40 * vis.cheek);
+    // Soft sunken sockets, dark almond lids, glowing pale-blue irises,
+    // deep pupils and a pinpoint specular catchlight on each eye.
+    e = mix(e, vec3<f32>(0.005, 0.013, 0.032), vis.eyeSocket * 0.86);
+    e = mix(e, vec3<f32>(0.001, 0.003, 0.010), vis.eyeMask * 0.95);
+    e = e + cCyan * vis.eyeHalo * (0.18 + 0.07 * pulse);
+    e = e + mix(vec3<f32>(0.34, 0.72, 1.00), cIce, 0.45) * vis.eyeIris * (1.42 + 0.30 * pulse);
+    e = e * (1.0 - 0.92 * vis.eyePupil);
+    e = e + mix(cIce, cWhite, 0.86) * vis.eyeSpec * (2.40 + 0.35 * pulse);
+    // Nose ridge catchlight and a dark parted mouth holding a cold breath.
+    e = e + cIce * vis.nose * 0.14;
+    e = mix(e, vec3<f32>(0.004, 0.010, 0.024), vis.mouth * 0.84);
+    e = e + cCyan * exp(-pow(u / 0.038, 2.0) - pow((v + 0.070) / 0.018, 2.0))
+        * vis.face * (0.045 + 0.022 * sin(t * 1.4));
+    // Slow spectral motes drifting through the orb around the apparition.
+    for (var mt = 0; mt < 5; mt = mt + 1) {
+        let fm = f32(mt + 1);
+        let aM = t * (0.32 + 0.10 * fm) + fm * 1.73;
+        let rM = 0.46 + 0.14 * sin(t * 0.45 + fm * 2.1);
+        let mp = vec2<f32>(cos(aM) * rM, sin(aM) * rM * 0.80 + 0.06 * sin(t * 0.7 + fm));
+        let dm = length(vec2<f32>(u, v) - mp);
+        let mote = exp(-dm * dm / 0.00055) * (0.65 + 0.35 * sin(t * 2.6 + fm * 2.4));
+        e = e + mix(cCyan, cWhite, 0.76) * mote * 0.85;
+    }
+
     let frontGlow = 0.88 + 0.12 * front;
     let glow = 1.0 + 0.07 * mood + 0.11 * pop + 0.12 * flash + 0.06 * wg;
     return e * frontGlow * glow;
@@ -2432,10 +2580,18 @@ fn ghostOrbOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
     let swirl = fbm2(vec2<f32>(ang * 1.35 + t * 0.14, q.y * 2.9 - t * 0.11));
     let heartD = length(q - vec3<f32>(0.0, -0.010, GHOST_R * 0.30));
     let heart = exp(-heartD * heartD * 46.0);
+    let qv = q / GHOST_R;
+    let visA = ghostOrbVisage(qv.x, (qv.y - 0.50) / 0.72, qv.z, t);
     // Opaque deep-cobalt core so the glass never looks like milky blue fog;
     // the silhouette edge still fades through the glass refraction and TAA.
     var a = 0.48 + 0.16 * smoothstep(0.05, 0.92, ndv);
     a = a * (0.88 + 0.12 * swirl);
+    a = mix(a, 0.96, visA.hoodFill * 0.88);
+    a = mix(a, 0.94, visA.face * 0.86);
+    a = mix(a, 0.86, visA.veilRim * 0.34);
+    a = mix(a, 0.88, visA.body * 0.58);
+    a = mix(a, 0.94, visA.eyeMask * 0.74);
+    a = mix(a, 0.94, visA.eyePupil * 0.70);
     a = a + 0.07 * pow(1.0 - ndv, 3.0);
     a = a + 0.10 * heart;
     a = a + 0.05 * pop + 0.04 * flash + 0.006 * mood;
