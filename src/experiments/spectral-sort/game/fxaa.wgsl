@@ -62,7 +62,6 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 
     let rgbA = 0.5 * (tap(uv + d * -0.1666667).rgb + tap(uv + d * 0.1666667).rgb);
     let rgbB = 0.5 * rgbA + 0.25 * (tap(uv + d * -0.5).rgb + tap(uv + d * 0.5).rgb);
-    let lA = luma(rgbA);
     let lB = luma(rgbB);
     let useA = lB < lMin || lB > lMax;
     let edgeCol = select(rgbB, rgbA, useA);

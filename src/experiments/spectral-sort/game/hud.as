@@ -49,9 +49,7 @@ import {
     achProgressFor,
 } from "./collection";
 
-// Mirrors scene.wgsl's amber / teal / violet / crimson / cool pearl-blue
-// jewel hues so the dock swatches always match the orb that will fire.
-// 2D orb color tables removed; every orb is shaded in the 3D scene shader.
+// Shared palette (bone, burnished gold, parchment, sealing-wax crimson).
 
 const C_BONE_R: i32 = 244;
 const C_BONE_G: i32 = 236;
@@ -163,17 +161,6 @@ export class Rect {
 
 // ---- v2 view payloads (contract §4.3)
 
-export class LeadInfo {
-    on: bool = false;
-    x: f64 = 0.0;
-    y: f64 = 0.0;
-    // -1 none, 0 normal, 1 veiled, 2 cracked, 3 wildcard, 4 cursed0, 5 cursed1, 6 cursed2
-    kind: i32 = -1;
-    hue: i32 = -1;
-    lane: i32 = 0;
-    res: bool = false;
-}
-
 export class HomeState {
     hasProgress: bool = false;
     contLevel: i32 = 1;
@@ -190,8 +177,6 @@ export class ResultInfo {
     best: i32 = 0;
     newBest: bool = false;
     stars: i32 = 0;
-    stat1: string = "";
-    stat2: string = "";
     statL1: string = "";
     statV1: string = "";
     statL2: string = "";
@@ -211,7 +196,6 @@ export class TutInfo {
     button: string = "";
     hint: i32 = 0;
     hintT: f64 = 0.0;
-    hintEmitter: i32 = -1;
     pointerTappable: bool = false;
 }
 
@@ -230,42 +214,8 @@ export class PlayView {
     mode: i32 = 0;
     headerTag: string = "";
     headerName: string = "";
-    lead0: LeadInfo = new LeadInfo();
-    lead1: LeadInfo = new LeadInfo();
     tut: TutInfo = new TutInfo();
-    aimOn: bool = false;
-    aimSX: f64 = 0.0;
-    aimSY: f64 = 0.0;
-    aimEX: f64 = 0.0;
-    aimEY: f64 = 0.0;
-    heldR: f64 = 30.0;
-    // Live VFX projections
-    shotOn: bool = false;
-    shotHX: f64 = 0.0;
-    shotHY: f64 = 0.0;
-    shotTX: f64 = 0.0;
-    shotTY: f64 = 0.0;
-    shotHue: i32 = 0;
-    muzzleT: f64 = 0.0;
-    muzzleHue: i32 = 0;
-    impactT: f64 = 0.0;
-    impactX: f64 = 0.0;
-    impactY: f64 = 0.0;
-    impactHue: i32 = 0;
     difficulty: i32 = DIFF_NORMAL;
-    popT: f64 = 0.0;
-    popX: f64 = 0.0;
-    popY: f64 = 0.0;
-    popHue: i32 = 0;
-    popCount: i32 = 0;
-    missT: f64 = 0.0;
-    missX: f64 = 0.0;
-    missY: f64 = 0.0;
-    missHue: i32 = 0;
-    breachT: f64 = 0.0;
-    breachX: f64 = 0.0;
-    breachY: f64 = 0.0;
-    breachHue: i32 = 0;
 }
 
 class Label {
@@ -276,9 +226,8 @@ class Label {
     th: f64 = 0.0;
     ox: f64 = 0.0;
     oy: f64 = 0.0;
-    track: f64 = 0.0;
     // Optical vertical centre as a fraction of the measured line box.
-    // Cinzel caps sit slightly above the font box centre; Inter Tight caps centre.
+    // Cormorant and Spectral caps sit slightly above the font box centre; Jost caps centre.
     vc: f64 = 0.5;
 
     constructor(font: Font, size: f32, tracking: f32) {
@@ -287,16 +236,6 @@ class Label {
         style.letterSpacing = tracking;
         style.paint = new Paint();
         this.style = style;
-        this.track = <f64>tracking;
-    }
-
-    rebuild(font: Font, size: f32, tracking: f32): void {
-        this.style.size = size;
-        this.style.letterSpacing = tracking;
-        this.track = <f64>tracking;
-        this.text.clear();
-        this.text.append(this.content, this.style);
-        this.measure();
     }
 
     set(value: string): void {
@@ -370,7 +309,6 @@ function clampD(v: f64, lo: f64, hi: f64): f64 {
 }
 
 export class Hud {
-    ctx: Context? = null;
     // Luxury type system (OFL): Cormorant Garamond display/accent, Spectral literary body, Jost couture UI.
     fontTitle: Font? = null;       // Cormorant Garamond SemiBold — display / editorial
     fontItalic: Font? = null;      // Cormorant Garamond Italic — taglines / subtitles
@@ -388,7 +326,6 @@ export class Hud {
     k: f64 = 1.0;
     bw: f64 = 1920.0;
     bh: f64 = 1080.0;
-    scale: f64 = 1.0;
 
     // Design-space pointer
     pdx: f64 = 0.0;
@@ -405,7 +342,6 @@ export class Hud {
     // Labels
     lblWordmark: Label? = null;
     lblSubtitle: Label? = null;
-    lblHint: Label? = null;
     lblMute: Label? = null;
     lblDiff: Label? = null;
     lblBtnA: Label? = null;
@@ -428,7 +364,6 @@ export class Hud {
     lblStartSub: Label? = null;
     lblBurst: Label? = null;
     lblBurstSub: Label? = null;
-    lblResTag: Label? = null;
     lblPanelTitle: Label? = null;
     lblResultTitle: Label? = null;
     lblResultSub: Label? = null;
@@ -437,7 +372,6 @@ export class Hud {
     lblResultBest: Label? = null;
     lblResultStat: Label? = null;
     lblFloat: Label? = null;
-    lblKeyHint: Label? = null;
 
     // v3 labels
     lblMenu: Label? = null;
@@ -455,7 +389,6 @@ export class Hud {
     lblTab: Label? = null;
     lblCardName: Label? = null;
     lblCardFlavor: Label? = null;
-    lblCardHint: Label? = null;
     lblPage: Label? = null;
     lblItemCount: Label? = null;
     lblHonorName: Label? = null;
@@ -496,7 +429,6 @@ export class Hud {
     // Hit rects & geometry
     pad: f64 = 56.0;
     topPad: f64 = 44.0;
-    botPad: f64 = 40.0;
     // Bottom-centre safe band (web watermark) expressed in design units (~44 CSS px min).
     safeBot: f64 = 56.0;
     // Host-reported CSS-pixel safe-area insets (notches, rounded corners, home bar).
@@ -519,15 +451,6 @@ export class Hud {
     resBtnW: f64 = 420.0;
     resBtnH: f64 = 48.0;
     resBtnGap: f64 = 8.0;
-    tutTrayLift: f64 = 0.0;
-    zumaHeldSeen: i32 = -1;
-    zumaHeldT: f64 = -1000.0;
-
-    emitterR: f64 = 64.0;
-    emitterCX: StaticArray<f64> = new StaticArray<f64>(5);
-    emitterCY: StaticArray<f64> = new StaticArray<f64>(5);
-    emitRad: StaticArray<f64> = new StaticArray<f64>(5);
-    emitHit: StaticArray<f64> = new StaticArray<f64>(5);
 
     muteRect: Rect = new Rect();
     diffRect: Rect = new Rect();
@@ -608,17 +531,14 @@ export class Hud {
     albRows: StaticArray<i32> = new StaticArray<i32>(4);
     albTabNow: i32 = 0;
     albPageNow: i32 = 0;
-    albDetailNow: i32 = -1;
     colStats: StaticArray<i32> = new StaticArray<i32>(20);
     colChapStars: StaticArray<i32> = new StaticArray<i32>(12);
     colChapCleared: StaticArray<i32> = new StaticArray<i32>(12);
-    colReady: bool = false;
 
     // text wrap scratch buffers (used synchronously while drawing)
     wrapA: StaticArray<string> = new StaticArray<string>(6);
     wrapB: StaticArray<string> = new StaticArray<string>(6);
     wrapC: StaticArray<string> = new StaticArray<string>(6);
-    wrapD: StaticArray<string> = new StaticArray<string>(6);
 
     // Tutorial body wrap cache + appear animation state
     tutWrapBody: string = "";
@@ -631,8 +551,6 @@ export class Hud {
     tutBodyW: f64 = 500.0;
     tutStepSeen: i32 = -1;
     tutStepT: f64 = 0.0;
-    zumaNextSeen: i32 = -1;
-    zumaNextT: f64 = -1000.0;
     // Cached dynamic HUD strings: rebuilt only when their source values change,
     // avoiding per-frame heap allocations / GC pacing spikes.
     cacheTag: string = "";
@@ -658,7 +576,6 @@ export class Hud {
     cacheThreatVal: i32 = -1;
 
     init(context: Context): bool {
-        this.ctx = context;
         let fc = context.font("Cormorant");
         let fci = context.font("CormorantItalic");
         let fs = context.font("Spectral");
@@ -703,12 +620,6 @@ export class Hud {
         return cy - lbl.th * lbl.vc;
     }
 
-    private clampI(v: i32, lo: i32, hi: i32): i32 {
-        if (v < lo) { return lo; }
-        if (v > hi) { return hi; }
-        return v;
-    }
-
     private buildLabels(): void {
         this.labelsBuilt = false;
         let fd = this.fontTitle;        // Cormorant SemiBold
@@ -726,7 +637,6 @@ export class Hud {
         let wt = p ? 4.8 : (c ? 4.4 : 8.0);
         this.lblWordmark = this.makeLabel(fd, <f32>ws, <f32>wt);
         this.lblSubtitle = this.makeLabel(fi, <f32>(p ? 28.0 : (c ? 25.0 : 28.0)), <f32>(p ? 0.5 : 0.4));
-        this.lblHint = this.makeLabel(fi, <f32>(p ? 24.0 : (c ? 23.0 : 19.0)), 0.2);
         this.lblMute = this.makeLabel(fj, <f32>(p ? 23.0 : (c ? 22.0 : 17.0)), <f32>(p ? 1.8 : (c ? 1.6 : 2.2)));
         this.lblDiff = this.makeLabel(fj, <f32>(p ? 20.0 : (c ? 18.0 : 16.0)), <f32>(p ? 1.4 : (c ? 1.2 : 1.5)));
         this.lblChip = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 21.0 : 17.0)), <f32>(p ? 1.8 : (c ? 1.6 : 2.0)));
@@ -795,18 +705,15 @@ export class Hud {
         this.lblBest = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 21.0 : 16.0)), 1.6);
         this.lblStartSub = this.makeLabel(fj, <f32>(p ? 25.0 : (c ? 22.0 : 18.0)), <f32>(p ? 3.0 : (c ? 2.4 : 3.0)));
         this.lblBurstSub = this.makeLabel(fj, <f32>(p ? 24.0 : (c ? 21.0 : 16.5)), 2.8);
-        this.lblResTag = this.makeLabel(fuj, <f32>(p ? 23.0 : (c ? 22.0 : 17.0)), <f32>(p ? 1.8 : (c ? 1.6 : 2.0)));
         this.lblResultScoreCap = this.makeLabel(fj, <f32>(p ? 23.0 : (c ? 22.0 : 16.5)), 2.6);
         this.lblResultBest = this.makeLabel(fuj, <f32>(p ? 23.0 : (c ? 22.0 : 17.0)), <f32>(p ? 2.2 : (c ? 2.0 : 2.4)));
         this.lblResultStat = this.makeLabel(fj, <f32>(p ? 23.0 : (c ? 22.0 : 16.5)), <f32>(p ? 1.8 : (c ? 1.6 : 1.6)));
-        this.lblKeyHint = this.makeLabel(fuj, <f32>(p ? 22.0 : (c ? 20.0 : 15.5)), 0.2);
         this.lblHeaderSmall = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 21.0 : 17.0)), <f32>(p ? 2.2 : (c ? 2.0 : 2.4)));
         this.lblLvlStars = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 21.0 : 16.0)), 1.4);
         this.lblChTag = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 20.0 : 16.0)), <f32>(p ? 1.8 : (c ? 1.4 : 2.0)));
         this.lblChStars = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 20.0 : 16.0)), 0.8);
         this.lblChHint = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 20.0 : 16.0)), 1.2);
         this.lblTab = this.makeLabel(fuj, <f32>(p ? 25.0 : (c ? 23.0 : 19.0)), <f32>(p ? 1.2 : (c ? 1.0 : 1.6)));
-        this.lblCardHint = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 20.0 : 16.0)), 1.0);
         this.lblPage = this.makeLabel(fj, <f32>(p ? 25.0 : (c ? 24.0 : 18.0)), 1.8);
         this.lblItemCount = this.makeLabel(fj, <f32>(p ? 22.0 : (c ? 21.0 : 16.0)), 1.8);
         this.lblHonorVal = this.makeLabel(fj, <f32>(p ? 21.0 : (c ? 20.0 : 15.0)), 1.0);
@@ -824,59 +731,10 @@ export class Hud {
         this.labelsBuilt = true;
     }
 
-    private setEmitterDefaults(): void {
-        let p = this.portrait;
-        let c = this.compact;
-        let u: StaticArray<f64> = new StaticArray<f64>(5);
-        let v: StaticArray<f64> = new StaticArray<f64>(5);
-        if (p) {
-            u[0] = 0.113; u[1] = 0.262; u[2] = 0.500; u[3] = 0.738; u[4] = 0.887;
-            v[0] = 0.541; v[1] = 0.611; v[2] = 0.638; v[3] = 0.611; v[4] = 0.541;
-        } else if (c) {
-            u[0] = 0.232; u[1] = 0.314; u[2] = 0.500; u[3] = 0.686; u[4] = 0.769;
-            v[0] = 0.608; v[1] = 0.733; v[2] = 0.793; v[3] = 0.733; v[4] = 0.608;
-        } else {
-            u[0] = 0.173; u[1] = 0.273; u[2] = 0.500; u[3] = 0.727; u[4] = 0.827;
-            v[0] = 0.608; v[1] = 0.733; v[2] = 0.793; v[3] = 0.733; v[4] = 0.608;
-        }
-        for (let j = 0; j < 5; j++) {
-            this.emitterCX[j] = u[j] * this.bw;
-            this.emitterCY[j] = v[j] * this.bh;
-        }
-        this.recomputeEmitterMetrics();
-    }
-
-    private recomputeEmitterMetrics(): void {
-        let sumR = 0.0;
-        for (let j = 0; j < 5; j++) {
-            let dmin = 1.0e9;
-            for (let i = 0; i < 5; i++) {
-                if (i == j) { continue; }
-                let dx = this.emitterCX[i] - this.emitterCX[j];
-                let dy = this.emitterCY[i] - this.emitterCY[j];
-                let d = Math.sqrt(dx * dx + dy * dy);
-                if (d < dmin) { dmin = d; }
-            }
-            if (dmin > 1.0e8 || dmin < 1.0) { dmin = 170.0; }
-            let rr = dmin * 0.27;
-            if (rr < 36.0) { rr = 36.0; }
-            let cap = this.portrait ? 54.0 : (this.compact ? 56.0 : 66.0);
-            if (rr > cap) { rr = cap; }
-            this.emitRad[j] = rr;
-            let hr = dmin * 0.46;
-            if (hr < 78.0) { hr = 78.0; }
-            if (hr > 118.0) { hr = 118.0; }
-            this.emitHit[j] = hr;
-            sumR += rr;
-        }
-        this.emitterR = sumR * 0.2;
-    }
-
     // Compute design space + hit geometry. Call on resize / before events.
-    layout(width: f64, height: f64, scale: f64): void {
+    layout(width: f64, height: f64): void {
         this.w = width;
         this.h = height;
-        this.scale = scale;
         if (width <= 0.0 || height <= 0.0) { return; }
         let p = height > width * 1.05;
         let c = !p && height < 670.0;
@@ -895,7 +753,6 @@ export class Hud {
             // HUD chrome and headers below the ~50pt safe area on a 780-unit stage.
             this.topPad = 84.0;
             this.safeBot = Math.max(48.0, 44.0 / this.k);
-            this.botPad = this.safeBot;
             this.gridGap = 14.0;
         } else if (c) {
             // Compact landscape: 720-unit tall stage (not 1080) keeps CSS type legible.
@@ -905,7 +762,6 @@ export class Hud {
             this.pad = clampD(this.bw * 0.02, 24.0, 32.0);
             this.topPad = 18.0;
             this.safeBot = Math.max(40.0, 44.0 / this.k);
-            this.botPad = this.safeBot;
             this.gridGap = 10.0;
         } else {
             this.bh = 1080.0;
@@ -914,7 +770,6 @@ export class Hud {
             this.pad = clampD(this.bw * 0.036, 38.0, 56.0);
             this.topPad = 30.0;
             this.safeBot = Math.max(48.0, 44.0 / this.k);
-            this.botPad = 40.0;
             this.gridGap = 14.0;
         }
         if (this.safeTopPx > 0.0) {
@@ -923,16 +778,13 @@ export class Hud {
         }
         if (this.safeBottomPx > 0.0) {
             let needBot = this.safeBottomPx / this.k + 8.0;
-            if (this.safeBot < needBot) { this.safeBot = needBot; this.botPad = needBot; }
+            if (this.safeBot < needBot) { this.safeBot = needBot; }
         }
         let sideInset = this.safeLeftPx > this.safeRightPx ? this.safeLeftPx : this.safeRightPx;
         if (sideInset > 0.0) {
             let needPad = sideInset / this.k + 10.0;
             if (this.pad < needPad) { this.pad = needPad; }
         }
-
-        // Emitter control defaults (driven by setEmitters once projections exist)
-        this.setEmitterDefaults();
 
         // Mute button (top-right). Portrait uses 44pt-class plates so both
         // utility chips stay comfortably tappable above the wordmark.
@@ -964,37 +816,15 @@ export class Hud {
             this.titleD.set(dx, row2, halfW, 112.0);
             this.titleE.set(dx + halfW + 14.0, row2, halfW, 112.0);
             this.titleF.set(dx, row2 + 118.0, cw, 88.0);
-        } else if (this.compact) {
-            let dw = this.bw - this.pad * 2.0;
-            let dx = this.pad;
-            let dh = 132.0;
-            let dy = this.bh - this.safeBot - 4.0 - dh;
-            this.titleDock.set(dx, dy, dw, dh);
-            let ip = 14.0;
-            let gap = 10.0;
-            let btnH = 96.0;
-            let by = dy + (dh - btnH) * 0.5;
-            let totalW = dw - ip * 2.0 - gap * 5.0;
-            let contW = totalW * 0.23;
-            let albW = totalW * 0.14;
-            let menuW = (totalW - contW - albW) * 0.25;
-            let x0 = dx + ip;
-            this.titleA.set(x0, by, contW, btnH);
-            let mx = x0 + contW + gap;
-            this.titleB.set(mx, by, menuW, btnH);
-            this.titleC.set(mx + (menuW + gap), by, menuW, btnH);
-            this.titleD.set(mx + (menuW + gap) * 2.0, by, menuW, btnH);
-            this.titleE.set(mx + (menuW + gap) * 3.0, by, menuW, btnH);
-            this.titleF.set(x0 + totalW + gap * 5.0 - albW, by, albW, btnH);
         } else {
-            let dw = Math.min(this.bw - this.pad * 2.0, 1560.0);
-            let dx = this.bw * 0.5 - dw * 0.5;
-            let dh = 112.0;
-            let dy = this.bh - this.safeBot - 6.0 - dh;
+            let dw = c ? this.bw - this.pad * 2.0 : Math.min(this.bw - this.pad * 2.0, 1560.0);
+            let dx = c ? this.pad : this.bw * 0.5 - dw * 0.5;
+            let dh = c ? 132.0 : 112.0;
+            let dy = this.bh - this.safeBot - (c ? 4.0 : 6.0) - dh;
             this.titleDock.set(dx, dy, dw, dh);
-            let ip = 16.0;
+            let ip = c ? 14.0 : 16.0;
             let gap = 10.0;
-            let btnH = 80.0;
+            let btnH = c ? 96.0 : 80.0;
             let by = dy + (dh - btnH) * 0.5;
             let totalW = dw - ip * 2.0 - gap * 5.0;
             let contW = totalW * 0.23;
@@ -1009,7 +839,6 @@ export class Hud {
             this.titleE.set(mx + (menuW + gap) * 3.0, by, menuW, btnH);
             this.titleF.set(x0 + totalW + gap * 5.0 - albW, by, albW, btnH);
         }
-        let tcx = this.bw * 0.5;
 
         // Standardized back controls: 44px-class dark glass ghost plates.
         if (p) {
@@ -1098,7 +927,6 @@ export class Hud {
             this.tutSkipCard.set(this.tutCard.x + tw - 36.0 - 144.0, this.tutCard.y + 10.0, 144.0, 88.0);
             this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
             this.tutBodyW = tw - 80.0;
-            this.tutTrayLift = 144.0;
         } else if (this.compact) {
             let cw = this.bw - this.pad * 2.0;
             let thC = 236.0;
@@ -1108,7 +936,6 @@ export class Hud {
             this.tutSkipCard.set(this.pad + cw - 22.0 - 112.0, tyC + 10.0, 112.0, 52.0);
             this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
             this.tutBodyW = cw - 64.0;
-            this.tutTrayLift = 112.0;
         } else {
             // Desktop/tablet landscape: upper-left card keeps its right edge
             // clear of the crystal orb and its bottom clear of the front lanes.
@@ -1124,7 +951,6 @@ export class Hud {
             this.tutSkipCard.set(this.pad + dw - 22.0 - 104.0, tyD + 12.0, 104.0, 44.0);
             this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
             this.tutBodyW = dw - 68.0;
-            this.tutTrayLift = 0.0;
         }
 
         // Result card + vertical rhythm (balanced, shorter panels; buttons anchored in drawResult).
@@ -1307,36 +1133,11 @@ export class Hud {
         }
     }
 
-    // Design-space projected positions of the 5 3D emitter vessel heads.
-    setEmitters(xs: StaticArray<f64>, ys: StaticArray<f64>): void {
-        for (let j = 0; j < 5; j++) {
-            this.emitterCX[j] = xs[j];
-            this.emitterCY[j] = ys[j];
-        }
-        this.recomputeEmitterMetrics();
-    }
-
     // ---- pointer helpers (actual pixels in -> design coords)
 
     setPointer(px: f64, py: f64): void {
         this.pdx = px / this.k;
         this.pdy = py / this.k;
-    }
-
-    emitterAt(): i32 {
-        let best = -1;
-        let bestD = 1.0e12;
-        for (let j = 0; j < 5; j++) {
-            let dx = this.pdx - this.emitterCX[j];
-            let dy = this.pdy - this.emitterCY[j];
-            let d2 = dx * dx + dy * dy;
-            let hr = this.emitHit[j];
-            if (d2 <= hr * hr && d2 < bestD) {
-                bestD = d2;
-                best = j;
-            }
-        }
-        return best;
     }
 
     tileAt(): i32 {
@@ -1473,31 +1274,6 @@ export class Hud {
             [GradientStop(0.0, Color.rgba(cr, cg, cb, a)), GradientStop(0.55, Color.rgba(cr, cg, cb, a / 2)), GradientStop(1.0, Color.rgba(cr, cg, cb, 0))],
         );
         renderer.drawPath(this.circlePath(cx, cy, r), p);
-        p.gradient = null;
-    }
-
-    // Soft halo that stays clear in the middle so the 3D vessel stays visible.
-    private glowRing(renderer: Renderer, cx: f64, cy: f64, rInner: f64, rOuter: f64, cr: i32, cg: i32, cb: i32, alpha: i32): void {
-        if (rOuter <= 0.0 || alpha <= 0 || rInner >= rOuter) { return; }
-        let a = alpha > 255 ? 255 : alpha;
-        let p = this.paintFill;
-        p.blendMode = BlendMode.srcOver;
-        p.color = Color.rgba(cr, cg, cb, 0);
-        let mid = rInner / rOuter;
-        let hi = mid + (1.0 - mid) * 0.32;
-        let midF: f32 = <f32>mid;
-        let hiF: f32 = <f32>hi;
-        p.gradient = Gradient.radial(
-            Vector.xy(<f32>cx, <f32>cy),
-            <f32>rOuter,
-            [
-                GradientStop(0.0, Color.rgba(cr, cg, cb, 0)),
-                GradientStop(midF, Color.rgba(cr, cg, cb, 0)),
-                GradientStop(hiF, Color.rgba(cr, cg, cb, a)),
-                GradientStop(1.0, Color.rgba(cr, cg, cb, 0)),
-            ],
-        );
-        renderer.drawPath(this.circlePath(cx, cy, rOuter), p);
         p.gradient = null;
     }
 
@@ -1644,21 +1420,6 @@ export class Hud {
         renderer.restore();
     }
 
-    // Draw a numeric label (uniform, clean lining numerals).
-    private drawNumLabel(
-        renderer: Renderer,
-        label: Label?,
-        x: f64,
-        y: f64,
-        color: Color,
-        align: i32 = 0,
-        opacity: f64 = 1.0,
-        scale: f64 = 1.0,
-        shadow: bool = true,
-    ): void {
-        this.drawLabel(renderer, label, x, y, color, align, opacity, scale, shadow);
-    }
-
     // ---- Additive light helpers (spectral aim/thread + VFX); always restore srcOver.
 
     private addLine(renderer: Renderer, x0: f64, y0: f64, x1: f64, y1: f64, thickness: f64, color: Color): void {
@@ -1707,22 +1468,6 @@ export class Hud {
         this.paintFill.color = color;
         renderer.drawPath(p, this.paintFill);
         this.paintFill.blendMode = BlendMode.srcOver;
-    }
-
-    private glowCircleAdd(renderer: Renderer, cx: f64, cy: f64, r: f64, cr: i32, cg: i32, cb: i32, alpha: i32): void {
-        if (r <= 0.0 || alpha <= 0) { return; }
-        let a = alpha > 255 ? 255 : alpha;
-        let p = this.paintFill;
-        p.blendMode = BlendMode.additive;
-        p.color = Color.rgba(cr, cg, cb, 0);
-        p.gradient = Gradient.radial(
-            Vector.xy(<f32>cx, <f32>cy),
-            <f32>r,
-            [GradientStop(0.0, Color.rgba(cr, cg, cb, a)), GradientStop(0.55, Color.rgba(cr, cg, cb, a / 2)), GradientStop(1.0, Color.rgba(cr, cg, cb, 0))],
-        );
-        renderer.drawPath(this.circlePath(cx, cy, r), p);
-        p.gradient = null;
-        p.blendMode = BlendMode.srcOver;
     }
 
     private glowRingAdd(renderer: Renderer, cx: f64, cy: f64, rInner: f64, rOuter: f64, cr: i32, cg: i32, cb: i32, alpha: i32): void {
@@ -2139,10 +1884,6 @@ export class Hud {
         }
     }
 
-    private drawPanel(renderer: Renderer, x: f64, y: f64, w: f64, h: f64, time: f64): void {
-        this.drawGlassPanel(renderer, x, y, w, h, 22.0, time, 72, 48, 26, 58, 18.0);
-    }
-
     private dimScreen(renderer: Renderer, alpha: i32): void {
         this.fillRound(renderer, -10.0, -10.0, this.bw + 20.0, this.bh + 20.0, 0.0, Color.rgba(4, 3, 3, alpha));
     }
@@ -2164,12 +1905,7 @@ export class Hud {
         this.fdt = d;
     }
 
-    private hoverFor(id: i32, rect: Rect, active: bool = true): f64 {
-        if (id < 11 || id >= 128) {
-            // ids 0..10 are also valid channel slots
-            if (id < 0 || id >= 128) { return 0.0; }
-        }
-        let target = active && rect.has(this.pdx, this.pdy) ? 1.0 : 0.0;
+    private hoverStep(id: i32, target: f64): f64 {
         let k = this.fdt * 16.0;
         if (k > 1.0) { k = 1.0; }
         let v = this.hov[id] + (target - this.hov[id]) * k;
@@ -2178,17 +1914,18 @@ export class Hud {
         return v;
     }
 
+    private hoverFor(id: i32, rect: Rect, active: bool = true): f64 {
+        if (id < 0 || id >= 128) { return 0.0; }
+        let target = active && rect.has(this.pdx, this.pdy) ? 1.0 : 0.0;
+        return this.hoverStep(id, target);
+    }
+
     private hoverForCircle(id: i32, cx: f64, cy: f64, r: f64, active: bool = true): f64 {
         if (id < 0 || id >= 128) { return 0.0; }
         let dx = this.pdx - cx;
         let dy = this.pdy - cy;
         let target = active && dx * dx + dy * dy <= r * r ? 1.0 : 0.0;
-        let k = this.fdt * 16.0;
-        if (k > 1.0) { k = 1.0; }
-        let v = this.hov[id] + (target - this.hov[id]) * k;
-        if (v < 0.001) { v = 0.0; }
-        this.hov[id] = v;
-        return v;
+        return this.hoverStep(id, target);
     }
 
     private fitScale(lbl: Label, maxW: f64): f64 {
@@ -2266,16 +2003,6 @@ export class Hud {
         this.drawDiamond(renderer, cx, y, dia * 0.46, dia * 0.46, Color.rgba(C_GOLD_HI_R, C_GOLD_HI_G, C_GOLD_HI_B, clampA(<f64>a * 1.2)));
     }
 
-    private drawRuleGlint(renderer: Renderer, cx: f64, y: f64, halfW: f64, time: f64, strength: i32 = 190): void {
-        let ph = time * 0.32 + 0.17;
-        let u = ph - Math.floor(ph);
-        let gx = cx - halfW + u * halfW * 2.0;
-        let pulse = Math.sin(u * 3.1415927);
-        if (pulse <= 0.02) { return; }
-        this.glowCircle(renderer, gx, y, 26.0, 255, 220, 158, clampA(<f64>strength * pulse * 0.8));
-        this.drawDiamond(renderer, gx, y, 3.4, 3.4, Color.rgba(255, 244, 214, clampA(<f64>strength * pulse)));
-    }
-
     private drawGlassPanel(
         renderer: Renderer,
         x: f64,
@@ -2349,27 +2076,6 @@ export class Hud {
         this.paintStroke.color = color;
         this.paintStroke.thickness = <f32>thickness;
         renderer.drawPath(this.ellipsePath(cx, cy, rx, ry), this.paintStroke);
-    }
-
-    // Lower/front half of an ellipse (from the left equator through the bottom
-    // to the right equator). Used as the front lip mask of the veil drain well.
-    private fillEllipseFront(renderer: Renderer, cx: f64, cy: f64, rx: f64, ry: f64, color: Color): void {
-        if (rx <= 0.0 || ry <= 0.0) { return; }
-        let fx: f32 = <f32>cx;
-        let fy: f32 = <f32>cy;
-        let frx: f32 = <f32>rx;
-        let fry: f32 = <f32>ry;
-        let kx: f32 = frx * 0.5522847498;
-        let ky: f32 = fry * 0.5522847498;
-        let p = new Path();
-        p.moveTo(Vector.xy(fx - frx, fy));
-        p.cubicTo(Vector.xy(fx - frx, fy + ky), Vector.xy(fx - kx, fy + fry), Vector.xy(fx, fy + fry));
-        p.cubicTo(Vector.xy(fx + kx, fy + fry), Vector.xy(fx + frx, fy + ky), Vector.xy(fx + frx, fy));
-        p.close();
-        this.paintFill.gradient = null;
-        this.paintFill.blendMode = BlendMode.srcOver;
-        this.paintFill.color = color;
-        renderer.drawPath(p, this.paintFill);
     }
 
     private fillTri(renderer: Renderer, x0: f64, y0: f64, x1: f64, y1: f64, x2: f64, y2: f64, color: Color): void {
@@ -2513,7 +2219,7 @@ export class Hud {
         this.drawDiamond(renderer, cx + r * 0.50, cy, r * 0.08, r * 0.08, Color.rgba(255, 226, 170, 210));
     }
 
-    private drawStarChip(renderer: Renderer, cx: f64, cy: f64, cur: i32, maxS: i32, time: f64): void {
+    private drawStarChip(renderer: Renderer, cx: f64, cy: f64, cur: i32, maxS: i32): void {
         let p = this.portrait;
         let c = this.compact;
         let lbl = this.lblLvlStars;
@@ -3237,7 +2943,6 @@ export class Hud {
         let tR = CHAP_TOP_R[ch]; let tG = CHAP_TOP_G[ch]; let tB = CHAP_TOP_B[ch];
         let bR = CHAP_BOT_R[ch]; let bG = CHAP_BOT_G[ch]; let bB = CHAP_BOT_B[ch];
         let aR = CHAP_ACC_R[ch]; let aG = CHAP_ACC_G[ch]; let aB = CHAP_ACC_B[ch];
-        let bd = Color.rgba(20, 14, 11, 220);
         let bone = Color.rgba(246, 238, 220, 230);
         let rad = s * 0.10;
         this.fillRoundGrad(renderer, x, y, w, h, rad, Color.rgb(tR, tG, tB), Color.rgb(bR, bG, bB));
@@ -3766,35 +3471,7 @@ export class Hud {
         return statRequirement(ACH_STAT[idx], ACH_THRESHOLD[idx]);
     }
 
-    private albumHint1(tab: i32, idx: i32): string {
-        if (tab == 0) {
-            let slot = idx % 5;
-            if (slot < 0) { slot = 0; }
-            return "EARN " + PHOTO_STAR_MIN[slot].toString() + " STARS";
-        }
-        if (tab == 1) { return "CLEAR ALL 25 LEVELS"; }
-        let st = CURIO_STAT[idx];
-        if (st < 0 || st >= 20) { st = 0; }
-        return STAT_LABELS[st];
-    }
-
-    private albumHint2(tab: i32, idx: i32): string {
-        if (tab == 0) {
-            let ch = idx / 5;
-            if (ch < 0) { ch = 0; }
-            if (ch > 11) { ch = 11; }
-            return "IN CHAPTER " + romanNum(ch + 1);
-        }
-        if (tab == 1) {
-            let ch = idx;
-            if (ch < 0) { ch = 0; }
-            if (ch > 11) { ch = 11; }
-            return "OF CHAPTER " + romanNum(ch + 1);
-        }
-        return this.albumCur(tab, idx).toString() + " / " + this.albumMax(tab, idx).toString();
-    }
-
-    private drawCollectionCard(renderer: Renderer, time: f64, x: f64, y: f64, w: f64, h: f64, tab: i32, idx: i32, unlocked: bool, hov: f64 = 0.0): void {
+    private drawCollectionCard(renderer: Renderer, x: f64, y: f64, w: f64, h: f64, tab: i32, idx: i32, unlocked: bool, hov: f64 = 0.0): void {
         let p = this.portrait;
         let c = this.compact;
         let mn = w < h ? w : h;
@@ -4094,7 +3771,6 @@ export class Hud {
     private drawTopHud(renderer: Renderer, sim: Sim, time: f64, view: PlayView): void {
         let p = this.portrait;
         let c = this.compact;
-        let cx = this.bw * 0.5;
 
         // Soft top scrim keeps top HUD legible over bright backdrop/hero.
         let scrimH = p ? 330.0 : (c ? 176.0 : 190.0);
@@ -4153,7 +3829,7 @@ export class Hud {
         let tagH = tag != null ? tag.th : 24.0;
         let nameY = tagY + tagH + 2.0;
         if (tag != null) {
-            this.drawNumLabel(renderer, tag, lx0, tagY, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B), 0, 1.0, 1.0, true);
+            this.drawLabel(renderer, tag, lx0, tagY, Color.rgb(C_GOLD_R, C_GOLD_G, C_GOLD_B), 0, 1.0, 1.0, true);
         }
         let nameH = 32.0;
         if (nm != null) {
@@ -4188,7 +3864,6 @@ export class Hud {
         this.drawLine(renderer, lx0 - 6.0, lifeTop + 32.0, railX1, lifeTop + 32.0, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 64));
         this.drawDiamond(renderer, lx0 - 6.0, lifeTop + 32.0, 2.4, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 132));
         this.drawDiamond(renderer, railX1, lifeTop + 32.0, 2.4, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 132));
-        let clusterEnd = railX1;
         if (view.mode != 3) {
             let wickX = railX1 + (p ? 16.0 : (c ? 22.0 : 24.0));
             let wickW = p ? 150.0 : (c ? 230.0 : 260.0);
@@ -4196,7 +3871,6 @@ export class Hud {
             let maxWick = rightLimit - wickX - 16.0;
             if (wickW > maxWick) { wickW = maxWick; }
             if (wickW > 46.0) {
-                clusterEnd = wickX + wickW;
                 let wickH = p ? 6.0 : (c ? 6.0 : 5.0);
                 let wickY = lifeCy - wickH * 0.5;
                 // Deep recessed gauge: dark trough, quarter ticks, and brass end
@@ -4264,7 +3938,7 @@ export class Hud {
             let fitS = this.fitScale(sv, p ? 240.0 : (c ? 300.0 : 240.0));
             scoreBot = scoreY + sv.th * fitS;
             this.glowCircle(renderer, rx - sv.tw * fitS * 0.5, scoreY + sv.th * fitS * 0.5, sv.tw * fitS * 0.54 + 20.0, 255, 214, 150, 22);
-            this.drawNumLabel(renderer, sv, rx, scoreY, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 2, 1.0, fitS, true);
+            this.drawLabel(renderer, sv, rx, scoreY, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 2, 1.0, fitS, true);
         }
         let combo = view.combo;
         let bestY = scoreBot + 8.0;
@@ -4290,7 +3964,7 @@ export class Hud {
                 let gy = cy2 + cbH * 0.5;
                 this.glowCircle(renderer, gx, gy, 112.0, 255, 210, 130, <i32>(36.0 + 34.0 * cp));
             }
-            this.drawNumLabel(renderer, cb, rx, cy2, Color.rgb(crC, cgC, cbC), 2, 1.0, popScale, true);
+            this.drawLabel(renderer, cb, rx, cy2, Color.rgb(crC, cgC, cbC), 2, 1.0, popScale, true);
             let barW = p ? 156.0 : (c ? 128.0 : 140.0);
             let barH = p ? 4.5 : 4.0;
             let barX = rx - barW;
@@ -4314,7 +3988,7 @@ export class Hud {
                 cs.set(this.cacheComboSub);
                 let fitCS = this.fitScale(cs, p ? 230.0 : 200.0);
                 subH = cs.th * fitCS;
-                this.drawNumLabel(renderer, cs, rx, subY, Color.rgba(236, 220, 190, 204), 2, 1.0, fitCS, true);
+                this.drawLabel(renderer, cs, rx, subY, Color.rgba(236, 220, 190, 204), 2, 1.0, fitCS, true);
             }
             bestY = subY + subH + 5.0;
         }
@@ -4327,7 +4001,7 @@ export class Hud {
                 }
                 bs.set(this.cacheBest);
                 let fitBS = this.fitScale(bs, p ? 230.0 : (c ? 260.0 : 230.0));
-                this.drawNumLabel(renderer, bs, rx, bestY, Color.rgba(232, 216, 190, 190), 2, 1.0, fitBS, true);
+                this.drawLabel(renderer, bs, rx, bestY, Color.rgba(232, 216, 190, 190), 2, 1.0, fitBS, true);
                 let bhalf = bs.tw * fitBS * 0.5 + 13.0;
                 this.drawDiamond(renderer, rx - bhalf - 4.0, bestY + bs.th * fitBS * 0.5, 2.6, 2.6, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 140));
             }
@@ -4373,9 +4047,8 @@ export class Hud {
         }
     }
 
-    private drawStartBanner(renderer: Renderer, sim: Sim, time: f64, banner: f64, view: PlayView): void {
+    private drawStartBanner(renderer: Renderer, sim: Sim, banner: f64, view: PlayView): void {
         let p = this.portrait;
-        let c = this.compact;
         let a = 1.0;
         if (banner > 0.9) { a = (1.1 - banner) / 0.2; }
         if (banner < 0.4) { a = banner / 0.4; }
@@ -4573,7 +4246,7 @@ export class Hud {
     // Compact top hint strip for interactive tutorial steps on portrait/compact
     // stages; keeps the chain, launcher and aim guide fully visible while the
     // player aims and fires.
-    private drawTutorialHintBar(renderer: Renderer, time: f64, tut: TutInfo, p: bool, c: bool, ease: f64): void {
+    private drawTutorialHintBar(renderer: Renderer, time: f64, tut: TutInfo, p: bool, ease: f64): void {
         let card = this.tutCard;
         let w = card.w;
         let h = p ? 142.0 : 120.0;
@@ -4652,7 +4325,7 @@ export class Hud {
         renderer.restore();
     }
 
-    private drawTutorial(renderer: Renderer, time: f64, view: PlayView, sim: Sim): void {
+    private drawTutorial(renderer: Renderer, time: f64, view: PlayView): void {
         let tut = view.tut;
         this.tutHintRect.set(-10000.0, -10000.0, 0.0, 0.0);
         if (!tut.on) {
@@ -4669,7 +4342,7 @@ export class Hud {
         let appT = clampD((time - this.tutStepT) / 0.34, 0.0, 1.0);
         let ease = 1.0 - (1.0 - appT) * (1.0 - appT);
         if ((p || c) && (tut.step == 1 || tut.step == 2)) {
-            this.drawTutorialHintBar(renderer, time, tut, p, c, ease);
+            this.drawTutorialHintBar(renderer, time, tut, p, ease);
             return;
         }
         this.tutSkipRect.set(this.tutSkipCard.x, this.tutSkipCard.y, this.tutSkipCard.w, this.tutSkipCard.h);
@@ -4779,7 +4452,6 @@ export class Hud {
             spBtn.hover = this.hoverFor(110, this.tutBtnRect);
             this.drawControl(renderer, br, spBtn);
         } else {
-            let cxA = br.cx();
             let cyA = br.cy();
             let pulse = 0.5 + 0.5 * Math.sin(time * 4.4);
             let wrongHint = tut.hint == 1 && hInt > 0.02;
@@ -4849,76 +4521,9 @@ export class Hud {
         if (n > 3) { this.drawLabel(renderer, this.lblTutBody3, x, y + lineH * 3.0, col, 0, 1.0, 1.0, false); }
     }
 
-    // Veil-basin drain: when the lead reaches the track end the front pearls
-    // visibly spiral down through the opened well instead of teleport-rewinding.
-    // One braided guide-thread segment; alpha is scaled down on reflected legs.
-    private drawGuideSegment(renderer: Renderer, time: f64, x0In: f64, y0In: f64, x1: f64, y1: f64, cr: i32, cg: i32, cb: i32, ir: i32, ig: i32, ib: i32, p: bool, c: bool, pulse: f64, shimmer: f64, weight: f64, chevrons: bool, startPad: f64): void {
-        let dx = x1 - x0In;
-        let dy = y1 - y0In;
-        let len = Math.sqrt(dx * dx + dy * dy);
-        if (len <= startPad + 12.0) { return; }
-        let ux = dx / len;
-        let uy = dy / len;
-        let px = -uy;
-        let py = ux;
-        let s0 = startPad;
-        if (s0 > len * 0.45) { s0 = len * 0.45; }
-        let s1 = len - 2.0;
-        let x0 = x0In + ux * s0;
-        let y0 = y0In + uy * s0;
-        let x1c = x0In + ux * s1;
-        let y1c = y0In + uy * s1;
-        let sh = shimmer * weight;
-        this.addLine(renderer, x0, y0, x1c, y1c, p ? 10.5 : 8.4, Color.rgba(cr, cg, cb, clampA(34.0 * sh)));
-        this.addLine(renderer, x0, y0, x1c, y1c, p ? 5.4 : 4.4, Color.rgba(cr, cg, cb, clampA(74.0 * sh)));
-        this.addLine(renderer, x0, y0, x1c, y1c, p ? 2.2 : 1.8, Color.rgba(ir, ig, ib, clampA(180.0 * sh)));
-        let count = <i32>clampD((s1 - s0) / 22.0, 3.0, 32.0);
-        for (let i = 0; i < count; i++) {
-            let f = (<f64>i + 0.5) / <f64>count;
-            let bx = x0 + (x1c - x0) * f;
-            let by = y0 + (y1c - y0) * f;
-            let amp = (p ? 4.8 : 4.0) * (1.0 - 0.35 * f) * weight;
-            let side = (i & 1) == 0 ? 1.0 : -1.0;
-            let weave = Math.sin(f * <f64>count * 1.9 + time * 2.8) * amp * side;
-            let wx = bx + px * weave;
-            let wy = by + py * weave;
-            if ((i % 2) == 0) {
-                this.glowCircleAdd(renderer, wx, wy, p ? 6.4 : 5.2, cr, cg, cb, clampA((86.0 - 26.0 * f) * weight));
-                this.addDiamond(renderer, wx, wy, p ? 2.2 : 1.9, p ? 2.2 : 1.9, Color.rgba(ir, ig, ib, clampA((214.0 - 58.0 * f) * weight)));
-            } else {
-                this.addDiamond(renderer, wx, wy, p ? 1.5 : 1.3, p ? 1.5 : 1.3, Color.rgba(cr, cg, cb, clampA((168.0 - 44.0 * f) * weight)));
-            }
-        }
-        let bp = time * 0.72;
-        let bu = bp - Math.floor(bp);
-        let bx2 = x0 + (x1c - x0) * bu;
-        let by2 = y0 + (y1c - y0) * bu;
-        this.glowCircleAdd(renderer, bx2, by2, p ? 12.0 : 10.0, ir, ig, ib, clampA((104.0 + 26.0 * pulse) * weight));
-        this.addDiamond(renderer, bx2, by2, p ? 2.8 : 2.4, p ? 2.8 : 2.4, Color.rgba(255, 248, 226, clampA(234.0 * weight)));
-        this.addDiamond(renderer, bx2, by2, p ? 1.3 : 1.1, p ? 1.3 : 1.1, Color.rgba(cr, cg, cb, clampA(224.0 * weight)));
-        if (chevrons) {
-            let cLen = Math.min(13.0, len * 0.16);
-            let cHalf = cLen * 0.58;
-            let cPos = s0 + Math.min(10.0, len * 0.05);
-            for (let k = 0; k < 2; k++) {
-                let cp = cPos + <f64>k * 14.0;
-                if (cp + cLen < len - 10.0) {
-                    let tx = x0In + ux * cp;
-                    let ty = y0In + uy * cp;
-                    let wx = tx - ux * cLen;
-                    let wy = ty - uy * cLen;
-                    let aCh = clampA((198.0 - 56.0 * <f64>k) * (0.84 + 0.16 * pulse));
-                    let ccol = Color.rgba(ir, ig, ib, aCh);
-                    this.addLine(renderer, wx + px * cHalf, wy + py * cHalf, tx, ty, p ? 2.4 : 2.0, ccol);
-                    this.addLine(renderer, wx - px * cHalf, wy - py * cHalf, tx, ty, p ? 2.4 : 2.0, ccol);
-                }
-            }
-        }
-    }
-
     // Spirit Burst control: rune plaque beside the dock (desktop) or above it
     // (portrait). It shows charge fill, lights READY, and ARMED for a bomb shot.
-    private drawBanishPlaque(renderer: Renderer, sim: Sim, time: f64, gx: f64, gy: f64, gw: f64, gh: f64, show: bool): void {
+    private drawBanishPlaque(renderer: Renderer, sim: Sim, time: f64, gx: f64, gy: f64, gw: f64, show: bool): void {
         if (!show) {
             this.abilityRect.set(-10000.0, -10000.0, 0.0, 0.0);
             return;
@@ -5097,26 +4702,12 @@ export class Hud {
         this.strokeRound(renderer, gx + 0.6, gy + 0.6, gw - 1.2, gh - 1.2, rad, 1.25, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 158));
         this.strokeRound(renderer, gx + 3.6, gy + 3.6, gw - 7.2, gh - 7.2, Math.max(1.0, rad - 2.0), 1.0, Color.rgba(C_BONE_R, C_BONE_G, C_BONE_B, 15));
 
-        // HELD + NEXT swatches (same jewel material; exact sim.heldHue / sim.nextHue)
         let leftW = p ? 276.0 : (c ? 174.0 : 194.0);
         let splitX = gx + leftW;
         let orbR = p ? 29.0 : (c ? 22.0 : 20.0);
         let heldCX = gx + leftW * 0.28;
         let nextCX = gx + leftW * 0.72;
         let capY = gy + (p ? 15.0 : (c ? 10.0 : 10.0));
-        let orbCY = gy + gh * (p ? 0.64 : (c ? 0.64 : 0.65));
-        if (sim.heldHue != this.zumaHeldSeen || time < this.zumaHeldT) {
-            this.zumaHeldSeen = sim.heldHue;
-            this.zumaHeldT = time;
-        }
-        if (sim.nextHue != this.zumaNextSeen || time < this.zumaNextT) {
-            this.zumaNextSeen = sim.nextHue;
-            this.zumaNextT = time;
-        }
-        let hPopT = clampD((time - this.zumaHeldT) / 0.22, 0.0, 1.0);
-        let hPop = 1.0 + 0.10 * (1.0 - hPopT) * (1.0 - hPopT);
-        let nPopT = clampD((time - this.zumaNextT) / 0.22, 0.0, 1.0);
-        let nPop = 1.0 + 0.10 * (1.0 - nPopT) * (1.0 - nPopT);
         // The HELD/NEXT pearls are true 3D spheres rendered above the launcher;
         // the dock keeps only typographic labels + the SWAP control.
         let capLbl = this.lblNextCap;
@@ -5149,7 +4740,7 @@ export class Hud {
         spSwap.enabled = canSwap;
         spSwap.hover = hovSw;
         this.drawControl(renderer, this.tmpRect, spSwap);
-        this.drawBanishPlaque(renderer, sim, time, gx, gy, gw, gh, !tut.on && view.startBanner <= 0.82);
+        this.drawBanishPlaque(renderer, sim, time, gx, gy, gw, !tut.on && view.startBanner <= 0.82);
 
         // Quiet start-of-run control hint (bottom-left, clear of the dock and banner lockup)
         if (!p && !tut.on && view.startBanner > 0.0) {
@@ -5176,7 +4767,6 @@ export class Hud {
         this.lastRoot = 3;
         let p = this.portrait;
         let c = this.compact;
-        let cx = this.bw * 0.5;
 
         // Quiet the table underside / flat backdrop below the playfield so the
         // dock never floats over hard cut-out wedges on portrait tablets.
@@ -5189,16 +4779,16 @@ export class Hud {
         // No 2D object/aim overlays: all pearls/effects are 3D in the shader.
         this.drawTopHud(renderer, sim, time, view);
         if (!view.tut.on) {
-            this.drawStartBanner(renderer, sim, time, view.startBanner, view);
+            this.drawStartBanner(renderer, sim, view.startBanner, view);
         }
         this.drawZumaControls(renderer, sim, time, view);
-        this.drawTutorial(renderer, time, view, sim);
+        this.drawTutorial(renderer, time, view);
         this.drawBurstBanner(renderer, time, view.burstT, view.burstKind);
     }
 
     // ---- screens
 
-    private drawTitleDailyChip(renderer: Renderer, time: f64, state: HomeState, dock: Rect, c: bool, p: bool): void {
+    private drawTitleDailyChip(renderer: Renderer, time: f64, state: HomeState, p: bool): void {
         // Plain top-left status line (not a bordered pill): the Daily button carries the READY tag.
         let chip = this.lblChip;
         if (chip == null) { return; }
@@ -5342,7 +4932,7 @@ export class Hud {
         this.drawOrnamentRule(renderer, lcx, ry, rHalf, breath, 1.2, c ? 3.6 : 3.2);
 
         // Plain top-left status (no duplicate pill); Daily button carries the READY tag.
-        this.drawTitleDailyChip(renderer, time, state, dock, c, p);
+        this.drawTitleDailyChip(renderer, time, state, p);
 
         // Low dark-glass strip behind desktop/compact navigation (keeps hero intact).
         if (!p) {
@@ -5568,7 +5158,7 @@ export class Hud {
                 let tw = starL.tw;
                 let sxr = x + w - pd;
                 this.drawStar(renderer, sxr - tw - starR - 6.0, tagY + starL.th * 0.5, starR, Color.rgb(255, 218, 138), true);
-                this.drawNumLabel(renderer, starL, sxr, tagY, Color.rgb(250, 238, 214), 2, 1.0, 1.0, true);
+                this.drawLabel(renderer, starL, sxr, tagY, Color.rgb(250, 238, 214), 2, 1.0, 1.0, true);
             }
 
             // chapter name (serif, left aligned, wrapped up to 2 lines) + bottom wick
@@ -5696,7 +5286,7 @@ export class Hud {
                 let ruleY = titleY + bh2 + 10.0;
                 this.drawOrnamentRule(renderer, cx, ruleY, 120.0, 158, 1.3, 3.2);
                 let chipCy = ruleY + 12.0 + 21.0;
-                this.drawStarChip(renderer, cx, chipCy, sSum, 75, time);
+                this.drawStarChip(renderer, cx, chipCy, sSum, 75);
             }
         } else if (c) {
             let hd = this.lblHeader;
@@ -5711,7 +5301,7 @@ export class Hud {
                 this.drawOrnamentRule(renderer, cx, ruleY, 150.0, 152, 1.2, 3.0);
                 let chipCx = cx + hd.tw * hsc * 0.5 + 94.0;
                 if (chipCx + 120.0 > this.bw - this.pad) { chipCx = this.bw - this.pad - 120.0; }
-                this.drawStarChip(renderer, chipCx, titleY + hh * 0.5, sSum, 75, time);
+                this.drawStarChip(renderer, chipCx, titleY + hh * 0.5, sSum, 75);
             }
         } else {
             let ov = this.lblOverline;
@@ -5739,7 +5329,7 @@ export class Hud {
                 let ruleY = titleY + hh + 8.0;
                 this.drawOrnamentRule(renderer, cx, ruleY, 140.0, 156, 1.2, 3.0);
                 let chipCy = ruleY + 10.0 + 18.0;
-                this.drawStarChip(renderer, cx, chipCy, sSum, 75, time);
+                this.drawStarChip(renderer, cx, chipCy, sSum, 75);
             }
         }
         // Range overline ("LEVELS 76 – 100"): gold/tan uppercase with rules, 22-24px above grid.
@@ -5827,7 +5417,7 @@ export class Hud {
                     tn.set((i + 1).toString());
                     let tsc = (cell * 0.44) / digitH;
                     if (tsc > 1.0) { tsc = 1.0; }
-                    this.drawNumLabel(renderer, tn, x + cell * 0.5, this.vCenterTop(tn, y + cell * 0.33), current ? Color.rgb(255, 236, 196) : Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, tsc, true);
+                    this.drawLabel(renderer, tn, x + cell * 0.5, this.vCenterTop(tn, y + cell * 0.33), current ? Color.rgb(255, 236, 196) : Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, tsc, true);
                 }
                 let midY = y + cell * 0.56;
                 this.drawLine(renderer, x + cell * 0.30, midY, x + cell * 0.5 - 8.0, midY, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 74));
@@ -5857,7 +5447,7 @@ export class Hud {
                     tn.set((i + 1).toString());
                     let tsc2 = (cell * 0.44) / digitH;
                     if (tsc2 > 1.0) { tsc2 = 1.0; }
-                    this.drawNumLabel(renderer, tn, x + cell * 0.5, this.vCenterTop(tn, y + cell * 0.33), Color.rgba(228, 214, 190, 152), 1, 1.0, tsc2, false);
+                    this.drawLabel(renderer, tn, x + cell * 0.5, this.vCenterTop(tn, y + cell * 0.33), Color.rgba(228, 214, 190, 152), 1, 1.0, tsc2, false);
                 }
                 let midY = y + cell * 0.56;
                 this.drawLine(renderer, x + cell * 0.36, midY, x + cell * 0.64, midY, 1.0, Color.rgba(200, 186, 162, 36));
@@ -6107,7 +5697,7 @@ export class Hud {
             sc.set(formatInt(info.score));
             let fitSc = this.fitScale(sc, this.cardW - 100.0);
             this.glowCircle(renderer, cx, scoreY + sc.th * fitSc * 0.5, this.cardW * 0.28, 255, 212, 144, 20);
-            this.drawNumLabel(renderer, sc, cx, scoreY, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, fitSc, false);
+            this.drawLabel(renderer, sc, cx, scoreY, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, fitSc, false);
         }
         renderer.restore();
 
@@ -6137,7 +5727,7 @@ export class Hud {
                 let fitB2 = this.fitScale(best, this.cardW - 200.0);
                 let thB2 = best.th * fitB2;
                 let twB2 = best.tw * fitB2;
-                this.drawNumLabel(renderer, best, cx, bestY, Color.rgba(234, 218, 186, 206), 1, 1.0, fitB2, false);
+                this.drawLabel(renderer, best, cx, bestY, Color.rgba(234, 218, 186, 206), 1, 1.0, fitB2, false);
                 let half = twB2 * 0.5 + 16.0;
                 let cyB2 = bestY + thB2 * best.vc;
                 this.drawDiamond(renderer, cx - half, cyB2, 2.8, 2.8, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 140));
@@ -6170,7 +5760,7 @@ export class Hud {
             this.drawFit(renderer, stat, c1, stat1Y, Color.rgba(232, 210, 168, 222), 1, 1.0, colW, false);
             if (info.statV1 != "") {
                 valL.set(info.statV1);
-                this.drawNumLabel(renderer, valL, c1, stat2Y, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, 1.0, false);
+                this.drawLabel(renderer, valL, c1, stat2Y, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, 1.0, false);
             }
             if (has2) {
                 this.drawLine(renderer, cx, stat1Y - 2.0, cx, stat2Y + valL.th + 6.0, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 92));
@@ -6178,20 +5768,8 @@ export class Hud {
                 this.drawFit(renderer, stat, c2, stat1Y, Color.rgba(232, 210, 168, 222), 1, 1.0, colW, false);
                 if (info.statV2 != "") {
                     valL.set(info.statV2);
-                    this.drawNumLabel(renderer, valL, c2, stat2Y, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, 1.0, false);
+                    this.drawLabel(renderer, valL, c2, stat2Y, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, 1.0, false);
                 }
-            }
-        } else if (stat != null) {
-            // Fallback for legacy stat strings
-            let maxS = this.cardW - 140.0;
-            if (info.stat1 != "") {
-                stat.set(info.stat1);
-                let fit1 = this.fitScale(stat, maxS);
-                this.drawLabel(renderer, stat, cx, stat1Y, Color.rgba(236, 224, 204, 214), 1, 1.0, fit1, false);
-            }
-            if (info.stat2 != "") {
-                stat.set(info.stat2);
-                this.drawFit(renderer, stat, cx, stat2Y, Color.rgba(230, 214, 188, 190), 1, 1.0, maxS, false);
             }
         }
         renderer.restore();
@@ -6227,13 +5805,13 @@ export class Hud {
             this.resultC.set(rbtnX, curY, this.resBtnW, this.resBtnH);
         }
         if (info.btnA != "") {
-            this.drawResultButton(renderer, this.resultA, a, info.btnA, true, time, 100, 0.76, resultT);
+            this.drawResultButton(renderer, this.resultA, a, info.btnA, true, 100, 0.76, resultT);
         }
         if (info.btnB != "") {
-            this.drawResultButton(renderer, this.resultB, b, info.btnB, bPrim, time, 101, 0.83, resultT);
+            this.drawResultButton(renderer, this.resultB, b, info.btnB, bPrim, 101, 0.83, resultT);
         }
         if (info.btnC != "") {
-            this.drawResultButton(renderer, this.resultC, cbtn, info.btnC, cPrim, time, 102, 0.90, resultT);
+            this.drawResultButton(renderer, this.resultC, cbtn, info.btnC, cPrim, 102, 0.90, resultT);
         }
     }
 
@@ -6243,7 +5821,6 @@ export class Hud {
         label: Label?,
         txt: string,
         primary: bool,
-        time: f64,
         id: i32,
         delay: f64,
         resultT: f64,
@@ -6314,7 +5891,6 @@ export class Hud {
             this.colChapStars[i] = chapStars[i];
             this.colChapCleared[i] = chapCleared[i];
         }
-        this.colReady = true;
     }
 
     albumPageCount(tab: i32): i32 {
@@ -6374,7 +5950,6 @@ export class Hud {
         if (pg >= pages) { pg = pages - 1; }
         this.albTabNow = t;
         this.albPageNow = pg;
-        this.albDetailNow = detail;
 
         this.dimScreen(renderer, 112);
         this.fillRectGradV(renderer, 0.0, 0.0, this.bw, this.bh, [
@@ -6482,7 +6057,7 @@ export class Hud {
             if (t == 3) {
                 this.drawHonorsRow(renderer, time, x, y, cellW, cellH, idx, unlocked, hov);
             } else {
-                this.drawCollectionCard(renderer, time, x, y, cellW, cellH, t, idx, unlocked, hov);
+                this.drawCollectionCard(renderer, x, y, cellW, cellH, t, idx, unlocked, hov);
             }
         }
 
@@ -6525,7 +6100,7 @@ export class Hud {
             let pgBackW = centerMaxW + (p ? 28.0 : (c ? 30.0 : 34.0));
             this.fillRound(renderer, cx - pgBackW * 0.5, pillTop, pgBackW, pgBackH, 6.0, Color.rgba(9, 7, 6, 168));
             this.strokeRound(renderer, cx - pgBackW * 0.5 + 0.5, pillTop + 0.5, pgBackW - 1.0, pgBackH - 1.0, 6.0, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 48));
-            this.drawNumLabel(renderer, pgL, cx, pillTop + (pgBackH - thP) * 0.5, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, 1.0, true);
+            this.drawLabel(renderer, pgL, cx, pillTop + (pgBackH - thP) * 0.5, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 1, 1.0, 1.0, true);
         }
         let maxPipW = p ? 220.0 : (c ? 240.0 : 180.0);
         let tickW = p ? 6.0 : (c ? 7.0 : 5.4);

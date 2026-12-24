@@ -14,7 +14,7 @@
 // Camera shake / zoom pushes / menu drift are applied as one 2D layer transform
 // in draw() and mirrored by project()/screenToPlane() so HUD anchors stay locked.
 //
-// All game dynamics travel in one 1264-byte uniform buffer (layout shared
+// All game dynamics travel in one 2352-byte uniform buffer (layout shared
 // with scene.wgsl / post.wgsl), UBO v3: orbs (32 slots), resonance, cues,
 // camera modifiers and two transient world shockwave FX slots.
 
@@ -649,7 +649,7 @@ export class RenderCore {
 
     // One-time static plate bake: packs a neutral mid-scene UBO (fixed camera,
     // 3 lit candles, emitters at rest, no orbs), runs the full raymarch once
-    // into hdr, then runs post once into the plate (display color + depth).
+    // into hdr, then runs the plate post pass into rawPlate and FXAA into plate.
     private bake(chapter: f32): void {
         let canvas = this.canvas;
         let hdrView = this.hdrView;
@@ -883,24 +883,18 @@ export class RenderCore {
         let outerOn = sim.laneActive(LANE_OUTER);
         let innerOn = sim.laneActive(LANE_INNER);
         let lho: f32 = -2.0;
-        let lko: f32 = -1.0;
-        let lresO: f32 = 0.0;
         let focus: f32 = -1.0;
         if (outerOn) {
             let k = sim.leadKind(LANE_OUTER);
             lho = k == KIND_WILDCARD ? -1.0 : <f32>sim.leadHue(LANE_OUTER);
-            lko = this.leadKindCode(sim, LANE_OUTER);
-            lresO = sim.leadRes(LANE_OUTER) ? 1.0 : 0.0;
             if (k != KIND_WILDCARD) { focus = <f32>sim.leadHue(LANE_OUTER); }
         }
         let lhi: f32 = -2.0;
         let lki: f32 = -1.0;
-        let lresI: f32 = 0.0;
         if (innerOn) {
             let k = sim.leadKind(LANE_INNER);
             lhi = k == KIND_WILDCARD ? -1.0 : <f32>sim.leadHue(LANE_INNER);
             lki = this.leadKindCode(sim, LANE_INNER);
-            lresI = sim.leadRes(LANE_INNER) ? 1.0 : 0.0;
             if (k != KIND_WILDCARD && focus < 0.0) { focus = <f32>sim.leadHue(LANE_INNER); }
         }
 
@@ -980,14 +974,8 @@ export class RenderCore {
 
     // Menu attract mode: a slow procession of orbs glides along the
     // serpentine Zuma track with breathing emitters. Uses the same uniform
-    // header as gameplay. packDemo keeps its original semantics (no shake/zoom).
-    packDemo(t: f32, px: f32, py: f32, chapter: f32): void {
-        this.packDemoCam(t, px, py, chapter, 0.0, 0.0);
-    }
-
-    // Same attract-mode pack with explicit camera modifiers (h9.z/h9.w) for
-    // directed menu drift/breathing. Header layout and orb layout are
-    // identical to packDemo; project() mirrors these modifiers exactly.
+    // header as gameplay with explicit camera modifiers (h9.z/h9.w) for
+    // directed menu drift/breathing; project() mirrors these modifiers exactly.
     packDemoCam(t: f32, px: f32, py: f32, chapter: f32, shake: f32, zoom: f32): void {
         this.camTime = t;
         this.camPx = px;

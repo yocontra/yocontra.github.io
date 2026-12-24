@@ -33,17 +33,6 @@
 //    desat, shadows lifted to deep indigo-violet floor (~#141223), far room
 //    graded cool violet, hard edge orange spill suppressed, controlled
 //    candle-gold pool bottom-right, wax/rim kept ivory-warm.
-// Quality tiers from UBO h10.w (byte offset 172, 0..1 or <=0 -> 1.0):
-//   q >= 0.85: full path (3 base/CA + 8 DOF + 4 tight + 4 mid + 6 wide +
-//              4 streak = 29 taps; vertical star glint reuses the vertical
-//              tight-ring taps, zero extra fetches)
-//   q <  0.85: 3 + 6 DOF + 4 tight + 3 mid + 4 wide + 2 streak = 22 taps
-//   q <  0.65: 3 + 5 DOF + 2 tight + 2 mid + 2 wide + 2 streak = 16 taps
-//   q <  0.45: 3 + 2 DOF + 2 tight + 1 mid + 1 wide + 2 streak = 11 taps
-//   q <  0.25: 3 base/CA taps only; no DOF gather or bloom ring taps (the
-//              3D target is 0.14 MP and is bilinearly upscaled, so extra
-//              taps are invisible while costing fill on slow phones)
-//   All tiers renormalize kernel weights so brightness/bokeh balance holds.
 
 @group(0) @binding(0) var srcTex: texture_2d<f32>;
 @group(0) @binding(1) var srcSamp: sampler;
@@ -52,8 +41,6 @@
 @group(0) @binding(4) var motionSamp: sampler;
 @group(0) @binding(5) var histTex: texture_2d<f32>;
 @group(0) @binding(6) var histSamp: sampler;
-
-const MAX_ORBS: i32 = 32;
 
 struct OrbU {
     pos: vec4<f32>,
@@ -161,7 +148,6 @@ struct ChapGrade {
     sat: f32,            // focal saturation trim (>= 0; never desaturates)
     expo: f32,           // global exposure trim
     contrast: f32,       // S-curve trim
-    bgExp: f32,          // linear backdrop exposure (~0.36-0.44 = -1.2..-1.5 stops)
     bgSat: f32,          // backdrop saturation retention (0.62-0.72)
     warm: f32,           // warm practical/gold richness (~0.98-1.10)
 };
@@ -180,7 +166,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
     g.sat = 0.03;
     g.expo = 0.0;
     g.contrast = 0.040;
-    g.bgExp = 0.44;
     g.bgSat = 0.70;
     g.warm = 1.00;
     if (ch == 1) {
@@ -193,7 +178,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.03;
         g.expo = 0.0;
         g.contrast = 0.035;
-        g.bgExp = 0.40;
         g.bgSat = 0.60;
         g.warm = 1.00;
     } else if (ch == 2) {
@@ -205,7 +189,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.04;
         g.expo = -0.005;
         g.contrast = 0.045;
-        g.bgExp = 0.40;
         g.bgSat = 0.72;
         g.warm = 1.06;
     } else if (ch == 3) {
@@ -217,7 +200,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.03;
         g.expo = -0.005;
         g.contrast = 0.045;
-        g.bgExp = 0.35;
         g.bgSat = 0.58;
         g.warm = 1.05;
     } else if (ch == 4) {
@@ -229,7 +211,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.02;
         g.expo = 0.0;
         g.contrast = 0.040;
-        g.bgExp = 0.42;
         g.bgSat = 0.68;
         g.warm = 0.98;
     } else if (ch == 5) {
@@ -241,7 +222,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.02;
         g.expo = 0.0;
         g.contrast = 0.045;
-        g.bgExp = 0.44;
         g.bgSat = 0.64;
         g.warm = 0.98;
     } else if (ch == 6) {
@@ -253,7 +233,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.05;
         g.expo = -0.01;
         g.contrast = 0.050;
-        g.bgExp = 0.40;
         g.bgSat = 0.72;
         g.warm = 1.04;
     } else if (ch == 7) {
@@ -265,7 +244,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.03;
         g.expo = -0.005;
         g.contrast = 0.050;
-        g.bgExp = 0.35;
         g.bgSat = 0.58;
         g.warm = 1.05;
     } else if (ch == 8) {
@@ -277,7 +255,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.04;
         g.expo = -0.01;
         g.contrast = 0.055;
-        g.bgExp = 0.38;
         g.bgSat = 0.64;
         g.warm = 1.08;
     } else if (ch == 9) {
@@ -291,7 +268,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.04;
         g.expo = 0.0;
         g.contrast = 0.065;
-        g.bgExp = 0.36;
         g.bgSat = 0.66;
         g.warm = 1.04;
     } else if (ch == 10) {
@@ -303,7 +279,6 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.03;
         g.expo = -0.005;
         g.contrast = 0.050;
-        g.bgExp = 0.40;
         g.bgSat = 0.64;
         g.warm = 1.10;
     } else if (ch == 11) {
@@ -315,30 +290,10 @@ fn chapterGrade(ch: i32) -> ChapGrade {
         g.sat = 0.04;
         g.expo = -0.01;
         g.contrast = 0.055;
-        g.bgExp = 0.35;
         g.bgSat = 0.59;
         g.warm = 1.06;
     }
     return g;
-}
-
-// Signed circle of confusion in pixels (<0 foreground, >0 background).
-// Tighter than v9: table / chain / ghost stay crisp; only the far room
-// ramps into soft bokeh.
-fn cocAt(d: f32, ns: f32, nsp: f32, fs: f32, fsp: f32, mn: f32, mf: f32) -> f32 {
-    if (d < ns) {
-        let t = clamp((ns - d) / nsp, 0.0, 1.0);
-        return -(t * t) * mn;
-    }
-    if (d > fs) {
-        let t = clamp((d - fs) / fsp, 0.0, 1.0);
-        return (t * t) * mf;
-    }
-    return 0.0;
-}
-
-fn tap(uv: vec2<f32>) -> vec4<f32> {
-    return textureSampleLevel(srcTex, srcSamp, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0);
 }
 
 fn softBloom(c: vec3<f32>, thresh: f32, knee: f32) -> vec3<f32> {
@@ -346,7 +301,7 @@ fn softBloom(c: vec3<f32>, thresh: f32, knee: f32) -> vec3<f32> {
     return br * br / (br + vec3<f32>(knee));
 }
 
-// Backdrop/depth selector shared by far grade and bloom-source attenuation.
+// Backdrop/depth selector shared by far haze and result-lose grade.
 fn farDepth(d: f32, a: f32, b: f32) -> f32 {
     return smoothstep(a, b, d);
 }
@@ -458,11 +413,6 @@ fn fs_main(in: VOut) -> PostOut {
     var bloom = b0 * 0.42;
     let tightR = 0.0042 * res.y;
     let midR = 0.0135 * res.y;
-    let tapDirs = array<vec2<f32>, 8>(
-        vec2<f32>(1.0, 0.0), vec2<f32>(0.7071, 0.7071),
-        vec2<f32>(0.0, 1.0), vec2<f32>(-0.7071, 0.7071),
-        vec2<f32>(-1.0, 0.0), vec2<f32>(-0.7071, -0.7071),
-        vec2<f32>(0.0, -1.0), vec2<f32>(0.7071, -0.7071));
     for (var i = 0; i < 8; i = i + 1) {
         let inner = i < 4;
         let ang = f32(i) * 1.5707963 + select(0.0, 0.392699, inner);
@@ -568,6 +518,8 @@ fn fs_main(in: VOut) -> PostOut {
     let titleHalo = (1.0 - smoothstep(0.0, 0.78, length((uv - vec2<f32>(0.5, 0.22)) * vec2<f32>(1.15, 1.35)))) * farT;
     col = col * (1.0 - 0.14 * titleHalo * (1.0 - 0.55 * loseT));
 
+    let dv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
+
     // --- Event flashes & tints (clean when calm; never a flashbang)
     if (flash > 0.001) {
         col = col + vec3<f32>(1.0, 0.84, 0.62) * flash * 0.055;
@@ -577,13 +529,11 @@ fn fs_main(in: VOut) -> PostOut {
         let rs = clamp(resFlash, 0.0, 1.0);
         col = col + vec3<f32>(1.0, 0.80, 0.40) * rs * 0.040;
         col = mix(col, col * vec3<f32>(1.10, 1.05, 0.94) + vec3<f32>(0.014, 0.009, 0.0), rs * 0.42);
-        let rdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
-        let re = smoothstep(0.34, 0.82, rdv);
+        let re = smoothstep(0.34, 0.82, dv);
         col = col + vec3<f32>(0.04, 0.12, 0.24) * re * rs * 0.24;
     }
     if (burst > 0.001) {
-        let bdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
-        let be = smoothstep(0.30, 0.84, bdv);
+        let be = smoothstep(0.30, 0.84, dv);
         col = mix(col, col * vec3<f32>(0.88, 0.98, 1.14) + vec3<f32>(0.0, 0.010, 0.024), 0.42 * burst);
         col = col + vec3<f32>(0.05, 0.14, 0.26) * be * burst * 0.28;
     }
@@ -596,8 +546,7 @@ fn fs_main(in: VOut) -> PostOut {
         col = mix(col, col * vec3<f32>(1.08, 1.02, 0.88), winGlow * 0.45);
     }
     if (wrong > 0.001) {
-        let wdv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
-        let we = smoothstep(0.38, 0.90, wdv);
+        let we = smoothstep(0.38, 0.90, dv);
         let wl = luminance(col);
         col = mix(col, vec3<f32>(wl) * vec3<f32>(1.10, 0.84, 0.80), clamp(wrong * 0.14, 0.0, 0.20));
         col = mix(col, col * vec3<f32>(1.22, 0.58, 0.52) + vec3<f32>(0.045, 0.0, 0.0), clamp(we * wrong * 0.85, 0.0, 0.85));
@@ -641,7 +590,6 @@ fn fs_main(in: VOut) -> PostOut {
 
     // --- Lens vignette (softened/widened) + scene-tinted corner ambient +
     //     gentle frame falloff + candle-loss crimson edge pulse.
-    let dv = length((uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 1.08));
     let vedge = smoothstep(0.46, 1.04, dv);
     let vig = clamp((0.24 + 0.18 * danger - 0.04 * winGlow) * (1.0 - 0.70 * loseT), 0.0, 0.60);
     col = col * (1.0 - vig * vedge * (0.72 + 0.28 * vedge));

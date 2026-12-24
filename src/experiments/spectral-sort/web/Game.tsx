@@ -95,7 +95,6 @@ function keyToCode(key: string): number {
   }
   switch (key) {
     case ' ':
-    case 'Spacebar':
     case 'Enter':
       return 10
     case 'Escape':

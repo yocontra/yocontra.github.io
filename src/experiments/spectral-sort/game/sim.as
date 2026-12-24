@@ -1,7 +1,6 @@
-// Spectral Sort — gameplay simulation v2 "Twin Currents" (pure logic, no rendering/audio).
-// Two concentric rails: outer (LANE_OUTER) and inner (LANE_INNER). Each lane's
-// lead spirit rides toward the veil gate; tap the matching emitter to absorb it.
-// 3 candles = lives, shared across lanes.
+// Spectral Sort — gameplay simulation (pure logic, no rendering/audio).
+// A spirit chain rides along the front-arc labyrinth toward the veil basin;
+// the player fires matching pearls into it. Candles are lives.
 
 import {
     LEVEL_COUNT,
@@ -59,8 +58,7 @@ export const LANE_OUTER: i32 = 0;
 export const LANE_INNER: i32 = 1;
 
 export const ARC_LEN: f32 = 3.316;
-// Upper bound for a lane's buffered lead distance. Keeps the lead (and its
-// queue) inside the visible arc window even after fast, early absorbs.
+// Legacy export from the retired twin-lane lead buffer.
 export const MAX_LEAD: f32 = 3.10;
 export const LEAD_START: f32 = 0.24;
 export const GAP_NORMAL: f32 = 0.17;
@@ -735,7 +733,6 @@ export class Sim {
     practice: bool = false;
 
     time: f32 = 0.0;
-    elapsed: f32 = 0.0;
     startDelay: f32 = 0.0;
     state: i32 = STATE_PLAYING;
     stateTimer: f32 = 0.0;
@@ -769,13 +766,11 @@ export class Sim {
     pathForeshorten: f32 = 0.600;
     pathRX: f32 = TRACK_RX;
     pathReady: bool = false;
-    viewAspect: f32 = 1.7777778;
     ghostScrX: f32 = 0.0;
     ghostScrY: f32 = 0.0;
     ghostScrR: f32 = 0.0;
     projA: StaticArray<f32> = new StaticArray<f32>(4);
     projB: StaticArray<f32> = new StaticArray<f32>(4);
-    projC: StaticArray<f32> = new StaticArray<f32>(4);
 
     // ---- orb queue / stream
     queue: StaticArray<i32> = new StaticArray<i32>(MAX_QUEUE);
@@ -819,10 +814,6 @@ export class Sim {
     guideZ: f32 = -1.0;
     guideDist: f32 = 0.0;
     guideHit: bool = false;
-    guideRayX: f32 = 0.0;
-    guideRayZ: f32 = 0.0;
-    guideRayDX: f32 = 0.0;
-    guideRayDZ: f32 = -1.0;
 
     // ---- scoring / combos
     combo: i32 = 0;
@@ -864,14 +855,12 @@ export class Sim {
     // ---- feedback / events for the host layer
     flash: f32 = 0.0;
     wrongFlash: f32 = 0.0;
-    wrongEmitter: i32 = -1;
     ghostPop: f32 = 0.0;
     crackFlash: f32 = 0.0;
     resFlash: f32 = 0.0;
     shake: f32 = 0.0;
     lastResonant: bool = false;
     lastManifest: bool = false;
-    lastLane: i32 = LANE_OUTER;
     sfx: i32 = 0;
     sfxHue: i32 = 0;
     sfxTier: i32 = 0;
@@ -961,7 +950,6 @@ export class Sim {
     // Match the stage camera's vertical foreshortening so logical chain
     // spacing maps to uniform apparent spacing in either landscape or portrait.
     setPathView(aspect: f32): void {
-        this.viewAspect = aspect;
         let roY = cameraRoY(aspect);
         let roZ = cameraRoZ(aspect);
         let taY = cameraTaY(aspect);
@@ -1397,10 +1385,6 @@ export class Sim {
                 hit = false;
             }
         }
-        this.guideRayX = x0;
-        this.guideRayZ = z0;
-        this.guideRayDX = dx;
-        this.guideRayDZ = dz;
         this.guideHit = hit;
         this.guideDist = bestT;
         this.guideX = x0 + dx * bestT;
@@ -1458,21 +1442,11 @@ export class Sim {
     }
 
     private pickHueFromChain(exclude: i32 = -1): i32 {
-        let mask = 0;
+        let mask = this.chainHueMask();
         let ready = 0;
         let i = 0;
-        while (i < this.chainCount) {
-            let code = this.chainCode[i];
-            let k = (code >> 3) & 7;
-            if (k != KIND_WILDCARD) {
-                let h = code & 7;
-                if (h >= 0 && h < 5 && h < this.activeColors) { mask = mask | (1 << h); }
-            }
-            i += 1;
-        }
         // Prefer hues that have an immediate neighbour match (including a
         // wildcard neighbour) so SWAP opens real choices instead of filler.
-        i = 0;
         while (i + 1 < this.chainCount) {
             let ca = this.chainCode[i];
             let cb = this.chainCode[i + 1];
@@ -1708,7 +1682,6 @@ export class Sim {
         this.ensurePath();
         this.practice = false;
         this.time = 0.0;
-        this.elapsed = 0.0;
         this.startDelay = START_DELAY;
         this.state = STATE_PLAYING;
         this.stateTimer = 0.0;
@@ -1748,7 +1721,6 @@ export class Sim {
         this.endlessWave = 1;
         this.endlessNewHuePending = false;
         this.wrongFlash = 0.0;
-        this.wrongEmitter = -1;
         this.flash = 0.0;
         this.ghostPop = 0.0;
         this.crackFlash = 0.0;
@@ -1757,7 +1729,6 @@ export class Sim {
         this.lastResonant = false;
         this.lastManifest = false;
         this.lastBreach = false;
-        this.lastLane = LANE_OUTER;
         this.lastPopX = 0.0;
         this.lastPopZ = 0.0;
         this.lastPopCount = 0;
@@ -1817,10 +1788,8 @@ export class Sim {
         this.spawnIndex = 0;
         this.chainCount = 0;
         this.remainingOrbs = this.totalOrbs;
-        this.cleared = 0;
-        this.absorbed = 0;
         // Initial wave fill: the tail starts at the track's entry seal and the
-        // rest of the procession extends forward along the outer lane.
+        // rest of the procession extends forward along the chain path.
         let n = this.queueCount;
         if (n > MAX_CHAIN) { n = MAX_CHAIN; }
         let head: f32 = n > 0 ? <f32>(n - 1) * SPACING : 0.0;
@@ -1988,12 +1957,11 @@ export class Sim {
     // Matching / popping
     // ================================================================
 
-    private kindOf(code: i32): i32 {
-        return (code >> 3) & 7;
-    }
-
-    private hueOf(code: i32): i32 {
-        return code & 7;
+    private orbRadius(kind: i32): f32 {
+        if (kind == KIND_WILDCARD) { return 0.080; }
+        if (kind == KIND_VEILED) { return 0.082; }
+        if (kind == KIND_CURSED) { return 0.088; }
+        return ORB_RADIUS;
     }
 
     private ballMatches(i: i32, th: i32): bool {
@@ -2336,10 +2304,7 @@ export class Sim {
             let code = this.chainCode[j];
             let hue = code & 7;
             let kind = (code >> 3) & 7;
-            let r = ORB_RADIUS;
-            if (kind == KIND_WILDCARD) { r = 0.080; }
-            else if (kind == KIND_VEILED) { r = 0.082; }
-            else if (kind == KIND_CURSED) { r = 0.088; }
+            let r = this.orbRadius(kind);
             let bx = this.pathPointX(d);
             let bz = this.pathPointZ(d);
             let by = PATH_Y + (r - ORB_RADIUS) + 0.004 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>j * 0.65);
@@ -3028,9 +2993,7 @@ export class Sim {
         if (dt > 0.05) { dt = 0.05; }
         this.time += dt;
         this.lastBreach = false;
-        if (this.state == STATE_PLAYING) {
-            this.elapsed += dt;
-        } else {
+        if (this.state != STATE_PLAYING) {
             this.stateTimer += dt;
         }
 
@@ -3247,21 +3210,6 @@ export class Sim {
     playing(): bool { return this.state == STATE_PLAYING; }
     phase(): i32 { return this.state; }
 
-    frontDistance(): f32 {
-        if (this.chainCount <= 0) { return 0.0; }
-        return this.chainDist[0];
-    }
-
-    tailDistance(): f32 {
-        if (this.chainCount <= 0) { return 0.0; }
-        return this.chainDist[this.chainCount - 1];
-    }
-
-    ballDist(i: i32): f32 {
-        if (i < 0 || i >= this.chainCount) { return 0.0; }
-        return this.chainDist[i];
-    }
-
     ballX(i: i32): f32 {
         if (i < 0 || i >= this.chainCount) { return 0.0; }
         return this.pathPointX(this.chainDist[i]);
@@ -3332,10 +3280,6 @@ export class Sim {
         return p;
     }
 
-    remainingCount(): i32 {
-        return this.remainingOrbs;
-    }
-
     starsEarned(): i32 {
         if (this.state != STATE_WON) { return 0; }
         if (this.livesLost <= 0) { return 3; }
@@ -3403,10 +3347,7 @@ export class Sim {
             let pz0 = this.pathPointZ(dBase);
             let px = px0;
             let pz = pz0;
-            let r = ORB_RADIUS;
-            if (kind == KIND_WILDCARD) { r = 0.080; }
-            else if (kind == KIND_VEILED) { r = 0.082; }
-            else if (kind == KIND_CURSED) { r = 0.088; }
+            let r = this.orbRadius(kind);
             let py = PATH_Y + (r - ORB_RADIUS) + 0.004 * <f32>Math.sin(<f64>(this.time * 2.0) + <f64>i * 0.65);
             let flash: f32 = 0.0;
             let rr: f32 = r;
@@ -3464,11 +3405,11 @@ export class Sim {
         let fi = 0;
         while (fi < this.fallCount && count + 3 < MAX_ORBS) {
             let fk = this.fallKind[fi];
-            let fr = ORB_RADIUS;
+            let fr = this.orbRadius(fk);
             let frk = 0;
-            if (fk == KIND_WILDCARD) { fr = 0.080; frk = 1; }
-            else if (fk == KIND_VEILED) { fr = 0.082; frk = 2; }
-            else if (fk == KIND_CURSED) { fr = 0.088; frk = 5; }
+            if (fk == KIND_WILDCARD) { frk = 1; }
+            else if (fk == KIND_VEILED) { frk = 2; }
+            else if (fk == KIND_CURSED) { frk = 5; }
             let fb2 = count * 4;
             pos[fb2] = this.fallX[fi];
             pos[fb2 + 1] = this.fallY[fi];

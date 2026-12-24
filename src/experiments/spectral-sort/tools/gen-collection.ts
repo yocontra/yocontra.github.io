@@ -61,41 +61,30 @@ const CHAPTER_KEYWORDS: readonly string[] = [
 interface StatDef {
   id: number
   name: string
-  label: string
   cap: number
 }
 
 const STAT_DEFS: readonly StatDef[] = [
-  { id: 0, name: 'STAT_LEVELS_CLEARED', label: 'levels cleared', cap: 300 },
-  { id: 1, name: 'STAT_STARS_ALL', label: 'campaign stars', cap: 900 },
-  { id: 2, name: 'STAT_THREE_STARS', label: 'three-star levels', cap: 300 },
-  { id: 3, name: 'STAT_CHAPTERS_COMPLETE', label: 'chapters complete', cap: 12 },
-  { id: 4, name: 'STAT_ABSORBED', label: 'spirits absorbed', cap: Number.POSITIVE_INFINITY },
-  { id: 5, name: 'STAT_MAX_COMBO', label: 'best combo', cap: 500 },
-  { id: 6, name: 'STAT_RESONANT', label: 'resonant absorbs', cap: Number.POSITIVE_INFINITY },
-  { id: 7, name: 'STAT_MANIFEST', label: 'manifest bursts', cap: Number.POSITIVE_INFINITY },
-  { id: 8, name: 'STAT_WILD', label: 'wildcards absorbed', cap: Number.POSITIVE_INFINITY },
-  { id: 9, name: 'STAT_VEILED', label: 'veiled cracked', cap: Number.POSITIVE_INFINITY },
-  { id: 10, name: 'STAT_CURSED', label: 'cursed struck', cap: Number.POSITIVE_INFINITY },
-  { id: 11, name: 'STAT_DAILY_WINS', label: 'daily wins', cap: Number.POSITIVE_INFINITY },
-  { id: 12, name: 'STAT_DAILY_STREAK', label: 'daily streak', cap: Number.POSITIVE_INFINITY },
-  {
-    id: 13,
-    name: 'STAT_DAILY_BEST_STREAK',
-    label: 'best daily streak',
-    cap: Number.POSITIVE_INFINITY,
-  },
-  { id: 14, name: 'STAT_DAILY_BEST', label: 'daily best score', cap: 12_000 },
-  { id: 15, name: 'STAT_WEEKLY_WINS', label: 'weekly wins', cap: Number.POSITIVE_INFINITY },
-  { id: 16, name: 'STAT_WEEKLY_BEST', label: 'weekly best score', cap: 22_000 },
-  { id: 17, name: 'STAT_ENDLESS_BEST', label: 'endless best score', cap: Number.POSITIVE_INFINITY },
-  {
-    id: 18,
-    name: 'STAT_ENDLESS_ORBS',
-    label: 'endless orbs (best run)',
-    cap: Number.POSITIVE_INFINITY,
-  },
-  { id: 19, name: 'STAT_ENDLESS_RUNS', label: 'endless runs', cap: Number.POSITIVE_INFINITY },
+  { id: 0, name: 'STAT_LEVELS_CLEARED', cap: 300 },
+  { id: 1, name: 'STAT_STARS_ALL', cap: 900 },
+  { id: 2, name: 'STAT_THREE_STARS', cap: 300 },
+  { id: 3, name: 'STAT_CHAPTERS_COMPLETE', cap: 12 },
+  { id: 4, name: 'STAT_ABSORBED', cap: Number.POSITIVE_INFINITY },
+  { id: 5, name: 'STAT_MAX_COMBO', cap: 500 },
+  { id: 6, name: 'STAT_RESONANT', cap: Number.POSITIVE_INFINITY },
+  { id: 7, name: 'STAT_MANIFEST', cap: Number.POSITIVE_INFINITY },
+  { id: 8, name: 'STAT_WILD', cap: Number.POSITIVE_INFINITY },
+  { id: 9, name: 'STAT_VEILED', cap: Number.POSITIVE_INFINITY },
+  { id: 10, name: 'STAT_CURSED', cap: Number.POSITIVE_INFINITY },
+  { id: 11, name: 'STAT_DAILY_WINS', cap: Number.POSITIVE_INFINITY },
+  { id: 12, name: 'STAT_DAILY_STREAK', cap: Number.POSITIVE_INFINITY },
+  { id: 13, name: 'STAT_DAILY_BEST_STREAK', cap: Number.POSITIVE_INFINITY },
+  { id: 14, name: 'STAT_DAILY_BEST', cap: 12_000 },
+  { id: 15, name: 'STAT_WEEKLY_WINS', cap: Number.POSITIVE_INFINITY },
+  { id: 16, name: 'STAT_WEEKLY_BEST', cap: 22_000 },
+  { id: 17, name: 'STAT_ENDLESS_BEST', cap: Number.POSITIVE_INFINITY },
+  { id: 18, name: 'STAT_ENDLESS_ORBS', cap: Number.POSITIVE_INFINITY },
+  { id: 19, name: 'STAT_ENDLESS_RUNS', cap: Number.POSITIVE_INFINITY },
 ]
 
 // ---- Content types

@@ -1,10 +1,10 @@
 /**
  * Spectral Sort — deterministic séance-table SFX synthesis (v5 quality uplift).
  *
- * Run from the audio workdir:
+ * Run:
  *   bun tools/gen-sfx.ts
  *
- * Writes 44 16-bit signed PCM mono WAV files into ./audio/.
+ * Writes 44 16-bit signed PCM mono WAV files into game/audio/.
  * Toolkit: additive modal synthesis (inharmonic struck glass/bell partials,
  * pitch-dropping brass/membrane drums, wooden body taps), liquid-glass bubble
  * chirps, Hertzian glass-marble clacks, 2-operator FM bells/celesta, soft
@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url'
 const SR = 44_100
 const AMBIENT_SR = 32_000
 const AMBIENT_DURATION = 10
-/** main.as restarts ambient when its timer crosses 9.85 s; the loop bed is built on this period. */
+/** Loop bed period; synthAmbient wraps its layers on this period for a seamless loop edge. */
 const AMBIENT_LOOP_DURATION = 9.85
 const OUTPUT_PEAK_DB = -2.0
 const AMBIENT_PEAK_DB = -12.0
@@ -4297,7 +4297,7 @@ function main(): void {
     `Total bytes: ${totalBytes.toLocaleString('en-US')} (${(totalBytes / 1024).toFixed(1)} KiB, ${(totalBytes / 1024 / 1024).toFixed(2)} MiB)`,
   )
   lines.push(
-    `Format: 16-bit signed PCM, mono; 41 one-shots at 44.1 kHz, ambient at ${AMBIENT_SR / 1000} kHz (${AMBIENT_DURATION}.0 s).`,
+    `Format: 16-bit signed PCM, mono; 43 one-shots at 44.1 kHz, ambient at ${AMBIENT_SR / 1000} kHz (${AMBIENT_DURATION}.0 s).`,
   )
   console.log(lines.join('\n'))
   verifyUniqueness()

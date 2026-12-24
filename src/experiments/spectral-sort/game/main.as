@@ -10,7 +10,6 @@ import { Audio, AudioSource, AudioSound } from "rive/audio";
 import {
     Sim,
     ORB_Y,
-    ORB_RADIUS,
     MODE_CAMPAIGN,
     MODE_DAILY,
     MODE_WEEKLY,
@@ -111,7 +110,6 @@ const ACT_TUT_FINISH: i32 = 10;
 const ACT_PAUSE_CHAPTERS: i32 = 11;
 
 export class Game extends Layout {
-    ctx: Context? = null;
     vm: ViewModel? = null;
     sim: Sim = new Sim();
     gfx: RenderCore = new RenderCore();
@@ -222,11 +220,9 @@ export class Game extends Layout {
     lastComboSeen: i32 = 0;
     burstSeen: i32 = 0;
     scoreShown: f64 = 0.0;
-    bestShown: i32 = 0;
     resultHandled: bool = false;
     resultShown: bool = false;
     newBestFlag: bool = false;
-    oldBestResult: i32 = 0;
     starsEarnedResult: i32 = 0;
     starsPlayed: i32 = 0;
 
@@ -249,39 +245,6 @@ export class Game extends Layout {
     ptrY: f32 = 0.0;
     scoreVel: f64 = 0.0;
 
-    // Projected aim guide anchors (design units)
-    aimSX: f64 = 0.0;
-    aimSY: f64 = 0.0;
-    aimEX: f64 = 0.0;
-    aimEY: f64 = 0.0;
-    heldR: f64 = 24.0;
-    shotHX: f64 = 0.0;
-    shotHY: f64 = 0.0;
-    shotTX: f64 = 0.0;
-    shotTY: f64 = 0.0;
-    // VFX timers / world anchors
-    seenShotsFired: i32 = 0;
-    prevShotOn: bool = false;
-    prevChainCount: i32 = 0;
-    muzzleT: f64 = 0.0;
-    muzzleHue: i32 = 0;
-    impactT: f64 = 0.0;
-    impactWX: f32 = 0.0;
-    impactWZ: f32 = 0.0;
-    impactHue: i32 = 0;
-    impactX: f64 = 0.0;
-    impactY: f64 = 0.0;
-    popFxT: f64 = 0.0;
-    popFxWX: f32 = 0.0;
-    popFxWZ: f32 = 0.0;
-    popFxHue: i32 = 0;
-    popFxCount: i32 = 0;
-    popX: f64 = 0.0;
-    popY: f64 = 0.0;
-    missX: f64 = 0.0;
-    missY: f64 = 0.0;
-    breachX: f64 = 0.0;
-    breachY: f64 = 0.0;
     waveHeader: string = "";
     waveHeaderVal: i32 = -1;
     basinX: f64 = 0.0;
@@ -291,7 +254,6 @@ export class Game extends Layout {
     tutOn: bool = false;
     tutStep: i32 = TUT_WELCOME;
     tutReplay: bool = false;
-    tutMarkShots: i32 = 0;
     tutMarkHits: i32 = 0;
     tutMarkPops: i32 = 0;
     tutMarkAbsorbed: i32 = 0;
@@ -302,8 +264,6 @@ export class Game extends Layout {
     reduceMotion: bool = false;
     ptrTouchDown: bool = false;
     ptrTouchId: f64 = -1.0;
-    ptrTouchX: f64 = 0.0;
-    ptrTouchY: f64 = 0.0;
     autoPauseSeen: f64 = -1.0;
 
     // Run counter snapshots (merged into totals at run completion)
@@ -350,7 +310,6 @@ export class Game extends Layout {
     bgStartT: f64 = 0.0;
 
     override init(context: Context): bool {
-        this.ctx = context;
         let vm = context.viewModel();
         if (vm == null) {
             return false;
@@ -358,7 +317,7 @@ export class Game extends Layout {
         this.vm = vm;
         if (!this.gfx.init(context)) { return false; }
         if (!this.hud.init(context)) { return false; }
-        this.hud.layout(1920.0, 1080.0, 1.0);
+        this.hud.layout(1920.0, 1080.0);
         for (let i = 0; i < 8; i++) { this.hapQueueT[i] = -1.0; }
         this.initAudio(context);
         this.sim.loadLevel(0);
@@ -369,7 +328,7 @@ export class Game extends Layout {
         this.w = width;
         this.h = height;
         this.scale = scale;
-        this.hud.layout(width, height, scale);
+        this.hud.layout(width, height);
         this.gfx.resize(width, height, scale);
         this.sim.setPathView(this.gfx.aspect());
     }
@@ -1048,56 +1007,10 @@ export class Game extends Layout {
         }
     }
 
-    // Requires the current frame's camera state in gfx (packed in draw()).
+    // Project the veil-basin anchor for the HUD threat beacon.
     private updateAimScreens(): void {
         let aspect = this.gfx.aspect();
         let sim = this.sim;
-        this.gfx.project(sim.shooterX, sim.shooterY, sim.shooterZ, aspect);
-        this.aimSX = this.hud.designX(<f64>this.gfx.px);
-        this.aimSY = this.hud.designY(<f64>this.gfx.py);
-        // held orb screen radius from world-radius projection
-        this.gfx.project(sim.shooterX + ORB_RADIUS, sim.shooterY, sim.shooterZ, aspect);
-        let hr1 = Math.abs(this.hud.designX(<f64>this.gfx.px) - this.aimSX);
-        this.gfx.project(sim.shooterX, sim.shooterY, sim.shooterZ + ORB_RADIUS, aspect);
-        let hdx = this.hud.designX(<f64>this.gfx.px) - this.aimSX;
-        let hdy = this.hud.designY(<f64>this.gfx.py) - this.aimSY;
-        let hr2 = Math.sqrt(hdx * hdx + hdy * hdy);
-        this.heldR = (hr1 + hr2) * 0.5;
-        if (this.heldR < 10.0) { this.heldR = 22.0; }
-        this.gfx.project(sim.guideX, ORB_Y, sim.guideZ, aspect);
-        this.aimEX = this.hud.designX(<f64>this.gfx.px);
-        this.aimEY = this.hud.designY(<f64>this.gfx.py);
-        // Live shot comet trail endpoints
-        if (sim.shotActive && sim.state == STATE_PLAYING) {
-            let sy = sim.shotY;
-            this.gfx.project(sim.shotX, sy, sim.shotZ, aspect);
-            this.shotHX = this.hud.designX(<f64>this.gfx.px);
-            this.shotHY = this.hud.designY(<f64>this.gfx.py);
-            this.gfx.project(sim.shotX - sim.shotVX * 0.11, sy, sim.shotZ - sim.shotVZ * 0.11, aspect);
-            this.shotTX = this.hud.designX(<f64>this.gfx.px);
-            this.shotTY = this.hud.designY(<f64>this.gfx.py);
-        }
-        // Impact / pop burst anchors
-        if (this.impactT > 0.0) {
-            this.gfx.project(this.impactWX, ORB_Y, this.impactWZ, aspect);
-            this.impactX = this.hud.designX(<f64>this.gfx.px);
-            this.impactY = this.hud.designY(<f64>this.gfx.py);
-        }
-        if (this.popFxT > 0.0) {
-            this.gfx.project(this.popFxWX, ORB_Y, this.popFxWZ, aspect);
-            this.popX = this.hud.designX(<f64>this.gfx.px);
-            this.popY = this.hud.designY(<f64>this.gfx.py);
-        }
-        if (sim.missFxT > 0.0) {
-            this.gfx.project(sim.missFxX, ORB_Y, sim.missFxZ, aspect);
-            this.missX = this.hud.designX(<f64>this.gfx.px);
-            this.missY = this.hud.designY(<f64>this.gfx.py);
-        }
-        if (sim.breachFxT > 0.0) {
-            this.gfx.project(sim.breachFxX, ORB_Y, sim.breachFxZ, aspect);
-            this.breachX = this.hud.designX(<f64>this.gfx.px);
-            this.breachY = this.hud.designY(<f64>this.gfx.py);
-        }
         let basinEnd = sim.pathLength();
         this.gfx.project(sim.pathPointX(basinEnd), ORB_Y, sim.pathPointZ(basinEnd), aspect);
         this.basinX = this.hud.designX(<f64>this.gfx.px);
@@ -1120,12 +1033,6 @@ export class Game extends Layout {
         this.newBestFlag = false;
         this.starsEarnedResult = 0;
         this.starsPlayed = 0;
-        this.seenShotsFired = this.sim.shotsFired;
-        this.prevShotOn = this.sim.shotActive;
-        this.prevChainCount = this.sim.chainCount;
-        this.muzzleT = 0.0;
-        this.impactT = 0.0;
-        this.popFxT = 0.0;
         // Ease into play framing from a slightly wide establishing view.
         this.zoomNow = -0.65;
         this.zoomVel = 0.0;
@@ -1159,8 +1066,6 @@ export class Game extends Layout {
         this.sim.loadLevel(idx);
         this.sim.practice = false;
         this.levelChapter = this.clampI(idx / LEVELS_PER_CHAPTER, 0, CHAPTER_COUNT - 1);
-        this.bestShown = this.progBest[idx];
-        this.oldBestResult = this.progBest[idx];
         this.resetRunPresentation();
         this.screen = SCREEN_PLAY;
         this.playUi("start");
@@ -1196,8 +1101,6 @@ export class Game extends Layout {
         this.tutReplay = false;
         this.sim.startDaily(this.dailySeed());
         this.sim.practice = false;
-        this.bestShown = this.dailyBest;
-        this.oldBestResult = this.dailyBest;
         this.resetRunPresentation();
         this.screen = SCREEN_PLAY;
         this.playUi("start");
@@ -1208,8 +1111,6 @@ export class Game extends Layout {
         this.tutReplay = false;
         this.sim.startWeekly(this.weeklySeed());
         this.sim.practice = false;
-        this.bestShown = this.weeklyBestCur();
-        this.oldBestResult = this.bestShown;
         this.resetRunPresentation();
         this.screen = SCREEN_PLAY;
         this.playUi("start");
@@ -1220,8 +1121,6 @@ export class Game extends Layout {
         this.tutReplay = false;
         this.sim.startEndless(this.endlessSeed());
         this.sim.practice = false;
-        this.bestShown = this.endlessBest;
-        this.oldBestResult = this.endlessBest;
         this.resetRunPresentation();
         this.screen = SCREEN_PLAY;
         this.playUi("start");
@@ -1371,8 +1270,6 @@ export class Game extends Layout {
         this.sim.setupTutorialChain();
         this.tutOn = true;
         this.tutReplay = replay;
-        this.bestShown = this.progBest[0];
-        this.oldBestResult = this.progBest[0];
         this.resetRunPresentation();
         this.enterTutStep(TUT_WELCOME);
         this.bannerT = 0.0;
@@ -1411,7 +1308,6 @@ export class Game extends Layout {
         if (mode == MODE_CAMPAIGN) {
             let idx = this.sim.levelIndex;
             if (idx >= 0 && idx < LEVEL_COUNT) {
-                this.oldBestResult = this.progBest[idx];
                 if (won) {
                     this.newBestFlag = score > this.progBest[idx];
                     if (score > this.progBest[idx]) { this.progBest[idx] = score; }
@@ -1425,7 +1321,6 @@ export class Game extends Layout {
                 }
             }
         } else if (mode == MODE_DAILY) {
-            this.oldBestResult = this.dailyBest;
             if (won) {
                 this.newBestFlag = score > this.dailyBest;
                 if (this.dailyLastDay != this.dayNum) {
@@ -1444,7 +1339,6 @@ export class Game extends Layout {
             }
         } else if (mode == MODE_WEEKLY) {
             let prevBest = this.weeklyBestCur();
-            this.oldBestResult = prevBest;
             if (won) {
                 this.newBestFlag = score > prevBest;
                 if (this.weeklyLastWeek != this.weekNum) {
@@ -1456,7 +1350,6 @@ export class Game extends Layout {
                 }
             }
         } else {
-            this.oldBestResult = this.endlessBest;
             this.newBestFlag = score > this.endlessBest;
             this.endlessRuns += 1;
             if (score > this.endlessBest) { this.endlessBest = score; }
@@ -1603,11 +1496,6 @@ export class Game extends Layout {
 
         if (this.screen == SCREEN_PLAY) {
             if (popCount > 0) {
-                this.popFxT = 1.0;
-                this.popFxWX = popX;
-                this.popFxWZ = popZ;
-                this.popFxHue = sim.sfxHue;
-                this.popFxCount = popCount;
                 this.gfx.project(popX, ORB_Y, popZ, this.gfx.aspect());
                 let fx = this.hud.designX(<f64>this.gfx.px);
                 let fy = this.hud.designY(<f64>this.gfx.py) - (this.hud.portrait ? 54.0 : 34.0);
@@ -1687,7 +1575,6 @@ export class Game extends Layout {
             this.sim.startDelay = 0.0;
         }
         if (step == TUT_MATCH) { this.tutSwapped = false; }
-        this.tutMarkShots = this.sim.shotsFired;
         this.tutMarkHits = this.sim.shotsHit;
         this.tutMarkPops = this.sim.popsCount;
         this.tutMarkAbsorbed = this.sim.absorbed;
@@ -2052,8 +1939,6 @@ export class Game extends Layout {
                     if (this.ptrTouchDown) { return; }
                     this.ptrTouchDown = true;
                     this.ptrTouchId = event.id;
-                    this.ptrTouchX = px;
-                    this.ptrTouchY = py;
                     this.aimFromPointer(px, py);
                     return;
                 }
@@ -2367,7 +2252,7 @@ export class Game extends Layout {
                 this.hud.safeBottomPx = nBot;
                 this.hud.safeLeftPx = nLeft;
                 this.hud.safeRightPx = nRight;
-                this.hud.layout(this.w, this.h, this.scale);
+                this.hud.layout(this.w, this.h);
             }
             let ap = hostVm.getNumber("autoPause");
             let apv = ap != null ? ap!.value : 0.0;
@@ -2408,25 +2293,13 @@ export class Game extends Layout {
             // a spirit cannot slip past the veil during the dip to dark.
             if (!tutCard && this.transPhase == TRANS_NONE) {
                 let wasShotOn = this.sim.shotActive;
-                let prevChain = this.sim.chainCount;
                 this.sim.tick(<f32>dt);
                 if (this.tutAutoAim && this.tutOn && this.tutStep == TUT_AIM && this.sim.state == STATE_PLAYING) {
                     this.sim.aimAtTutorialHead();
                 }
-                if (this.sim.shotsFired > this.seenShotsFired) {
-                    this.seenShotsFired = this.sim.shotsFired;
-                    this.muzzleT = 1.0;
-                    this.muzzleHue = this.sim.shotHue;
-                } else if (this.sim.shotsFired < this.seenShotsFired) {
-                    this.seenShotsFired = this.sim.shotsFired;
-                }
                 // Hit vs miss: shotMiss sets sfx=5; a hit leaves sfx 0 or a pop code.
                 // (Chain may be at MAX_CHAIN so chainCount alone is not reliable.)
                 if (wasShotOn && !this.sim.shotActive && this.sim.sfx != 5) {
-                    this.impactT = 1.0;
-                    this.impactWX = this.sim.shotX;
-                    this.impactWZ = this.sim.shotZ;
-                    this.impactHue = this.sim.shotHue;
                     // Small tactile camera punch on contact; matches add their
                     // own pop-scaled accent in drainSimEvents.
                     this.extraShake += 0.018;
@@ -2438,22 +2311,8 @@ export class Game extends Layout {
                         this.sendHaptic(5);
                     }
                 }
-                this.prevShotOn = this.sim.shotActive;
-                this.prevChainCount = this.sim.chainCount;
                 this.drainSimEvents();
                 this.tutorialProgress();
-            }
-            if (this.muzzleT > 0.0) {
-                this.muzzleT -= dt / 0.30;
-                if (this.muzzleT < 0.0) { this.muzzleT = 0.0; }
-            }
-            if (this.impactT > 0.0) {
-                this.impactT -= dt / 0.30;
-                if (this.impactT < 0.0) { this.impactT = 0.0; }
-            }
-            if (this.popFxT > 0.0) {
-                this.popFxT -= dt / 0.55;
-                if (this.popFxT < 0.0) { this.popFxT = 0.0; }
             }
             if (this.bannerT > 0.0) {
                 this.bannerT -= dt;
@@ -2690,7 +2549,6 @@ export class Game extends Layout {
         t.button = "";
         t.hint = 0;
         t.hintT = 0.0;
-        t.hintEmitter = -1;
         t.pointerTappable = false;
         if (!this.tutOn) { return; }
         let step = this.tutStep;
@@ -2759,40 +2617,7 @@ export class Game extends Layout {
             v.headerName = this.waveHeader;
             v.bestScore = this.endlessBest;
         }
-        v.aimOn = this.screen == SCREEN_PLAY && this.sim.state == STATE_PLAYING
-            && !(this.tutOn && this.tutIsCard(this.tutStep))
-            && !this.sim.shotActive && this.sim.seatT <= 0.0 && this.sim.rippleT <= 0.0;
-        v.aimSX = this.aimSX;
-        v.aimSY = this.aimSY;
-        v.aimEX = this.aimEX;
-        v.aimEY = this.aimEY;
-        v.heldR = this.heldR;
-        v.shotOn = this.sim.shotActive && this.sim.state == STATE_PLAYING;
-        v.shotHX = this.shotHX;
-        v.shotHY = this.shotHY;
-        v.shotTX = this.shotTX;
-        v.shotTY = this.shotTY;
-        v.shotHue = this.sim.shotHue;
-        v.muzzleT = this.muzzleT;
-        v.muzzleHue = this.muzzleHue;
-        v.impactT = this.impactT;
-        v.impactX = this.impactX;
-        v.impactY = this.impactY;
-        v.impactHue = this.impactHue;
-        v.popT = this.popFxT;
-        v.popX = this.popX;
-        v.popY = this.popY;
-        v.popHue = this.popFxHue;
-        v.popCount = this.popFxCount;
         v.difficulty = this.difficulty;
-        v.missT = this.sim.missFxT;
-        v.missX = this.missX;
-        v.missY = this.missY;
-        v.missHue = this.sim.missFxHue;
-        v.breachT = this.sim.practice ? 0.0 : this.sim.breachFxT;
-        v.breachX = this.breachX;
-        v.breachY = this.breachY;
-        v.breachHue = this.sim.breachFxHue;
         this.fillTutorial(v.tut);
     }
 
@@ -2815,8 +2640,6 @@ export class Game extends Layout {
         info.stars = (mode == MODE_CAMPAIGN && won) ? this.starsEarnedResult : 0;
         info.title = won ? "SPIRIT UNBOUND" : "THE VEIL CLOSES";
         info.subtitle = "";
-        info.stat1 = "";
-        info.stat2 = "";
         info.statL1 = "";
         info.statV1 = "";
         info.statL2 = "";
@@ -2835,8 +2658,6 @@ export class Game extends Layout {
             info.statV1 = comboStr;
             info.statL2 = "SPIRITS RELEASED";
             info.statV2 = this.sim.absorbed.toString();
-            info.stat1 = "MAX COMBO " + comboStr;
-            info.stat2 = "SPIRITS RELEASED " + this.sim.absorbed.toString();
             if (idx >= 0 && idx < LEVEL_COUNT) { info.best = this.progBest[idx]; }
             if (won) {
                 info.btnA = idx + 1 < LEVEL_COUNT ? "NEXT LEVEL" : "CHAPTERS";
@@ -2853,8 +2674,6 @@ export class Game extends Layout {
             info.statV1 = streak.toString() + (streak == 1 ? " DAY" : " DAYS");
             info.statL2 = "MAX COMBO";
             info.statV2 = comboStr;
-            info.stat1 = "STREAK " + streak.toString() + (streak == 1 ? " DAY" : " DAYS");
-            info.stat2 = "MAX COMBO " + comboStr;
             info.best = this.dailyBest;
             info.btnA = won ? "REPLAY" : "TRY AGAIN";
             info.btnB = "TITLE";
@@ -2866,8 +2685,6 @@ export class Game extends Layout {
             info.statV1 = this.weeklyBestCur().toString();
             info.statL2 = "MAX COMBO";
             info.statV2 = comboStr;
-            info.stat1 = "BEST THIS WEEK " + this.weeklyBestCur().toString();
-            info.stat2 = "MAX COMBO " + comboStr;
             info.best = this.weeklyBestCur();
             info.btnA = won ? "REPLAY" : "TRY AGAIN";
             info.btnB = "TITLE";
@@ -2879,8 +2696,6 @@ export class Game extends Layout {
             info.statV1 = this.sim.absorbed.toString();
             info.statL2 = "MAX COMBO";
             info.statV2 = comboStr;
-            info.stat1 = "SPIRITS RELEASED " + this.sim.absorbed.toString();
-            info.stat2 = "MAX COMBO " + comboStr;
             info.best = this.endlessBest;
             info.btnA = "TRY AGAIN";
             info.btnB = "TITLE";

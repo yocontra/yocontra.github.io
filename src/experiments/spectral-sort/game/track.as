@@ -12,7 +12,6 @@
 export const TRACK_RX: f32 = 2.00;
 export const TRACK_RZ: f32 = 2.05;
 export const TRACK_Z0: f32 = 0.50;
-export const TRACK_LANE_COUNT: i32 = 5;
 
 // Normalized lane radii (outer -> inner), start/end angles, hairpin handles.
 export const TRACK_LANE_R: StaticArray<f32> = [1.00, 0.86, 0.72, 0.58, 0.44];
@@ -33,11 +32,6 @@ export const TRACK_SEG_LENS: StaticArray<f32> = [
 ];
 export const TRACK_TOTAL_LEN: f32 = 22.48272;
 
-// Front playfield: outer entry on the left, inner veil basin on the right.
-export const TRACK_START_X: f32 = -1.96961551;
-export const TRACK_START_Z: f32 = 0.85597876;
-export const TRACK_END_X: f32 = 0.86663082;
-export const TRACK_END_Z: f32 = 0.65663066;
 // Real 3D veil well carved through the table and track slab at trackEnd.
 export const TRACK_WELL_R: f32 = 0.155;
 export const TRACK_WELL_DEPTH: f32 = 0.36;
@@ -101,26 +95,4 @@ export function trackLaneA1(variant: i32, lane: i32): f32 {
 export function trackHandle(variant: i32, lane: i32): f32 {
     let gap = trackLaneR(variant, lane) - trackLaneR(variant, lane + 1);
     return <f32>0.86 * gap;
-}
-
-export function trackStartX(variant: i32, pathRX: f32): f32 {
-    let a = trackLaneA0(variant, 0);
-    return pathRX * trackLaneR(variant, 0) * <f32>Math.cos(<f64>a);
-}
-
-export function trackStartZ(variant: i32): f32 {
-    let a = trackLaneA0(variant, 0);
-    return TRACK_Z0 + trackRZFor(variant) * trackLaneR(variant, 0) * <f32>Math.sin(<f64>a);
-}
-
-export function trackEndX(variant: i32, pathRX: f32): f32 {
-    let last = trackLaneCount(variant) - 1;
-    let a = trackLaneA1(variant, last);
-    return pathRX * trackLaneR(variant, last) * <f32>Math.cos(<f64>a);
-}
-
-export function trackEndZ(variant: i32): f32 {
-    let last = trackLaneCount(variant) - 1;
-    let a = trackLaneA1(variant, last);
-    return TRACK_Z0 + trackRZFor(variant) * trackLaneR(variant, last) * <f32>Math.sin(<f64>a);
 }

@@ -34,7 +34,6 @@ type V3 = [number, number, number]
 // ------------------------------------------------------------------ math helpers
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : Math.min(x, b))
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
-const mix = lerp
 function smoothstep(a: number, b: number, x: number): number {
   if (a === b) return x < a ? 0 : 1
   const t = clamp((x - a) / (b - a), 0, 1)
@@ -309,7 +308,7 @@ function hdriRadiance(d: V3): V3 {
       const val =
         (5.6 * (0.55 + 0.45 * paneH) * (0.72 + 0.4 * grad) + roseBoost + centerBoost) * mott
       const glass = inside * (1 - 0.985 * bar)
-      addScaled(c, [mix(0.16, 0.62, tintMix), mix(0.42, 0.86, tintMix), 1.0], glass * val)
+      addScaled(c, [lerp(0.16, 0.62, tintMix), lerp(0.42, 0.86, tintMix), 1.0], glass * val)
     }
     // thin cool stone rim framing the pointed arch
     const edgeD = halfW - Math.abs(wx)
@@ -681,7 +680,6 @@ const TILES: TileDef[] = [
 type TileStats = {
   name: string
   scale: number
-  slopeRms: number
   normalXyRms: number
   normalXyMax: number
   roughMin: number
@@ -782,7 +780,6 @@ function buildPBR(): { atlas: Uint8Array; stats: TileStats[] } {
     stats.push({
       name: tile.name,
       scale,
-      slopeRms,
       normalXyRms: Math.sqrt(nx2 / n),
       normalXyMax: nxMax,
       roughMin: rMin,
@@ -933,15 +930,15 @@ function buildPBRpreview(atlas: Uint8Array): Uint8Array {
         metal = 1
       } else if (tile === 2) {
         const dust = smoothstep(0.34, 0.62, rough)
-        base = [mix(0.035, 0.3, dust), mix(0.045, 0.31, dust), mix(0.065, 0.34, dust)]
+        base = [lerp(0.035, 0.3, dust), lerp(0.045, 0.31, dust), lerp(0.065, 0.34, dust)]
       } else {
         const g = 0.9 + 0.2 * (1 - rough / 0.85)
         base = [0.82 * g, 0.75 * g, 0.6 * g]
       }
       const f0: V3 = [
-        mix(0.05, base[0], metal),
-        mix(0.05, base[1], metal),
-        mix(0.05, base[2], metal),
+        lerp(0.05, base[0], metal),
+        lerp(0.05, base[1], metal),
+        lerp(0.05, base[2], metal),
       ]
 
       const ndl = Math.max(n[0] * L[0] + n[1] * L[1] + n[2] * L[2], 0)

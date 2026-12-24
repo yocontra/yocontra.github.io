@@ -1,6 +1,6 @@
 // Spectral Sort — shared stage camera rig (AnimaScript).
-// Mirrors cameraBasis() in scene.wgsl exactly so project(), screenToPlane()
-// and the chain view-warp LUT agree with the baked 3D plate at every aspect.
+// Mirrors cameraBasis() in scene.wgsl exactly so the chain view-warp LUT and
+// cached projection agree with the baked 3D plate at every aspect.
 //
 // Tilted macro stage rig: the inverted five-lap track is a front-arc
 // labyrinth below the crystal orb, with the shooter on its center/front
@@ -102,43 +102,4 @@ export function cameraForeshorten(aspect: f32): f32 {
     if (k < 0.18) { k = 0.18; }
     if (k > 1.0) { k = 1.0; }
     return k;
-}
-
-// Project a world point into isotropic height-normalized screen coordinates.
-// x/y share the focal scale (so circular radii stay circular); out[2] is the
-// camera depth and out[3] is focal length for perspective sizing.
-export function cameraProjectScreen(
-    aspect: f32,
-    wx: f32,
-    wy: f32,
-    wz: f32,
-    out: StaticArray<f32>,
-): void {
-    let roY = cameraRoY(aspect);
-    let roZ = cameraRoZ(aspect);
-    let taY = cameraTaY(aspect);
-    let taZ = cameraTaZ(aspect);
-    let focal = cameraFocal(aspect);
-    let fy = taY - roY;
-    let fz = taZ - roZ;
-    let fl = <f32>Math.sqrt(<f64>(fy * fy + fz * fz));
-    let fwy = fy / fl;
-    let fwz = fz / fl;
-
-    // Camera rig centered on x = 0: rt = normalize(cross(fw, up)) = (±1, 0, 0)
-    let rx: f32 = fwz > 0.0 ? -1.0 : 1.0;
-    // up = cross(rt, fw) = (0, -rx*fwz, rx*fwy)
-    let upy = -rx * fwz;
-    let upz = rx * fwy;
-
-    let vx = wx;
-    let vy = wy - roY;
-    let vz = wz - roZ;
-    let depth = vy * fwy + vz * fwz;
-    let px = vx * rx;
-    let py = vy * upy + vz * upz;
-    out[0] = (px / depth) * focal;
-    out[1] = (py / depth) * focal;
-    out[2] = depth;
-    out[3] = focal;
 }

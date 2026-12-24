@@ -47,7 +47,6 @@ export const WEEKLY_MOD_SPEEDS = [0.132, 0.106, 0.118, 0.1]
 export const WEEKLY_MOD_VEILED = [4, 9, 4, 4]
 export const WEEKLY_MOD_CURSED = [2, 4, 2, 9]
 export const WEEKLY_MOD_WILD = [3, 2, 7, 2]
-export const WEEKLY_MOD_NAMES = ['SWIFT CURRENTS', 'VEILED TIDE', 'WILD HUNT', 'CURSED CHOIR']
 
 // Park-Miller LCG (state in (0, 2147483647)), exact f64 integer math.
 export class PmRng {

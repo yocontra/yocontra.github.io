@@ -81,7 +81,6 @@ interface LevelSpec {
   veiled: number
   wild: number
   cursed: number
-  archetype?: Archetype
   fixedA?: string
   fixedB?: string
 }
@@ -786,7 +785,6 @@ function buildSpecs(): LevelSpec[] {
         veiled,
         wild,
         cursed,
-        archetype,
       })
     }
   }
