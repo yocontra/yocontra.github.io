@@ -160,6 +160,7 @@ export class RenderCore {
     bakeChapter: f32 = -1.0;
     trackVariant: i32 = 0;
     bakeVariant: i32 = -1;
+    aimGuide: bool = false;
     bakeW: i32 = 0;
     bakeH: i32 = 0;
     bakePending: bool = true;
@@ -922,11 +923,13 @@ export class RenderCore {
         this.wf(104, sim.candleGlow[2]);
         this.wf(108, sim.wrongFlash);
 
-        // h7
-        this.wf(112, lko);
-        this.wf(116, lresO);
-        this.wf(120, innerOn ? 1.0 : 0.0);
-        this.wf(124, lresI);
+        // h7 = real 3D shot-trajectory guide: endpoint X/Z, active flag, hue
+        // (4 = gold while Spirit Burst is armed).
+        let guideHue: f32 = sim.burstArmed ? 4.0 : <f32>(sim.heldHue);
+        this.wf(112, sim.guideX);
+        this.wf(116, sim.guideZ);
+        this.wf(120, this.aimGuide ? 1.0 : 0.0);
+        this.wf(124, guideHue);
         // h8
         let winGlow: f32 = 0.0;
         if (sim.state == STATE_WON) {
@@ -1030,9 +1033,9 @@ export class RenderCore {
         this.wf(104, 0.92);
         this.wf(108, 0.0);
         // h7..h10
-        this.wf(112, -1.0);
+        this.wf(112, 0.0);
         this.wf(116, 0.0);
-        this.wf(120, 1.0);
+        this.wf(120, 0.0);
         this.wf(124, 0.0);
         this.wf(128, -2.0);
         this.wf(132, -1.0);

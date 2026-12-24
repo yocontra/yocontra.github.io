@@ -57,12 +57,13 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   with continuous **screen-space swept collision** against projected orb silhouettes (plus
   a small contact margin), so a shot visibly passing through a ball seats even when logical
   spacing warps physical gaps on depth-tilted hairpins; it cannot tunnel at high speed.
-  The aim thread stops at the first target,
-  the central crystal orb's projected glass silhouette, or the table rim. The central orb
-  is solid to spirit shots: a shot whose swept path crosses it breaks against the glass in
-  a spectral miss, so the ghost cannot be shot through. Outside the tutorial the aim
-  thread is a short directional guide (with a quiet endpoint diamond) rather than a full
-  line to a highlighted target, and no target ring or predicted-insertion marker is shown.
+  The shot-trajectory guide is real 3D scene geometry in `scene.wgsl`: two helical
+  world-space luminous strands forming a depth-tested braided spirit thread from the
+  launcher socket to the resolved aim endpoint, capped by a genuine analytic 3D emissive
+  bead. It stops at the first chain target, the central crystal orb's projected glass
+  silhouette, or the table rim; the central orb remains solid to spirit shots (crossing
+  it breaks against the glass in a spectral miss), so the ghost cannot be shot through.
+  No 2D aim overlay, target highlight ring or predicted-insertion marker is drawn.
   Shots never ricochet: crossing the lacquered rim or running out of lifetime shatters the
   orb in a spectral burst instead of vanishing. In the inverted front layout every aim
   ray and target orb stays below the central orb and fully in view.
@@ -258,11 +259,13 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   the display canvas plus the linear HDR history target.
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
-  hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
-  all 2D aim threads/rings, muzzle/comet/impact/pop/miss/breach VFX, drain billboards,
-  held/next orb icons and candle-life icons were deleted — aimed shots are shown by the
-  real 3D held/next spheres and crosshair; shot, pop, miss, breach and falling-pearl
-  effects render through the 3D scene/orb pipeline;
+  hover lift, pulse, auto-fit, measured centered label + subline + icon groups). All
+  2D aim overlays/rings, muzzle/comet/impact/pop/miss/breach VFX, drain billboards,
+  held/next orb icons and candle-life icons are gone — the aim trajectory is the 3D braided
+  beam + bead in `scene.wgsl`; held/next spheres and crosshair are real 3D; shot, pop,
+  miss, breach and falling-pearl effects render through the 3D scene/orb pipeline;
+  dynamic HUD strings are cached on change (`hud.as`), keeping per-frame script
+  allocations flat;
   matching `HELD`/`NEXT` text dock with
   wider portrait spacing, larger functional caps and the soft-caustic crystal tray;
   typographic WICKS count; a recessed, quarter-ticked wick gauge that reads empty at
@@ -401,14 +404,16 @@ bun run build
   lacquer/brass/mineral/wax detail, directional pearl contact shadows, abstract cobalt
   vortex orb, cushioned orbs, readable Banish meter and all five front-arc laps read
   cleanly with side safe margins.
-- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60-frame run;
-  bench build **21,760,555 bytes**; advance mean 0.117 ms / p50 0.044 ms / p95 0.197 ms;
-  render p50 **1.671 ms**, mean 2.269 ms, p95 7.017 ms, max 15.050 ms; memory steady
-  **94 → 94 wasm pages**.
-  Native resolution is kept everywhere; dense targets step post/raymarch quality
-  (.70 above 2.5 MP, .50 above 4 MP, .34 above 7 MP). Per-frame pearl reflection is one
-  analytic plane + one HDRI/SSR probe (replacing the six-tap screen march), halo cutoff
-  is tighter, orb contact AO is O(1), and shot collision uses cached camera projection.
+- **Headless benchmark (`rive game --bench=120`, 1920×1080 @1x):** build
+  **21,766,199 bytes**; advance mean 0.327 ms / p50 0.053 ms / p95 0.235 ms (single
+  first-frame boot hit 16.865 ms); render p50 **1.296 ms**, mean 6.587 ms, p95 29.077 ms,
+  max 133.190 ms measured while the shared host carried load average ~300 (the render tail
+  is host GPU-scheduler contention, not per-frame script or memory growth); memory steady
+  **94 → 94 wasm pages**. Native resolution is kept everywhere; dense targets step
+  post/raymarch quality (.70 above 2.5 MP, .50 above 4 MP, .34 above 7 MP). Per-frame
+  pearl reflection uses one analytic plane + HDRI environment (the extra SSR probe was
+  removed), halo cutoff is tighter, orb contact AO is O(1), aim-guide trig/exp is gated to
+  the beam neighborhood, and shot collision uses cached camera projection.
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,

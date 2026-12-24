@@ -282,6 +282,8 @@ export class Game extends Layout {
     missY: f64 = 0.0;
     breachX: f64 = 0.0;
     breachY: f64 = 0.0;
+    waveHeader: string = "";
+    waveHeaderVal: i32 = -1;
     basinX: f64 = 0.0;
     basinY: f64 = 0.0;
 
@@ -2729,9 +2731,8 @@ export class Game extends Layout {
         v.mode = mode;
         if (mode == MODE_CAMPAIGN) {
             let idx = this.sim.levelIndex;
-            let n = idx + 1;
-            let num = n < 10 ? "0" + n.toString() : n.toString();
-            v.headerTag = "LEVEL " + num;
+            // HUD builds and caches "LEVEL NN" on change; no per-frame string concat.
+            v.headerTag = "";
             v.headerName = this.sim.levelName();
             if (idx >= 0 && idx < LEVEL_COUNT) {
                 v.bestScore = this.progBest[idx];
@@ -2751,7 +2752,11 @@ export class Game extends Layout {
         } else {
             v.headerTag = "MIDNIGHT LOOP";
             let wave = 1 + this.sim.absorbed / 10;
-            v.headerName = "WAVE " + wave.toString();
+            if (this.waveHeaderVal != wave) {
+                this.waveHeader = "WAVE " + wave.toString();
+                this.waveHeaderVal = wave;
+            }
+            v.headerName = this.waveHeader;
             v.bestScore = this.endlessBest;
         }
         v.aimOn = this.screen == SCREEN_PLAY && this.sim.state == STATE_PLAYING
@@ -2923,6 +2928,10 @@ export class Game extends Layout {
             );
         } else {
             this.gfx.trackVariant = this.sim.trackVariant;
+            this.gfx.aimGuide = this.screen == SCREEN_PLAY
+                && this.sim.state == STATE_PLAYING
+                && !(this.tutOn && this.tutIsCard(this.tutStep))
+                && !this.sim.shotActive && this.sim.seatT <= 0.0 && this.sim.rippleT <= 0.0;
             this.gfx.pack(this.sim, this.parX, this.parY, this.camShakeOut, this.camZoomOut, <f32>this.simChapter());
         }
         let fade = this.transAlpha();

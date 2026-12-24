@@ -2665,8 +2665,7 @@ fn ghostOpacity(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> f32 {
 }
 
 fn orbIsRes(lead: f32) -> bool {
-    if (lead > 0.5 && lead < 1.5) { return F.h7.y > 0.5; }
-    if (lead > 1.5) { return F.h7.w > 0.5; }
+    // Legacy resonance lane flag retired; h7 now carries the 3D aim guide.
     return false;
 }
 
@@ -2715,17 +2714,6 @@ fn orbSceneReflect(p: vec3<f32>, n: vec3<f32>, rrIn: vec3<f32>) -> vec4<f32> {
                     return vec4<f32>(min(smp.rgb, vec3<f32>(3.5)), edge);
                 }
             }
-        }
-    }
-    // One mid-distance screen probe catches nearby cloche/candle glints.
-    let sp2 = p + n * 0.02 + rr * 1.35;
-    let uv2 = cameraProject(cam, sp2, aspect);
-    if (uv2.x > 0.02 && uv2.x < 0.98 && uv2.y > 0.02 && uv2.y < 0.98) {
-        let smp2 = textureSampleLevel(plateTex, plateSamp, uv2, 0.0);
-        let pd2 = smp2.a * 16.0;
-        let sd2 = length(sp2 - cam.ro);
-        if (sd2 > pd2 - 0.08 && sd2 < pd2 + 1.8 && pd2 < 22.0) {
-            return vec4<f32>(min(smp2.rgb, vec3<f32>(3.5)), 0.62);
         }
     }
     return vec4<f32>(0.0);
@@ -5314,6 +5302,75 @@ struct DynOut {
     @location(1) motion: vec4<f32>,
 };
 
+// Real 3D shot-trajectory guide: a braided luminous spirit tube following the
+// true aim ray from the launcher socket to the resolved world hit, plus a
+// physical 3D endpoint bead. Depth-tested against the baked plate and the
+// dynamically shaded pearls so it sits in the scene, never a 2D overlay.
+fn aimGuideLight(ro: vec3<f32>, rd: vec3<f32>, sceneDepth: f32) -> vec3<f32> {
+    if (F.h7.z < 0.5) { return vec3<f32>(0.0); }
+    let start = vec3<f32>(0.0, 0.165, 0.72);
+    let end = vec3<f32>(F.h7.x, 0.194 + 0.014, F.h7.y);
+    let seg = end - start;
+    let c = dot(seg, seg);
+    if (c < 0.0001) { return vec3<f32>(0.0); }
+    let b = dot(rd, seg);
+    let r = ro - start;
+    let d = dot(rd, r);
+    let e = dot(seg, r);
+    let denom = c - b * b;
+    if (denom < 0.00001) { return vec3<f32>(0.0); }
+    let uRaw = (e - b * d) / denom;
+    let uc = clamp(uRaw, 0.0, 1.0);
+    let q = start + seg * uc;
+    let tc = dot(q - ro, rd);
+    if (tc < 0.06 || tc > sceneDepth + 0.025) { return vec3<f32>(0.0); }
+    let hueIdx = i32(clamp(F.h7.w, 0.0, 4.0) + 0.5);
+    let hc = hue(hueIdx);
+    let baseCol = mix(hc, vec3<f32>(1.0, 0.96, 0.88), 0.34);
+    var out = vec3<f32>(0.0);
+    // Cheap straight-segment reject: braid trig/exp only near the actual ray.
+    let near0 = ro + rd * tc;
+    if (dot(near0 - q, near0 - q) < 0.022) {
+        let dir = seg / sqrt(c);
+        let refv = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(dir.y) > 0.92);
+        let n1 = normalizeSafe(cross(dir, refv));
+        let n2 = cross(dir, n1);
+        let tt = timeNow();
+        // Counter-phased helical strands form a real 3D spirit braid.
+        let w1 = sin(uc * 24.0 - tt * 4.2) * 0.010;
+        let w2 = cos(uc * 24.0 - tt * 4.2) * 0.010;
+        let wpos = start + seg * uc + n1 * w1 + n2 * w2;
+        let nearest = ro + rd * max(dot(wpos - ro, rd), 0.0);
+        let dd = nearest - wpos;
+        let dist2 = dot(dd, dd);
+        if (dist2 < 0.0045) {
+            let core = exp(-dist2 / (0.0085 * 0.0085));
+            let halo = exp(-dist2 / (0.030 * 0.030)) * 0.16;
+            let capFade = smoothstep(0.0, 0.055, uc) * (1.0 - smoothstep(0.975, 1.0, uc));
+            let run = 0.78 + 0.22 * sin(uc * 19.0 - tt * 7.0);
+            out = baseCol * (core * 1.35 + halo) * capFade * run;
+        }
+    }
+    // Endpoint bead: genuine analytic 3D sphere with depth-checked emissive
+    // core + rim, radius 0.018 world units.
+    let eb = end - ro;
+    let tBe = dot(eb, rd);
+    let cBe = dot(eb, eb) - 0.018 * 0.018;
+    let discBe = tBe * tBe - cBe;
+    if (discBe > 0.0) {
+        let tHit = tBe - sqrt(discBe);
+        if (tHit > 0.05 && tHit < sceneDepth + 0.025) {
+            let pB = ro + rd * tHit;
+            let nB = normalizeSafe(pB - end);
+            let ndvB = max(dot(nB, -rd), 0.0);
+            let bead = mix(hc, vec3<f32>(1.0, 0.97, 0.90), 0.58) * (0.85 + 0.85 * pow(ndvB, 1.6));
+            let rimB = pow(1.0 - ndvB, 3.0) * 1.25;
+            out = bead + baseCol * rimB + out * 0.35;
+        }
+    }
+    return out;
+}
+
 fn fsDynamic(in: VOut) -> DynOut {
     let uv = in.pos.xy / F.h0.zw;
     let aspect = F.h0.y;
@@ -5384,7 +5441,7 @@ fn fsDynamic(in: VOut) -> DynOut {
             let b = dot(oc, rd);
             let d2O = max(qq - b * b, 0.0);
             let res = orbIsRes(o.info.w);
-            if (d2O * 21.0 < 10.0) {
+            if (d2O * 28.0 < 10.0) {
                 let c = qq - r * r;
                 let disc = b * b - c;
                 let zv = i32(o.info.z + 0.5);
@@ -5657,6 +5714,9 @@ fn fsDynamic(in: VOut) -> DynOut {
         outDepth = orbDepth;
     }
 
+    // 3D shot-trajectory guide (world-space braided beam + endpoint bead),
+    // depth-tested against final scene/orb depth before film post.
+    col = col + aimGuideLight(ro, rd, outDepth) * expo;
     var out: DynOut;
     out.color = vec4<f32>(max(col, vec3<f32>(0.0)), outDepth * 0.0625);
     out.motion = motion;

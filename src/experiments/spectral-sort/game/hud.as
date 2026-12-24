@@ -633,6 +633,29 @@ export class Hud {
     tutStepT: f64 = 0.0;
     zumaNextSeen: i32 = -1;
     zumaNextT: f64 = -1000.0;
+    // Cached dynamic HUD strings: rebuilt only when their source values change,
+    // avoiding per-frame heap allocations / GC pacing spikes.
+    cacheTag: string = "";
+    cacheTagHeader: string = "";
+    cacheTagLevel: i32 = -1;
+    cacheName: string = "";
+    cacheNameHeader: string = "";
+    cacheNameLevel: i32 = -1;
+    cacheWick: string = "";
+    cacheWickL: i32 = -1;
+    cacheWickM: i32 = -1;
+    cacheCap: string = "";
+    cacheCapDiff: i32 = -1;
+    cacheScore: string = "";
+    cacheScoreVal: i32 = -1;
+    cacheCombo: string = "";
+    cacheComboVal: i32 = -1;
+    cacheComboSub: string = "";
+    cacheComboSubVal: i32 = -1;
+    cacheBest: string = "";
+    cacheBestVal: i32 = -1;
+    cacheThreat: string = "";
+    cacheThreatVal: i32 = -1;
 
     init(context: Context): bool {
         this.ctx = context;
@@ -4093,14 +4116,29 @@ export class Hud {
         let lx0 = this.pad + this.pauseBtn.w + (p ? 16.0 : (c ? 14.0 : 14.0));
         let tag = this.lblLevelTag;
         let nm = this.lblLevelName;
-        let tagStr = "";
         if (view.headerTag != "") {
-            tagStr = view.headerTag;
-        } else {
+            if (this.cacheTagHeader != view.headerTag) {
+                this.cacheTagHeader = view.headerTag;
+                this.cacheTag = view.headerTag;
+                this.cacheTagLevel = -1;
+            }
+        } else if (this.cacheTagLevel != sim.levelIndex) {
             let n0 = sim.levelIndex + 1;
-            tagStr = "LEVEL " + (n0 < 10 ? "0" : "") + n0.toString();
+            this.cacheTag = "LEVEL " + (n0 < 10 ? "0" : "") + n0.toString();
+            this.cacheTagLevel = sim.levelIndex;
+            this.cacheTagHeader = "";
         }
-        let nmStr = view.headerName != "" ? view.headerName : sim.levelName();
+        if (view.headerName != "") {
+            if (this.cacheNameHeader != view.headerName) {
+                this.cacheNameHeader = view.headerName;
+                this.cacheName = view.headerName;
+                this.cacheNameLevel = -1;
+            }
+        } else if (this.cacheNameLevel != sim.levelIndex) {
+            this.cacheName = sim.levelName();
+            this.cacheNameLevel = sim.levelIndex;
+            this.cacheNameHeader = "";
+        }
         let nameMaxW = 0.0;
         if (p) {
             nameMaxW = this.bw - this.pad - 200.0 - lx0 - 10.0;
@@ -4111,7 +4149,7 @@ export class Hud {
         }
         if (nameMaxW < 120.0) { nameMaxW = 120.0; }
         let tagY = p ? this.topPad + 2.0 : (c ? this.topPad + 2.0 : this.topPad - 2.0);
-        if (tag != null) { tag.set(tagStr); }
+        if (tag != null) { tag.set(this.cacheTag); }
         let tagH = tag != null ? tag.th : 24.0;
         let nameY = tagY + tagH + 2.0;
         if (tag != null) {
@@ -4119,7 +4157,7 @@ export class Hud {
         }
         let nameH = 32.0;
         if (nm != null) {
-            nm.set(nmStr);
+            nm.set(this.cacheName);
             let nsc = this.fitScale(nm, nameMaxW);
             nameH = nm.th * nsc;
             this.drawFit(renderer, nm, lx0, nameY, Color.rgb(C_BONE_R, C_BONE_G, C_BONE_B), 0, 1.0, nameMaxW, true);
@@ -4139,7 +4177,12 @@ export class Hud {
         let railX1 = lx0 + 94.0;
         let lvLbl = this.lblNextCap;
         if (lvLbl != null) {
-            lvLbl.set("WICKS " + sim.candlesLeft.toString() + "/" + sim.candlesMax.toString());
+            if (this.cacheWickL != sim.candlesLeft || this.cacheWickM != sim.candlesMax) {
+                this.cacheWick = "WICKS " + sim.candlesLeft.toString() + "/" + sim.candlesMax.toString();
+                this.cacheWickL = sim.candlesLeft;
+                this.cacheWickM = sim.candlesMax;
+            }
+            lvLbl.set(this.cacheWick);
             this.drawFit(renderer, lvLbl, lx0 + 42.0, lifeTop + 4.0, Color.rgba(240, 214, 160, 236), 1, 1.0, 90.0, true);
         }
         this.drawLine(renderer, lx0 - 6.0, lifeTop + 32.0, railX1, lifeTop + 32.0, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 64));
@@ -4197,7 +4240,11 @@ export class Hud {
             let dIdx = view.difficulty;
             if (dIdx < 0) { dIdx = 0; }
             if (dIdx > 3) { dIdx = 3; }
-            sc.set(dIdx != DIFF_NORMAL ? DIFF_NAMES[dIdx] + " · SCORE" : "SCORE");
+            if (this.cacheCapDiff != dIdx) {
+                this.cacheCap = dIdx != DIFF_NORMAL ? DIFF_NAMES[dIdx] + " · SCORE" : "SCORE";
+                this.cacheCapDiff = dIdx;
+            }
+            sc.set(this.cacheCap);
             let capW = sc.tw;
             this.drawLabel(renderer, sc, rx, capY, Color.rgba(240, 214, 160, 236), 2, 1.0, 1.0, true);
             this.drawDiamond(renderer, rx - capW - 11.0, capY + sc.th * 0.5, 2.8, 2.8, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 154));
@@ -4208,7 +4255,12 @@ export class Hud {
         if (c && scoreY < capY + 34.0) { scoreY = capY + 34.0; }
         let scoreBot = scoreY;
         if (sv != null) {
-            sv.set(formatInt(<i32>Math.round(view.scoreShown)));
+            let scoreValI = <i32>Math.round(view.scoreShown);
+            if (this.cacheScoreVal != scoreValI) {
+                this.cacheScore = formatInt(scoreValI);
+                this.cacheScoreVal = scoreValI;
+            }
+            sv.set(this.cacheScore);
             let fitS = this.fitScale(sv, p ? 240.0 : (c ? 300.0 : 240.0));
             scoreBot = scoreY + sv.th * fitS;
             this.glowCircle(renderer, rx - sv.tw * fitS * 0.5, scoreY + sv.th * fitS * 0.5, sv.tw * fitS * 0.54 + 20.0, 255, 214, 150, 22);
@@ -4218,7 +4270,13 @@ export class Hud {
         let bestY = scoreBot + 8.0;
         if (combo >= 2) {
             let cb = this.lblCombo;
-            if (cb != null) { cb.set("COMBO ×" + combo.toString()); }
+            if (cb != null) {
+                if (this.cacheComboVal != combo) {
+                    this.cacheCombo = "COMBO ×" + combo.toString();
+                    this.cacheComboVal = combo;
+                }
+                cb.set(this.cacheCombo);
+            }
             let cy2 = scoreBot + 8.0;
             let popScale = 1.0 + 0.16 * clampD(view.comboPop, 0.0, 1.0);
             let hot = combo >= 10;
@@ -4249,7 +4307,11 @@ export class Hud {
             let subH = 14.0;
             let cs = this.lblComboSub;
             if (cs != null) {
-                cs.set("SCORE " + comboMultText(combo));
+                if (this.cacheComboSubVal != combo) {
+                    this.cacheComboSub = "SCORE " + comboMultText(combo);
+                    this.cacheComboSubVal = combo;
+                }
+                cs.set(this.cacheComboSub);
                 let fitCS = this.fitScale(cs, p ? 230.0 : 200.0);
                 subH = cs.th * fitCS;
                 this.drawNumLabel(renderer, cs, rx, subY, Color.rgba(236, 220, 190, 204), 2, 1.0, fitCS, true);
@@ -4259,7 +4321,11 @@ export class Hud {
         if (view.bestScore > 0) {
             let bs = this.lblBest;
             if (bs != null) {
-                bs.set("BEST " + formatInt(view.bestScore));
+                if (this.cacheBestVal != view.bestScore) {
+                    this.cacheBest = "BEST " + formatInt(view.bestScore);
+                    this.cacheBestVal = view.bestScore;
+                }
+                bs.set(this.cacheBest);
                 let fitBS = this.fitScale(bs, p ? 230.0 : (c ? 260.0 : 230.0));
                 this.drawNumLabel(renderer, bs, rx, bestY, Color.rgba(232, 216, 190, 190), 2, 1.0, fitBS, true);
                 let bhalf = bs.tw * fitBS * 0.5 + 13.0;
@@ -4287,7 +4353,12 @@ export class Hud {
             }
             let lt = this.lblThreat;
             if (lt != null) {
-                lt.set(threat > 0.72 ? "BREACH IMMINENT" : "VEIL CLOSING");
+                let threatCode = threat > 0.72 ? 2 : 1;
+                if (this.cacheThreatVal != threatCode) {
+                    this.cacheThreat = threatCode == 2 ? "BREACH IMMINENT" : "VEIL CLOSING";
+                    this.cacheThreatVal = threatCode;
+                }
+                lt.set(this.cacheThreat);
                 let ty = p ? this.topPad + 82.0 : this.topPad + 3.0;
                 let tx = this.bw * 0.5 - lt.tw * 0.5;
                 let tcol = threat > 0.72
