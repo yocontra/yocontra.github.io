@@ -2071,7 +2071,7 @@ export class SimTests extends Tests {
                 let pos = new StaticArray<f32>(MAX_ORBS * 4);
                 let meta = new StaticArray<f32>(MAX_ORBS * 4);
                 let count = sim.writeOrbs(pos, meta);
-                expect.that(count).is(6);
+                expect.that(count).is(7);
                 // Chain slots (info.z packs renderKind in bits 0..2 plus
                 // prev/next neighbour indices for O(1) contact shading).
                 expect.that(meta[0]).is(0.0);
@@ -2109,7 +2109,7 @@ export class SimTests extends Tests {
                 // Without a shot the held orb is slot 4.
                 sim.shotActive = false;
                 let c2 = sim.writeOrbs(pos, meta);
-                expect.that(c2).is(5);
+                expect.that(c2).is(6);
                 expect.that(meta[16]).is(3.0);
             });
 
@@ -2132,9 +2132,9 @@ export class SimTests extends Tests {
                 let pos = new StaticArray<f32>(MAX_ORBS * 4);
                 let meta = new StaticArray<f32>(MAX_ORBS * 4);
                 let count = sim.writeOrbs(pos, meta);
-                expect.that(count).is(28);
-                expect.that(count <= 28).is(true);
-                expect.that(MAX_ORBS >= 28).is(true);
+                expect.that(count).is(29);
+                expect.that(count <= 29).is(true);
+                expect.that(MAX_ORBS >= 29).is(true);
             });
 
             test("shot impact seats the new orb and springs the pushed chain", (expect) => {
@@ -2166,7 +2166,7 @@ export class SimTests extends Tests {
                 let pos = new StaticArray<f32>(MAX_ORBS * 4);
                 let meta = new StaticArray<f32>(MAX_ORBS * 4);
                 let count = sim.writeOrbs(pos, meta);
-                expect.that(count).is(6);
+                expect.that(count).is(7);
                 // At the impact frame the new pearl starts at its contact point and
                 // the pushed front orb is still at its old on-screen position.
                 expect.that(nearEps(pos[p * 4], sim.seatFromX, 0.02)).is(true);
@@ -2208,7 +2208,7 @@ export class SimTests extends Tests {
                 tickFor(sim, POP_FX_DUR + 0.1);
                 expect.that(sim.popFxOn).is(false);
                 let c2 = sim.writeOrbs(pos, meta);
-                expect.that(c2).is(2);
+                expect.that(c2).is(3);
             });
 
             test("held and next hues are drawn from chain colors and reload from next", (expect) => {

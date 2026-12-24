@@ -19,7 +19,7 @@ import { Vector } from "rive/vector";
 import { Color } from "rive/color";
 import { Font, Text, TextRunStyle } from "rive/text";
 import { Mat2D } from "rive/mat2d";
-import { Sim, STATE_PLAYING, BURST_READY } from "./sim";
+import { Sim, BURST_READY } from "./sim";
 import { CHAPTER_NAMES } from "./levels";
 import { DIFF_NAMES, DIFF_NORMAL } from "./difficulty";
 import {
@@ -51,9 +51,7 @@ import {
 
 // Mirrors scene.wgsl's amber / teal / violet / crimson / cool pearl-blue
 // jewel hues so the dock swatches always match the orb that will fire.
-const HUE_R: StaticArray<i32> = [255, 70, 158, 255, 158];
-const HUE_G: StaticArray<i32> = [170, 224, 126, 86, 190];
-const HUE_B: StaticArray<i32> = [70, 196, 255, 106, 232];
+// 2D orb color tables removed; every orb is shaded in the 3D scene shader.
 
 const C_BONE_R: i32 = 244;
 const C_BONE_G: i32 = 236;
@@ -4070,53 +4068,6 @@ export class Hud {
     // Premium life indicator: brass reliquary socket holding a molten-ember glass pip.
     // A lost life (lit -> 0) cools to a charred ash socket with drifting smoke.
     // Small recessed bronze spirit lamp with warm-gold / ectoplasm flame fill.
-    private drawLifeLamp(renderer: Renderer, cx: f64, cy: f64, w: f64, h: f64, lit: f64, time: f64): void {
-        let litNow = clampD(lit, 0.0, 1.0);
-        let x = cx - w * 0.5;
-        let y = cy - h * 0.5;
-        let rad = w * 0.46;
-        let ph = cx * 0.031;
-        let flick = 0.86 + 0.14 * Math.sin(time * 6.6 + ph * 9.0) + 0.05 * Math.sin(time * 11.3 + ph * 17.0);
-        let litF = litNow * flick;
-        this.fillRound(renderer, x, y + 2.4, w, h, rad, Color.rgba(0, 0, 0, 96));
-        this.fillRoundGradStops(renderer, x, y, w, h, rad, [
-            GradientStop(0.0, Color.rgba(132, 92, 44, 250)),
-            GradientStop(0.46, Color.rgba(76, 50, 24, 252)),
-            GradientStop(1.0, Color.rgba(26, 17, 10, 252)),
-        ]);
-        this.strokeRound(renderer, x + 0.6, y + 0.6, w - 1.2, h - 1.2, rad, 1.1, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, clampA(168.0 - 60.0 * (1.0 - litNow))));
-        this.drawDiamond(renderer, cx, y - 1.8, w * 0.12, w * 0.16, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 206));
-        // dark recessed well
-        let iw = w * 0.66;
-        let ih = h * 0.68;
-        let ix = cx - iw * 0.5;
-        let iy = cy - ih * 0.5 + 1.0;
-        let radIn = iw * 0.46;
-        this.fillRound(renderer, ix, iy, iw, ih, radIn, Color.rgba(9, 7, 6, 250));
-        this.strokeRound(renderer, ix, iy, iw, ih, radIn, 1.0, Color.rgba(34, 22, 11, 234));
-        if (litNow > 0.03) {
-            let breathe = 1.0 + 0.06 * Math.sin(time * 5.2 + ph * 5.0);
-            let wob = Math.sin(time * 7.4 + ph * 13.0) * iw * 0.06;
-            this.glowCircle(renderer, cx, cy + ih * 0.08, iw * 1.55 * (0.82 + 0.18 * litF), 255, 184, 92, clampA(96.0 * litF));
-            // pale ectoplasm pool at the wick
-            this.fillEllipse(renderer, cx, cy + ih * 0.27, iw * 0.34, ih * 0.12, Color.rgba(190, 216, 156, clampA(128.0 * litNow)));
-            // warm-gold flame body (no white-clipped core)
-            this.fillEllipse(renderer, cx + wob * 0.35, cy + ih * 0.04, iw * 0.26, ih * 0.30 * breathe, Color.rgba(246, 156, 62, clampA(240.0 * litNow)));
-            this.fillEllipse(renderer, cx + wob * 0.55, cy - ih * 0.02, iw * 0.15, ih * 0.20 * breathe, Color.rgba(255, 212, 126, clampA(232.0 * litNow)));
-            this.drawDiamond(renderer, cx + wob * 0.7, cy - ih * 0.24, iw * 0.08, ih * 0.14, Color.rgba(255, 226, 160, clampA(206.0 * litNow)));
-            // tiny warm glass glint
-            let gx = cx - iw * 0.20;
-            let gy = cy - ih * 0.20;
-            this.glowCircle(renderer, gx, gy, w * 0.32, 255, 236, 186, clampA(120.0 * litNow));
-            this.fillCircle(renderer, gx, gy, w * 0.075, Color.rgba(255, 240, 200, clampA(226.0 * litNow)));
-        } else {
-            this.fillEllipse(renderer, cx, cy + ih * 0.16, iw * 0.30, ih * 0.22, Color.rgba(28, 25, 23, 240));
-            this.drawLine(renderer, cx - iw * 0.14, cy + ih * 0.26, cx + iw * 0.10, cy - ih * 0.02, 1.2, Color.rgba(104, 94, 82, 180));
-            let mp = (time * 0.42 + ph * 2.0) - Math.floor(time * 0.42 + ph * 2.0);
-            this.glowCircle(renderer, cx + Math.sin(time * 1.7 + ph) * iw * 0.18, cy - ih * (0.42 + mp * 0.55), w * (0.30 - mp * 0.12), 176, 164, 148, clampA((1.0 - mp) * 42.0));
-        }
-    }
-
     private drawTopHud(renderer: Renderer, sim: Sim, time: f64, view: PlayView): void {
         let p = this.portrait;
         let c = this.compact;
@@ -4178,28 +4129,22 @@ export class Hud {
         this.drawDiamond(renderer, lx0 - 15.0, tagY - 1.0, 3.0, 3.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 196));
 
         // Lives + progress wick sit in the top-left cluster (clear of the hero dome centre).
-        let lampW = p ? 30.0 : (c ? 28.0 : 24.0);
-        let lampH = p ? 42.0 : (c ? 38.0 : 32.0);
-        let lampGap = p ? 8.0 : (c ? 7.0 : 8.0);
         let headerBot = nameY + nameH;
         let lifeTop = headerBot + (p ? 12.0 : (c ? 9.0 : 12.0));
         let pauseBot = this.pauseBtn.y + this.pauseBtn.h + (p ? 6.0 : (c ? 2.0 : 8.0));
         if (lifeTop < pauseBot) { lifeTop = pauseBot; }
-        let nCand = sim.candlesMax;
-        if (nCand < 1) { nCand = 1; }
-        if (nCand > 3) { nCand = 3; }
-        let lifeCy = lifeTop + lampH * 0.5;
-        // subtle hairline rail with small brass diamonds, behind the lamps
-        let railX0 = lx0 - 6.0;
-        let railX1 = lx0 + <f64>nCand * lampW + <f64>(nCand - 1) * lampGap + 6.0;
-        this.drawLine(renderer, railX0, lifeTop + lampH + 4.0, railX1, lifeTop + lampH + 4.0, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 64));
-        this.drawDiamond(renderer, railX0, lifeTop + lampH + 4.0, 2.4, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 132));
-        this.drawDiamond(renderer, railX1, lifeTop + lampH + 4.0, 2.4, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 132));
-        for (let cc = 0; cc < nCand; cc++) {
-            let ccx = lx0 + lampW * 0.5 + <f64>cc * (lampW + lampGap);
-            let lit: f64 = cc < 3 ? clampD(<f64>sim.candleGlow[cc], 0.0, 1.0) : 0.0;
-            this.drawLifeLamp(renderer, ccx, lifeCy, lampW, lampH, lit, time);
+        let lifeCy = lifeTop + 16.0;
+        // Candle lives are real 3D wax candles in the world; the HUD carries
+        // only a typographic wick count (no 2D candle icons).
+        let railX1 = lx0 + 94.0;
+        let lvLbl = this.lblNextCap;
+        if (lvLbl != null) {
+            lvLbl.set("WICKS " + sim.candlesLeft.toString() + "/" + sim.candlesMax.toString());
+            this.drawFit(renderer, lvLbl, lx0 + 42.0, lifeTop + 4.0, Color.rgba(240, 214, 160, 236), 1, 1.0, 90.0, true);
         }
+        this.drawLine(renderer, lx0 - 6.0, lifeTop + 32.0, railX1, lifeTop + 32.0, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 64));
+        this.drawDiamond(renderer, lx0 - 6.0, lifeTop + 32.0, 2.4, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 132));
+        this.drawDiamond(renderer, railX1, lifeTop + 32.0, 2.4, 2.4, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 132));
         let clusterEnd = railX1;
         if (view.mode != 3) {
             let wickX = railX1 + (p ? 16.0 : (c ? 22.0 : 24.0));
@@ -4833,11 +4778,6 @@ export class Hud {
         if (n > 3) { this.drawLabel(renderer, this.lblTutBody3, x, y + lineH * 3.0, col, 0, 1.0, 1.0, false); }
     }
 
-    // Shot / impact / pop VFX: muzzle pulse, comet trail, insertion ring, match-3 burst.
-    private drawPlayVfx(renderer: Renderer, time: f64, view: PlayView): void {
-        // 2D object/VFX overlays are retired; effects render in 3D.
-    }
-
     // Veil-basin drain: when the lead reaches the track end the front pearls
     // visibly spiral down through the opened well instead of teleport-rewinding.
     // One braided guide-thread segment; alpha is scaled down on reflected legs.
@@ -4903,185 +4843,6 @@ export class Hud {
                 }
             }
         }
-    }
-
-    // Spectral aim guide: additive braided thread, launcher chevrons, target-orb ring + insertion marker.
-    private drawZumaAim(renderer: Renderer, time: f64, view: PlayView, sim: Sim): void {
-        if (!view.aimOn || sim.state != STATE_PLAYING) { return; }
-        let p = this.portrait;
-        let c = this.compact;
-        let sx = view.aimSX;
-        let sy = view.aimSY;
-        let ex = view.aimEX;
-        let ey = view.aimEY;
-        let armed = sim.burstArmed;
-        let hue = armed ? 4 : sim.heldHue;
-        if (hue < 0) { hue = 0; }
-        if (hue > 4) { hue = 4; }
-        let cr = HUE_R[hue]; let cg = HUE_G[hue]; let cb = HUE_B[hue];
-        let pulse = 0.5 + 0.5 * Math.sin(time * (armed ? 6.4 : 4.2));
-        let shimmer = 0.88 + 0.12 * Math.sin(time * 3.4);
-
-        // Held-orb seating: subtle brass cradle arc with tiny hue jewels (no white halo/ring).
-        let heldR = view.heldR;
-        if (heldR < 14.0) { heldR = 14.0; }
-        let cradleR = heldR + (p ? 10.0 : (c ? 8.0 : 8.0));
-        this.drawArc(renderer, sx, sy, cradleR + 1.4, p ? 4.0 : 3.2, Color.rgba(6, 5, 4, 130), 0.15 * 3.14159, 0.85 * 3.14159, 16);
-        this.drawArc(renderer, sx, sy, cradleR, p ? 2.0 : 1.7, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 176), 0.15 * 3.14159, 0.85 * 3.14159, 16);
-        for (let k = 0; k < 2; k++) {
-            let aa = (0.24 + <f64>k * 0.36) * 3.14159;
-            let jx = sx + Math.cos(aa) * cradleR;
-            let jy = sy + Math.sin(aa) * cradleR;
-            this.addDiamond(renderer, jx, jy, 2.2, 2.6, Color.rgba(cr, cg, cb, 212));
-        }
-
-        // Clamp the endpoint along the aim ray so guide/markers never clip off-screen.
-        let r = p ? 16.0 : (c ? 13.0 : 14.0);
-        let mx = r + 14.0;
-        let myTop = 92.0;
-        let myBot = this.bh - this.safeBot - r - 14.0;
-        if (ex < mx || ex > this.bw - mx || ey < myTop || ey > myBot) {
-            let cdx = ex - sx;
-            let cdy = ey - sy;
-            let ct = 1.0;
-            if (cdx > 0.0001) {
-                let tt = (this.bw - mx - sx) / cdx;
-                if (tt >= 0.0 && tt < ct) { ct = tt; }
-            } else if (cdx < -0.0001) {
-                let tt = (mx - sx) / cdx;
-                if (tt >= 0.0 && tt < ct) { ct = tt; }
-            }
-            if (cdy > 0.0001) {
-                let tt = (myBot - sy) / cdy;
-                if (tt >= 0.0 && tt < ct) { ct = tt; }
-            } else if (cdy < -0.0001) {
-                let tt = (myTop - sy) / cdy;
-                if (tt >= 0.0 && tt < ct) { ct = tt; }
-            }
-            if (ct < 0.0) { ct = 0.0; }
-            ex = clampD(sx + cdx * ct, mx, this.bw - mx);
-            ey = clampD(sy + cdy * ct, myTop, myBot);
-        }
-        // Playable shots keep only a short directional thread near the launcher.
-        // The tutorial (practice) may draw the full guide, but no target-orb
-        // reticle or predicted insertion diamond is ever shown.
-        let rawDx = ex - sx;
-        let rawDy = ey - sy;
-        let rawLen = Math.sqrt(rawDx * rawDx + rawDy * rawDy);
-        let shortLen = p ? 132.0 : (c ? 116.0 : 118.0);
-        let maxLen = sim.practice ? 1000000.0 : shortLen;
-        if (rawLen > maxLen) {
-            ex = sx + rawDx * (maxLen / rawLen);
-            ey = sy + rawDy * (maxLen / rawLen);
-        }
-        let dx = ex - sx;
-        let dy = ey - sy;
-        let len = Math.sqrt(dx * dx + dy * dy);
-
-        // Spectral braided thread from launcher mouth -> contact/snap point.
-        // Regular shots read as a cold cyan-white spirit thread (clear of brass
-        // rails); only the armed Spirit Burst burns gold.
-        let gcR = armed ? 255 : 82;
-        let gcG = armed ? 212 : 188;
-        let gcB = armed ? 128 : 255;
-        let giR = armed ? 255 : 222;
-        let giG = armed ? 244 : 245;
-        let giB = armed ? 210 : 255;
-        if (len > heldR + 14.0) {
-            this.drawGuideSegment(renderer, time, sx, sy, ex, ey, gcR, gcG, gcB, giR, giG, giB, p, c, pulse, shimmer, 1.0, armed, heldR + (p ? 12.0 : 9.0));
-        }
-
-        // Quiet open diamond at the end of the guide (never a rune on a pearl).
-        let mr = Math.max(5.0, heldR * 0.22);
-        this.glowCircleAdd(renderer, ex, ey, mr * 2.2, cr, cg, cb, clampA(42.0 + 20.0 * pulse));
-        this.addDiamond(renderer, ex, ey, mr * 0.78, mr * 1.02, Color.rgba(255, 240, 206, clampA(190.0 + 34.0 * pulse)));
-        this.addDiamond(renderer, ex, ey, mr * 0.34, mr * 0.48, Color.rgba(cr, cg, cb, 218));
-    }
-
-    // Glass orb preview in the shared 5-hue spirit palette (amber/teal/violet/crimson/bone).
-    // Mirrors the 3D pearl: clear crystal cap with a polished specular arc over
-    // layered hue liquid, soft caustic pools and a crisp glass rim (no hard seam).
-    private drawHueOrb(renderer: Renderer, cx: f64, cy: f64, r: f64, hue: i32, time: f64): void {
-        let h = hue;
-        if (h < 0) { h = 0; }
-        if (h > 4) { h = 4; }
-        let cr = HUE_R[h];
-        let cg = HUE_G[h];
-        let cb = HUE_B[h];
-        let rv: f32 = <f32>r;
-        let cxv: f32 = <f32>cx;
-        let cyv: f32 = <f32>cy;
-        let sh = clampD(r * 0.42, 8.0, 16.0);
-        this.fillEllipse(renderer, cx, cy + r * 0.94, r * 0.94, sh * 0.44, Color.rgba(4, 3, 3, 150));
-        this.glowCircle(renderer, cx, cy, r * 2.05, cr, cg, cb, 76);
-        let br = r + 2.6;
-        this.fillCircle(renderer, cx, cy + 1.0, br + 1.4, Color.rgba(20, 13, 8, 214));
-        this.strokeCircle(renderer, cx, cy, br, 2.2, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 214));
-        this.strokeCircle(renderer, cx, cy, br - 1.6, 1.0, Color.rgba(255, 244, 214, 92));
-
-        // Dark crystal cap (translucent smoky glass body).
-        this.fillCircle(renderer, cx, cy, r, Color.rgba(mix(cr, 13, 0.60), mix(cg, 16, 0.55), mix(cb, 20, 0.52), 252));
-        this.fillCircle(renderer, cx - r * 0.12, cy - r * 0.16, r * 0.72, Color.rgba(mix(cr, 36, 0.34), mix(cg, 38, 0.31), mix(cb, 44, 0.29), 200));
-
-        // Curved liquid body: meniscus climbs the glass walls, dips at center.
-        let xe = rv * 0.985;
-        let yc = cyv + rv * 0.10;
-        let dip = rv * 0.13;
-        let surf = new Path();
-        surf.moveTo(Vector.xy(cxv - xe, yc - dip));
-        for (let k = 1; k <= 14; k++) {
-            let t = -1.0 + 2.0 * <f32>k / 14.0;
-            let sx = cxv + xe * t;
-            let sy = yc - dip * (1.0 - t * t) + rv * 0.025 * <f32>Math.sin(<f64>(t * 4.6 + <f32>h * 1.1));
-            surf.lineTo(Vector.xy(sx, sy));
-        }
-        // follow the bottom glass contour back to the start
-        let aR: f32 = -0.22;
-        let aL: f32 = 3.14159265 + 0.22;
-        for (let k = 1; k <= 20; k++) {
-            let a = aR + (aL - aR) * <f32>k / 20.0;
-            surf.lineTo(Vector.xy(
-                cxv + rv * 0.975 * <f32>Math.cos(<f64>a),
-                cyv + rv * 0.975 * <f32>Math.sin(<f64>a)));
-        }
-        surf.close();
-        let pf = this.paintFill;
-        pf.gradient = null;
-        pf.blendMode = BlendMode.srcOver;
-        pf.color = Color.rgba(mix(cr, 14, 0.42), mix(cg, 10, 0.44), mix(cb, 10, 0.42), 250);
-        renderer.drawPath(surf, pf);
-        // Soft liquid inner depth + luminous swirl core + bottom caustic pool.
-        // Layered low-alpha ellipses replace the old hard meniscus stripe so the
-        // tray reads as polished crystal liquid, never a white split shell.
-        this.glowCircle(renderer, cx, cy + r * 0.44, r * 0.68, cr, cg, cb, 146);
-        this.fillEllipse(renderer, cx, cy + r * 0.28, r * 0.60, r * 0.46,
-            Color.rgba(mix(cr, 255, 0.08), mix(cg, 255, 0.10), mix(cb, 255, 0.12), 54));
-        this.fillEllipse(renderer, cx - r * 0.04, cy + r * 0.38, r * 0.44, r * 0.30,
-            Color.rgba(mix(cr, 255, 0.26), mix(cg, 255, 0.26), mix(cb, 255, 0.32), 76));
-        this.fillEllipse(renderer, cx - r * 0.10, cy + r * 0.64, r * 0.36, r * 0.13,
-            Color.rgba(mix(cr, 255, 0.66), mix(cg, 255, 0.64), mix(cb, 255, 0.58), 66));
-        this.drawArc(renderer, cx, cy, r * 0.78, <f32>Math.max(1.0, r * 0.040),
-            Color.rgba(mix(cr, 255, 0.52), mix(cg, 255, 0.52), mix(cb, 255, 0.56), 58), 0.58, 2.08, 14);
-
-        // Glass shell: dark thick lower rim, bright cool key-side Fresnel arc,
-        // broad studio softbox highlight on the upper-left shoulder, and a
-        // secondary window reflection opposite it.
-        this.drawArc(renderer, cx, cy, r * 0.94, <f32>Math.max(1.4, r * 0.075),
-            Color.rgba(228, 242, 255, 86), 3.50, 5.30, 14);
-        this.drawArc(renderer, cx, cy, r * 0.84, <f32>Math.max(1.2, r * 0.065),
-            Color.rgba(mix(cr, 255, 0.45), mix(cg, 255, 0.45), mix(cb, 255, 0.45), 150), 3.56, 4.86, 12);
-        this.fillEllipse(renderer, cx - r * 0.32, cy - r * 0.40, r * 0.25, r * 0.12,
-            Color.rgba(255, 251, 240, 190));
-        this.fillEllipse(renderer, cx - r * 0.38, cy - r * 0.44, r * 0.10, r * 0.055,
-            Color.rgba(255, 255, 250, 232));
-        this.fillEllipse(renderer, cx + r * 0.34, cy - r * 0.34, r * 0.085, r * 0.050,
-            Color.rgba(232, 244, 255, 96));
-        this.drawArc(renderer, cx, cy, r * 0.76, <f32>Math.max(1.0, r * 0.045),
-            Color.rgba(186, 222, 255, 72), 0.42, 1.32, 10);
-        // subtle breathing inner glint (very small, never a pulsing blob)
-        let pu = 0.5 + 0.5 * Math.sin(time * 3.4 + <f64>h * 1.3);
-        this.fillEllipse(renderer, cx - r * 0.36, cy - r * 0.42, r * 0.07, r * 0.038,
-            Color.rgba(255, 250, 238, clampA(120.0 + 50.0 * pu)));
     }
 
     // Spirit Burst control: rune plaque beside the dock (desktop) or above it
@@ -5285,20 +5046,14 @@ export class Hud {
         let hPop = 1.0 + 0.10 * (1.0 - hPopT) * (1.0 - hPopT);
         let nPopT = clampD((time - this.zumaNextT) / 0.22, 0.0, 1.0);
         let nPop = 1.0 + 0.10 * (1.0 - nPopT) * (1.0 - nPopT);
-        this.drawHueOrb(renderer, heldCX, orbCY, orbR * hPop, sim.heldHue, time);
-        this.drawHueOrb(renderer, nextCX, orbCY, orbR * nPop, sim.nextHue, time);
-        if (sim.burstArmed) {
-            let bp = 0.5 + 0.5 * Math.sin(time * 6.6);
-            this.glowCircle(renderer, heldCX, orbCY, orbR * 2.35, 255, 232, 176, clampA(88.0 + 42.0 * bp));
-            this.strokeCircle(renderer, heldCX, orbCY, orbR + 5.5 + 1.5 * bp, 2.0, Color.rgba(170, 240, 255, clampA(178.0 + 56.0 * bp)));
-            this.addDashedArc(renderer, heldCX, orbCY, orbR + 10.0 + 2.0 * bp, 1.4, Color.rgba(255, 236, 184, clampA(140.0 * bp + 72.0)), -time * 1.6, -time * 1.6 + 6.2831853, 8);
-        }
+        // The HELD/NEXT pearls are true 3D spheres rendered above the launcher;
+        // the dock keeps only typographic labels + the SWAP control.
         let capLbl = this.lblNextCap;
         if (capLbl != null) {
             capLbl.set("HELD");
-            this.drawFit(renderer, capLbl, heldCX, capY, Color.rgba(240, 214, 160, 236), 1, 1.0, leftW * 0.40, true);
+            this.drawFit(renderer, capLbl, heldCX, capY + orbR * 0.45, Color.rgba(240, 214, 160, 236), 1, 1.0, leftW * 0.34, true);
             capLbl.set("NEXT");
-            this.drawFit(renderer, capLbl, nextCX, capY, Color.rgba(240, 214, 160, 236), 1, 1.0, leftW * 0.40, true);
+            this.drawFit(renderer, capLbl, nextCX, capY + orbR * 0.45, Color.rgba(240, 214, 160, 236), 1, 1.0, leftW * 0.34, true);
         }
         // Hairline divider with a tiny diamond
         this.drawLine(renderer, splitX, gy + gh * 0.20, splitX, gy + gh * 0.80, 1.0, Color.rgba(C_GOLD_R, C_GOLD_G, C_GOLD_B, 78));
@@ -5360,8 +5115,7 @@ export class Hud {
             GradientStop(0.58, Color.rgba(4, 3, 3, 86)),
             GradientStop(1.0, Color.rgba(4, 3, 3, 196)),
         ]);
-        this.drawPlayVfx(renderer, time, view);
-        this.drawZumaAim(renderer, time, view, sim);
+        // No 2D object/aim overlays: all pearls/effects are 3D in the shader.
         this.drawTopHud(renderer, sim, time, view);
         if (!view.tut.on) {
             this.drawStartBanner(renderer, sim, time, view.startBanner, view);

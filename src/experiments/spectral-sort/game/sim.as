@@ -3462,7 +3462,7 @@ export class Sim {
         // Physical end-of-track drain pearls rendered through the same 3D sphere
         // shader while they fall through the carved veil well.
         let fi = 0;
-        while (fi < this.fallCount && count + 2 < MAX_ORBS) {
+        while (fi < this.fallCount && count + 3 < MAX_ORBS) {
             let fk = this.fallKind[fi];
             let fr = ORB_RADIUS;
             let frk = 0;
@@ -3511,6 +3511,21 @@ export class Sim {
             meta[base3 + 1] = 0.8;
             meta[base3 + 2] = this.burstArmed ? 1.0 : 0.0;
             meta[base3 + 3] = 0.0;
+            count += 1;
+        }
+        // NEXT pearl preview is a second real 3D sphere hovering to the left
+        // of the launcher (replaces the retired 2D HUD orb icon).
+        if (count < MAX_ORBS) {
+            let base4 = count * 4;
+            let nbob = 0.018 * <f32>Math.sin(<f64>(this.time * 2.7 + 1.9));
+            pos[base4] = this.shooterX - <f32>0.170;
+            pos[base4 + 1] = SHOOTER_Y + <f32>0.036 + nbob;
+            pos[base4 + 2] = this.shooterZ + <f32>0.018;
+            pos[base4 + 3] = ORB_RADIUS * <f32>0.78;
+            meta[base4] = <f32>this.nextHue;
+            meta[base4 + 1] = 0.35;
+            meta[base4 + 2] = 0.0;
+            meta[base4 + 3] = 0.0;
             count += 1;
         }
         // Popped-group linger: matched orbs flash, swell and dissolve; the

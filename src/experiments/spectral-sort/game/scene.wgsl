@@ -1107,12 +1107,12 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
         if (wWall < d) { d = wWall; m = 24.0; }
         let wFloor = max(abs(p.y + TRK_WELL_DEPTH - 0.010) - 0.010, wR - (TRK_WELL_R - 0.004));
         if (wFloor < d) { d = wFloor; m = 24.0; }
-        let wRim = sdTorusY(p - vec3<f32>(e0W.x, 0.126, e0W.y), TRK_WELL_R + 0.004, 0.013);
-        if (wRim < d) { d = wRim; m = 1.0; }
-        let wRing = sdTorusY(p - vec3<f32>(e0W.x, 0.114, e0W.y), TRK_WELL_R - 0.030, 0.006);
-        if (wRing < d) { d = wRing; m = 1.0; }
-        let wFloorRing = sdTorusY(p - vec3<f32>(e0W.x, -TRK_WELL_DEPTH + 0.028, e0W.y), TRK_WELL_R * 0.56, 0.007);
-        if (wFloorRing < d) { d = wFloorRing; m = 1.0; }
+        let wRim = sdTorusY(p - vec3<f32>(e0W.x, 0.130, e0W.y), TRK_WELL_R + 0.006, 0.016);
+        if (wRim < d) { d = wRim; m = 25.0; }
+        let wRing = sdTorusY(p - vec3<f32>(e0W.x, 0.112, e0W.y), TRK_WELL_R - 0.028, 0.008);
+        if (wRing < d) { d = wRing; m = 25.0; }
+        let wFloorRing = sdTorusY(p - vec3<f32>(e0W.x, -TRK_WELL_DEPTH + 0.028, e0W.y), TRK_WELL_R * 0.56, 0.009);
+        if (wFloorRing < d) { d = wFloorRing; m = 25.0; }
     }
     // backdrop wall at z = -3.8 (extends below the table rim so edges see the room)
     let wall = p.z + 3.8;
@@ -1177,12 +1177,12 @@ fn mapScene(p: vec3<f32>, withGlass: bool, withProps: bool) -> vec2<f32> {
         // lane at +/-0.086 offset, radius 0.013, centred y=0.137. Distance to
         // the offset pair comes directly from trackInfo's unsigned centerline
         // distance, giving true height, normals, contact shadows and reflections.
-        let railOff = 0.086;
-        let railY = 0.137;
-        let railRad = 0.013;
+        let railOff = 0.090;
+        let railY = 0.139;
+        let railRad = 0.017;
         let railD = length(vec2<f32>(abs(tdM - railOff), p.y - railY)) - railRad;
         let railCut = max(railD, -holeCut);
-        if (railCut < d) { d = railCut; m = 1.0; }
+        if (railCut < d) { d = railCut; m = 25.0; }
     }
 
     // --- turned brass terminal fixtures: origin collar (spirits enter) and a
@@ -1691,8 +1691,8 @@ fn glassEnv(d: vec3<f32>) -> vec3<f32> {
     // (no painted softbox/window stripes); near-field scene reflections come
     // from orbSceneReflect().
     let pal = chapPal();
-    let hard = hdriSpecular(d, 0.045) * hdriTint() * 0.60;
-    return hard + envColor(d) * 0.34 + vec3<f32>(0.0028, 0.0040, 0.0072) * (0.55 + 0.35 * pal.haze);
+    let hard = hdriSpecular(d, 0.045) * hdriTint() * 0.95;
+    return hard + envColor(d) * 0.45 + vec3<f32>(0.0028, 0.0040, 0.0072) * (0.55 + 0.35 * pal.haze);
 }
 
 // Dark near-black indigo backing seen through the clear cloche: a deep chamber
@@ -1913,9 +1913,18 @@ fn getMat(p: vec3<f32>, mat: i32) -> Mat {
         let angW = atan2(p.z - e0m.y, p.x - e0m.x);
         let ribs = 0.5 + 0.5 * sin(angW * 18.0 + p.y * 9.0);
         let damp = vnoise2(vec2<f32>(angW * 4.0, p.y * 14.0));
-        m.alb = mix(vec3<f32>(0.010, 0.014, 0.022), vec3<f32>(0.032, 0.038, 0.048), ribs * 0.55 + damp * 0.35);
-        m.metal = 0.28 + 0.18 * ribs;
-        m.rough = 0.15 + 0.16 * damp;
+        let deep = smoothstep(0.0, -TRK_WELL_DEPTH, p.y - 0.10);
+        m.alb = mix(vec3<f32>(0.016, 0.022, 0.032), vec3<f32>(0.050, 0.058, 0.072), ribs * 0.46 + damp * 0.30 + deep * 0.10);
+        m.metal = 0.38 + 0.18 * ribs;
+        m.rough = 0.12 + 0.14 * damp;
+    } else if (mat == 25) {
+        // Smooth turned satin-brass guide rail: no high-frequency engraving
+        // noise so thin 3D tubes stay clean and anti-aliased at phone DPI.
+        let brush = vnoise2(vec2<f32>(p.x * 2.2 + p.y * 5.0, p.z * 1.8));
+        let patina = vnoise2(vec2<f32>(p.x * 0.8 + 3.0, p.z * 0.9 + 1.7));
+        m.alb = mix(vec3<f32>(0.52, 0.34, 0.12), vec3<f32>(0.92, 0.72, 0.38), 0.42 + 0.38 * brush + 0.16 * patina);
+        m.metal = 1.0;
+        m.rough = 0.16 + 0.10 * brush + 0.08 * patina;
     } else if (mat == 1) {
         let n1 = vnoise2(vec2<f32>(p.x * 8.0 + p.y * 5.0, p.z * 7.0 + p.y * 4.0));
         let n2 = fbm2(vec2<f32>(p.x * 13.0 + p.y * 9.0, p.z * 11.0 - p.y * 7.0));
@@ -2685,23 +2694,39 @@ fn orbAnalyticBg(rv: vec3<f32>, q: vec3<f32>, hc: vec3<f32>) -> vec3<f32> {
 // where it lands (table, rails, candles, cloche, gothic room). Falls back to
 // the panoramic HDRI when the reflection leaves the screen or misses.
 fn orbSceneReflect(p: vec3<f32>, n: vec3<f32>, rrIn: vec3<f32>) -> vec4<f32> {
+    // One-tap analytic tabletop/rail reflection. A pearl's lower grazing normals
+    // mirror the slab/rails beneath; intersect that plane, project the hit into
+    // the baked plate and validate its depth. Much cheaper than marching six
+    // SSR taps, and gives crisp real reflections on the lower-hemisphere rim.
     let cam = cameraBasis(F.h0.y);
     let aspect = F.h0.y;
     let rr = normalizeSafe(rrIn);
-    let start = p + n * 0.014;
-    var travel = 0.070;
-    for (var k = 0; k < 6; k = k + 1) {
-        let sp = start + rr * travel;
-        let uv = cameraProject(cam, sp, aspect);
-        if (uv.x <= 0.015 || uv.x >= 0.985 || uv.y <= 0.015 || uv.y >= 0.985) { break; }
-        let smp = textureSampleLevel(plateTex, plateSamp, uv, 0.0);
-        let pd = smp.a * 16.0;
-        let sd = length(sp - cam.ro);
-        if (sd > pd - 0.025 && sd < pd + 3.0 && pd < 20.0) {
-            let edge = smoothstep(0.0, 0.065, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-            return vec4<f32>(min(smp.rgb, vec3<f32>(3.5)), edge * 0.92);
+    if (rr.y < -0.05) {
+        let tPl = (0.122 - p.y) / rr.y;
+        if (tPl > 0.02 && tPl < 0.85) {
+            let sp = p + rr * tPl;
+            let uv = cameraProject(cam, sp, aspect);
+            if (uv.x > 0.015 && uv.x < 0.985 && uv.y > 0.015 && uv.y < 0.985) {
+                let smp = textureSampleLevel(plateTex, plateSamp, uv, 0.0);
+                let pd = smp.a * 16.0;
+                let sd = length(sp - cam.ro);
+                if (abs(sd - pd) < 0.16) {
+                    let edge = smoothstep(0.0, 0.065, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+                    return vec4<f32>(min(smp.rgb, vec3<f32>(3.5)), edge);
+                }
+            }
         }
-        travel *= 1.82;
+    }
+    // One mid-distance screen probe catches nearby cloche/candle glints.
+    let sp2 = p + n * 0.02 + rr * 1.35;
+    let uv2 = cameraProject(cam, sp2, aspect);
+    if (uv2.x > 0.02 && uv2.x < 0.98 && uv2.y > 0.02 && uv2.y < 0.98) {
+        let smp2 = textureSampleLevel(plateTex, plateSamp, uv2, 0.0);
+        let pd2 = smp2.a * 16.0;
+        let sd2 = length(sp2 - cam.ro);
+        if (sd2 > pd2 - 0.08 && sd2 < pd2 + 1.8 && pd2 < 22.0) {
+            return vec4<f32>(min(smp2.rgb, vec3<f32>(3.5)), 0.62);
+        }
     }
     return vec4<f32>(0.0);
 }
@@ -2861,7 +2886,7 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
     if (qRefl < 3) {
         ssrRefl = orbSceneReflect(p, nD, rrW);
     }
-    let envRefl = hdriSpecular(rrW, 0.055 + abs(pbrOrb.roughDelta) * 0.16 + select(0.0, 0.12, qRefl >= 3)) * hdriTint() * 0.34;
+    let envRefl = hdriSpecular(rrW, 0.050 + abs(pbrOrb.roughDelta) * 0.14 + select(0.0, 0.12, qRefl >= 3)) * hdriTint() * 0.88;
     let sceneRefl = mix(envRefl, ssrRefl.rgb, ssrRefl.a);
     let shellEnv = glassEnv(rrW) * (1.0 + pbrOrb.roughDelta * 0.14);
     let hk = normalizeSafe(keyDir() - rd);
@@ -2889,7 +2914,7 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
     let arcCool = 0.0;
     let arcCol = mix(vec3<f32>(1.0, 0.95, 0.88), hcBase, 0.48);
     // caustic crescent pooled at the bottom of the pearl
-    let botCres = smoothstep(0.28, 0.90, -q.y) * smoothstep(0.05, 0.60, ndv);
+    let botCres = 0.0;
 
     var e = vec3<f32>(0.0);
     var refl = envRefl * (0.030 + fres * 1.05);
@@ -3125,7 +3150,24 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
     let vDirO = -rd;
     let specK = min(ggx(nD, vDirO, normalize(keyDir()), vec3<f32>(0.04), 0.07) * keyCol(), vec3<f32>(4.0));
     let specR = min(ggx(nD, vDirO, normalize(rimDir()), vec3<f32>(0.04), 0.09) * rimCol(), vec3<f32>(4.0));
-    refl = physRefl * fres * select(0.32, 1.0, cursed);
+    // Real candle flames in the room: physical GGX speculars at their true
+    // positions, giving each glass pearl warm pinpoint reflections that move
+    // correctly with view/normal instead of painted static highlights.
+    var specC = vec3<f32>(0.0);
+    for (var sc = 0; sc < 3; sc = sc + 1) {
+        let scLit = candleLit(sc);
+        if (scLit > 0.03) {
+            let scp = candlePos(sc);
+            let sfl = vec3<f32>(scp.x, candleH(sc) + 0.078, scp.z);
+            let slv = sfl - p;
+            let sld = max(length(slv), 0.10);
+            let sldir = slv / sld;
+            let satt = 1.0 / (1.0 + sld * sld * 0.24);
+            specC = specC + min(ggx(nD, vDirO, sldir, vec3<f32>(0.04), 0.085), vec3<f32>(3.0))
+                * vec3<f32>(1.0, 0.54, 0.24) * (scLit * flameFlick(sc) * satt * 0.85);
+        }
+    }
+    refl = physRefl * (fres * 1.35 + 0.015) * select(0.32, 1.0, cursed);
 
     // liquid core: refracted background attenuated through churning liquid + emission
     if (coreOn > 0.5) {
@@ -3143,15 +3185,15 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
             // Crystal cap: dark, lightly jewel-tinted transmission of the table
             // (never a white cloud) with the liquid below deeper toward the base.
             let capTint = mix(vec3<f32>(1.0), hcBase * 2.4 + vec3<f32>(0.05, 0.04, 0.035), 0.22);
-            let clearTop = bgRaw * lensGain * (0.34 + 0.10 * fres) * capTint + hcBase * 0.024;
-            let liquidView = bgRaw * transV * lensGain * mix(vec3<f32>(1.0), hcBase * 1.30 + vec3<f32>(0.04, 0.03, 0.03), 0.46)
-                * (0.34 + 0.34 * smoothstep(-0.90, 0.25, q.y));
+            let clearTop = bgRaw * lensGain * (0.48 + 0.12 * fres) * capTint + hcBase * 0.020;
+            let liquidView = bgRaw * transV * lensGain * mix(vec3<f32>(1.0), hcBase * 1.30 + vec3<f32>(0.04, 0.03, 0.03), 0.42)
+                * (0.46 + 0.36 * smoothstep(-0.90, 0.25, q.y));
             let bodySee = mix(clearTop, liquidView, belowLiq);
             let depthShade = 0.30 + 0.70 * smoothstep(-1.0, 0.30, q.y);
-            let smoothGlow = hcBase * (0.34 + 0.40 * cur) * depthShade * (0.16 + 0.84 * belowLiq);
+            let smoothGlow = hcBase * (0.24 + 0.32 * cur) * depthShade * (0.14 + 0.82 * belowLiq);
             let veinGlow = mix(hcBase, white, 0.04) * (vein * 0.26 + vein2 * 0.15) * belowLiq * (0.42 + 0.58 * cur);
             // pooled caustic crescent near the bottom of the liquid
-            let pool = smoothstep(0.18, 0.86, -q.y + 0.30 * q.x) * smoothstep(0.10, 0.72, ndv) * (0.55 + 0.45 * cur);
+            let pool = 0.0;
             e = e + bodySee + (smoothGlow + veinGlow + mix(hcBase, white, 0.36) * pool * 0.42) * chord * 0.56;
             let lip = (1.0 - smoothstep(0.0, 0.020, abs(q.y - surfH - 0.008)))
                 * (0.40 + 0.60 * smoothstep(-0.25, 0.85, q.y));
@@ -3268,7 +3310,7 @@ fn shadeOrbCore(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, idx: i32) -> vec3<f32
 
     // jewel-saturated core: keep orbs below the highlight-washout shoulder so hue
     // (amber / teal / violet / crimson / bone) stays vivid through the film pass
-    let orbOut = e + refl + (specK + specR) * 0.42;
+    let orbOut = e + refl + (specK + specR) * 0.42 + specC * 0.55;
     return orbOut * 0.84 * contact;
 }
 
@@ -4812,8 +4854,8 @@ fn shadePrimary(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: i32, t: f32) -> 
         let fW = normalizeSafe(vec3<f32>(cpw.x, 0.30, cpw.z) - p);
         col = col + vec3<f32>(1.0, 0.55, 0.24) * pow(max(dot(rW, fW), 0.0), 8.0) * 0.22 * candleLit(2);
     }
-    if (mat == 1) {
-        // coherent brushed brass: restrained warm/cool highlights, patina already in albedo
+    if (mat == 1 || mat == 25) {
+        // coherent satin brass; smooth rail material avoids noisy thin-tube sparkle
         let hk = normalizeSafe(keyDir() - rd);
         let g = pow(max(dot(n, hk), 0.0), 110.5);
         col = col + keyCol() * g * 0.48;
@@ -5342,7 +5384,7 @@ fn fsDynamic(in: VOut) -> DynOut {
             let b = dot(oc, rd);
             let d2O = max(qq - b * b, 0.0);
             let res = orbIsRes(o.info.w);
-            if (d2O * 15.0 < 10.0) {
+            if (d2O * 21.0 < 10.0) {
                 let c = qq - r * r;
                 let disc = b * b - c;
                 let zv = i32(o.info.z + 0.5);

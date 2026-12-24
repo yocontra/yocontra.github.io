@@ -412,9 +412,9 @@ export class RenderCore {
         let px: f64 = <f64>rw * <f64>rh;
         // Keep native pixel resolution; trim post/complexity tiers on dense
         // Retina/4K and high-DPI phone targets so fill-rate stays at 60 fps.
-        if (px > 7000000.0) { this.quality = 0.38; }
-        else if (px > 4000000.0) { this.quality = 0.58; }
-        else if (px > 2500000.0) { this.quality = 0.78; }
+        if (px > 7000000.0) { this.quality = 0.34; }
+        else if (px > 4000000.0) { this.quality = 0.50; }
+        else if (px > 2500000.0) { this.quality = 0.70; }
         else { this.quality = 1.0; }
         this.createTargets(<u32>rw, <u32>rh);
     }

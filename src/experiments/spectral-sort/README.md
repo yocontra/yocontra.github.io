@@ -205,9 +205,9 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
   from the outer-left entry to the inner-right basin. The crown sits at y=0.122 while a shallow carved cradle dips
   along the spine; chain orbs rest at y=0.194 (larger special kinds lift by their
   extra radius). Each lane is flanked by two real swept 3D satin-brass rail tubes
-  (offset ±0.086, radius 0.013, centred y=0.137) with true PBR normals, contact shadows
-  and scene/HDRI reflections, above a carved obsidian trough; the old painted rail bands
-  were removed. Planar
+  (offset ±0.090, radius 0.017, centred y=0.139, smooth satin material 25) with true PBR
+  normals, contact shadows and scene/HDRI reflections, above a carved obsidian trough;
+  painted rail bands and end medallions were removed. Planar
   inlays are height-gated to their top/tabletop surface. A conservative top-plane step
   bound prevents edge-on foreground tunneling. Inlaid rings, rune marks and polished wood
   grain spread across the séance table; the left-front entry seal and right-front veil
@@ -259,13 +259,13 @@ backdrop. Typography/UI: Cormorant Garamond, Spectral, Jost (OFL).
 - **HUD (`hud.as` + `main.as`):** single reusable control system (`ControlSpec` +
   `drawControl`) drives every button/chip/tab/plate (primary/secondary/ghost/disabled,
   hover lift, pulse, auto-fit, measured centered label + subline + icon groups). Includes
-  a cyan-white short directional aim thread and quiet endpoint diamond (gold only while
-  Spirit Burst is armed; no target ring or insertion marker); all 2D muzzle/comet/impact/pop/
-  miss/breach HUD VFX and drain billboards were deleted — shot, pop, miss, breach and
-  falling-pearl effects render through the 3D scene/orb pipeline;
-  matching `HELD`/`NEXT` dock with
+  all 2D aim threads/rings, muzzle/comet/impact/pop/miss/breach VFX, drain billboards,
+  held/next orb icons and candle-life icons were deleted — aimed shots are shown by the
+  real 3D held/next spheres and crosshair; shot, pop, miss, breach and falling-pearl
+  effects render through the 3D scene/orb pipeline;
+  matching `HELD`/`NEXT` text dock with
   wider portrait spacing, larger functional caps and the soft-caustic crystal tray;
-  bronze spirit-lamp lives; a recessed, quarter-ticked wick gauge that reads empty at
+  typographic WICKS count; a recessed, quarter-ticked wick gauge that reads empty at
   zero; balanced two-line Daily Séance control without shifting its row baseline;
   44px-class portrait title utility chips with clear wordmark separation; a compact
   landscape dock scrim that feathers the lowest board orbs instead of slicing them;
@@ -390,7 +390,8 @@ bun run build
   `rive game --test`: **76/76 passed** on the final run with cached 12-variant LUTs;
   new tests confirm distinct track silhouettes/lane counts, a shot aimed through a
   foreshortened visible gap seats on a projected orb, and breached pearls fall
-  through the 3D well under gravity and render as spheres.
+  through the 3D well under gravity and render as spheres, and all orb/next slots stay
+  inside MAX_ORBS.
   Headless captures at 1365×768, 375×667, 390×844, 768×1024, 1024×768 and 844×390 were
   inspected: unlocked chapters/levels navigation, level 2 (5-lane variant) and level 3
   (4-lane variant) with swept 3D brass rail tubes, the carved well opening, physically
@@ -400,16 +401,14 @@ bun run build
   lacquer/brass/mineral/wax detail, directional pearl contact shadows, abstract cobalt
   vortex orb, cushioned orbs, readable Banish meter and all five front-arc laps read
   cleanly with side safe margins.
-- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60-frame run under
-  host load ≈ 500; bench build **21,746,383 bytes**, memory steady **93 → 93 wasm pages**.
-  Advance mean 0.205 ms / p50 0.078 ms / p95 1.041 ms; render p50 **1.793 ms**,
-  mean 3.954 ms, p95 10.238 ms, max 40.570 ms (host contention;
-  p50 stays far inside the 16.7 ms 60 fps budget). Native resolution is kept everywhere;
-  dense Retina/4K and high-DPI phone targets step post/raymarch quality down by rendered
-  pixel count instead of capping resolution. The procedural Web Audio graph was removed
-  from the web host, eliminating that per-frame audio cost. Orb contact AO is O(1) via
-  packed neighbor indices, shot collision uses a cached per-view projection, and SSR is
-  skipped on low quality tiers.
+- **Headless benchmark (`rive game --bench=60`, 1920×1080 @1x):** 60-frame run;
+  bench build **21,760,555 bytes**; advance mean 0.117 ms / p50 0.044 ms / p95 0.197 ms;
+  render p50 **1.671 ms**, mean 2.269 ms, p95 7.017 ms, max 15.050 ms; memory steady
+  **94 → 94 wasm pages**.
+  Native resolution is kept everywhere; dense targets step post/raymarch quality
+  (.70 above 2.5 MP, .50 above 4 MP, .34 above 7 MP). Per-frame pearl reflection is one
+  analytic plane + one HDRI/SSR probe (replacing the six-tap screen march), halo cutoff
+  is tighter, orb contact AO is O(1), and shot collision uses cached camera projection.
 - **Simulator baseline (earlier build, iPhone 13 mini iOS 27.3 via Rive CLI player,
   `SS-iphone-mini`):** layout `375×811.8 @2.88`, 3D/canvas target **1080×2338**, fixed
   full quality; title/demo and in-run tutorial held **59.98–60.05 fps** in 0.8 s windows,
