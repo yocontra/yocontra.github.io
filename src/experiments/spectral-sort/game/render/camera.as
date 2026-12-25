@@ -15,6 +15,7 @@ export class Camera {
     view: Mat4 = Mat4.identity();
     shake: f64 = 0;
     zoom: f64 = 1;
+    intro: f64 = 0;    // 1 at the start of a level: low and close, then it rises
     private aspect: f64 = 1;
     private w: f64 = 1;
     private h: f64 = 1;
@@ -25,7 +26,7 @@ export class Camera {
     fit(w: f64, h: f64, top: f64, bottom: f64, side: f64): void {
         this.w = w; this.h = h; this.aspect = w / h;
         this.yaw = w >= h ? 0 : Math.PI * 0.5;
-        this.shake = 0;
+        this.shake = 0; this.intro = 0;
         let lo: f64 = 6, hi: f64 = 70;
         for (let i = 0; i < 24; i++) {
             this.dist = (lo + hi) * 0.5;
@@ -58,9 +59,10 @@ export class Camera {
     }
 
     place(time: f64): void {
-        let sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
-        let flat = Math.cos(TILT), up = Math.sin(TILT);
-        let s = this.shake * 0.16, d = this.dist * this.zoom;
+        let k = this.intro * this.intro * (3 - 2 * this.intro), tilt = TILT - k * 0.42, yaw = this.yaw + k * 0.30;
+        let sy = Math.sin(yaw), cy = Math.cos(yaw);
+        let flat = Math.cos(tilt), up = Math.sin(tilt);
+        let s = this.shake * 0.16, d = this.dist * this.zoom * (1 - k * 0.38);
         let tx = sy * this.rise + Math.sin(time * 71) * s, tz = cy * this.rise + Math.sin(time * 83 + 1) * s;
         this.ex = tx + sy * flat * d; this.ey = up * d; this.ez = tz + cy * flat * d;
         this.fx = -sy * flat; this.fy = -up; this.fz = -cy * flat;

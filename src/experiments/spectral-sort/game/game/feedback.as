@@ -57,7 +57,7 @@ export class Feedback {
         let w = new Word();
         w.text = text; w.x = x; w.y = y; w.z = z; w.size = size; w.color = color; w.life = life;
         this.words.push(w);
-        if (this.words.length > 10) { this.words.splice(0, 1); }
+        if (this.words.length > 4) { this.words.splice(0, 1); }
     }
 
     clear(): void { this.words.length = 0; this.queue.length = 0; this.hold = 0; this.speed = 1; }

@@ -47,11 +47,12 @@ export function levelName(i: i32): string { return NAMES[i]; }
 /** What a level shows for the first time. The game explains it once. */
 export function lesson(i: i32): string {
     switch (i) {
-        case 0: return "Aim at a ghost and shoot. Three of a kind walk free.";
+        case 0: return "Aim and shoot. Three of a kind walk free.";
         case 1: return "Tap the lantern to swap the ghost you hold.";
         case 2: return "Some ghosts carry a power. Free them to use it.";
         case 3: return "A rainbow ghost joins every color.";
-        case 4: return "Matches fill the Banish bell. Ring it to clear a crowd.";
+        case 4: return "The host leads this line. Make matches beside them to break their hold.";
+        case 5: return "Matches fill the Banish bell. Ring it to clear a crowd.";
         case 9: return "Two lines walk at once. Watch both doors.";
         case 10: return "Veiled ghosts hide their color. Free a neighbor to lift the veil.";
         case 12: return "You cannot hit a ghost inside a tunnel.";

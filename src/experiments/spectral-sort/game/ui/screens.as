@@ -1,6 +1,7 @@
 // What each screen looks like. Buttons call the app; nothing here changes the rules.
 import { ENDLESS, levelName, LEVELS, PER_ROOM, TWISTS } from "../data/levels";
 import { ROOMS } from "../data/rooms";
+import { KIND_BOSS } from "../sim/line";
 import { App, Screen } from "../game/app";
 import { Save } from "../game/save";
 import { BODY, CENTER, CREAM, DIM, GOLD, ITALIC, LEFT, RIGHT, ROSE, TITLE, Ui } from "./kit";
@@ -149,6 +150,7 @@ export class Screens {
             }
             this.tools(a);
             this.powers(a, top + 62 * u);
+            this.hosts(a);
             this.words(a);
             if (a.hintLeft > 0) { this.hint(a); }
         }
@@ -175,7 +177,7 @@ export class Screens {
         let left = Math.min(lx, c.sx) - 24 * u, up = Math.min(ly, c.sy) - 24 * u;
         if (ui.area("swap", left, up, Math.abs(lx - c.sx) + 48 * u, Math.abs(ly - c.sy) + 48 * u)) { s.swap(); }
 
-        let R = 29 * u, x = ui.w - ui.right - R - 16 * u, y = ui.h - ui.bottom - R - 16 * u;
+        let R = 29 * u, x = ui.w - ui.right - R - 16 * u, y = ui.h - ui.bottom - R - 24 * u;
         let pulse = s.ready || s.armed ? 0.5 + 0.5 * Math.sin(ui.time * 6) : 0.0;
         if (pulse > 0) { ui.shade(x - R - 6 * u, y - R - 6 * u, R * 2 + 12 * u, R * 2 + 12 * u, R * 2, (<u32>(60 + pulse * 130) << 24) | 0xFFB040, 14 * u); }
         if (ui.round("banish", x, y, R, s.armed)) { if (!s.arm()) { a.sound.play("back", 0.6); } }
@@ -193,6 +195,23 @@ export class Screens {
             ui.draw(ui.arc(x, y, 16 * u, Math.min(1, left[i])), ui.line(GOLD, 2.4 * u));
             ui.picture(names[i], x, y, 23 * u);
             x += 40 * u;
+        }
+    }
+
+    /** One light above the hat of the boss for each hit that is left. */
+    private hosts(a: App): void {
+        let ui = a.ui, u = ui.u, s = a.sim, full = s.level.boss;
+        for (let i = 0; i < s.lines.length; i++) {
+            let line = s.lines[i];
+            if (line.count == 0 || line.ghosts[0].kind != KIND_BOSS || line.ghosts[0].d < 0) { continue; }
+            line.track.at(line.ghosts[0].d);
+            if (line.track.hidden) { continue; }
+            a.stage.scene.camera.project(line.track.x, line.track.y + 2.6, line.track.z);
+            let x = a.stage.scene.camera.sx - <f64>(full - 1) * 5.5 * u, y = Math.max(ui.top + 10 * u, a.stage.scene.camera.sy - 6 * u);
+            for (let k = 0; k < full; k++) {
+                ui.draw(ui.circle(x + <f64>k * 11 * u, y, 4.4 * u), ui.fill(0xE0140A18));
+                ui.draw(ui.circle(x + <f64>k * 11 * u, y, 3 * u), ui.fill(k < line.ghosts[0].health ? 0xFFFF6A4A : 0xFF4A3546));
+            }
         }
     }
 

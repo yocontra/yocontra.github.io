@@ -2,7 +2,8 @@
 
 A 3D marble shooter made with Rive scripts (AnimaScript and WGSL). A line of ghosts walks along a carpet to a
 door. The player shoots ghosts from a lantern. Three of one color walk free. Ghosts that reach the door put out a
-candle. Three candles are three lives.
+candle. Three candles are three lives. The last level of each room has a boss: the host leads the line, hides colors and
+drives the others. Matches beside the host break their hold.
 
 There are 60 levels in 12 rooms, a daily run, a weekly run with a twist, and an endless run.
 
@@ -51,9 +52,14 @@ tools/              scripts that make the models, textures, sounds and icons
 ### Budgets
 
 - One 4-channel color target, no multisampling, no `discard`.
-- Each ghost has at most 1,508 triangles. All models are 21,766 triangles in one buffer.
+- A vertex is 28 bytes. All 38 models have about 77,000 vertices and 89,000 triangles. Ghosts have a second, smaller
+  model (`_far`) that the shadow pass uses. Each model has its own buffers, because the runtime checks every draw against
+  the largest index in its buffer.
+- Ghosts move with eight bones in the vertex shader (`posed` in `scene.wgsl`). `render/actor.as` holds the springs.
+- `textures/surfaces.webp` has eight surfaces. `render/textures.as` makes its mip levels on the GPU.
 - `render/quality.as` lowers the pixel count in five steps when frames are late.
-- Keep the `.riv` under 10 MB.
+- One script call must stay far below 200 ms. The hosts stop a script that takes longer.
+- Keep the `.riv` under 13 MB.
 
 ## Levels
 
@@ -61,22 +67,25 @@ tools/              scripts that make the models, textures, sounds and icons
 
 ```sh
 python3 tools/shapes.py /tmp/shapes.jpg   # draws the shapes, prints tracks that are too close
-tools/probe.sh                            # two bots play every level: wins, candles, time, how far the line came
-tools/probe.sh --arg tune=1               # the slow bot at six speeds
+tools/probe.sh                            # three bots (expert, normal, new player) play every level: wins, candles, time, pressure
+tools/probe.sh --arg tune=1               # the same at nine speeds
 ```
 
 ## Assets
 
 Work files go to `.spectral-art-work/` at the repository root (ignored), or to `ART_WORK`.
 
-1. `tools/fetch.py` downloads the floor textures.
-2. Run `tools/ghosts.py`, `tools/props.py` and `tools/icons.py` in Blender 4.5.
+1. `tools/fetch.py` downloads the floor and surface textures.
+2. `tools/ghosts.py`, `tools/props.py` and `tools/icons.py` make the models and icons without a window:
+   `Blender -b --factory-startup -P tools/ghosts.py`. `tools/kit.py` has the shared parts.
 3. `tools/pack.py` writes `meshes.bin` and the textures. `tools/sfx.py` makes the sounds.
 4. `tools/audio.sh <music folder>` compresses the audio. The original music is in the git history of this folder.
 5. `tools/rml.py` writes the asset list in `game.rml`. Run it after you add or remove a file.
 
 Floor textures are from [Poly Haven](https://polyhaven.com), CC0: herringbone_parquet, diagonal_parquet,
 wood_floor_worn, floor_tiles_06, marble_01, monastery_stone_floor, cobblestone_floor_04, forrest_ground_01.
+Surface textures, also CC0: hessian_230, walnut_veneer, metal_plate_02, grey_plaster_03, velour_velvet, bark_brown_02,
+plaster_grey_04, brown_leather.
 Fonts are Cormorant Garamond and Jost, SIL Open Font License. Models and sounds are made by the scripts here.
 
 ## Host bridge
@@ -99,6 +108,11 @@ The `Bridge` view model connects the game and its host. `web/Game.tsx` is the re
 The site serves `public/experiments/spectral-sort/spectral-sort.riv`. Web runtimes run scripts only from a signed
 file, so a new version needs `rive publish` and a free publish in the Rive plan. Until then the site keeps the last
 signed build, which uses the same bridge.
+
+With the new signed file, also change `web/Game.tsx`:
+
+- The `aria-label` and the screen reader note still describe the old game (orbs, cloche, plaque).
+- A `touchcancel` reaches the game as a normal release, so it shoots. Drop it, or raise `autoPause`.
 
 Store builds are open work: iOS, tvOS, macOS, Android and TV hosts that use the Rive native runtimes with GPU Canvas,
 and a Rive plan without the splash screen.

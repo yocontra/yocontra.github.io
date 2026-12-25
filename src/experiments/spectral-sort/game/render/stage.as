@@ -25,7 +25,6 @@ class Spirit {
     x: f64 = 0; y: f64 = 0; z: f64 = 0;
     age: f64 = 0;       // since the match
     wait: f64 = 0;      // before it leaves
-    side: f64 = 1;
 }
 const JUMP: f64 = 0.26;
 const RISE: f64 = 0.85;
@@ -82,13 +81,14 @@ export class Stage {
         for (let i = 0; i < level.tracks.length; i++) {
             let s = level.tracks[i], under: Array<f64> = [];
             for (let k = 0; k < level.tracks.length; k++) {
-                let t = level.tracks[k];
-                for (let d: f64 = 0; d < s.length; d += 0.4) {
+                let t = level.tracks[k], high: Array<f64> = [];
+                for (let q: f64 = 0; q < t.length; q += 0.4) { t.at(q); if (t.y > 0.9) { high.push(t.x); high.push(t.y); high.push(t.z); } }
+                for (let d: f64 = 0; high.length > 0 && d < s.length; d += 0.4) {
                     s.at(d);
                     let x = s.x, y = s.y, z = s.z;
-                    for (let q: f64 = 0; q < t.length; q += 0.4) {
-                        t.at(q);
-                        if (t.y - y > 0.9 && (t.x - x) * (t.x - x) + (t.z - z) * (t.z - z) < 0.16) { under.push(d); break; }
+                    for (let q = 0; q < high.length; q += 3) {
+                        let dx = high[q] - x, dz = high[q + 2] - z;
+                        if (high[q + 1] - y > 0.9 && dx * dx + dz * dz < 0.16) { under.push(d); break; }
                     }
                 }
             }
@@ -170,6 +170,7 @@ export class Stage {
     show(sim: Sim, dt: f64, aiming: bool): void {
         let s = this.scene;
         s.time += dt;
+        s.camera.intro = Math.max(0, s.camera.intro - dt / 1.5);
         s.camera.place(s.time);
         s.sparks.begin(dt);
         s.actors.clear();
@@ -214,7 +215,7 @@ export class Stage {
     private headingFor(tx: f64, tz: f64): f64 {
         // Walks along the runner, but turns the face a little to the camera, so the player can see who it is.
         let cam = this.scene.camera, way = Math.atan2(tx, tz);
-        return cam.yaw + Math.max(-1.15, Math.min(1.15, wrap(way - cam.yaw) * 0.62));
+        return cam.yaw + Math.max(-0.72, Math.min(0.72, wrap(way - cam.yaw) * 0.45));
     }
 
     private paint(b: Batch, c: i32): void { b.r = COLOR_R[c]; b.g = COLOR_G[c]; b.b = COLOR_B[c]; b.soft = 1; }
@@ -294,7 +295,7 @@ export class Stage {
     /** Sends a ghost up and away. All of a group jump together, then they leave one after the other. */
     ascend(color: i32, x: f64, y: f64, z: f64, wait: f64): void {
         let p = new Spirit();
-        p.color = color; p.x = x; p.y = y; p.z = z; p.wait = JUMP + wait; p.side = this.spirits.length % 2 == 0 ? 1 : -1;
+        p.color = color; p.x = x; p.y = y; p.z = z; p.wait = JUMP + wait;
         this.spirits.push(p);
     }
 
@@ -319,14 +320,14 @@ export class Stage {
                 let ease = 1 - (1 - up) * (1 - up), away = Math.max(0, u);
                 this.paint(b, c);
                 b.still();
-                b.x = p.x + Math.sin(away * 5) * 0.22 * p.side; b.z = p.z;
+                b.x = p.x + Math.sin(away * 5) * 0.06; b.z = p.z;
                 b.y = p.y + DECK + ease * 1.45 + Math.sin(time * 6 + p.x * 3) * 0.05 * ease + away * away * 2.4;
-                b.yaw = this.scene.camera.yaw + (1 - (1 - away) * (1 - away)) * Math.PI * 2 * p.side; b.lean = LEAN; b.phase = p.age * 14; b.walk = up * (1 - away * 0.6);
+                b.yaw = this.scene.camera.yaw + (1 - (1 - away) * (1 - away)) * Math.PI * 2; b.lean = LEAN; b.phase = p.age * 14; b.walk = up * (1 - away * 0.6);
                 let stretch = 1 - crouch + Math.sin(up * Math.PI) * 0.20, k = SIZE * (1 - away * away * away * 0.85);
                 b.tall = k * stretch; b.wide = k * (1 - (stretch - 1) * 0.6);
                 b.left = 0.3 + up * 2.0 + Math.sin(p.age * 17) * 0.35 * up; b.right = 0.3 + up * 2.0 - Math.sin(p.age * 17) * 0.35 * up;
                 b.nod = -0.30 * up; b.tilt = Math.sin(p.age * 9) * 0.16 * up; b.blink = 0.75 * up;   // happy, almost closed eyes
-                b.swayZ = -0.15 + crouch; b.swayX = -away * 0.4 * p.side;
+                b.swayZ = -0.15 + crouch; b.swayX = -away * 0.4;
                 b.glow = 0.25 + ease * 0.45 + away * 1.3; b.flash = Math.max(0, 0.22 - p.age * 2);
                 b.add();
                 if (away > 0 && s.rand() < dt * 34) {
@@ -376,6 +377,7 @@ export class Stage {
                     let g = line.ghosts[k];
                     if (g.d < 0.4 || (m == 0 ? g.kind != KIND_CHAINED : g.power != m)) { continue; }
                     t.at(g.d);
+                    if (t.hidden) { continue; }
                     let up = m == 0 ? 0.12 : 1.50 + 0.06 * Math.sin(this.scene.time * 3 + <f64>g.id);
                     b.x = t.x - this.scene.camera.fx * (m == 0 ? 0 : -0.2); b.z = t.z; b.y = t.y + DECK + up;
                     b.yaw = m == 0 ? this.headingFor(t.tx, t.tz) : this.scene.camera.yaw + Math.sin(this.scene.time * 2) * 0.4;
@@ -496,6 +498,6 @@ export class Stage {
         }
         let c = sim.held, x = sim.level.lanternX, z = sim.level.lanternZ;
         if (sim.shotLive) { let f = sim.flights[sim.flights.length - 1]; c = f.color; x = f.x; z = f.z; }
-        s.lamp(LAMP_COUNT - 1, x, 2.4, z, 4.6, COLOR_R[c] * 1.8 + 1.0, COLOR_G[c] * 1.8 + 0.6, COLOR_B[c] * 1.8 + 0.3);
+        s.lamp(LAMP_COUNT - 1, x, 2.4, z, 4.6, COLOR_R[c] * 1.3 + 0.45, COLOR_G[c] * 1.3 + 0.28, COLOR_B[c] * 1.3 + 0.15);
     }
 }

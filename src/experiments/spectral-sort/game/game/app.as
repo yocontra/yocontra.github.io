@@ -154,6 +154,7 @@ export class App {
         this.hintLeft = this.hint == "" ? 0 : 8;
         this.sound.track(["music_a", "music_b", "music_c"][(mode == 0 ? this.level / PER_ROOM : this.seed) % 3]);
         this.sound.play("start", 0.8);
+        this.stage.scene.camera.intro = this.feedback.calm ? 0 : 1;
         this.show(Screen.play);
     }
 

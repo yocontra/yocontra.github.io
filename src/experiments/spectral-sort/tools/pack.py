@@ -20,7 +20,7 @@ for name,src in {'parquet':'herringbone_parquet','diagonal':'diagonal_parquet','
     a=Image.open(p+'arm.jpg').convert('RGB').resize(s,Image.LANCZOS).split() if os.path.exists(p+'arm.jpg') else None
     r=a[1] if a else Image.open(p+'rough.jpg').convert('L').resize(s,Image.LANCZOS)
     if a: c=Image.composite(c,Image.new('RGB',s),a[0].point(lambda x:80+x*175//255))
-    c.save(f'{out}/textures/{name}.webp',quality=80,method=6); Image.merge('RGB',(n[0],n[1],r)).resize((512,512),Image.BOX).save(f'{out}/textures/{name}_s.webp',quality=82,method=6)
+    c.save(f'{out}/textures/{name}.webp',quality=86,method=6); Image.merge('RGB',(n[0],n[1],r)).resize((512,512),Image.BOX).save(f'{out}/textures/{name}_s.webp',quality=92,method=6)
 # Eight tiles in one picture, in the order of the layers in kit.py. Red is the tone around one half, green and blue are the normal.
 S=512; sheet=Image.new('RGB',(S*4,S*2))
 def half(m):   # one half of a cloth, so that its threads are large enough to see. The edges fade into each other.
@@ -38,4 +38,6 @@ for k,src in enumerate('hessian_230 walnut_veneer metal_plate_02 grey_plaster_03
     n=cut(Image.open(p+'nor.jpg').convert('RGB')).resize((S,S),Image.LANCZOS).split()
     sheet.paste(Image.merge('RGB',(t,n[0],n[1])),(k%4*S,k//4*S))
 sheet.save(f'{out}/textures/surfaces.webp',quality=84,method=6)
+for f in sorted(os.listdir(f'{work}/out')):
+    if f.startswith('icon_') and f.endswith('.png'): Image.open(f'{work}/out/{f}').resize((160,160),Image.LANCZOS).save(f'{out}/textures/{f[:-4]}.webp',quality=90,method=6)
 print(sum(os.path.getsize(f'{out}/textures/{f}') for f in os.listdir(out+'/textures'))//1024,'KB of textures')

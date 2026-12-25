@@ -125,8 +125,8 @@ def pillar(b):
 def chest(b):
     b.box((0, 0, .24), (1.0, .60, .46), WOOD2, .02); c = [(math.cos(math.pi*i/8)*.30, .46 + math.sin(math.pi*i/8)*.22) for i in range(9)]
     for x0, x1, k, m in ((-.5, .5, 1, WOOD2), (-.40, -.30, 1.05, BRASS), (.30, .40, 1.05, BRASS)):
-        A = [b.vert((x0, y*k, z)) for y, z in c]; B = [b.vert((x1, y*k, z + (k-1)*.4)) for y, z in c]; b.quad(A, m); b.quad(B[::-1], m)
-        for i in range(8): b.quad([A[i], B[i], B[i+1], A[i+1]], m)
+        A = [b.vert((x0, y*k, z)) for y, z in c]; B = [b.vert((x1, y*k, z + (k-1)*.4)) for y, z in c]; b.quad(A[::-1], m); b.quad(B, m)
+        for i in range(8): b.quad([A[i], A[i+1], B[i+1], B[i]], m)
         if m is BRASS: b.box(((x0+x1)/2, 0, .24), (.10, .635, .48), m, .01)
     b.box((0, -.315, .44), (.17, .06, .20), BRASS, .02); b.ball((0, -.35, .42), .03, DARK, 6, 4)
 def organ(b):
@@ -156,8 +156,9 @@ def bomb(b):
     b.ball((0, 0, .20), .20, DARK, 14, 8); b.lathe([(.07, .37), (.075, .43), (0, .43)], 8, GOLD); b.tube([(0, 0, .42), (.05, 0, .50), (.12, 0, .52)], [.02, .018, .015], BARK_, 5); b.ball((.14, 0, .53), .065, FIRE, 7, 5); b.torus((0, 0, .20), .205, .018, FIRE, 16, 4)
 
 PROPS = [chainring, hourglass, arrow, eye, bomb, lantern, door, leaf, post, candelabra, candles, books, chair, clock, urn, globe, grave, pumpkin, tree, topiary, crate, barrel, pillar, chest, organ, fence]
-st = Stage('PROPS'); RESULT = []
-for i, fn in enumerate(PROPS):
-    b = Build(1.0 if fn in (lantern, door, leaf) else 1.45); fn(b); me, n, v, wide = pack(b, os.path.join(OUT, fn.__name__ + '.bin'), reach=.9, rays=40, eye=1.40 if fn is clock else 0); print('MESH', fn.__name__, n, 'triangles', v, 'vertices, radius', wide); st.add(me, ((i % 7 - 3)*2.5, (1.5 - i//7)*3.0, 0)); RESULT.append((fn.__name__, n))
-st.shoot(os.path.join(OUT, 'sheet_props.jpg'), (0, -17, 17), (0, -.4, .6), 46, 1700, 1000)
-print(RESULT)
+if __name__ == '__main__':
+    st = Stage('PROPS'); RESULT = []
+    for i, fn in enumerate(PROPS):
+        b = Build(1.0 if fn in (lantern, door, leaf) else 1.45); fn(b); me, n, v, wide = pack(b, os.path.join(OUT, fn.__name__ + '.bin'), reach=.9, rays=40, eye=1.40 if fn is clock else 0); print('MESH', fn.__name__, n, 'triangles', v, 'vertices, radius', wide); st.add(me, ((i % 7 - 3)*2.5, (1.5 - i//7)*3.0, 0)); RESULT.append((fn.__name__, n))
+    st.shoot(os.path.join(OUT, 'sheet_props.jpg'), (0, -17, 17), (0, -.4, .6), 46, 1700, 1000)
+    print(RESULT)

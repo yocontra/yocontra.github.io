@@ -8,10 +8,10 @@ import {
 } from "./events";
 
 export const STEP: f64 = 1.0 / 120.0;
-export const RADIUS: f64 = 0.46;
+const RADIUS: f64 = 0.46;
 export const BOARD_X: f64 = 8.6;
 export const BOARD_Z: f64 = 5.4;
-export const SHOT_SPEED: f64 = 24;
+const SHOT_SPEED: f64 = 24;
 const DANGER: f64 = 9;
 export const LANTERN_Y: f64 = 0.3;
 export const PLAYING: i32 = 0;
@@ -19,7 +19,7 @@ export const WON: i32 = 1;
 export const LOST: i32 = 2;
 export const POWER_SLOW: i32 = 1;
 export const POWER_REVERSE: i32 = 2;
-export const POWER_BEAM: i32 = 3;
+const POWER_BEAM: i32 = 3;
 export const POWER_BURST: i32 = 4;
 
 const MAX_STEPS: i32 = 12;
@@ -268,6 +268,9 @@ export class Sim {
         if (this.reverse > 0) { return -2.4 * Math.min(1, this.reverse * 2); }
         // The pace rises while the level goes on.
         let v = lv.speed * (0.86 + 0.28 * this.progress) * (this.surge > 0 ? 2.2 : 1);
+        // A short line hurries, so the board never stays empty.
+        let more = lv.endless || this.spawned[i] < lv.total;
+        if (more && line.count > 0) { v += 3.2 * Math.max(0, Math.min(1, (lv.rush * 0.75 - line.ghosts[0].d / line.track.length) * 8)); }
         if (lv.endless) { v *= 1 + Math.min(1.2, <f64>this.freed * 0.004); }
         // The last steps to the door are slower, so a save is always possible.
         let near = this.near(i);
