@@ -75,10 +75,12 @@ export class LevelsTest extends Tests {
             for (let i = 0; i < 1200; i++) { a.step(); b.step(); c.step(); }
             e.that(a.hash() == b.hash()).is(true); e.that(a.hash() == c.hash()).is(false);
         });
-        test("weekly twists can be won", (e) => { for (let w = 1; w <= 4; w++) { e.that(wins(seeded(WEEKLY, w, 1))).is(true); } });
-        test("the first and the last level can be won", (e) => {
-            e.that(wins(campaign(0, 1))).is(true); e.that(wins(campaign(LEVELS - 1, 1))).is(true);
-        });
+        test("weekly twist 1 can be won", (e) => { e.that(wins(seeded(WEEKLY, 1, 1))).is(true); });
+        test("weekly twist 2 can be won", (e) => { e.that(wins(seeded(WEEKLY, 2, 1))).is(true); });
+        test("weekly twist 3 can be won", (e) => { e.that(wins(seeded(WEEKLY, 3, 1))).is(true); });
+        test("weekly twist 4 can be won", (e) => { e.that(wins(seeded(WEEKLY, 4, 1))).is(true); });
+        test("the first level can be won", (e) => { e.that(wins(campaign(0, 1))).is(true); });
+        test("the last level can be won", (e) => { e.that(wins(campaign(LEVELS - 1, 1))).is(true); });
         test("the endless night gets harder", (e) => {
             let s = new Sim(seeded(ENDLESS, 3, 1));
             e.that(s.colors).is(3);

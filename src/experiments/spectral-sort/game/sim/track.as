@@ -3,6 +3,7 @@
 const STEP: f64 = 0.05;
 const STRIDE: i32 = 4;
 const FINE: i32 = 48;
+const RAMP: f64 = 4.4;   // length of the way up to a bridge
 
 export class Track {
     length: f64 = 0;
@@ -33,7 +34,7 @@ export class Track {
                 let z = spline(points, a, i, d, 2, t);
                 let h = points[(t < 0.5 ? i : i + 1) * STRIDE + 3];
                 let dx = x - px, dy = y - py, dz = z - pz;
-                let len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                let len = Math.sqrt(dx * dx + dz * dz);
                 let at = STEP - carry;
                 while (at <= len) {
                     let u = at / len;
@@ -45,6 +46,23 @@ export class Track {
             }
         }
         this.length = <f64>(this.count - 1) * STEP;
+        this.ramps();
+    }
+
+    /** Gives each bridge a long, soft way up and down. The highest part keeps its height. */
+    private ramps(): void {
+        let top: f64 = 0, g = this.data, n = this.count;
+        for (let i = 0; i < n; i++) { top = Math.max(top, g[i * STRIDE + 1]); }
+        if (top == 0) { return; }
+        // Distance to the nearest high part: one look forward and one look back.
+        let near: Array<f64> = [], far: f64 = RAMP;
+        for (let i = 0; i < n; i++) { far = g[i * STRIDE + 1] > top * 0.8 ? 0 : far + STEP; near.push(far); }
+        far = RAMP;
+        for (let i = n - 1; i >= 0; i--) {
+            far = g[i * STRIDE + 1] > top * 0.8 ? 0 : far + STEP;
+            let u = Math.max(0, 1 - Math.min(far, near[i]) / RAMP);
+            g[i * STRIDE + 1] = top * u * u * (3 - 2 * u);
+        }
     }
 
     private push(x: f64, y: f64, z: f64, h: f64): void {

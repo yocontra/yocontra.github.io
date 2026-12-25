@@ -3,7 +3,7 @@ import { COLOR_B, COLOR_G, COLOR_R } from "../data/models";
 import { Stage } from "../render/stage";
 import { RING, SOFT, STAR } from "../render/sparks";
 import {
-    EV_ARM, EV_BANISH, EV_BOSS, EV_STREAK, EV_BREACH, EV_CLASH, EV_DANGER, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE, EV_MATCH, EV_MISS,
+    EV_ARM, EV_BANISH, EV_BOSS, EV_STREAK, EV_BREACH, EV_CLASH, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE, EV_MATCH, EV_MISS,
     EV_POP, EV_POWER, EV_READY, EV_SWAP, EV_WIN, EV_WISP, SimEvent,
 } from "../sim/events";
 import { Sim } from "../sim/sim";
@@ -108,7 +108,8 @@ export class Feedback {
         let sparks = this.stage.scene.sparks;
         switch (e.kind) {
             case EV_FIRE:
-                this.stage.recoil = 1; this.stage.reload();
+                this.stage.recoil = 1;
+                if (e.b == 0) { this.stage.reload(); }   // the bomb does not use the ghost in the bowl
                 this.sound.play("fire", e.b == 1 ? 1 : 0.65); this.host.buzz(BUZZ_FIRE);
                 sparks.ring(e.x + sim.aimX, 0.4, e.z + sim.aimZ, 0.9, 0.25, COLOR_R[e.a], COLOR_G[e.a], COLOR_B[e.a]);
                 break;
@@ -140,7 +141,6 @@ export class Feedback {
                 sparks.ring(e.x, 0.3, e.z, 5, 0.8, 1.6, 0.2, 0.15); sparks.burst(26, e.x, 0.8, e.z, 5, 1.6, 0.3, 0.2);
                 this.word(e.a == 1 ? "One candle left" : e.a > 0 ? "A candle goes out" : "Dark", e.x, 1.6, e.z, 1.2, 0xFFFF8A7A, 1.6);
                 break;
-            case EV_DANGER: break;
             case EV_POWER: this.power(e); break;
             case EV_GAP:
                 this.sound.play("gap", 0.9); this.host.buzz(BUZZ_STAR);

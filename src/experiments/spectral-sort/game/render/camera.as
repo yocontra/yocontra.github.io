@@ -36,6 +36,7 @@ export class Camera {
         this.dist = hi;
         this.settle(top, bottom, side);
         this.intro = intro;
+        this.place(0);
     }
 
     /** Centers the board in the free area. Returns true when all of it is visible. */

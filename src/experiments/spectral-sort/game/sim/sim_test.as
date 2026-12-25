@@ -270,6 +270,18 @@ export class SimTests extends Tests {
                 tick(s, 0.05);
                 e.that(count(s, EV_BREACH)).is(1); e.that(line.boss).is(0); e.that(line.count).is(before - 4);
             });
+            test("a boss at the door costs one candle, also when a ghost joins behind them", (e) => {
+                for (let at: f64 = 0.3; at < 0.7; at += 0.02) {
+                    let s = still(), line = s.lines[0], b = line.make(0, KIND_BOSS, 0);
+                    b.d = line.track.length - at; b.span = 1.55; b.health = 3;
+                    line.insert(0, b);
+                    put(line, "01230123", b.d - 1.275 * SPACING);
+                    let g = line.make(2, 0, 0); g.d = b.d - 1.0; g.size = 0; g.joining = true;
+                    line.insert(1, g);
+                    tick(s, 0.5);
+                    e.that(s.candles).greaterThanOrEqual(2);
+                }
+            });
             test("the lantern holds only colors that are on the board", (e) => {
                 let s = still(); s.held = 0; s.next = 1; tick(s, 0.05);
                 e.that(s.held).is(4); e.that(s.next).is(4);

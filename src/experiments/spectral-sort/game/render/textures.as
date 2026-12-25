@@ -26,8 +26,8 @@ export class Textures {
 
     /** One picture with all levels. */
     flat(src: GPUTextureView, size: u32): GPUTexture {
-        let n = levels(size), t = target(size, size, FORMAT, n);
-        this.fill(t, src, this.whole, 0, n);
+        let t = target(size, size, FORMAT, levels(size));
+        this.fill(t, src, this.whole, 0);
         return t;
     }
 
@@ -35,11 +35,11 @@ export class Textures {
 
     /** Fills one layer from a tile of a sheet that has four tiles across and two down. */
     tile(t: GPUTexture, src: GPUTextureView, k: i32): void {
-        this.fill(t, src, part(0.25, 0.5, <f64>(k % 4) * 0.25, <f64>(k / 4) * 0.5), <u32>k, t.numMipmaps);
+        this.fill(t, src, part(0.25, 0.5, <f64>(k % 4) * 0.25, <f64>(k / 4) * 0.5), <u32>k);
     }
 
-    private fill(t: GPUTexture, src: GPUTextureView, from: GPUBuffer, layer: u32, n: u32): void {
-        for (let i: u32 = 0; i < n; i++) {
+    private fill(t: GPUTexture, src: GPUTextureView, from: GPUBuffer, layer: u32): void {
+        for (let i: u32 = 0; i < t.numMipmaps; i++) {
             let to = one(t, i, layer);
             let a = new GPUColorAttachment(); a.view = to;
             let d = new GPUPassDesc(); d.color = [a];

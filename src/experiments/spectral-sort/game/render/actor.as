@@ -13,7 +13,7 @@ export function wrap(a: f64): f64 {
     while (a < -Math.PI) { a += Math.PI * 2; }
     return a;
 }
-function clamp(v: f64, m: f64): f64 { return Math.max(-m, Math.min(m, v)); }
+export function clamp(v: f64, m: f64): f64 { return Math.max(-m, Math.min(m, v)); }
 
 export class Actor {
     seen: i32 = 0;          // last frame that used it
@@ -91,9 +91,9 @@ export class Actor {
         let s = Math.sin(this.steps), c = Math.cos(this.steps), w = this.walk, j = this.joy, f = this.fear;
         let bounce = Math.abs(Math.sin(time * 7.5 + this.seed)) * j;
         // The body is low when a foot lands and high when the legs pass each other.
-        let lift = (0.5 + 0.5 * Math.cos(this.steps * 2)) * 0.055 * w + bounce * 0.10;
+        let high = 0.5 + 0.5 * Math.cos(this.steps * 2), lift = high * 0.055 * w + bounce * 0.10;
         let breath = Math.sin(time * 2.1 + this.seed) * 0.012 * (1 - w);
-        let tall = 1 + this.squash + (0.5 + 0.5 * Math.cos(this.steps * 2)) * 0.05 * w - 0.025 * w + breath + bounce * 0.05;
+        let tall = 1 + this.squash + high * 0.05 * w - 0.025 * w + breath + bounce * 0.05;
         b.tall = size * tall; b.wide = size * (1 - (tall - 1) * 0.55);
         b.phase = this.steps; b.walk = w; b.yaw = this.yaw;
         let shiver = f * Math.sin(time * 41 + this.seed) * 0.035;

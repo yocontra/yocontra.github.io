@@ -20,7 +20,6 @@ struct Frame {
 @group(1) @binding(1) var shadowCmp: sampler_comparison;
 @group(2) @binding(0) var floorColor: texture_2d<f32>;
 @group(2) @binding(1) var floorSurface: texture_2d<f32>;  // normal x and y, then roughness
-@group(2) @binding(2) var tiled: sampler;
 
 @group(1) @binding(2) var surfaces: texture_2d_array<f32>;  // tone around one half, then the normal
 @group(1) @binding(3) var wrapped: sampler;
@@ -95,8 +94,8 @@ fn posed(v: Vertex) -> Point {
     o.p = spinZ(spinX(o.p - pivot, swing), up) + pivot; o.n = spinZ(spinX(o.n, swing), up);
   }
   if (bone == 6 || bone == 7) {
-    o.p.z += s * side * 0.12 * walk; o.p.y += max(0.0, c * side) * 0.10 * walk;
-    o.p = o.p + vec3<f32>(0.0, max(0.0, c * side) * walk * 0.35 * -(o.p.z - 0.27), 0.0);
+    o.p.z += s * side * 0.12 * walk;
+    o.p.y += max(0.0, c * side) * walk * (0.10 - 0.35 * (o.p.z - 0.27));
   } else {
     // The hem is pushed by the legs, trails behind and ripples.
     let hem = 1.0 - smoothstep(0.08, 0.60, v.pos.y);
@@ -116,8 +115,9 @@ fn turn(p: vec3<f32>, lean: f32, yaw: f32) -> vec3<f32> {
 }
 fn placed(v: Vertex) -> Point {
   var o = posed(v);
-  o.p = turn(spinY(o.p * v.shape.xyx, v.place.w - f.right.w), v.shape.z, f.right.w) + v.place.xyz;
-  o.n = turn(spinY(o.n / v.shape.xyx, v.place.w - f.right.w), v.shape.z, f.right.w);
+  let yaw = v.place.w - f.right.w;
+  o.p = turn(spinY(o.p * v.shape.xyx, yaw), v.shape.z, f.right.w) + v.place.xyz;
+  o.n = turn(spinY(o.n / v.shape.xyx, yaw), v.shape.z, f.right.w);
   return o;
 }
 @vertex fn vs_main(v: Vertex) -> Lit {
@@ -250,8 +250,8 @@ struct FloorOut { @builtin(position) clip: vec4<f32>, @location(0) world: vec3<f
 }
 @fragment fn fs_floor(i: FloorOut) -> @location(0) vec4<f32> {
   let uv = i.world.xz * f.floorTint.w;
-  let tex = textureSample(floorColor, tiled, uv).rgb;
-  let k = textureSample(floorSurface, tiled, uv).rgb;
+  let tex = textureSample(floorColor, wrapped, uv).rgb;
+  let k = textureSample(floorSurface, wrapped, uv).rgb;
   let b = (k.xy * 2.0 - 1.0) * 1.6;
   var s: Surface;
   s.base = pow(tex, vec3<f32>(2.2)) * f.floorTint.rgb;

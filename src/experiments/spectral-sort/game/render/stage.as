@@ -3,9 +3,9 @@ import { Context } from "rive/host";
 import { COLOR_B, COLOR_G, COLOR_R, Model } from "../data/models";
 import { Room } from "../data/rooms";
 import { Ghost, KIND_BOSS, KIND_CHAINED, KIND_VEILED, KIND_WILD } from "../sim/line";
-import { BOARD_X, BOARD_Z, LANTERN_Y, Level, PLAYING, Shot, Sim } from "../sim/sim";
+import { BOARD_X, BOARD_Z, LANTERN_Y, Level, PLAYING, REACH, Shot, Sim } from "../sim/sim";
 import { Track } from "../sim/track";
-import { Actor, wrap } from "./actor";
+import { Actor, clamp, wrap } from "./actor";
 import { Batch } from "./batch";
 import { DECK, PathMesh } from "./path_mesh";
 import { LAMP_COUNT, Scene } from "./scene";
@@ -90,7 +90,11 @@ export class Stage {
         this.roofs = []; this.roofX = []; this.roofZ = []; this.roofY = []; this.ramps = [];
         for (let i = 0; i < level.tracks.length; i++) {
             let s = level.tracks[i], under: Array<f64> = [];
-            for (let d: f64 = 0; d < s.length; d += 0.4) { s.at(d); if (s.hidden) { under.push(d); } }
+            for (let d: f64 = 0; d < s.length; d += ROOF) {
+                s.at(d);
+                if (s.hidden) { under.push(d); }
+                if (s.y > 0.2) { this.ramps.push(s.x); this.ramps.push(s.y); this.ramps.push(s.z); }
+            }
             for (let k = 0; k < level.tracks.length; k++) {
                 let t = level.tracks[k], high: Array<f64> = [];
                 for (let q: f64 = 0; q < t.length; q += 0.4) { t.at(q); if (t.y > 0.9) { high.push(t.x); high.push(t.y); high.push(t.z); } }
@@ -104,7 +108,6 @@ export class Stage {
                 }
             }
             for (let q = 0; q < under.length; q++) { s.at(under[q]); this.roofX.push(s.x); this.roofZ.push(s.z); this.roofY.push(s.y); }
-            for (let d: f64 = 0; d < s.length; d += 0.4) { s.at(d); if (s.y > 0.2) { this.ramps.push(s.x); this.ramps.push(s.y); this.ramps.push(s.z); } }
             // The table keeps how far a ghost bows, so a frame only reads it.
             let bow: Array<f64> = [];
             for (let d: f64 = 0; d < s.length + ROOF; d += ROOF) {
@@ -133,7 +136,7 @@ export class Stage {
 
     /** Height of a shot on levels with bridges: over ramps, below decks, and up to the ghost it will meet. */
     private climb(sim: Sim, f: Shot): f64 {
-        let r = this.ramps, up: f64 = 0, first: f64 = 3.6, goal: f64 = 0;
+        let r = this.ramps, first: f64 = 3.6, goal: f64 = 0;
         if (r.length == 0) { return 0; }
         for (let i = 0; i < sim.lines.length; i++) {
             let line = sim.lines[i], t = line.track;
@@ -141,14 +144,15 @@ export class Stage {
                 if (line.ghosts[k].d < 0) { continue; }
                 t.at(line.ghosts[k].d);
                 let dx = t.x - f.x, dz = t.z - f.z, along = dx * f.dx + dz * f.dz;
-                if (t.hidden || along < 0 || along >= first || Math.abs(dx * f.dz - dz * f.dx) > 0.9) { continue; }
+                if (t.hidden || along < 0 || along >= first || Math.abs(dx * f.dz - dz * f.dx) > REACH) { continue; }
                 first = along; goal = t.y;
             }
         }
-        up = goal * ramp((3.6 - first) / 2.4);
+        let up = goal * ramp((3.6 - first) / 2.4);
         for (let i = 0; i < r.length; i += 3) {
-            if (r[i + 1] > 1.15) { continue; }
+            // Only ramps that the shot crosses, and only where it cannot go under.
             let dx = r[i] - f.x, dz = r[i + 2] - f.z;
+            if (r[i + 1] > 1.15 || Math.abs(dx * f.dz - dz * f.dx) > 0.95) { continue; }
             up = Math.max(up, (r[i + 1] + 0.1) * ramp((2.0 - Math.sqrt(dx * dx + dz * dz)) / 1.1));
         }
         return up;
@@ -266,7 +270,7 @@ export class Stage {
     private headingFor(tx: f64, tz: f64): f64 {
         // Walks along the runner, but turns the face a little to the camera, so the player can see who it is.
         let cam = this.scene.camera, way = Math.atan2(tx, tz);
-        return cam.yaw + Math.max(-0.72, Math.min(0.72, wrap(way - cam.yaw) * 0.45));
+        return cam.yaw + clamp(wrap(way - cam.yaw) * 0.45, 0.72);
     }
 
     private paint(b: Batch, c: i32): void { b.r = COLOR_R[c]; b.g = COLOR_G[c]; b.b = COLOR_B[c]; b.soft = 1; }
@@ -369,7 +373,7 @@ export class Stage {
                 }
                 // First a crouch, then a high jump over the line, so the ghosts that close the gap walk under it.
                 let j = Math.min(1, p.age / JUMP), crouch = Math.sin(Math.min(1, j * 2.6) * Math.PI) * 0.26, up = j < 0.28 ? 0.0 : (j - 0.28) / 0.72;
-                let ease = 1 - (1 - up) * (1 - up), away = Math.max(0, u);
+                let ease = 1 - (1 - up) * (1 - up), away = Math.max(0, u), wave = Math.sin(p.age * 17) * 0.35 * up;
                 this.paint(b, c);
                 b.still();
                 b.x = p.x + Math.sin(away * 5) * 0.06; b.z = p.z;
@@ -378,7 +382,7 @@ export class Stage {
                 let stretch = 1 - crouch + Math.sin(up * Math.PI) * 0.20, k = SIZE * (1 - away * away * away * 0.85) * (1 - p.low * Math.min(1, p.age / 0.3));
                 if (k < 0.05) { continue; }
                 b.tall = k * stretch; b.wide = k * (1 - (stretch - 1) * 0.6);
-                b.left = 0.3 + up * 2.0 + Math.sin(p.age * 17) * 0.35 * up; b.right = 0.3 + up * 2.0 - Math.sin(p.age * 17) * 0.35 * up;
+                b.left = 0.3 + up * 2.0 + wave; b.right = 0.3 + up * 2.0 - wave;
                 b.nod = -0.30 * up; b.tilt = Math.sin(p.age * 9) * 0.16 * up; b.blink = 0.75 * up;   // happy, almost closed eyes
                 b.swayZ = -0.15 + crouch; b.swayX = -away * 0.4;
                 b.glow = 0.25 + ease * 0.45 + away * 1.3; b.flash = Math.max(0, 0.22 - p.age * 2);
@@ -462,7 +466,7 @@ export class Stage {
         b.yaw = this.facing; b.wide = 1.04 + kick * 0.25; b.tall = 1.04 - kick * 0.45;
         b.add();
         // The next ghost waits beside the lantern and hops into the bowl after a shot.
-        let u = this.seat, hop = u * u * (3 - 2 * u);
+        let u = this.seat, hop = ramp(u);
         let nx = this.nextX = x + cam.rx * NEXT_X + Math.sin(cam.yaw) * NEXT_Z, nz = this.nextZ = z + cam.rz * NEXT_X + Math.cos(cam.yaw) * NEXT_Z;
         let r = this.rider, w = this.waiting, ready = Math.max(0, 1 - (1 - u) * 1.2);
         if (sim.state != PLAYING) { r.joy = sim.candles > 0 ? 1 : 0; w.joy = r.joy; r.fear = 1 - r.joy; w.fear = r.fear; } else { r.joy = w.joy = r.fear = w.fear = 0; }
@@ -473,6 +477,11 @@ export class Stage {
         // With a swap both ghosts change places. After a shot a new one pops up from the floor.
         if (this.swapping && u < 1) { this.sit(b, w, sim.next, toX + (nx - toX) * hop, 0.38 - 0.33 * hop + Math.sin(u * Math.PI) * 0.5, toZ + (nz - toZ) * hop, 0.82 - 0.12 * hop, want, 0.4, dt); }
         else { this.sit(b, w, sim.next, nx, 0.05 + Math.sin(ready * Math.PI) * 0.25, nz, 0.70 * ready, want, 0.4, dt); }
+        // It ducks when a shot flies over it.
+        let near: f64 = 9;
+        for (let i = 0; i < sim.flights.length; i++) { let f = sim.flights[i]; near = Math.min(near, Math.sqrt((f.x - nx) * (f.x - nx) + (f.z - nz) * (f.z - nz))); }
+        let dodge = ramp((1.4 - near) / 0.7);
+        b.tall *= 1 - dodge * 0.72; b.wide *= 1 + dodge * 0.15;
         b.add();
         b.still();
     }
@@ -488,7 +497,8 @@ export class Stage {
 
     /** The next ghost hops into the bowl, or both change places. */
     reload(swap: bool = false): void {
-        this.seat = 0; this.swapping = swap;
+        // A second swap during the first one turns the hop around.
+        this.seat = swap && this.swapping ? 1 - this.seat : 0; this.swapping = swap;
         let r = this.rider;
         this.rider = this.waiting; this.waiting = r;
         if (!swap) { r.reset(++this.turns); }
@@ -513,7 +523,7 @@ export class Stage {
                 b.add();
             }
             let n = <i32>Math.floor(dt * 120 + s.rand());
-            for (let i = 0; i < n && dt > 0; i++) {
+            for (let i = 0; i < n; i++) {
                 let p = s.spawn(i % 2 == 0 ? SOFT : STAR, f.x + (s.rand() - 0.5) * 0.4, up + 0.4 + s.rand() * 0.4, f.z + (s.rand() - 0.5) * 0.4, 0.34, 0.32,
                     COLOR_R[c] * 1.4 + 0.1, COLOR_G[c] * 1.4 + 0.1, COLOR_B[c] * 1.4 + 0.1);
                 p.vx = -f.dx * 3; p.vz = -f.dz * 3; p.grow = -0.6;

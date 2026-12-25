@@ -177,7 +177,7 @@ export class Scene {
         for (let i = 0; i < this.floors.length; i++) { this.floors[i].release(); }
         this.floors = [this.textures.flat(this.images[0].view()!, 1024), this.textures.flat(this.images[1].view()!, 512)];
         this.floorGroup = new GPUBindGroup(this.floorLayout, [],
-            [new GPUBindGroupTexture(0, this.floors[0].view()), new GPUBindGroupTexture(1, this.floors[1].view())], [new GPUBindGroupSampler(2, this.tiled)]);
+            [new GPUBindGroupTexture(0, this.floors[0].view()), new GPUBindGroupTexture(1, this.floors[1].view())]);
         return true;
     }
 

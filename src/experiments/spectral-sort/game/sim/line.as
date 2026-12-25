@@ -153,13 +153,13 @@ export class Line {
         return this.hi - this.lo + 2;
     }
 
-    /** The color that ghost i matches with. A wild ghost takes the color of its best neighbor. */
     /** Place of the boss in the line, or -1. */
     get boss(): i32 {
         for (let k = 0; k < this.count; k++) { if (this.ghosts[k].kind == KIND_BOSS) { return k; } }
         return -1;
     }
 
+    /** The color that ghost i matches with. A wild ghost takes the color of its best neighbor. */
     colorAt(i: i32): i32 {
         if (this.ghosts[i].kind != KIND_WILD) { return this.ghosts[i].color; }
         let best = this.ghosts[i].color, size = 0;

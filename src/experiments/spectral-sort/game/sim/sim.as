@@ -9,6 +9,7 @@ import {
 
 export const STEP: f64 = 1.0 / 120.0;
 const RADIUS: f64 = 0.46;
+export const REACH: f64 = RADIUS * 1.72;   // a shot hits a ghost that is this near to its way
 export const BOARD_X: f64 = 8.6;
 export const BOARD_Z: f64 = 5.4;
 const SHOT_SPEED: f64 = 24;
@@ -287,9 +288,11 @@ export class Sim {
             g.joining = false;
             // A match by a shot starts a new chain, but it does not cut one that still runs.
             if (!line.rushing) { line.chain = 0; }
+            line.track.at(g.d);
+            let x = line.track.x, y = line.track.y, z = line.track.z;
             if (this.match(i, k, false)) {
                 this.streak++;
-                if (this.streak % 5 == 0) { this.events.push(EV_STREAK, this.streak, 0, 0, line.track.x, line.track.y, line.track.z); }
+                if (this.streak % 5 == 0) { this.events.push(EV_STREAK, this.streak, 0, 0, x, y, z); }
             } else { this.streak = 0; }
             break;
         }
@@ -304,7 +307,8 @@ export class Sim {
             // A match removes ghosts, so the search for the next closed gap starts again.
             if (line.attracts(k) && this.match(i, k, true)) { k = -1; }
         }
-        if (line.count > 0 && line.left <= 0) { this.breach(i); }
+        // After a breach the line walks back, so one visit to the door costs one candle.
+        if (line.count > 0 && line.left <= 0 && this.reverse <= 0) { this.breach(i); }
     }
 
     private match(i: i32, k: i32, chain: bool): bool {
@@ -461,7 +465,7 @@ export class Sim {
     trace(x: f64, z: f64, dx: f64, dz: f64, reach: f64): bool {
         let best = reach;
         this.hitLine = -1;
-        let r = RADIUS * 1.72;
+        let r = REACH;
         for (let i = 0; i < this.lines.length; i++) {
             let line = this.lines[i], t = line.track;
             for (let k = 0; k < line.count; k++) {
