@@ -524,7 +524,7 @@ export class Stage {
             }
             let n = <i32>Math.floor(dt * 120 + s.rand());
             for (let i = 0; i < n; i++) {
-                let p = s.spawn(i % 2 == 0 ? SOFT : STAR, f.x + (s.rand() - 0.5) * 0.4, up + 0.4 + s.rand() * 0.4, f.z + (s.rand() - 0.5) * 0.4, 0.34, 0.32,
+                let p = s.spawn(s.rand() < 0.5 ? SOFT : STAR, f.x + (s.rand() - 0.5) * 0.4, up + 0.4 + s.rand() * 0.4, f.z + (s.rand() - 0.5) * 0.4, 0.34, 0.32,
                     COLOR_R[c] * 1.4 + 0.1, COLOR_G[c] * 1.4 + 0.1, COLOR_B[c] * 1.4 + 0.1);
                 p.vx = -f.dx * 3; p.vz = -f.dz * 3; p.grow = -0.6;
             }
