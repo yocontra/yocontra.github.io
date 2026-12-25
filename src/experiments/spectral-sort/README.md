@@ -119,6 +119,7 @@ With the new signed file, also change `web/Game.tsx`:
 Store builds are open work: iOS, tvOS, macOS, Android and TV hosts that use the Rive native runtimes with GPU Canvas,
 and a Rive plan without the splash screen.
 
-iOS has no just-in-time compiler. There, the plain scripts run in an interpreter, and one call can pass the 200 ms limit.
-Compile them for each app build with `rive aot <file> --ios` or `--android`. Test it with
+iOS has no just-in-time compiler. There, scripts that are not compiled run in a slow interpreter. The game
+works in it on a simulator, but only because long searches run in parts (see `rays` in `sim/bot.as`). For speed, compile
+them for each app build with `rive aot <file> --ios` or `--android`. Test it with
 `rive game --aot --device=<simulator>`.

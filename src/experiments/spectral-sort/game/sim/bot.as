@@ -12,6 +12,14 @@ export class Bot {
     private pace: f64;   // seconds between shots
     private error: f64;  // aim error in radians
     private sight: f64;  // part of the targets that it sees, people miss many
+    private ray: i32 = 0;       // next direction to look at
+    private best: f64 = -1;     // best target so far
+    private bestX: f64 = 0;
+    private bestZ: f64 = 1;
+    private swap: bool = false;
+
+    /** Directions that it looks at in one step. The demo uses few, because a full look takes long without compiled code. */
+    rays: i32 = RAYS;
 
     constructor(sim: Sim, pace: f64, error: f64, seed: i32, sight: f64 = 1) {
         this.sim = sim; this.pace = pace; this.error = error; this.sight = sight;
@@ -26,16 +34,20 @@ export class Bot {
         let s = this.sim;
         this.wait -= dt;
         if (this.wait <= 0 && s.state == PLAYING) {
+            this.look();
+            if (this.ray < RAYS) { return; }
             this.wait = this.pace * (0.7 + 0.6 * this.rng.unit());
             this.shoot();
         }
     }
 
-    private shoot(): void {
+    /** Looks at the next directions and keeps the best target. */
+    private look(): void {
         let s = this.sim;
-        if (s.ready && s.danger) { s.arm(); }
-        let bestX: f64 = 0, bestZ: f64 = 1, best: f64 = -1, swap = false;
-        for (let k = 0; k < RAYS; k++) {
+        if (this.ray >= RAYS) { this.ray = 0; this.best = -1; }
+        let from = this.ray;
+        this.ray = Math.min(RAYS, from + this.rays) as i32;
+        for (let k = from; k < this.ray; k++) {
             if (this.sight < 1 && this.rng.unit() > this.sight) { continue; }
             let a = <f64>k / <f64>RAYS * 6.283185307;
             let dx = Math.cos(a), dz = Math.sin(a);
@@ -44,12 +56,17 @@ export class Bot {
             let urgent = s.lines[i].ghosts[at].d / s.lines[i].track.length;
             for (let c = 0; c < 2; c++) {
                 let v = this.value(i, at, front, c == 0 ? s.held : s.next) + urgent * 0.8 - <f64>c * 0.05;
-                if (v > best) { best = v; bestX = dx; bestZ = dz; swap = c == 1; }
+                if (v > this.best) { this.best = v; this.bestX = dx; this.bestZ = dz; this.swap = c == 1; }
             }
         }
-        if (best < 0) { return; }
-        if (swap && !s.armed) { s.swap(); }
-        s.aim(s.level.lanternX + bestX, s.level.lanternZ + bestZ);
+    }
+
+    private shoot(): void {
+        let s = this.sim;
+        if (this.best < 0) { return; }
+        if (s.ready && s.danger) { s.arm(); }
+        if (this.swap && !s.armed) { s.swap(); }
+        s.aim(s.level.lanternX + this.bestX, s.level.lanternZ + this.bestZ);
         s.turn((this.rng.unit() - 0.5) * 2 * this.error);
         s.fire();
     }

@@ -135,6 +135,7 @@ export class App {
         this.sim.aim(t.x, t.z);
         this.pilot = null;
         this.bot = demo ? new Bot(this.sim, 1.0, 0.015, 9) : null;
+        if (this.bot != null) { this.bot!.rays = 3; }
         this.ended = 0; this.kept = false; this.shownScore = 0;
     }
 
@@ -260,7 +261,7 @@ export class App {
         let s = this.sim;
         if (this.bot != null) {
             // The demo starts over before it ends.
-            let n = Math.min(6, Math.round(dt / STEP));
+            let n = Math.min(4, Math.round(dt / STEP));
             for (let i = 0; i < n; i++) { this.bot!.step(STEP); }
             s.events.clear();
             if (s.state != PLAYING && this.fading != 1) {
