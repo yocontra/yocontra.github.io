@@ -1,0 +1,82 @@
+// An authored path. Control points become a smooth curve, sampled at equal distances.
+// Points are x, y, z, hidden: y lifts bridges, hidden marks tunnels that block shots.
+const STEP: f64 = 0.05;
+const STRIDE: i32 = 4;
+const FINE: i32 = 48;
+
+export class Track {
+    length: f64 = 0;
+    count: i32 = 0;
+    private data: Array<f64> = [];
+
+    // Results of the last at() call.
+    x: f64 = 0;
+    y: f64 = 0;
+    z: f64 = 0;
+    tx: f64 = 0;
+    tz: f64 = 1;
+    hidden: bool = false;
+
+    constructor(points: Array<f64>) {
+        let n = points.length / STRIDE;
+        let px = points[0], py = points[1], pz = points[2];
+        let carry: f64 = 0;
+        this.push(px, py, pz, points[3]);
+        for (let i = 0; i < n - 1; i++) {
+            let a = i > 0 ? i - 1 : 0;
+            let d = i + 2 < n ? i + 2 : n - 1;
+            for (let k = 1; k <= FINE; k++) {
+                let t = <f64>k / <f64>FINE;
+                let x = spline(points, a, i, d, 0, t);
+                let y = spline(points, a, i, d, 1, t);
+                let z = spline(points, a, i, d, 2, t);
+                let h = points[(t < 0.5 ? i : i + 1) * STRIDE + 3];
+                let dx = x - px, dy = y - py, dz = z - pz;
+                let len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                let at = STEP - carry;
+                while (at <= len) {
+                    let u = at / len;
+                    this.push(px + dx * u, py + dy * u, pz + dz * u, h);
+                    at += STEP;
+                }
+                carry = len - (at - STEP);
+                px = x; py = y; pz = z;
+            }
+        }
+        this.length = <f64>(this.count - 1) * STEP;
+    }
+
+    private push(x: f64, y: f64, z: f64, h: f64): void {
+        this.data.push(x);
+        this.data.push(y);
+        this.data.push(z);
+        this.data.push(h);
+        this.count++;
+    }
+
+    /** Reads position, heading and cover at a distance. Off the ends it continues straight. */
+    at(d: f64): void {
+        let last = this.count - 1;
+        let f = d / STEP;
+        let i = <i32>Math.floor(f);
+        if (i < 0) { i = 0; }
+        if (i > last - 1) { i = last - 1; }
+        let u = f - <f64>i;
+        let o = i * STRIDE;
+        let g = this.data;
+        let dx = g[o + 4] - g[o], dy = g[o + 5] - g[o + 1], dz = g[o + 6] - g[o + 2];
+        this.x = g[o] + dx * u;
+        this.y = g[o + 1] + dy * u;
+        this.z = g[o + 2] + dz * u;
+        let l = Math.sqrt(dx * dx + dz * dz);
+        if (l > 0.000001) { this.tx = dx / l; this.tz = dz / l; }
+        this.hidden = g[o + 3] > 0.5;
+    }
+}
+
+function spline(p: Array<f64>, a: i32, b: i32, d: i32, k: i32, t: f64): f64 {
+    let p0 = p[a * STRIDE + k], p1 = p[b * STRIDE + k], p2 = p[(b + 1) * STRIDE + k], p3 = p[d * STRIDE + k];
+    let t2 = t * t, t3 = t2 * t;
+    return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+        + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
+}
