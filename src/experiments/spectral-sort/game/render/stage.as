@@ -2,9 +2,10 @@
 import { Context } from "rive/host";
 import { COLOR_B, COLOR_G, COLOR_R, Model } from "../data/models";
 import { Room } from "../data/rooms";
-import { Ghost, KIND_CHAINED, KIND_VEILED, KIND_WILD } from "../sim/line";
+import { Ghost, KIND_BOSS, KIND_CHAINED, KIND_VEILED, KIND_WILD } from "../sim/line";
 import { BOARD_X, BOARD_Z, LANTERN_Y, Level, PLAYING, Sim } from "../sim/sim";
 import { Track } from "../sim/track";
+import { Actor, wrap } from "./actor";
 import { Batch } from "./batch";
 import { DECK, PathMesh } from "./path_mesh";
 import { LAMP_COUNT, Scene } from "./scene";
@@ -14,13 +15,20 @@ const LEAN: f64 = 0.36;
 const SLOT_X: StaticArray<f64> = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0.35, -0.42, -1.10];
 const SLOT_Z: StaticArray<f64> = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.10, 1.13, 1.22, 1.22, 1.08];
 
-/** A freed ghost on its way up. */
+const SIZE: f64 = 0.93;
+const NEXT_X: f64 = -1.02;   // where the next ghost waits beside the lantern, to the left and behind
+const NEXT_Z: f64 = 0.55;
+
+/** A freed ghost: it jumps with its arms up, turns around once and floats away. */
 class Spirit {
     color: i32 = 0;
     x: f64 = 0; y: f64 = 0; z: f64 = 0;
-    age: f64 = 0;
+    age: f64 = 0;       // since the match
+    wait: f64 = 0;      // before it leaves
+    side: f64 = 1;
 }
-const RISE: f64 = 0.62;
+const JUMP: f64 = 0.26;
+const RISE: f64 = 0.85;
 
 export class Stage {
     scene: Scene;
@@ -28,7 +36,19 @@ export class Stage {
     private lampX: Array<f64> = [];
     private lampZ: Array<f64> = [];
     private facing: f64 = 0;   // smooth lantern heading
-    private seat: f64 = 1;     // the next ghost hops into the bowl
+    private facingV: f64 = 0;
+    private kick: f64 = 0;     // spring of the lantern after a shot
+    private kickV: f64 = 0;
+    private seat: f64 = 1;     // 0 to 1: the next ghost hops into the bowl
+    private swapping: bool = false;
+    private cast: Map<i32, Actor> = new Map<i32, Actor>();   // by line and ghost
+    private spare: Array<Actor> = [];
+    private frame: i32 = 0;
+    private roofs: Array<Array<f64>> = [];  // distances under a bridge, for each line
+    private rider: Actor = new Actor();
+    private waiting: Actor = new Actor();
+    private doorOpen: Array<f64> = [];
+    private doorPulse: f64 = 0;
 
     private spirits: Array<Spirit> = [];
 
@@ -41,6 +61,10 @@ export class Stage {
         s.paths = [];
         s.sparks.clear();
         this.spirits.length = 0;
+        this.cast.clear();
+        this.rider.reset(3); this.waiting.reset(8);
+        this.doorOpen = [];
+        for (let i = 0; i < level.tracks.length; i++) { this.doorOpen.push(0); }
         this.lampX = []; this.lampZ = [];
         for (let i = 0; i < level.tracks.length; i++) { s.paths.push(new PathMesh(level.tracks[i])); }
         let b = s.props;
@@ -49,6 +73,34 @@ export class Stage {
         for (let i = 0; i < level.tracks.length; i++) { this.door(level.tracks[i], b); }
         for (let i = 0; i < room.props.length; i++) { this.furnish(room.props[i], i, level, b); }
         this.facing = Math.atan2(0, 1);
+        this.findRoofs(level);
+    }
+
+    /** Finds where a path runs under a bridge. */
+    private findRoofs(level: Level): void {
+        this.roofs = [];
+        for (let i = 0; i < level.tracks.length; i++) {
+            let s = level.tracks[i], under: Array<f64> = [];
+            for (let k = 0; k < level.tracks.length; k++) {
+                let t = level.tracks[k];
+                for (let d: f64 = 0; d < s.length; d += 0.4) {
+                    s.at(d);
+                    let x = s.x, y = s.y, z = s.z;
+                    for (let q: f64 = 0; q < t.length; q += 0.4) {
+                        t.at(q);
+                        if (t.y - y > 0.9 && (t.x - x) * (t.x - x) + (t.z - z) * (t.z - z) < 0.16) { under.push(d); break; }
+                    }
+                }
+            }
+            this.roofs.push(under);
+        }
+    }
+
+    /** 1 under a bridge, 0 far from it. */
+    private duck(line: i32, d: f64): f64 {
+        let near: f64 = 9, r = this.roofs[line];
+        for (let i = 0; i < r.length; i++) { near = Math.min(near, Math.abs(r[i] - d)); }
+        return Math.max(0, Math.min(1, (2.3 - near) / 0.9));
     }
 
     private door(t: Track, b: Batch): void {
@@ -121,101 +173,190 @@ export class Stage {
         s.camera.place(s.time);
         s.sparks.begin(dt);
         s.actors.clear();
-        this.ghosts(sim);
+        let size = aiming && sim.state == PLAYING && !sim.armed ? sim.landing() : 0;
+        this.ghosts(sim, dt, size >= 3);
         this.lantern(sim, dt);
         this.shots(sim);
         this.rise(dt);
+        this.doors(sim, dt);
         this.dust(dt);
         if (sim.wispLeft > 0) { this.wisp(sim); }
-        if (aiming && sim.state == PLAYING) { this.aim(sim); }
+        if (aiming && sim.state == PLAYING) { this.aim(sim, size); }
         this.lamps(sim);
     }
 
-    private yawFor(tx: f64, tz: f64): f64 {
-        // Faces the camera, turned a little toward the walk.
-        let cam = this.scene.camera;
-        return cam.yaw + (tx * cam.rx + tz * cam.rz) * 0.55;
+    /** Pushes the ghosts around a place. */
+    jolt(sim: Sim, x: f64, z: f64, reach: f64, power: f64): void {
+        for (let i = 0; i < sim.lines.length; i++) {
+            let line = sim.lines[i];
+            for (let k = 0; k < line.count; k++) {
+                let g = line.ghosts[k], id = g.id * 2 + i;
+                if (g.d < 0 || !this.cast.has(id)) { continue; }
+                line.track.at(g.d);
+                let dx = line.track.x - x, dz = line.track.z - z, d = Math.sqrt(dx * dx + dz * dz);
+                if (d < reach) { this.cast.get(id).jolt(dx / Math.max(0.2, d), dz / Math.max(0.2, d), power * (1 - d / reach)); }
+            }
+        }
+    }
+
+    private actor(id: i32): Actor {
+        if (this.cast.has(id)) { return this.cast.get(id); }
+        let a = this.spare.length > 0 ? this.spare.pop() : new Actor();
+        a.reset(id);
+        this.cast.set(id, a);
+        return a;
+    }
+
+    /** Where the next ghost waits. */
+    nextX: f64 = 0;
+    nextZ: f64 = 0;
+
+    private headingFor(tx: f64, tz: f64): f64 {
+        // Walks along the runner, but turns the face a little to the camera, so the player can see who it is.
+        let cam = this.scene.camera, way = Math.atan2(tx, tz);
+        return cam.yaw + Math.max(-1.15, Math.min(1.15, wrap(way - cam.yaw) * 0.62));
     }
 
     private paint(b: Batch, c: i32): void { b.r = COLOR_R[c]; b.g = COLOR_G[c]; b.b = COLOR_B[c]; b.soft = 1; }
 
-    private ghosts(sim: Sim): void {
+    private ghosts(sim: Sim, dt: f64, match: bool): void {
         let b = this.scene.actors;
-        for (let c = 0; c < 5; c++) {
+        this.frame++;
+        for (let c = 0; c <= Model.host; c++) {
             b.mesh(c);
             for (let i = 0; i < sim.lines.length; i++) {
                 let line = sim.lines[i];
                 for (let k = 0; k < line.count; k++) {
                     let g = line.ghosts[k];
-                    let shape = g.kind == KIND_VEILED || g.kind == KIND_WILD ? Model.sheet : g.color;
-                    if (shape == c) { this.ghost(b, line.track, g); }
+                    let shape = g.kind == KIND_BOSS ? Model.host : g.kind == KIND_VEILED || g.kind == KIND_WILD ? Model.sheet : g.color;
+                    if (shape == c) { this.ghost(b, sim, line.track, g, g.id * 2 + i, dt, match && i == sim.landLine && k >= sim.landLo && k <= sim.landHi); }
                 }
             }
         }
+        if (this.frame % 90 == 0) { this.forget(); }
         this.extras(sim, b);
     }
 
-    private ghost(b: Batch, t: Track, g: Ghost): void {
+    /** Takes back the actors of ghosts that left. */
+    private forget(): void {
+        let ids = this.cast.keys();
+        for (let i = 0; i < ids.length; i++) {
+            let a = this.cast.get(ids[i]);
+            if (a.seen < this.frame - 60) { this.spare.push(a); this.cast.delete(ids[i]); }
+        }
+    }
+
+    private ghost(b: Batch, sim: Sim, t: Track, g: Ghost, id: i32, dt: f64, chosen: bool): void {
         if (g.d < 0) { return; }
         t.at(g.d);
-        let time = this.scene.time, step = g.d * 3.4;
-        let near = Math.max(0, 1 - (t.length - g.d) / 1.2);
-        let u = 1 - (1 - g.size) * (1 - g.size);
-        let grow = Math.min(1, g.d * 1.6 + 0.2) * (1 - near * 0.5);
-        b.x = t.x; b.z = t.z;
-        if (g.joining) { b.x = g.fromX + (t.x - g.fromX) * u; b.z = g.fromZ + (t.z - g.fromZ) * u; }
-        // Small bouncy steps, with squash when a foot lands.
-        let hop = Math.abs(Math.sin(step));
-        b.y = t.y + DECK + 0.03 + hop * 0.10;
-        b.yaw = this.yawFor(t.tx, t.tz) + Math.sin(step) * 0.10;
-        b.lean = LEAN + Math.cos(step * 2) * 0.03;
-        let squash = 0.94 + hop * 0.08 + (g.joining ? Math.sin(u * Math.PI) * 0.18 : 0);
-        b.tall = 0.93 * grow * squash; b.wide = 0.93 * grow * (2 - squash);
-        b.phase = <f64>g.id * 1.7;
-        b.glow = 0; b.flash = 0;
+        let time = this.scene.time, left = t.length - g.d, a = this.actor(id);
+        a.seen = this.frame;
+        let x = t.x, z = t.z, y = t.y + DECK;
+        // It comes out of the dark at the start and becomes small in the door.
+        let size = SIZE * g.span * Math.min(1, g.d * 1.6 + 0.2) * (1 - Math.max(0, 1 - left / 1.2) * 0.5);
+        if (g.joining) {
+            // It hops over its new neighbors and grows as they make room, so nothing overlaps.
+            let u = g.size;
+            x = g.fromX + (t.x - g.fromX) * u; z = g.fromZ + (t.z - g.fromZ) * u;
+            y += Math.sin(Math.min(1, 0.35 + u * 0.65) * Math.PI) * 0.85;
+            size *= 0.45 + 0.55 * u;
+        }
+        a.fear += ((left < sim.near(id % 2) * 0.6 ? 1.0 : 0.0) - a.fear) * Math.min(1, dt * 4);
+        a.joy += ((chosen ? 1.0 : 0.0) - a.joy) * Math.min(1, dt * 12);
+        // Ghosts near a shot look at it. Ghosts in the way of the aim look at the lantern.
+        let lx = sim.level.lanternX - x, lz = sim.level.lanternZ - z, alert = chosen ? 1.0 : 0.0;
+        for (let i = 0; i < sim.flights.length; i++) {
+            let f = sim.flights[i], dx = f.x - x, dz = f.z - z;
+            if (dx * dx + dz * dz < 12) { lx = dx; lz = dz; alert = 1; }
+        }
+        a.move(x, z, this.headingFor(t.tx, t.tz), Math.atan2(lx, lz), alert, time, dt);
+        b.still();
+        b.x = x; b.z = z; b.lean = LEAN;
+        b.y = y + a.pose(b, size, time);
         this.paint(b, g.color);
-        if (g.kind == KIND_VEILED) { b.r = 0.16; b.g = 0.17; b.b = 0.24; }
+        if (g.kind == KIND_BOSS) {
+            // The boss is too tall for a bridge, so it bows.
+            b.r = 0.42; b.g = 0.08; b.b = 0.55;
+            let low = this.duck(id % 2, g.d);
+            b.tall *= 1 - low * 0.40; b.wide *= 1 + low * 0.06; b.nod += low * 0.25;
+        }
+        else if (g.kind == KIND_VEILED) { b.r = 0.16; b.g = 0.17; b.b = 0.24; }
         else if (g.kind == KIND_WILD) {
             let h = time * 2.2 + <f64>g.id;
             b.r = 0.55 + 0.45 * Math.sin(h); b.g = 0.55 + 0.45 * Math.sin(h + 2.1); b.b = 0.55 + 0.45 * Math.sin(h + 4.2);
             b.glow = 0.9;
         }
         if (g.power > 0) { b.glow = 0.5 + 0.35 * Math.sin(time * 5); }
+        b.glow += a.joy * 0.55;
         b.add();
     }
 
-    /** Sends a ghost up and away after a wait. */
+    /** Sends a ghost up and away. All of a group jump together, then they leave one after the other. */
     ascend(color: i32, x: f64, y: f64, z: f64, wait: f64): void {
         let p = new Spirit();
-        p.color = color; p.x = x; p.y = y; p.z = z; p.age = -wait;
+        p.color = color; p.x = x; p.y = y; p.z = z; p.wait = JUMP + wait; p.side = this.spirits.length % 2 == 0 ? 1 : -1;
         this.spirits.push(p);
     }
 
     private rise(dt: f64): void {
-        let b = this.scene.actors, s = this.scene.sparks;
+        let b = this.scene.actors, s = this.scene.sparks, time = this.scene.time;
         for (let c = 0; c < 5; c++) {
             b.mesh(c);
             for (let i = 0; i < this.spirits.length; i++) {
                 let p = this.spirits[i];
                 if (p.color != c) { continue; }
-                let before = p.age;
+                let before = p.age, r = COLOR_R[c] * 1.5 + 0.1, g = COLOR_G[c] * 1.5 + 0.1, l = COLOR_B[c] * 1.5 + 0.1;
                 p.age += dt;
-                if (before < 0 && p.age >= 0) { s.burst(7, p.x, p.y + 0.5, p.z, 3, COLOR_R[c] * 1.5 + 0.1, COLOR_G[c] * 1.5 + 0.1, COLOR_B[c] * 1.5 + 0.1); }
-                if (p.age >= RISE) {
-                    s.spawn(STAR, p.x, p.y + 2.5, p.z, 0.5, 0.25, 1.6, 1.5, 1.2);
+                if (before < p.wait && p.age >= p.wait) { s.burst(9, p.x, p.y + 1.9, p.z, 3, r, g, l); s.ring(p.x, p.y + 0.15, p.z, 0.8, 0.35, r * 0.6, g * 0.6, l * 0.6); }
+                let u = (p.age - p.wait) / RISE;
+                if (u >= 1) {
+                    s.spawn(STAR, p.x, p.y + 4.1, p.z, 0.6, 0.3, 1.8, 1.7, 1.3);
                     this.spirits.splice(i--, 1);
                     continue;
                 }
-                let u = Math.max(0, p.age) / RISE, jump = Math.sin(Math.min(1, u * 4) * Math.PI) * 0.35;
+                // First a crouch, then a high jump over the line, so the ghosts that close the gap walk under it.
+                let j = Math.min(1, p.age / JUMP), crouch = Math.sin(Math.min(1, j * 2.6) * Math.PI) * 0.26, up = j < 0.28 ? 0.0 : (j - 0.28) / 0.72;
+                let ease = 1 - (1 - up) * (1 - up), away = Math.max(0, u);
                 this.paint(b, c);
-                b.x = p.x; b.y = p.y + DECK + u * u * 2.5; b.z = p.z;
-                b.yaw = this.scene.camera.yaw + u * u * 9; b.lean = LEAN; b.phase = p.x;
-                b.wide = 0.93 * (1 + jump) * (1 - u * u); b.tall = 0.93 * (1 + jump * 0.6 + u * 0.7) * (1 - u * u * u * 0.7);
-                b.glow = 0.35 + u * 1.5; b.flash = p.age >= 0 ? Math.max(0, 0.7 - u * 5) : 0;
+                b.still();
+                b.x = p.x + Math.sin(away * 5) * 0.22 * p.side; b.z = p.z;
+                b.y = p.y + DECK + ease * 1.45 + Math.sin(time * 6 + p.x * 3) * 0.05 * ease + away * away * 2.4;
+                b.yaw = this.scene.camera.yaw + (1 - (1 - away) * (1 - away)) * Math.PI * 2 * p.side; b.lean = LEAN; b.phase = p.age * 14; b.walk = up * (1 - away * 0.6);
+                let stretch = 1 - crouch + Math.sin(up * Math.PI) * 0.20, k = SIZE * (1 - away * away * away * 0.85);
+                b.tall = k * stretch; b.wide = k * (1 - (stretch - 1) * 0.6);
+                b.left = 0.3 + up * 2.0 + Math.sin(p.age * 17) * 0.35 * up; b.right = 0.3 + up * 2.0 - Math.sin(p.age * 17) * 0.35 * up;
+                b.nod = -0.30 * up; b.tilt = Math.sin(p.age * 9) * 0.16 * up; b.blink = 0.75 * up;   // happy, almost closed eyes
+                b.swayZ = -0.15 + crouch; b.swayX = -away * 0.4 * p.side;
+                b.glow = 0.25 + ease * 0.45 + away * 1.3; b.flash = Math.max(0, 0.22 - p.age * 2);
+                b.add();
+                if (away > 0 && s.rand() < dt * 34) {
+                    let q = s.spawn(SOFT, b.x + (s.rand() - 0.5) * 0.4, b.y + 0.2, b.z, 0.20, 0.45, r * 0.7, g * 0.7, l * 0.7);
+                    q.vy = -0.5; q.grow = -0.3;
+                }
+            }
+        }
+        b.still();
+    }
+
+    /** The two leaves of each door swing open when a ghost is near. */
+    private doors(sim: Sim, dt: f64): void {
+        let b = this.scene.actors;
+        this.doorPulse += dt * (2 + this.scene.danger * 9);
+        b.mesh(Model.leaf);
+        for (let i = 0; i < sim.lines.length; i++) {
+            let t = sim.lines[i].track, near = sim.near(i), left = sim.lines[i].left;
+            let want = left < near ? 0.25 + 0.75 * Math.min(1, (near - left) / near * 1.5) : 0.10;
+            this.doorOpen[i] = this.doorOpen[i] + (want + Math.sin(this.doorPulse) * 0.035 * (left < near ? 2.0 : 1.0) - this.doorOpen[i]) * Math.min(1, dt * 5);
+            t.at(t.length);
+            let yaw = Math.atan2(-t.tx, -t.tz), c = Math.cos(yaw), s = Math.sin(yaw), x = t.x + t.tx * 0.35, z = t.z + t.tz * 0.35;
+            for (let side: f64 = -1; side <= 1; side += 2) {
+                let ox = side * 0.79 * 0.92, oz = 0.22;
+                b.x = x + ox * c + oz * s; b.z = z + oz * c - ox * s; b.y = t.y + 0.02;
+                b.yaw = yaw + (side < 0 ? -this.doorOpen[i] * 1.75 : Math.PI + this.doorOpen[i] * 1.75);
+                b.wide = 0.92; b.tall = 0.92;
                 b.add();
             }
         }
-        b.flash = 0;
     }
 
     private dust(dt: f64): void {
@@ -235,10 +376,10 @@ export class Stage {
                     let g = line.ghosts[k];
                     if (g.d < 0.4 || (m == 0 ? g.kind != KIND_CHAINED : g.power != m)) { continue; }
                     t.at(g.d);
-                    let up = m == 0 ? 0.12 : 1.22 + 0.07 * Math.sin(this.scene.time * 3 + <f64>g.id);
+                    let up = m == 0 ? 0.12 : 1.50 + 0.06 * Math.sin(this.scene.time * 3 + <f64>g.id);
                     b.x = t.x - this.scene.camera.fx * (m == 0 ? 0 : -0.2); b.z = t.z; b.y = t.y + DECK + up;
-                    b.yaw = m == 0 ? this.yawFor(t.tx, t.tz) : this.scene.camera.yaw + Math.sin(this.scene.time * 2) * 0.4;
-                    b.lean = LEAN; b.wide = b.tall = m == 0 ? 1.0 : 1.05; b.glow = 0;
+                    b.yaw = m == 0 ? this.headingFor(t.tx, t.tz) : this.scene.camera.yaw + Math.sin(this.scene.time * 2) * 0.4;
+                    b.lean = LEAN; b.wide = b.tall = m == 0 ? SIZE : 1.05; b.glow = 0;
                     b.add();
                 }
             }
@@ -246,31 +387,50 @@ export class Stage {
     }
 
     private lantern(sim: Sim, dt: f64): void {
-        let b = this.scene.actors, x = sim.level.lanternX, z = sim.level.lanternZ;
-        let want = Math.atan2(sim.aimX, sim.aimZ), diff = want - this.facing;
-        while (diff > Math.PI) { diff -= Math.PI * 2; }
-        while (diff < -Math.PI) { diff += Math.PI * 2; }
-        this.facing += diff * Math.min(1, dt * 28);
-        this.recoil = Math.max(0, this.recoil - dt * 5);
-        this.seat = Math.min(1, this.seat + dt * 6);
-        let kick = this.recoil * this.recoil * 0.28;
+        let b = this.scene.actors, x = sim.level.lanternX, z = sim.level.lanternZ, time = this.scene.time, cam = this.scene.camera;
+        let want = Math.atan2(sim.aimX, sim.aimZ);
+        if (dt > 0) {
+            let n = <i32>Math.ceil(dt / 0.008), h = dt / <f64>n;
+            if (this.recoil > 0) { this.kickV = 7.5; this.recoil = 0; }
+            for (let i = 0; i < n; i++) {
+                // Both springs are quick and swing past the goal a little.
+                this.facingV += (wrap(want - this.facing) * 900 - this.facingV * 46) * h; this.facing = wrap(this.facing + this.facingV * h);
+                this.kickV += (-this.kick * 420 - this.kickV * 19) * h; this.kick += this.kickV * h;
+            }
+            this.seat = Math.min(1, this.seat + dt * 5.5);
+        }
+        let kick = this.kick, sn = Math.sin(this.facing), cs = Math.cos(this.facing);
         b.mesh(Model.lantern);
-        b.x = x - Math.sin(this.facing) * kick; b.z = z - Math.cos(this.facing) * kick; b.y = 0;
-        b.yaw = this.facing; b.wide = 1.08 + kick * 0.2; b.tall = 1.08 - kick * 0.4;
+        b.x = x - sn * kick; b.z = z - cs * kick; b.y = 0;
+        b.yaw = this.facing; b.wide = 1.04 + kick * 0.25; b.tall = 1.04 - kick * 0.45;
         b.add();
-        let hop = Math.sin(this.seat * Math.PI) * 0.5;
-        this.passenger(b, sim.held, x - Math.sin(this.facing) * kick, 0.42 + hop, z - Math.cos(this.facing) * kick, 0.92 * (0.4 + 0.6 * this.seat));
+        // The next ghost waits beside the lantern and hops into the bowl after a shot.
+        let u = this.seat, hop = u * u * (3 - 2 * u);
+        let nx = this.nextX = x + cam.rx * NEXT_X + Math.sin(cam.yaw) * NEXT_Z, nz = this.nextZ = z + cam.rz * NEXT_X + Math.cos(cam.yaw) * NEXT_Z;
+        let r = this.rider, w = this.waiting, ready = Math.max(0, 1 - (1 - u) * 1.2);
+        if (sim.state != PLAYING) { r.joy = sim.candles > 0 ? 1 : 0; w.joy = r.joy; r.fear = 1 - r.joy; w.fear = r.fear; } else { r.joy = w.joy = r.fear = w.fear = 0; }
+        let toX = x - sn * kick, toZ = z - cs * kick;
+        this.sit(b, r, sim.held, nx + (toX - nx) * hop, 0.05 + 0.33 * hop + Math.sin(u * Math.PI) * 0.95, nz + (toZ - nz) * hop, 0.70 + 0.12 * hop, want, 0.9, dt);
+        b.roll += (1 - hop) * Math.sin(u * Math.PI) * 0.5; b.left += Math.sin(u * Math.PI) * 1.5; b.right += Math.sin(u * Math.PI) * 1.5;
+        b.add();
+        // With a swap both ghosts change places. After a shot a new one pops up from the floor.
+        if (this.swapping && u < 1) { this.sit(b, w, sim.next, toX + (nx - toX) * hop, 0.38 - 0.33 * hop + Math.sin(u * Math.PI) * 0.5, toZ + (nz - toZ) * hop, 0.82 - 0.12 * hop, want, 0.4, dt); }
+        else { this.sit(b, w, sim.next, nx, 0.05 + Math.sin(ready * Math.PI) * 0.25, nz, 0.70 * ready, want, 0.4, dt); }
+        b.add();
+        b.still();
     }
 
-    /** Starts the hop of the next ghost into the bowl. */
-    reload(): void { this.seat = 0; }
-
-    private passenger(b: Batch, c: i32, x: f64, y: f64, z: f64, size: f64): void {
-        b.mesh(c);
-        this.paint(b, c);
-        b.x = x; b.y = y; b.z = z; b.yaw = this.scene.camera.yaw; b.lean = LEAN; b.wide = b.tall = size; b.glow = 0.05;
-        b.add();
+    private sit(b: Batch, a: Actor, c: i32, x: f64, y: f64, z: f64, size: f64, eyes: f64, alert: f64, dt: f64): void {
+        let yaw = this.scene.camera.yaw;
+        a.move(x, z, yaw, eyes, alert, this.scene.time, dt);
+        b.mesh(c); this.paint(b, c);
+        b.x = x; b.z = z; b.lean = LEAN;
+        b.y = y + a.pose(b, size, this.scene.time);
+        b.walk *= 0.4; b.glow = 0.05;
     }
+
+    /** The next ghost hops into the bowl, or both change places. */
+    reload(swap: bool = false): void { this.seat = 0; this.swapping = swap; }
 
     private shots(sim: Sim): void {
         let b = this.scene.actors, s = this.scene.sparks;
@@ -282,7 +442,12 @@ export class Stage {
                 b.mesh(c);
                 this.paint(b, c);
                 b.x = f.x; b.y = LANTERN_Y - 0.1; b.z = f.z;
-                b.yaw = this.scene.camera.yaw; b.lean = LEAN; b.wide = 0.80; b.tall = 1.02; b.glow = 0.7;
+                b.still();
+                // It flies like a hero: arms ahead, hat and hem behind, and it turns around its way.
+                let v = this.scene.time * 9 + <f64>f.id;
+                b.yaw = this.scene.camera.yaw + Math.sin(v) * 0.5; b.lean = LEAN; b.wide = 0.74; b.tall = 0.98; b.glow = 0.7;
+                b.left = b.right = 2.3 + Math.sin(v * 3) * 0.15; b.phase = v * 3; b.walk = 0.9; b.tilt = Math.sin(v) * 0.2;
+                b.swayX = f.dx * 0.45; b.swayZ = f.dz * 0.45;
                 b.add();
             }
             for (let i = 0; i < 2; i++) {
@@ -306,7 +471,7 @@ export class Stage {
     }
 
     /** Dots run from the lantern to the first ghost in the way. */
-    private aim(sim: Sim): void {
+    private aim(sim: Sim, size: i32): void {
         let s = this.scene.sparks, l = sim.level, c = sim.held;
         let r = COLOR_R[c] + 0.12, g = COLOR_G[c] + 0.12, b = COLOR_B[c] + 0.12;
         if (sim.armed) { r = 1.4; g = 0.6; b = 0.2; }
@@ -318,7 +483,7 @@ export class Stage {
         }
         if (!hit) { return; }
         let x = l.lanternX + sim.aimX * far, z = l.lanternZ + sim.aimZ * far;
-        s.dot(1, x, 0.35, z, 0.46 + 0.04 * Math.sin(this.scene.time * 8), r * 1.6, g * 1.6, b * 1.6);
+        s.dot(1, x, 0.35, z, (size >= 3 ? 0.62 : 0.42) + (size >= 3 ? 0.09 : 0.03) * Math.sin(this.scene.time * 9), r * 1.6, g * 1.6, b * 1.6);
     }
 
     private lamps(sim: Sim): void {

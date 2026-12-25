@@ -16,9 +16,12 @@ import { Batch } from "./batch";
 import { Camera } from "./camera";
 import { DEPTH, floats, INSTANCE, meshLayouts, MeshPack, pipeline, PipelineSpec, SPARK, target } from "./gpu";
 import { PathMesh } from "./path_mesh";
+import { Textures } from "./textures";
 import { Sparks } from "./sparks";
 
 const SHADOW: u32 = 1024;
+const SURFACE: u32 = 512;
+const SURFACES: i32 = 8;
 const FRAME: i32 = 480;
 const KEY: f64 = 0.62;
 const LAMPS: i32 = 288;  // where the lamps start in the frame data
@@ -58,6 +61,10 @@ export class Scene {
     private floorLayout: GPUBindGroupLayout;
     private frameGroup: GPUBindGroup;
     private shadowGroup: GPUBindGroup;
+    private textures: Textures;
+    private surfaces: GPUTexture;    // the materials of all models, one in each layer
+    private layers: i32 = 0;         // layers that are ready
+    private floors: Array<GPUTexture> = [];
     private floorGroup: GPUBindGroup? = null;
     private brightGroup: GPUBindGroup? = null;
     private downGroup: GPUBindGroup? = null;
@@ -86,6 +93,8 @@ export class Scene {
         this.sparks = new Sparks();
         let one = new ArrayBuffer(INSTANCE);
         for (let i = 4; i < 10; i++) { if (i != 7) { Buffer.writef32(one, i * 4, 1); } }
+        this.textures = new Textures(canvas, ctx.shader("shaders/copy")!);
+        this.surfaces = this.textures.array(SURFACE, SURFACES);
         this.origin = new GPUBuffer(BufferUsage.vertex, <u32>INSTANCE, one, true);
         this.frameBuffer = new GPUBuffer(BufferUsage.uniform, <u32>FRAME, this.frame);
         this.lookBuffer = new GPUBuffer(BufferUsage.uniform, 32, this.look);
@@ -108,7 +117,8 @@ export class Scene {
 
         this.shadowView = target(SHADOW, SHADOW, DEPTH).view();
         this.frameGroup = new GPUBindGroup(g0, [new GPUBindGroupUBO(0, this.frameBuffer)]);
-        this.shadowGroup = new GPUBindGroup(g1, [], [new GPUBindGroupTexture(0, this.shadowView)], [new GPUBindGroupSampler(1, cmp)]);
+        this.shadowGroup = new GPUBindGroup(g1, [], [new GPUBindGroupTexture(0, this.shadowView), new GPUBindGroupTexture(2, this.surfaces.view())],
+            [new GPUBindGroupSampler(1, cmp), new GPUBindGroupSampler(3, this.tiled)]);
     }
 
     private make(m: GPUShaderModule, format: TextureFormat, vs: string, fs: string, groups: Array<GPUBindGroupLayout?>): GPUPipeline {
@@ -151,12 +161,20 @@ export class Scene {
         this.images = [this.ctx.image(r.floor)!, this.ctx.image(r.floor + "_s")!];
     }
 
-    /** True when the floor pictures are decoded. On the web this takes some frames. */
+    /** True when all pictures are decoded and copied. Each call does a small part, so no frame takes long. */
     get ready(): bool {
+        if (this.layers < SURFACES) {
+            let m = this.ctx.image("surfaces")!;
+            if (m.width == 0) { return false; }
+            this.textures.tile(this.surfaces, m.view()!, this.layers++);
+            return false;
+        }
         if (this.floorGroup != null) { return true; }
         if (this.images.length < 2 || this.images[0].width == 0 || this.images[1].width == 0) { return false; }
+        for (let i = 0; i < this.floors.length; i++) { this.floors[i].release(); }
+        this.floors = [this.textures.flat(this.images[0].view()!, 1024), this.textures.flat(this.images[1].view()!, 512)];
         this.floorGroup = new GPUBindGroup(this.floorLayout, [],
-            [new GPUBindGroupTexture(0, this.images[0].view()!), new GPUBindGroupTexture(1, this.images[1].view()!)], [new GPUBindGroupSampler(2, this.tiled)]);
+            [new GPUBindGroupTexture(0, this.floors[0].view()), new GPUBindGroupTexture(1, this.floors[1].view())], [new GPUBindGroupSampler(2, this.tiled)]);
         return true;
     }
 
@@ -186,7 +204,7 @@ export class Scene {
         this.rgb(208, r.tint, r.scale);
         this.rgb(224, r.runner, this.danger);
         this.rgb(240, r.trim, 0);
-        this.vec(256, c.rx, 0, c.rz, 0);
+        this.vec(256, c.rx, 0, c.rz, c.yaw);
         this.vec(272, c.ux, c.uy, c.uz, 0);
         this.frameBuffer.update(0, this.frame);
         let k = this.look;
@@ -195,10 +213,9 @@ export class Scene {
         this.lookBuffer.update(0, k);
     }
 
-    private models(p: GPURenderPass): void {
-        this.pack.bind(p);
+    private models(p: GPURenderPass, far: bool): void {
         this.props.draw(p, this.pack);
-        this.actors.draw(p, this.pack);
+        this.actors.draw(p, this.pack, far);
     }
 
     private post(view: GPUTextureView, pipe: GPUPipeline, group: GPUBindGroup): void {
@@ -218,7 +235,7 @@ export class Scene {
         let sd = new GPUPassDesc(); sd.depthView = this.shadowView; sd.depthStoreOp = StoreOp.store;
         let p = this.canvas.beginRenderPass(sd);
         p.setPipeline(this.depth); p.setBindGroup(0, this.frameGroup);
-        this.models(p);
+        this.models(p, true);
         this.runners(p);
         p.finish();
 
@@ -226,7 +243,7 @@ export class Scene {
         let md = new GPUPassDesc(); md.color = [a]; md.depthView = this.zbuf;
         p = this.canvas.beginRenderPass(md);
         p.setPipeline(this.solid); p.setBindGroup(0, this.frameGroup); p.setBindGroup(1, this.shadowGroup);
-        this.models(p);
+        this.models(p, false);
         this.runners(p);
         p.setPipeline(this.floor); p.setBindGroup(0, this.frameGroup); p.setBindGroup(1, this.shadowGroup); p.setBindGroup(2, this.floorGroup!);
         p.draw(6);

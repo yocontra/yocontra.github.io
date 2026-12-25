@@ -6,13 +6,18 @@ import { Track } from "../sim/track";
 import { VERTEX } from "./gpu";
 
 export const DECK: f64 = 0.07;  // height of the carpet above the track
-const ROW: f64 = 0.2;
+const ROW: f64 = 0.1;
 const HALF: f64 = 0.58;
 const TUNNEL_R: f64 = 0.86;
-const TUNNEL_SIDES: i32 = 9;
+const TUNNEL_SIDES: i32 = 11;
+const STONES: f64 = 0.4;
 const POLISH: i32 = 4;
 const BLOCKS: i32 = 5;
 const CARPET: i32 = 6;
+// Layers of textures/surfaces.webp.
+const WALNUT: u32 = 1;
+const STONE: u32 = 3;
+const VELVET: u32 = 4;
 
 export class PathMesh {
     private vb: GPUBuffer? = null;
@@ -23,16 +28,22 @@ export class PathMesh {
 
     constructor(track: Track) {
         let rows = <i32>Math.ceil(track.length / ROW) + 1;
-        this.verts = new ArrayBuffer(rows * (6 + (TUNNEL_SIDES + 1)) * VERTEX);
+        this.verts = new ArrayBuffer((rows * 6 + (<i32>Math.ceil(track.length / STONES) + 9) * 3 * (TUNNEL_SIDES + 1)) * VERTEX);
         for (let i = 0; i < rows; i++) {
             track.at(Math.min(track.length, <f64>i * ROW));
             this.deck(track, i);
         }
-        let open = false;
-        for (let i = 0; i < rows; i++) {
-            track.at(Math.min(track.length, <f64>i * ROW));
-            if (track.hidden) { this.arch(track, open, i); }
-            open = track.hidden;
+        // Tunnels have a rib every third row of stones, and a thick arch at each mouth.
+        let open = false, n = <i32>Math.ceil(track.length / STONES) + 1;
+        for (let i = 0; i < n; i++) {
+            track.at(Math.min(track.length, <f64>(i + 1) * STONES));
+            let more = track.hidden && i + 1 < n;
+            track.at(Math.min(track.length, <f64>i * STONES));
+            if (!track.hidden) { open = false; continue; }
+            if (!open) { this.arch(track, false, i, 0.94); this.arch(track, true, i, 1.16); }
+            this.arch(track, true, i, !open || !more ? 1.16 : i % 3 == 0 ? 1.07 : 1.0);
+            if (!more) { this.arch(track, true, i, 0.94); }
+            open = true;
         }
         this.vb = new GPUBuffer(BufferUsage.vertex, <u32>(this.n * VERTEX), this.verts.slice(0, this.n * VERTEX), true);
         let bytes = new ArrayBuffer((this.index.length * 2 + 3) & ~3);
@@ -48,6 +59,8 @@ export class PathMesh {
         Buffer.writei8(d, o + 14, <i32>Math.round(nz * 127)); Buffer.writei8(d, o + 15, kind);
         Buffer.writeu8(d, o + 16, <i32>Math.round(Math.sqrt(r) * 255)); Buffer.writeu8(d, o + 17, <i32>Math.round(Math.sqrt(g) * 255));
         Buffer.writeu8(d, o + 18, <i32>Math.round(Math.sqrt(b) * 255)); Buffer.writeu8(d, o + 19, <i32>Math.round(ao * 255));
+        // The shader takes the texture coordinates of paths from the place in the room.
+        Buffer.writeu32(d, o + 20, 0); Buffer.writeu32(d, o + 24, kind == CARPET ? VELVET : kind == BLOCKS ? STONE : WALNUT);
     }
 
     private quad(a: i32, b: i32, c: i32, d: i32): void {
@@ -57,7 +70,8 @@ export class PathMesh {
 
     private deck(t: Track, row: i32): void {
         let sx = -t.tz, sz = t.tx, top = t.y + DECK, low = t.y > 0.2 ? t.y - 0.14 : 0.0;
-        let zig = row % 4 == 0 ? 0.0 : row % 4 == 2 ? 1.0 : 0.5;
+        let zig = <f64>(row % 8) / 4;
+        if (zig > 1) { zig = 2 - zig; }
         this.put(t.x + sx * HALF, top, t.z + sz * HALF, 0, 1, 0, CARPET, 0, zig, 0, 1);
         this.put(t.x - sx * HALF, top, t.z - sz * HALF, 0, 1, 0, CARPET, 1, zig, 0, 1);
         for (let s: f64 = 1; s >= -1; s -= 2) {
@@ -71,9 +85,8 @@ export class PathMesh {
         this.quad(a + 4, a + 5, b + 5, b + 4);
     }
 
-    private arch(t: Track, joined: bool, row: i32): void {
+    private arch(t: Track, joined: bool, row: i32, rib: f64): void {
         let sx = -t.tz, sz = t.tx;
-        let rib = row % 5 == 0 || !joined ? 1.07 : 1.0;
         for (let i = 0; i <= TUNNEL_SIDES; i++) {
             let a = <f64>i / <f64>TUNNEL_SIDES * Math.PI, c = Math.cos(a), h = Math.sin(a);
             let tone = rib > 1 ? 0.36 : 0.20;

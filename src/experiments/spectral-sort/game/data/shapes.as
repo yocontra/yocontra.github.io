@@ -1,7 +1,7 @@
 // Track shapes. Each point is x, z and a tag: 0 floor, 1 bridge, 2 tunnel. Every track starts in a tunnel.
 import { Track } from "../sim/track";
 
-export const BRIDGE: f64 = 1.25;
+export const BRIDGE: f64 = 1.7;   // a ghost with a hat fits under it
 
 export class Shape {
     lanternX: f64;

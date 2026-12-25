@@ -3,7 +3,7 @@ import { COLOR_B, COLOR_G, COLOR_R } from "../data/models";
 import { Stage } from "../render/stage";
 import { RING, SOFT, STAR } from "../render/sparks";
 import {
-    EV_ARM, EV_BANISH, EV_BREACH, EV_CLASH, EV_DANGER, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE, EV_MATCH, EV_MISS,
+    EV_ARM, EV_BANISH, EV_BOSS, EV_BREACH, EV_CLASH, EV_DANGER, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE, EV_MATCH, EV_MISS,
     EV_POP, EV_POWER, EV_READY, EV_SWAP, EV_WIN, EV_WISP, SimEvent,
 } from "../sim/events";
 import { Sim } from "../sim/sim";
@@ -112,18 +112,20 @@ export class Feedback {
                 this.sound.play("fire", e.b == 1 ? 1 : 0.65); this.host.buzz(BUZZ_FIRE);
                 sparks.ring(e.x + sim.aimX, 0.4, e.z + sim.aimZ, 0.9, 0.25, COLOR_R[e.a], COLOR_G[e.a], COLOR_B[e.a]);
                 break;
-            case EV_SWAP: this.stage.reload(); this.sound.play("swap", 0.7); this.host.buzz(BUZZ_SWAP); break;
+            case EV_SWAP: this.stage.reload(true); this.sound.play("swap", 0.7); this.host.buzz(BUZZ_SWAP); break;
             case EV_JOIN:
+                this.stage.jolt(sim, e.x, e.z, 2.4, 0.55);
                 this.sound.play("join", 0.8); this.host.buzz(BUZZ_JOIN);
                 sparks.burst(4, e.x, 0.5, e.z, 1.6, COLOR_R[e.a], COLOR_G[e.a], COLOR_B[e.a]);
                 break;
             case EV_POP: this.pop(e); break;
-            case EV_MATCH: this.match(e); break;
+            case EV_MATCH: this.match(e); this.stage.jolt(sim, e.x, e.z, 3.2, 0.5); this.streak(sim, e); break;
             case EV_MISS:
                 this.sound.play("miss", 0.8); this.host.buzz(BUZZ_MISS);
                 sparks.burst(8, e.x, 0.4, e.z, 2.2, 0.5, 0.5, 0.7);
                 break;
             case EV_CLASH:
+                this.stage.jolt(sim, e.x, e.z, 3.4, Math.min(1, 0.3 + e.v * 0.09));
                 this.sound.play("clash", Math.min(1, 0.25 + e.v * 0.08)); this.host.buzz(BUZZ_JOIN);
                 if (e.v > 2) { sparks.ring(e.x, e.y + 0.1, e.z, 1.0, 0.3, 0.9, 0.7, 0.4); }
                 break;
@@ -151,6 +153,7 @@ export class Feedback {
                 break;
             case EV_READY: this.sound.play("ready"); this.host.buzz(BUZZ_POWER); break;
             case EV_ARM: this.sound.play(e.a == 1 ? "arm" : "back", 0.9); this.host.buzz(BUZZ_TICK); break;
+            case EV_BOSS: this.boss(sim, e); break;
             case EV_BANISH:
                 this.sound.play("banish"); this.sound.duck = 0.3; this.host.buzz(BUZZ_GRAND);
                 this.shake(0.9); this.hold = 0.30; this.stage.scene.flash = 0.16;
@@ -189,6 +192,32 @@ export class Feedback {
         else if (e.b >= 2) { this.later(0.05, "chain", 0.7, BUZZ_CHAIN); this.punch(0.028); }
         else if (e.a >= 4) { this.later(0.04, "match_big", 0.7, BUZZ_BIG); this.punch(0.018); }
         else { this.later(0.04, "match", 0.5, BUZZ_MATCH); }
+    }
+
+    /** Every fifth hit in a row is worth a word. */
+    private streak(sim: Sim, e: SimEvent): void {
+        if (e.b != 1 || (sim.streak + 1) % 5 != 0) { return; }
+        this.word((sim.streak + 1).toString() + " in a row", e.x, e.y + 2.3, e.z, 1.2, 0xFFFFC96B, 1.3);
+        this.later(0.1, "chain", 0.8, BUZZ_CHAIN);
+    }
+
+    private boss(sim: Sim, e: SimEvent): void {
+        let sparks = this.stage.scene.sparks;
+        if (e.a == 0) {
+            this.sound.play("clash"); this.host.buzz(BUZZ_BIG); this.shake(0.35);
+            sparks.burst(18, e.x, 1.4, e.z, 4, 1.4, 0.5, 1.6);
+            this.word(e.b > 0 ? e.b.toString() + " more" : "Enough!", e.x, 2.6, e.z, 1.15, 0xFFE3A6FF, 1.2);
+            this.stage.jolt(sim, e.x, e.z, 2.0, 1);
+        } else if (e.a == 3) {
+            this.sound.play("grand"); this.host.buzz(BUZZ_GRAND); this.hold = 0.3; this.shake(0.8); this.punch(0.06);
+            sparks.ring(e.x, 0.3, e.z, 6, 0.8, 1.4, 0.6, 1.8); sparks.burst(40, e.x, 1.2, e.z, 6, 1.6, 0.8, 2.0);
+            this.word("The host gives up", e.x, 2.4, e.z, 1.4, 0xFFFFC96B, 1.8);
+        } else {
+            this.sound.play(e.a == 1 ? "freed" : "breach", e.a == 1 ? 0.8 : 0.45); this.host.buzz(BUZZ_POWER);
+            sparks.ring(e.x, 0.3, e.z, 4.5, 0.6, 0.7, 0.25, 1.0);
+            this.word(e.a == 1 ? "Hide!" : "Faster!", e.x, 2.6, e.z, 1.2, 0xFFFF9FD0, 1.2);
+            this.stage.jolt(sim, e.x, e.z, 4.5, 0.6);
+        }
     }
 
     private power(e: SimEvent): void {

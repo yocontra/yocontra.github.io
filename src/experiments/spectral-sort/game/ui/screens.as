@@ -168,13 +168,12 @@ export class Screens {
     /** The swap spot beside the lantern and the Banish bell. */
     private tools(a: App): void {
         let ui = a.ui, u = ui.u, s = a.sim, c = a.stage.scene.camera, l = s.level;
+        // The lantern and the ghost that waits beside it are one button.
         c.project(l.lanternX, 0.4, l.lanternZ);
-        let lx = c.sx, ly = c.sy, r = 15 * u;
-        if (ui.area("swap", lx - 24 * u, ly - 24 * u, 48 * u, 48 * u)) { s.swap(); }
-        c.project(l.lanternX - s.aimX * 1.5, 0.3, l.lanternZ - s.aimZ * 1.5);
-        ui.draw(ui.circle(c.sx, c.sy, r), ui.fill(0xCC1B1022));
-        ui.draw(ui.circle(c.sx, c.sy, r), ui.line(0xFFB98642, 1.2 * u));
-        ui.picture(GHOST_ICONS[s.next], c.sx, c.sy, r * 1.75);
+        let lx = c.sx, ly = c.sy;
+        c.project(a.stage.nextX, 0.4, a.stage.nextZ);
+        let left = Math.min(lx, c.sx) - 24 * u, up = Math.min(ly, c.sy) - 24 * u;
+        if (ui.area("swap", left, up, Math.abs(lx - c.sx) + 48 * u, Math.abs(ly - c.sy) + 48 * u)) { s.swap(); }
 
         let R = 29 * u, x = ui.w - ui.right - R - 16 * u, y = ui.h - ui.bottom - R - 16 * u;
         let pulse = s.ready || s.armed ? 0.5 + 0.5 * Math.sin(ui.time * 6) : 0.0;

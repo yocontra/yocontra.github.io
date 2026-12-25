@@ -6,16 +6,18 @@ import {
     GPURenderPass, GPUShaderModule, GPUTexture, GPUTextureDesc, GPUVertexAttribute, GPUVertexBufferLayout,
 } from "rive/gpu";
 import {
-    BlendFactor, BufferUsage, CompareFunction, IndexFormat, TextureFormat, VertexFormat, VertexStepMode,
+    BlendFactor, BufferUsage, CompareFunction, IndexFormat, TextureFormat, TextureType, VertexFormat, VertexStepMode,
 } from "rive/gpu_enums";
 
-export const VERTEX: i32 = 20;
-export const INSTANCE: i32 = 64;
+export const VERTEX: i32 = 28;
+export const INSTANCE: i32 = 96;
 export const SPARK: i32 = 48;
 export const DEPTH: TextureFormat = TextureFormat.depth32float;
 
-export function target(w: u32, h: u32, format: TextureFormat): GPUTexture {
+export function target(w: u32, h: u32, format: TextureFormat, levels: u32 = 1, layers: u32 = 1): GPUTexture {
     let d = new GPUTextureDesc();
+    d.numMipmaps = levels;
+    if (layers > 1) { d.depthOrArrayLayers = layers; d.textureType = TextureType.array2D; }
     d.width = w; d.height = h; d.format = format; d.renderTarget = true;
     return new GPUTexture(d);
 }
@@ -27,8 +29,10 @@ export function meshLayouts(): Array<GPUVertexBufferLayout> {
         new GPUVertexAttribute(VertexFormat.float3, 0, 0),
         new GPUVertexAttribute(VertexFormat.snorm8x4, 1, 12),
         new GPUVertexAttribute(VertexFormat.unorm8x4, 2, 16),
+        new GPUVertexAttribute(VertexFormat.unorm16x2, 3, 20),
+        new GPUVertexAttribute(VertexFormat.unorm8x4, 4, 24),
     ];
-    return [v, floats(<u32>INSTANCE, 3, 4)];
+    return [v, floats(<u32>INSTANCE, 5, 6)];
 }
 
 /** One layout of float4 attributes that advances for each instance. */
@@ -74,31 +78,29 @@ export function pipeline(m: GPUShaderModule, format: TextureFormat, s: PipelineS
     return new GPUPipeline(d);
 }
 
-/** All models share one vertex buffer and one index buffer. */
+/** The packed models. Each one has its own buffers, because the runtime checks all indices of a buffer against one draw. */
 export class MeshPack {
-    private vb: GPUBuffer;
-    private ib: GPUBuffer;
-    private first: Array<u32> = [];
+    private vb: Array<GPUBuffer> = [];
+    private ib: Array<GPUBuffer> = [];
     private size: Array<u32> = [];
 
     constructor(ctx: Context) {
         let b = ctx.blob("meshes")!.toArrayBuffer();
-        let n = <i32>Buffer.readu32(b, 0), vn = <i32>Buffer.readu32(b, 4), ni = <i32>Buffer.readu32(b, 8);
+        let n = <i32>Buffer.readu32(b, 0), vn = <i32>Buffer.readu32(b, 4), verts = 12 + n * 12, index = verts + vn * VERTEX;
         for (let i = 0; i < n; i++) {
-            this.first.push(<u32>Buffer.readu32(b, 12 + i * 8));
-            this.size.push(<u32>Buffer.readu32(b, 16 + i * 8));
+            let row = 12 + i * 12, first = <i32>Buffer.readu32(b, row), size = <i32>Buffer.readu32(b, row + 4), base = <i32>Buffer.readu32(b, row + 8);
+            let end = i + 1 < n ? <i32>Buffer.readu32(b, row + 20) : vn;
+            this.size.push(<u32>size);
+            this.vb.push(new GPUBuffer(BufferUsage.vertex, <u32>((end - base) * VERTEX), b.slice(verts + base * VERTEX, verts + end * VERTEX), true));
+            let bytes = new ArrayBuffer((size * 2 + 3) & ~3);
+            for (let k = 0; k < size; k++) { Buffer.writeu16(bytes, <f64>(k * 2), Buffer.readu16(b, index + (first + k) * 2)); }
+            this.ib.push(new GPUBuffer(BufferUsage.index, <u32>bytes.byteLength, bytes, true));
         }
-        let at = 12 + n * 8;
-        this.vb = new GPUBuffer(BufferUsage.vertex, <u32>(vn * VERTEX), b.slice(at, at + vn * VERTEX), true);
-        this.ib = new GPUBuffer(BufferUsage.index, <u32>(ni * 2), b.slice(at + vn * VERTEX, at + vn * VERTEX + ni * 2), true);
-    }
-
-    bind(p: GPURenderPass): void {
-        p.setVertexBuffer(0, this.vb);
-        p.setIndexBuffer(this.ib, IndexFormat.uint16);
     }
 
     draw(p: GPURenderPass, mesh: i32, count: i32): void {
-        p.drawIndexed(this.size[mesh], <u32>count, this.first[mesh]);
+        p.setVertexBuffer(0, this.vb[mesh]);
+        p.setIndexBuffer(this.ib[mesh], IndexFormat.uint16);
+        p.drawIndexed(this.size[mesh], <u32>count);
     }
 }

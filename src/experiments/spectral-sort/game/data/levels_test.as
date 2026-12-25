@@ -23,6 +23,31 @@ function wins(lv: Level): bool {
     return s.state == WON;
 }
 
+/** The smallest distances between parts of the paths: side by side, above each other, and to a door. */
+class Clear {
+    lane: f64 = 99;
+    under: f64 = 99;
+    door: f64 = 99;
+    constructor(tracks: Array<Track>) {
+        for (let a = 0; a < tracks.length; a++) {
+            for (let b = a; b < tracks.length; b++) {
+                let s = tracks[a], t = tracks[b];
+                for (let d: f64 = 0; d < s.length; d += 0.3) {
+                    s.at(d);
+                    let x = s.x, y = s.y, z = s.z;
+                    for (let k: f64 = a == b ? d + 2.4 : 0; k < t.length; k += 0.3) {
+                        t.at(k);
+                        let far = Math.sqrt((x - t.x) * (x - t.x) + (z - t.z) * (z - t.z)), high = Math.abs(t.y - y);
+                        if (high > 0.9) { if (far < 0.35) { this.under = Math.min(this.under, high); } continue; }
+                        this.lane = Math.min(this.lane, far);
+                        if ((k > t.length - 0.6 && (a != b || d < t.length - 3)) || (a != b && d > s.length - 0.6)) { this.door = Math.min(this.door, far); }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export class LevelsTest extends Tests {
     override run(): void {
         test("every level is complete and keeps the lantern clear", (e) => {
@@ -37,6 +62,12 @@ export class LevelsTest extends Tests {
                     e.that(lowest(t)).greaterThanOrEqual(0);
                     e.that(nearest(t, lv.lanternX, lv.lanternZ)).greaterThan(CLEAR);
                 }
+            }
+        });
+        test("ghosts have room beside, under and at the end of every path", (e) => {
+            for (let i = 0; i < LEVELS; i++) {
+                let c = new Clear(campaign(i, 1).tracks);
+                e.that(c.lane).greaterThan(1.3); e.that(c.under).greaterThan(1.6); e.that(c.door).greaterThan(1.9);
             }
         });
         test("the daily run is the same for one day and differs between days", (e) => {
