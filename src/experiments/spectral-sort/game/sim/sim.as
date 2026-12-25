@@ -579,20 +579,18 @@ export class Sim {
         }
         this.wispWait -= STEP;
         if (this.wispWait > 0) { return; }
+        // One place for each try, because the search reads whole paths.
+        let x = (this.rng.unit() * 2 - 1) * (BOARD_X - 1), z = (this.rng.unit() * 2 - 1) * (BOARD_Z - 1);
+        if (!this.open(x, z)) { this.wispWait = 0.05; return; }
         this.wispWait = 14 + this.rng.unit() * 10;
-        for (let tries = 0; tries < 12; tries++) {
-            let x = (this.rng.unit() * 2 - 1) * (BOARD_X - 1), z = (this.rng.unit() * 2 - 1) * (BOARD_Z - 1);
-            if (!this.open(x, z)) { continue; }
-            this.wispX = x; this.wispZ = z; this.wispLeft = 9;
-            this.events.push(EV_WISP, 1, 0, 0, x, 0.6, z);
-            return;
-        }
+        this.wispX = x; this.wispZ = z; this.wispLeft = 9;
+        this.events.push(EV_WISP, 1, 0, 0, x, 0.6, z);
     }
 
-    /** True for a place that is clear of the lantern and of every track. */
+    /** True for a place that is clear of the lantern, the ghost that waits beside it, and every track. */
     private open(x: f64, z: f64): bool {
         let lx = x - this.level.lanternX, lz = z - this.level.lanternZ;
-        if (lx * lx + lz * lz < 4) { return false; }
+        if (lx * lx + lz * lz < 6.8) { return false; }
         for (let i = 0; i < this.lines.length; i++) {
             let t = this.lines[i].track;
             for (let d: f64 = 0; d < t.length; d += 0.4) {

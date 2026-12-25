@@ -3,7 +3,7 @@ import { Context } from "rive/host";
 import { COLOR_B, COLOR_G, COLOR_R, Model } from "../data/models";
 import { Room } from "../data/rooms";
 import { Ghost, KIND_BOSS, KIND_CHAINED, KIND_VEILED, KIND_WILD } from "../sim/line";
-import { BOARD_X, BOARD_Z, LANTERN_Y, Level, PLAYING, Sim } from "../sim/sim";
+import { BOARD_X, BOARD_Z, LANTERN_Y, Level, PLAYING, Shot, Sim } from "../sim/sim";
 import { Track } from "../sim/track";
 import { Actor, wrap } from "./actor";
 import { Batch } from "./batch";
@@ -26,9 +26,13 @@ class Spirit {
     x: f64 = 0; y: f64 = 0; z: f64 = 0;
     age: f64 = 0;       // since the match
     wait: f64 = 0;      // before it leaves
+    low: f64 = 0;       // 1 under a roof: there it cannot jump and becomes light
 }
 const JUMP: f64 = 0.26;
 const RISE: f64 = 0.85;
+
+/** A soft step from 0 to 1. */
+function ramp(v: f64): f64 { let u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); }
 
 export class Stage {
     scene: Scene;
@@ -44,6 +48,8 @@ export class Stage {
     private cast: Map<i32, Actor> = new Map<i32, Actor>();   // by line and ghost
     private spare: Array<Actor> = [];
     private frame: i32 = 0;
+    private roofX: Array<f64> = []; private roofZ: Array<f64> = []; private roofY: Array<f64> = [];   // places with a roof
+    private ramps: Array<f64> = [];         // x, y, z of raised parts
     private roofs: Array<Array<f64>> = [];  // how far ghosts bow along each line
     private rider: Actor = new Actor();
     private waiting: Actor = new Actor();
@@ -81,7 +87,7 @@ export class Stage {
 
     /** Finds where a path has a roof: in a tunnel or under a bridge. */
     private findRoofs(level: Level): void {
-        this.roofs = [];
+        this.roofs = []; this.roofX = []; this.roofZ = []; this.roofY = []; this.ramps = [];
         for (let i = 0; i < level.tracks.length; i++) {
             let s = level.tracks[i], under: Array<f64> = [];
             for (let d: f64 = 0; d < s.length; d += 0.4) { s.at(d); if (s.hidden) { under.push(d); } }
@@ -97,6 +103,8 @@ export class Stage {
                     }
                 }
             }
+            for (let q = 0; q < under.length; q++) { s.at(under[q]); this.roofX.push(s.x); this.roofZ.push(s.z); this.roofY.push(s.y); }
+            for (let d: f64 = 0; d < s.length; d += 0.4) { s.at(d); if (s.y > 0.2) { this.ramps.push(s.x); this.ramps.push(s.y); this.ramps.push(s.z); } }
             // The table keeps how far a ghost bows, so a frame only reads it.
             let bow: Array<f64> = [];
             for (let d: f64 = 0; d < s.length + ROOF; d += ROOF) {
@@ -112,6 +120,38 @@ export class Stage {
     private duck(line: i32, d: f64): f64 {
         let r = this.roofs[line], f = Math.max(0, Math.min(<f64>r.length - 1.001, d / ROOF)), i = <i32>Math.floor(f);
         return r[i] + (r[i + 1] - r[i]) * (f - <f64>i);
+    }
+
+    /** 1 when a place on a path has a roof close above. */
+    private cover(x: f64, z: f64, y: f64): f64 {
+        for (let i = 0; i < this.roofX.length; i++) {
+            let dx = this.roofX[i] - x, dz = this.roofZ[i] - z;
+            if (dx * dx + dz * dz < 1.9 && Math.abs(this.roofY[i] - y) < 0.6) { return 1; }
+        }
+        return 0;
+    }
+
+    /** Height of a shot on levels with bridges: over ramps, below decks, and up to the ghost it will meet. */
+    private climb(sim: Sim, f: Shot): f64 {
+        let r = this.ramps, up: f64 = 0, first: f64 = 3.6, goal: f64 = 0;
+        if (r.length == 0) { return 0; }
+        for (let i = 0; i < sim.lines.length; i++) {
+            let line = sim.lines[i], t = line.track;
+            for (let k = 0; k < line.count; k++) {
+                if (line.ghosts[k].d < 0) { continue; }
+                t.at(line.ghosts[k].d);
+                let dx = t.x - f.x, dz = t.z - f.z, along = dx * f.dx + dz * f.dz;
+                if (t.hidden || along < 0 || along >= first || Math.abs(dx * f.dz - dz * f.dx) > 0.9) { continue; }
+                first = along; goal = t.y;
+            }
+        }
+        up = goal * ramp((3.6 - first) / 2.4);
+        for (let i = 0; i < r.length; i += 3) {
+            if (r[i + 1] > 1.15) { continue; }
+            let dx = r[i] - f.x, dz = r[i + 2] - f.z;
+            up = Math.max(up, (r[i + 1] + 0.1) * ramp((2.0 - Math.sqrt(dx * dx + dz * dz)) / 1.1));
+        }
+        return up;
     }
 
     private door(t: Track, b: Batch): void {
@@ -266,11 +306,12 @@ export class Stage {
         let x = t.x, z = t.z, y = t.y + DECK;
         // It comes out of the dark at the start and becomes small in the door.
         let size = SIZE * g.span * Math.min(1, g.d * 1.6 + 0.2) * (1 - Math.max(0, 1 - left / 1.2) * 0.5);
+        let low = this.duck(id % 2, g.d);
         if (g.joining) {
             // It hops over its new neighbors and grows as they make room, so nothing overlaps.
             let u = g.size;
             x = g.fromX + (t.x - g.fromX) * u; z = g.fromZ + (t.z - g.fromZ) * u;
-            y += Math.sin(Math.min(1, 0.35 + u * 0.65) * Math.PI) * 0.85;
+            y += Math.sin(Math.min(1, 0.35 + u * 0.65) * Math.PI) * 0.85 * (1 - low * 0.45);
             size *= 0.45 + 0.55 * u;
         }
         a.fear += ((left < sim.near(id % 2) * 0.6 ? 1.0 : 0.0) - a.fear) * Math.min(1, dt * 4);
@@ -287,7 +328,6 @@ export class Stage {
         b.y = y + a.pose(b, size, time);
         this.paint(b, g.color);
         // Everyone bows under a roof. The boss is tall and bows deeply.
-        let low = this.duck(id % 2, g.d);
         b.tall *= 1 - low * (g.kind == KIND_BOSS ? 0.42 : 0.17); b.nod += low * 0.2;
         if (g.kind == KIND_BOSS) {
             b.r = 0.42; b.g = 0.08; b.b = 0.55;
@@ -307,6 +347,7 @@ export class Stage {
     ascend(color: i32, x: f64, y: f64, z: f64, wait: f64): void {
         let p = new Spirit();
         p.color = color; p.x = x; p.y = y; p.z = z; p.wait = JUMP + wait;
+        p.low = this.cover(x, z, y);
         this.spirits.push(p);
     }
 
@@ -319,10 +360,10 @@ export class Stage {
                 if (p.color != c) { continue; }
                 let before = p.age, r = COLOR_R[c] * 1.5 + 0.1, g = COLOR_G[c] * 1.5 + 0.1, l = COLOR_B[c] * 1.5 + 0.1;
                 p.age += dt;
-                if (before < p.wait && p.age >= p.wait) { s.burst(9, p.x, p.y + 1.9, p.z, 3, r, g, l); s.ring(p.x, p.y + 0.15, p.z, 0.8, 0.35, r * 0.6, g * 0.6, l * 0.6); }
+                if (before < p.wait && p.age >= p.wait) { s.burst(9, p.x, p.y + 1.9 - p.low * 1.3, p.z, 3, r, g, l); s.ring(p.x, p.y + 0.15, p.z, 0.8, 0.35, r * 0.6, g * 0.6, l * 0.6); }
                 let u = (p.age - p.wait) / RISE;
                 if (u >= 1) {
-                    s.spawn(STAR, p.x, p.y + 4.1, p.z, 0.6, 0.3, 1.8, 1.7, 1.3);
+                    if (p.low < 0.5) { s.spawn(STAR, p.x, p.y + 4.1, p.z, 0.6, 0.3, 1.8, 1.7, 1.3); }
                     this.spirits.splice(i--, 1);
                     continue;
                 }
@@ -332,9 +373,10 @@ export class Stage {
                 this.paint(b, c);
                 b.still();
                 b.x = p.x + Math.sin(away * 5) * 0.06; b.z = p.z;
-                b.y = p.y + DECK + ease * 1.45 + Math.sin(time * 6 + p.x * 3) * 0.05 * ease + away * away * 2.4;
+                b.y = p.y + DECK + (1 - p.low) * (ease * 1.45 + Math.sin(time * 6 + p.x * 3) * 0.05 * ease + away * away * 2.4);
                 b.yaw = this.scene.camera.yaw + (1 - (1 - away) * (1 - away)) * Math.PI * 2; b.lean = LEAN; b.phase = p.age * 14; b.walk = up * (1 - away * 0.6);
-                let stretch = 1 - crouch + Math.sin(up * Math.PI) * 0.20, k = SIZE * (1 - away * away * away * 0.85);
+                let stretch = 1 - crouch + Math.sin(up * Math.PI) * 0.20, k = SIZE * (1 - away * away * away * 0.85) * (1 - p.low * Math.min(1, p.age / 0.3));
+                if (k < 0.05) { continue; }
                 b.tall = k * stretch; b.wide = k * (1 - (stretch - 1) * 0.6);
                 b.left = 0.3 + up * 2.0 + Math.sin(p.age * 17) * 0.35 * up; b.right = 0.3 + up * 2.0 - Math.sin(p.age * 17) * 0.35 * up;
                 b.nod = -0.30 * up; b.tilt = Math.sin(p.age * 9) * 0.16 * up; b.blink = 0.75 * up;   // happy, almost closed eyes
@@ -455,13 +497,13 @@ export class Stage {
     private shots(sim: Sim, dt: f64): void {
         let b = this.scene.actors, s = this.scene.sparks;
         for (let k = 0; k < sim.flights.length; k++) {
-            let f = sim.flights[k], c = f.color;
+            let f = sim.flights[k], c = f.color, up = this.climb(sim, f);
             if (f.bomb) {
-                b.mesh(Model.bomb); b.x = f.x; b.y = LANTERN_Y; b.z = f.z; b.yaw = this.scene.time * 14; b.wide = b.tall = 1.9; b.add();
+                b.mesh(Model.bomb); b.x = f.x; b.y = LANTERN_Y + up; b.z = f.z; b.yaw = this.scene.time * 14; b.wide = b.tall = 1.9; b.add();
             } else {
                 b.mesh(c);
                 this.paint(b, c);
-                b.x = f.x; b.y = LANTERN_Y - 0.1; b.z = f.z;
+                b.x = f.x; b.y = LANTERN_Y - 0.1 + up; b.z = f.z;
                 b.still();
                 // It flies like a hero: arms ahead, hat and hem behind, and it turns around its way.
                 let v = this.scene.time * 9 + <f64>f.id;
@@ -472,7 +514,7 @@ export class Stage {
             }
             let n = <i32>Math.floor(dt * 120 + s.rand());
             for (let i = 0; i < n && dt > 0; i++) {
-                let p = s.spawn(i % 2 == 0 ? SOFT : STAR, f.x + (s.rand() - 0.5) * 0.4, 0.4 + s.rand() * 0.4, f.z + (s.rand() - 0.5) * 0.4, 0.34, 0.32,
+                let p = s.spawn(i % 2 == 0 ? SOFT : STAR, f.x + (s.rand() - 0.5) * 0.4, up + 0.4 + s.rand() * 0.4, f.z + (s.rand() - 0.5) * 0.4, 0.34, 0.32,
                     COLOR_R[c] * 1.4 + 0.1, COLOR_G[c] * 1.4 + 0.1, COLOR_B[c] * 1.4 + 0.1);
                 p.vx = -f.dx * 3; p.vz = -f.dz * 3; p.grow = -0.6;
             }

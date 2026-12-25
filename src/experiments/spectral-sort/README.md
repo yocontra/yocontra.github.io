@@ -30,6 +30,8 @@ rive game --screenshot --advance=9s --viewport=390x844 --arg level=2 --arg auto=
 | Keys    | Left, Right, Space          | Down or S                  | Up or B               | Esc or P |
 | Gamepad | Stick or D-pad, South or RT | West, LB or D-pad down     | North, RB or D-pad up | Start    |
 
+The ghost that waits beside the lantern is part of the swap button.
+
 Menus work with arrows, a gamepad or a TV remote. The focused button has a bright ring.
 
 ## Code
