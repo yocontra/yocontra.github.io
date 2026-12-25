@@ -18,14 +18,16 @@ export class Bot {
     }
 
     /** Runs one simulation step and shoots when it is time. */
-    step(dt: f64): void {
+    step(dt: f64): void { this.act(dt); this.sim.step(); }
+
+    /** Shoots when it is time. */
+    act(dt: f64): void {
         let s = this.sim;
         this.wait -= dt;
         if (this.wait <= 0 && s.state == PLAYING && !s.shotLive) {
             this.wait = this.pace * (0.7 + 0.6 * this.rng.unit());
             this.shoot();
         }
-        s.step();
     }
 
     private shoot(): void {

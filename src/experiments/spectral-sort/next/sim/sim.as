@@ -12,7 +12,7 @@ export const RADIUS: f64 = 0.46;
 export const BOARD_X: f64 = 8.6;
 export const BOARD_Z: f64 = 5.4;
 export const SHOT_SPEED: f64 = 24;
-export const DANGER: f64 = 9;
+const DANGER: f64 = 9;
 export const LANTERN_Y: f64 = 0.3;
 export const PLAYING: i32 = 0;
 export const WON: i32 = 1;
@@ -194,6 +194,7 @@ export class Sim {
             this.comboLeft -= STEP;
             if (this.comboLeft <= 0) { this.combo = 0; }
         }
+        if (this.level.endless) { this.level.colors = this.freed < 45 ? 3 : this.freed < 120 ? 4 : 5; }
         for (let i = 0; i < this.lines.length && this.state == PLAYING; i++) {
             this.spawn(i);
             this.walk(i);
@@ -231,6 +232,9 @@ export class Sim {
         this.spawned[i] = this.spawned[i] + 1;
     }
 
+    /** Distance from the door where the danger starts. */
+    near(i: i32): f64 { return Math.min(DANGER, this.lines[i].track.length * 0.28); }
+
     /** Current walking speed of a line. */
     pace(i: i32): f64 {
         let line = this.lines[i], lv = this.level;
@@ -243,7 +247,8 @@ export class Sim {
         let v = lv.speed;
         if (lv.endless) { v *= 1 + Math.min(1.2, <f64>this.freed * 0.004); }
         // The last steps to the door are slower, so a save is always possible.
-        if (line.left < DANGER) { v *= 0.55 + 0.45 * Math.max(0, line.left / DANGER); }
+        let near = this.near(i);
+        if (line.left < near) { v *= 0.55 + 0.45 * Math.max(0, line.left / near); }
         return this.slow > 0 ? v * 0.4 : v;
     }
 
@@ -363,7 +368,7 @@ export class Sim {
 
     private checkDanger(): void {
         let now = false;
-        for (let i = 0; i < this.lines.length; i++) { if (this.lines[i].left < DANGER) { now = true; } }
+        for (let i = 0; i < this.lines.length; i++) { if (this.lines[i].left < this.near(i)) { now = true; } }
         if (now != this.danger) { this.danger = now; this.events.push(EV_DANGER, now ? 1 : 0); }
     }
 

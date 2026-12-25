@@ -28,7 +28,8 @@ export class Track {
             for (let k = 1; k <= FINE; k++) {
                 let t = <f64>k / <f64>FINE;
                 let x = spline(points, a, i, d, 0, t);
-                let y = spline(points, a, i, d, 1, t);
+                // Height eases between the points. A spline would dip below the floor beside a bridge.
+                let y0 = points[i * STRIDE + 1], y = y0 + (points[(i + 1) * STRIDE + 1] - y0) * t * t * (3 - 2 * t);
                 let z = spline(points, a, i, d, 2, t);
                 let h = points[(t < 0.5 ? i : i + 1) * STRIDE + 3];
                 let dx = x - px, dy = y - py, dz = z - pz;
