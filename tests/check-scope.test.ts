@@ -41,8 +41,8 @@ describe('check-scope planner', () => {
   it('skips astro check and bun tests for Spectral Sort-only edits', () => {
     const files = [
       'src/experiments/spectral-sort/README.md',
-      'src/experiments/spectral-sort/game/sim.as',
-      'src/experiments/spectral-sort/game/scene.wgsl',
+      'src/experiments/spectral-sort/game/sim/sim.as',
+      'src/experiments/spectral-sort/game/shaders/scene.wgsl',
     ]
     const plan = planChecks(files, new Set(files))
     expect(plan.mode).toBe('scoped')

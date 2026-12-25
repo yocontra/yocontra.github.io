@@ -20,7 +20,6 @@
     "tools",
     "src/experiments/shared",
     "src/experiments/moonbell-manor",
-    "src/experiments/spirit-siege",
-    "src/experiments/spectral-sort/tools"
+    "src/experiments/spirit-siege"
   ]
 }

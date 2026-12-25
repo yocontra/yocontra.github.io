@@ -44,8 +44,7 @@ const TEST_FILE_RE = /^(?:tests|api)\/.*\.test\.ts$/u
 const ASTRO_CHECK_RE =
   /^(?:src\/.*\.(?:astro|mdx)|src\/content\.config\.ts|src\/(?:content\/blog|pages|layouts|components|lib|styles|data)\/.*|tsconfig\.astro\.json|astro\.config\..*)$/u
 const ROOT_TS_RE = /^(?:src\/.*\.tsx?|astro\.config\..*)$/u
-const ROOT_TS_EXCLUDED_RE =
-  /^src\/experiments\/(?:shared|moonbell-manor|spirit-siege|spectral-sort\/tools)\//u
+const ROOT_TS_EXCLUDED_RE = /^src\/experiments\/(?:shared|moonbell-manor|spirit-siege)\//u
 const BIOME_EXT_RE = /\.(?:[cm]?[jt]sx?|jsonc?|css|html|astro|md)$/u
 const BIOME_EXCLUDED_RE = /^(?:dist|\.astro|public|node_modules|tools\/art)\//u
 const OXLINT_EXT_RE = /\.(?:[cm]?[jt]sx?)$/u
