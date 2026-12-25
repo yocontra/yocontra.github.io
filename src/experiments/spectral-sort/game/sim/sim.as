@@ -22,7 +22,7 @@ export const POWER_REVERSE: i32 = 2;
 const POWER_BEAM: i32 = 3;
 export const POWER_BURST: i32 = 4;
 
-const MAX_STEPS: i32 = 12;
+const MAX_STEPS: i32 = 6;
 const COOLDOWN: f64 = 0.17;
 const FLIGHTS: i32 = 3;          // shots in the air at once
 const BOSS_SPAN: f64 = 1.55;
