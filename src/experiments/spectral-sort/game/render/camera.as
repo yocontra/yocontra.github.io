@@ -22,21 +22,21 @@ export class Camera {
     private rise: f64 = 0;
 
     /** Finds the nearest place that keeps the board between the top and bottom bars. */
-    fit(w: f64, h: f64, top: f64, bottom: f64): void {
+    fit(w: f64, h: f64, top: f64, bottom: f64, side: f64): void {
         this.w = w; this.h = h; this.aspect = w / h;
         this.yaw = w >= h ? 0 : Math.PI * 0.5;
         this.shake = 0;
         let lo: f64 = 6, hi: f64 = 70;
         for (let i = 0; i < 24; i++) {
             this.dist = (lo + hi) * 0.5;
-            if (this.settle(top, bottom)) { hi = this.dist; } else { lo = this.dist; }
+            if (this.settle(top, bottom, side)) { hi = this.dist; } else { lo = this.dist; }
         }
         this.dist = hi;
-        this.settle(top, bottom);
+        this.settle(top, bottom, side);
     }
 
     /** Centers the board in the free area. Returns true when all of it is visible. */
-    private settle(top: f64, bottom: f64): bool {
+    private settle(top: f64, bottom: f64, side: f64): bool {
         this.rise = 0;
         let span: f64 = 0, wide: f64 = 0;
         for (let k = 0; k < 3; k++) {
@@ -54,7 +54,7 @@ export class Camera {
             this.rise += ((min + max) * 0.5 - want) / this.h * 2 * Math.tan(FOV * 0.5) * this.dist / Math.sin(TILT);
         }
         this.place(0);
-        return span <= this.h - top - bottom && wide <= this.w * 0.5;
+        return span <= this.h - top - bottom && wide <= this.w * 0.5 - side;
     }
 
     place(time: f64): void {

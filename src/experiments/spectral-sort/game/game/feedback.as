@@ -185,8 +185,8 @@ export class Feedback {
         if (words != "") { this.word(words, e.x, y + 0.8, e.z, 1.35, 0xFFFFC96B, 1.25); }
         if (e.b > 1) { this.word("Chain x" + e.b.toString(), e.x, y - 0.75, e.z, 0.85, 0xFFFF9FD0, 1.1); }
         this.stage.scene.sparks.ring(e.x, e.y + 0.12, e.z, 1.0 + <f64>e.a * 0.2, 0.4, 1.3, 1.0, 0.5);
-        if (e.b >= 5 || e.a >= 8) { this.later(0.05, "grand", 0.9, BUZZ_GRAND); this.hold = 0.22; this.punch(0.05); this.shake(0.35); }
-        else if (e.b >= 2) { this.later(0.05, "chain", 0.7, BUZZ_CHAIN); this.hold = 0.10; this.punch(0.028); }
+        if (e.b % 5 == 0 || e.a >= 8) { this.later(0.05, "grand", 0.9, BUZZ_GRAND); this.hold = 0.22; this.punch(0.05); this.shake(0.35); }
+        else if (e.b >= 2) { this.later(0.05, "chain", 0.7, BUZZ_CHAIN); this.punch(0.028); }
         else if (e.a >= 4) { this.later(0.04, "match_big", 0.7, BUZZ_BIG); this.punch(0.018); }
         else { this.later(0.04, "match", 0.5, BUZZ_MATCH); }
     }

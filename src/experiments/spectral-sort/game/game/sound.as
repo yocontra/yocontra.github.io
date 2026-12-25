@@ -3,6 +3,8 @@ import { Audio, AudioSound, AudioSource } from "rive/audio";
 import { Context } from "rive/host";
 
 const FADE: f64 = 0.8;
+const MASTER: f64 = 0.62;      // leaves room for about ten sounds at once
+const MUSIC: f64 = 0.38;
 
 export class Sound {
     effects: f64 = 0.9;
@@ -30,7 +32,7 @@ export class Sound {
         let s = this.source(name);
         if (s == null) { return; }
         let p = Audio.play(s);
-        if (p != null) { p.volume = volume * this.effects; }
+        if (p != null) { p.volume = volume * this.effects * MASTER; }
     }
 
     track(name: string): void {
@@ -46,7 +48,7 @@ export class Sound {
         if (this.old != null) {
             this.oldLevel -= dt / FADE;
             if (this.oldLevel <= 0) { this.old!.stop(); this.old = null; }
-            else { this.old!.volume = this.oldLevel * this.music * 0.55; }
+            else { this.old!.volume = this.oldLevel * this.music * MUSIC; }
         }
         if (this.song == "" || this.music <= 0) {
             if (this.now != null) { this.now!.stop(); this.now = null; }
@@ -58,6 +60,6 @@ export class Sound {
             this.now = Audio.play(s);
         }
         this.level = Math.min(1, this.level + dt / FADE);
-        if (this.now != null) { this.now!.volume = this.level * this.music * 0.55 * this.duck; }
+        if (this.now != null) { this.now!.volume = this.level * this.music * MUSIC * this.duck; }
     }
 }

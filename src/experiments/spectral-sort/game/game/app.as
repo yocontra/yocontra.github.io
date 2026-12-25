@@ -48,6 +48,7 @@ export class App {
     private scale: f64 = 1;
     private booted: bool = false;
     private bot: Bot? = null;       // plays behind the title and the room screen
+    private pageKeys: bool = false; // the page sends the keys, so the same key from the runtime is ignored
     private pilot: Bot? = null;     // plays the real game in checks
     private saved: string = "";
     private fade: f64 = 1;
@@ -98,7 +99,7 @@ export class App {
         ui.top = this.host.top; ui.bottom = this.host.bottom; ui.left = this.host.left; ui.right = this.host.right;
         if (ui.w <= 0) { return; }
         this.stage.scene.resize(ui.w, ui.h, this.scale, this.quality.pixels);
-        this.stage.scene.camera.fit(ui.w, ui.h, ui.top + (ui.tall ? 76 : 40) * u, ui.bottom + (ui.tall ? 92 : 14) * u);
+        this.stage.scene.camera.fit(ui.w, ui.h, ui.top + (ui.tall ? 76 : 40) * u, ui.bottom + (ui.tall ? 92 : 14) * u, ui.tall ? 0 : Math.max(ui.left, ui.right) + 48 * u);
     }
 
     // ---- flow
@@ -121,6 +122,9 @@ export class App {
         this.room = makeRoom(room);
         this.feedback.clear();
         this.stage.build(this.room, level);
+        let t = level.tracks[0];
+        t.at(t.length * 0.25);
+        this.sim.aim(t.x, t.z);
         this.pilot = null;
         this.bot = demo ? new Bot(this.sim, 1.0, 0.015, 9) : null;
         this.ended = 0; this.shownScore = 0;
@@ -223,7 +227,7 @@ export class App {
         if (h.top != ui.top || h.bottom != ui.bottom || h.left != ui.left || h.right != ui.right) { this.fit(); }
         if (h.wentAway() && this.screen == Screen.play) { this.pause(); }
         let k = h.key();
-        if (k > 0) { this.pageKey(k); }
+        if (k > 0) { this.pageKeys = true; this.pageKey(k); }
         let v = this.stickX * this.stickX + this.stickY * this.stickY;
         if (this.screen == Screen.play && v > 0.2) {
             // The stick points where to aim, as the player sees it.
@@ -360,6 +364,7 @@ export class App {
 
     /** Keys and TV remotes in native hosts. key uses the GLFW numbers. */
     keyboard(key: i32, phase: string): bool {
+        if (this.pageKeys) { return false; }
         let playing = this.screen == Screen.play, up = phase == "up";
         if (key == 263 || key == 262) {
             let d: f64 = key == 262 ? 1 : -1;

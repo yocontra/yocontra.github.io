@@ -4,13 +4,21 @@
         <LayoutComponentStyle name="Artboard Style" id="0:5"/>
         <LayoutComponent width="1920" height="1080" styleId="0:11" name="Root Layout" id="0:10">
             <LayoutComponentStyle layoutWidthScaleType="1" layoutHeightScaleType="1" widthUnitsValue="3" heightUnitsValue="3" name="Layout Style" id="0:11"/>
-            <ScriptedLayout scriptAssetId="0:80" name="Game" id="0:12"/>
+            <ScriptedLayout scriptAssetId="0:80" name="Game" id="0:12">
+                <FocusData id="0:13"/>
+            </ScriptedLayout>
         </LayoutComponent>
+        <LinearAnimation name="Rest" id="0:14"/>
         <StateMachine name="State Machine 1" id="0:7">
             <StateMachineLayer name="Layer 1" id="0:8">
                 <AnyState x="200" y="-120"/>
                 <ExitState x="400" y="-120"/>
-                <EntryState/>
+                <EntryState>
+                    <StateTransition stateToId="0:9"/>
+                </EntryState>
+                <AnimationState x="200" animationId="0:14" id="0:9">
+                    <FocusActionTarget targetId="0:12"/>
+                </AnimationState>
             </StateMachineLayer>
         </StateMachine>
     </Artboard>

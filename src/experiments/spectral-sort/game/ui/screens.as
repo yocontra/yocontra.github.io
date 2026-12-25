@@ -27,7 +27,7 @@ export class Screens {
     first(a: App): string {
         switch (a.screen) {
             case Screen.title: return "play";
-            case Screen.rooms: return "level" + Math.min(PER_ROOM - 1, Math.max(0, a.save.open - a.page * PER_ROOM)).toString();
+            case Screen.rooms: return "level" + (<i32>Math.min(PER_ROOM - 1, Math.max(0, a.save.open - a.page * PER_ROOM))).toString();
             case Screen.pause: return "resume";
             case Screen.won: return a.last ? "again" : "next";
             case Screen.lost: return "again";
