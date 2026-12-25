@@ -1,11 +1,12 @@
 // One line of ghosts on one track. Index 0 is the leader, nearest the door.
 import { Track } from "./track";
 
-export const SPACING: f64 = 0.92;
+export const SPACING: f64 = 1.0;   // wider than every ghost model, so neighbors never touch
 export const KIND_PLAIN: i32 = 0;
 export const KIND_VEILED: i32 = 1;  // color hidden until a neighbor is freed
 export const KIND_CHAINED: i32 = 2; // the first match breaks the chain, the second frees it
 export const KIND_WILD: i32 = 3;    // matches every color
+export const KIND_BOSS: i32 = 4;    // leads the line; matches beside it hurt it
 
 const TOUCH: f64 = 0.0001;
 const JOIN_TIME: f64 = 0.11;
@@ -18,11 +19,14 @@ export class Ghost {
     kind: i32 = 0;
     power: i32 = 0;
     d: f64 = 0;
+    span: f64 = 1;   // width compared with a normal ghost
+    health: i32 = 0; // only the boss has it
     size: f64 = 1;   // grows from 0 while a shot joins, and the neighbors make room
     fromX: f64 = 0;  // where the shot touched the line
     fromZ: f64 = 0;
     pull: f64 = 0;   // speed of a front part that rushes back, kept on its last ghost
     gap: bool = false;     // there is open space behind this ghost
+    closed: bool = false;  // the space behind this ghost closed and was not tested for a match yet
     joining: bool = false; // a shot that has not been tested for a match yet
 }
 
@@ -31,6 +35,7 @@ export class Line {
     ghosts: Array<Ghost> = [];
     private pool: Array<Ghost> = [];
     private ids: i32 = 0;
+    chain: i32 = 0;   // matches in the chain reaction that runs now
 
     constructor(track: Track) { this.track = track; }
 
@@ -41,7 +46,7 @@ export class Line {
     make(color: i32, kind: i32, power: i32): Ghost {
         let g = this.pool.length > 0 ? this.pool.pop() : new Ghost();
         g.id = ++this.ids; g.color = color; g.kind = kind; g.power = power;
-        g.d = 0; g.size = 1; g.pull = 0; g.gap = false; g.joining = false;
+        g.d = 0; g.size = 1; g.span = 1; g.health = 0; g.pull = 0; g.gap = false; g.closed = false; g.joining = false;
         return g;
     }
 
@@ -57,50 +62,57 @@ export class Line {
     }
 
     /** Room that ghosts i and i + 1 need between their centers. */
-    room(i: i32): f64 { return SPACING * 0.5 * (this.ghosts[i].size + this.ghosts[i + 1].size); }
+    room(i: i32): f64 { let a = this.ghosts[i], b = this.ghosts[i + 1];
+        return SPACING * 0.5 * (a.size * a.span + b.size * b.span); }
     touching(i: i32): bool { return this.ghosts[i].d - this.ghosts[i + 1].d <= this.room(i) + TOUCH; }
+
+    /** True while a front part rushes back. */
+    get rushing(): bool {
+        for (let i = 0; i < this.ghosts.length; i++) { if (this.ghosts[i].pull > 0) { return true; } }
+        return false;
+    }
 
     fits(i: i32, color: i32): bool {
         let g = this.ghosts[i];
-        return g.kind == KIND_WILD || (g.kind != KIND_VEILED && g.color == color);
+        return g.kind == KIND_WILD || (g.kind != KIND_VEILED && g.kind != KIND_BOSS && g.color == color);
     }
 
     /** True when the ghosts on both sides of a gap attract each other. */
     attracts(i: i32): bool {
         let a = this.ghosts[i], b = this.ghosts[i + 1];
-        if (a.kind == KIND_VEILED || b.kind == KIND_VEILED) { return false; }
+        if (a.kind == KIND_VEILED || b.kind == KIND_VEILED || a.kind == KIND_BOSS || b.kind == KIND_BOSS) { return false; }
         return a.kind == KIND_WILD || b.kind == KIND_WILD || a.color == b.color;
     }
 
     /**
      * Moves the line. The tail part walks and pushes what it touches. A part in front of a gap
      * stands still, or rushes back when the colors at the gap match.
-     * Returns the index in front of a gap that closed in this step, or -1.
+     * Marks the ghost in front of a gap that closed in this step.
      */
-    move(walk: f64, dt: f64): i32 {
+    move(walk: f64, dt: f64): void {
         let g = this.ghosts;
         let n = g.length;
         for (let i = 0; i < n; i++) {
             if (g[i].size < 1) { g[i].size = Math.min(1, g[i].size + dt / JOIN_TIME); }
         }
-        if (n == 0) { return -1; }
-        let closed = -1;
+        if (n == 0) { return; }
         if (walk < 0) {
             // Reverse: the front part walks back and pushes the rest toward the entry.
             g[0].d += walk;
             for (let i = 1; i < n; i++) {
                 let lim = g[i - 1].d - this.room(i - 1);
-                if (g[i].d > lim) { g[i].d = lim; }
+                if (g[i].d < lim - TOUCH) { g[i - 1].gap = true; continue; }
+                g[i].d = Math.min(g[i].d, lim);
+                if (g[i - 1].gap) { this.close(i - 1); }
             }
-            return -1;
+            return;
         }
         g[n - 1].d += walk;
         for (let i = n - 2; i >= 0; i--) {
             let need = g[i + 1].d + this.room(i);
             if (g[i].d < need) {
-                if (g[i].gap) { closed = i; g[i].gap = false; }
+                if (g[i].gap) { this.close(i); } else { g[i].pull = 0; }
                 g[i].d = need;
-                g[i].pull = 0;
                 continue;
             }
             if (g[i].d - need <= TOUCH) { continue; }
@@ -112,10 +124,11 @@ export class Line {
             let lead = i;
             while (lead > 0 && g[lead - 1].d - g[lead].d <= this.room(lead - 1) + TOUCH) { lead--; }
             for (let k = lead; k <= i; k++) { g[k].d -= back; }
-            if (g[i].d - need <= TOUCH) { closed = i; g[i].gap = false; }
+            if (g[i].d - need <= TOUCH) { this.close(i); }
         }
-        return closed;
     }
+
+    private close(i: i32): void { this.ghosts[i].gap = false; this.ghosts[i].closed = true; }
 
     /** First and last index of the touching group that fits a color around i, packed as lo * 1000 + hi. */
     group(i: i32, color: i32): i32 {
@@ -123,6 +136,21 @@ export class Line {
         while (lo > 0 && this.touching(lo - 1) && this.fits(lo - 1, color)) { lo--; }
         while (hi + 1 < this.ghosts.length && this.touching(hi) && this.fits(hi + 1, color)) { hi++; }
         return lo * 1000 + hi;
+    }
+
+    // Results of the last meet() call.
+    lo: i32 = 0;
+    hi: i32 = -1;
+
+    /** Size of the group that a new ghost of a color makes beside ghost i. lo and hi give its members in the line. */
+    meet(i: i32, front: bool, color: i32): i32 {
+        let g = this.ghosts, a = front ? i - 1 : i, b = front ? i : i + 1;
+        this.lo = b; this.hi = a;
+        // The new ghost touches ghost i. The one on the other side counts only when there is no gap.
+        let open = a >= 0 && b < g.length && !this.touching(a);
+        if (!open || !front) { while (this.lo > 0 && this.fits(this.lo - 1, color) && (this.lo == b || this.touching(this.lo - 1))) { this.lo--; } }
+        if (!open || front) { while (this.hi + 1 < g.length && this.fits(this.hi + 1, color) && (this.hi == a || this.touching(this.hi))) { this.hi++; } }
+        return this.hi - this.lo + 2;
     }
 
     /** The color that ghost i matches with. A wild ghost takes the color of its best neighbor. */

@@ -89,7 +89,7 @@ export class Screens {
             let mode = i + 1, bx = x + <f64>i * (w + gap);
             if (!open) { ui.alpha *= 0.55; }
             if (ui.button(ids[i], names[i], bx, y, w, 42 * u) && open) { a.go(() => { a.begin(mode); }); }
-            let note = !open ? "" : i == 0 ? (a.save.dailyStreak > 0 ? a.save.dailyStreak.toString() + " day streak" : "New today")
+            let note = !open ? "" : i == 0 ? (a.save.dailyStreak > 0 && a.save.dailyDay >= a.host.day - 1 ? a.save.dailyStreak.toString() + " day streak" : "New today")
                 : i == 1 ? TWISTS[a.host.week % 4] : a.save.endlessBest > 0 ? grouped(a.save.endlessBest) : "How long?";
             ui.write(note, bx + w * 0.5, y + 60 * u, 12 * u, BODY, DIM, CENTER, true);
             ui.alpha = 1;
@@ -144,10 +144,8 @@ export class Screens {
             let px = ui.w - ui.right - 30 * u, py = top + 20 * u;
             if (ui.round("pause", px, py, 18 * u)) { a.pause(); }
             ui.icon("pause", px, py, 14 * u, CREAM);
-            if (s.combo > 1) {
-                let k = Math.min(1, s.comboLeft / 3.6);
-                ui.write("x" + s.combo.toString(), px - 52 * u, py + 6 * u, 17 * u, BODY, GOLD, CENTER, true);
-                ui.draw(ui.arc(px - 52 * u, py, 20 * u, k), ui.line(0xFFFFC96B, 2.4 * u));
+            if (s.streak > 1) {
+                ui.write(s.streak.toString() + " in a row", px - 30 * u, py + 6 * u, 13 * u, BODY, GOLD, RIGHT, true);
             }
             this.tools(a);
             this.powers(a, top + 62 * u);

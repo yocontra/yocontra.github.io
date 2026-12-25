@@ -1,9 +1,9 @@
 // The rules of The Procession. No drawing, sound or screen size here: see events.as.
 import { Rng } from "./rng";
 import { Track } from "./track";
-import { Line, SPACING, KIND_CHAINED, KIND_PLAIN, KIND_VEILED, KIND_WILD } from "./line";
+import { Ghost, KIND_BOSS, KIND_CHAINED, KIND_PLAIN, KIND_VEILED, KIND_WILD, Line, SPACING } from "./line";
 import {
-    EventQueue, EV_ARM, EV_BANISH, EV_BREACH, EV_CLASH, EV_DANGER, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE,
+    EventQueue, EV_ARM, EV_BANISH, EV_BOSS, EV_BREACH, EV_CLASH, EV_DANGER, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE,
     EV_MATCH, EV_MISS, EV_POP, EV_POWER, EV_READY, EV_SWAP, EV_WIN, EV_WISP,
 } from "./events";
 
@@ -23,9 +23,13 @@ export const POWER_BEAM: i32 = 3;
 export const POWER_BURST: i32 = 4;
 
 const MAX_STEPS: i32 = 12;
-const COOLDOWN: f64 = 0.2;
-const COMBO_TIME: f64 = 3.6;
-const BURST_RADIUS: f64 = 2.8;
+const COOLDOWN: f64 = 0.17;
+const FLIGHTS: i32 = 3;          // shots in the air at once
+const BOSS_SPAN: f64 = 1.55;
+const BOSS_WAIT: f64 = 7;        // time between two orders of the boss
+const SURGE: f64 = 1.3;
+const HEAD: i32 = 14;            // ghosts at the front that the color pick prefers
+const BURST_RADIUS: f64 = 3.05;
 const WISP_RADIUS: f64 = 0.62;
 
 /** Everything that makes one level different from another. */
@@ -43,8 +47,20 @@ export class Level {
     wild: i32 = 2;
     power: i32 = 5;
     rush: f64 = 0.4;       // part of the track covered fast at the start
+    boss: i32 = 0;         // health of the boss at the head of each line, 0 for none
     seed: i32 = 1;
     endless: bool = false;
+}
+
+/** A ghost in the air. */
+export class Shot {
+    id: i32 = 0;
+    color: i32 = 0;
+    bomb: bool = false;
+    x: f64 = 0; z: f64 = 0;
+    dx: f64 = 0; dz: f64 = 0;
+    gaps: i32 = 0;
+    gapAt: i32 = 0;  // the ghost in front of the last gap, so a gap counts once
 }
 
 export class Sim {
@@ -56,29 +72,24 @@ export class Sim {
     score: i32 = 0;
     candles: i32 = 3;
     freed: i32 = 0;
-    combo: i32 = 0;
+    colors: i32 = 3;      // colors that can come now; an endless run adds more
+    combo: i32 = 0;       // matches in the last chain reaction
+    streak: i32 = 0;      // shots in a row that made a match
     bestCombo: i32 = 0;
-    comboLeft: f64 = 0;
     shots: i32 = 0;
     hits: i32 = 0;
     held: i32 = 0;
     next: i32 = 0;
     aimX: f64 = 0;
     aimZ: f64 = 1;
-    charge: f64 = 0.3;
+    charge: f64 = 0;
     armed: bool = false;
     danger: bool = false;
     slow: f64 = 0;
     reverse: f64 = 0;
     beam: f64 = 0;
-    shotLive: bool = false;
-    shotBomb: bool = false;
-    shotColor: i32 = 0;
-    shotX: f64 = 0;
-    shotZ: f64 = 0;
-    shotDX: f64 = 0;
-    shotDZ: f64 = 0;
-    shotGaps: i32 = 0;
+    surge: f64 = 0;
+    flights: Array<Shot> = [];
     wispLeft: f64 = 0;
     wispX: f64 = 0;
     wispZ: f64 = 0;
@@ -87,27 +98,36 @@ export class Sim {
     hitIndex: i32 = -1;
     hitFront: bool = false;
     hitAt: f64 = 0;
+    // Results of the last landing() call: the members of the group that the held ghost would free.
+    landLine: i32 = -1;
+    landLo: i32 = 0;
+    landHi: i32 = -1;
 
     private rng: Rng;
     private spawned: Array<i32> = [];
     private lastColor: Array<i32> = [];
     private rushing: Array<bool> = [];
     private cool: f64 = 0;
+    private blasts: i32 = 0;  // blasts that run now, one inside the other
+    private last: i32 = -1;   // color of the shot before
     private wispWait: f64 = 12;
+    private bossWait: f64 = BOSS_WAIT;
+    private orders: i32 = 0;
     private carry: f64 = 0;
 
     constructor(level: Level) {
         this.level = level;
+        this.colors = level.endless ? 3 : level.colors;
         this.rng = new Rng(level.seed);
         this.candles = level.candles;
         for (let i = 0; i < level.tracks.length; i++) {
             this.lines.push(new Line(level.tracks[i]));
             this.spawned.push(0);
-            this.lastColor.push(this.rng.int(level.colors));
+            this.lastColor.push(this.rng.int(this.colors));
             this.rushing.push(true);
         }
-        this.held = this.rng.int(level.colors);
-        this.next = this.rng.int(level.colors);
+        this.held = this.rng.int(this.colors);
+        this.next = this.rng.int(this.colors);
     }
 
     get total(): i32 { return this.level.total * this.lines.length; }
@@ -125,6 +145,7 @@ export class Sim {
         for (let i = 0; i < this.spawned.length; i++) { n += this.spawned[i]; }
         return this.total > 0 ? <f64>n / <f64>this.total : 0;
     }
+    get shotLive(): bool { return this.flights.length > 0; }
     get ready(): bool { return this.charge >= 1; }
 
     /** Runs whole fixed steps for the elapsed time. */
@@ -150,20 +171,16 @@ export class Sim {
     }
 
     fire(): bool {
-        if (this.state != PLAYING || this.shotLive || this.cool > 0) { return false; }
-        this.shotLive = true;
-        this.shotBomb = this.armed;
-        this.shotColor = this.held;
-        this.shotX = this.level.lanternX;
-        this.shotZ = this.level.lanternZ;
-        this.shotDX = this.aimX;
-        this.shotDZ = this.aimZ;
-        this.shotGaps = 0;
+        if (this.state != PLAYING || this.flights.length >= FLIGHTS || this.cool > 0) { return false; }
+        let f = new Shot();
+        f.id = this.shots; f.bomb = this.armed; f.color = this.held;
+        f.x = this.level.lanternX; f.z = this.level.lanternZ; f.dx = this.aimX; f.dz = this.aimZ;
+        this.flights.push(f);
         this.shots++;
         this.cool = COOLDOWN;
         if (this.armed) { this.armed = false; this.charge = 0; }
-        else { this.held = this.next; this.next = this.pickColor(); }
-        this.events.push(EV_FIRE, this.shotColor, this.shotBomb ? 1 : 0, 0, this.shotX, LANTERN_Y, this.shotZ);
+        else { this.last = this.held; this.held = this.next; this.next = this.pickColor(); }
+        this.events.push(EV_FIRE, f.color, f.bomb ? 1 : 0, 0, f.x, LANTERN_Y, f.z);
         return true;
     }
 
@@ -190,17 +207,15 @@ export class Sim {
         this.slow = Math.max(0, this.slow - STEP);
         this.reverse = Math.max(0, this.reverse - STEP);
         this.beam = Math.max(0, this.beam - STEP);
-        if (this.comboLeft > 0) {
-            this.comboLeft -= STEP;
-            if (this.comboLeft <= 0) { this.combo = 0; }
-        }
-        if (this.level.endless) { this.level.colors = this.freed < 45 ? 3 : this.freed < 120 ? 4 : 5; }
+        this.surge = Math.max(0, this.surge - STEP);
+        if (this.level.endless) { this.colors = this.freed < 45 ? 3 : this.freed < 120 ? 4 : 5; }
         for (let i = 0; i < this.lines.length && this.state == PLAYING; i++) {
             this.spawn(i);
             this.walk(i);
         }
         if (this.state != PLAYING) { return; }
-        this.fly();
+        for (let i = 0; i < this.flights.length; i++) { if (!this.fly(this.flights[i])) { this.flights.splice(i--, 1); } }
+        if (this.level.boss > 0) { this.command(); }
         this.wisp();
         this.keepColors();
         this.checkDanger();
@@ -218,7 +233,14 @@ export class Sim {
         let n = line.count;
         if (n > 0 && line.ghosts[n - 1].d < 0) { return; }
         let r = this.rng;
-        let color = r.int(100) < lv.run ? this.lastColor[i] : r.int(lv.colors);
+        if (lv.boss > 0 && this.spawned[i] == 0) {
+            let b = line.make(0, KIND_BOSS, 0);
+            b.d = -SPACING * 0.5; b.span = BOSS_SPAN; b.health = lv.boss;
+            line.insert(n, b);
+            this.spawned[i] = 1;
+            return;
+        }
+        let color = r.int(100) < lv.run ? this.lastColor[i] : r.int(this.colors);
         this.lastColor[i] = color;
         let kind = KIND_PLAIN, power = 0;
         let roll = r.int(100);
@@ -227,7 +249,7 @@ export class Sim {
         else if (roll < lv.veiled + lv.chained + lv.wild) { kind = KIND_WILD; }
         else if (roll < lv.veiled + lv.chained + lv.wild + lv.power) { power = 1 + r.int(4); }
         let g = line.make(color, kind, power);
-        g.d = n > 0 ? Math.min(-SPACING * 0.5, line.ghosts[n - 1].d - SPACING) : -SPACING * 0.5;
+        g.d = n > 0 ? Math.min(-SPACING * 0.5, line.ghosts[n - 1].d - SPACING * 0.5 * (1 + line.ghosts[n - 1].span)) : -SPACING * 0.5;
         line.insert(n, g);
         this.spawned[i] = this.spawned[i] + 1;
     }
@@ -244,7 +266,8 @@ export class Sim {
             else { return lv.speed + 7.0 * Math.min(1, (lv.rush - done) * 5 + 0.08); }
         }
         if (this.reverse > 0) { return -2.4 * Math.min(1, this.reverse * 2); }
-        let v = lv.speed;
+        // The pace rises while the level goes on.
+        let v = lv.speed * (0.86 + 0.28 * this.progress) * (this.surge > 0 ? 2.2 : 1);
         if (lv.endless) { v *= 1 + Math.min(1.2, <f64>this.freed * 0.004); }
         // The last steps to the door are slower, so a save is always possible.
         let near = this.near(i);
@@ -254,19 +277,26 @@ export class Sim {
 
     private walk(i: i32): void {
         let line = this.lines[i];
-        let closed = line.move(this.pace(i) * STEP, STEP);
+        line.move(this.pace(i) * STEP, STEP);
         for (let k = 0; k < line.count; k++) {
             let g = line.ghosts[k];
             if (!g.joining || g.size < 1) { continue; }
             g.joining = false;
-            this.match(i, k, false);
+            // A match by a shot starts a new chain, but it does not cut one that still runs.
+            if (!line.rushing) { line.chain = 0; }
+            if (this.match(i, k, false)) { this.streak++; } else { this.streak = 0; }
             break;
         }
-        if (closed >= 0 && closed + 1 < line.count) {
-            line.track.at(line.ghosts[closed].d);
-            this.events.push(EV_CLASH, i, 0, line.ghosts[closed].pull, line.track.x, line.track.y, line.track.z);
-            line.ghosts[closed].pull = 0;
-            if (line.attracts(closed)) { this.match(i, closed, true); }
+        for (let k = 0; k < line.count; k++) {
+            let g = line.ghosts[k];
+            if (!g.closed) { continue; }
+            let speed = g.pull;
+            g.closed = false; g.pull = 0;
+            if (k + 1 >= line.count) { break; }
+            line.track.at(g.d);
+            this.events.push(EV_CLASH, i, 0, speed, line.track.x, line.track.y, line.track.z);
+            // A match removes ghosts, so the search for the next closed gap starts again.
+            if (line.attracts(k) && this.match(i, k, true)) { k = -1; }
         }
         if (line.count > 0 && line.left <= 0) { this.breach(i); }
     }
@@ -277,15 +307,15 @@ export class Sim {
         let r = line.group(k, color);
         let lo = r / 1000, hi = r % 1000;
         if (hi - lo + 1 < 3) { return false; }
-        this.combo++;
+        this.combo = ++line.chain;
         this.bestCombo = this.combo > this.bestCombo ? this.combo : this.bestCombo;
-        this.comboLeft = COMBO_TIME;
         let n = hi - lo + 1;
         let points = (n * 10 + (n > 3 ? (n - 3) * 20 : 0) + (chain ? 60 : 0)) * (this.combo < 10 ? this.combo : 10);
         line.track.at((line.ghosts[lo].d + line.ghosts[hi].d) * 0.5);
+        if (!chain && this.streak >= 2) { points += 20 * Math.min(10, this.streak) as i32; }
         this.events.push(EV_MATCH, n, this.combo, <f64>points, line.track.x, line.track.y, line.track.z);
         this.score += points;
-        this.fill(0.018 * <f64>n + (chain ? 0.05 : 0));
+        this.fill(0.010 * <f64>n + (chain ? 0.04 : 0));
         this.clear(i, lo, hi, false);
         return true;
     }
@@ -296,9 +326,13 @@ export class Sim {
         let order = 0, burstAt = -1000.0;
         if (lo > 0 && line.ghosts[lo - 1].kind == KIND_VEILED) { this.unmask(line, lo - 1); }
         if (hi + 1 < line.count && line.ghosts[hi + 1].kind == KIND_VEILED) { this.unmask(line, hi + 1); }
+        let boss = !strong && lo > 0 && line.ghosts[lo - 1].kind == KIND_BOSS && line.touching(lo - 1) ? lo - 1
+            : !strong && hi + 1 < line.count && line.ghosts[hi + 1].kind == KIND_BOSS && line.touching(hi) ? hi + 1 : -1;
+        if (boss >= 0) { this.hurt(line, line.ghosts[boss], 1); }
         for (let k = hi; k >= lo; k--) {
             let g = line.ghosts[k];
             line.track.at(g.d);
+            if (g.kind == KIND_BOSS) { this.hurt(line, g, 2); continue; }
             if (g.kind == KIND_CHAINED && !strong) { this.unmask(line, k); continue; }
             this.events.push(EV_POP, g.color, order++, 0, line.track.x, line.track.y, line.track.z);
             if (g.power == POWER_BURST) { burstAt = g.d; }
@@ -307,11 +341,48 @@ export class Sim {
             this.freed++;
         }
         if (burstAt > -999.0) {
-            this.usePower(POWER_BURST, line.track);
             line.track.at(burstAt);
+            this.usePower(POWER_BURST, line.track);
             order += this.blast(line.track.x, line.track.z);
         }
         return order;
+    }
+
+    private hurt(line: Line, g: Ghost, by: i32): void {
+        g.health = g.health > by ? g.health - by : 0;
+        this.score += 150;
+        line.track.at(g.d);
+        this.events.push(EV_BOSS, 0, g.health, 150, line.track.x, line.track.y, line.track.z);
+    }
+
+    /** Orders of the boss, and its end when it has no health or no followers. */
+    private command(): void {
+        this.bossWait -= STEP;
+        let order = this.bossWait <= 0;
+        if (order) { this.bossWait = BOSS_WAIT; this.orders++; }
+        for (let i = 0; i < this.lines.length; i++) {
+            let line = this.lines[i], at = -1;
+            for (let k = 0; k < line.count && at < 0; k++) { if (line.ghosts[k].kind == KIND_BOSS) { at = k; } }
+            if (at < 0) { continue; }
+            let g = line.ghosts[at], t = line.track;
+            t.at(Math.max(0, g.d));
+            if (g.health <= 0 || (line.count == 1 && this.spawned[i] >= this.level.total)) {
+                line.remove(at);
+                this.score += 1000;
+                this.freed++;
+                this.slow = 5;
+                this.events.push(EV_BOSS, 3, 0, 1000, t.x, t.y, t.z);
+                continue;
+            }
+            if (!order || t.hidden) { continue; }
+            if (this.orders % 2 == 0) { this.surge = SURGE; }
+            else {
+                for (let n = 0, k = at + 2; k < line.count && n < 3; k += 2) {
+                    if (line.ghosts[k].kind == KIND_PLAIN && line.ghosts[k].power == 0) { line.ghosts[k].kind = KIND_VEILED; n++; }
+                }
+            }
+            this.events.push(EV_BOSS, this.orders % 2 == 0 ? 2 : 1, g.health, 0, t.x, t.y, t.z);
+        }
     }
 
     private unmask(line: Line, k: i32): void {
@@ -331,6 +402,7 @@ export class Sim {
     /** Frees every visible ghost near a point. */
     private blast(x: f64, z: f64): i32 {
         let n = 0;
+        this.blasts++;
         for (let i = 0; i < this.lines.length; i++) {
             let line = this.lines[i];
             for (let k = line.count - 1; k >= 0; k--) {
@@ -340,7 +412,8 @@ export class Sim {
                 if (!line.track.hidden && dx * dx + dz * dz < BURST_RADIUS * BURST_RADIUS) { n += this.clear(i, k, k, true); }
             }
         }
-        this.score += n * 15;
+        // n holds the ghosts of blasts that this one started, so only the first one scores.
+        if (--this.blasts == 0) { this.score += n * 15; }
         return n;
     }
 
@@ -354,6 +427,7 @@ export class Sim {
         let line = this.lines[i];
         this.candles--;
         this.combo = 0;
+        this.streak = 0;
         line.track.at(line.track.length);
         this.events.push(EV_BREACH, this.candles, i, 0, line.track.x, line.track.y, line.track.z);
         if (this.candles <= 0) {
@@ -362,7 +436,8 @@ export class Sim {
             return;
         }
         // The first ghosts escape and the rest is thrown back.
-        for (let k = 0; k < 4 && line.count > 1; k++) { line.remove(0); this.freed++; }
+        let from = line.ghosts[0].kind == KIND_BOSS ? 1 : 0;
+        for (let k = 0; k < 4 && line.count > from + 1; k++) { line.remove(from); this.freed++; }
         this.reverse = 2.6;
     }
 
@@ -404,73 +479,83 @@ export class Sim {
         return this.hitLine >= 0;
     }
 
-    private fly(): void {
-        if (!this.shotLive) { return; }
+    /** Finds where the held ghost would land. Returns the size of the group it would make, 0 for no ghost. */
+    landing(): i32 {
+        this.landLine = -1;
+        if (!this.trace(this.level.lanternX, this.level.lanternZ, this.aimX, this.aimZ, 30)) { return 0; }
+        let line = this.lines[this.hitLine], n = line.meet(this.hitIndex, this.hitFront, this.held);
+        this.landLine = this.hitLine; this.landLo = line.lo; this.landHi = line.hi;
+        return n;
+    }
+
+    /** Moves a shot. Returns false when its flight ends. */
+    private fly(f: Shot): bool {
         let reach = SHOT_SPEED * STEP;
-        if (this.trace(this.shotX, this.shotZ, this.shotDX, this.shotDZ, reach)) {
+        if (this.trace(f.x, f.z, f.dx, f.dz, reach)) {
             let i = this.hitLine, k = this.hitIndex;
-            this.shotX += this.shotDX * this.hitAt;
-            this.shotZ += this.shotDZ * this.hitAt;
-            this.shotLive = false;
+            f.x += f.dx * this.hitAt;
+            f.z += f.dz * this.hitAt;
             this.hits++;
-            if (this.shotGaps > 0) {
-                let bonus = 100 * this.shotGaps;
+            if (f.gaps > 0) {
+                let bonus = 100 * f.gaps;
                 this.score += bonus;
                 this.fill(0.08);
-                this.events.push(EV_GAP, this.shotGaps, 0, <f64>bonus, this.shotX, LANTERN_Y, this.shotZ);
+                this.events.push(EV_GAP, f.gaps, 0, <f64>bonus, f.x, LANTERN_Y, f.z);
             }
-            if (this.shotBomb) {
-                let n = this.blast(this.shotX, this.shotZ);
-                this.events.push(EV_BANISH, n, 0, 0, this.shotX, LANTERN_Y, this.shotZ);
-            } else { this.join(i, k, this.hitFront); }
-            return;
+            if (f.bomb) {
+                let n = this.blast(f.x, f.z);
+                this.events.push(EV_BANISH, n, 0, 0, f.x, LANTERN_Y, f.z);
+            } else { this.join(f, i, k, this.hitFront); }
+            return false;
         }
-        this.countGaps(reach);
-        this.shotX += this.shotDX * reach;
-        this.shotZ += this.shotDZ * reach;
-        let wx = this.shotX - this.wispX, wz = this.shotZ - this.wispZ;
+        this.countGaps(f, reach);
+        f.x += f.dx * reach;
+        f.z += f.dz * reach;
+        let wx = f.x - this.wispX, wz = f.z - this.wispZ;
         if (this.wispLeft > 0 && wx * wx + wz * wz < (WISP_RADIUS + RADIUS) * (WISP_RADIUS + RADIUS)) {
             this.wispLeft = 0;
             this.score += 250;
-            this.fill(0.2);
+            this.fill(0.15);
             this.events.push(EV_WISP, 2, 0, 250, this.wispX, 0.6, this.wispZ);
         }
-        if (Math.abs(this.shotX) > BOARD_X + 1 || Math.abs(this.shotZ) > BOARD_Z + 1) {
-            this.shotLive = false;
-            this.combo = 0;
-            this.comboLeft = 0;
-            this.events.push(EV_MISS, this.shotColor, 0, 0, this.shotX, LANTERN_Y, this.shotZ);
+        if (Math.abs(f.x) > BOARD_X + 1 || Math.abs(f.z) > BOARD_Z + 1) {
+            this.streak = 0;
+            this.events.push(EV_MISS, f.color, 0, 0, f.x, LANTERN_Y, f.z);
+            return false;
         }
+        return true;
     }
 
-    private join(i: i32, k: i32, front: bool): void {
+    private join(f: Shot, i: i32, k: i32, front: bool): void {
         let line = this.lines[i];
-        let g = line.make(this.shotColor, KIND_PLAIN, 0);
+        let g = line.make(f.color, KIND_PLAIN, 0);
         let other = line.ghosts[k];
         // With no size it fits between two touching ghosts, then it grows and they make room.
         g.size = 0;
-        g.d = other.d + (front ? 0.5 : -0.5) * SPACING * other.size;
-        g.fromX = this.shotX;
-        g.fromZ = this.shotZ;
+        g.d = other.d + (front ? 0.5 : -0.5) * SPACING * other.size * other.span;
+        g.fromX = f.x;
+        g.fromZ = f.z;
         g.joining = true;
+        // Behind the last ghost of a waiting part, the open space is now behind the new ghost.
+        if (!front && other.gap) { other.gap = false; g.gap = true; }
         line.insert(front ? k : k + 1, g);
-        this.events.push(EV_JOIN, g.color, 0, 0, this.shotX, LANTERN_Y, this.shotZ);
+        this.events.push(EV_JOIN, g.color, g.id, 0, f.x, LANTERN_Y, f.z);
     }
 
     /** Counts gaps inside a line that the shot flies through. */
-    private countGaps(reach: f64): void {
+    private countGaps(f: Shot, reach: f64): void {
         for (let i = 0; i < this.lines.length; i++) {
             let line = this.lines[i], t = line.track;
             for (let k = 0; k + 1 < line.count; k++) {
                 let a = line.ghosts[k].d, b = line.ghosts[k + 1].d;
                 if (b < 0) { break; }
-                if (a - b < SPACING * 1.9) { continue; }
+                if (a - b < SPACING * 1.9 || line.ghosts[k].id * 2 + i == f.gapAt) { continue; }
                 for (let d = b; d < a; d += 0.2) {
                     t.at(d);
-                    let along = (t.x - this.shotX) * this.shotDX + (t.z - this.shotZ) * this.shotDZ;
+                    let along = (t.x - f.x) * f.dx + (t.z - f.z) * f.dz;
                     if (along < 0 || along >= reach || t.hidden) { continue; }
-                    let side = (t.x - this.shotX) * this.shotDZ - (t.z - this.shotZ) * this.shotDX;
-                    if (Math.abs(side) < 0.11) { this.shotGaps++; return; }
+                    let side = (t.x - f.x) * f.dz - (t.z - f.z) * f.dx;
+                    if (Math.abs(side) < 0.11) { f.gaps++; f.gapAt = line.ghosts[k].id * 2 + i; return; }
                 }
             }
         }
@@ -516,26 +601,41 @@ export class Sim {
         let bits = 0;
         for (let i = 0; i < this.lines.length; i++) {
             let g = this.lines[i].ghosts;
-            for (let k = 0; k < g.length; k++) { if (g[k].kind != KIND_WILD) { bits |= 1 << g[k].color; } }
+            for (let k = 0; k < g.length; k++) { if (g[k].kind != KIND_WILD && g[k].kind != KIND_BOSS) { bits |= 1 << g[k].color; } }
         }
         return bits;
     }
 
+    /** A color that is on the board. Colors near the front come more often, and three times the same is rare. */
     private pickColor(): i32 {
-        let bits = this.colorsLeft();
-        if (bits == 0) { return this.rng.int(this.level.colors); }
-        for (;;) {
-            let c = this.rng.int(this.level.colors);
-            if ((bits & (1 << c)) != 0) { return c; }
+        let bits = this.colorsLeft(), r = this.rng;
+        for (let i = 0; i < this.flights.length; i++) { bits |= 1 << this.flights[i].color; }
+        if (bits == 0) { return r.int(this.colors); }
+        let c = this.anyOf(bits);
+        if (r.int(100) < 60) {
+            let g = this.lines[r.int(this.lines.length)].ghosts;
+            if (g.length > 0) {
+                let k = r.int(Math.min(HEAD, g.length) as i32);
+                if (g[k].kind != KIND_WILD && g[k].kind != KIND_BOSS) { c = g[k].color; }
+            }
         }
+        return c == this.next && c == this.last ? this.anyOf(bits) : c;
+    }
+
+    private anyOf(bits: i32): i32 {
+        let n = 0;
+        for (let c = 0; c < 8; c++) { n += (bits >> c) & 1; }
+        let k = this.rng.int(n);
+        for (let c = 0; c < 8; c++) { if (((bits >> c) & 1) == 1 && k-- == 0) { return c; } }
+        return 0;
     }
 
     /** The lantern never holds a color that has left the board. */
     private keepColors(): void {
         let bits = this.colorsLeft();
         if (bits == 0 || this.shotLive) { return; }
-        if ((bits & (1 << this.held)) == 0) { this.held = this.pickColor(); }
-        if ((bits & (1 << this.next)) == 0) { this.next = this.pickColor(); }
+        if ((bits & (1 << this.held)) == 0) { this.held = this.anyOf(bits); }
+        if ((bits & (1 << this.next)) == 0) { this.next = this.anyOf(bits); }
     }
 
     /** One number for the full state. Equal runs give equal numbers. */

@@ -123,7 +123,7 @@ export class Stage {
         s.actors.clear();
         this.ghosts(sim);
         this.lantern(sim, dt);
-        this.shot(sim);
+        this.shots(sim);
         this.rise(dt);
         this.dust(dt);
         if (sim.wispLeft > 0) { this.wisp(sim); }
@@ -272,22 +272,24 @@ export class Stage {
         b.add();
     }
 
-    private shot(sim: Sim): void {
-        if (!sim.shotLive) { return; }
-        let b = this.scene.actors, c = sim.shotColor;
-        if (sim.shotBomb) {
-            b.mesh(Model.bomb); b.x = sim.shotX; b.y = LANTERN_Y; b.z = sim.shotZ; b.yaw = this.scene.time * 14; b.wide = b.tall = 1.9; b.add();
-        } else {
-            b.mesh(c);
-            this.paint(b, c);
-            b.x = sim.shotX; b.y = LANTERN_Y - 0.1; b.z = sim.shotZ;
-            b.yaw = this.scene.camera.yaw; b.lean = LEAN; b.wide = 0.80; b.tall = 1.02; b.glow = 0.7;
-            b.add();
-        }
-        let s = this.scene.sparks;
-        for (let i = 0; i < 2; i++) {
-            let p = s.spawn(i == 0 ? SOFT : STAR, sim.shotX + (s.rand() - 0.5) * 0.4, 0.4 + s.rand() * 0.4, sim.shotZ + (s.rand() - 0.5) * 0.4, 0.34, 0.32, COLOR_R[c] * 1.4 + 0.1, COLOR_G[c] * 1.4 + 0.1, COLOR_B[c] * 1.4 + 0.1);
-            p.vx = -sim.shotDX * 3; p.vz = -sim.shotDZ * 3; p.grow = -0.6;
+    private shots(sim: Sim): void {
+        let b = this.scene.actors, s = this.scene.sparks;
+        for (let k = 0; k < sim.flights.length; k++) {
+            let f = sim.flights[k], c = f.color;
+            if (f.bomb) {
+                b.mesh(Model.bomb); b.x = f.x; b.y = LANTERN_Y; b.z = f.z; b.yaw = this.scene.time * 14; b.wide = b.tall = 1.9; b.add();
+            } else {
+                b.mesh(c);
+                this.paint(b, c);
+                b.x = f.x; b.y = LANTERN_Y - 0.1; b.z = f.z;
+                b.yaw = this.scene.camera.yaw; b.lean = LEAN; b.wide = 0.80; b.tall = 1.02; b.glow = 0.7;
+                b.add();
+            }
+            for (let i = 0; i < 2; i++) {
+                let p = s.spawn(i == 0 ? SOFT : STAR, f.x + (s.rand() - 0.5) * 0.4, 0.4 + s.rand() * 0.4, f.z + (s.rand() - 0.5) * 0.4, 0.34, 0.32,
+                    COLOR_R[c] * 1.4 + 0.1, COLOR_G[c] * 1.4 + 0.1, COLOR_B[c] * 1.4 + 0.1);
+                p.vx = -f.dx * 3; p.vz = -f.dz * 3; p.grow = -0.6;
+            }
         }
     }
 
@@ -327,8 +329,8 @@ export class Stage {
             let door = i < sim.lines.length;
             s.lamp(i, this.lampX[i], door ? 0.9 : 1.7, this.lampZ[i], door ? 4.2 : 6.5, (door ? 1.2 + s.danger * 5 : 7.0) * f, (door ? 2.0 : 3.3) * f, (door ? 4.4 - s.danger * 3 : 1.05) * f);
         }
-        let c = sim.shotLive ? sim.shotColor : sim.held;
-        let x = sim.shotLive ? sim.shotX : sim.level.lanternX, z = sim.shotLive ? sim.shotZ : sim.level.lanternZ;
+        let c = sim.held, x = sim.level.lanternX, z = sim.level.lanternZ;
+        if (sim.shotLive) { let f = sim.flights[sim.flights.length - 1]; c = f.color; x = f.x; z = f.z; }
         s.lamp(LAMP_COUNT - 1, x, 2.4, z, 4.6, COLOR_R[c] * 1.8 + 1.0, COLOR_G[c] * 1.8 + 0.6, COLOR_B[c] * 1.8 + 0.3);
     }
 }

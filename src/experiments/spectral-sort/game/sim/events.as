@@ -17,6 +17,7 @@ export const EV_ARM: i32 = 15;      // a: 1 armed, 0 canceled
 export const EV_BANISH: i32 = 16;   // a: ghosts banished
 export const EV_WIN: i32 = 17;
 export const EV_LOSE: i32 = 18;
+export const EV_BOSS: i32 = 19;     // a: 0 hurt, 1 hides colors, 2 drives the line, 3 gives up. b: health left
 
 export class SimEvent {
     kind: i32 = 0;

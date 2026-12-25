@@ -109,7 +109,7 @@ export class Ui {
         this.keys = true;
         let from: Spot? = null;
         for (let i = 0; i < this.spots.length; i++) { if (this.spots[i].id == this.focus) { from = this.spots[i]; } }
-        if (from == null) { return false; }
+        if (from == null) { this.focus = ""; return true; }   // the button is gone, so the screen picks its first one
         let best: f64 = 1e9, to = "";
         let fx = from.x + from.w * 0.5, fy = from.y + from.h * 0.5;
         for (let i = 0; i < this.spots.length; i++) {

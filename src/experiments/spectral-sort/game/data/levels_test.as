@@ -50,9 +50,9 @@ export class LevelsTest extends Tests {
         });
         test("the endless night gets harder", (e) => {
             let s = new Sim(seeded(ENDLESS, 3, 1));
-            e.that(s.level.colors).is(3);
+            e.that(s.colors).is(3);
             s.freed = 130; s.step();
-            e.that(s.level.colors).is(5);
+            e.that(s.colors).is(5);
         });
     }
 }

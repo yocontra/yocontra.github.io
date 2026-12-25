@@ -41,7 +41,7 @@ export class Quality {
             return true;
         }
         this.good = this.fps > FAST ? this.good + 1 : 0;
-        if (this.good < this.patience || this.level == 0) { return false; }
+        if (this.good < this.patience || this.level == 0 || this.floor) { return false; }
         this.level--; this.good = 0;
         this.rest();
         return true;

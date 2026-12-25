@@ -1,8 +1,8 @@
 import { Expect, Tests } from "rive/test";
 import { Track } from "./track";
-import { KIND_CHAINED, KIND_PLAIN, KIND_VEILED, KIND_WILD, Line, SPACING } from "./line";
+import { KIND_BOSS, KIND_CHAINED, KIND_PLAIN, KIND_VEILED, KIND_WILD, Line, SPACING } from "./line";
 import { Level, LOST, POWER_BURST, POWER_REVERSE, POWER_SLOW, Sim, STEP, WON } from "./sim";
-import { EV_BREACH, EV_FREED, EV_GAP, EV_MATCH, EV_MISS, EV_POP } from "./events";
+import { EV_BOSS, EV_BREACH, EV_FREED, EV_GAP, EV_MATCH, EV_MISS, EV_POP } from "./events";
 import { Bot } from "./bot";
 
 function straight(): Track { return new Track([-20, 0, 4, 0, 0, 0, 4, 0, 20, 0, 4, 0]); }
@@ -133,9 +133,9 @@ export class SimTests extends Tests {
                 e.that(s.lines[0].count).is(6);
             });
             test("a miss ends the combo and costs no candle", (e) => {
-                let s = still(); s.combo = 4; s.comboLeft = 3;
+                let s = still(); s.streak = 4;
                 s.aim(0, -5); s.fire(); tick(s, 1);
-                e.that(count(s, EV_MISS)).is(1); e.that(s.combo).is(0); e.that(s.candles).is(3);
+                e.that(count(s, EV_MISS)).is(1); e.that(s.streak).is(0); e.that(s.candles).is(3);
             });
             test("a tunnel hides ghosts from shots", (e) => {
                 let s = still();
@@ -222,6 +222,42 @@ export class SimTests extends Tests {
                     while (s.lines[0].count > 0) { s.lines[0].remove(0); }
                 }
                 e.that(count(s, EV_BREACH)).is(3); e.that(s.state).is(LOST);
+            });
+            test("a gap that closes while the line walks back still makes a chain", (e) => {
+                let s = still(), l = s.lines[0]; put(l, "01", 24); put(l, "11", 20);
+                s.reverse = 1.7; tick(s, 3);
+                e.that(count(s, EV_MATCH)).is(1);
+            });
+            test("two gaps that close together both match", (e) => {
+                let s = still(), l = s.lines[0]; put(l, "011", 26); put(l, "1", 22); put(l, "22", 22 - SPACING); put(l, "23", 18);
+                s.reverse = 2.6; tick(s, 4);
+                e.that(count(s, EV_MATCH)).is(2);
+            });
+            test("a shot at the back of a waiting part is not a chain", (e) => {
+                let s = still(), l = s.lines[0]; put(l, "011", 24); put(l, "3", 12);
+                l.track.at(l.ghosts[2].d - 0.45); s.held = 1; s.aim(l.track.x, l.track.z); tick(s, 0.1); s.fire(); tick(s, 0.6);
+                e.that(count(s, EV_MATCH)).is(1); e.that(s.score).is(30);
+            });
+            test("a run on a used endless level starts again with three colors", (e) => {
+                let lv = new Level();
+                lv.tracks = [straight()]; lv.endless = true; lv.colors = 5; lv.speed = 1;
+                let s = new Sim(lv);
+                tick(s, 4);
+                e.that(s.colors).is(3); e.that(s.held).lessThan(3); e.that(s.next).lessThan(3); e.that(lv.colors).is(5);
+            });
+            test("three shots can fly, and a second landing does not cut a chain", (e) => {
+                let s = still(); put(s.lines[0], "3110012", 22);
+                for (let i = 0; i < 4; i++) { s.aim(-20, 0); s.fire(); tick(s, 0.18); }
+                e.that(s.shots).greaterThanOrEqual(3); e.that(s.flights.length).lessThanOrEqual(3);
+            });
+            test("the boss leads, is hurt by matches beside it, and gives up", (e) => {
+                let s = still(), line = s.lines[0], b = line.make(0, KIND_BOSS, 0);
+                s.level.boss = 1; b.d = 24; b.span = 1.5; b.health = 1;
+                line.insert(0, b);
+                put(line, "0012", 24 - 1.25 * SPACING);
+                let at = line.ghosts[1];
+                line.track.at(at.d); s.held = 0; s.aim(line.track.x, line.track.z); s.fire(); tick(s, 1.2);
+                e.that(count(s, EV_BOSS)).greaterThanOrEqual(2); e.that(line.ghosts[0].kind == KIND_BOSS).is(false);
             });
             test("the lantern holds only colors that are on the board", (e) => {
                 let s = still(); s.held = 0; s.next = 1; tick(s, 0.05);

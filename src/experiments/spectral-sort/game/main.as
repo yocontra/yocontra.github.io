@@ -12,9 +12,10 @@ export class Game extends Layout {
     override advance(seconds: f64): bool { this.app!.advance(seconds); return true; }
     override draw(renderer: Renderer): void { this.app!.draw(renderer); }
 
-    override pointerDown(e: PointerEvent): void { this.app!.pointerDown(e.position.x, e.position.y, e.button); e.hit(); }
-    override pointerMove(e: PointerEvent): void { this.app!.pointerMove(e.position.x, e.position.y); e.hit(); }
-    override pointerUp(e: PointerEvent): void { this.app!.pointerUp(e.position.x, e.position.y); e.hit(); }
+    override pointerDown(e: PointerEvent): void { this.app!.pointerDown(e.position.x, e.position.y, e.button, <i32>e.id); e.hit(); }
+    override pointerMove(e: PointerEvent): void { this.app!.pointerMove(e.position.x, e.position.y, <i32>e.id); e.hit(); }
+    override pointerUp(e: PointerEvent): void { this.app!.pointerUp(e.position.x, e.position.y, <i32>e.id); e.hit(); }
     override keyboardEvent(e: KeyboardEvent): bool { return this.app!.keyboard(<i32>e.key, e.phase); }
     override gamepadEvent(e: GamepadEvent): bool { this.app!.gamepad(e); return true; }
+    override gamepadDisconnected(e: GamepadEvent): void { this.app!.gamepadGone(); }
 }

@@ -50,15 +50,20 @@ export class App {
     private bot: Bot? = null;       // plays behind the title and the room screen
     private pageKeys: bool = false; // the page sends the keys, so the same key from the runtime is ignored
     private pilot: Bot? = null;     // plays the real game in checks
+    private keyTime: f64 = -1;      // when the runtime last sent a key
+    private quiet: Array<i32> = [7, 9]; // volumes from before mute
+    private pointer: i32 = -1;      // the finger that aims
+    private kept: bool = false;     // the result is stored
     private saved: string = "";
     private fade: f64 = 1;
     private fading: i32 = -1;       // 1 darkens, -1 brightens
+    private idle: bool = false;     // the fade that runs only starts the demo again
     private todo: (() => void)? = null;
     private turning: f64 = 0;
     private turnTime: f64 = 0;
     private stickX: f64 = 0;
     private stickY: f64 = 0;
-    private padHeld: bool = false;
+    private pad: i32 = 0;           // buttons that are down, as bits
     private aimDrag: bool = false;
     private ended: f64 = 0;
     private starShown: i32 = 0;
@@ -106,13 +111,16 @@ export class App {
 
     /** Darkens the screen, runs the action and shows the result. */
     go(action: () => void): void {
-        if (this.fading == 1) { return; }
+        // An action of the player replaces a restart of the demo.
+        if (this.fading == 1 && !this.idle) { return; }
+        this.idle = false;
         this.todo = action;
         this.fading = 1;
     }
 
     show(s: Screen): void {
         this.screen = s;
+        this.turning = 0; this.aimDrag = false;
         this.since = 0;
         this.ui.focus = "";
     }
@@ -127,7 +135,7 @@ export class App {
         this.sim.aim(t.x, t.z);
         this.pilot = null;
         this.bot = demo ? new Bot(this.sim, 1.0, 0.015, 9) : null;
-        this.ended = 0; this.shownScore = 0;
+        this.ended = 0; this.kept = false; this.shownScore = 0;
     }
 
     /** Starts a run. 0 is the campaign level, the others are seeded. */
@@ -157,7 +165,7 @@ export class App {
         let to = this.page + by;
         if (to < 0 || to >= ROOMS) { return; }
         this.sound.play("swap", 0.7);
-        this.go(() => { this.page = to; this.demo(to); let f = this.ui.focus; this.show(Screen.rooms); this.ui.focus = f; });
+        this.go(() => { this.page = to; this.demo(to); let f = this.ui.focus; this.show(Screen.rooms); if (to > 0 && to < ROOMS - 1) { this.ui.focus = f; } });
     }
 
     private demo(room: i32): void {
@@ -183,7 +191,9 @@ export class App {
         this.host.save(text);
     }
 
-    private finish(): void {
+    /** Stores the result at once. The screen for it comes a moment later. */
+    private keep(): void {
+        this.kept = true;
         let s = this.sim, v = this.save, won = s.state == WON;
         v.freed += s.freed;
         if (s.bestCombo > v.combo) { v.combo = s.bestCombo; }
@@ -196,7 +206,6 @@ export class App {
             if (s.score > v.weeklyBest) { v.weeklyBest = s.score; this.record = true; }
         } else if (s.score > v.endlessBest) { v.endlessBest = s.score; this.record = true; }
         this.store();
-        this.show(won ? Screen.won : Screen.lost);
     }
 
     // ---- each frame
@@ -227,7 +236,12 @@ export class App {
         if (h.top != ui.top || h.bottom != ui.bottom || h.left != ui.left || h.right != ui.right) { this.fit(); }
         if (h.wentAway() && this.screen == Screen.play) { this.pause(); }
         let k = h.key();
-        if (k > 0) { this.pageKeys = true; this.pageKey(k); }
+        if (k > 0) {
+            // The runtime may have handled this first key already.
+            let twice = !this.pageKeys && this.ui.time - this.keyTime < 0.2;
+            this.pageKeys = true;
+            if (twice) { this.turning = 0; } else { this.pageKey(k); }
+        }
         let v = this.stickX * this.stickX + this.stickY * this.stickY;
         if (this.screen == Screen.play && v > 0.2) {
             // The stick points where to aim, as the player sees it.
@@ -248,7 +262,10 @@ export class App {
             let n = Math.min(6, Math.round(dt / STEP));
             for (let i = 0; i < n; i++) { this.bot!.step(STEP); }
             s.events.clear();
-            if (s.state != PLAYING) { this.go(() => { this.demo(this.screen == Screen.rooms ? this.page : this.save.open / PER_ROOM); }); }
+            if (s.state != PLAYING && this.fading != 1) {
+                this.go(() => { this.demo(this.screen == Screen.rooms ? this.page : this.save.open / PER_ROOM); });
+                this.idle = true;
+            }
             return;
         }
         if (this.pilot != null) { this.pilot!.act(dt); }
@@ -258,8 +275,9 @@ export class App {
         this.hintLeft = Math.max(0, this.hintLeft - real);
         this.shownScore += (<f64>s.score - this.shownScore) * Math.min(1, real * 9);
         if (s.state != PLAYING && (this.screen == Screen.play)) {
+            if (!this.kept) { this.keep(); }
             this.ended += real;
-            if (this.ended > END_WAIT) { this.finish(); }
+            if (this.ended > END_WAIT) { this.show(s.state == WON ? Screen.won : Screen.lost); }
         }
         if (this.screen == Screen.won && this.starShown < this.stars && this.since > 0.45 + <f64>this.starShown * 0.38) {
             this.starShown++;
@@ -301,19 +319,22 @@ export class App {
 
     get aiming(): bool { return this.screen == Screen.play && this.bot == null && this.sim.state == PLAYING && this.fading != 1; }
 
-    pointerDown(x: f64, y: f64, button: i32): void {
+    pointerDown(x: f64, y: f64, button: i32, id: i32 = 0): void {
+        // One finger acts at a time: a second one on a button works while the first one aims.
+        if (this.aimDrag && id != this.pointer && this.ui.at(x, y) == "") { return; }
         if (this.ui.press(x, y) || !this.aiming) { return; }
         if (button == 1 || button == 2) { this.sim.swap(); return; }
-        this.aimDrag = true;
+        this.aimDrag = true; this.pointer = id;
         this.aimAt(x, y);
     }
-    pointerMove(x: f64, y: f64): void {
+    pointerMove(x: f64, y: f64, id: i32 = 0): void {
+        if (this.aimDrag && id != this.pointer) { return; }
         this.ui.px = x; this.ui.py = y;
         if (this.aiming && (this.aimDrag || !this.ui.down) && !this.host.touch || this.aimDrag) { this.aimAt(x, y); }
     }
-    pointerUp(x: f64, y: f64): void {
-        let onButton = this.ui.release(x, y);
-        if (!this.aimDrag) { return; }
+    pointerUp(x: f64, y: f64, id: i32 = 0): void {
+        if (this.aimDrag && id == this.pointer) { this.ui.down = false; } else { this.ui.release(x, y); return; }
+        let onButton = this.ui.at(x, y) != "";
         this.aimDrag = false;
         if (onButton || !this.aiming) { return; }
         this.aimAt(x, y);
@@ -349,13 +370,20 @@ export class App {
         this.ui.accept();
     }
 
+    private mute(): void {
+        let v = this.save, on = v.music + v.sound > 0;
+        if (on) { this.quiet = [v.music, v.sound]; }
+        v.music = on ? 0 : this.quiet[0]; v.sound = on ? 0 : this.quiet[1];
+        this.store();
+    }
+
     /** Keys that the page forwards, see keyToCode in web/Game.tsx. */
     private pageKey(k: i32): void {
         let playing = this.screen == Screen.play;
         if (k == 10) { this.action(); }
         else if (k == 11 || k == 14) { this.back(); }
         else if (k == 12) { if (playing || this.screen == Screen.lost) { this.go(() => { this.begin(this.mode); }); } }
-        else if (k == 13) { let on = this.save.music + this.save.sound > 0; this.save.music = on ? 0 : 7; this.save.sound = on ? 0 : 9; this.store(); }
+        else if (k == 13) { this.mute(); }
         else if (k == 15) { if (playing) { this.sim.turn(-0.07); } else { this.step(-1, 0); } }
         else if (k == 16) { if (playing) { this.sim.turn(0.07); } else { this.step(1, 0); } }
         else if (k == 17) { if (playing) { this.sim.swap(); } else { this.step(0, 1); } }
@@ -364,8 +392,11 @@ export class App {
 
     /** Keys and TV remotes in native hosts. key uses the GLFW numbers. */
     keyboard(key: i32, phase: string): bool {
-        if (this.pageKeys) { return false; }
         let playing = this.screen == Screen.play, up = phase == "up";
+        if (up) { this.turning = 0; }
+        this.keyTime = this.ui.time;
+        // The page sends every key but Up.
+        if (this.pageKeys && key != 265) { return false; }
         if (key == 263 || key == 262) {
             let d: f64 = key == 262 ? 1 : -1;
             if (playing) { if (up) { this.turning = 0; } else if (phase == "down") { this.turning = d; this.turnTime = 0; } }
@@ -387,25 +418,33 @@ export class App {
 
     gamepad(e: GamepadEvent): void {
         this.stickX = e.leftX; this.stickY = e.leftY;
-        let left = e.dpadLeft, right = e.dpadRight, playing = this.screen == Screen.play;
-        let any = left || right || e.dpadUp || e.dpadDown || e.south || e.east || e.west || e.north || e.start || e.rightTriggerPressed || e.leftShoulder || e.rightShoulder;
-        let far = Math.abs(this.stickX) > 0.6 || Math.abs(this.stickY) > 0.6;
-        if (playing) { let was = this.turning; this.turning = left ? -1 : right ? 1 : 0; if (was != this.turning) { this.turnTime = 0; } }
-        if (!any && !(far && !playing)) { this.padHeld = false; return; }
-        if (this.padHeld) { return; }
-        this.padHeld = true;
-        if (e.start) { this.back(); return; }
+        let playing = this.screen == Screen.play, x = this.stickX, y = this.stickY;
+        let left = e.dpadLeft || (!playing && x < -0.6), right = e.dpadRight || (!playing && x > 0.6);
+        let up = e.dpadUp || (!playing && y < -0.6), down = e.dpadDown || (!playing && y > 0.6);
+        let fire = e.south || e.rightTriggerPressed, swap = e.west || e.leftShoulder, bell = e.north || e.rightShoulder;
+        let now = (left ? 1 : 0) | (right ? 2 : 0) | (up ? 4 : 0) | (down ? 8 : 0) | (fire ? 16 : 0) | (e.east ? 32 : 0) | (swap ? 64 : 0)
+            | (bell ? 128 : 0) | (e.start ? 256 : 0);
+        let hit = now & ~this.pad;   // only new presses act
+        this.pad = now;
         if (playing) {
-            if (e.south || e.rightTriggerPressed) { this.shoot(); }
-            else if (e.west || e.leftShoulder || e.dpadDown) { this.sim.swap(); }
-            else if (e.north || e.rightShoulder || e.dpadUp) { this.sim.arm(); }
+            let d: f64 = left ? -1 : right ? 1 : 0;
+            if (d != this.turning) { this.turning = d; this.turnTime = 0; }
+        }
+        if ((hit & 256) != 0) { this.back(); return; }
+        if (playing) {
+            if ((hit & 16) != 0) { this.shoot(); }
+            if ((hit & (64 | 8)) != 0) { this.sim.swap(); }
+            if ((hit & (128 | 4)) != 0) { this.sim.arm(); }
             return;
         }
-        if (e.south) { this.action(); }
-        else if (e.east) { this.back(); }
-        else if (left || this.stickX < -0.6) { this.step(-1, 0); }
-        else if (right || this.stickX > 0.6) { this.step(1, 0); }
-        else if (e.dpadUp || this.stickY < -0.6) { this.step(0, -1); }
-        else if (e.dpadDown || this.stickY > 0.6) { this.step(0, 1); }
+        if ((hit & 16) != 0) { this.action(); }
+        else if ((hit & 32) != 0) { this.back(); }
+        else if ((hit & 1) != 0) { this.step(-1, 0); }
+        else if ((hit & 2) != 0) { this.step(1, 0); }
+        else if ((hit & 4) != 0) { this.step(0, -1); }
+        else if ((hit & 8) != 0) { this.step(0, 1); }
     }
+
+    /** The controller went away, so nothing stays pressed. */
+    gamepadGone(): void { this.stickX = 0; this.stickY = 0; this.turning = 0; this.pad = 0; }
 }

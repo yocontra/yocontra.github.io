@@ -85,6 +85,7 @@ export class Save {
         } else if ((p[0] == "SS3" || p[0] == "SS4") && p.length >= 22) {
             if (p[2] == "1") { s.music = 0; s.sound = 0; }
             s.dailyDay = num(p[4]); s.dailyStreak = num(p[5]);
+            if (p.length > 24) { s.difficulty = num(p[24], 2); }
             s.convert(p[22 < p.length ? 22 : p.length - 1]);
         } else if ((p[0] == "SS1" && p.length >= 4) || (p[0] == "SS2" && p.length >= 5)) {
             if (p[2] == "1") { s.music = 0; s.sound = 0; }
