@@ -156,7 +156,10 @@ export class Scene {
     }
 
     setRoom(r: Room): void {
+        // The same floor again needs no new textures.
+        let same = this.floorGroup != null && this.room!.floor == r.floor;
         this.room = r;
+        if (same) { return; }
         this.floorGroup = null;
         this.images = [this.ctx.image(r.floor)!, this.ctx.image(r.floor + "_s")!];
     }

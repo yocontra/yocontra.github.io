@@ -16,8 +16,9 @@ const SLOT_X: StaticArray<f64> = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0.
 const SLOT_Z: StaticArray<f64> = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.10, 1.13, 1.22, 1.22, 1.08];
 
 const SIZE: f64 = 0.93;
-const NEXT_X: f64 = -1.02;   // where the next ghost waits beside the lantern, to the left and behind
-const NEXT_Z: f64 = 0.55;
+const ROOF: f64 = 0.4;       // step of the table for low roofs
+const NEXT_X: f64 = -1.42;   // where the next ghost waits beside the lantern, to the left and behind
+const NEXT_Z: f64 = 0.74;
 
 /** A freed ghost: it jumps with its arms up, turns around once and floats away. */
 class Spirit {
@@ -43,9 +44,10 @@ export class Stage {
     private cast: Map<i32, Actor> = new Map<i32, Actor>();   // by line and ghost
     private spare: Array<Actor> = [];
     private frame: i32 = 0;
-    private roofs: Array<Array<f64>> = [];  // distances under a bridge, for each line
+    private roofs: Array<Array<f64>> = [];  // how far ghosts bow along each line
     private rider: Actor = new Actor();
     private waiting: Actor = new Actor();
+    private turns: i32 = 8;
     private doorOpen: Array<f64> = [];
     private doorPulse: f64 = 0;
 
@@ -57,6 +59,7 @@ export class Stage {
     build(room: Room, level: Level): void {
         let s = this.scene;
         s.setRoom(room);
+        for (let i = 0; i < s.paths.length; i++) { s.paths[i].release(); }
         s.paths = [];
         s.sparks.clear();
         this.spirits.length = 0;
@@ -71,15 +74,17 @@ export class Stage {
         this.posts(level, b);
         for (let i = 0; i < level.tracks.length; i++) { this.door(level.tracks[i], b); }
         for (let i = 0; i < room.props.length; i++) { this.furnish(room.props[i], i, level, b); }
-        this.facing = Math.atan2(0, 1);
+        this.facing = this.facingV = this.kick = this.kickV = this.recoil = 0;
+        this.seat = 1; this.swapping = false;
         this.findRoofs(level);
     }
 
-    /** Finds where a path runs under a bridge. */
+    /** Finds where a path has a roof: in a tunnel or under a bridge. */
     private findRoofs(level: Level): void {
         this.roofs = [];
         for (let i = 0; i < level.tracks.length; i++) {
             let s = level.tracks[i], under: Array<f64> = [];
+            for (let d: f64 = 0; d < s.length; d += 0.4) { s.at(d); if (s.hidden) { under.push(d); } }
             for (let k = 0; k < level.tracks.length; k++) {
                 let t = level.tracks[k], high: Array<f64> = [];
                 for (let q: f64 = 0; q < t.length; q += 0.4) { t.at(q); if (t.y > 0.9) { high.push(t.x); high.push(t.y); high.push(t.z); } }
@@ -92,15 +97,21 @@ export class Stage {
                     }
                 }
             }
-            this.roofs.push(under);
+            // The table keeps how far a ghost bows, so a frame only reads it.
+            let bow: Array<f64> = [];
+            for (let d: f64 = 0; d < s.length + ROOF; d += ROOF) {
+                let near: f64 = 9;
+                for (let q = 0; q < under.length; q++) { near = Math.min(near, Math.abs(under[q] - d)); }
+                bow.push(Math.max(0, Math.min(1, (2.3 - near) / 0.9)));
+            }
+            this.roofs.push(bow);
         }
     }
 
-    /** 1 under a bridge, 0 far from it. */
+    /** 1 under a roof, 0 far from it. */
     private duck(line: i32, d: f64): f64 {
-        let near: f64 = 9, r = this.roofs[line];
-        for (let i = 0; i < r.length; i++) { near = Math.min(near, Math.abs(r[i] - d)); }
-        return Math.max(0, Math.min(1, (2.3 - near) / 0.9));
+        let r = this.roofs[line], f = Math.max(0, Math.min(<f64>r.length - 1.001, d / ROOF)), i = <i32>Math.floor(f);
+        return r[i] + (r[i + 1] - r[i]) * (f - <f64>i);
     }
 
     private door(t: Track, b: Batch): void {
@@ -137,6 +148,7 @@ export class Stage {
 
     /** Legs under raised parts, where no lower path is in the way. */
     private posts(level: Level, b: Batch): void {
+        b.mesh(Model.post);
         for (let i = 0; i < level.tracks.length; i++) {
             let t = level.tracks[i];
             for (let d: f64 = 0.8; d < t.length; d += 1.3) {
@@ -146,7 +158,6 @@ export class Stage {
                     t.at(d);
                     let x = t.x - t.tz * 0.5 * side, z = t.z + t.tx * 0.5 * side, y = t.y;
                     if (!this.free(level, x, y, z)) { continue; }
-                    b.mesh(Model.post);
                     b.x = x; b.y = 0; b.z = z; b.tall = y - 0.1; b.wide = 0.8;
                     b.add();
                 }
@@ -177,7 +188,7 @@ export class Stage {
         let size = aiming && sim.state == PLAYING && !sim.armed ? sim.landing() : 0;
         this.ghosts(sim, dt, size >= 3);
         this.lantern(sim, dt);
-        this.shots(sim);
+        this.shots(sim, dt);
         this.rise(dt);
         this.doors(sim, dt);
         this.dust(dt);
@@ -275,11 +286,11 @@ export class Stage {
         b.x = x; b.z = z; b.lean = LEAN;
         b.y = y + a.pose(b, size, time);
         this.paint(b, g.color);
+        // Everyone bows under a roof. The boss is tall and bows deeply.
+        let low = this.duck(id % 2, g.d);
+        b.tall *= 1 - low * (g.kind == KIND_BOSS ? 0.42 : 0.17); b.nod += low * 0.2;
         if (g.kind == KIND_BOSS) {
-            // The boss is too tall for a bridge, so it bows.
             b.r = 0.42; b.g = 0.08; b.b = 0.55;
-            let low = this.duck(id % 2, g.d);
-            b.tall *= 1 - low * 0.40; b.wide *= 1 + low * 0.06; b.nod += low * 0.25;
         }
         else if (g.kind == KIND_VEILED) { b.r = 0.16; b.g = 0.17; b.b = 0.24; }
         else if (g.kind == KIND_WILD) {
@@ -378,10 +389,12 @@ export class Stage {
                     if (g.d < 0.4 || (m == 0 ? g.kind != KIND_CHAINED : g.power != m)) { continue; }
                     t.at(g.d);
                     if (t.hidden) { continue; }
+                    let show = m == 0 ? 1.0 : 1 - this.duck(i, g.d);   // a sign is too tall for a roof
+                    if (show < 0.05) { continue; }
                     let up = m == 0 ? 0.12 : 1.50 + 0.06 * Math.sin(this.scene.time * 3 + <f64>g.id);
                     b.x = t.x - this.scene.camera.fx * (m == 0 ? 0 : -0.2); b.z = t.z; b.y = t.y + DECK + up;
                     b.yaw = m == 0 ? this.headingFor(t.tx, t.tz) : this.scene.camera.yaw + Math.sin(this.scene.time * 2) * 0.4;
-                    b.lean = LEAN; b.wide = b.tall = m == 0 ? SIZE : 1.05; b.glow = 0;
+                    b.lean = LEAN; b.wide = b.tall = m == 0 ? SIZE : 1.05 * show; b.glow = 0;
                     b.add();
                 }
             }
@@ -432,9 +445,14 @@ export class Stage {
     }
 
     /** The next ghost hops into the bowl, or both change places. */
-    reload(swap: bool = false): void { this.seat = 0; this.swapping = swap; }
+    reload(swap: bool = false): void {
+        this.seat = 0; this.swapping = swap;
+        let r = this.rider;
+        this.rider = this.waiting; this.waiting = r;
+        if (!swap) { r.reset(++this.turns); }
+    }
 
-    private shots(sim: Sim): void {
+    private shots(sim: Sim, dt: f64): void {
         let b = this.scene.actors, s = this.scene.sparks;
         for (let k = 0; k < sim.flights.length; k++) {
             let f = sim.flights[k], c = f.color;
@@ -452,8 +470,9 @@ export class Stage {
                 b.swayX = f.dx * 0.45; b.swayZ = f.dz * 0.45;
                 b.add();
             }
-            for (let i = 0; i < 2; i++) {
-                let p = s.spawn(i == 0 ? SOFT : STAR, f.x + (s.rand() - 0.5) * 0.4, 0.4 + s.rand() * 0.4, f.z + (s.rand() - 0.5) * 0.4, 0.34, 0.32,
+            let n = <i32>Math.floor(dt * 120 + s.rand());
+            for (let i = 0; i < n && dt > 0; i++) {
+                let p = s.spawn(i % 2 == 0 ? SOFT : STAR, f.x + (s.rand() - 0.5) * 0.4, 0.4 + s.rand() * 0.4, f.z + (s.rand() - 0.5) * 0.4, 0.34, 0.32,
                     COLOR_R[c] * 1.4 + 0.1, COLOR_G[c] * 1.4 + 0.1, COLOR_B[c] * 1.4 + 0.1);
                 p.vx = -f.dx * 3; p.vz = -f.dz * 3; p.grow = -0.6;
             }

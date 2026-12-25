@@ -26,6 +26,7 @@ export class Camera {
     fit(w: f64, h: f64, top: f64, bottom: f64, side: f64): void {
         this.w = w; this.h = h; this.aspect = w / h;
         this.yaw = w >= h ? 0 : Math.PI * 0.5;
+        let intro = this.intro;
         this.shake = 0; this.intro = 0;
         let lo: f64 = 6, hi: f64 = 70;
         for (let i = 0; i < 24; i++) {
@@ -34,6 +35,7 @@ export class Camera {
         }
         this.dist = hi;
         this.settle(top, bottom, side);
+        this.intro = intro;
     }
 
     /** Centers the board in the free area. Returns true when all of it is visible. */

@@ -1,7 +1,6 @@
 // What each screen looks like. Buttons call the app; nothing here changes the rules.
 import { ENDLESS, levelName, LEVELS, PER_ROOM, TWISTS } from "../data/levels";
 import { ROOMS } from "../data/rooms";
-import { KIND_BOSS } from "../sim/line";
 import { App, Screen } from "../game/app";
 import { Save } from "../game/save";
 import { BODY, CENTER, CREAM, DIM, GOLD, ITALIC, LEFT, RIGHT, ROSE, TITLE, Ui } from "./kit";
@@ -202,15 +201,15 @@ export class Screens {
     private hosts(a: App): void {
         let ui = a.ui, u = ui.u, s = a.sim, full = s.level.boss;
         for (let i = 0; i < s.lines.length; i++) {
-            let line = s.lines[i];
-            if (line.count == 0 || line.ghosts[0].kind != KIND_BOSS || line.ghosts[0].d < 0) { continue; }
-            line.track.at(line.ghosts[0].d);
+            let line = s.lines[i], at = line.boss;
+            if (at < 0 || line.ghosts[at].d < 0) { continue; }
+            line.track.at(line.ghosts[at].d);
             if (line.track.hidden) { continue; }
             a.stage.scene.camera.project(line.track.x, line.track.y + 2.6, line.track.z);
             let x = a.stage.scene.camera.sx - <f64>(full - 1) * 5.5 * u, y = Math.max(ui.top + 10 * u, a.stage.scene.camera.sy - 6 * u);
             for (let k = 0; k < full; k++) {
                 ui.draw(ui.circle(x + <f64>k * 11 * u, y, 4.4 * u), ui.fill(0xE0140A18));
-                ui.draw(ui.circle(x + <f64>k * 11 * u, y, 3 * u), ui.fill(k < line.ghosts[0].health ? 0xFFFF6A4A : 0xFF4A3546));
+                ui.draw(ui.circle(x + <f64>k * 11 * u, y, 3 * u), ui.fill(k < line.ghosts[at].health ? 0xFFFF6A4A : 0xFF4A3546));
             }
         }
     }

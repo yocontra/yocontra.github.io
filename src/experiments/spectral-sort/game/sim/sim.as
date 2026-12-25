@@ -4,7 +4,7 @@ import { Track } from "./track";
 import { Ghost, KIND_BOSS, KIND_CHAINED, KIND_PLAIN, KIND_VEILED, KIND_WILD, Line, SPACING } from "./line";
 import {
     EventQueue, EV_ARM, EV_BANISH, EV_BOSS, EV_BREACH, EV_CLASH, EV_DANGER, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE,
-    EV_MATCH, EV_MISS, EV_POP, EV_POWER, EV_READY, EV_SWAP, EV_WIN, EV_WISP,
+    EV_MATCH, EV_MISS, EV_POP, EV_POWER, EV_READY, EV_SWAP, EV_STREAK, EV_WIN, EV_WISP,
 } from "./events";
 
 export const STEP: f64 = 1.0 / 120.0;
@@ -287,7 +287,10 @@ export class Sim {
             g.joining = false;
             // A match by a shot starts a new chain, but it does not cut one that still runs.
             if (!line.rushing) { line.chain = 0; }
-            if (this.match(i, k, false)) { this.streak++; } else { this.streak = 0; }
+            if (this.match(i, k, false)) {
+                this.streak++;
+                if (this.streak % 5 == 0) { this.events.push(EV_STREAK, this.streak, 0, 0, line.track.x, line.track.y, line.track.z); }
+            } else { this.streak = 0; }
             break;
         }
         for (let k = 0; k < line.count; k++) {
@@ -364,8 +367,7 @@ export class Sim {
         let order = this.bossWait <= 0;
         if (order) { this.bossWait = BOSS_WAIT; this.orders++; }
         for (let i = 0; i < this.lines.length; i++) {
-            let line = this.lines[i], at = -1;
-            for (let k = 0; k < line.count && at < 0; k++) { if (line.ghosts[k].kind == KIND_BOSS) { at = k; } }
+            let line = this.lines[i], at = line.boss;
             if (at < 0) { continue; }
             let g = line.ghosts[at], t = line.track;
             t.at(Math.max(0, g.d));
@@ -438,9 +440,12 @@ export class Sim {
             this.events.push(EV_LOSE);
             return;
         }
-        // The first ghosts escape and the rest is thrown back.
-        let from = line.ghosts[0].kind == KIND_BOSS ? 1 : 0;
-        for (let k = 0; k < 4 && line.count > from + 1; k++) { line.remove(from); this.freed++; }
+        // The first ghosts escape and the rest is thrown back. The boss never leaves.
+        for (let n = 0; n < 4; n++) {
+            let boss = line.boss, k = boss == 0 ? 1 : 0;
+            if (line.count <= (boss >= 0 ? 2 : 1)) { break; }
+            line.remove(k); this.freed++;
+        }
         this.reverse = 2.6;
     }
 

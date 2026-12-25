@@ -259,6 +259,17 @@ export class SimTests extends Tests {
                 line.track.at(at.d); s.held = 0; s.aim(line.track.x, line.track.z); s.fire(); tick(s, 1.2);
                 e.that(count(s, EV_BOSS)).greaterThanOrEqual(2); e.that(line.ghosts[0].kind == KIND_BOSS).is(false);
             });
+            test("a breach never takes the boss, even with a ghost before them", (e) => {
+                let s = still(), line = s.lines[0];
+                put(line, "0123", 20);
+                let b = line.make(0, KIND_BOSS, 0); b.d = 21.5; b.span = 1.5; b.health = 3;
+                line.insert(0, b);
+                let front = line.make(1, 0, 0); front.d = line.track.length + 0.1;
+                line.insert(0, front);
+                let before = line.count;
+                tick(s, 0.05);
+                e.that(count(s, EV_BREACH)).is(1); e.that(line.boss).is(0); e.that(line.count).is(before - 4);
+            });
             test("the lantern holds only colors that are on the board", (e) => {
                 let s = still(); s.held = 0; s.next = 1; tick(s, 0.05);
                 e.that(s.held).is(4); e.that(s.next).is(4);

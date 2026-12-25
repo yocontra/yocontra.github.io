@@ -18,6 +18,7 @@ export const EV_BANISH: i32 = 16;   // a: ghosts banished
 export const EV_WIN: i32 = 17;
 export const EV_LOSE: i32 = 18;
 export const EV_BOSS: i32 = 19;     // a: 0 hurt, 1 hides colors, 2 drives the line, 3 gives up. b: health left
+export const EV_STREAK: i32 = 20;   // a: hits in a row, sent for every fifth
 
 export class SimEvent {
     kind: i32 = 0;

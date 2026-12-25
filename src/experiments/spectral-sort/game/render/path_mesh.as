@@ -26,6 +26,11 @@ export class PathMesh {
     private index: Array<i32> = [];
     private n: i32 = 0;
 
+    release(): void {
+        if (this.vb != null) { this.vb!.release(); }
+        if (this.ib != null) { this.ib!.release(); }
+    }
+
     constructor(track: Track) {
         let rows = <i32>Math.ceil(track.length / ROW) + 1;
         this.verts = new ArrayBuffer((rows * 6 + (<i32>Math.ceil(track.length / STONES) + 9) * 3 * (TUNNEL_SIDES + 1)) * VERTEX);

@@ -36,6 +36,7 @@ export class Actor {
     /** Starts again for a new ghost. */
     reset(id: i32): void {
         this.seed = <f64>(id * 37 % 101) * 0.61;
+        this.vx = this.vz = 0;
         this.fresh = true; this.joy = this.fear = this.sx = this.sz = this.sxv = this.szv = 0;
         this.squash = this.squashV = this.roll = this.rollV = this.walk = this.look = 0;
         this.steps = this.seed; this.blink = 0.5 + this.seed % 3;

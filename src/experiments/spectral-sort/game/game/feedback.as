@@ -3,7 +3,7 @@ import { COLOR_B, COLOR_G, COLOR_R } from "../data/models";
 import { Stage } from "../render/stage";
 import { RING, SOFT, STAR } from "../render/sparks";
 import {
-    EV_ARM, EV_BANISH, EV_BOSS, EV_BREACH, EV_CLASH, EV_DANGER, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE, EV_MATCH, EV_MISS,
+    EV_ARM, EV_BANISH, EV_BOSS, EV_STREAK, EV_BREACH, EV_CLASH, EV_DANGER, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE, EV_MATCH, EV_MISS,
     EV_POP, EV_POWER, EV_READY, EV_SWAP, EV_WIN, EV_WISP, SimEvent,
 } from "../sim/events";
 import { Sim } from "../sim/sim";
@@ -119,7 +119,8 @@ export class Feedback {
                 sparks.burst(4, e.x, 0.5, e.z, 1.6, COLOR_R[e.a], COLOR_G[e.a], COLOR_B[e.a]);
                 break;
             case EV_POP: this.pop(e); break;
-            case EV_MATCH: this.match(e); this.stage.jolt(sim, e.x, e.z, 3.2, 0.5); this.streak(sim, e); break;
+            case EV_MATCH: this.match(e); this.stage.jolt(sim, e.x, e.z, 3.2, 0.5); break;
+            case EV_STREAK: this.streak(e); break;
             case EV_MISS:
                 this.sound.play("miss", 0.8); this.host.buzz(BUZZ_MISS);
                 sparks.burst(8, e.x, 0.4, e.z, 2.2, 0.5, 0.5, 0.7);
@@ -195,9 +196,8 @@ export class Feedback {
     }
 
     /** Every fifth hit in a row is worth a word. */
-    private streak(sim: Sim, e: SimEvent): void {
-        if (e.b != 1 || (sim.streak + 1) % 5 != 0) { return; }
-        this.word((sim.streak + 1).toString() + " in a row", e.x, e.y + 2.3, e.z, 1.2, 0xFFFFC96B, 1.3);
+    private streak(e: SimEvent): void {
+        this.word(e.a.toString() + " in a row", e.x, e.y + 2.3, e.z, 1.2, 0xFFFFC96B, 1.3);
         this.later(0.1, "chain", 0.8, BUZZ_CHAIN);
     }
 
