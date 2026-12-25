@@ -1,0 +1,43 @@
+"""Packs meshes into one blob and floor textures into small WebP files for the game."""
+import os,struct,sys,site
+sys.path.append(site.getusersitepackages())
+from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
+here=os.path.dirname(os.path.abspath(__file__)); out=os.path.join(here,'..','game'); work=os.environ.get('ART_WORK') or os.path.join(here,'../../../../.spectral-art-work')
+ghosts='candle diver widow jester sheet host'.split()
+order=ghosts+'lantern door leaf post chainring hourglass arrow eye bomb candelabra candles books chair clock urn globe grave pumpkin tree topiary crate barrel pillar chest organ fence'.split()+[g+'_far' for g in ghosts]   # the order of Model in data/models.as
+V=28; v=b'';ix=b'';rows=[];base=0;tri=0
+for n in order:   # each model has its own indices from zero: first index, index count, first vertex
+    d=open(f'{work}/out/{n}.bin','rb').read();nv,ni=struct.unpack_from('<II',d);v+=d[8:8+nv*V]
+    rows.append((len(ix)//2,ni,base));ix+=d[8+nv*V:8+nv*V+ni*2];base+=nv;tri+=ni//3
+if len(ix)%4: ix+=b'\0\0'
+open(f'{out}/data/meshes.bin','wb').write(struct.pack('<III',len(rows),base,len(ix)//2)+b''.join(struct.pack('<III',*r) for r in rows)+v+ix)
+print(len(rows),'meshes',base,'vertices',tri,'triangles')
+os.makedirs(f'{out}/textures',exist_ok=True)
+for name,src in {'parquet':'herringbone_parquet','diagonal':'diagonal_parquet','boards':'wood_floor_worn','tiles':'floor_tiles_06','marble':'marble_01','stone':'monastery_stone_floor','cobble':'cobblestone_floor_04','earth':'forrest_ground_01'}.items():
+    p=f'{work}/tex/{src}_'; s=(1024,1024)
+    c=Image.open(p+'diff.jpg').convert('RGB').resize(s,Image.LANCZOS)
+    n=Image.open(p+'nor.jpg').convert('RGB').resize(s,Image.LANCZOS).split()
+    a=Image.open(p+'arm.jpg').convert('RGB').resize(s,Image.LANCZOS).split() if os.path.exists(p+'arm.jpg') else None
+    r=a[1] if a else Image.open(p+'rough.jpg').convert('L').resize(s,Image.LANCZOS)
+    if a: c=Image.composite(c,Image.new('RGB',s),a[0].point(lambda x:80+x*175//255))
+    c.save(f'{out}/textures/{name}.webp',quality=86,method=6); Image.merge('RGB',(n[0],n[1],r)).resize((512,512),Image.BOX).save(f'{out}/textures/{name}_s.webp',quality=92,method=6)
+# Eight tiles in one picture, in the order of the layers in kit.py. Red is the tone around one half, green and blue are the normal.
+S=512; sheet=Image.new('RGB',(S*4,S*2))
+def half(m):   # one half of a cloth, so that its threads are large enough to see. The edges fade into each other.
+    w=m.width//2; f=w//8; big=m.crop((0,0,w+f,w+f)); out=big.crop((0,0,w,w)); ramp=Image.linear_gradient('L').resize((w,f))
+    out.paste(big.crop((0,w,w,w+f)),(0,0),ImageOps.flip(ramp)); right=big.crop((w,0,w+f,w)); right.paste(big.crop((w,w,w+f,w+f)),(0,0),ImageOps.flip(Image.linear_gradient('L').resize((f,f))))
+    out.paste(right,(0,0),ImageOps.mirror(ramp.rotate(90,expand=True))) ; return out
+for k,src in enumerate('hessian_230 walnut_veneer metal_plate_02 grey_plaster_03 velour_velvet bark_brown_02 plaster_grey_04 brown_leather'.split()):
+    p=f'{work}/tex/{src}_'; cut=half if k==0 else (lambda m:m)
+    g=cut(Image.open(p+'diff.jpg').convert('L')).resize((S,S),Image.LANCZOS); mean=sum(i*c for i,c in enumerate(g.histogram()))/(S*S)
+    # A blurred copy takes out large patches, so that a tile does not repeat in a visible way.
+    wide=Image.new('L',(S*3,S*3)); [wide.paste(g,(x*S,y*S)) for x in range(3) for y in range(3)]
+    low=wide.filter(ImageFilter.GaussianBlur(90)).crop((S,S,S*2,S*2)); keep=.35 if k!=1 else .8
+    t=ImageChops.subtract(g,low.point(lambda x:int(x*(1-keep))),1,int(128-mean*keep))
+    e=ImageStat.Stat(t).stddev[0]; want=(26,34,24,30,16,38,15,26)[k]; m=ImageStat.Stat(t).mean[0]; t=t.point(lambda x:max(0,min(255,int((x-m)*want/max(e,1)+128))))
+    n=cut(Image.open(p+'nor.jpg').convert('RGB')).resize((S,S),Image.LANCZOS).split()
+    sheet.paste(Image.merge('RGB',(t,n[0],n[1])),(k%4*S,k//4*S))
+sheet.save(f'{out}/textures/surfaces.webp',quality=84,method=6)
+for f in sorted(os.listdir(f'{work}/out')):
+    if f.startswith('icon_') and f.endswith('.png'): Image.open(f'{work}/out/{f}').resize((160,160),Image.LANCZOS).save(f'{out}/textures/{f[:-4]}.webp',quality=90,method=6)
+print(sum(os.path.getsize(f'{out}/textures/{f}') for f in os.listdir(out+'/textures'))//1024,'KB of textures')

@@ -4,13 +4,21 @@
         <LayoutComponentStyle name="Artboard Style" id="0:5"/>
         <LayoutComponent width="1920" height="1080" styleId="0:11" name="Root Layout" id="0:10">
             <LayoutComponentStyle layoutWidthScaleType="1" layoutHeightScaleType="1" widthUnitsValue="3" heightUnitsValue="3" name="Layout Style" id="0:11"/>
-            <ScriptedLayout scriptAssetId="0:80" name="Game" id="0:12"/>
+            <ScriptedLayout scriptAssetId="0:80" name="Game" id="0:12">
+                <FocusData id="0:13"/>
+            </ScriptedLayout>
         </LayoutComponent>
+        <LinearAnimation name="Rest" id="0:14"/>
         <StateMachine name="State Machine 1" id="0:7">
             <StateMachineLayer name="Layer 1" id="0:8">
                 <AnyState x="200" y="-120"/>
                 <ExitState x="400" y="-120"/>
-                <EntryState/>
+                <EntryState>
+                    <StateTransition stateToId="0:9"/>
+                </EntryState>
+                <AnimationState x="200" animationId="0:14" id="0:9">
+                    <FocusActionTarget targetId="0:12"/>
+                </AnimationState>
             </StateMachineLayer>
         </StateMachine>
     </Artboard>
@@ -54,64 +62,83 @@
             <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:85"/>
         </ViewModelInstance>
     </ViewModel>
-    <FontAsset file="fonts/CormorantGaramond-SemiBold.ttf" name="Cormorant" id="0:60"/>
-    <FontAsset file="fonts/CormorantGaramond-Italic.ttf" name="CormorantItalic" id="0:61"/>
-    <FontAsset file="fonts/Spectral-Regular.ttf" name="Spectral" id="0:62"/>
-    <FontAsset file="fonts/Spectral-Italic.ttf" name="SpectralItalic" id="0:63"/>
-    <FontAsset file="fonts/Jost-Regular.ttf" name="Jost" id="0:64"/>
-    <FontAsset file="fonts/Jost-Medium.ttf" name="JostMedium" id="0:65"/>
-    <AudioAsset file="audio/ambient.wav" name="ambient" id="0:100"/>
-    <AudioAsset file="audio/candle.wav" name="candle" id="0:101"/>
-    <AudioAsset file="audio/crack.wav" name="crack" id="0:102"/>
-    <AudioAsset file="audio/hit_0_0.wav" name="hit_0_0" id="0:103"/>
-    <AudioAsset file="audio/hit_0_1.wav" name="hit_0_1" id="0:104"/>
-    <AudioAsset file="audio/hit_0_2.wav" name="hit_0_2" id="0:105"/>
-    <AudioAsset file="audio/hit_0_3.wav" name="hit_0_3" id="0:106"/>
-    <AudioAsset file="audio/hit_0_4.wav" name="hit_0_4" id="0:107"/>
-    <AudioAsset file="audio/hit_1_0.wav" name="hit_1_0" id="0:108"/>
-    <AudioAsset file="audio/hit_1_1.wav" name="hit_1_1" id="0:109"/>
-    <AudioAsset file="audio/hit_1_2.wav" name="hit_1_2" id="0:110"/>
-    <AudioAsset file="audio/hit_1_3.wav" name="hit_1_3" id="0:111"/>
-    <AudioAsset file="audio/hit_1_4.wav" name="hit_1_4" id="0:112"/>
-    <AudioAsset file="audio/hit_2_0.wav" name="hit_2_0" id="0:113"/>
-    <AudioAsset file="audio/hit_2_1.wav" name="hit_2_1" id="0:114"/>
-    <AudioAsset file="audio/hit_2_2.wav" name="hit_2_2" id="0:115"/>
-    <AudioAsset file="audio/hit_2_3.wav" name="hit_2_3" id="0:116"/>
-    <AudioAsset file="audio/hit_2_4.wav" name="hit_2_4" id="0:117"/>
-    <AudioAsset file="audio/hit_3_0.wav" name="hit_3_0" id="0:118"/>
-    <AudioAsset file="audio/hit_3_1.wav" name="hit_3_1" id="0:119"/>
-    <AudioAsset file="audio/hit_3_2.wav" name="hit_3_2" id="0:120"/>
-    <AudioAsset file="audio/hit_3_3.wav" name="hit_3_3" id="0:121"/>
-    <AudioAsset file="audio/hit_3_4.wav" name="hit_3_4" id="0:122"/>
-    <AudioAsset file="audio/hit_4_0.wav" name="hit_4_0" id="0:123"/>
-    <AudioAsset file="audio/hit_4_1.wav" name="hit_4_1" id="0:124"/>
-    <AudioAsset file="audio/hit_4_2.wav" name="hit_4_2" id="0:125"/>
-    <AudioAsset file="audio/hit_4_3.wav" name="hit_4_3" id="0:126"/>
-    <AudioAsset file="audio/hit_4_4.wav" name="hit_4_4" id="0:127"/>
-    <AudioAsset file="audio/lose.wav" name="lose" id="0:128"/>
-    <AudioAsset file="audio/manifest.wav" name="manifest" id="0:129"/>
-    <AudioAsset file="audio/miss.wav" name="miss" id="0:130"/>
-    <AudioAsset file="audio/star_1.wav" name="star_1" id="0:131"/>
-    <AudioAsset file="audio/star_2.wav" name="star_2" id="0:132"/>
-    <AudioAsset file="audio/star_3.wav" name="star_3" id="0:133"/>
-    <AudioAsset file="audio/ui_back.wav" name="ui_back" id="0:134"/>
-    <AudioAsset file="audio/ui_click.wav" name="ui_click" id="0:135"/>
-    <AudioAsset file="audio/ui_start.wav" name="ui_start" id="0:136"/>
-    <AudioAsset file="audio/wild.wav" name="wild" id="0:137"/>
-    <AudioAsset file="audio/win.wav" name="win" id="0:138"/>
-    <AudioAsset file="audio/launch.wav" name="launch" id="0:139"/>
-    <AudioAsset file="audio/insert.wav" name="insert" id="0:140"/>
-    <AudioAsset file="audio/swap.wav" name="swap" id="0:141"/>
-    <AudioAsset file="audio/veil.wav" name="veil" id="0:143"/>
-    <AudioAsset file="audio/drain.wav" name="drain" id="0:146"/>
-    <AudioAsset file="audio/bg_apparish.mp3" name="bg_apparish" id="0:147"/>
-    <AudioAsset file="audio/bg_cathedral.mp3" name="bg_cathedral" id="0:148"/>
-    <AudioAsset file="audio/bg_checkpoint.mp3" name="bg_checkpoint" id="0:149"/>
-    <AudioAsset file="audio/bg_gilded.mp3" name="bg_gilded" id="0:150"/>
-    <AudioAsset file="audio/bg_hollows.mp3" name="bg_hollows" id="0:151"/>
-    <AudioAsset file="audio/bg_unresolved.mp3" name="bg_unresolved" id="0:152"/>
-    <AudioAsset file="audio/bg_waltz.mp3" name="bg_waltz" id="0:153"/>
-    <BlobAsset file="textures/hdri_rgbe.bin" name="hdriRgbe" id="0:144"/>
-    <BlobAsset file="textures/pbr_atlas.bin" name="pbrAtlas" id="0:145"/>
+    <!-- assets -->
     <ScriptAsset file="main.as" name="main" id="0:80"/>
+    <BlobAsset file="data/meshes.bin" name="meshes" id="0:200"/>
+    <ImageAsset file="textures/boards.webp" name="boards" id="0:201"/>
+    <ImageAsset file="textures/boards_s.webp" name="boards_s" id="0:202"/>
+    <ImageAsset file="textures/cobble.webp" name="cobble" id="0:203"/>
+    <ImageAsset file="textures/cobble_s.webp" name="cobble_s" id="0:204"/>
+    <ImageAsset file="textures/diagonal.webp" name="diagonal" id="0:205"/>
+    <ImageAsset file="textures/diagonal_s.webp" name="diagonal_s" id="0:206"/>
+    <ImageAsset file="textures/earth.webp" name="earth" id="0:207"/>
+    <ImageAsset file="textures/earth_s.webp" name="earth_s" id="0:208"/>
+    <ImageAsset file="textures/icon_arrow.webp" name="icon_arrow" id="0:209"/>
+    <ImageAsset file="textures/icon_candle.webp" name="icon_candle" id="0:210"/>
+    <ImageAsset file="textures/icon_diver.webp" name="icon_diver" id="0:211"/>
+    <ImageAsset file="textures/icon_eye.webp" name="icon_eye" id="0:212"/>
+    <ImageAsset file="textures/icon_hourglass.webp" name="icon_hourglass" id="0:213"/>
+    <ImageAsset file="textures/icon_jester.webp" name="icon_jester" id="0:214"/>
+    <ImageAsset file="textures/icon_sheet.webp" name="icon_sheet" id="0:215"/>
+    <ImageAsset file="textures/icon_widow.webp" name="icon_widow" id="0:216"/>
+    <ImageAsset file="textures/marble.webp" name="marble" id="0:217"/>
+    <ImageAsset file="textures/marble_s.webp" name="marble_s" id="0:218"/>
+    <ImageAsset file="textures/parquet.webp" name="parquet" id="0:219"/>
+    <ImageAsset file="textures/parquet_s.webp" name="parquet_s" id="0:220"/>
+    <ImageAsset file="textures/stone.webp" name="stone" id="0:221"/>
+    <ImageAsset file="textures/stone_s.webp" name="stone_s" id="0:222"/>
+    <ImageAsset file="textures/surfaces.webp" name="surfaces" id="0:223"/>
+    <ImageAsset file="textures/tiles.webp" name="tiles" id="0:224"/>
+    <ImageAsset file="textures/tiles_s.webp" name="tiles_s" id="0:225"/>
+    <FontAsset file="fonts/CormorantGaramond-Italic.ttf" name="CormorantGaramond-Italic" id="0:226"/>
+    <FontAsset file="fonts/CormorantGaramond-SemiBold.ttf" name="CormorantGaramond-SemiBold" id="0:227"/>
+    <FontAsset file="fonts/Jost-Medium.ttf" name="Jost-Medium" id="0:228"/>
+    <AudioAsset file="audio/arm.mp3" name="arm" id="0:229"/>
+    <AudioAsset file="audio/back.wav" name="back" id="0:230"/>
+    <AudioAsset file="audio/banish.mp3" name="banish" id="0:231"/>
+    <AudioAsset file="audio/beam.mp3" name="beam" id="0:232"/>
+    <AudioAsset file="audio/breach.mp3" name="breach" id="0:233"/>
+    <AudioAsset file="audio/burst.mp3" name="burst" id="0:234"/>
+    <AudioAsset file="audio/catch.mp3" name="catch" id="0:235"/>
+    <AudioAsset file="audio/chain.mp3" name="chain" id="0:236"/>
+    <AudioAsset file="audio/clash.wav" name="clash" id="0:237"/>
+    <AudioAsset file="audio/click.wav" name="click" id="0:238"/>
+    <AudioAsset file="audio/fire.wav" name="fire" id="0:239"/>
+    <AudioAsset file="audio/freed.mp3" name="freed" id="0:240"/>
+    <AudioAsset file="audio/gap.mp3" name="gap" id="0:241"/>
+    <AudioAsset file="audio/grand.mp3" name="grand" id="0:242"/>
+    <AudioAsset file="audio/heart.mp3" name="heart" id="0:243"/>
+    <AudioAsset file="audio/join.wav" name="join" id="0:244"/>
+    <AudioAsset file="audio/lose.mp3" name="lose" id="0:245"/>
+    <AudioAsset file="audio/match.mp3" name="match" id="0:246"/>
+    <AudioAsset file="audio/match_big.mp3" name="match_big" id="0:247"/>
+    <AudioAsset file="audio/miss.wav" name="miss" id="0:248"/>
+    <AudioAsset file="audio/music_a.mp3" name="music_a" id="0:249"/>
+    <AudioAsset file="audio/music_b.mp3" name="music_b" id="0:250"/>
+    <AudioAsset file="audio/music_c.mp3" name="music_c" id="0:251"/>
+    <AudioAsset file="audio/music_menu.mp3" name="music_menu" id="0:252"/>
+    <AudioAsset file="audio/pop_0.wav" name="pop_0" id="0:253"/>
+    <AudioAsset file="audio/pop_1.wav" name="pop_1" id="0:254"/>
+    <AudioAsset file="audio/pop_10.wav" name="pop_10" id="0:255"/>
+    <AudioAsset file="audio/pop_11.wav" name="pop_11" id="0:256"/>
+    <AudioAsset file="audio/pop_12.wav" name="pop_12" id="0:257"/>
+    <AudioAsset file="audio/pop_13.wav" name="pop_13" id="0:258"/>
+    <AudioAsset file="audio/pop_2.wav" name="pop_2" id="0:259"/>
+    <AudioAsset file="audio/pop_3.wav" name="pop_3" id="0:260"/>
+    <AudioAsset file="audio/pop_4.wav" name="pop_4" id="0:261"/>
+    <AudioAsset file="audio/pop_5.wav" name="pop_5" id="0:262"/>
+    <AudioAsset file="audio/pop_6.wav" name="pop_6" id="0:263"/>
+    <AudioAsset file="audio/pop_7.wav" name="pop_7" id="0:264"/>
+    <AudioAsset file="audio/pop_8.wav" name="pop_8" id="0:265"/>
+    <AudioAsset file="audio/pop_9.wav" name="pop_9" id="0:266"/>
+    <AudioAsset file="audio/ready.mp3" name="ready" id="0:267"/>
+    <AudioAsset file="audio/reverse.mp3" name="reverse" id="0:268"/>
+    <AudioAsset file="audio/slow.mp3" name="slow" id="0:269"/>
+    <AudioAsset file="audio/star_1.wav" name="star_1" id="0:270"/>
+    <AudioAsset file="audio/star_2.wav" name="star_2" id="0:271"/>
+    <AudioAsset file="audio/star_3.wav" name="star_3" id="0:272"/>
+    <AudioAsset file="audio/start.mp3" name="start" id="0:273"/>
+    <AudioAsset file="audio/swap.wav" name="swap" id="0:274"/>
+    <AudioAsset file="audio/win.mp3" name="win" id="0:275"/>
+    <AudioAsset file="audio/wisp.mp3" name="wisp" id="0:276"/>
 </Rive>

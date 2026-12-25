@@ -19,3 +19,4 @@ styles/config/grammars/
 # Parallel spectral-sort agent staging + generated Rive build outputs
 .spectral-*-work
 src/experiments/spectral-sort/game/build/
+__pycache__/

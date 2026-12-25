@@ -396,37 +396,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["src/experiments/spectral-sort/tools/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "useBlockStatements": "off",
-            "useForOf": "off",
-            "useNamedCaptureGroup": "off",
-            "useTemplate": "off",
-            "noNestedTernary": "off",
-            "useUnicodeRegex": "off",
-            "useConsistentArrayType": "off",
-            "noProcessEnv": "off",
-            "noExcessiveLinesPerFile": "off"
-          },
-          "suspicious": {
-            "noConsole": "off",
-            "noShadow": "off"
-          },
-          "complexity": {
-            "noExcessiveCognitiveComplexity": "off",
-            "noExcessiveLinesPerFunction": "off",
-            "useMaxParams": "off",
-            "noImplicitCoercions": "off"
-          },
-          "performance": {
-            "useTopLevelRegex": "off"
-          }
-        }
-      }
     }
   ]
 }
