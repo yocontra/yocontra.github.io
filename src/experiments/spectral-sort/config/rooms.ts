@@ -3,6 +3,31 @@ import type { ModelName } from './models.ts';
 
 export const ROOMS: number = 12;
 
+/** The bays of the walls: seven on the long side and five on the short side, from left to right. */
+export interface Walls {
+    readonly long: readonly ModelName[];
+    readonly short: readonly ModelName[];
+    readonly corner: ModelName | null;
+}
+const bays = (names: string) => names.split(' ').map((n) => `wall_${n}` as ModelName);
+const walls = (long: string, short: string, corner: ModelName): Walls => ({ long: bays(long), short: bays(short), corner });
+const DEFAULT_WALLS: Walls = { long: [], short: [], corner: null };
+/** Color of the wallpaper, then the bays. The graveyard has no walls. */
+const PLACES: readonly (readonly [readonly number[], Walls])[] = [
+    [[0.018, 0.075, 0.070], walls('panel window portraits fire portraits window panel', 'panel window fire window panel', 'corner')],
+    [[0.05, 0.035, 0.02], walls('books window books fire books window books', 'books window fire window books', 'corner')],
+    [[0.075, 0.014, 0.040], walls('panel portrait window fire window portrait panel', 'portrait window fire window portrait', 'corner')],
+    [[0.34, 0.42, 0.40], walls('tiles range tiles tiles tiles range tiles', 'tiles tiles range tiles tiles', 'corner')],
+    [[0.05, 0.10, 0.08], walls('glass glass glass glass glass glass glass', 'glass glass glass glass glass', 'corner')],
+    [[0.035, 0.024, 0.115], walls('panel window portrait mirror portrait window panel', 'panel window mirror window panel', 'corner')],
+    [[0.05, 0.04, 0.03], walls('planks round planks planks planks round planks', 'planks planks round planks planks', 'corner')],
+    [[0.05, 0.05, 0.05], walls('stone arch stone arch stone arch stone', 'stone arch stone arch stone', 'corner_stone')],
+    [[0.05, 0.05, 0.05], walls('stained stone stained stained stained stone stained', 'stone stained stained stained stone', 'corner_stone')],
+    [[0.05, 0.05, 0.05], DEFAULT_WALLS],
+    [[0.05, 0.05, 0.05], walls('gears dial gears dial gears dial gears', 'gears gears dial gears gears', 'corner_stone')],
+    [[0.16, 0.055, 0.085], walls('mirror window mirror fire mirror window mirror', 'mirror window fire window mirror', 'corner')],
+];
+
 export class Room {
     name: string;
     floor: string;
@@ -14,6 +39,8 @@ export class Room {
     runner: readonly number[];
     trim: readonly number[];
     dust: readonly number[];
+    wall: readonly number[] = [0.03, 0.03, 0.03];   // wallpaper or tiles
+    walls: Walls = DEFAULT_WALLS;
     props: readonly ModelName[];  // furniture around the board, clockwise from the far left corner
 
     constructor(name: string, floor: string, scale: number, tint: readonly number[], key: readonly number[], sky: readonly number[], ground: readonly number[],
@@ -29,6 +56,12 @@ const WARM: readonly number[] = [2.7, 1.75, 1.0];
 const MOON: readonly number[] = [1.25, 1.65, 2.6];
 
 export function makeRoom(i: number): Room {
+    const room = furnished(i);
+    [room.wall, room.walls] = PLACES[i] ?? PLACES[0]!;
+    return room;
+}
+
+function furnished(i: number): Room {
     switch (i) {
         case 0: return new Room("The Drawing Room", "parquet", 0.17, [0.95, 0.62, 0.45], WARM, [0.17, 0.20, 0.42], [0.10, 0.06, 0.07], [0.20, 0.012, 0.030], GOLD, [1.0, 0.6, 0.3],
             ['clock', 'candles', 'chair', 'candelabra', 'globe', 'books', 'chair', 'candelabra', 'urn', 'books']);

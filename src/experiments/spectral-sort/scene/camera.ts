@@ -2,7 +2,9 @@
 import { BOARD_X, BOARD_Z } from '../simulation/sim.ts';
 
 export const FOV: number = 0.56;
-const TILT: number = 1.02;  // radians above the floor
+// Radians above the floor. A tall screen has space for the far wall, a wide screen must look lower to show it.
+const TALL: number = 1.00;
+const WIDE: number = 0.84;
 const EDGE: number = 0.35;
 
 export class Camera {
@@ -12,6 +14,7 @@ export class Camera {
     ux: number = 0; uy: number = 1; uz: number = 0;
     fx: number = 0; fy: number = 0; fz: number = -1;
     tx: number = 0; tz: number = 0;   // what it looks at
+    private tilt: number = WIDE;
     shake: number = 0;
     zoom: number = 1;
     intro: number = 0;    // 1 at the start of a level: low and close, then it rises
@@ -24,6 +27,7 @@ export class Camera {
     fit(w: number, h: number, top: number, bottom: number, side: number): void {
         this.w = w; this.h = h;
         this.yaw = w >= h ? 0 : Math.PI * 0.5;
+        this.tilt = w >= h ? WIDE : TALL;
         let intro = this.intro;
         this.shake = 0; this.intro = 0;
         let lo: number = 6, hi: number = 70;
@@ -53,14 +57,14 @@ export class Camera {
             }
             span = max - min;
             let want = (top + this.h - bottom) * 0.5;
-            this.rise += ((min + max) * 0.5 - want) / this.h * 2 * Math.tan(FOV * 0.5) * this.dist / Math.sin(TILT);
+            this.rise += ((min + max) * 0.5 - want) / this.h * 2 * Math.tan(FOV * 0.5) * this.dist / Math.sin(this.tilt);
         }
         this.place(0);
         return span <= this.h - top - bottom && wide <= this.w * 0.5 - side;
     }
 
     place(time: number): void {
-        let k = this.intro * this.intro * (3 - 2 * this.intro), tilt = TILT - k * 0.42, yaw = this.yaw + k * 0.30;
+        let k = this.intro * this.intro * (3 - 2 * this.intro), tilt = this.tilt - k * 0.42, yaw = this.yaw + k * 0.30;
         let sy = Math.sin(yaw), cy = Math.cos(yaw);
         let flat = Math.cos(tilt), up = Math.sin(tilt);
         let s = this.shake * 0.16, d = this.dist * this.zoom * (1 - k * 0.38);

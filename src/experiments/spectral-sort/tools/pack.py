@@ -2,15 +2,15 @@
 import os,struct,sys,site
 sys.path.append(site.getusersitepackages())
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
-here=os.path.dirname(os.path.abspath(__file__)); out=os.path.join(here,'..','game'); work=os.environ.get('ART_WORK') or os.path.join(here,'../../../../.spectral-art-work')
+here=os.path.dirname(os.path.abspath(__file__)); out=os.path.join(here,'..','assets'); work=os.environ.get('ART_WORK') or os.path.join(here,'../../../../.spectral-art-work')
 ghosts='candle diver widow jester sheet host'.split()
-order=ghosts+'lantern door leaf post chainring hourglass arrow eye bomb candelabra candles books chair clock urn globe grave pumpkin tree topiary crate barrel pillar chest organ fence'.split()+[g+'_far' for g in ghosts]   # the order of Model in data/models.as
+order=ghosts+'lantern door leaf post chainring hourglass arrow eye bomb candelabra candles books chair clock urn globe grave pumpkin tree topiary crate barrel pillar chest organ fence wall_panel wall_portrait wall_portraits wall_window wall_fire wall_books wall_stone wall_arch wall_stained wall_planks wall_round wall_tiles wall_range wall_glass wall_mirror wall_gears wall_dial hedge mausoleum bare_tree corner corner_stone'.split()+[g+'_far' for g in ghosts]   # the order of Model in data/models.as
 V=28; v=b'';ix=b'';rows=[];base=0;tri=0
 for n in order:   # each model has its own indices from zero, and an even number of them: first index, index count, first vertex
     d=open(f'{work}/out/{n}.bin','rb').read();nv,ni=struct.unpack_from('<II',d);v+=d[8:8+nv*V]
     assert ni>=300,f'{n} has only {ni//3} triangles, a model needs 100'
     rows.append((len(ix)//2,ni,base));ix+=d[8+nv*V:8+nv*V+ni*2]+b'\0\0'*(ni%2);base+=nv;tri+=ni//3
-open(f'{out}/data/meshes.bin','wb').write(struct.pack('<III',len(rows),base,len(ix)//2)+b''.join(struct.pack('<III',*r) for r in rows)+v+ix)
+open(f'{work}/meshes.bin','wb').write(struct.pack('<III',len(rows),base,len(ix)//2)+b''.join(struct.pack('<III',*r) for r in rows)+v+ix)
 print(len(rows),'meshes',base,'vertices',tri,'triangles')
 if 'meshes' in sys.argv: sys.exit()   # python3 pack.py meshes: only the models
 os.makedirs(f'{out}/textures',exist_ok=True)

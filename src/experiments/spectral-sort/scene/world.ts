@@ -8,6 +8,7 @@ import {
   PlaneGeometry,
   PointLight,
   type Scene,
+  ShaderMaterial,
   SpotLight,
   type Texture,
   type WebGLRenderer,
@@ -21,11 +22,16 @@ import { Carpet } from './carpet.ts'
 import { makeEnvironment } from './environment.ts'
 import { type Library, loadTile } from './library.ts'
 import { makeMaterials, type SpectralMaterials } from './material.ts'
+import { MIST, ROOMLIGHT } from './shaders.ts'
 import { Sparks } from './sparks.ts'
+import { buildWalls, flicker, WALL_X, WALL_Z } from './walls.ts'
 
 export const LAMP_COUNT = 6
 const KEY = 0.62
-const LAMP = Math.PI
+const FLOOR_TONE = 0.72
+/** The color of the far mist in the graveyard. */
+const NIGHT_AIR = [0.035, 0.062, 0.095] as const
+const LAMP = Math.PI * 0.6
 const GHOSTS = new Set<ModelName>(['candle', 'diver', 'widow', 'jester', 'sheet', 'host'])
 const DEGREES = 180 / Math.PI
 
@@ -36,6 +42,8 @@ export class World {
   readonly sparks = new Sparks()
   readonly actors: Batch
   readonly props: Batch
+  private readonly walls: Batch
+  private wallsFor = ''
   room: Room | null = null
   time = 0
   danger = 0
@@ -53,6 +61,13 @@ export class World {
   private readonly floor: Mesh<PlaneGeometry, MeshStandardMaterial>
   private readonly floorMaps: { value: Texture | null } = { value: null }
   private readonly floorScale = { value: 1 }
+  /** The floor of a room ends at the walls that the camera sees. The ground outside goes on. */
+  private readonly ground = new PlaneGeometry(90, 90).rotateX(-Math.PI / 2)
+  private readonly inside = new PlaneGeometry(WALL_X * 2 + 14, WALL_Z * 2 + 14)
+    .rotateX(-Math.PI / 2)
+    .translate(7, 0, 7)
+  private readonly mist: Mesh<PlaneGeometry, ShaderMaterial>
+  private readonly outdoors = { value: 0 }
   private carpets: ModelBatch[] = []
   private turn = 0
 
@@ -74,6 +89,11 @@ export class World {
     }
     this.actors = new Batch(make)
     this.props = new Batch(make)
+    this.walls = new Batch((name) => {
+      const m = make(name)
+      m.mesh.castShadow = false
+      return m
+    })
     this.key = new SpotLight(0xffffff, 1, 0, 0.8, 1, 0)
     this.key.position.set(-5.5, 13, -4.5)
     this.key.castShadow = true
@@ -85,10 +105,22 @@ export class World {
     for (let i = 0; i < LAMP_COUNT; i++) {
       this.lamps.push(new PointLight(0xffffff, 0, 6, 2))
     }
-    this.floor = new Mesh(new PlaneGeometry(80, 80).rotateX(-Math.PI / 2), this.floorMaterial())
+    this.floor = new Mesh(this.ground, this.floorMaterial())
     this.floor.receiveShadow = true
+    this.mist = new Mesh(
+      this.ground,
+      new ShaderMaterial({
+        vertexShader: 'varying vec3 vMist;\nvoid main() { vMist = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: MIST,
+        uniforms: { uTime: this.materials.uniforms.uTime },
+        transparent: true,
+        depthWrite: false,
+      }),
+    )
+    this.mist.position.y = 0.42
+    this.group.add(this.mist)
     this.group.add(this.key, this.key.target, this.sky, ...this.lamps, this.floor)
-    this.group.add(this.actors.group, this.props.group, this.sparks.mesh)
+    this.group.add(this.actors.group, this.props.group, this.walls.group, this.sparks.mesh)
     this.shadowsUseSmallModels()
   }
 
@@ -115,19 +147,31 @@ export class World {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uFloor = this.floorMaps
       shader.uniforms.uTiles = this.floorScale
+      shader.uniforms.uOutside = this.outdoors
+      Object.assign(shader.uniforms, this.materials.lights)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTiles;\nvarying vec2 vFloor;')
-        .replace('#include <uv_vertex>', 'vFloor = position.xz * uTiles;\n#ifdef USE_MAP\nvMapUv = vFloor;\n#endif')
+        .replace('#include <common>', '#include <common>\nuniform float uTiles;\nvarying vec2 vFloor;\nvarying vec3 vGround;')
+        .replace('#include <uv_vertex>', 'vFloor = position.xz * uTiles;\nvGround = position;\n#ifdef USE_MAP\nvMapUv = vFloor;\n#endif')
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform sampler2D uFloor;\nvarying vec2 vFloor;\nvec3 fSurface;',
+          `#include <common>\nuniform sampler2D uFloor;\nuniform float uOutside;\nvarying vec2 vFloor;\nvarying vec3 vGround;\nvec3 fSurface;\n${ROOMLIGHT}`,
         )
         .replace(
           '#include <map_fragment>',
           '#include <map_fragment>\nfSurface = texture2D(uFloor, vFloor).rgb;',
         )
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(fSurface.b, 0.12, 1.0);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(fSurface.b * 0.8 + 0.22, 0.34, 1.0);')
+        .replace(
+          '#include <aomap_fragment>',
+          'reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vGround, vec3(0.0, 1.0, 0.0));',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `vec2 fo = max(abs(vGround.xz) - vec2(11.0, 8.0), 0.0);
+outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smoothstep(0.5, 10.0, length(fo)));
+#include <opaque_fragment>`,
+        )
         .replace(
           '#include <normal_fragment_maps>',
           'vec2 fb = (fSurface.xy * 2.0 - 1.0) * 1.6; normal = normalize((viewMatrix * vec4(fb.x, 1.0, -fb.y, 0.0)).xyz);',
@@ -145,6 +189,7 @@ export class World {
     const u = this.materials.uniforms
     u.uRunner.value.fromArray(room.runner)
     u.uTrim.value.fromArray(room.trim)
+    u.uWall.value.fromArray(room.wall)
     this.key.color.fromArray(room.key)
     this.key.intensity = KEY * Math.PI
     this.sky.color.fromArray(room.sky)
@@ -155,6 +200,13 @@ export class World {
     this.scene.environmentIntensity = 0.75
     this.scene.background = new Color().fromArray(room.ground).multiplyScalar(0.12)
     this.floorScale.value = room.scale
+    const outside = room.walls.long.length === 0
+    this.floor.geometry = outside ? this.ground : this.inside
+    this.mist.visible = outside
+    this.outdoors.value = outside ? 1 : 0
+    if (outside) {
+      this.scene.background = new Color(...NIGHT_AIR)
+    }
     const turn = ++this.turn
     const show = (map: Texture | null, surface: Texture | null) => {
       if (turn !== this.turn) {
@@ -162,7 +214,7 @@ export class World {
       }
       const m = this.floor.material
       m.map = map
-      m.color.fromArray(room.tint)
+      m.color.fromArray(room.tint).multiplyScalar(FLOOR_TONE)
       m.needsUpdate = true
       this.floorMaps.value = surface
       this.ready = true
@@ -206,10 +258,17 @@ export class World {
   /** Sends the frame to the GPU. */
   sync(): void {
     const c = this.camera
+    const place = `${this.room?.name} ${c.yaw}`
+    if (this.room && place !== this.wallsFor) {
+      this.wallsFor = place
+      buildWalls(this.room, c.yaw > 0, this.walls, this.materials.lights)
+      this.walls.upload()
+    }
     const u = this.materials.uniforms
     u.uTime.value = this.time
     u.uYaw.value = c.yaw
     u.uDanger.value = this.danger
+    flicker(this.materials.lights, this.time)
     this.sparks.right.set(c.rx, 0, c.rz)
     this.sparks.up.set(c.ux, c.uy, c.uz)
     this.lens.position.set(c.ex, c.ey, c.ez)
@@ -228,6 +287,10 @@ export class World {
   dispose(): void {
     this.actors.dispose()
     this.props.dispose()
+    this.walls.dispose()
+    this.mist.material.dispose()
+    this.ground.dispose()
+    this.inside.dispose()
     this.sparks.dispose()
     for (const c of this.carpets) {
       c.dispose()

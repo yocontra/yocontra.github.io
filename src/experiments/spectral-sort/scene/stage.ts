@@ -81,7 +81,8 @@ export class Stage {
         b.clear();
         this.posts(level, b);
         for (let i = 0; i < level.tracks.length; i++) { this.door(level.tracks[i], b); }
-        for (let i = 0; i < room.props.length; i++) { this.furnish(room.props[i], i, level, b); }
+        let hearth = room.walls.long[3] === 'wall_fire';   // nothing stands before the fire
+        for (let i = 0; i < room.props.length; i++) { if (i === 2 && hearth) { continue; } this.furnish(room.props[i], i, level, b); }
         this.facing = this.facingV = this.kick = this.kickV = this.recoil = 0;
         this.seat = 1; this.swapping = false;
         b.upload();

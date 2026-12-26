@@ -5,8 +5,9 @@ import {
   MeshStandardMaterial,
   RGBADepthPacking,
   Vector3,
+  Vector4,
 } from 'three'
-import { CARPET, PLACED, SURFACE } from './shaders.ts'
+import { CARPET, GLOWS, MOONS, NIGHT, PLACED, ROOMLIGHT, SURFACE, WALLS } from './shaders.ts'
 
 /** Values that all models share. */
 export interface SharedUniforms {
@@ -17,13 +18,24 @@ export interface SharedUniforms {
   readonly uTrim: { value: Color }
   readonly uWall: { value: Color }
   readonly uSurfaces: { value: DataArrayTexture }
-  readonly uLantern: { value: Vector3 }
+}
+
+/** The lamps, fires and windows of a room. The models and the floor read them. */
+export interface LightUniforms {
+  readonly uGlowAt: { value: Vector4[] }
+  readonly uGlowColor: { value: Vector3[] }
+  readonly uGlows: { value: number }
+  readonly uMoonAt: { value: Vector4[] }
+  readonly uMoonColor: { value: Vector3 }
+  readonly uMoons: { value: number }
+  readonly uStained: { value: number }
 }
 
 export interface SpectralMaterials {
   readonly surface: MeshStandardMaterial
   readonly depth: MeshDepthMaterial
   readonly uniforms: SharedUniforms
+  readonly lights: LightUniforms
 }
 
 export function makeMaterials(surfaces: DataArrayTexture): SpectralMaterials {
@@ -35,11 +47,19 @@ export function makeMaterials(surfaces: DataArrayTexture): SpectralMaterials {
     uTrim: { value: new Color() },
     uWall: { value: new Color() },
     uSurfaces: { value: surfaces },
-    uLantern: { value: new Vector3() },
+  }
+  const lights: LightUniforms = {
+    uGlowAt: { value: Array.from({ length: GLOWS }, () => new Vector4()) },
+    uGlowColor: { value: Array.from({ length: GLOWS }, () => new Vector3()) },
+    uGlows: { value: 0 },
+    uMoonAt: { value: Array.from({ length: MOONS }, () => new Vector4()) },
+    uMoonColor: { value: new Vector3() },
+    uMoons: { value: 0 },
+    uStained: { value: 0 },
   }
   const surface = new MeshStandardMaterial({ roughness: 1, metalness: 0 })
   surface.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
+    Object.assign(shader.uniforms, uniforms, lights)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${PLACED}\n${VARYINGS_OUT}`)
       .replace(
@@ -48,7 +68,7 @@ export function makeMaterials(surfaces: DataArrayTexture): SpectralMaterials {
       )
       .replace('#include <begin_vertex>', `vec3 transformed = q.p;\n${WRITE_VARYINGS}`)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SURFACE}\n${CARPET}`)
+      .replace('#include <common>', `#include <common>\n${SURFACE}\n${CARPET}\n${WALLS}\n${ROOMLIGHT}\n${NIGHT}`)
       .replace('#include <map_fragment>', 'readSurface(); diffuseColor.rgb = sBase;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMetal;')
@@ -62,7 +82,7 @@ export function makeMaterials(surfaces: DataArrayTexture): SpectralMaterials {
       )
       .replace(
         '#include <aomap_fragment>',
-        'reflectedLight.indirectDiffuse *= sAo; reflectedLight.indirectSpecular *= sAo; reflectedLight.directDiffuse *= mix(1.0, sAo, 0.45);',
+        'if (vTone.w < 0.5) { reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vPlace, normalize(vWay)); }\nreflectedLight.indirectDiffuse *= sAo; reflectedLight.indirectSpecular *= sAo; reflectedLight.directDiffuse *= mix(1.0, sAo, 0.45);',
       )
   }
   const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
@@ -72,7 +92,7 @@ export function makeMaterials(surfaces: DataArrayTexture): SpectralMaterials {
       .replace('#include <common>', `#include <common>\n${PLACED}`)
       .replace('#include <begin_vertex>', 'vec3 transformed = placed().p;')
   }
-  return { surface, depth, uniforms }
+  return { surface, depth, uniforms, lights }
 }
 
 const VARYINGS_OUT = /* glsl */ `
@@ -89,5 +109,5 @@ vPlace = q.p; vWay = q.n;
 vPaint = vec4(aColor.rgb * aColor.rgb, aColor.a);
 vTone = aTint; vLight = aExtra.xy;
 vKind = vec2(aKind.x, aRig.x);
-vTile = aKind.x > 4.5 ? vec2(q.p.x + q.p.y * 0.6, q.p.z + q.p.y * 0.3) * 1.5 : uv * 16.0;
+vTile = aKind.x > 4.5 && aKind.x < 6.5 ? vec2(q.p.x + q.p.y * 0.6, q.p.z + q.p.y * 0.3) * 1.5 : uv * 16.0;
 `

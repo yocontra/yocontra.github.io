@@ -102,6 +102,9 @@ uniform vec3 uWall;
 uniform mediump sampler2DArray uSurfaces;
 vec3 sBase; float sRough; float sMetal; float sAo; vec3 sTex; float sGlow; float sCarpet;
 void carpet(vec3 q);
+void wallpaper();
+void glaze();
+float sGlass; vec3 night(vec2 q); vec3 mirrored(vec2 q);
 // Strength of the relief and of the tone for each layer: linen, walnut, metal, stone, velvet, bark, plaster, leather.
 const float RELIEF[8] = float[8](1.5, 0.5, 0.5, 1.3, 1.2, 1.6, 0.7, 1.1);
 const float TONE[8] = float[8](0.85, 1.2, 1.1, 1.1, 1.0, 1.1, 0.8, 1.0);
@@ -115,7 +118,7 @@ void readSurface() {
   float metal = step(1.5, kind) * step(kind, 2.5);
   float polish = step(3.5, kind) * step(kind, 4.5);
   sGlow = step(2.5, kind) * step(kind, 3.5);
-  sCarpet = step(5.5, kind);
+  sCarpet = step(5.5, kind) * step(kind, 6.5);
   sBase = mix(vPaint.rgb, vTone.rgb, cloth);
   sAo = vPaint.a;
   sMetal = metal * 0.95;
@@ -129,6 +132,10 @@ void readSurface() {
     sRough = 0.86;
   }
   if (sCarpet > 0.5) { carpet(vPaint.rgb); }
+  sGlass = step(8.5, kind);
+  if (kind > 6.5 && kind < 7.5) { wallpaper(); }
+  if (kind > 7.5 && kind < 8.5) { glaze(); }
+  if (sGlass > 0.5) { sRough = 0.10; if (kind > 10.5) { sGlass = 0.0; sGlow = -2.0; sBase = vec3(0.01); sRough = 0.3; } tone = 1.0; if (kind > 9.5 && kind < 10.5) { sGlass = 0.0; sGlow = -1.0; sBase = vec3(0.004); } }
   sBase *= max(tone, 0.12);
 }
 vec3 bumped() {
@@ -147,8 +154,11 @@ vec3 ownLight(vec3 n, vec3 v) {
   float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.6) * vTone.w;
   vec3 c = vTone.rgb * (rim * 0.42 + 0.02 * vTone.w * cloth) + vTone.rgb * vLight.x * (0.22 + rim);
   float flicker = 0.9 + 0.1 * sin(uTime * 11.0 + vPlace.x * 7.0 + vPlace.z * 5.0);
-  c += vPaint.rgb * vPaint.rgb * 2.6 * flicker * sGlow;
+  c += vPaint.rgb * vPaint.rgb * vec3(2.3, 1.75, 1.3) * flicker * max(sGlow, 0.0);
+  if (sGlow < -1.5) { c += mirrored(vTile); }
+  else if (sGlow < -0.5) { c += night(vTile) * (0.35 + vPaint.rgb); }
   c += sCarpet * vec3(1.0, 0.08, 0.03) * uDanger * vPaint.a;
+  c += vPaint.rgb * vPaint.rgb * sGlass * 1.1;
   c += vec3(3.0, 2.8, 2.5) * vLight.y;
   return c;
 }
@@ -179,5 +189,144 @@ void carpet(vec3 q) {
   vec3 field = uRunner * mix(0.62, 1.15, inside) * (1.0 - band * 0.62);
   sBase = mix(field, uTrim * 0.78, gold);
   sRough = mix(0.95, 0.42, gold); sMetal = gold * 0.45;
+}
+`
+
+/** Walls: a damask pattern in the color of the room, and glazed tiles. The coordinates are units on the wall. */
+export const WALLS = /* glsl */ `
+float leafShape(vec2 p, vec2 at, float turn, vec2 size) {
+  p -= at; float c = cos(turn); float s = sin(turn); p = vec2(p.x * c + p.y * s, p.y * c - p.x * s) / size;
+  return length(vec2(p.x / max(0.15, 1.0 - p.y * p.y * 0.6), p.y)) - 1.0;
+}
+void wallpaper() {
+  vec2 q = vTile / vec2(0.80, 1.16);
+  q.y += 0.5 * mod(floor(q.x), 2.0);
+  vec2 c = vec2(abs(fract(q.x) - 0.5), fract(q.y) - 0.5);
+  float d = leafShape(c, vec2(0.0, 0.16), 0.0, vec2(0.085, 0.20));
+  d = min(d, leafShape(c, vec2(0.155, 0.10), -0.62, vec2(0.060, 0.17)));
+  d = min(d, leafShape(c, vec2(0.215, -0.08), -1.10, vec2(0.050, 0.15)));
+  d = min(d, leafShape(c, vec2(0.0, -0.15), 0.0, vec2(0.055, 0.15)));
+  d = min(d, leafShape(c, vec2(0.115, -0.22), 0.75, vec2(0.040, 0.12)));
+  // A frame of two curves that meet above and below each flower.
+  float ogee = abs(c.x - (0.27 + 0.20 * cos(c.y * 6.2832))) / 0.020 - 1.0;
+  float w = fwidth(q.x) * 7.0 + 0.02;
+  float ink = max(1.0 - smoothstep(-w, w, d * 0.7), (1.0 - smoothstep(-w, w * 2.0, ogee)) * 0.75);
+  ink *= 1.0 - smoothstep(0.35, 1.1, w);
+  float stripe = 0.94 + 0.06 * sin(vTile.x * 180.0) * (1.0 - smoothstep(0.004, 0.02, fwidth(vTile.x)));
+  sBase = uWall * mix(1.0, 2.1, ink) * stripe;
+  sRough = mix(0.86, 0.46, ink);
+}
+void glaze() {
+  vec2 q = vTile / vec2(0.40, 0.20);
+  q.x += 0.5 * mod(floor(q.y), 2.0);
+  vec2 f = fract(q); vec2 id = floor(q);
+  vec2 e = min(f, 1.0 - f) * vec2(2.0, 1.0);
+  float w = fwidth(q.y) + 0.01;
+  float body = smoothstep(0.03, 0.05 + w, min(e.x, e.y));
+  float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+  sBase = mix(vec3(0.10, 0.095, 0.09), uWall * (0.75 + 0.5 * r), body);
+  sRough = mix(0.9, 0.16 + 0.1 * r, body);
+}
+`
+
+/**
+ * Light of the wall lamps, fires and windows. It is soft and has no highlights, so that sixteen of them stay cheap.
+ * Moonlight also falls through each window and draws its panes on the floor.
+ */
+export const GLOWS = 16
+export const MOONS = 6
+export const ROOMLIGHT = /* glsl */ `
+uniform vec4 uGlowAt[${GLOWS}];
+uniform vec3 uGlowColor[${GLOWS}];
+uniform int uGlows;
+uniform vec4 uMoonAt[${MOONS}];
+uniform vec3 uMoonColor;
+uniform int uMoons;
+uniform float uStained;
+vec3 roomLight(vec3 p, vec3 n) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < uGlows; i++) {
+    vec3 d = uGlowAt[i].xyz - p;
+    float f = clamp(1.0 - dot(d, d) * uGlowAt[i].w, 0.0, 1.0);
+    if (f > 0.0) { sum += uGlowColor[i] * f * f * clamp(dot(n, normalize(d)) * 0.7 + 0.3, 0.0, 1.0); }
+  }
+  for (int i = 0; i < uMoons && n.y > 0.2; i++) {
+    // The wall stands at xy and looks along zw. Light falls into the room at a slant.
+    vec2 d = p.xz - uMoonAt[i].xy;
+    float far = dot(d, uMoonAt[i].zw) - p.y * 0.8;
+    float side = dot(d, vec2(uMoonAt[i].w, -uMoonAt[i].z)) + far * 0.28;
+    vec2 q = vec2(side / 0.92 * 0.5 + 0.5, (far - 0.7) / 3.7);
+    if (q.x < -0.1 || q.x > 1.1 || q.y < -0.1 || q.y > 1.1) { continue; }
+    float soft = 0.03 + 0.09 * q.y;
+    vec2 edge = smoothstep(vec2(-soft), vec2(soft), q) * smoothstep(vec2(-soft), vec2(soft), 1.0 - q);
+    vec2 cell = q * vec2(3.0, 5.0);
+    vec2 bar = abs(fract(cell) - 0.5);
+    vec2 pane = 1.0 - smoothstep(vec2(0.5 - 0.05 - soft * vec2(1.6, 1.2)), vec2(0.5 + soft * 0.4), bar) * 0.8;
+    vec3 tint = vec3(1.0);
+    if (uStained > 0.5) {
+      float h = fract(sin(dot(floor(cell), vec2(12.9, 78.2))) * 437.5);
+      tint = 1.7 * (h < 0.33 ? vec3(1.0, 0.2, 0.16) : h < 0.66 ? vec3(0.2, 0.36, 1.0) : vec3(1.0, 0.65, 0.16));
+    }
+    sum += uMoonColor * tint * edge.x * edge.y * pane.x * pane.y * (1.0 - 0.6 * q.y);
+  }
+  return sum;
+}
+`
+
+/** What the windows show: a night sky with a moon, stars, and the tops of trees. */
+export const NIGHT = /* glsl */ `
+float bump1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 127.1) * 437.5), fract(sin((i + 1.0) * 127.1) * 437.5), f); }
+vec3 night(vec2 q) {
+  float along = vPlace.x + vPlace.z * 1.37;
+  float h = clamp(q.y / 5.0, 0.0, 1.2);
+  vec3 c = mix(vec3(0.20, 0.42, 0.62), vec3(0.030, 0.065, 0.20), smoothstep(0.15, 1.0, h));
+  vec2 m = q - vec2(2.05, 3.75);
+  c += vec3(0.55, 0.62, 0.70) * exp(-dot(m, m) * 0.9) * 0.6;
+  // Clouds in front of the moonlit sky.
+  float cloud = bump1(along * 0.9 + q.y * 0.6) * bump1(q.y * 2.3 + along * 0.35 + 7.0);
+  c *= 0.78 + 0.6 * cloud;
+  float far = 1.55 + 0.55 * bump1(along * 1.3) + 0.22 * bump1(along * 4.7) + 0.08 * bump1(along * 17.0);
+  float near = 1.10 + 0.60 * bump1(along * 0.8 + 9.0) + 0.24 * bump1(along * 3.9 + 3.0) + 0.10 * bump1(along * 21.0);
+  c = mix(c, vec3(0.045, 0.105, 0.17), 1.0 - smoothstep(far - 0.02, far + 0.05, q.y));
+  c = mix(c, vec3(0.012, 0.030, 0.050), 1.0 - smoothstep(near - 0.02, near + 0.04, q.y));
+  // Old glass is not flat: each pane catches the light in its own way.
+  vec2 cell = floor(q / vec2(0.62, 0.66));
+  float r = fract(sin(dot(cell, vec2(41.3, 289.1))) * 911.0);
+  c *= 0.86 + 0.28 * r;
+  c += vec3(0.05, 0.07, 0.10) * smoothstep(0.55, 1.0, sin((q.x * 1.6 + q.y) * 1.9 + r * 6.0));
+  return c;
+}
+/** An old mirror: the dark other side of the room, a far window and candle light, and a silver edge that has gone cloudy. */
+vec3 mirrored(vec2 q) {
+  vec2 p = q - vec2(1.6, 3.3);
+  float shift = (cameraPosition.x * vWay.z - cameraPosition.z * vWay.x) * 0.02;
+  vec3 c = mix(vec3(0.055, 0.040, 0.040), vec3(0.030, 0.034, 0.062), smoothstep(-1.2, 1.2, p.y));
+  c += vec3(0.50, 0.25, 0.09) * exp(-dot(p - vec2(-0.42 + shift, -0.55), p - vec2(-0.42 + shift, -0.55)) * 5.0) * 0.55;
+  c += vec3(0.50, 0.25, 0.09) * exp(-dot(p - vec2(0.50 + shift, -0.75), p - vec2(0.50 + shift, -0.75)) * 8.0) * 0.40;
+  vec2 w = abs(p - vec2(0.22 + shift, 0.36)) / vec2(0.21, 0.44);
+  float open_ = (1.0 - smoothstep(0.92, 1.04, max(w.x, w.y))) * smoothstep(0.02, 0.10, abs(w.x)) * smoothstep(0.02, 0.06, abs(fract(w.y * 1.5) - 0.5));
+  c += vec3(0.10, 0.20, 0.36) * open_;
+  c += vec3(0.055, 0.065, 0.085) * smoothstep(0.35, 0.9, sin((p.x + p.y * 0.55) * 3.1 + 0.8));
+  float worn = bump1(p.x * 7.0 + p.y * 3.0) * bump1(p.y * 9.0 - p.x * 2.0);
+  return c * (0.8 + 0.35 * worn) + vec3(0.03, 0.028, 0.022) * worn;
+}
+`
+
+/** The ground outside gets lost in the night mist. */
+export const MIST = /* glsl */ `
+uniform float uTime;
+varying vec3 vMist;
+float grain(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float soft(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(grain(i), grain(i + vec2(1.0, 0.0)), f.x), mix(grain(i + vec2(0.0, 1.0)), grain(i + 1.0), f.x), f.y);
+}
+void main() {
+  vec2 p = vMist.xz * 0.22 + vec2(uTime * 0.035, uTime * 0.012);
+  float n = soft(p) * 0.55 + soft(p * 2.3 - uTime * 0.03) * 0.30 + soft(p * 5.1 + uTime * 0.02) * 0.15;
+  // Thin over the play field, thick at the edge of the yard.
+  float edge = max(smoothstep(5.0, 11.5, abs(vMist.x)), smoothstep(3.2, 8.5, abs(vMist.z)));
+  float a = smoothstep(0.36, 0.80, n) * mix(0.16, 0.62, edge);
+  gl_FragColor = vec4(vec3(0.21, 0.34, 0.44), a);
 }
 `
