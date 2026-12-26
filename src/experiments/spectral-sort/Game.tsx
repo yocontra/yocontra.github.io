@@ -7,7 +7,6 @@ import { attachWebGlContextLossReporter, canCreateWebGLContext } from '../shared
 import { CanvasErrorBoundary, WebGlUnavailableFallback } from '../shared/ui/WebGlBoundary.tsx'
 import { director } from './platform/director.ts'
 import { useAim } from './platform/input.ts'
-import { Quality } from './platform/quality.ts'
 import { loadLibrary } from './scene/library.ts'
 import { Picture } from './scene/Picture.tsx'
 import { World } from './scene/world.ts'
@@ -15,28 +14,27 @@ import { WorldLabels } from './ui/WorldLabels.tsx'
 
 const TITLE = 'Spectral Sort'
 const ID = 'spectral-sort'
+// Every pixel of the screen. The game never draws fewer to gain speed.
+const SHARP: [number, number] = [1, 4]
 const DARK = '#0d0912'
 const SCREEN = Math.min(globalThis.screen?.width ?? 1024, globalThis.screen?.height ?? 768)
 const COMPACT = isCoarsePointer() && SCREEN <= 560
 const SHADOW = COMPACT ? 1024 : 2048
-const BEST_RATIO = Math.min(globalThis.devicePixelRatio ?? 1, COMPACT ? 1.75 : 2)
 
 type Fn<T> = T extends (...a: infer A) => infer R ? (...a: A) => R : never
 type GlFactory = Fn<NonNullable<ComponentProps<typeof Canvas>['gl']>>
 
 interface SceneProps {
   readonly onRendered: () => void
-  readonly onRatio: (ratio: number) => void
 }
 
 /** Joins the game to the frames of the canvas. */
-function Scene({ onRendered, onRatio }: SceneProps) {
+function Scene({ onRendered }: SceneProps) {
   const library = React.use(loadLibrary())
   const { gl, scene, camera } = useThree()
   const [world] = useState(
     () => new World(gl, scene, camera as PerspectiveCamera, library, SHADOW, COMPACT),
   )
-  const [quality] = useState(() => new Quality(BEST_RATIO))
   const drawn = useRef<boolean>(false)
   useEffect(() => {
     director.attach(world)
@@ -44,17 +42,12 @@ function Scene({ onRendered, onRatio }: SceneProps) {
   }, [world])
   useEffect(() => {
     if (import.meta.env.DEV) {
-      Reflect.set(globalThis, '__spectral', { director, world, gl, quality })
+      Reflect.set(globalThis, '__spectral', { director, world, gl })
     }
-  }, [world, gl, quality])
+  }, [world, gl])
   useFrame((_, dt) => {
     if (!Reflect.get(globalThis, '__spectralFrozen')) {
       director.frame(dt)
-    }
-    if (!world.ready) {
-      quality.rest()
-    } else if (quality.frame(dt)) {
-      onRatio(quality.ratio)
     }
     if (!drawn.current && world.ready) {
       drawn.current = true
@@ -77,7 +70,6 @@ function insets(probe: HTMLElement) {
 
 /** It has no part in the score, so a new score does not touch the canvas. */
 export const Game = memo(({ onRendered }: { readonly onRendered: () => void }) => {
-  const [ratio, setRatio] = useState(BEST_RATIO)
   const box = useRef<HTMLDivElement>(null)
   const probe = useRef<HTMLDivElement>(null)
   const cleanup = useRef<(() => void) | null>(null)
@@ -133,11 +125,11 @@ export const Game = memo(({ onRendered }: { readonly onRendered: () => void }) =
       <div ref={probe} className="sp-insets" aria-hidden="true" />
       {available ? (
         <CanvasErrorBoundary gameId={ID} title={TITLE} bgColor={DARK}>
-          <Canvas shadows dpr={ratio} gl={createGl} flat={true}>
+          <Canvas shadows dpr={SHARP} gl={createGl} flat={true}>
             <color attach="background" args={[DARK]} />
             <React.Suspense fallback={null}>
-              <Scene onRendered={onRendered} onRatio={setRatio} />
-              <Picture />
+              <Scene onRendered={onRendered} />
+              <Picture light={COMPACT} />
             </React.Suspense>
           </Canvas>
           <WorldLabels />

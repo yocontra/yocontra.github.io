@@ -254,6 +254,29 @@ describe('match', () => {
     shootAt(s, 2, 0)
     expect(count(s, EV_POP)).toBe(0)
   })
+  it('a wild ghost beside a complete group stays on the path', () => {
+    for (const [colors, wild, target] of [
+      ['1123', 2, 0],
+      ['3211', 1, 3],
+    ] as const) {
+      const s = still()
+      put(s.lines[0], colors, 20)
+      const w = s.lines[0].ghosts[wild]
+      w.kind = KIND_WILD
+      shootAt(s, target, 1)
+      const left = s.lines[0].ghosts.slice(0, s.lines[0].count)
+      expect(left).toContain(w)
+      expect(left.filter((g) => g.color === 1 && g !== w).length).toBe(0)
+    }
+  })
+  it('a wild ghost between two of a group leaves with it', () => {
+    const s = still()
+    put(s.lines[0], '1121', 20)
+    const w = s.lines[0].ghosts[2]
+    w.kind = KIND_WILD
+    shootAt(s, 0, 1)
+    expect(s.lines[0].ghosts.slice(0, s.lines[0].count)).not.toContain(w)
+  })
   it('a wild ghost completes a group', () => {
     const s = still()
     put(s.lines[0], '1302', 20)

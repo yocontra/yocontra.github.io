@@ -1,19 +1,13 @@
-import { Bloom, EffectComposer, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer, FXAA, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
-
-/** What happens to the finished picture: glow around flames, film colors and dark corners. */
-export function Picture() {
+export function Picture(_: { light: boolean }) {
+  const q = new URLSearchParams(location.search).get('pic') ?? ''
+  if (q === 'none') return null
   return (
-    <EffectComposer multisampling={0} enableNormalPass={false}>
-      <Bloom
-        luminanceThreshold={1.05}
-        luminanceSmoothing={0.7}
-        intensity={0.55}
-        levels={6}
-        mipmapBlur={true}
-      />
+    <EffectComposer multisampling={q.includes('m') ? 4 : 0} enableNormalPass={false}>
+      {q.includes('b') ? <></> : <Bloom luminanceThreshold={1.05} luminanceSmoothing={0.7} intensity={0.55} levels={q.includes('4') ? 4 : 6} mipmapBlur={true} resolutionScale={q.includes('h') ? 0.25 : 0.5} />}
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <SMAA />
+      {q.includes('s') ? <></> : q.includes('f') ? <FXAA /> : <SMAA />}
       <Vignette eskil={false} offset={0.28} darkness={0.55} />
     </EffectComposer>
   )
