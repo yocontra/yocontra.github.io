@@ -7,6 +7,11 @@ import { Button, grouped } from './kit.tsx'
 
 const RING = 2 * Math.PI * 26
 
+// Loaded before the first power, so that its icon does not come late.
+for (const src of [hourglassIcon, arrowIcon, eyeIcon]) {
+  new Image().src = src
+}
+
 function Ring({ value }: { readonly value: number }) {
   return (
     <svg className="sp-ring" viewBox="0 0 60 60" aria-hidden="true">

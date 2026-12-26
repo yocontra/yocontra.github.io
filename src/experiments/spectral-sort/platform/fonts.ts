@@ -1,15 +1,16 @@
-import cinzel from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2'
-import crimsonProItalic from '@fontsource-variable/crimson-pro/files/crimson-pro-latin-wght-italic.woff2'
-import crimsonPro from '@fontsource-variable/crimson-pro/files/crimson-pro-latin-wght-normal.woff2'
-import { type FontFaceDef, installFontFaces } from '../../shared/platform/fonts.ts'
-
-const FACES: readonly FontFaceDef[] = [
-  { family: 'Cinzel', url: cinzel, weight: '400 900' },
-  { family: 'Crimson Pro', url: crimsonPro, weight: '400 700' },
-  { family: 'Crimson Pro', url: crimsonProItalic, weight: '400 700', style: 'italic' },
+// The page declares the fonts. A second declaration here would load them again and change the text once more.
+const FACES: readonly string[] = [
+  '900 40px Cinzel',
+  '400 16px "Crimson Pro"',
+  'italic 400 16px "Crimson Pro"',
 ]
+const PATIENCE: number = 3000 // a slow font must not keep the player out
 
-/** Injects the game's self-hosted font faces once. */
-export function installFonts(): void {
-  installFontFaces('spectral-sort-fonts', FACES)
+/** Resolves when the menu can show its final letters. */
+export async function fontsReady(): Promise<void> {
+  const faces = Promise.allSettled(FACES.map((face) => document.fonts.load(face)))
+  const late = new Promise((resolve) => {
+    globalThis.setTimeout(resolve, PATIENCE)
+  })
+  await Promise.race([faces, late])
 }
