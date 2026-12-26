@@ -1,10 +1,14 @@
 /** Writes the packed models of pack.py as one compressed GLB. Run: bun tools/pack_glb.ts <meshes.bin> */
 import { Document, type GLTF, NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
-import { MeshoptEncoder } from 'meshoptimizer'
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { MODELS } from '../config/models.ts'
 
 const GHOSTS = 6
+/** Phones draw ghosts with this part of the triangles. */
+const LIGHT = 0.4
+const LIGHT_ERROR = 0.02
+await MeshoptSimplifier.ready
 
 const STRIDE = 28
 const input = Bun.argv[2]
@@ -64,21 +68,49 @@ for (let i = 0; i < count; i++) {
   triangles += length / 3
   const put = (type: GLTF.AccessorType, array: Int16Array | Int8Array | Uint8Array | Uint16Array, normalized = false) =>
     doc.createAccessor().setType(type).setArray(array).setNormalized(normalized).setBuffer(buffer)
-  const primitive = doc
-    .createPrimitive()
-    .setIndices(put('SCALAR', index))
-    .setAttribute('POSITION', put('VEC3', position, true))
-    .setAttribute('NORMAL', put('VEC3', normal, true))
-    .setAttribute('COLOR_0', put('VEC4', color, true))
-    .setAttribute('TEXCOORD_0', put('VEC2', uv, true))
+  const parts = {
+    POSITION: put('VEC3', position, true),
+    NORMAL: put('VEC3', normal, true),
+    COLOR_0: put('VEC4', color, true),
+    TEXCOORD_0: put('VEC2', uv, true),
     // Surface layer, bone, weight, eye height, then the material kind. Nothing here is interpolated between models.
-    .setAttribute('_RIG', put('VEC4', rig))
-    .setAttribute('_KIND', put('VEC4', kind))
+    _RIG: put('VEC4', rig),
+    _KIND: put('VEC4', kind),
+  }
+  const make = (indices: Uint16Array) => {
+    const p = doc.createPrimitive().setIndices(put('SCALAR', indices))
+    for (const [name, accessor] of Object.entries(parts)) {
+      p.setAttribute(name, accessor)
+    }
+    return p
+  }
   const name = MODELS[i] ?? `far_${MODELS[i - MODELS.length] ?? ''}`
   if (i >= MODELS.length + GHOSTS) {
     throw new Error(`Model ${i} has no name`)
   }
-  scene.addChild(doc.createNode(name).setScale([size, size, size]).setMesh(doc.createMesh(name).addPrimitive(primitive)))
+  const add = (title: string, indices: Uint16Array) =>
+    scene.addChild(
+      doc
+        .createNode(title)
+        .setScale([size, size, size])
+        .setMesh(doc.createMesh(title).addPrimitive(make(indices))),
+    )
+  add(name, index)
+  if (i < GHOSTS) {
+    const [light] = MeshoptSimplifier.simplifyWithAttributes(
+      new Uint32Array(index),
+      Float32Array.from(position, (p) => p / 32_767),
+      3,
+      Float32Array.from(normal, (p) => p / 127),
+      3,
+      [0.4, 0.4, 0.4],
+      null,
+      Math.floor((length * LIGHT) / 3) * 3,
+      LIGHT_ERROR,
+    )
+    console.log(`${name}: ${length / 3} triangles, ${light.length / 3} on phones`)
+    add(`light_${name}`, new Uint16Array(light))
+  }
 }
 
 await MeshoptEncoder.ready

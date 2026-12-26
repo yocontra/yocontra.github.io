@@ -77,6 +77,7 @@ export class World {
     lens: PerspectiveCamera,
     library: Library,
     shadow: number,
+    light: boolean,
   ) {
     this.gl = gl
     this.scene = scene
@@ -84,8 +85,9 @@ export class World {
     this.library = library
     this.materials = makeMaterials(library.surfaces)
     const make = (name: ModelName) => {
-      const far = GHOSTS.has(name) ? this.shape(`far_${name}`) : null
-      return new ModelBatch(this.shape(name), far, this.materials)
+      const ghost = GHOSTS.has(name)
+      const far = ghost ? this.shape(`far_${name}`) : null
+      return new ModelBatch(this.shape(ghost && light ? `light_${name}` : name), far, this.materials)
     }
     this.actors = new Batch(make)
     this.props = new Batch(make)
@@ -164,7 +166,7 @@ export class World {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(fSurface.b * 0.8 + 0.22, 0.34, 1.0);')
         .replace(
           '#include <aomap_fragment>',
-          'reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vGround, vec3(0.0, 1.0, 0.0));',
+          'reflectedLight.directSpecular *= 0.4; reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vGround, vec3(0.0, 1.0, 0.0));',
         )
         .replace(
           '#include <opaque_fragment>',

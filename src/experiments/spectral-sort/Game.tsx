@@ -30,7 +30,7 @@ function Scene({ onRendered }: { readonly onRendered: () => void }) {
   const library = use(loadLibrary())
   const { gl, scene, camera, setDpr } = useThree()
   const [world] = useState(
-    () => new World(gl, scene, camera as PerspectiveCamera, library, SHADOW),
+    () => new World(gl, scene, camera as PerspectiveCamera, library, SHADOW, COMPACT),
   )
   const [quality] = useState(() => new Quality(BEST_RATIO))
   const drawn = useRef(false)

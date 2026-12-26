@@ -48,6 +48,7 @@ export class Carpet {
             else if (i % 3 === 0) { this.rib(track, d, 0.09, 1.075, 0.99, BLOCKS); }
             track.at(d);
             skin = this.arch(track, skin, i, 1, 0, BLOCKS, 0.20);
+            if (i === 0) { this.backWall(track); }
             open = true;
         }
         this.shape = {
@@ -62,6 +63,26 @@ export class Carpet {
             },
         };
         this.at = []; this.normals = []; this.paint = []; this.rig = []; this.kinds = []; this.index = [];
+    }
+
+    /** Closes the tunnel where a path starts, with wedge stones around a middle stone. */
+    private backWall(t: Track): void {
+        const first = this.n, sx = -t.tz, sz = t.tx;
+        const point = (c: number, h: number, r: number, g: number) =>
+            this.put(t.x + sx * c * TUNNEL_R + t.tx * 0.02, t.y + h * 1.42, t.z + sz * c * TUNNEL_R + t.tz * 0.02, -t.tx, 0, -t.tz, BLOCKS, r, g, 0.17, 0.45 + 0.55 * h);
+        for (let ring = 0; ring < 2; ring++) {
+            const k = ring === 0 ? 1 : 0.45;
+            for (let i = 0; i <= TUNNEL_SIDES; i++) {
+                const a = i / TUNNEL_SIDES * Math.PI;
+                point(Math.cos(a) * k, Math.sin(a) * k, i % 2, ring);
+            }
+        }
+        const inner = first + TUNNEL_SIDES + 1, middle = this.n;
+        point(0, 0.2, 0.5, 0.5);
+        for (let i = 0; i < TUNNEL_SIDES; i++) {
+            this.quad(first + i, inner + i, inner + i + 1, first + i + 1);
+            this.index.push(middle, inner + i, inner + i + 1);
+        }
     }
 
     private put(x: number, y: number, z: number, nx: number, ny: number, nz: number, kind: number, r: number, g: number, b: number, ao: number): void {

@@ -51,7 +51,7 @@ def door(b):        # the way out; ghosts walk in from the front
         c = ((p[0]+q[0])/2, 0, (p[1]+q[1])/2); b.box(c, (.40, .50, .30), STONE, .035, Y(-math.atan2(c[2]-1.30, c[0])))
     b.box((0, -.05, 2.24), (.36, .60, .42), STONE, .05); b.ball((0, -.36, 2.27), 1, SKIN, 10, 7, (.13, .10, .15))
     for s in (-1, 1): b.ball((s*.05, -.45, 2.29), .034, DARK, 6, 4)
-    b.slab([(-.80, .03), (.80, .03)] + arch(.80, 1.28), .34, .04, BLUEG)
+    b.slab([(-.80, .03), (.80, .03)] + arch(.80, 1.28), .34, .04, (12, (.25, .55, 1), PLASTER))
 
 CREAM = (1, (.80, .74, .62), PLASTER); GREEN2 = (1, (.035, .11, .03), BARK); MOSS = (1, (.06, .13, .03), BARK); BLACK = (4, (.03, .026, .035), WALNUT); GOLDLEAF = (2, (.95, .62, .20), METAL); SOIL = (1, (.06, .035, .02), BARK); INK = (1, (.10, .06, .04), LEATHER)
 T3 = lambda x, y, z: Matrix.Translation((x, y, z))
@@ -350,7 +350,9 @@ def bomb(b):
 PROPS = [chainring, hourglass, arrow, eye, bomb, lantern, door, leaf, post, candelabra, candles, books, chair, clock, urn, globe, grave, pumpkin, tree, topiary, crate, barrel, pillar, chest, organ, fence]
 if __name__ == '__main__':
     st = Stage('PROPS'); RESULT = []
+    only = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else None
     for i, fn in enumerate(PROPS):
+        if only and fn.__name__ not in only: continue
         b = Build(1.0 if fn in (lantern, door, leaf) else .95); fn(b); me, n, v, wide = pack(b, os.path.join(OUT, fn.__name__ + '.bin'), reach=.9, rays=40, eye=1.40 if fn is clock else 0); print('MESH', fn.__name__, n, 'triangles', v, 'vertices, radius', wide); st.add(me, ((i % 7 - 3)*2.5, (1.5 - i//7)*3.0, 0)); RESULT.append((fn.__name__, n))
     st.shoot(os.path.join(OUT, 'sheet_props.jpg'), (0, -17, 17), (0, -.4, .6), 46, 1700, 1000)
     print(RESULT)

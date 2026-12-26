@@ -85,7 +85,7 @@ function furnished(i: number): Room {
             ['tree', 'grave', 'grave', 'fence', 'tree', 'grave', 'pumpkin', 'grave', 'candles', 'grave']);
         case 10: return new Room("The Clock Tower", "boards", 0.19, [0.72, 0.56, 0.36], [2.7, 2.0, 0.95], [0.20, 0.20, 0.36], [0.09, 0.07, 0.04], [0.075, 0.060, 0.070], GOLD, [1.0, 0.8, 0.4],
             ['clock', 'candles', 'clock', 'crate', 'clock', 'clock', 'chest', 'candelabra', 'crate', 'clock']);
-        default: return new Room("The Ballroom", "marble", 0.17, [0.80, 0.72, 0.78], [2.7, 2.0, 1.75], [0.30, 0.22, 0.52], [0.12, 0.07, 0.10], [0.22, 0.010, 0.075], GOLD, [1.0, 0.7, 0.9],
+        default: return new Room("The Ballroom", "marble", 0.17, [0.80, 0.72, 0.78], [2.7, 2.0, 1.75], [0.30, 0.22, 0.52], [0.12, 0.07, 0.10], [0.13, 0.008, 0.050], GOLD, [1.0, 0.7, 0.9],
             ['pillar', 'candelabra', 'urn', 'candelabra', 'pillar', 'pillar', 'candelabra', 'urn', 'candelabra', 'pillar']);
     }
 }

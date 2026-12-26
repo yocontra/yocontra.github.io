@@ -104,7 +104,7 @@ vec3 sBase; float sRough; float sMetal; float sAo; vec3 sTex; float sGlow; float
 void carpet(vec3 q);
 void wallpaper();
 void glaze();
-float sGlass; vec3 night(vec2 q); vec3 mirrored(vec2 q);
+float sGlass; vec3 night(vec2 q); vec3 mirrored(vec2 q); vec3 beyond();
 // Strength of the relief and of the tone for each layer: linen, walnut, metal, stone, velvet, bark, plaster, leather.
 const float RELIEF[8] = float[8](1.5, 0.5, 0.5, 1.3, 1.2, 1.6, 0.7, 1.1);
 const float TONE[8] = float[8](0.85, 1.2, 1.1, 1.1, 1.0, 1.1, 0.8, 1.0);
@@ -135,7 +135,7 @@ void readSurface() {
   sGlass = step(8.5, kind);
   if (kind > 6.5 && kind < 7.5) { wallpaper(); }
   if (kind > 7.5 && kind < 8.5) { glaze(); }
-  if (sGlass > 0.5) { sRough = 0.10; if (kind > 10.5) { sGlass = 0.0; sGlow = -2.0; sBase = vec3(0.01); sRough = 0.3; } tone = 1.0; if (kind > 9.5 && kind < 10.5) { sGlass = 0.0; sGlow = -1.0; sBase = vec3(0.004); } }
+  if (sGlass > 0.5) { sRough = 0.10; if (kind > 10.5) { sGlass = 0.0; sGlow = kind > 11.5 ? -3.0 : -2.0; sBase = vec3(0.01); sRough = 0.3; } tone = 1.0; if (kind > 9.5 && kind < 10.5) { sGlass = 0.0; sGlow = -1.0; sBase = vec3(0.004); } }
   sBase *= max(tone, 0.12);
 }
 vec3 bumped() {
@@ -155,7 +155,8 @@ vec3 ownLight(vec3 n, vec3 v) {
   vec3 c = vTone.rgb * (rim * 0.42 + 0.02 * vTone.w * cloth) + vTone.rgb * vLight.x * (0.22 + rim);
   float flicker = 0.9 + 0.1 * sin(uTime * 11.0 + vPlace.x * 7.0 + vPlace.z * 5.0);
   c += vPaint.rgb * vPaint.rgb * vec3(2.3, 1.75, 1.3) * flicker * max(sGlow, 0.0);
-  if (sGlow < -1.5) { c += mirrored(vTile); }
+  if (sGlow < -2.5) { c += beyond(); }
+  else if (sGlow < -1.5) { c += mirrored(vTile); }
   else if (sGlow < -0.5) { c += night(vTile) * (0.35 + vPaint.rgb); }
   c += sCarpet * vec3(1.0, 0.08, 0.03) * uDanger * vPaint.a;
   c += vPaint.rgb * vPaint.rgb * sGlass * 1.1;
@@ -295,6 +296,19 @@ vec3 night(vec2 q) {
   c *= 0.86 + 0.28 * r;
   c += vec3(0.05, 0.07, 0.10) * smoothstep(0.55, 1.0, sin((q.x * 1.6 + q.y) * 1.9 + r * 6.0));
   return c;
+}
+/** The light behind the door: slow veils that rise, and a bright heart. Ghosts go to rest there. */
+vec3 beyond() {
+  float along = vPlace.x * vWay.z - vPlace.z * vWay.x;
+  vec2 p = vec2(along, vPlace.y);
+  float t = uTime;
+  float a = bump1(p.x * 3.1 + 1.7 * bump1(p.y * 1.9 - t * 0.55) + t * 0.10);
+  float b = bump1(p.x * 5.3 - 1.4 * bump1(p.y * 2.7 - t * 0.80 + 5.0) - t * 0.13 + 11.0);
+  float veil = a * b;
+  float low = 1.0 - smoothstep(0.0, 1.9, p.y);
+  vec3 c = mix(vec3(0.045, 0.13, 0.34), vec3(0.30, 0.74, 1.15), smoothstep(0.08, 0.75, veil + low * 0.28));
+  c += vec3(0.85, 0.95, 1.0) * pow(veil, 2.0) * 0.8;
+  return mix(c, vec3(1.0, 0.16, 0.07) * (0.25 + veil), uDanger * 0.8);
 }
 /** An old mirror: the dark other side of the room, a far window and candle light, and a silver edge that has gone cloudy. */
 vec3 mirrored(vec2 q) {

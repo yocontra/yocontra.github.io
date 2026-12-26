@@ -706,7 +706,7 @@
   color: var(--gold);
 }
 .sp-room-name h2 {
-  font: 700 clamp(24px, 5.4vmin, 46px) / 1.05 var(--title);
+  font: 700 clamp(18px, 5.2vmin, 46px) / 1.05 var(--title);
 }
 .sp-rooms {
   background: linear-gradient(#0e0614d9, transparent 26%, transparent 62%, #0e0614d9);
