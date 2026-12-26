@@ -268,17 +268,17 @@ function InteractiveSigilsAndLights({
   return (
     <group>
       <pointLight
-        color="#ff9e44"
-        intensity={2.6}
-        distance={7.5}
-        decay={1.8}
+        color="#ffb86c"
+        intensity={4.2}
+        distance={10.5}
+        decay={1.65}
         position={[-6.3, 2.35, 0.3]}
       />
       <pointLight
-        color="#ff9e44"
-        intensity={2.6}
-        distance={7.5}
-        decay={1.8}
+        color="#ffb86c"
+        intensity={4.2}
+        distance={10.5}
+        decay={1.65}
         position={[6.3, 2.35, 0.3]}
       />
       {([-2.85, 2.85] as const).map((lx) => (
