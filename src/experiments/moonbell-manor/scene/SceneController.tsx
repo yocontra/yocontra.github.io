@@ -296,14 +296,18 @@ export function SceneController(props: SceneControllerProps) {
     }
     if (firstPose.current || props.gameStateRef.current.status !== 'PLAYING') {
       firstPose.current = false
+      const { followX, lookX } = computeCameraRig(size.width, size.height)
+      const px = refs.playerPosRef.current.x
+      const pz = refs.playerPosRef.current.z
+      const playing = props.gameStateRef.current.status === 'PLAYING'
       camera.position.set(
-        getConfig('cameraX'),
+        px * (playing ? followX : 0) + getConfig('cameraX'),
         getConfig('cameraY') * pullback,
-        getConfig('cameraZ') * pullback,
+        pz * (playing ? 0.38 : 0) + getConfig('cameraZ') * pullback,
       )
-      camera.lookAt(0, 0.5, 0)
+      camera.lookAt(px * (playing ? lookX : 0), playing ? 0.55 : 0.4, playing ? pz * 0.3 - 0.5 : 0)
     }
-  }, [camera, props.gameStateRef, refs.simRef, size.width, size.height])
+  }, [camera, props.gameStateRef, refs.playerPosRef, refs.simRef, size.width, size.height])
 
   useEffect(() => {
     if (props.gameStatus !== 'START') {

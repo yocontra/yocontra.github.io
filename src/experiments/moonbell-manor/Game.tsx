@@ -11,6 +11,7 @@ import { CanvasErrorBoundary, WebGlUnavailableFallback } from '../shared/ui/WebG
 import { getMapLayout } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { type ControlMode, useInput } from './platform/input.ts'
+import { preloadMoonbellCoreModels } from './scene/modelLoader.ts'
 import { SunLight } from './scene/props/KeepsakeAndSun.tsx'
 import { SceneController } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/SceneWorld.tsx'
@@ -25,10 +26,10 @@ type Lf = [
   [number, number, number]?,
 ]
 const LIGHTFORMERS: Lf[] = [
-  ['circle', 1.25, '#f0c890', 7, [6, 10, 6]],
-  ['rect', 1.05, '#7ba4e8', [12, 6, 1], [-7, 7, -9]],
-  ['ring', 0.9, '#d97706', 6, [0, 4, -8]],
-  ['rect', 0.55, '#4e2a7a', [16, 16, 1], [0, -5, 0], [Math.PI / 2, 0, 0]],
+  ['circle', 0.52, '#f0c890', 7, [6, 10, 6]],
+  ['rect', 0.4, '#7ba4e8', [12, 6, 1], [-7, 7, -9]],
+  ['ring', 0.42, '#d97706', 6, [0, 4, -8]],
+  ['rect', 0.22, '#4e2a7a', [16, 16, 1], [0, -5, 0], [Math.PI / 2, 0, 0]],
 ]
 
 type CanvasGlFactory = Extract<
@@ -81,17 +82,20 @@ export const Game = React.memo(function GameInner({
   })
   const [webGlAvailable, setWebGlAvailable] = useState(canCreateWebGLContext)
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    preloadMoonbellCoreModels()
+    return () => {
       glCleanupRef.current?.()
       glCleanupRef.current = null
-    },
-    [],
-  )
+    }
+  }, [])
   const isMobileDevice = useMemo(() => isCoarsePointer(), [])
-  const dprRange = useMemo<[number, number]>(
-    () => (isMobileDevice ? [1, 1.75] : [1, 2]),
-    [isMobileDevice],
+  const deviceDpr = useMemo(
+    () =>
+      typeof globalThis.window === 'undefined'
+        ? 1
+        : Math.max(1, globalThis.window.devicePixelRatio || 1),
+    [],
   )
 
   const activeLayout = getMapLayout(shiftLevel || 1)
@@ -115,7 +119,7 @@ export const Game = React.memo(function GameInner({
       glCleanupRef.current = attachWebGlContextLossReporter(renderer.domElement, 'moonbell-manor')
       globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('moonbell-manor'))
       renderer.toneMapping = ACESFilmicToneMapping
-      renderer.toneMappingExposure = 0.88
+      renderer.toneMappingExposure = 0.8
       renderer.shadowMap.enabled = true
       renderer.shadowMap.type = PCFShadowMap
       return renderer
@@ -137,7 +141,7 @@ export const Game = React.memo(function GameInner({
   }, [])
 
   return (
-    <div ref={containerRef} className="w-full h-full canvas-wrapper">
+    <div ref={containerRef} className="relative w-full h-full canvas-wrapper">
       {webGlAvailable ? (
         <CanvasErrorBoundary
           gameId="moonbell-manor"
@@ -147,7 +151,7 @@ export const Game = React.memo(function GameInner({
         >
           <Canvas
             shadows="soft"
-            dpr={dprRange}
+            dpr={deviceDpr}
             camera={INITIAL_CAMERA}
             gl={createGlRenderer}
             scene={{ background: sceneBgColor }}
@@ -155,7 +159,7 @@ export const Game = React.memo(function GameInner({
           >
             <fog attach="fog" args={[activeLayout.skyTint, 18, 46]} />
             <React.Suspense fallback={null}>
-              <Environment resolution={128} frames={1}>
+              <Environment resolution={isMobileDevice ? 64 : 128} frames={1}>
                 {LIGHTFORMERS.map(([form, intensity, color, scale, position, rotation]) => (
                   <Lightformer
                     key={color}
@@ -182,17 +186,28 @@ export const Game = React.memo(function GameInner({
                 <FirstFrame onRendered={onRendered} />
                 <SceneController key={sceneKey} {...sceneProps} inputRef={inputRef} />
               </Physics>
-              <EffectComposer multisampling={0} enableNormalPass={false}>
-                <Bloom
-                  luminanceThreshold={1.45}
-                  luminanceSmoothing={0.85}
-                  intensity={0.26}
-                  mipmapBlur
-                />
-                <Vignette eskil={false} offset={0.18} darkness={0.48} />
-              </EffectComposer>
+              {isMobileDevice ? null : (
+                <EffectComposer multisampling={0} enableNormalPass={false}>
+                  <Bloom
+                    luminanceThreshold={1.68}
+                    luminanceSmoothing={0.85}
+                    intensity={0.14}
+                    mipmapBlur
+                  />
+                  <Vignette eskil={false} offset={0.18} darkness={0.44} />
+                </EffectComposer>
+              )}
             </React.Suspense>
           </Canvas>
+          {isMobileDevice ? (
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, transparent 42%, rgba(8, 5, 18, 0.44) 100%)',
+              }}
+            />
+          ) : null}
         </CanvasErrorBoundary>
       ) : (
         <WebGlUnavailableFallback

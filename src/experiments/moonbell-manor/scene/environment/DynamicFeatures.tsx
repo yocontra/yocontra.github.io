@@ -364,8 +364,8 @@ export function WindowRainStreaks() {
 export function FeatheredWindowMoonlight() {
   const res = useMemo(
     () => ({
-      moonMat: createMoonbeamShaderMaterial('#8eb8ff', 0.26),
-      roseMat: createMoonbeamShaderMaterial('#c490ff', 0.2),
+      moonMat: createMoonbeamShaderMaterial('#8eb8ff', 0.11),
+      roseMat: createMoonbeamShaderMaterial('#c490ff', 0.09),
       reflTex: createWindowReflectionTexture(),
     }),
     [],
@@ -378,7 +378,7 @@ export function FeatheredWindowMoonlight() {
     res.roseMat.uniforms.uTime.value = t * 0.85 + 2.1
   })
 
-  const refl = { map: res.reflTex, transparent: true, opacity: 0.75, depthWrite: false }
+  const refl = { map: res.reflTex, transparent: true, opacity: 0.45, depthWrite: false }
   return (
     <GeoMeshes
       items={[

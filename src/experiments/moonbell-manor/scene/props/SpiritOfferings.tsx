@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import React, { useEffect, useMemo, useRef } from 'react'
-import { type BufferGeometry, DoubleSide, type Group, MathUtils, type Mesh } from 'three'
+import { DoubleSide, type Group, MathUtils, type Mesh } from 'three'
 import type { MatStdProps } from '../../../shared/scene/meshParts.tsx'
 import type {
   BonusShardMote,
@@ -9,84 +9,10 @@ import type {
   SpectralRiftEffect,
   TeaType,
 } from '../../types.ts'
-import { lathe } from '../characters/ghostAssets.ts'
 import { env as e, GroupParts, type PartSpec } from '../environment/envMaterials.tsx'
-import { createSculptedFlameGeometry, type SculptedLatheOptions } from '../geometries/primitives.ts'
+import { useMoonbellModel } from '../modelLoader.ts'
 import { createEctoplasmShaderMaterial, createRiftVortexShaderMaterial } from '../shaders.ts'
 
-let _geos: Record<'jar' | 'flame' | 'flask' | 'censer', BufferGeometry> | null = null
-const l12 = (flat: readonly number[], curveSteps: number, ex: Partial<SculptedLatheOptions> = {}) =>
-  lathe(flat, { curveSteps, radialSegments: 12, ...ex })
-
-function getSharedOfferingGeos() {
-  if (!_geos) {
-    _geos = {
-      jar: l12([0, 0, 0.11, 0.01, 0.145, 0.08, 0.14, 0.2, 0.095, 0.26, 0.11, 0.29], 6),
-      flame: createSculptedFlameGeometry(0.065, 0.17),
-      flask: l12([0, 0, 0.1, 0.02, 0.145, 0.11, 0.12, 0.19, 0.048, 0.25, 0.056, 0.32], 7),
-      censer: l12(
-        [0, 0, 0.095, 0.02, 0.045, 0.07, 0.14, 0.15, 0.125, 0.22, 0.055, 0.28, 0, 0.33],
-        7,
-        {
-          pleatCount: 5,
-          pleatAmp: 0.075,
-          pleatStartY: 0.3,
-          pleatEndY: 0.8,
-        },
-      ),
-    }
-  }
-  return _geos
-}
-
-const BRASS_HI = e.std('#deb04c', 0.86, 0.22, 1.25)
-const BRASS_LO = e.std('#d49b38', 0.84, 0.24, 1.25)
-const VESSEL_PHYS = {
-  amber: e.glow('#b45309', '#b45309', 0.25, {
-    roughness: 0.12,
-    metalness: 0.08,
-    transparent: true,
-    opacity: 0.44,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.12,
-    depthWrite: false,
-  }),
-  moonmint: e.glow('#14b8a6', '#0d9488', 1.1, {
-    roughness: 0.14,
-    metalness: 0.1,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.14,
-  }),
-  starberry: e.glow('#96183f', '#e11d48', 0.95, {
-    roughness: 0.28,
-    metalness: 0.48,
-    clearcoat: 0.45,
-    envMapIntensity: 1.2,
-  }),
-} as const
-const PARTS_BY_TEA: Record<TeaType, readonly PartSpec[]> = {
-  amber: [
-    e.cyl([0, 0.3, 0], [0.092, 0.1, 0.045, 10], BRASS_LO),
-    e.tor([0, 0.35, 0], [0.052, 0.013, 4, 10], BRASS_HI),
-  ],
-  moonmint: [
-    e.tor([0, 0.25, 0], [0.058, 0.015, 4, 10], BRASS_LO, e.rxp90),
-    e.cyl([0, 0.34, 0], [0.042, 0.036, 0.06, 8], e.std('#9a5c32', 0, 0.82, 1)),
-  ],
-  starberry: [
-    e.tor([0, 0.17, 0], [0.135, 0.018, 4, 12], BRASS_HI, e.rxp90),
-    e.tor([0, 0.35, 0], [0.036, 0.01, 4, 8], BRASS_HI),
-  ],
-}
-const BLESS_PARTS: readonly PartSpec[] = [
-  e.tor(
-    [0, 0.22, 0],
-    [0.21, 0.018, 5, 16],
-    { ...e.glow('#fefce8', '#fde047', 1.75, 0.24), metalness: 0.35 },
-    e.rxp90,
-  ),
-  e.oct([0, 0.44, 0], 0.06, e.glow('#ffffff', '#bae6fd', 1.9, 0.2)),
-]
 const SHARD_PARTS: readonly PartSpec[] = [
   e.oct(undefined, 0.24, { ...e.glow('#fde047', '#f59e0b', 1.8, 0.2), metalness: 0.65 }),
   e.tor(undefined, [0.36, 0.022, 5, 16], e.glow('#5eead4', '#2dd4bf', 1.4, 0.24), e.rxp90),
@@ -94,26 +20,12 @@ const SHARD_PARTS: readonly PartSpec[] = [
 
 export const SpiritOfferingModel = React.memo(
   ({ type, scale = 1, blessed = false }: { type: TeaType; scale?: number; blessed?: boolean }) => {
-    const g = getSharedOfferingGeos()
-    const [geo, ei] = (
-      {
-        amber: [g.jar, blessed ? 0.5 : 0.25],
-        moonmint: [g.flask, blessed ? 1.45 : 1.1],
-        starberry: [g.censer, blessed ? 1.35 : 0.95],
-      } as const
-    )[type]
+    const file = blessed ? `${type}-blessed.glb` : `${type}.glb`
+    const model = useMoonbellModel(file)
     return (
-      <GroupParts
-        scale={scale}
-        parts={[
-          e.g(geo, undefined, { ...VESSEL_PHYS[type], emissiveIntensity: ei }, type !== 'amber'),
-          ...(type === 'amber'
-            ? [e.g(g.flame, [0, 0.05, 0], e.glow('#fbbf24', '#f59e0b', blessed ? 2.0 : 1.7, 0.28))]
-            : []),
-          ...PARTS_BY_TEA[type],
-          ...(blessed ? BLESS_PARTS : []),
-        ]}
-      />
+      <group scale={scale}>
+        <primitive object={model} />
+      </group>
     )
   },
 )

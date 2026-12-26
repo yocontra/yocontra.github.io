@@ -383,6 +383,7 @@ export function SceneWorld(p: SceneWorldProps) {
       <InnEnvironment
         layout={mapLayout}
         upgrades={p.upgrades}
+        playerPosRef={refs.playerPosRef}
         catPosRef={refs.catPosRef}
         catRotRef={refs.catRotRef}
         catPounceRef={refs.catPounceRef}

@@ -1,41 +1,22 @@
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import React, { useRef } from 'react'
-import { type CanvasTexture, DoubleSide, type Group } from 'three'
-import type { MatStdProps } from '../../../shared/scene/meshParts.tsx'
+import { DoubleSide, type Group } from 'three'
 import { KEEPSAKE_META } from '../../config/catalog.ts'
 import { getConfig } from '../../config/rules.ts'
 import { THEME } from '../../config/theme.ts'
 import type { HiddenKeepsakeState, KeepsakeType, Position3D } from '../../types.ts'
 import { KeepsakeIcon } from '../../ui/icons/GameplayIcons.tsx'
-import { env as e, GroupParts, type PartSpec, type Phys } from '../environment/envMaterials.tsx'
-import { createCompassRoseTexture, createPaintedClockFaceTexture } from '../textures/decor.ts'
+import { env as e, GroupParts } from '../environment/envMaterials.tsx'
+import { useMoonbellModel } from '../modelLoader.ts'
 
 const SUN_EXT = 13.5
-let _tex: { compassTex: CanvasTexture; watchTex: CanvasTexture } | null = null
-function getSharedTex() {
-  if (!_tex) {
-    _tex = { compassTex: createCompassRoseTexture(), watchTex: createPaintedClockFaceTexture() }
-  }
-  return _tex
-}
-
-const GOLD_MAT = e.met('#d97706', 0.88, 0.2)
-const WATCH_PARTS: readonly PartSpec[] = [
-  e.cyl([0, 0.27, 0], [0.036, 0.042, 0.08, 8], GOLD_MAT),
-  e.tor([0, 0.33, 0], [0.068, 0.018, 4, 10], GOLD_MAT),
-]
-const MUSICBOX_TRIM: readonly PartSpec[] = [
-  e.box([0, 0.09, 0], [0.4, 0.03, 0.32], { ...GOLD_MAT, metalness: 0.86, roughness: 0.24 }),
-  e.cyl([0, 0.14, 0], [0.045, 0.045, 0.2, 12], GOLD_MAT, e.rz90),
-]
 const REVEAL_TORUS = [
   e.tor(undefined, [0.52, 0.032, 10, 28], e.glow('#f59e0b', '#d97706', 1.35), e.rxp90),
 ]
 const BADGE_CLS =
   'pointer-events-none select-none inline-flex items-center justify-center gap-1.5 h-[26px] px-2.5 rounded-[9px] bg-gradient-to-b from-[#281b3d]/95 to-[#140e24]/95 border border-[#e6b04c]/80 text-[#f7e7c4] text-[11px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_6px_18px_rgba(0,0,0,0.68)]'
 const SHADOW_PROPS = {
-  'shadow-radius': 3,
   'shadow-camera-near': 1,
   'shadow-camera-far': 55,
   'shadow-camera-left': -SUN_EXT,
@@ -43,95 +24,8 @@ const SHADOW_PROPS = {
   'shadow-camera-top': SUN_EXT,
   'shadow-camera-bottom': -SUN_EXT,
   'shadow-bias': -0.0003,
-  'shadow-normalBias': 0.03,
+  'shadow-normalBias': 0.045,
 } as const
-const AMULET_BASE = e.glow('#93c5fd', '#2563eb', 1, {
-  metalness: 0.82,
-  roughness: 0.18,
-  clearcoat: 0.5,
-})
-const BOX_BASE = e.glow('#831843', '#be185d', 1, { roughness: 0.35, clearcoat: 0.45 })
-const LID_MIRROR = { color: '#e2e8f0', metalness: 0.9, roughness: 0.12, side: DoubleSide }
-
-function getKeepsakeParts(
-  type: KeepsakeType,
-  em: number,
-  fade: { transparent: boolean; opacity: number },
-): { parts: PartSpec[]; lid?: PartSpec[] } {
-  if (type === 'compass' || type === 'watch') {
-    const isC = type === 'compass'
-    const { compassTex, watchTex } = getSharedTex()
-    const [r, dz] = isC ? [0.26, 0.048] : [0.24, 0.054]
-    const bodyPhys: Phys = {
-      color: isC ? '#d97706' : '#ca8a04',
-      emissive: isC ? '#b45309' : '#a16207',
-      emissiveIntensity: em * 0.45,
-      metalness: isC ? 0.86 : 0.88,
-      roughness: 0.2,
-      clearcoat: 0.4,
-      ...fade,
-    }
-    const dialStd: MatStdProps = {
-      ...e.texGlow(
-        isC ? compassTex : watchTex,
-        isC ? '#fbbf24' : '#fde68a',
-        em * (isC ? 0.25 : 0.22),
-      ),
-      ...(isC ? fade : {}),
-    }
-    const faces = e.s2.flatMap((s): PartSpec[] => [
-      e.cir([0, 0, s * dz], [isC ? 0.21 : 0.195, 16], dialStd, [0, s < 0 ? Math.PI : 0, 0]),
-      ...(isC ? [e.tor([0, 0, s * 0.05], [0.22, 0.025, 5, 16], GOLD_MAT)] : []),
-    ])
-    const top = isC
-      ? [e.tor([0, 0.3, 0], [0.072, 0.02, 4, 10], { ...GOLD_MAT, roughness: 0.22 })]
-      : WATCH_PARTS
-    return {
-      parts: [
-        e.cyl(undefined, [r, r, isC ? 0.09 : 0.1, 14], bodyPhys, {
-          rot: e.rxp90,
-          castShadow: true,
-        }),
-        ...faces,
-        ...top,
-      ],
-    }
-  }
-  if (type === 'musicbox') {
-    return {
-      parts: [
-        e.box(
-          undefined,
-          [0.38, 0.2, 0.3],
-          { ...BOX_BASE, emissiveIntensity: em * 0.42, ...fade },
-          true,
-        ),
-        ...MUSICBOX_TRIM,
-        e.oct([0, 0.22, 0], 0.085, e.glow('#f472b6', '#ec4899', em * 1.15)),
-      ],
-      lid: [
-        e.box([0, 0.02, 0.15], [0.38, 0.035, 0.3], { color: '#9d174d', roughness: 0.38, ...fade }),
-        e.plane([0, 0, 0.15], [0.3, 0.22], LID_MIRROR, { rot: e.rxp90 }),
-      ],
-    }
-  }
-  return {
-    parts: [
-      e.tor(
-        undefined,
-        [0.2, 0.05, 6, 14],
-        { ...AMULET_BASE, emissiveIntensity: em * 0.7, ...fade },
-        true,
-      ),
-      e.tor([0, 0.26, 0], [0.055, 0.016, 8, 16], {
-        color: '#93c5fd',
-        metalness: 0.85,
-        roughness: 0.2,
-      }),
-      e.oct(undefined, 0.135, e.glow('#bae6fd', '#38bdf8', em * 1.15)),
-    ],
-  }
-}
 
 export const KeepsakeModel = React.memo(
   ({
@@ -143,14 +37,12 @@ export const KeepsakeModel = React.memo(
     scale?: number
     bright?: boolean
   }) => {
-    const { parts, lid } = getKeepsakeParts(type, bright ? 0.95 : 0.25, {
-      transparent: !bright,
-      opacity: bright ? 1 : 0.32,
-    })
+    const file = bright ? `${type}.glb` : `${type}-dim.glb`
+    const model = useMoonbellModel(file)
     return (
-      <GroupParts scale={scale} parts={parts}>
-        {lid ? <GroupParts pos={[0, 0.1, -0.15]} rot={[-1.05, 0, 0]} parts={lid} /> : null}
-      </GroupParts>
+      <group scale={scale}>
+        <primitive object={model} />
+      </group>
     )
   },
 )
@@ -252,6 +144,7 @@ export const SunLight = React.memo(({ isMobileDevice }: { isMobileDevice: boolea
         color={getConfig('sunColor')}
         castShadow
         shadow-mapSize={[s, s]}
+        shadow-radius={isMobileDevice ? 2 : 3}
         {...SHADOW_PROPS}
       />
       <directionalLight position={[-9, 10, -14]} intensity={1.55} color="#8cc4ff" />

@@ -51,6 +51,10 @@ Progress, meta-progression, daily contracts, and audio/haptics/assist preference
 
 All storage, haptics, lifecycle pause/resume, and safe-area insets flow through `../shared/host/bridge.ts` (`GameHostBridge`), auto-detecting `window.ReactNativeWebView` for Expo WebView / DOM Components while keeping `simulation/` free of DOM, React, or Three.js dependencies.
 
+## Assets & Attribution
+
+Shared 3D models (`public/experiments/moonbell-manor/models/`) are authored in Blender and synced from `../moonbell-manor/game/art/`. Procedural Victorian textures are paired with CC0 PBR texture maps from [Poly Haven](https://polyhaven.com/) (`dark_wooden_planks`, `herringbone_parquet`, `cobblestone_floor_01`, `castle_wall_slates`, `brick_moss_001`, `dark_wood`, `bark_brown_02`, `marble_01`, `fabric_pattern_05`, `brown_leather`, `rusty_metal_02`). Knot-by-knot Persian and Turkish carpets (`rug_*.png`, wool-pile normal/roughness) and exterior damp mud-and-leaves ground textures are synthesized offline with [xirtus/Matsynth](https://github.com/xirtus/Matsynth) (MPL-2.0) and color-graded for Moonbell Manor's nocturnal palettes.
+
 ## Checks
 
 ```bash
