@@ -142,7 +142,7 @@ export class Track {
         continue
       }
       // The door at the end is wider than the carpet.
-      const half = d > this.length - 0.6 ? 1.1 : 0.5
+      const half = d > this.length - 0.6 ? 1.3 : 0.5
       for (const side of [-half, half]) {
         for (const up of [0, 1]) {
           points.push(this.x + this.tz * side, this.y + up, this.z - this.tx * side)

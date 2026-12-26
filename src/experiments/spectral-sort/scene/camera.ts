@@ -19,6 +19,16 @@ export interface FreeArea {
 /** A view along the floor: what it looks at to the right and toward the player, then angle and distance. */
 export type LowView = readonly [right: number, back: number, tilt: number, distance: number]
 
+/** Parts of the free space to move to the left and up. The first one that keeps the bell free wins. */
+const ASIDE: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0.4, 0],
+  [0, 0.45],
+  [0.8, 0],
+  [0, 0.9],
+  [0.8, 0.9],
+]
+
 export class Camera {
   yaw = 0 // 0 looks toward -z, half pi looks toward -x
   ex = 0
@@ -97,8 +107,12 @@ export class Camera {
     return this.far
   }
 
-  /** Centers the paths in the free area. Returns true when all of them are visible. */
+  /** Finds a place where all paths are visible: in the middle, or moved a part of the free space away from the bell. */
   private settle(free: FreeArea, paths: readonly number[]): boolean {
+    return ASIDE.some(([left, up]) => this.center(free, paths, left, up))
+  }
+
+  private center(free: FreeArea, paths: readonly number[], aside: number, up: number): boolean {
     const { top, bottom, side, bellX, bellY, bellR } = free
     const high = this.h - top - bottom
     const perPixel = ((2 * Math.tan(FOV * 0.5)) / this.h) * this.dist
@@ -129,9 +143,11 @@ export class Camera {
       }
       // A tall screen puts the board a little lower. The far wall is more interesting than the empty floor.
       const spare = this.w < this.h ? Math.max(0, high - (max - min)) : 0
-      const want = (top + this.h - bottom) * 0.5 + spare * 0.1
+      const room = Math.max(0, high - (max - min)) * 0.5
+      const want = (top + this.h - bottom) * 0.5 + spare * 0.1 * (1 - up) - room * up
+      const middle = this.w * 0.5 - Math.max(0, this.w - side * 2 - (right - left)) * 0.5 * aside
       this.rise += (((min + max) * 0.5 - want) * perPixel) / Math.sin(this.tilt)
-      this.slide += ((left + right) * 0.5 - this.w * 0.5) * perPixel
+      this.slide += ((left + right) * 0.5 - middle) * perPixel
     }
     return clear && max - min <= high && right - left <= this.w - side * 2
   }

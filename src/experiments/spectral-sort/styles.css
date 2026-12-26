@@ -898,7 +898,9 @@
   .sp-score {
     transition: opacity 0.12s;
   }
-  .spectral[data-cheer] .sp-score {
+  .spectral[data-cheer="short"] .sp-score,
+  .spectral[data-cheer="long"] .sp-score,
+  .spectral[data-cheer="long"] .sp-host {
     opacity: 0;
   }
 }
