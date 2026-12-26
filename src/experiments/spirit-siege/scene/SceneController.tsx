@@ -1,13 +1,15 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing'
-import { memo, useMemo } from 'react'
+import { memo, useEffect, useMemo } from 'react'
 import { DoubleSide } from 'three'
 import type { BiomePalette } from '../config/biomes.ts'
 import { getConfig } from '../config/rules.ts'
 import { TOWER_SPECS } from '../config/towers.ts'
 import { getHouseDoorRotY } from '../simulation/paths.ts'
+import { preloadGlbStems } from './assets/glbModels.ts'
 import { CombatRenderer } from './CombatRenderer.tsx'
 import { TowerPlacementGhost } from './entities/TowerEntity.tsx'
+import { IS_COMPACT_MOBILE_GPU } from './mobileProfile.ts'
 import { OnboardingSceneCues } from './OnboardingSceneCues.tsx'
 import type { SceneInnerProps } from './sceneTypes.ts'
 import {
@@ -33,10 +35,14 @@ export function SceneLighting({
 }) {
   return (
     <>
-      <Environment resolution={256} frames={1} environmentIntensity={0.72}>
+      <Environment
+        resolution={IS_COMPACT_MOBILE_GPU ? 128 : 256}
+        frames={1}
+        environmentIntensity={0.4}
+      >
         <Lightformer
           form="rect"
-          intensity={2.2}
+          intensity={1.45}
           color={activeBiome.sunTint}
           scale={[28, 28, 1]}
           position={[6, 18, 6]}
@@ -44,7 +50,7 @@ export function SceneLighting({
         />
         <Lightformer
           form="ring"
-          intensity={1.6}
+          intensity={1.35}
           color={activeBiome.rimTint}
           scale={14}
           position={[-14, 6, -12]}
@@ -52,7 +58,7 @@ export function SceneLighting({
         />
         <Lightformer
           form="rect"
-          intensity={0.9}
+          intensity={0.72}
           color={activeBiome.moonHalo}
           scale={[40, 8, 1]}
           position={[0, 7, 20]}
@@ -60,7 +66,7 @@ export function SceneLighting({
         />
         <Lightformer
           form="rect"
-          intensity={0.35}
+          intensity={0.28}
           color={activeBiome.fogColor}
           scale={[40, 40, 1]}
           position={[0, -10, 0]}
@@ -270,6 +276,34 @@ const PlacementController = memo(function PlacementControllerImpl({
 
 export function SceneController(props: SceneInnerProps) {
   const ctrl = useSceneControllerLogic(props)
+  const biome = ctrl.mapDef.biome
+  useEffect(() => {
+    preloadGlbStems([
+      `terrain-${biome}`,
+      `path-tile-${biome}`,
+      `path-curb-${biome}`,
+      `path-bollard-${biome}`,
+      'path-medallion',
+      'path-grate',
+      `overpass-bridge-${biome}`,
+      'bridge-step',
+      'portal-gate',
+      'portal-flames',
+      'haunted-house-hill',
+      'haunted-house-twin',
+      'house-windows-hill',
+      'house-windows-twin',
+      'fountain-prop',
+      'crypt-prop',
+      'gravestone',
+      'gravestone-cross',
+      'street-lamp',
+      'rock-cluster',
+      `tree-pine-${biome}-0`,
+      `tree-oak-${biome}-0`,
+      `tree-willow-${biome}-0`,
+    ])
+  }, [biome])
   return (
     <group>
       <TacticalCameraController

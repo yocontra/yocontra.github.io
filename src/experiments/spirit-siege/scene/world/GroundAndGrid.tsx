@@ -2,7 +2,6 @@ import { useFrame } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import {
   BackSide,
-  BufferAttribute,
   Color,
   DoubleSide,
   type InstancedMesh,
@@ -15,9 +14,10 @@ import { mulberry32 } from '../../../shared/utils/random.ts'
 import { BIOME_PALETTES, type BiomePalette } from '../../config/biomes.ts'
 import { getTerrainHeightAt } from '../../simulation/terrain.ts'
 import type { HouseMapDef, MapTileLayout } from '../../types.ts'
+import { GlbModel } from '../assets/glbModels.ts'
 import { linGrad } from '../assets/textures.ts'
 import { P } from '../partBuilders.tsx'
-import { buildMoonTexture, buildSkyDomeTexture, buildTerrainTextures } from './terrainTextures.ts'
+import { buildMoonTexture, buildSkyDomeTexture } from './terrainTextures.ts'
 
 const HazeWall = memo(function HazeWallImpl({
   radius = 48,
@@ -142,26 +142,12 @@ const MoonlitSkyBackdrop = memo(function MoonlitSkyBackdropImpl({
   )
 })
 
-function buildTerrainGeometry(seed: number): PlaneGeometry {
-  const geom = new PlaneGeometry(98, 98, 72, 72)
+function buildHitPlane(seed: number): PlaneGeometry {
+  const geom = new PlaneGeometry(98, 98, 32, 32)
   const pos = geom.attributes.position
-  const colors = new Float32Array(pos.count * 3)
   for (let i = 0; i < pos.count; i++) {
-    const [x, z] = [pos.getX(i), -pos.getY(i)]
-    pos.setZ(i, getTerrainHeightAt(seed, x, z))
-    const macroWave =
-      Math.sin(x * 0.13 + seed) * Math.cos(z * 0.11 - seed * 0.7) * 0.065 +
-      Math.sin((x + z) * 0.075 + seed * 1.4) * 0.045
-    const hillShade = Math.max(
-      0.74,
-      1.0 - Math.max(0, Math.max(Math.abs(x) / 36, Math.abs(z) / 28) - 0.68) * 0.32,
-    )
-    const v = Math.min(1.08, Math.max(0.7, (0.97 + macroWave) * hillShade))
-    colors[i * 3] = v
-    colors[i * 3 + 1] = Math.min(1.08, v * 1.02)
-    colors[i * 3 + 2] = Math.min(1.08, v * 0.99)
+    pos.setZ(i, getTerrainHeightAt(seed, pos.getX(i), -pos.getY(i)))
   }
-  geom.setAttribute('color', new BufferAttribute(colors, 3))
   geom.computeVertexNormals()
   return geom
 }
@@ -178,17 +164,20 @@ function MoonlitTerrainImpl({
   onGroundMove?: (pt: { x: number; y: number; z: number }) => void
 }) {
   const palette = BIOME_PALETTES[biome]
-  const { geometry, grassTex, grassBump } = useMemo(
-    () => ({ geometry: buildTerrainGeometry(seed), ...buildTerrainTextures(seed, biome, palette) }),
-    [seed, biome, palette],
-  )
+  const hitGeom = useMemo(() => buildHitPlane(seed), [seed])
   return (
     <group>
-      <mesh
-        geometry={geometry}
-        rotation={[-P.HPI, 0, 0]}
+      <GlbModel
+        stem={`terrain-${biome}`}
         position={[0, -0.02, 0]}
+        castShadow={false}
         receiveShadow
+        disableRaycast
+      />
+      <mesh
+        geometry={hitGeom}
+        rotation={[-P.HPI, 0, 0]}
+        position={[0, -0.015, 0]}
         onPointerMove={(e) => {
           if (onGroundMove) {
             onGroundMove({ x: e.point.x, y: 0, z: e.point.z })
@@ -201,14 +190,7 @@ function MoonlitTerrainImpl({
           }
         }}
       >
-        <meshStandardMaterial
-          map={grassTex}
-          bumpMap={grassBump}
-          bumpScale={0.075}
-          vertexColors
-          roughness={0.95}
-          metalness={0}
-        />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       <MoonlitSkyBackdrop palette={palette} />
       <HazeWall radius={48} height={22} color={palette.fogColor} />

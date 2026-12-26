@@ -1,65 +1,114 @@
-import { useFrame } from '@react-three/fiber'
-import { memo, useMemo } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
+import { Euler, type InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import { BIOME_PALETTES } from '../../config/biomes.ts'
 import { getTerrainHeightAt, OUTER_DIORAMA_EXCLUSIONS } from '../../simulation/terrain.ts'
 import type { HouseMapDef, MapTileLayout } from '../../types.ts'
-import { getSharedModelAssets } from '../assets/index.ts'
-import { P } from '../partBuilders.tsx'
-import { createVictorianFoliageShaderMaterial } from '../shaders/ShaderMaterials.tsx'
+import { type GlbInstance, InstancedGlb } from '../assets/glbModels.ts'
+import { IS_COMPACT_MOBILE_GPU } from '../mobileProfile.ts'
+import { getSoftShadowTex } from '../partBuilders.tsx'
 import { BotanicalMicroClutter } from './BotanicalClutter.tsx'
 import { FenceWroughtIronSwags, GrandOuterDioramaLandmarks } from './OuterDiorama.tsx'
 import { DistantSkyAndMoonbeams } from './SkyAndMoonbeams.tsx'
-import { HauntedTree } from './TreesAndCrypts.tsx'
 import { AnimatedWaterZones, DriftingAtmosphere } from './WaterAndAtmosphere.tsx'
 import { WaterEdgeStorytelling } from './WaterEdgeDetails.tsx'
 import { CirclingNightBats, EstateBenchesAndMoths, PerchedRavens } from './WildlifeAndClutter.tsx'
 import { YardBridge, YardPropItem } from './YardBridgeAndProps.tsx'
 
-const selectOuterTreeKind = (kRoll: number): 'pine' | 'gnarled' | 'willow' =>
-  kRoll < 0.48 ? 'pine' : (kRoll < 0.8 && 'gnarled') || 'willow'
+const selectOuterTreeKind = (kRoll: number): 'pine' | 'oak' | 'willow' =>
+  kRoll < 0.48 ? 'pine' : (kRoll < 0.8 && 'oak') || 'willow'
 const NORTH_FENCE_XS = [-18, -14, -10, -6, -2, 2, 6, 10, 14, 18] as const
+const OUTER_TREE_COUNT = IS_COMPACT_MOBILE_GPU ? 28 : 48
+
+const FENCE_POST_INSTANCES: readonly GlbInstance[] = NORTH_FENCE_XS.map((fx) => ({
+  pos: [fx, 0, -11.6],
+}))
+const FENCE_RAIL_INSTANCES: readonly GlbInstance[] = NORTH_FENCE_XS.filter((fx) => fx < 18).map(
+  (fx) => ({
+    pos: [fx + 2, 0, -11.6],
+  }),
+)
+const FENCE_LOW_WALL_INSTANCES: readonly GlbInstance[] = [
+  { pos: [0, 0, 11.4], scale: [36.4, 1.48, 1.28] },
+  { pos: [-18, 0, 0], rot: [0, Math.PI * 0.5, 0], scale: [23.2, 1.48, 1.28] },
+  { pos: [18, 0, 0], rot: [0, Math.PI * 0.5, 0], scale: [23.2, 1.48, 1.28] },
+]
+const FENCE_URN_INSTANCES: readonly GlbInstance[] = [
+  { pos: [-18, 0, -11.6] },
+  { pos: [-18, 0, 11.4] },
+  { pos: [18, 0, -11.6] },
+  { pos: [18, 0, 11.4] },
+]
 
 function EstatePerimeterWall() {
-  const a = getSharedModelAssets()
-  const M = P.getMats()
-  const m = {
-    st: { ...M.stB, bumpScale: 0.04, color: '#8c98ab', roughness: 0.86 },
-    cp: { ...M.pl, color: '#9aa6ba', roughness: 0.82 },
-    rl: P.metalMat(a.wroughtIronTex, '#282b3d', 0.74, 0.36),
-    pk: P.metalMat(a.wroughtIronTex, '#25273a', 0.76, 0.34),
-    tp: P.metalMat(a.wroughtIronTex, '#25273a', 0.8, 0.3),
-    wl: { ...M.moss, bumpScale: 0.04, color: '#7e8ca0', roughness: 0.88 },
-    cs: { ...M.stB, color: '#8c98ab', roughness: 0.86 },
-    cc: { ...M.pl, roughness: 0.8 },
-    urn: { ...M.st82, color: '#9aa6ba' },
+  return (
+    <group>
+      <InstancedGlb stem="fence-post" instances={FENCE_POST_INSTANCES} castShadow receiveShadow />
+      <InstancedGlb
+        stem="fence-rail"
+        instances={FENCE_RAIL_INSTANCES}
+        castShadow={false}
+        receiveShadow
+      />
+      <InstancedGlb
+        stem="fence-low-wall"
+        instances={FENCE_LOW_WALL_INSTANCES}
+        castShadow
+        receiveShadow
+      />
+      <InstancedGlb
+        stem="fence-corner-urn"
+        instances={FENCE_URN_INSTANCES}
+        castShadow
+        receiveShadow
+      />
+    </group>
+  )
+}
+
+function OuterTreeShadows({ instances }: { instances: readonly GlbInstance[] }) {
+  const ref = useRef<InstancedMesh>(null)
+  const map = useMemo(() => getSoftShadowTex(), [])
+  useEffect(() => {
+    const mesh = ref.current
+    if (!mesh) {
+      return
+    }
+    const pos = new Vector3()
+    const quat = new Quaternion().setFromEuler(new Euler(-Math.PI * 0.5, 0, 0))
+    const sc = new Vector3()
+    const mat = new Matrix4()
+    for (let i = 0; i < instances.length; i++) {
+      const inst = instances[i]
+      const s = typeof inst.scale === 'number' ? inst.scale : 1
+      pos.set(inst.pos[0], inst.pos[1] + 0.025, inst.pos[2])
+      sc.set(s * 1.54, s * 1.54, 1)
+      mat.compose(pos, quat, sc)
+      mesh.setMatrixAt(i, mat)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+  }, [instances])
+
+  if (instances.length === 0) {
+    return null
   }
-  return P.m(m)`
-    ${NORTH_FENCE_XS.flatMap((fx) => [
-      `b 0.44,1.3,0.44 | ${fx},0.65,-11.6 | st | - | 3`,
-      `n 0.32,0.26,4 | ${fx},1.38,-11.6 | cp | - | 1`,
-      ...(fx < 18
-        ? [
-            `b 3.6,0.07,0.07 | ${fx + 2},0.94,-11.6 | rl`,
-            `b 3.6,0.07,0.07 | ${fx + 2},0.3,-11.6 | rl`,
-            ...[-1.2, -0.6, 0, 0.6, 1.2].flatMap((px) => [
-              `c 0.03,0.035,1.08,6 | ${fx + 2 + px},0.66,-11.6 | pk`,
-              `n 0.06,0.18,4 | ${fx + 2 + px},1.26,-11.6 | tp`,
-            ]),
-          ]
-        : []),
-    ])}
-    b 36.4,0.28,0.36 | 0,0.14,11.4 | wl | - | 3
-    ${P.s((s) => `b 0.36,0.28,23.2 | ${s * 18},0.14,0 | wl | - | 3`)}
-    ${P.qF((sx, sz) => {
-      const pz = sz < 0 ? -11.6 : 11.4
-      return [
-        `b 0.72,1.7,0.72 | ${sx * 18},0.85,${pz} | cs | - | 3`,
-        `b 0.88,0.16,0.88 | ${sx * 18},1.76,${pz} | cc | - | 1`,
-        P.t`g ${a.urnGeom} | ${sx * 18},1.84,${pz} | urn | - | 1 | 1.25`,
-      ]
-    })}
-  `
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[undefined, undefined, instances.length]}
+      frustumCulled={false}
+      raycast={() => null}
+    >
+      <circleGeometry args={[1, 16]} />
+      <meshBasicMaterial
+        color={map ? '#ffffff' : '#020617'}
+        map={map ?? undefined}
+        transparent
+        opacity={0.4}
+        depthWrite={false}
+      />
+    </instancedMesh>
+  )
 }
 
 function YardSceneryImpl({
@@ -72,71 +121,46 @@ function YardSceneryImpl({
   luckyBellsLevel: number
 }) {
   const palette = BIOME_PALETTES[mapDef.biome]
-  const assets = getSharedModelAssets()
-  const { pineMats, leafMats } = useMemo(() => {
-    const mk = (leafTex: typeof assets.pineNeedleTex) =>
-      palette.treePalette.map((baseHex) =>
-        createVictorianFoliageShaderMaterial({
-          baseHex,
-          rimHex: palette.moonHalo,
-          fogHex: palette.fogColor,
-          fogNear: 44,
-          fogFar: 96,
-          leafTex,
-        }),
-      )
-    return { pineMats: mk(assets.pineNeedleTex), leafMats: mk(assets.leafClusterTex) }
-  }, [
-    palette.treePalette,
-    palette.moonHalo,
-    palette.fogColor,
-    assets.pineNeedleTex,
-    assets.leafClusterTex,
-  ])
 
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime()
-    for (let i = 0; i < pineMats.length; i++) {
-      pineMats[i].uniforms.uTime.value = t
-      leafMats[i].uniforms.uTime.value = t
-    }
-  })
-
-  const outerTrees = useMemo(() => {
+  const { outerTreeGroups, allTreeInstances } = useMemo(() => {
     const rng = mulberry32(mapDef.seed * 31 + 17)
-    const list: {
-      x: number
-      z: number
-      scale: number
-      rotY: number
-      lean: number
-      kind: 'pine' | 'gnarled' | 'willow'
-      tintIdx: number
-    }[] = []
+    const placed: { x: number; z: number }[] = []
+    const byStem = new Map<string, GlbInstance[]>()
+    const all: GlbInstance[] = []
     let tries = 0
-    while (list.length < 48 && tries < 900) {
+    while (placed.length < OUTER_TREE_COUNT && tries < 900) {
       tries++
       const [angle, rad] = [rng() * Math.PI * 2, 15.6 + rng() * 14.0]
       const [x, z] = [Math.cos(angle) * rad * 1.42, Math.sin(angle) * rad * 0.96]
       if (
         (Math.abs(x) < 20.4 && Math.abs(z) < 14.2) ||
         OUTER_DIORAMA_EXCLUSIONS.some((ex) => Math.hypot(x - ex.x, z - ex.z) < ex.r + 1.85) ||
-        list.some((t) => Math.hypot(t.x - x, t.z - z) < 3.1)
+        placed.some((t) => Math.hypot(t.x - x, t.z - z) < 3.1)
       ) {
         continue
       }
-      list.push({
-        x,
-        z,
-        scale: 0.92 + rng() * 0.62,
-        rotY: rng() * Math.PI * 2,
-        lean: (rng() - 0.5) * 0.1,
-        kind: selectOuterTreeKind(rng()),
-        tintIdx: Math.floor(rng() * palette.treePalette.length),
-      })
+      const scale = 0.92 + rng() * 0.62
+      const rotY = rng() * Math.PI * 2
+      const lean = (rng() - 0.5) * 0.1
+      const kind = selectOuterTreeKind(rng())
+      const tintIdx = Math.floor(rng() * 4)
+      const stem = `tree-${kind}-${mapDef.biome}-${tintIdx}`
+      const inst: GlbInstance = {
+        pos: [x, getTerrainHeightAt(mapDef.seed, x, z), z],
+        rot: [lean, rotY, 0],
+        scale,
+      }
+      placed.push({ x, z })
+      all.push(inst)
+      const bucket = byStem.get(stem)
+      if (bucket) {
+        bucket.push(inst)
+      } else {
+        byStem.set(stem, [inst])
+      }
     }
-    return list
-  }, [mapDef.seed, palette.treePalette.length])
+    return { outerTreeGroups: Array.from(byStem.entries()), allTreeInstances: all }
+  }, [mapDef.seed, mapDef.biome])
 
   return (
     <group>
@@ -151,30 +175,20 @@ function YardSceneryImpl({
           key={`prop-${p.kind}-${p.x}-${p.z}`}
           prop={p}
           idx={idx}
-          pineMats={pineMats}
-          leafMats={leafMats}
+          biome={mapDef.biome}
           luckyBellsLevel={luckyBellsLevel}
         />
       ))}
-      {outerTrees.map((t) => {
-        const tIdx = t.tintIdx % pineMats.length
-        return (
-          <HauntedTree
-            key={`otr-${t.x.toFixed(2)}-${t.z.toFixed(2)}`}
-            x={t.x}
-            y={getTerrainHeightAt(mapDef.seed, t.x, t.z)}
-            z={t.z}
-            scale={t.scale}
-            rotY={t.rotY}
-            lean={t.lean}
-            kind={t.kind}
-            pineMat={pineMats[tIdx]}
-            leafMat={leafMats[tIdx]}
-            castTreeShadows={false}
-            animateSway={false}
-          />
-        )
-      })}
+      <OuterTreeShadows instances={allTreeInstances} />
+      {outerTreeGroups.map(([stem, instances]) => (
+        <InstancedGlb
+          key={stem}
+          stem={stem}
+          instances={instances}
+          castShadow={false}
+          receiveShadow
+        />
+      ))}
       <EstatePerimeterWall />
       <CirclingNightBats center={mapDef.housePos} />
       <PerchedRavens seed={mapDef.seed} />

@@ -1,118 +1,83 @@
 import { useFrame } from '@react-three/fiber'
 import { memo, useMemo, useRef } from 'react'
-import type { CanvasTexture, Group } from 'three'
-import { BIOME_PALETTES, type BiomePalette } from '../../config/biomes.ts'
+import type { Group } from 'three'
+import { BIOME_PALETTES } from '../../config/biomes.ts'
 import { TILE_SIZE } from '../../simulation/paths.ts'
 import type { HouseMapDef, OverpassDef } from '../../types.ts'
-import { getSharedModelAssets } from '../assets/index.ts'
+import { type GlbInstance, InstancedGlb } from '../assets/glbModels.ts'
 import { P } from '../partBuilders.tsx'
-import {
-  buildCobbleTextures,
-  buildRoadAndCurves,
-  type RoadTileEntry,
-  sampleGuideWispPos,
-} from './cobblePathHelpers.ts'
+import { buildRoadAndCurves, type RoadTileEntry, sampleGuideWispPos } from './cobblePathHelpers.ts'
 import { OverpassViaductBridge } from './OverpassBridge.tsx'
 
-function CobbleTileItem({
-  rt,
-  seed,
-  cobbleTex,
-  cobbleBump,
-  palette,
-}: {
-  rt: RoadTileEntry
-  seed: number
-  cobbleTex: CanvasTexture
-  cobbleBump: CanvasTexture
-  palette: BiomePalette
-}) {
-  const assets = getSharedModelAssets()
+interface TileInstanceBuckets {
+  tiles: GlbInstance[]
+  curbs: GlbInstance[]
+  bollards: GlbInstance[]
+  medallions: GlbInstance[]
+  grates: GlbInstance[]
+}
+
+function pushTileCurbsAndBollards(rt: RoadTileEntry, out: TileInstanceBuckets) {
   const half = TILE_SIZE * 0.5
-  const connections = (rt.n ? 1 : 0) + (rt.s ? 1 : 0) + (rt.e ? 1 : 0) + (rt.w ? 1 : 0)
-  const [isStraightNS, isStraightEW] = [
-    rt.n && rt.s && !rt.e && !rt.w,
-    rt.e && rt.w && !rt.n && !rt.s,
+  const edges: readonly [boolean, number, number, number][] = [
+    [!rt.n, 0, -(half - 0.08), 0],
+    [!rt.s, 0, half - 0.08, Math.PI],
+    [!rt.w, -(half - 0.08), 0, P.HPI],
+    [!rt.e, half - 0.08, 0, -P.HPI],
   ]
-  const isCornerOrJunction =
-    connections >= 3 || (connections === 2 && !isStraightNS && !isStraightEW)
-  const tileHash = Math.abs(rt.col * 31 + rt.row * 17 + seed)
-  const showStormGrate = (isStraightNS || isStraightEW) && tileHash % 7 === 0
-  const grateSide = tileHash % 2 === 0 ? -1 : 1
-  const gratePos: [number, number, number] = isStraightNS
-    ? [grateSide * (half - 0.34), 0.093, 0]
-    : [0, 0.093, grateSide * (half - 0.34)]
-  const m = {
-    ...P.mt(`cp=st:c=${palette.curbColor},r=.82 | bl=st:c=${palette.curbColor},r=.84`),
-    rd: { map: cobbleTex, bumpMap: cobbleBump, bumpScale: 0.11, roughness: 0.88, metalness: 0 },
-    cb: {
-      map: assets.mossStoneTex,
-      bumpMap: assets.stoneBump,
-      bumpScale: 0.04,
-      color: palette.curbColor,
-      roughness: 0.86,
-    },
-    ps: P.metalMat(assets.wroughtIronTex, '#282d3d', 0.68, 0.38),
-    fn: P.metalMat(assets.wroughtIronTex, '#33394d', 0.74, 0.34),
-    med: {
-      map: assets.cobbleCornerMedallionTex,
-      transparent: true,
-      alphaTest: 0.25,
-      roughness: 0.84,
-      metalness: 0.12,
-    },
-    grt: {
-      map: assets.stormGrateTex,
-      transparent: true,
-      alphaTest: 0.35,
-      metalness: 0.62,
-      roughness: 0.44,
-    },
+  for (const [show, dx, dz, ry] of edges) {
+    if (show) {
+      out.curbs.push({ pos: [rt.x + dx, 0, rt.z + dz], rot: [0, ry, 0] })
+    }
   }
-  const [edgeLen, capLen] = [TILE_SIZE - 0.01, TILE_SIZE - 0.015]
-  const dirs = [
-    [!rt.n, 0, -1],
-    [!rt.s, 0, 1],
-    [!rt.w, -1, 0],
-    [!rt.e, 1, 0],
-  ] as const
-  const bollards = [
+  const corners: readonly [boolean, number, number][] = [
     [!(rt.n || rt.w), -1, -1],
     [!(rt.n || rt.e), 1, -1],
     [!(rt.s || rt.w), -1, 1],
     [!(rt.s || rt.e), 1, 1],
-  ] as const
+  ]
+  for (const [show, sx, sz] of corners) {
+    if (show) {
+      out.bollards.push({ pos: [rt.x + sx * (half - 0.1), 0, rt.z + sz * (half - 0.1)] })
+    }
+  }
+}
 
-  return (
-    <group position={[rt.x, 0, rt.z]}>
-      {P.m(m)`
-        b ${TILE_SIZE},0.09,${TILE_SIZE} | 0,0.045,0 | rd | 0,${isStraightEW ? P.HPI : 0},0 | 2
-        ${dirs.flatMap(([show, dx, dz]) => {
-          if (!show) {
-            return []
-          }
-          const [ex, ez] = [dx * (half - 0.08), dz * (half - 0.08)]
-          const [w, d, cw, cd] =
-            dx === 0 ? [edgeLen, 0.155, capLen, 0.115] : [0.155, edgeLen, 0.115, capLen]
-          return [
-            `b ${w},0.09,${d} | ${ex},0.135,${ez} | cb | - | 3`,
-            `b ${cw},0.032,${cd} | ${ex + dx * 0.008},0.19,${ez + dz * 0.008} | cp | - | 3`,
-          ]
-        })}
-        ${bollards.flatMap(([show, sx, sz]) =>
-          show
-            ? [
-                `b 0.26,0.14,0.26 | ${sx * (half - 0.1)},0.16,${sz * (half - 0.1)} | bl | - | 1`,
-                `c 0.075,0.1,0.2,8 | ${sx * (half - 0.1)},0.31,${sz * (half - 0.1)} | ps | - | 1`,
-                `s 0.072,8,8 | ${sx * (half - 0.1)},0.43,${sz * (half - 0.1)} | fn`,
-              ]
-            : [],
-        )}
-        ${isCornerOrJunction && `pl 1.38,1.38 | 0,0.093,0 | med | ${-P.HPI},0,0 | 2`}
-        ${showStormGrate && `pl 0.34,0.56 | ${gratePos} | grt | ${-P.HPI},0,${isStraightEW ? P.HPI : 0} | 2`}
-      `}
-    </group>
-  )
+function pushTileDetails(rt: RoadTileEntry, seed: number, out: TileInstanceBuckets) {
+  const half = TILE_SIZE * 0.5
+  const connections = Number(rt.n) + Number(rt.s) + Number(rt.e) + Number(rt.w)
+  const isStraightNS = rt.n && rt.s && !rt.e && !rt.w
+  const isStraightEW = rt.e && rt.w && !rt.n && !rt.s
+  if (connections >= 3 || (connections === 2 && !isStraightNS && !isStraightEW)) {
+    out.medallions.push({ pos: [rt.x, 0.095, rt.z] })
+  }
+  const tileHash = Math.abs(rt.col * 31 + rt.row * 17 + seed)
+  if ((isStraightNS || isStraightEW) && tileHash % 7 === 0) {
+    const side = tileHash % 2 === 0 ? -1 : 1
+    const gx = isStraightNS ? rt.x + side * (half - 0.34) : rt.x
+    const gz = isStraightNS ? rt.z : rt.z + side * (half - 0.34)
+    out.grates.push({ pos: [gx, 0.095, gz], rot: [0, isStraightEW ? P.HPI : 0, 0] })
+  }
+}
+
+function collectTileInstances(
+  roadTiles: readonly RoadTileEntry[],
+  seed: number,
+): TileInstanceBuckets {
+  const out: TileInstanceBuckets = {
+    tiles: [],
+    curbs: [],
+    bollards: [],
+    medallions: [],
+    grates: [],
+  }
+  for (const rt of roadTiles) {
+    const isStraightEW = rt.e && rt.w && !rt.n && !rt.s
+    out.tiles.push({ pos: [rt.x, 0, rt.z], rot: [0, isStraightEW ? P.HPI : 0, 0] })
+    pushTileCurbsAndBollards(rt, out)
+    pushTileDetails(rt, seed, out)
+  }
+  return out
 }
 
 function CobblePathsImpl({
@@ -130,14 +95,11 @@ function CobblePathsImpl({
 }) {
   const palette = BIOME_PALETTES[biome]
   const guideWispsRef = useRef<(Group | null)[]>([])
-  const { cobbleTex, cobbleBump } = useMemo(
-    () => buildCobbleTextures(seed, palette),
-    [seed, palette],
-  )
   const { roadTiles, guideCurves } = useMemo(
     () => buildRoadAndCurves(paths, overpasses),
     [paths, overpasses],
   )
+  const inst = useMemo(() => collectTileInstances(roadTiles, seed), [roadTiles, seed])
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
@@ -160,23 +122,37 @@ function CobblePathsImpl({
   }
   return (
     <group>
-      {roadTiles.map((rt) => (
-        <CobbleTileItem
-          key={`rt-${rt.col}-${rt.row}`}
-          rt={rt}
-          seed={seed}
-          cobbleTex={cobbleTex}
-          cobbleBump={cobbleBump}
-          palette={palette}
-        />
-      ))}
+      <InstancedGlb
+        stem={`path-tile-${biome}`}
+        instances={inst.tiles}
+        castShadow={false}
+        receiveShadow
+      />
+      <InstancedGlb
+        stem={`path-curb-${biome}`}
+        instances={inst.curbs}
+        castShadow={false}
+        receiveShadow
+      />
+      <InstancedGlb
+        stem={`path-bollard-${biome}`}
+        instances={inst.bollards}
+        castShadow={false}
+        receiveShadow
+      />
+      <InstancedGlb
+        stem="path-medallion"
+        instances={inst.medallions}
+        castShadow={false}
+        receiveShadow
+      />
+      <InstancedGlb stem="path-grate" instances={inst.grates} castShadow={false} receiveShadow />
       {overpasses.map((ov) => (
         <OverpassViaductBridge
           key={`ov-${ov.upperPathIndex}-${ov.upperSegmentIndex}-${ov.x}-${ov.z}`}
           ov={ov}
-          cobbleTex={cobbleTex}
-          cobbleBump={cobbleBump}
           palette={palette}
+          biome={biome}
         />
       ))}
       {guideCurves.map((curve, idx) => (

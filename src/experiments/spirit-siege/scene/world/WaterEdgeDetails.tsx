@@ -1,11 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import type { Group } from 'three'
-import { DoubleSide } from 'three'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import type { HouseMapDef, MapTileLayout } from '../../types.ts'
-import { getSharedModelAssets } from '../assets/index.ts'
-import { P } from '../partBuilders.tsx'
+import { type GlbInstance, GlbModel, InstancedGlb } from '../assets/glbModels.ts'
 
 export function WaterEdgeStorytelling({
   mapDef,
@@ -14,7 +12,6 @@ export function WaterEdgeStorytelling({
   mapDef: HouseMapDef
   tileLayout: MapTileLayout
 }) {
-  const assets = getSharedModelAssets()
   const lilyRefs = useRef<(Group | null)[]>([])
 
   const { lilies, reeds } = useMemo(() => {
@@ -41,22 +38,22 @@ export function WaterEdgeStorytelling({
       ) {
         continue
       }
-      if (mapDef.biome !== 'winter' && rng() > 0.36) {
+      if (mapDef.biome !== 'winter' && rng() > 0.34) {
         lilyList.push({
           x: wt.x + (rng() - 0.5) * 1.0,
           z: wt.z + (rng() - 0.5) * 1.0,
-          s: 0.78 + rng() * 0.52,
+          s: 0.85 + rng() * 0.56,
           rotY: rng() * Math.PI * 2,
           hasFlower: rng() > 0.45,
           phase: rng() * Math.PI * 2,
         })
       }
-      if (rng() > 0.48) {
+      if (rng() > 0.44) {
         reedList.push({
           x: wt.x + (rng() > 0.5 ? 1 : -1) * 0.88,
           z: wt.z + (rng() - 0.5) * 1.1,
-          h: 0.65 + rng() * 0.48,
-          lean: (rng() - 0.5) * 0.16,
+          h: 0.72 + rng() * 0.48,
+          lean: (rng() - 0.5) * 0.14,
         })
       }
     }
@@ -71,30 +68,23 @@ export function WaterEdgeStorytelling({
         continue
       }
       const l = lilies[i]
-      grp.position.y = 0.068 + Math.sin(t * 2.0 + l.phase) * 0.012
+      grp.position.y = 0.072 + Math.sin(t * 2.0 + l.phase) * 0.012
       grp.rotation.y = l.rotY + Math.sin(t * 0.8 + l.phase) * 0.1
     }
   })
 
+  const reedInstances = useMemo<readonly GlbInstance[]>(
+    () =>
+      reeds.map((rd, i) => ({
+        pos: [rd.x, 0, rd.z],
+        rot: [rd.lean, i * 0.8, rd.lean * 0.6],
+        scale: rd.h,
+      })),
+    [reeds],
+  )
+
   if (lilies.length === 0 && reeds.length === 0) {
     return null
-  }
-  const m = {
-    pad: {
-      map: assets.foliageBladeTex,
-      color: '#267d54',
-      roughness: 0.78,
-      metalness: 0,
-      side: DoubleSide,
-    },
-    flw: {
-      map: assets.foliageBladeTex,
-      color: '#fbcfe8',
-      emissive: '#f472b6',
-      emissiveIntensity: 0.4,
-      roughness: 0.55,
-    },
-    stk: { map: assets.foliageBladeTex, color: '#34724a', roughness: 0.88, metalness: 0 },
   }
   return (
     <group>
@@ -104,27 +94,18 @@ export function WaterEdgeStorytelling({
           ref={(el) => {
             lilyRefs.current[i] = el
           }}
-          position={[l.x, 0.068, l.z]}
+          position={[l.x, 0.072, l.z]}
           scale={l.s}
         >
-          {P.m(m)`
-            g ${assets.lilyPadGeom} | - | pad
-            ${l.hasFlower && P.t`g ${assets.flowerBloomGeom} | 0,0.02,0 | flw | - | - | 1.1`}
-          `}
+          <GlbModel
+            stem={l.hasFlower ? 'lily-flower' : 'lily-pad'}
+            castShadow={false}
+            receiveShadow
+            disableRaycast
+          />
         </group>
       ))}
-      {reeds.map((rd, i) => (
-        <group
-          key={`rd-${rd.x.toFixed(2)}-${rd.z.toFixed(2)}`}
-          position={[rd.x, 0, rd.z]}
-          rotation={[rd.lean, i * 0.8, rd.lean * 0.6]}
-        >
-          {P.m(m)`
-            c 0.022,0.034,${rd.h},8 | 0,${rd.h * 0.5},0 | stk
-            p 0.045,0.14,6,10 | 0,${rd.h * 0.88},0 | velvet:c=#784b2c,r=.9,m=0
-          `}
-        </group>
-      ))}
+      <InstancedGlb stem="pond-reed" instances={reedInstances} castShadow={false} receiveShadow />
     </group>
   )
 }

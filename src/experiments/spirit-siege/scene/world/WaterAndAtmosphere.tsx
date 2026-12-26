@@ -5,7 +5,7 @@ import { CatmullRomCurve3, DoubleSide, Object3D, TubeGeometry, Vector3 } from 't
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import type { BiomePalette } from '../../config/biomes.ts'
 import type { HouseMapDef } from '../../types.ts'
-import { getSharedModelAssets } from '../assets/index.ts'
+import { GlbModel } from '../assets/glbModels.ts'
 import { P } from '../partBuilders.tsx'
 import {
   createFountainJetShaderMaterial,
@@ -20,15 +20,16 @@ export function AnimatedWaterZones({
   waterRects: { c1: number; r1: number; c2: number; r2: number }[]
   palette: BiomePalette
 }) {
+  let glintHex = palette.moonHalo
+  if (palette.id === 'autumn') {
+    glintHex = '#8ab5ad'
+  } else if (palette.id === 'winter') {
+    glintHex = '#6db2d9'
+  }
   const waterMat = useMemo(
     () =>
-      createMoonlitWaterShaderMaterial(
-        palette.waterEmissive,
-        palette.waterColor,
-        palette.moonHalo,
-        0.86,
-      ),
-    [palette.waterEmissive, palette.waterColor, palette.moonHalo],
+      createMoonlitWaterShaderMaterial(palette.waterEmissive, palette.waterColor, glintHex, 0.93),
+    [palette.waterEmissive, palette.waterColor, glintHex],
   )
   useFrame(({ clock }) => {
     waterMat.uniforms.uTime.value = clock.getElapsedTime()
@@ -45,40 +46,19 @@ export function AnimatedWaterZones({
             position={[minC + maxC, 0, minR + maxR]}
           >
             {P.x`
-              b ${w + 0.34},0.028,${d + 0.34} | 0,0.014,0 | moss:c=${palette.curbColor},r=.92 | - | 2
-              pl ${w},${d} | 0,0.038,0 | moss:c=${palette.waterEmissive},r=.95 | ${-P.HPI},0,0
+              b ${w + 0.62},0.055,${d + 0.62} | 0,0.012,0 | moss:c=${palette.curbColor},r=.94 | - | 2
+              b ${w + 0.28},0.044,${d + 0.28} | 0,0.022,0 | #162028,r=.96 | - | 2
+              pl ${w},${d} | 0,0.036,0 | moss:c=${palette.waterEmissive},r=.96 | ${-P.HPI},0,0
             `}
             <mesh position={[0, 0.068, 0]} rotation={[-P.HPI, 0, 0]} material={waterMat}>
               <planeGeometry
-                args={[w, d, Math.max(4, Math.round(w)), Math.max(4, Math.round(d))]}
+                args={[w, d, Math.max(6, Math.round(w * 2)), Math.max(6, Math.round(d * 2))]}
               />
             </mesh>
           </group>
         )
       })}
     </group>
-  )
-}
-
-function FountainBasinStructure() {
-  return (
-    <>
-      <P.Sh r={1.38} op={0.44} segs={22} />
-      {P.x`
-        c 1.24,1.32,0.12,8 | 0,0.06,0 | st:r=.9 | - | 2
-        c 1.08,1.16,0.26,8 | 0,0.22,0 | stB:b=.06,r=.86 | - | 2
-        ${P.rF(
-          8,
-          (_, ang, c, s) => [
-            `b 0.16,0.36,0.2 | ${c * 1.07},0.26,${s * 1.07} | st82:c=#94a3b8 | 0,${-ang},0`,
-            `b 0.2,0.06,0.24 | ${c * 1.07},0.47,${s * 1.07} | pl | 0,${-ang},0`,
-          ],
-          Math.PI / 8,
-        )}
-        t 0.98,0.11,8,8 | 0,0.4,0 | st82 | ${P.HPI},0,${Math.PI / 8} | 3
-        ci 0.92,16 | 0,0.3,0 | moss:c=#163542,r=.94
-      `}
-    </>
   )
 }
 
@@ -126,53 +106,40 @@ export function AnimatedFountain({ x, z }: { x: number; z: number }) {
     }
   })
 
-  const a = getSharedModelAssets()
   return (
-    <group position={[x, 0, z]} scale={0.88}>
-      <FountainBasinStructure />
-      {[
-        [0.42, 0.92, 24],
-        [1.44, 0.52, 20],
-      ].map(([y, rad, seg]) => (
-        <mesh key={y} position={[0, y, 0]} rotation={[-P.HPI, 0, 0]} material={basinWaterMat}>
-          <circleGeometry args={[rad, seg]} />
-        </mesh>
-      ))}
-      {(
-        [
-          [rippleARef, 0.446, 'a'],
-          [rippleBRef, 0.454, 'b'],
-        ] as const
-      ).map(([ref, y, id]) => (
-        <mesh key={id} ref={ref} position={[0, y, 0]} rotation={[-P.HPI, 0, 0]}>
-          <ringGeometry args={[0.68, 0.76, 24]} />
-          <meshBasicMaterial
-            color="#e0f2fe"
-            transparent
-            opacity={0.32}
-            side={DoubleSide}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
-      {P.x`
-        g ${a.fountainPedestalGeom} | 0,0.34,0 | stB:r=.82 | - | 3
-        g ${a.fountainBowlGeom} | 0,1.18,0 | st:c=#cbd5e1,r=.78 | - | 3 | 1.05,1,1.05
-        g ${a.urnGeom} | 0,1.74,0 | br:c=#4f9486,m=.62,r=.38 | - | 1 | 0.74
-        c 0.13,0.2,0.4,12 | 0,1.56,0 | st:r=.8 | - | 1
-        ${P.rF(
-          4,
-          (_, ang, c, s) => [
-            `n 0.06,0.18,8 | ${c * 0.22},1.66,${s * 0.22} | br:c=#4f9486,m=.62,r=.38 | 0,${-ang},${-P.HPI + 0.2} | 1`,
-            `s 0.036,8,8 | ${c * 0.28},1.65,${s * 0.28} | br:r=.28,m=.78`,
-          ],
-          Math.PI / 4,
-        )}
-        n 0.045,0.26,6 | 0,2.15,0 | br:r=.26,m=.82
-      `}
-      {(['n', 'e', 's', 'w'] as const).map((dir, i) => (
-        <mesh key={`jet-${dir}`} geometry={jetGeoms[i]} material={jetMat} raycast={() => null} />
-      ))}
+    <group position={[x, 0, z]}>
+      <P.Sh r={1.22} op={0.44} segs={22} />
+      <GlbModel stem="fountain-prop" castShadow receiveShadow disableRaycast />
+      <group scale={0.88}>
+        {[
+          [0.42, 0.92, 24],
+          [1.44, 0.52, 20],
+        ].map(([y, rad, seg]) => (
+          <mesh key={y} position={[0, y, 0]} rotation={[-P.HPI, 0, 0]} material={basinWaterMat}>
+            <circleGeometry args={[rad, seg]} />
+          </mesh>
+        ))}
+        {(
+          [
+            [rippleARef, 0.446, 'a'],
+            [rippleBRef, 0.454, 'b'],
+          ] as const
+        ).map(([ref, y, id]) => (
+          <mesh key={id} ref={ref} position={[0, y, 0]} rotation={[-P.HPI, 0, 0]}>
+            <ringGeometry args={[0.68, 0.76, 24]} />
+            <meshBasicMaterial
+              color="#e0f2fe"
+              transparent
+              opacity={0.32}
+              side={DoubleSide}
+              depthWrite={false}
+            />
+          </mesh>
+        ))}
+        {(['n', 'e', 's', 'w'] as const).map((dir, i) => (
+          <mesh key={`jet-${dir}`} geometry={jetGeoms[i]} material={jetMat} raycast={() => null} />
+        ))}
+      </group>
     </group>
   )
 }

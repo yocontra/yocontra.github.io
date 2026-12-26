@@ -48,7 +48,9 @@ export const MOONLIT_WATER_VERT = /* glsl */ `
   uniform float uTime; varying vec3 vWorldPos; varying vec2 vUv;
   void main() {
     vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0);
-    wp.y += sin(wp.x * 1.4 + uTime * 1.6) * cos(wp.z * 1.2 - uTime * 1.2) * 0.007;
+    float edge = smoothstep(0.0, 0.14, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    wp.y += (sin(wp.x * 1.45 + uTime * 1.35) * cos(wp.z * 1.25 - uTime * 1.05) * 0.008
+          + sin(wp.x * 2.9 - wp.z * 2.1 + uTime * 2.1) * 0.003) * edge;
     vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp;
   }`
 
@@ -57,20 +59,40 @@ export const MOONLIT_WATER_FRAG = /* glsl */ `
   varying vec3 vWorldPos; varying vec2 vUv;
   ${GLSL_NOISE_UTILS}
   void main() {
-    vec2 p = vWorldPos.xz * 0.52;
-    float nA = fbm(p + vec2(uTime * 0.14, -uTime * 0.24));
-    float nB = fbm(p * 1.85 + vec2(-uTime * 0.18, uTime * 0.11));
-    float ripple = nA * 0.55 + nB * 0.45;
-    vec3 N = normalize(vec3((nA - 0.5) * 0.42, 1.0, (nB - 0.5) * 0.42));
+    // Calm, glassy dark-storybook water with gentle directional flow (no blotchy plasma static or split glare)
+    vec2 p = vWorldPos.xz * 0.34;
+    float eps = 0.08;
+    vec2 flowA = vec2(uTime * 0.065, -uTime * 0.095);
+    vec2 flowB = vec2(-uTime * 0.055, uTime * 0.045);
+    float nA0 = fbm(p + flowA);
+    float nAx = fbm(p + vec2(eps, 0.0) + flowA);
+    float nAz = fbm(p + vec2(0.0, eps) + flowA);
+    float nB0 = fbm(p * 1.65 + flowB);
+    float nBx = fbm((p + vec2(eps, 0.0)) * 1.65 + flowB);
+    float nBz = fbm((p + vec2(0.0, eps)) * 1.65 + flowB);
+    float ripple = nA0 * 0.6 + nB0 * 0.4;
+    float dHx = ((nAx - nA0) * 0.65 + (nBx - nB0) * 0.35) / eps;
+    float dHz = ((nAz - nA0) * 0.65 + (nBz - nB0) * 0.35) / eps;
+    vec3 N = normalize(vec3(-dHx * 0.14, 1.0, -dHz * 0.14));
     ${GLSL_VIEW_VEC}
-    vec3 H = normalize(normalize(vec3(-0.35, 0.72, -0.55)) + V + vec3(0.0, 0.0001, 0.0));
-    float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0001, 1.0), 3.0);
-    float spec = pow(clamp(dot(N, H), 0.0001, 1.0), 42.0) * 0.75;
-    float caustic = smoothstep(0.56, 0.76, ripple) * 0.26;
+    // Symmetric overhead moonlight avoids jarring bright-left / dark-right moat splits
+    vec3 Lmoon = normalize(vec3(-0.14, 0.88, -0.45));
+    vec3 H = normalize(Lmoon + V + vec3(0.0, 0.0001, 0.0));
+    float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0001, 1.0), 3.2);
+    float specBroad = pow(clamp(dot(N, H), 0.0001, 1.0), 18.0) * 0.14;
+    float specCrisp = pow(clamp(dot(N, H), 0.0001, 1.0), 72.0) * 0.30;
+    float cWeb = abs(sin((p.x + (nA0 - 0.5) * 0.65) * 4.4) * sin((p.y + (nB0 - 0.5) * 0.65) * 4.4));
+    float caustic = pow(clamp(1.0 - cWeb * 2.2, 0.0, 1.0), 3.2) * 0.08 * (0.4 + 0.6 * ripple);
     float edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-    float shoreFoam = (1.0 - smoothstep(0.0, 0.075, edgeDist)) * smoothstep(0.36, 0.68, nB) * 0.34;
-    vec3 col = mix(uDeepColor, uShallowColor, smoothstep(0.28, 0.72, ripple)) + uGlintColor * (caustic + fresnel * 0.34 + spec + shoreFoam);
-    gl_FragColor = vec4(clamp(col, 0.0, 3.0), clamp(uOpacity + shoreFoam * 0.25, 0.0, 0.96));
+    float edgeWarp = (nB0 - 0.5) * 0.025;
+    float bankDepth = smoothstep(0.0, 0.22, edgeDist + edgeWarp);
+    float shoreMeniscus = (1.0 - smoothstep(0.0, 0.045, edgeDist + edgeWarp)) * smoothstep(0.36, 0.70, nB0) * 0.18;
+    vec3 baseCol = mix(uDeepColor * 0.68, uDeepColor * 0.92, bankDepth);
+    baseCol = mix(baseCol, uShallowColor * 0.68, smoothstep(0.32, 0.78, ripple) * (0.35 + 0.45 * bankDepth));
+    vec3 skyRefl = mix(uShallowColor * 0.72, uGlintColor * 0.50, 0.32);
+    vec3 col = mix(baseCol, skyRefl, fresnel * 0.22) + uGlintColor * (caustic + specBroad * 0.72 + specCrisp * 0.70 + shoreMeniscus);
+    float alpha = clamp(uOpacity * (0.88 + 0.12 * bankDepth) + shoreMeniscus * 0.12, 0.0, 0.96);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.8), alpha);
   }`
 
 export const FOUNTAIN_JET_VERT = GLSL_WORLD_VERT
@@ -176,7 +198,7 @@ export const MOONBEAM_FRAG = /* glsl */ `
     float centerSoft = pow(clamp(abs(dot(N, V)), 0.0001, 1.0), 1.75);
     float vertFade = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.65, 1.0, vUv.y));
     float motes = fbm(vec2(vUv.x * 5.0 + uTime * 0.04, vUv.y * 4.0 - uTime * 0.09));
-    float alpha = centerSoft * vertFade * (0.045 + motes * 0.055);
+    float alpha = centerSoft * vertFade * (0.022 + motes * 0.028);
     if (alpha < 0.003) discard;
     gl_FragColor = vec4(clamp(uColor, 0.0, 2.5), clamp(alpha, 0.0, 1.0));
   }`

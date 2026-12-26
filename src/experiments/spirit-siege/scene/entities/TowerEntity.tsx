@@ -1,37 +1,36 @@
 import { useFrame } from '@react-three/fiber'
-import {
-  type ComponentType,
-  createRef,
-  memo,
-  type RefObject,
-  useEffect,
-  useMemo,
-  useRef,
-} from 'react'
+import { createRef, memo, type RefObject, useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, type Group, type Mesh, type Object3D } from 'three'
 import type { TowerBranch, TowerType } from '../../types.ts'
+import { GlbModel } from '../assets/glbModels.ts'
 import { getSharedModelAssets } from '../assets/index.ts'
 import { P } from '../partBuilders.tsx'
-import {
-  type TowerAnimRefs,
-  type TowerAnimState,
-  type TowerBodyProps,
-  TowerFoundationRings,
-} from './TowerBases.tsx'
-import { FireTowerBody } from './TowerFireIce.tsx'
-import { IceTowerBody } from './TowerIce.tsx'
-import { AlchTowerBody, SniperTowerBody } from './TowerSniperAlch.tsx'
-import { SunTowerBody } from './TowerSun.tsx'
-import { ZapTowerBody } from './TowerZapSun.tsx'
+import { type TowerAnimRefs, type TowerAnimState, TowerFoundationRings } from './TowerBases.tsx'
 
-const TOWER_BODY_MAP: Record<TowerType, ComponentType<TowerBodyProps>> = {
-  fire: FireTowerBody,
-  ice: IceTowerBody,
-  zap: ZapTowerBody,
-  sun: SunTowerBody,
-  sniper: SniperTowerBody,
-  alch: AlchTowerBody,
+const BRANCH_STEM: Record<TowerBranch, string> = {
+  none: '',
+  big_flame: 'big',
+  coin_flame: 'coin',
+  deep_freeze: 'freeze',
+  weak_ice: 'weak',
+  multi_zap: 'chain',
+  boss_beam: 'boss',
+  mega_blast: 'mega',
+  team_light: 'team',
+  rapid_shot: 'rapid',
+  heavy_cripple: 'pierce',
+  acid_melt: 'acid',
+  war_brew: 'brew',
 }
+
+function towerVariant(level: number, branch: TowerBranch): string {
+  if (level <= 2 || branch === 'none') {
+    return String(level)
+  }
+  const short = BRANCH_STEM[branch]
+  return short ? `${short}-${level}` : String(level)
+}
+
 const ANIM_KEYS =
   'turretRef recoilBarrelRef muzzleFlashRef spinARef spinBRef swingBellRef clockHandsRef'.split(' ')
 const setRot = (r: RefObject<Object3D | null>, axis: 'x' | 'y' | 'z', v: number) => {
@@ -74,17 +73,63 @@ function updateTowerAnim(
   setRot(anim.spinARef, 'z', p.t * (2.6 + p.recoil * 4.5) * p.speedK)
   setRot(anim.spinBRef, 'y', p.t * (1.8 + p.level * 0.25) * p.speedK)
   setRot(anim.swingBellRef, 'z', Math.sin(p.t * 3.4 * p.speedK) * (0.18 + p.recoil * 0.44))
-  for (const fg of anim.clockHandsRef.current?.children ?? []) {
-    const h = fg.children
-    if (h[2]) {
-      h[2].rotation.z = -p.t * 1.4 * p.speedK
-    }
-    if (h[3]) {
-      h[3].rotation.z = -p.t * 0.22 * p.speedK
-    }
-  }
   setRot(rune, 'z', p.t * (0.28 + p.level * 0.08) * p.speedK)
   setRot(aura, 'z', -p.t * 0.22)
+}
+
+function TowerTopRig({
+  type,
+  level,
+  branch,
+  topStem,
+  animRefs,
+}: {
+  type: TowerType
+  level: 1 | 2 | 3 | 4 | 5
+  branch: TowerBranch
+  topStem: string
+  animRefs: TowerAnimRefs
+}) {
+  if (type === 'ice' && branch === 'weak_ice') {
+    return (
+      <group ref={animRefs.spinARef} position={[0, 1.88, 0.98]}>
+        <GlbModel stem={topStem} castShadow receiveShadow disableRaycast />
+      </group>
+    )
+  }
+  if (type === 'ice' && branch !== 'weak_ice') {
+    const bellMountY = level >= 2 ? 2.58 : 1.36
+    return (
+      <group ref={animRefs.swingBellRef} position={[0, bellMountY, 0]}>
+        <GlbModel stem={topStem} castShadow receiveShadow disableRaycast />
+      </group>
+    )
+  }
+  return (
+    <group ref={animRefs.turretRef}>
+      <group ref={animRefs.recoilBarrelRef}>
+        <GlbModel stem={topStem} castShadow receiveShadow disableRaycast />
+        {type === 'sniper' && branch === 'rapid_shot' ? (
+          <group ref={animRefs.spinARef} position={[0, 2.34, 0.88]}>
+            <GlbModel stem="tower-spin-sniper-gatling" castShadow receiveShadow disableRaycast />
+          </group>
+        ) : null}
+        {type === 'fire' && branch === 'coin_flame' && level === 5 ? (
+          <group ref={animRefs.spinBRef} position={[0, 1.81, -0.16]}>
+            <GlbModel stem="tower-spin-fire-coin-ring" castShadow={false} disableRaycast />
+          </group>
+        ) : null}
+        <mesh
+          ref={animRefs.muzzleFlashRef}
+          position={[0, type === 'sniper' ? 2.36 : 1.15, 1.45]}
+          visible={false}
+        >
+          <octahedronGeometry args={[0.38, 0]} />
+          <meshBasicMaterial color="#fef08a" transparent opacity={0.92} />
+        </mesh>
+      </group>
+    </group>
+  )
 }
 
 export const TowerModel = memo(function TowerModelImpl({
@@ -143,10 +188,45 @@ export const TowerModel = memo(function TowerModelImpl({
     )
   })
 
-  const BodyComp = TOWER_BODY_MAP[type]
+  const vKey = towerVariant(level, branch)
+  const baseStem = `tower-${type}-base-${vKey}`
+  const topStem = `tower-${type}-top-${vKey}`
+
   return (
     <group ref={rootScaleRef}>
-      <BodyComp level={level} branch={branch} animRefs={animRefs} />
+      <GlbModel stem={baseStem} castShadow receiveShadow disableRaycast />
+      <TowerTopRig
+        type={type}
+        level={level}
+        branch={branch}
+        topStem={topStem}
+        animRefs={animRefs}
+      />
+      {type === 'ice' && branch !== 'weak_ice' && level === 5 ? (
+        <group ref={animRefs.spinBRef} position={[0, 5.01, 0]}>
+          <GlbModel stem="tower-ice-crown-5" castShadow={false} disableRaycast />
+        </group>
+      ) : null}
+      {type === 'zap' && branch !== 'boss_beam' && level >= 2 ? (
+        <group ref={animRefs.spinARef} position={[0.66, 0.72, -0.18]} rotation={[0, P.HPI, 0]}>
+          <GlbModel stem="tower-spin-zap-flywheel" castShadow={false} disableRaycast />
+        </group>
+      ) : null}
+      {type === 'zap' && branch !== 'boss_beam' && level <= 2 ? (
+        <group ref={animRefs.spinBRef} position={[0, 2.53, 0]}>
+          <GlbModel stem="tower-spin-zap-ring" castShadow={false} disableRaycast />
+        </group>
+      ) : null}
+      {type === 'zap' && branch === 'boss_beam' && level === 5 ? (
+        <group ref={animRefs.spinBRef} position={[0, 1.52, 0.8]}>
+          <GlbModel stem="tower-spin-zap-halo" castShadow={false} disableRaycast />
+        </group>
+      ) : null}
+      {type === 'alch' && level >= 3 ? (
+        <group ref={animRefs.spinBRef} position={[0, 1.45, 0]}>
+          <GlbModel stem="tower-spin-alch-crystals" castShadow={false} disableRaycast />
+        </group>
+      ) : null}
       <TowerFoundationRings
         towerId={towerId}
         type={type}
@@ -184,11 +264,7 @@ export const TowerPlacementGhost = memo(function TowerPlacementGhostImpl({
 
 export function GoldenWispVisual({ onTap }: { onTap: () => void }) {
   const assets = getSharedModelAssets()
-  const [orbRef, ringRef, groundRuneRef] = [
-    useRef<Group>(null),
-    useRef<Mesh>(null),
-    useRef<Mesh>(null),
-  ]
+  const [orbRef, groundRuneRef] = [useRef<Group>(null), useRef<Mesh>(null)]
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
@@ -196,7 +272,6 @@ export function GoldenWispVisual({ onTap }: { onTap: () => void }) {
       orbRef.current.rotation.y = t * 3.2
       orbRef.current.position.y = 1.65 + Math.sin(t * 5.2) * 0.28
     }
-    setRot(ringRef, 'z', -t * 3.8)
     setRot(groundRuneRef, 'z', t * 2.1)
   })
 
@@ -225,11 +300,7 @@ export function GoldenWispVisual({ onTap }: { onTap: () => void }) {
         />
       </mesh>
       <group ref={orbRef} position={[0, 1.65, 0]}>
-        {P.x`o 0.52,0 | - | #fef08a,e=#f59e0b,ei=2.6,m=.4,r=.2`}
-        <mesh ref={ringRef} rotation={[Math.PI / 2.6, 0, 0]}>
-          <torusGeometry args={[0.82, 0.075, 8, 20]} />
-          <meshStandardMaterial color="#fde047" emissive="#fbbf24" emissiveIntensity={2.2} />
-        </mesh>
+        <GlbModel stem="golden-wisp" castShadow={false} receiveShadow={false} disableRaycast />
       </group>
     </group>
   )

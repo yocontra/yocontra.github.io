@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react'
-import { type BufferGeometry, DoubleSide, Material, type Side, type Texture } from 'three'
+import {
+  type BufferGeometry,
+  CanvasTexture,
+  DoubleSide,
+  Material,
+  type Side,
+  type Texture,
+} from 'three'
 import {
   type MatBasicProps,
   type MatStdProps,
@@ -374,6 +381,33 @@ const m =
     parsePartTag(strings, vals, mats)
 const x = (strings: TemplateStringsArray, ...vals: unknown[]) => parsePartTag(strings, vals)
 
+let cachedSoftShadowTex: CanvasTexture | null = null
+export function getSoftShadowTex(): CanvasTexture | null {
+  if (cachedSoftShadowTex) {
+    return cachedSoftShadowTex
+  }
+  if (typeof document === 'undefined') {
+    return null
+  }
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 128
+  const ctx = c.getContext('2d')
+  if (!ctx) {
+    return null
+  }
+  const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 62)
+  grad.addColorStop(0, 'rgba(2, 6, 18, 0.88)')
+  grad.addColorStop(0.52, 'rgba(2, 6, 18, 0.42)')
+  grad.addColorStop(0.84, 'rgba(2, 6, 18, 0.10)')
+  grad.addColorStop(1, 'rgba(2, 6, 18, 0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 128, 128)
+  cachedSoftShadowTex = new CanvasTexture(c)
+  cachedSoftShadowTex.needsUpdate = true
+  return cachedSoftShadowTex
+}
+
 const Sh = ({
   r,
   y = 0.025,
@@ -384,12 +418,21 @@ const Sh = ({
   y?: number
   op?: number
   segs?: number
-}) => (
-  <mesh position={[0, y, 0]} rotation={[-HPI, 0, 0]}>
-    <circleGeometry args={[r, segs]} />
-    <meshBasicMaterial color="#020617" transparent opacity={op} depthWrite={false} />
-  </mesh>
-)
+}) => {
+  const map = getSoftShadowTex()
+  return (
+    <mesh position={[0, y, 0]} rotation={[-HPI, 0, 0]} raycast={() => null}>
+      <circleGeometry args={[r * 1.12, segs]} />
+      <meshBasicMaterial
+        color={map ? '#ffffff' : '#020617'}
+        map={map ?? undefined}
+        transparent
+        opacity={op}
+        depthWrite={false}
+      />
+    </mesh>
+  )
+}
 
 const brassMat = (map: Texture, roughness = 0.24, metalness = 0.84): MatStdProps => ({
   map,

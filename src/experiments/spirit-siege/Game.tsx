@@ -2,25 +2,21 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, PCFShadowMap, WebGLRenderer } from 'three'
 import { getHostBridge } from '../shared/host/bridge.ts'
-import { isCoarsePointer } from '../shared/platform/device.ts'
 import { attachWebGlContextLossReporter, canCreateWebGLContext } from '../shared/platform/webgl.ts'
 import { CanvasErrorBoundary, WebGlUnavailableFallback } from '../shared/ui/WebGlBoundary.tsx'
 import { BIOME_PALETTES } from './config/biomes.ts'
 import { getMapForLevel } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { type ControlMode, type InputPulse, useInput } from './platform/input.ts'
+import { IS_COMPACT_MOBILE_GPU } from './scene/mobileProfile.ts'
 import { SceneController, SceneLighting, ScenePostProcessing } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/sceneTypes.ts'
 import { useCanvasGestures } from './scene/useCanvasGestures.ts'
 
-const SCREEN_W = globalThis.screen?.width ?? globalThis.innerWidth ?? 1024
-const SCREEN_H = globalThis.screen?.height ?? globalThis.innerHeight ?? 768
-const IS_COMPACT_MOBILE_GPU = isCoarsePointer() && Math.min(SCREEN_W, SCREEN_H) <= 560
-
 type Fn<T> = T extends (...a: infer A) => infer R ? (...a: A) => R : never
 type CanvasGlFactory = Fn<NonNullable<React.ComponentProps<typeof Canvas>['gl']>>
 
-const CANVAS_DPR: [number, number] = IS_COMPACT_MOBILE_GPU ? [1, 1.5] : [1, 2]
+const CANVAS_DPR: [number, number] = [1, 4]
 const SHADOW_MAP_SIZE: [number, number] = IS_COMPACT_MOBILE_GPU ? [1024, 1024] : [2048, 2048]
 const CANVAS_CAMERA = {
   fov: getConfig('fov'),
@@ -84,7 +80,7 @@ export function Game({
     try {
       const glOpts: WebGLContextAttributes = {
         alpha: false,
-        antialias: false,
+        antialias: IS_COMPACT_MOBILE_GPU,
         powerPreference: 'high-performance',
         preserveDrawingBuffer: false,
       }
@@ -129,7 +125,7 @@ export function Game({
   return (
     <div
       ref={containerRef}
-      className="w-full h-full canvas-wrapper touch-none select-none"
+      className="relative w-full h-full canvas-wrapper touch-none select-none"
       style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
     >
       {webGlAvailable ? (
@@ -155,9 +151,19 @@ export function Game({
                 baseFogNear={fogNear}
                 baseFogFar={fogFar}
               />
-              <ScenePostProcessing />
+              {IS_COMPACT_MOBILE_GPU ? null : <ScenePostProcessing />}
             </React.Suspense>
           </Canvas>
+          {IS_COMPACT_MOBILE_GPU ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, transparent 58%, rgba(4, 6, 14, 0.42) 100%)',
+              }}
+            />
+          ) : null}
         </CanvasErrorBoundary>
       ) : (
         <WebGlUnavailableFallback title="Spirit Siege" bgColor={bgColor} />
