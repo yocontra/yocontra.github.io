@@ -26,10 +26,10 @@ type Lf = [
   [number, number, number]?,
 ]
 const LIGHTFORMERS: Lf[] = [
-  ['circle', 1.45, '#ffe4b5', 8, [6, 10, 6]],
-  ['rect', 1.05, '#a8c8ff', [12, 6, 1], [-7, 7, -9]],
-  ['ring', 0.95, '#ffb04a', 6, [0, 4, -8]],
-  ['rect', 0.6, '#8b6248', [16, 16, 1], [0, -5, 0], [Math.PI / 2, 0, 0]],
+  ['circle', 1.05, '#ffe0aa', 8, [6, 10, 6]],
+  ['rect', 0.78, '#a0c0f5', [12, 6, 1], [-7, 7, -9]],
+  ['ring', 0.72, '#ffab44', 6, [0, 4, -8]],
+  ['rect', 0.42, '#78523c', [16, 16, 1], [0, -5, 0], [Math.PI / 2, 0, 0]],
 ]
 
 type CanvasGlFactory = Extract<
@@ -120,7 +120,7 @@ export const Game = React.memo(function GameInner({
       globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('moonbell-manor'))
       renderer.setPixelRatio(Math.max(1, globalThis.window.devicePixelRatio || 1))
       renderer.toneMapping = ACESFilmicToneMapping
-      renderer.toneMappingExposure = 1.12
+      renderer.toneMappingExposure = 0.97
       renderer.shadowMap.enabled = true
       renderer.shadowMap.type = PCFShadowMap
       return renderer
@@ -158,7 +158,7 @@ export const Game = React.memo(function GameInner({
             scene={{ background: sceneBgColor }}
             style={{ width: '100%', height: '100%' }}
           >
-            <fog attach="fog" args={[activeLayout.skyTint, 26, 62]} />
+            <fog attach="fog" args={[activeLayout.skyTint, 24, 58]} />
             <React.Suspense fallback={null}>
               <Environment resolution={isMobileDevice ? 64 : 128} frames={1}>
                 {LIGHTFORMERS.map(([form, intensity, color, scale, position, rotation]) => (
@@ -190,12 +190,12 @@ export const Game = React.memo(function GameInner({
               {isMobileDevice ? null : (
                 <EffectComposer multisampling={0} enableNormalPass={false}>
                   <Bloom
-                    luminanceThreshold={1.75}
+                    luminanceThreshold={1.7}
                     luminanceSmoothing={0.85}
                     intensity={0.14}
                     mipmapBlur
                   />
-                  <Vignette eskil={false} offset={0.28} darkness={0.18} />
+                  <Vignette eskil={false} offset={0.24} darkness={0.24} />
                 </EffectComposer>
               )}
             </React.Suspense>
@@ -205,7 +205,7 @@ export const Game = React.memo(function GameInner({
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse at center, transparent 55%, rgba(22, 14, 42, 0.16) 100%)',
+                  'radial-gradient(ellipse at center, transparent 50%, rgba(14, 9, 28, 0.24) 100%)',
               }}
             />
           ) : null}

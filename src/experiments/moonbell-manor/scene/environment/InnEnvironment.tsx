@@ -231,7 +231,7 @@ function InteractiveSigilsAndLights({
       sigilMat: createArcaneSigilShaderMaterial('#fef08a'),
       beamMat: createMoonbeamShaderMaterial('#fde68a', 0.34),
       tablePoolMat: createSoftLightPoolMaterial('#f59e0b', 0.26),
-      stepLampPoolMat: createSoftLightPoolMaterial('#ff9a3c', 0.32),
+      stepLampPoolMat: createSoftLightPoolMaterial('#ff9a3c', 0.12),
     }),
     [],
   )
@@ -268,30 +268,38 @@ function InteractiveSigilsAndLights({
   return (
     <group>
       <pointLight
-        color="#ffb86c"
-        intensity={4.2}
-        distance={10.5}
-        decay={1.65}
+        color="#ffae5c"
+        intensity={3.4}
+        distance={9.0}
+        decay={1.7}
         position={[-6.3, 2.35, 0.3]}
       />
       <pointLight
-        color="#ffb86c"
-        intensity={4.2}
-        distance={10.5}
-        decay={1.65}
+        color="#ffae5c"
+        intensity={3.4}
+        distance={9.0}
+        decay={1.7}
         position={[6.3, 2.35, 0.3]}
       />
       {([-2.85, 2.85] as const).map((lx) => (
-        <GeoMeshes
-          key={`slp-${lx}`}
-          items={[
-            e.plane([lx, -0.37, 8.45], [3.2, 3.2], undefined, {
-              rot: e.rx90,
-              renderOrder: 1,
-              material: res.stepLampPoolMat,
-            }),
-          ]}
-        />
+        <group key={`slp-${lx}`}>
+          <pointLight
+            color="#ffaa48"
+            intensity={4.8}
+            distance={9.5}
+            decay={1.65}
+            position={[lx, 2.35, 8.45]}
+          />
+          <GeoMeshes
+            items={[
+              e.plane([lx * 1.03, -0.34, 9.55], [3.2, 3.2], undefined, {
+                rot: e.rx90,
+                renderOrder: 1,
+                material: res.stepLampPoolMat,
+              }),
+            ]}
+          />
+        </group>
       ))}
       {layout.tables.map((tbl) => (
         <GeoMeshes

@@ -128,12 +128,12 @@ function envIntensityFor(matName: string, meshName: string, override?: number): 
   }
   const key = `${matName} ${meshName}`.toLowerCase()
   if (METAL_GLASS_KEYWORDS.some((k) => key.includes(k))) {
-    return 0.85
+    return 0.72
   }
   if (MATTE_ARCH_KEYWORDS.some((k) => key.includes(k))) {
-    return 0.42
+    return 0.28
   }
-  return 0.55
+  return 0.4
 }
 
 interface TuneOptions {

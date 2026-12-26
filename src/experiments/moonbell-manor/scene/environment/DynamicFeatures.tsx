@@ -364,8 +364,8 @@ export function WindowRainStreaks() {
 export function FeatheredWindowMoonlight() {
   const res = useMemo(
     () => ({
-      moonMat: createMoonbeamShaderMaterial('#ffd28a', 0.18),
-      roseMat: createMoonbeamShaderMaterial('#f5b8e8', 0.14),
+      moonMat: createMoonbeamShaderMaterial('#ffd28a', 0.15),
+      roseMat: createMoonbeamShaderMaterial('#f5b8e8', 0.11),
       reflTex: createWindowReflectionTexture(),
     }),
     [],

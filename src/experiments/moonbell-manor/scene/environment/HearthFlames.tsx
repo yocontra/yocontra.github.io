@@ -144,7 +144,7 @@ export function HearthAndAltarFlames({
     fx.ectoPoolMat.uniforms.uOpacity.value = 0.26 + Math.sin(t * 2.8) * 0.08
     fx.incensePoolMat.uniforms.uOpacity.value = 0.26 + Math.sin(t * 2.4 + 1.2) * 0.08
     if (lightRef.current) {
-      lightRef.current.intensity = 16.5 + flicker
+      lightRef.current.intensity = 15.8 + flicker
       lightRef.current.position.set(
         Math.sin(t * 6.4) * 0.08,
         1.42 + Math.cos(t * 8.1) * 0.05,
