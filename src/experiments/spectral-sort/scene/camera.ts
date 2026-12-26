@@ -109,10 +109,21 @@ export class Camera {
 
   /** Finds a place where all paths are visible: in the middle, or moved a part of the free space away from the bell. */
   private settle(free: FreeArea, paths: readonly number[]): boolean {
-    return ASIDE.some(([left, up]) => this.center(free, paths, left, up))
+    for (const [left, up] of ASIDE) {
+      const found = this.center(free, paths, left, up)
+      if (found !== 'bell') {
+        return found === 'free' // a board that is too large does not fit in another place
+      }
+    }
+    return false
   }
 
-  private center(free: FreeArea, paths: readonly number[], aside: number, up: number): boolean {
+  private center(
+    free: FreeArea,
+    paths: readonly number[],
+    aside: number,
+    up: number,
+  ): 'free' | 'bell' | 'large' {
     const { top, bottom, side, bellX, bellY, bellR } = free
     const high = this.h - top - bottom
     const perPixel = ((2 * Math.tan(FOV * 0.5)) / this.h) * this.dist
@@ -149,7 +160,10 @@ export class Camera {
       this.rise += (((min + max) * 0.5 - want) * perPixel) / Math.sin(this.tilt)
       this.slide += ((left + right) * 0.5 - middle) * perPixel
     }
-    return clear && max - min <= high && right - left <= this.w - side * 2
+    if (max - min > high || right - left > this.w - side * 2) {
+      return 'large'
+    }
+    return clear ? 'free' : 'bell'
   }
 
   place(time: number): void {
