@@ -6,13 +6,12 @@ import {
   MeshStandardMaterial,
   type PerspectiveCamera,
   PlaneGeometry,
-  PointLight,
   type Scene,
   ShaderMaterial,
   SpotLight,
   type Texture,
+  type WebGLCubeRenderTarget,
   type WebGLRenderer,
-  type WebGLRenderTarget,
 } from 'three'
 import type { ModelName } from '../config/models.ts'
 import type { Room } from '../config/rooms.ts'
@@ -21,10 +20,9 @@ import { Batch, ModelBatch } from './batch.ts'
 import { Camera, FOV } from './camera.ts'
 import { Carpet } from './carpet.ts'
 import { makeEnvironment } from './environment.ts'
-import { LAMP_COUNT } from './lamps.ts'
 import { type Library, loadFloor } from './library.ts'
 import { makeMaterials, type SpectralMaterials } from './material.ts'
-import { MIST, ROOMLIGHT } from './shaders.ts'
+import { CANDLES, FINISH, FINISH_PARS, FLOORLIGHT, MIST } from './shaders.ts'
 import { Sparks } from './sparks.ts'
 import { buildWalls, flicker, WALL_X, WALL_Z } from './walls.ts'
 
@@ -32,7 +30,7 @@ const KEY = 0.62
 const FLOOR_TONE = 0.72
 /** The color of the far mist in the graveyard. */
 const NIGHT_AIR = [0.035, 0.062, 0.095] as const
-const LAMP = Math.PI * 0.6
+const LAMP = 0.6
 const DEGREES = 180 / Math.PI
 
 /** Everything that three.js draws: the room, the models, the lights and the sparks. */
@@ -56,7 +54,6 @@ export class World {
   private readonly materials: SpectralMaterials
   private readonly key: SpotLight
   private readonly sky = new HemisphereLight()
-  private readonly lamps: PointLight[] = []
   private readonly floor: Mesh<PlaneGeometry, MeshStandardMaterial>
   private readonly floorMaps: { value: Texture | null } = { value: null }
   private readonly floorScale = { value: 1 }
@@ -83,7 +80,7 @@ export class World {
     this.scene = scene
     this.lens = lens
     this.library = library
-    this.materials = makeMaterials(library.surfaces)
+    this.materials = makeMaterials(library.surfaces, this.sparks.right, this.sparks.up)
     const make = (name: ModelName) => {
       const { shapes } = library
       const small = light ? shapes.get(`light_${name}`) : undefined
@@ -108,11 +105,9 @@ export class World {
     this.key.shadow.camera.far = 30
     this.key.shadow.bias = -0.0006
     this.key.shadow.normalBias = 0.035
-    for (let i = 0; i < LAMP_COUNT; i++) {
-      this.lamps.push(new PointLight(0xff_ff_ff, 0, 6, 2))
-    }
     this.floor = new Mesh(this.ground, this.floorMaterial())
     this.floor.receiveShadow = true
+    this.floor.renderOrder = 1 // last, so that the models hide what they cover
     this.mist = new Mesh(
       this.ground,
       new ShaderMaterial({
@@ -126,7 +121,10 @@ export class World {
     )
     this.mist.position.y = 0.42
     this.group.add(this.mist)
-    this.group.add(this.key, this.key.target, this.sky, ...this.lamps, this.floor)
+    this.group.add(this.key, this.key.target, this.sky, this.floor)
+    // The front is drawn first, so that no pixel behind it is computed.
+    this.actors.order(-3)
+    this.props.order(-2)
     this.group.add(this.actors.group, this.props.group, this.walls.group, this.sparks.mesh)
     this.shadowsUseSmallModels()
   }
@@ -159,7 +157,7 @@ export class World {
       shader.uniforms.uOutside = this.outdoors
       shader.uniforms.uTall = this.tall
       shader.uniforms.uCalm = this.calmness
-      Object.assign(shader.uniforms, this.materials.lights)
+      Object.assign(shader.uniforms, this.materials.lights, this.materials.floorLight.maps)
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -172,7 +170,7 @@ export class World {
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nuniform sampler2D uFloor;\nuniform float uOutside;\nuniform float uTall;\nuniform float uCalm;\nfloat grid(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat wide(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grid(i), grid(i + vec2(1.0, 0.0)), f.x), mix(grid(i + vec2(0.0, 1.0)), grid(i + 1.0), f.x), f.y); }\nvarying vec2 vFloor;\nvarying vec3 vGround;\nvec3 fSurface;\n${ROOMLIGHT}`,
+          `#include <common>\nuniform sampler2D uFloor;\nuniform float uOutside;\nuniform float uTall;\nuniform float uCalm;\nvarying vec2 vFloor;\nvarying vec3 vGround;\nvec3 fSurface;\n${CANDLES}\n${FLOORLIGHT}\n${FINISH_PARS}`,
         )
         .replace(
           '#include <map_fragment>',
@@ -180,7 +178,8 @@ export class World {
 vec3 fMean = texture2D(map, vFloor, 9.0).rgb;
 diffuseColor.rgb *= mix(fMean, texture2D(map, vFloor).rgb, uCalm);
 #endif
-diffuseColor.rgb *= 0.86 + 0.28 * wide(vGround.xz * 0.33) * wide(vGround.zx * 0.71 + 5.0);
+vec4 fStill = texture2D(uFloorStill, floorAt(vGround));
+diffuseColor.rgb *= fStill.w;
 fSurface = texture2D(uFloor, vFloor).rgb;`,
         )
         .replace(
@@ -189,7 +188,7 @@ fSurface = texture2D(uFloor, vFloor).rgb;`,
         )
         .replace(
           '#include <aomap_fragment>',
-          'reflectedLight.directSpecular *= 0.4; reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vGround, vec3(0.0, 1.0, 0.0)) + mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * moonLight(vGround);',
+          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= 0.4; reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
         )
         .replace(
           '#include <opaque_fragment>',
@@ -201,6 +200,7 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
 outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there is no floor behind a wall
 #include <opaque_fragment>`,
         )
+        .replace('#include <tonemapping_fragment>', FINISH)
         .replace(
           '#include <normal_fragment_maps>',
           'vec2 fb = (fSurface.xy * 2.0 - 1.0) * (0.5 + uCalm); normal = normalize((viewMatrix * vec4(fb.x, 1.0, -fb.y, 0.0)).xyz);',
@@ -209,7 +209,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     return m
   }
 
-  private reflections: WebGLRenderTarget | null = null
+  private reflections: WebGLCubeRenderTarget | null = null
 
   /** Loads the floor of a room that the player can open next. */
   prepare(room: Room): void {
@@ -227,7 +227,6 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     const u = this.materials.uniforms
     u.uRunner.value.fromArray(room.runner)
     u.uTrim.value.fromArray(room.trim)
-    u.uTunnel.value.fromArray(room.tunnel)
     this.calmness.value = room.calm
     u.uWall.value.fromArray(room.wall)
     this.key.color.fromArray(room.key)
@@ -237,8 +236,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     this.sky.intensity = Math.PI * 0.55
     this.reflections?.dispose()
     this.reflections = makeEnvironment(this.gl, room)
-    this.scene.environment = this.reflections.texture
-    this.scene.environmentIntensity = 0.75
+    this.materials.lights.uRoom.value = this.reflections.texture
     this.floorScale.value = room.scale
     const outside = room.walls.long.length === 0
     this.floor.geometry = outside ? this.ground : this.inside
@@ -278,6 +276,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
       c.data[o + 8] = 1
       c.data[o + 9] = 1
       c.upload()
+      c.mesh.renderOrder = -1
       this.group.add(c.mesh)
       return c
     })
@@ -293,11 +292,10 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     g: number,
     b: number,
   ): void {
-    const l = this.lamps[i]
-    l.position.set(x, y, z)
-    l.distance = Math.max(0.01, reach)
-    l.color.setRGB(r, g, b)
-    l.intensity = reach > 0 ? LAMP : 0
+    const { uLampAt, uLampColor } = this.materials.lights
+    const on = reach > 0 ? LAMP : 0
+    uLampAt.value[i]?.set(x, y, z, 1 / Math.max(0.01, reach))
+    uLampColor.value[i]?.set(r * on, g * on, b * on)
   }
 
   /** Sends the frame to the GPU. */
@@ -308,6 +306,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
       this.wallsFor = place
       this.tall.value = c.yaw > 0 ? 1 : 0
       buildWalls(this.room, c.yaw > 0, this.walls, this.materials.lights)
+      this.materials.floorLight.settle(this.gl)
       this.walls.upload()
     }
     const u = this.materials.uniforms
@@ -315,6 +314,9 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     u.uYaw.value = c.yaw
     u.uDanger.value = this.danger
     flicker(this.materials.lights, this.time)
+    this.materials.floorLight.update(this.gl)
+    const { width, height } = this.gl.domElement
+    this.materials.lights.uScreen.value.set(1 / width, 1 / height)
     this.sparks.right.set(c.rx, 0, c.rz)
     this.sparks.up.set(c.ux, c.uy, c.uz)
     this.lens.position.set(c.ex, c.ey, c.ez)

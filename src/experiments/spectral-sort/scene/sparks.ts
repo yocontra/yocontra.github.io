@@ -8,6 +8,7 @@ import {
   InterleavedBufferAttribute,
   Mesh,
   OneFactor,
+  OneMinusSrcColorFactor,
   ShaderMaterial,
   Vector3,
 } from 'three'
@@ -71,10 +72,9 @@ export class Sparks {
       fragmentShader: SPARK_FRAGMENT,
       transparent: true,
       depthWrite: false,
-      toneMapped: false,
       blending: CustomBlending,
       blendSrc: OneFactor,
-      blendDst: OneFactor,
+      blendDst: OneMinusSrcColorFactor, // bright light on light does not burn out
     })
     this.mesh = new Mesh(g, material)
     this.mesh.frustumCulled = false
@@ -257,6 +257,10 @@ void main() {
   vec3 r = mix(uRight, vec3(1.0, 0.0, 0.0), aLook.z);
   vec3 u = mix(uUp, vec3(0.0, 0.0, -1.0), aLook.z);
   gl_Position = projectionMatrix * viewMatrix * vec4(aPlace.xyz + r * q.x + u * q.y, 1.0);
+  // Upright lights stand in front of the floor and the ghosts beside them, so nothing cuts their lower edge.
+  vec3 at = aPlace.xyz + r * q.x + u * q.y;
+  vec4 near = projectionMatrix * viewMatrix * vec4(at + normalize(cameraPosition - at) * (aPlace.w + 0.2) * (1.0 - aLook.z), 1.0);
+  gl_Position.z = near.z / near.w * gl_Position.w;
   vAt = position.xy; vTint = aTint; vLook = aLook.x;
 }`
 const SPARK_FRAGMENT = /* glsl */ `
@@ -270,4 +274,6 @@ void main() {
   else if (vLook > 1.5) { a = smoothstep(1.0, 0.72, d); }
   else if (vLook > 0.5) { a = smoothstep(0.13, 0.0, abs(d - 0.82)); }
   gl_FragColor = vec4(vTint * a, 0.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`

@@ -8,7 +8,6 @@ import { CanvasErrorBoundary, WebGlUnavailableFallback } from '../shared/ui/WebG
 import { director } from './platform/director.ts'
 import { useAim } from './platform/input.ts'
 import { loadLibrary } from './scene/library.ts'
-import { Picture } from './scene/Picture.tsx'
 import { World } from './scene/world.ts'
 import { WorldLabels } from './ui/WorldLabels.tsx'
 
@@ -98,7 +97,7 @@ export const Game = memo(({ onRendered }: { readonly onRendered: () => void }) =
       const renderer = new WebGLRenderer({
         ...defaults,
         alpha: false,
-        antialias: false,
+        antialias: true,
         powerPreference: 'high-performance',
       })
       cleanup.current?.()
@@ -125,11 +124,10 @@ export const Game = memo(({ onRendered }: { readonly onRendered: () => void }) =
       <div ref={probe} className="sp-insets" aria-hidden="true" />
       {available ? (
         <CanvasErrorBoundary gameId={ID} title={TITLE} bgColor={DARK}>
-          <Canvas shadows dpr={SHARP} gl={createGl} flat={true}>
+          <Canvas shadows dpr={SHARP} gl={createGl}>
             <color attach="background" args={[DARK]} />
             <React.Suspense fallback={null}>
               <Scene onRendered={onRendered} />
-              <Picture light={COMPACT} />
             </React.Suspense>
           </Canvas>
           <WorldLabels />

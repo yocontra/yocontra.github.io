@@ -1,3 +1,9 @@
+import { LAMP_COUNT } from './lamps.ts'
+
+/** Half of the part of the floor that the light maps show. */
+export const FLOOR_X = 15
+export const FLOOR_Z = 12
+
 /**
  * BONES. Every ghost has the same skeleton: neck at 0.60, shoulders at 0.25 and 0.60, hat from 0.95. The front is +z.
  * Each point has one bone and one weight. All turns are exact rotations about a joint, so no part gets thin.
@@ -101,7 +107,6 @@ uniform float uTime;
 uniform float uDanger;
 uniform vec3 uRunner;
 uniform vec3 uTrim;
-uniform vec3 uTunnel;
 varying float vFire;
 uniform vec3 uWall;
 uniform mediump sampler2DArray uSurfaces;
@@ -131,12 +136,6 @@ void readSurface() {
   float wax = cloth * step(1.5, vKind.y);
   sRough = 0.92 - cloth * 0.14 - wax * 0.34 - polish * 0.56 - metal * 0.60 - matte * 0.04;
   sRough = clamp(sRough + (0.5 - sTex.x) * 0.35, 0.16, 1.0);
-  if (kind > 4.5 && kind < 5.5) {
-    // Stone blocks: red and green zigzag from joint to joint, blue is the tone.
-    float joint = min(min(vPaint.r, 1.0 - vPaint.r), min(vPaint.g, 1.0 - vPaint.g));
-    sBase = uTunnel * vPaint.b * mix(0.25, 1.0, smoothstep(0.02, 0.09, joint));
-    sRough = 0.86;
-  }
   if (sCarpet > 0.5) { carpet(vPaint.rgb); }
   sGlass = step(8.5, kind) * step(kind, 12.5);
   if (kind > 6.5 && kind < 7.5) { wallpaper(); }
@@ -171,6 +170,7 @@ vec3 ownLight(vec3 n, vec3 v) {
     fire = mix(fire, vec3(1.7, 0.78, 0.10), smoothstep(0.34, 0.70, heat));
     fire = mix(fire, vec3(2.1, 1.65, 0.75), smoothstep(0.70, 1.0, heat));
     fire = mix(vec3(0.20, 0.24, 0.9), fire, smoothstep(0.0, 0.16, vFire + 0.02));
+    if (vPaint.y > vPaint.x) { fire = fire.bgr * vec3(0.45, 1.0, 0.0) + fire.r * vec3(0.02, 0.75, 0.42); } // ghost fire is green
     c += mix(vPaint.rgb * vPaint.rgb * vec3(2.3, 1.75, 1.3), fire, step(0.001, vFire)) * flicker;
   }
   if (sGlow < -2.5) { c += beyond(); }
@@ -357,6 +357,11 @@ vec3 night(vec2 q) {
   return c;
 }
 /** The light behind the door: slow veils that rise, and a bright heart. Ghosts go to rest there. */
+/** How far a place is outside the opening: the round arch of the door, or the pointed arch of the gate, which is green. */
+float corridor(vec2 q) {
+  if (vPaint.y > vPaint.z) { return q.y > 0.72 ? length(vec2(abs(q.x) + 0.22, q.y - 0.72)) - 1.08 : abs(q.x) - 0.86; }
+  return q.y > 1.28 ? length(q - vec2(0.0, 1.28)) - 0.80 : abs(q.x) - 0.80;
+}
 vec3 beyond() {
   // A corridor of light: follow the view until it meets the walls or the floor.
   vec2 p = vec2(vTile.x - 1.6, vTile.y);
@@ -366,14 +371,14 @@ vec3 beyond() {
   for (int i = 0; i < 13; i++) {
     float d = float(i) * 0.2;
     q = p + way * d;
-    float wall = q.y > 1.28 ? length(q - vec2(0.0, 1.28)) - 0.80 : abs(q.x) - 0.80;
+    float wall = corridor(q);
     if (max(wall, 0.03 - q.y) > 0.0) { deep = d; break; }
   }
   // Halve the last step until the place is exact.
   float cut = 0.1; deep -= deep < 2.6 ? 0.1 : 0.0;
   for (int i = 0; i < 6; i++) {
     q = p + way * deep; cut *= 0.5;
-    float wall = q.y > 1.28 ? length(q - vec2(0.0, 1.28)) - 0.80 : abs(q.x) - 0.80;
+    float wall = corridor(q);
     if (deep < 2.55) { deep += max(wall, 0.03 - q.y) > 0.0 ? -cut : cut; }
   }
   float t = uTime;
@@ -384,6 +389,8 @@ vec3 beyond() {
   c += vec3(0.16, 0.34, 0.60) * veil * (0.3 + glow);
   c *= 1.0 - ring * 0.35;
   c += vec3(1.0, 0.98, 0.85) * exp(-dot(p - vec2(0.0, 1.0), p - vec2(0.0, 1.0)) * 2.6) * 0.32;
+  // The way in is a deep green mist. Only the way out turns red.
+  if (vPaint.y > vPaint.z) { return c.xzy * vec3(0.30, 0.62, 0.52) * (0.35 + 1.1 * veil); }
   return mix(c, vec3(1.0, 0.16, 0.07) * (0.25 + veil + glow), uDanger * 0.8);
 }
 /** An old mirror: the dark other side of the room, a far window and candle light, and a silver edge that has gone cloudy. */
@@ -418,5 +425,109 @@ void main() {
   float edge = max(smoothstep(5.0, 11.5, abs(vMist.x)), smoothstep(3.2, 8.5, abs(vMist.z)));
   float a = smoothstep(0.36, 0.80, n) * mix(0.16, 0.62, edge);
   gl_FragColor = vec4(vec3(0.21, 0.34, 0.44), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`
+
+/** The last step of each pixel: film colors, then dark corners. There are no passes over the full screen. */
+export const FINISH_PARS = /* glsl */ `
+uniform vec2 uScreen; // one pixel, as a part of the screen
+float corners() { return smoothstep(0.8, 0.2237, distance(gl_FragCoord.xy * uScreen, vec2(0.5)) * 0.83); }
+`
+export const FINISH = /* glsl */ `
+#include <tonemapping_fragment>
+gl_FragColor.rgb *= corners();
+`
+
+/**
+ * Light of the candles and the reflections of the room. All candles share one highlight, from the direction
+ * where most of their light comes from.
+ */
+export const CANDLE_SUM = /* glsl */ `
+uniform vec4 uLampAt[${LAMP_COUNT}]; // place, then 1 / reach
+uniform vec3 uLampColor[${LAMP_COUNT}];
+struct Candles { vec3 sum; vec3 all; vec3 way; };
+Candles candlesAt(vec3 p, vec3 n) {
+  Candles c = Candles(vec3(0.0), vec3(0.0), vec3(0.0));
+  for (int i = 0; i < ${LAMP_COUNT}; i++) {
+    vec3 d = uLampAt[i].xyz - p;
+    float far2 = dot(d, d);
+    float edge = far2 * uLampAt[i].w * uLampAt[i].w;
+    if (edge >= 1.0) { continue; }
+    edge = 1.0 - edge * edge;
+    float power = edge * edge / max(far2, 0.01);
+    vec3 l = d * inversesqrt(far2);
+    vec3 light = uLampColor[i] * power;
+    c.sum += light * max(dot(n, l), 0.0);
+    c.all += light; c.way += l * (light.r + light.g + light.b);
+  }
+  return c;
+}
+`
+export const CANDLES = /* glsl */ `
+${CANDLE_SUM}
+uniform samplerCube uRoom;
+void shine(Candles c, vec3 n, vec3 v, vec3 color, float rough, float metal, inout ReflectedLight light) {
+  vec3 dull = color * (1.0 - metal);
+  vec3 polish = mix(vec3(0.04), color, metal);
+  light.directDiffuse += dull * c.sum;
+  float a = rough * rough; float a2 = a * a;
+  vec3 l = normalize(c.way + vec3(0.0, 1e-4, 0.0)); vec3 h = normalize(l + v);
+  float nh = max(dot(n, h), 0.0); float lh = max(dot(l, h), 0.1);
+  float q = nh * nh * (a2 - 1.0) + 1.0;
+  light.directSpecular += c.all * polish * max(dot(n, l), 0.0) * a2 / (q * q * lh * lh * (rough * 4.0 + 2.0));
+  // The room: a blurred look for the dull part, and a sharper one for polish and metal.
+  float nv = max(dot(n, v), 0.0);
+  vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float k = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  vec2 ab = vec2(-1.04, 1.04) * k + r.zw;
+  light.indirectDiffuse += dull * textureLod(uRoom, n, 5.5).rgb * 0.75;
+  light.indirectSpecular += (polish * ab.x + ab.y) * textureLod(uRoom, reflect(-v, n), clamp(7.0 + 2.0 * log2(1.16 * rough), 0.0, 6.0)).rgb * 0.75;
+}
+`
+
+/** A soft glow around each flame of a model. It follows the pose of the model. */
+export const HALO_VERTEX = /* glsl */ `
+uniform vec3 uRight;
+uniform vec3 uUp;
+attribute vec2 aCorner;
+attribute vec4 aGlow; // color and size
+varying vec2 vAt;
+varying vec3 vTint;
+void main() {
+  Pose q = placed();
+  float flicker = 0.92 + 0.08 * sin(uTime * 11.0 + q.p.x * 7.0 + q.p.z * 5.0);
+  float size = aGlow.w * aShape.x;
+  vec3 at = q.p + (uRight * aCorner.x + uUp * aCorner.y) * size;
+  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  vec4 near = projectionMatrix * viewMatrix * vec4(at + normalize(cameraPosition - at) * (size + 0.2), 1.0);
+  gl_Position.z = near.z / near.w * gl_Position.w;
+  vAt = aCorner; vTint = aGlow.rgb * flicker;
+}`
+export const HALO_FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+varying vec3 vTint;
+void main() {
+  float a = clamp(1.0 - dot(vAt, vAt), 0.0, 1.0);
+  gl_FragColor = vec4(vTint * a * a * a, 0.0);
+  ${FINISH}
+  #include <colorspace_fragment>
+}`
+
+/** Reads the light on the floor from small maps, see floorlight.ts. */
+export const FLOORLIGHT = /* glsl */ `
+uniform sampler2D uFloorLight; // light of candles and lamps, w: strength of the candles
+uniform sampler2D uFloorWay;   // where the candle light comes from
+uniform sampler2D uFloorStill; // moonlight, w: stains
+vec2 floorAt(vec3 p) { return p.xz / vec2(${(FLOOR_X * 2).toFixed(1)}, ${(FLOOR_Z * 2).toFixed(1)}) + 0.5; }
+Candles floorCandles(vec3 p, vec3 n) {
+  vec4 a = texture2D(uFloorLight, floorAt(p));
+  vec3 way = texture2D(uFloorWay, floorAt(p)).rgb;
+  vec3 l = normalize(way + vec3(0.0, 1e-4, 0.0));
+  // The map is for a flat floor. The relief of the surface turns to the light or away from it.
+  float relief = clamp((max(dot(n, l), 0.0) + 0.05) / (max(l.y, 0.0) + 0.05), 0.0, 2.0);
+  vec3 tint = a.rgb / max(max(a.r, max(a.g, a.b)), 1e-3);
+  return Candles(a.rgb * relief, tint * a.w, way);
 }
 `

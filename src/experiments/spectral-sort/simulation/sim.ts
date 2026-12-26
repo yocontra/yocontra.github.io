@@ -480,6 +480,13 @@ export class Sim {
     while (hi - lo > 2 && line.ghosts[lo].kind === KIND_WILD) {
       lo++
     }
+    // The ones that leave take the color of the group.
+    for (let j = lo; j <= hi; j++) {
+      const g = line.ghosts[j]
+      if (g.kind === KIND_WILD) {
+        g.color = color
+      }
+    }
     const n = hi - lo + 1
     this.combo = ++line.chain
     this.bestCombo = Math.max(this.combo, this.bestCombo)

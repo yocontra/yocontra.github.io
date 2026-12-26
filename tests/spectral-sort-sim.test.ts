@@ -277,6 +277,22 @@ describe('match', () => {
     shootAt(s, 0, 1)
     expect(s.lines[0].ghosts.slice(0, s.lines[0].count)).not.toContain(w)
   })
+  it('a match never frees a ghost in another color', () => {
+    const s = still()
+    put(s.lines[0], '1321', 20)
+    s.lines[0].ghosts[1].kind = KIND_WILD // its own color is 3
+    s.lines[0].ghosts[2].kind = KIND_WILD
+    shootAt(s, 0, 1)
+    const freed: number[] = []
+    for (let i = 0; i < s.events.count; i++) {
+      const e = s.events.get(i)
+      if (e.kind === EV_POP) {
+        freed.push(e.a)
+      }
+    }
+    expect(freed.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(freed)).toEqual(new Set([1]))
+  })
   it('a wild ghost completes a group', () => {
     const s = still()
     put(s.lines[0], '1302', 20)

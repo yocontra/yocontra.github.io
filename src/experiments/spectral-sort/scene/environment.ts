@@ -2,13 +2,15 @@ import {
   BackSide,
   BoxGeometry,
   Color,
+  CubeCamera,
+  HalfFloatType,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
-  PMREMGenerator,
   Scene,
+  WebGLCubeRenderTarget,
   type WebGLRenderer,
-  type WebGLRenderTarget,
 } from 'three'
 import type { Room } from '../config/rooms.ts'
 
@@ -19,7 +21,7 @@ const color = (c: readonly number[], k: number) =>
  * The room as metal and polish see it: a dark floor, a cool ceiling, a row of warm lamps on the walls and tall windows.
  * Small bright shapes on a dark ground give brass its sharp highlights.
  */
-export function makeEnvironment(gl: WebGLRenderer, room: Room): WebGLRenderTarget {
+export function makeEnvironment(gl: WebGLRenderer, room: Room): WebGLCubeRenderTarget {
   const scene = new Scene()
   const box = new BoxGeometry(20, 10, 20)
   const side = new MeshBasicMaterial({ color: color(room.sky, 0.7), side: BackSide })
@@ -44,9 +46,13 @@ export function makeEnvironment(gl: WebGLRenderer, room: Room): WebGLRenderTarge
   }
   put(cool, 0, 2.6, -9.6, 2.6, 4.6)
   put(warm, 0, 4.9, -3, 3, 1.4)
-  const maker = new PMREMGenerator(gl)
-  const target = maker.fromScene(scene, 0.02)
-  maker.dispose()
+  // Small copies of the picture are the blurred looks for rough materials: one read instead of many.
+  const target = new WebGLCubeRenderTarget(128, {
+    type: HalfFloatType,
+    generateMipmaps: true,
+    minFilter: LinearMipmapLinearFilter,
+  })
+  new CubeCamera(0.1, 100, target).update(gl, scene)
   box.dispose()
   plane.dispose()
   for (const m of [side, top, bottom, warm, cool]) {
