@@ -67,6 +67,7 @@ export class World {
     .translate(7, 0, 7)
   private readonly mist: Mesh<PlaneGeometry, ShaderMaterial>
   private readonly outdoors = { value: 0 }
+  private readonly tall = { value: 0 }
   private carpets: ModelBatch[] = []
   private turn = 0
 
@@ -156,6 +157,7 @@ export class World {
       shader.uniforms.uFloor = this.floorMaps
       shader.uniforms.uTiles = this.floorScale
       shader.uniforms.uOutside = this.outdoors
+      shader.uniforms.uTall = this.tall
       shader.uniforms.uCalm = this.calmness
       Object.assign(shader.uniforms, this.materials.lights)
       shader.vertexShader = shader.vertexShader
@@ -170,7 +172,7 @@ export class World {
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nuniform sampler2D uFloor;\nuniform float uOutside;\nuniform float uCalm;\nfloat grid(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat wide(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grid(i), grid(i + vec2(1.0, 0.0)), f.x), mix(grid(i + vec2(0.0, 1.0)), grid(i + 1.0), f.x), f.y); }\nvarying vec2 vFloor;\nvarying vec3 vGround;\nvec3 fSurface;\n${ROOMLIGHT}`,
+          `#include <common>\nuniform sampler2D uFloor;\nuniform float uOutside;\nuniform float uTall;\nuniform float uCalm;\nfloat grid(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat wide(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grid(i), grid(i + vec2(1.0, 0.0)), f.x), mix(grid(i + vec2(0.0, 1.0)), grid(i + 1.0), f.x), f.y); }\nvarying vec2 vFloor;\nvarying vec3 vGround;\nvec3 fSurface;\n${ROOMLIGHT}`,
         )
         .replace(
           '#include <map_fragment>',
@@ -192,7 +194,9 @@ fSurface = texture2D(uFloor, vFloor).rgb;`,
         .replace(
           '#include <opaque_fragment>',
           `vec2 fo = max(abs(vGround.xz) - vec2(11.0, 8.0), 0.0);
-vec2 fw = max(abs(vGround.xz) - vec2(${WALL_X.toFixed(2)}, ${WALL_Z.toFixed(2)}), 0.0);
+// The side of the player has no wall, so the floor goes on there.
+vec2 fs = vec2(uTall > 0.5 ? -vGround.x : abs(vGround.x), uTall > 0.5 ? abs(vGround.z) : -vGround.z);
+vec2 fw = max(fs - vec2(${WALL_X.toFixed(2)}, ${WALL_Z.toFixed(2)}), 0.0);
 outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smoothstep(0.5, 10.0, length(fo)));
 outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there is no floor behind a wall
 #include <opaque_fragment>`,
@@ -295,6 +299,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     const place = `${this.room?.name} ${c.yaw}`
     if (this.room && place !== this.wallsFor) {
       this.wallsFor = place
+      this.tall.value = c.yaw > 0 ? 1 : 0
       buildWalls(this.room, c.yaw > 0, this.walls, this.materials.lights)
       this.walls.upload()
     }
