@@ -28,6 +28,7 @@ const LEAN: number = 0.36
 const SLOT_X: readonly number[] = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0.35, -0.42, -1.1]
 const SLOT_Z: readonly number[] = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.1, 1.13, 1.22, 1.22, 1.08]
 
+const DOOR = 1.04
 const SIZE: number = 0.93
 const ROOF: number = 0.4 // step of the table for low roofs
 const NEXT_X: number = -1.42 // where the next ghost waits beside the lantern, to the left and behind
@@ -99,25 +100,35 @@ export class Stage {
     }
     this.lampX = []
     this.lampZ = []
-    const b = s.props
-    b.clear()
-    this.posts(level, b)
-    for (let i = 0; i < level.tracks.length; i++) {
-      this.door(level.tracks[i], b)
-    }
-    const hearth = room.walls.long[3] === 'wall_fire' // nothing stands before the fire
-    for (let i = 0; i < room.props.length; i++) {
-      if (i === 2 && hearth) {
-        continue
-      }
-      this.furnish(room.props[i], i, level, b)
-    }
+    this.dress(room, level)
     this.facing = this.facingV = this.kick = this.kickV = this.recoil = 0
     this.seat = 1
     this.swapping = false
-    b.upload()
     this.findRoofs(level)
   }
+
+  /** Puts bridges, doors and furniture. They depend on the side from which the player looks. */
+  private dress(room: Room, level: Level): void {
+    const b = this.scene.props
+    const tall = this.scene.camera.yaw > 0
+    this.dressed = tall
+    this.lampX = []
+    this.lampZ = []
+    b.clear()
+    this.posts(level, b)
+    for (const t of level.tracks) {
+      this.door(t, b)
+    }
+    const hearth = !tall && room.walls.long[3] === 'wall_fire' // nothing stands before the fire
+    room.props.forEach((name, i) => {
+      // The place in the middle near the player stays empty.
+      if (!((i === 2 && hearth) || (i === 5 && tall) || this.scene.camera.hero)) {
+        this.furnish(name, i, level, b)
+      }
+    })
+    b.upload()
+  }
+  private dressed = false
 
   /** Finds where a path has a roof: in a tunnel or under a bridge. */
   private findRoofs(level: Level): void {
@@ -250,11 +261,20 @@ export class Stage {
     b.x = t.x + t.tx * 0.35
     b.y = t.y
     b.z = t.z + t.tz * 0.35
-    b.yaw = Math.atan2(-t.tx, -t.tz)
-    b.wide = 0.92
-    b.tall = 0.92
+    b.yaw = this.doorYaw(t)
+    b.wide = b.tall = DOOR
     b.add()
     this.light(t.x - t.tx * 0.5, t.z - t.tz * 0.5)
+  }
+
+  /** A door stands across the path, but it turns a little so that the player sees into it. */
+  private doorYaw(t: Track): number {
+    const across = Math.atan2(-t.tx, -t.tz)
+    let off = wrap(this.scene.camera.yaw - across)
+    if (Math.abs(off) > Math.PI / 2) {
+      off -= Math.sign(off) * Math.PI // both sides of the door show the light
+    }
+    return across + clamp(off, 0.6)
   }
 
   private light(x: number, z: number): void {
@@ -270,7 +290,12 @@ export class Stage {
     let x = 0
     let z = 0
     let free = false
-    for (let out = 0.94; out < 1.2 && !free; out += 0.05) {
+    // A tall piece also hides the floor behind it.
+    const { yaw, tilt } = this.scene.camera
+    const behind = (b.height(model) * 1.28) / Math.tan(tilt)
+    const awayX = -Math.sin(yaw)
+    const awayZ = -Math.cos(yaw)
+    for (let out = 0.94; out < 1.34 && !free; out += 0.05) {
       x = SLOT_X[slot] * (BOARD_X + 0.9) * out
       z = SLOT_Z[slot] * (BOARD_Z + 0.4) * out
       free = true
@@ -278,9 +303,13 @@ export class Stage {
         const t = level.tracks[i]
         for (let d = 0; d < t.length; d += 0.5) {
           t.at(d)
-          const dx = t.x - x
-          const dz = t.z - z
-          if (dx * dx + dz * dz < clear * clear) {
+          let dx = t.x - x
+          let dz = t.z - z
+          const near = dx * dx + dz * dz < clear * clear
+          const along = Math.max(0, Math.min(behind, dx * awayX + dz * awayZ))
+          dx -= along * awayX
+          dz -= along * awayZ
+          if (near || dx * dx + dz * dz < 1.1) {
             free = false
             break
           }
@@ -302,43 +331,44 @@ export class Stage {
     }
   }
 
-  /** Legs under raised parts, where no lower path is in the way. */
+  /** Solid blocks under the raised parts. They leave an opening where a lower path goes through. */
   private posts(level: Level, b: Batch): void {
     b.mesh('post')
-    for (let i = 0; i < level.tracks.length; i++) {
-      const t = level.tracks[i]
-      for (let d = 0.8; d < t.length; d += 1.3) {
+    for (const t of level.tracks) {
+      for (let d = 0; d < t.length; d += 0.5) {
+        t.at(d - 0.25)
+        let low = t.y
+        t.at(d + 0.25)
+        low = Math.min(low, t.y)
         t.at(d)
-        if (t.y < 0.45) {
+        if (low < 0.2 || !this.free(level, t, d)) {
           continue
         }
-        for (let side = -1; side <= 1; side += 2) {
-          t.at(d)
-          const x = t.x - t.tz * 0.5 * side
-          const z = t.z + t.tx * 0.5 * side
-          const y = t.y
-          if (!this.free(level, x, y, z)) {
-            continue
-          }
-          b.x = x
-          b.y = 0
-          b.z = z
-          b.tall = y - 0.1
-          b.wide = 0.8
-          b.add()
-        }
+        t.at(d)
+        b.x = t.x
+        b.y = 0
+        b.z = t.z
+        b.yaw = Math.atan2(t.tx, t.tz)
+        b.tall = low - 0.12
+        b.wide = 1
+        b.add()
       }
     }
   }
 
-  private free(level: Level, x: number, y: number, z: number): boolean {
+  /** True when no lower path goes through here. The own ramp does not count. */
+  private free(level: Level, own: Track, at: number): boolean {
+    const { x, y, z } = own
     for (let i = 0; i < level.tracks.length; i++) {
       const t = level.tracks[i]
       for (let d = 0; d < t.length; d += 0.3) {
+        if (t === own && Math.abs(d - at) < 4) {
+          continue
+        }
         t.at(d)
         const dx = t.x - x
         const dz = t.z - z
-        if (t.y < y - 0.35 && dx * dx + dz * dz < 0.75) {
+        if (t.y < y - 0.35 && dx * dx + dz * dz < 1.45) {
           return false
         }
       }
@@ -352,6 +382,9 @@ export class Stage {
     s.time += dt
     s.camera.intro = Math.max(0, s.camera.intro - dt / 1.5)
     s.camera.place(s.time)
+    if (s.room && this.dressed !== s.camera.yaw > 0) {
+      this.dress(s.room, sim.level)
+    }
     s.sparks.begin(dt)
     s.actors.clear()
     const size = aiming && sim.state === PLAYING && !sim.armed ? sim.landing() : 0
@@ -659,20 +692,19 @@ export class Stage {
         (want + Math.sin(this.doorPulse) * 0.035 * (left < near ? 2.0 : 1.0) - this.doorOpen[i]) *
         Math.min(1, dt * 5)
       t.at(t.length)
-      const yaw = Math.atan2(-t.tx, -t.tz)
+      const yaw = this.doorYaw(t)
       const c = Math.cos(yaw)
       const s = Math.sin(yaw)
       const x = t.x + t.tx * 0.35
       const z = t.z + t.tz * 0.35
       for (let side = -1; side <= 1; side += 2) {
-        const ox = side * 0.79 * 0.92
+        const ox = side * 0.79 * DOOR
         const oz = 0.22
         b.x = x + ox * c + oz * s
         b.z = z + oz * c - ox * s
         b.y = t.y + 0.02
         b.yaw = yaw + (side < 0 ? -this.doorOpen[i] * 1.75 : Math.PI + this.doorOpen[i] * 1.75)
-        b.wide = 0.92
-        b.tall = 0.92
+        b.wide = b.tall = DOOR
         b.add()
       }
     }

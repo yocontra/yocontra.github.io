@@ -49,11 +49,11 @@ function middle(e: HTMLElement): { x: number; y: number } {
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
 }
 
+/** Presses the control that has the focus, or the main button of the screen. */
 export function pressFocused(root: ParentNode): void {
+  focusFirst(root)
   const now = document.activeElement
   if (now instanceof HTMLElement && choices(scope(root)).includes(now)) {
     now.click()
-  } else {
-    focusFirst(root)
   }
 }

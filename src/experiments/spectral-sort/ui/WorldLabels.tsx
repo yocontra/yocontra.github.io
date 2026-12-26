@@ -17,6 +17,7 @@ export function WorldLabels() {
     }
     const words = [...el.querySelectorAll<HTMLElement>('.sp-word')]
     const hosts = [...el.querySelectorAll<HTMLElement>('.sp-host')]
+    const cheer = el.querySelector<HTMLElement>('.sp-cheer')
     const cover = el.querySelector<HTMLElement>('.sp-cover')
     let frame = 0
     const draw = () => {
@@ -26,6 +27,7 @@ export function WorldLabels() {
       }
       drawWords(words, el.clientWidth, el.clientHeight)
       drawHosts(hosts)
+      drawCheer(cheer)
     }
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
@@ -36,15 +38,19 @@ export function WorldLabels() {
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed set of places
         <span key={i} className="sp-word" />
       ))}
-      {Array.from({ length: HOSTS }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a fixed set of places
-        <span key={i} className="sp-host">
-          {Array.from({ length: LIGHTS }, (__, k) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed set of lights
-            <i key={k} />
-          ))}
-        </span>
-      ))}
+      <div className="sp-slot">
+        {Array.from({ length: HOSTS }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed set of places
+          <span key={i} className="sp-host" hidden={true}>
+            <b>The Host</b>
+            {Array.from({ length: LIGHTS }, (__, k) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed set of lights
+              <i key={k} />
+            ))}
+          </span>
+        ))}
+        <span className="sp-cheer" />
+      </div>
       <div className="sp-cover" />
     </div>
   )
@@ -106,25 +112,36 @@ function drawWords(places: readonly HTMLElement[], w: number, h: number): void {
   })
 }
 
-/** One light above the hat of the host for each hit that is left. */
+/** One line for each host, with a light for each hit that is left. */
 function drawHosts(places: readonly HTMLElement[]): void {
   const { sim } = director
-  const camera = director.stage?.scene.camera
   places.forEach((el, i) => {
     const line = sim.lines[i]
     const ghost = line && line.boss >= 0 ? line.ghosts[line.boss] : null
-    if (!(line && ghost && camera && director.playing) || ghost.d < 0) {
-      el.style.opacity = '0'
+    el.hidden = !(ghost && ghost.d >= 0 && director.playing)
+    if (!ghost || el.hidden) {
       return
     }
-    line.track.at(ghost.d)
-    camera.project(line.track.x, line.track.y + 2.6, line.track.z)
-    el.style.opacity = line.track.hidden ? '0' : '1'
-    el.style.transform = `translate(${camera.sx}px, ${Math.max(20, camera.sy - 25)}px) translate(-50%, -50%)`
-    ;[...el.children].forEach((light, k) => {
-      const e = light as HTMLElement
-      e.hidden = k >= sim.level.boss
-      e.dataset.on = String(k < ghost.health)
+    ;[...el.querySelectorAll('i')].forEach((light, k) => {
+      light.hidden = k >= sim.level.boss
+      light.dataset.on = String(k < ghost.health)
     })
   })
+}
+
+function drawCheer(el: HTMLElement | null): void {
+  const cheer = director.playing ? director.feedback?.cheer : null
+  if (!(el && cheer)) {
+    if (el) {
+      el.style.opacity = '0'
+    }
+    return
+  }
+  if (el.textContent !== cheer.text) {
+    el.textContent = cheer.text
+    el.style.color = `#${(cheer.color & 0xff_ff_ff).toString(16).padStart(6, '0')}`
+  }
+  const { age, life } = cheer
+  el.style.opacity = String(Math.min(1, age * 14) * Math.min(1, (life - age) * 4))
+  el.style.transform = `scale(${1 + Math.max(0, 0.16 - age) * 2.4})`
 }

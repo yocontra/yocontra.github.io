@@ -98,12 +98,15 @@ uniform float uTime;
 uniform float uDanger;
 uniform vec3 uRunner;
 uniform vec3 uTrim;
+uniform vec3 uTunnel;
+varying float vFire;
 uniform vec3 uWall;
 uniform mediump sampler2DArray uSurfaces;
 vec3 sBase; float sRough; float sMetal; float sAo; vec3 sTex; float sGlow; float sCarpet;
 void carpet(vec3 q);
 void wallpaper();
 void glaze();
+void painting();
 float sGlass; vec3 night(vec2 q); vec3 mirrored(vec2 q); vec3 beyond();
 // Strength of the relief and of the tone for each layer: linen, walnut, metal, stone, velvet, bark, plaster, leather.
 const float RELIEF[8] = float[8](1.5, 0.5, 0.5, 1.3, 1.2, 1.6, 0.7, 1.1);
@@ -128,15 +131,17 @@ void readSurface() {
   if (kind > 4.5 && kind < 5.5) {
     // Stone blocks: red and green zigzag from joint to joint, blue is the tone.
     float joint = min(min(vPaint.r, 1.0 - vPaint.r), min(vPaint.g, 1.0 - vPaint.g));
-    sBase = vec3(0.75, 0.80, 1.0) * vPaint.b * mix(0.25, 1.0, smoothstep(0.02, 0.09, joint));
+    sBase = uTunnel * vPaint.b * mix(0.25, 1.0, smoothstep(0.02, 0.09, joint));
     sRough = 0.86;
   }
   if (sCarpet > 0.5) { carpet(vPaint.rgb); }
-  sGlass = step(8.5, kind);
+  sGlass = step(8.5, kind) * step(kind, 12.5);
   if (kind > 6.5 && kind < 7.5) { wallpaper(); }
   if (kind > 7.5 && kind < 8.5) { glaze(); }
+  if (kind > 12.5) { painting(); tone = mix(1.0, tone, 0.35); }
   if (sGlass > 0.5) { sRough = 0.10; if (kind > 10.5) { sGlass = 0.0; sGlow = kind > 11.5 ? -3.0 : -2.0; sBase = vec3(0.01); sRough = 0.3; } tone = 1.0; if (kind > 9.5 && kind < 10.5) { sGlass = 0.0; sGlow = -1.0; sBase = vec3(0.004); } }
   sBase *= max(tone, 0.12);
+  if (vFire > 0.001) { sBase = vec3(0.0); sRough = 1.0; }
 }
 vec3 bumped() {
   // The directions of the texture come from how position and coordinates change between pixels.
@@ -154,7 +159,17 @@ vec3 ownLight(vec3 n, vec3 v) {
   float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.6) * vTone.w;
   vec3 c = vTone.rgb * (rim * 0.42 + 0.02 * vTone.w * cloth) + vTone.rgb * vLight.x * (0.22 + rim);
   float flicker = 0.9 + 0.1 * sin(uTime * 11.0 + vPlace.x * 7.0 + vPlace.z * 5.0);
-  c += vPaint.rgb * vPaint.rgb * vec3(2.3, 1.75, 1.3) * flicker * max(sGlow, 0.0);
+  if (sGlow > 0.5) {
+    // A flame: blue at the wick, a white heart, then gold, and red at the thin edge and the tip.
+    float heart = clamp(dot(n, v), 0.0, 1.0);
+    float lick = vFire + 0.10 * sin(uTime * 9.0 + vPlace.y * 14.0 + vPlace.x * 9.0);
+    float heat = clamp(1.12 - lick * 1.15 - (1.0 - heart) * 0.75, 0.0, 1.0);
+    vec3 fire = mix(vec3(0.75, 0.035, 0.003), vec3(1.35, 0.26, 0.012), smoothstep(0.0, 0.38, heat));
+    fire = mix(fire, vec3(1.7, 0.78, 0.10), smoothstep(0.34, 0.70, heat));
+    fire = mix(fire, vec3(2.1, 1.65, 0.75), smoothstep(0.70, 1.0, heat));
+    fire = mix(vec3(0.20, 0.24, 0.9), fire, smoothstep(0.0, 0.16, vFire + 0.02));
+    c += mix(vPaint.rgb * vPaint.rgb * vec3(2.3, 1.75, 1.3), fire, step(0.001, vFire)) * flicker;
+  }
   if (sGlow < -2.5) { c += beyond(); }
   else if (sGlow < -1.5) { c += mirrored(vTile); }
   else if (sGlow < -0.5) { c += night(vTile) * (0.35 + vPaint.rgb); }
@@ -188,8 +203,8 @@ void carpet(vec3 q) {
   float gold = clamp(cord + band * bead + line + lattice * 0.42 + flower * (1.0 - heart) * mix(0.25, 0.85, ringed) + heart, 0.0, 1.0);
   float inside = step(across / 0.76, q.y);
   vec3 field = uRunner * mix(0.62, 1.15, inside) * (1.0 - band * 0.62);
-  sBase = mix(field, uTrim * 0.78, gold);
-  sRough = mix(0.95, 0.42, gold); sMetal = gold * 0.45;
+  sBase = mix(field, uTrim * mix(0.40, 0.70, cord), gold);
+  sRough = mix(0.95, 0.62, gold); sMetal = gold * 0.25;
 }
 `
 
@@ -216,6 +231,42 @@ void wallpaper() {
   float stripe = 0.94 + 0.06 * sin(vTile.x * 180.0) * (1.0 - smoothstep(0.004, 0.02, fwidth(vTile.x)));
   sBase = uWall * mix(1.0, 2.1, ink) * stripe;
   sRough = mix(0.86, 0.46, ink);
+}
+float oval(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
+float inked(float d, float w) { return 1.0 - smoothstep(-w, w, d); }
+/** A portrait in oil: a ghost in good clothes, lit from the left. The number of the picture selects the person. */
+void painting() {
+  float id = floor(vTile.x * 0.5); vec2 q = vec2(vTile.x - id * 2.0, vTile.y) - 0.5;
+  q = vec2(q.x * 0.76, q.y + 0.03) * 0.86;
+  float w = fwidth(q.y) + 0.004;
+  float brush = sin(q.x * 140.0 + q.y * 60.0) * 0.5 + 0.5;
+  float hue = mod(id, 3.0);
+  vec3 back = hue < 0.5 ? vec3(0.085, 0.050, 0.026) : hue < 1.5 ? vec3(0.030, 0.055, 0.045) : vec3(0.050, 0.030, 0.055);
+  vec3 coat = hue < 0.5 ? vec3(0.19, 0.022, 0.030) : hue < 1.5 ? vec3(0.030, 0.060, 0.15) : vec3(0.055, 0.11, 0.055);
+  vec3 c = back * (1.9 - 2.2 * length(q - vec2(-0.12, 0.10)));
+  // A curtain on the right side.
+  float fold = 0.5 + 0.5 * sin(q.x * 62.0 + q.y * 5.0);
+  c = mix(c, coat * (0.25 + 0.55 * fold), smoothstep(0.27, 0.33, q.x + 0.10 * q.y * q.y) * 0.8);
+  // The sheet that falls over the head, then the coat over it, then the collar and a bow.
+  float lit = smoothstep(0.24, -0.20, q.x) * 0.72 + 0.28;
+  float sheet = min(oval(q - vec2(0.0, 0.07), vec2(0.185, 0.215)), max(abs(q.x) - 0.185 - 0.10 * max(0.05 - q.y, 0.0), abs(q.y + 0.12) - 0.18));
+  float crease = 0.92 + 0.08 * sin(q.x * 70.0) * smoothstep(0.05, -0.15, q.y);
+  c = mix(c, vec3(0.60, 0.64, 0.66) * lit * crease * (0.92 + 0.08 * brush), inked(sheet, w));
+  float body = oval(q - vec2(0.0, -0.53), vec2(0.37, 0.36));
+  c = mix(c, coat * (0.7 + 1.3 * smoothstep(0.24, -0.28, q.x + q.y * 0.3)), inked(body, w));
+  float lapel = abs(abs(q.x) - (-0.18 - q.y) * 0.45) - 0.013;
+  c = mix(c, vec3(0.50, 0.32, 0.10), inked(max(lapel, body), w) * step(q.y, -0.18));
+  c = mix(c, vec3(0.60, 0.58, 0.50) * lit, inked(oval(q - vec2(0.0, -0.165), vec2(0.155, 0.040)), w));
+  c = mix(c, coat * 2.0, inked(min(oval(q - vec2(-0.055, -0.185), vec2(0.056, 0.034)), oval(q - vec2(0.055, -0.185), vec2(0.056, 0.034))), w));
+  vec2 eye = vec2(abs(q.x + 0.012) - 0.058, q.y - 0.115);
+  c = mix(c, vec3(0.012, 0.010, 0.016), inked(oval(eye, vec2(0.024, 0.042)), w));
+  c = mix(c, vec3(0.8), inked(oval(vec2(abs(q.x + 0.022) - 0.058, q.y - 0.130), vec2(0.007, 0.009)), w));
+  c = mix(c, vec3(0.05, 0.03, 0.04), inked(abs(oval(q - vec2(-0.012, 0.045), vec2(0.030, 0.016))) - 0.003, w) * step(q.y, 0.045));
+  // A bowler hat, a crown or a lace cap.
+  if (hue < 0.5) { c = mix(c, vec3(0.028, 0.022, 0.026) * (1.0 + lit), inked(min(oval(q - vec2(0.0, 0.225), vec2(0.21, 0.024)), max(oval(q - vec2(0.0, 0.225), vec2(0.13, 0.15)), 0.225 - q.y)), w)); }
+  else if (hue < 1.5) { float spike = 0.25 + 0.085 * abs(fract(q.x * 13.0) * 2.0 - 1.0); c = mix(c, vec3(0.75, 0.48, 0.14) * lit, inked(max(abs(q.x) - 0.115, max(q.y - spike, 0.225 - q.y)), w)); }
+  else { c = mix(c, vec3(0.50, 0.44, 0.42) * lit, inked(max(oval(q - vec2(0.0, 0.17), vec2(0.19, 0.16 + 0.012 * sin(atan(q.y - 0.17, q.x) * 18.0))), 0.19 - q.y), w)); }
+  sBase = c * (0.88 + 0.16 * brush); sRough = 0.36;
 }
 void glaze() {
   vec2 q = vTile / vec2(0.40, 0.20);
@@ -251,7 +302,12 @@ vec3 roomLight(vec3 p, vec3 n) {
     float f = clamp(1.0 - dot(d, d) * uGlowAt[i].w, 0.0, 1.0);
     if (f > 0.0) { sum += uGlowColor[i] * f * f * clamp(dot(n, normalize(d)) * 0.7 + 0.3, 0.0, 1.0); }
   }
-  for (int i = 0; i < uMoons && n.y > 0.2; i++) {
+  return sum;
+}
+/** Window light on the floor. It stays cool on a warm floor. */
+vec3 moonLight(vec3 p) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < uMoons; i++) {
     // The wall stands at xy and looks along zw. Light falls into the room at a slant.
     vec2 d = p.xz - uMoonAt[i].xy;
     float far = dot(d, uMoonAt[i].zw) - p.y * 0.8;
@@ -299,16 +355,33 @@ vec3 night(vec2 q) {
 }
 /** The light behind the door: slow veils that rise, and a bright heart. Ghosts go to rest there. */
 vec3 beyond() {
-  float along = vPlace.x * vWay.z - vPlace.z * vWay.x;
-  vec2 p = vec2(along, vPlace.y);
+  // A corridor of light: follow the view until it meets the walls or the floor.
+  vec2 p = vec2(vTile.x - 1.6, vTile.y);
+  vec3 v = normalize(vPlace - cameraPosition); vec3 n = normalize(vWay);
+  vec2 way = vec2(dot(v, normalize(cross(vec3(0.0, 1.0, 0.0), n))), v.y) / max(0.22, -dot(v, n));
+  float deep = 2.6; vec2 q = p;
+  for (int i = 0; i < 13; i++) {
+    float d = float(i) * 0.2;
+    q = p + way * d;
+    float wall = q.y > 1.28 ? length(q - vec2(0.0, 1.28)) - 0.80 : abs(q.x) - 0.80;
+    if (max(wall, 0.03 - q.y) > 0.0) { deep = d; break; }
+  }
+  // Halve the last step until the place is exact.
+  float cut = 0.1; deep -= deep < 2.6 ? 0.1 : 0.0;
+  for (int i = 0; i < 6; i++) {
+    q = p + way * deep; cut *= 0.5;
+    float wall = q.y > 1.28 ? length(q - vec2(0.0, 1.28)) - 0.80 : abs(q.x) - 0.80;
+    if (deep < 2.55) { deep += max(wall, 0.03 - q.y) > 0.0 ? -cut : cut; }
+  }
   float t = uTime;
-  float a = bump1(p.x * 3.1 + 1.7 * bump1(p.y * 1.9 - t * 0.55) + t * 0.10);
-  float b = bump1(p.x * 5.3 - 1.4 * bump1(p.y * 2.7 - t * 0.80 + 5.0) - t * 0.13 + 11.0);
-  float veil = a * b;
-  float low = 1.0 - smoothstep(0.0, 1.9, p.y);
-  vec3 c = mix(vec3(0.045, 0.13, 0.34), vec3(0.30, 0.74, 1.15), smoothstep(0.08, 0.75, veil + low * 0.28));
-  c += vec3(0.85, 0.95, 1.0) * pow(veil, 2.0) * 0.8;
-  return mix(c, vec3(1.0, 0.16, 0.07) * (0.25 + veil), uDanger * 0.8);
+  float veil = bump1(q.x * 3.1 + 1.7 * bump1(q.y * 1.9 - t * 0.55) + t * 0.10) * bump1(deep * 4.0 - t * 0.9 + q.x * 2.0);
+  float glow = 1.0 - exp(-deep * 0.95);
+  float ring = smoothstep(0.80, 1.0, cos(deep * 10.5)) * step(deep, 2.5);
+  vec3 c = mix(vec3(0.012, 0.035, 0.10), vec3(0.42, 0.86, 1.25), glow * glow);
+  c += vec3(0.16, 0.34, 0.60) * veil * (0.3 + glow);
+  c *= 1.0 - ring * 0.35;
+  c += vec3(1.0, 0.98, 0.85) * exp(-dot(p - vec2(0.0, 1.0), p - vec2(0.0, 1.0)) * 2.6) * 0.32;
+  return mix(c, vec3(1.0, 0.16, 0.07) * (0.25 + veil + glow), uDanger * 0.8);
 }
 /** An old mirror: the dark other side of the room, a far window and candle light, and a silver edge that has gone cloudy. */
 vec3 mirrored(vec2 q) {

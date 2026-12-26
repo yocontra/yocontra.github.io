@@ -91,12 +91,17 @@ export function buildWalls(room: Room, tall: boolean, b: Batch, l: LightUniforms
     })
   }
   const { long, short, corner } = room.walls
-  run(long, 0, -WALL_Z, 0)
-  run(short, -WALL_X, 0, HALF)
+  // Only the far wall has the fire. More than one in a room looks like a mistake.
+  const [far, side] = tall ? [short, long] : [long, short]
+  const cold = side.map((name) =>
+    name === 'wall_fire' ? (side[0] === 'wall_books' ? 'wall_books' : 'wall_portrait') : name,
+  )
+  run(tall ? cold : far, 0, -WALL_Z, 0)
+  run(tall ? far : cold, -WALL_X, 0, HALF)
   if (tall) {
-    run(long, 0, WALL_Z, Math.PI)
+    run(cold, 0, WALL_Z, Math.PI)
   } else {
-    run(short, WALL_X, 0, -HALF)
+    run(cold, WALL_X, 0, -HALF)
   }
   if (corner) {
     put(b, corner, -WALL_X, -WALL_Z, 0)

@@ -140,6 +140,16 @@ export class Batch {
   right = 0
   swayX = 0
   swayZ = 0
+  /** Height of a model. */
+  height(name: ModelName): number {
+    this.mesh(name)
+    const g = this.now?.mesh.geometry
+    if (g && !g.boundingBox) {
+      g.computeBoundingBox()
+    }
+    return g?.boundingBox?.max.y ?? 0
+  }
+
   private readonly models = new Map<ModelName, ModelBatch>()
   private now: ModelBatch | null = null
   private readonly make: (name: ModelName) => ModelBatch

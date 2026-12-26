@@ -3,7 +3,7 @@ import { BOARD_X, BOARD_Z } from '../simulation/sim.ts'
 
 export const FOV: number = 0.56
 // Radians above the floor. A tall screen has space for the far wall, a wide screen must look lower to show it.
-const TALL: number = 1.0
+const TALL: number = 1.16
 const WIDE: number = 0.84
 const EDGE: number = 0.35
 
@@ -21,10 +21,12 @@ export class Camera {
   fy = 0
   fz = -1
   tx = 0
+  ty = 0
   tz = 0 // what it looks at
-  private tilt: number = WIDE
+  tilt: number = WIDE
   shake = 0
   zoom = 1
+  hero: readonly [x: number, z: number, tilt: number, distance: number] | null = null // the title looks along the floor
   intro = 0 // 1 at the start of a level: low and close, then it rises
   private w = 1
   private h = 1
@@ -37,7 +39,8 @@ export class Camera {
     this.h = h
     this.yaw = w >= h ? 0 : Math.PI * 0.5
     this.tilt = w >= h ? WIDE : TALL
-    const intro = this.intro
+    const { intro, hero } = this
+    this.hero = null
     this.shake = 0
     this.intro = 0
     let lo = 6
@@ -53,6 +56,7 @@ export class Camera {
     this.dist = hi
     this.settle(top, bottom, side)
     this.intro = intro
+    this.hero = hero
     this.place(0)
   }
 
@@ -75,7 +79,9 @@ export class Camera {
         wide = Math.max(wide, Math.abs(this.sx - this.w * 0.5))
       }
       span = max - min
-      const want = (top + this.h - bottom) * 0.5
+      // A tall screen puts the board a little lower. The far wall is more interesting than the empty floor.
+      const free = this.tilt === TALL ? Math.max(0, this.h - top - bottom - span) : 0
+      const want = (top + this.h - bottom) * 0.5 + free * 0.24
       this.rise +=
         ((((min + max) * 0.5 - want) / this.h) * 2 * Math.tan(FOV * 0.5) * this.dist) /
         Math.sin(this.tilt)
@@ -85,6 +91,10 @@ export class Camera {
   }
 
   place(time: number): void {
+    if (this.hero) {
+      this.low(this.hero, time)
+      return
+    }
     const k = this.intro * this.intro * (3 - 2 * this.intro)
     const tilt = this.tilt - k * 0.42
     const yaw = this.yaw + k * 0.3
@@ -96,6 +106,7 @@ export class Camera {
     const d = this.dist * this.zoom * (1 - k * 0.38)
     const tx = sy * this.rise + Math.sin(time * 71) * s
     const tz = cy * this.rise + Math.sin(time * 83 + 1) * s
+    this.ty = 0
     this.ex = tx + sy * flat * d
     this.ey = up * d
     this.ez = tz + cy * flat * d
@@ -109,6 +120,34 @@ export class Camera {
     this.uz = -cy * up
     this.tx = tx
     this.tz = tz
+  }
+
+  /** A slow drift near the floor. x is to the right and z toward the player. */
+  private low(
+    [right, back, tilt, d]: readonly [number, number, number, number],
+    time: number,
+  ): void {
+    const yaw = this.yaw + Math.sin(time * 0.13) * 0.05
+    const sy = Math.sin(yaw)
+    const cy = Math.cos(yaw)
+    const flat = Math.cos(tilt)
+    const up = Math.sin(tilt)
+    const a = Math.sin(this.yaw)
+    const b = Math.cos(this.yaw)
+    this.tx = b * right + a * back
+    this.ty = 1.5
+    this.tz = -a * right + b * back
+    this.ex = this.tx + sy * flat * d
+    this.ey = this.ty + up * d
+    this.ez = this.tz + cy * flat * d
+    this.fx = -sy * flat
+    this.fy = -up
+    this.fz = -cy * flat
+    this.rx = cy
+    this.rz = -sy
+    this.ux = -sy * up
+    this.uy = flat
+    this.uz = -cy * up
   }
 
   // Results of project().

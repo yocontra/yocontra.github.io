@@ -16,6 +16,7 @@ export interface SharedUniforms {
   readonly uDanger: { value: number }
   readonly uRunner: { value: Color }
   readonly uTrim: { value: Color }
+  readonly uTunnel: { value: Color }
   readonly uWall: { value: Color }
   readonly uSurfaces: { value: DataArrayTexture }
 }
@@ -45,6 +46,7 @@ export function makeMaterials(surfaces: DataArrayTexture): SpectralMaterials {
     uDanger: { value: 0 },
     uRunner: { value: new Color() },
     uTrim: { value: new Color() },
+    uTunnel: { value: new Color() },
     uWall: { value: new Color() },
     uSurfaces: { value: surfaces },
   }
@@ -103,6 +105,7 @@ varying vec3 vPlace;
 varying vec3 vWay;
 varying vec4 vPaint;
 varying vec4 vTone;
+varying float vFire;
 varying vec2 vLight;
 varying vec2 vTile;
 flat varying vec2 vKind;
@@ -110,7 +113,7 @@ flat varying vec2 vKind;
 const WRITE_VARYINGS = /* glsl */ `
 vPlace = q.p; vWay = q.n;
 vPaint = vec4(aColor.rgb * aColor.rgb, aColor.a);
-vTone = aTint; vLight = aExtra.xy;
+vFire = aKind.x > 2.5 && aKind.x < 3.5 ? aRig.z / 255.0 : 0.0; vTone = aTint; vLight = aExtra.xy;
 vKind = vec2(aKind.x, aRig.x);
 vTile = aKind.x > 4.5 && aKind.x < 6.5 ? vec2(q.p.x + q.p.y * 0.6, q.p.z + q.p.y * 0.3) * 1.5 : uv * 16.0;
 `

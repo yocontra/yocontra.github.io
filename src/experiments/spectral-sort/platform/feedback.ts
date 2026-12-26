@@ -53,6 +53,7 @@ class Later {
 
 export class Feedback {
   words: Word[] = []
+  cheer: { text: string; color: number; life: number; age: number } | null = null
   calm = false
   speed = 1 // play slows down for a moment on great moves
   private readonly stage: Stage
@@ -100,7 +101,13 @@ export class Feedback {
     }
   }
 
+  /** One short line under the score. A new one takes the place of the old one. */
+  praise(text: string, color: number, life = 1.3): void {
+    this.cheer = { text, color, life, age: 0 }
+  }
+
   clear(): void {
+    this.cheer = null
     this.words.length = 0
     this.queue.length = 0
     this.hold = 0
@@ -121,6 +128,12 @@ export class Feedback {
         haptics.buzz(l.buzz)
       }
       this.queue.splice(i--, 1)
+    }
+    if (this.cheer) {
+      this.cheer.age += dt
+      if (this.cheer.age >= this.cheer.life) {
+        this.cheer = null
+      }
     }
     for (let i = 0; i < this.words.length; i++) {
       this.words[i].age += dt
@@ -244,12 +257,8 @@ export class Feedback {
         this.stage.scene.flash = 0.1
         sparks.ring(e.x, 0.3, e.z, 5, 0.8, 1.6, 0.2, 0.15)
         sparks.burst(26, e.x, 0.8, e.z, 5, 1.6, 0.3, 0.2)
-        this.word(
+        this.praise(
           e.a === 1 ? 'One candle left' : e.a > 0 ? 'A candle goes out' : 'Dark',
-          e.x,
-          1.6,
-          e.z,
-          1.2,
           0xff_ff_8a_7a,
           1.6,
         )
@@ -260,7 +269,7 @@ export class Feedback {
       case EV_GAP:
         this.sound.play('gap', 0.9)
         haptics.buzz('star')
-        this.word(`Through the gap +${e.v.toString()}`, e.x, 1.4, e.z, 1.0, 0xff_9b_e8_ff, 1.3)
+        this.word(`Through the gap +${e.v.toString()}`, e.x, 1.4, e.z, 0.8, 0xff_9b_e8_ff, 1)
         break
       case EV_WISP:
         if (e.a === 0) {
@@ -270,7 +279,7 @@ export class Feedback {
         sparks.burst(e.a === 1 ? 8 : 26, e.x, e.y, e.z, e.a === 1 ? 1.5 : 4, 0.5, 1.4, 1.8)
         if (e.a === 2) {
           haptics.buzz('star')
-          this.word(`Wisp +${e.v.toString()}`, e.x, 1.4, e.z, 1.1, 0xff_b9_f4_ff, 1.3)
+          this.word(`Wisp +${e.v.toString()}`, e.x, 1.4, e.z, 0.8, 0xff_b9_f4_ff, 1)
         }
         break
       case EV_READY:
@@ -292,7 +301,7 @@ export class Feedback {
         this.hold = 0.3
         this.stage.scene.flash = 0.16
         this.blast(e.x, e.z)
-        this.word(`Banished ${e.a.toString()}`, e.x, 1.6, e.z, 1.4, 0xff_ff_d9_8a, 1.4)
+        this.praise(`Banished ${e.a.toString()}`, 0xff_ff_d9_8a)
         break
       case EV_WIN:
         this.sound.play('win')
@@ -349,12 +358,18 @@ export class Feedback {
                 : big
                   ? 'Grand'
                   : ''
-    this.word(`+${e.v.toString()}`, e.x, y, e.z, 0.95 + Math.min(0.8, e.v / 700), 0xff_ff_f0_c8)
-    if (words !== '') {
-      this.word(words, e.x, y + 0.8, e.z, 1.35, 0xff_ff_c9_6b, 1.25)
-    }
-    if (e.b > 1) {
-      this.word(`Chain x${e.b.toString()}`, e.x, y - 0.75, e.z, 0.85, 0xff_ff_9f_d0, 1.1)
+    this.word(
+      `+${e.v.toString()}`,
+      e.x,
+      y,
+      e.z,
+      0.8 + Math.min(0.5, e.v / 1200),
+      0xff_ff_f0_c8,
+      0.7,
+    )
+    const chain = e.b > 1 ? `Chain x${e.b.toString()}` : ''
+    if (words !== '' || chain !== '') {
+      this.praise(words && chain ? `${words}! ${chain}` : words + chain, 0xff_ff_c9_6b)
     }
     this.stage.scene.sparks.ring(e.x, e.y + 0.12, e.z, 1.0 + e.a * 0.2, 0.4, 1.3, 1.0, 0.5)
     if (e.b % 5 === 0 || e.a >= 8) {
@@ -375,7 +390,7 @@ export class Feedback {
 
   /** Every fifth hit in a row is worth a word. */
   private streak(e: SimEvent): void {
-    this.word(`${e.a.toString()} in a row`, e.x, e.y + 2.3, e.z, 1.2, 0xff_ff_c9_6b, 1.3)
+    this.praise(`${e.a.toString()} in a row`, 0xff_ff_c9_6b)
     this.later(0.1, 'chain', 0.8, 'chain')
   }
 
@@ -386,15 +401,9 @@ export class Feedback {
       haptics.buzz('big')
       this.shake(0.35)
       sparks.burst(18, e.x, 1.4, e.z, 4, 1.4, 0.5, 1.6)
-      this.word(
-        e.b > 0 ? `${e.b.toString()} more` : 'Enough!',
-        e.x,
-        2.6,
-        e.z,
-        1.15,
-        0xff_e3_a6_ff,
-        1.2,
-      )
+      if (e.b === 0) {
+        this.praise('Enough!', 0xff_e3_a6_ff)
+      }
       this.stage.jolt(sim, e.x, e.z, 2.0, 1)
     } else if (e.a === 3) {
       this.sound.play('grand')
@@ -404,12 +413,12 @@ export class Feedback {
       this.punch(0.06)
       sparks.ring(e.x, 0.3, e.z, 6, 0.8, 1.4, 0.6, 1.8)
       sparks.burst(40, e.x, 1.2, e.z, 6, 1.6, 0.8, 2.0)
-      this.word('The host gives up', e.x, 2.4, e.z, 1.4, 0xff_ff_c9_6b, 1.8)
+      this.praise('The host gives up', 0xff_ff_c9_6b, 2)
     } else {
       this.sound.play(e.a === 1 ? 'freed' : 'breach', e.a === 1 ? 0.8 : 0.45)
       haptics.buzz('power')
       sparks.ring(e.x, 0.3, e.z, 4.5, 0.6, 0.7, 0.25, 1.0)
-      this.word(e.a === 1 ? 'Hide!' : 'Faster!', e.x, 2.6, e.z, 1.2, 0xff_ff_9f_d0, 1.2)
+      this.praise(e.a === 1 ? 'Hide!' : 'Faster!', 0xff_ff_9f_d0)
       this.stage.jolt(sim, e.x, e.z, 4.5, 0.6)
     }
   }
@@ -417,7 +426,7 @@ export class Feedback {
   private power(e: SimEvent): void {
     this.sound.play(POWER_SOUNDS[e.a])
     haptics.buzz(e.a === 4 ? 'burst' : 'power')
-    this.word(POWER_NAMES[e.a], e.x, 2.0, e.z, 1.2, 0xff_d9_c4_ff, 1.3)
+    this.praise(POWER_NAMES[e.a], 0xff_d9_c4_ff)
     if (e.a === 4) {
       this.blast(e.x, e.z)
       this.shake(0.6)

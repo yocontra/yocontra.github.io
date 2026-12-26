@@ -11,6 +11,7 @@ import {
   TWISTS,
   WEEKLY,
 } from '../config/levels.ts'
+import { parade, walk } from '../config/parade.ts'
 import { makeRoom, type Room } from '../config/rooms.ts'
 import { Stage } from '../scene/stage.ts'
 import type { World } from '../scene/world.ts'
@@ -73,6 +74,9 @@ const END_WAIT = 1.5 // time from the last ghost to the result
 const HINT = 8
 const DAY = 86_400_000
 const SONGS = ['music_a', 'music_b', 'music_c', 'music_d'] as const
+// Where the title camera looks: to the right, toward the player, angle, distance.
+const WIDE_VIEW: readonly [number, number, number, number] = [-3.1, -0.8, 0.3, 10.5]
+const TALL_VIEW: readonly [number, number, number, number] = [-0.3, -0.6, 0.42, 14]
 const TAP = 30 // pixels around the lantern that swap
 
 const today = () => Math.floor(Date.now() / DAY)
@@ -256,8 +260,16 @@ export class Director {
     this.tell()
   }
 
-  private load(level: Level, room: number, demo: boolean): void {
+  private load(
+    level: Level,
+    room: number,
+    demo: boolean,
+    hero: typeof WIDE_VIEW | null = null,
+  ): void {
     this.sim = new Sim(level)
+    if (this.world) {
+      this.world.camera.hero = hero
+    }
     this.room = makeRoom(room)
     this.feedback?.clear()
     this.stage?.build(this.room, level)
@@ -304,6 +316,21 @@ export class Director {
     this.show('play')
   }
 
+  /** The title scene. It depends on the shape of the screen. */
+  private parade(): void {
+    const tall = this.height > this.width
+    this.paradeTall = tall
+    this.load(
+      parade(tall),
+      roomOf(openLevel(saveStore.load())),
+      false,
+      tall ? TALL_VIEW : WIDE_VIEW,
+    )
+    this.hintLeft = 0
+    sound.track('music_menu')
+  }
+  private paradeTall = false
+
   private demo(room: number): void {
     this.load(campaign(room * PER_ROOM + 2, 1), room, true)
     this.hintLeft = 0
@@ -311,7 +338,7 @@ export class Director {
   }
 
   private title_(): void {
-    this.demo(roomOf(openLevel(saveStore.load())))
+    this.parade()
     this.show('title')
   }
 
@@ -447,6 +474,13 @@ export class Director {
 
   private play(dt: number, real: number): void {
     const s = this.sim
+    if (this.world?.camera.hero) {
+      if (this.paradeTall !== this.height > this.width) {
+        this.parade()
+      }
+      walk(this.sim, dt)
+      return
+    }
     if (this.bot) {
       this.playDemo(this.bot, dt)
       return

@@ -149,12 +149,15 @@ export class World {
     }
   }
 
+  private readonly calmness = { value: 1 } // how much of the floor pattern shows
+
   private floorMaterial(): MeshStandardMaterial {
     const m = new MeshStandardMaterial({ roughness: 1 })
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uFloor = this.floorMaps
       shader.uniforms.uTiles = this.floorScale
       shader.uniforms.uOutside = this.outdoors
+      shader.uniforms.uCalm = this.calmness
       Object.assign(shader.uniforms, this.materials.lights)
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -168,11 +171,16 @@ export class World {
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nuniform sampler2D uFloor;\nuniform float uOutside;\nvarying vec2 vFloor;\nvarying vec3 vGround;\nvec3 fSurface;\n${ROOMLIGHT}`,
+          `#include <common>\nuniform sampler2D uFloor;\nuniform float uOutside;\nuniform float uCalm;\nfloat grid(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat wide(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grid(i), grid(i + vec2(1.0, 0.0)), f.x), mix(grid(i + vec2(0.0, 1.0)), grid(i + 1.0), f.x), f.y); }\nvarying vec2 vFloor;\nvarying vec3 vGround;\nvec3 fSurface;\n${ROOMLIGHT}`,
         )
         .replace(
           '#include <map_fragment>',
-          '#include <map_fragment>\nfSurface = texture2D(uFloor, vFloor).rgb;',
+          `#ifdef USE_MAP
+vec3 fMean = texture2D(map, vFloor, 9.0).rgb;
+diffuseColor.rgb *= mix(fMean, texture2D(map, vFloor).rgb, uCalm);
+#endif
+diffuseColor.rgb *= 0.86 + 0.28 * wide(vGround.xz * 0.33) * wide(vGround.zx * 0.71 + 5.0);
+fSurface = texture2D(uFloor, vFloor).rgb;`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -180,7 +188,7 @@ export class World {
         )
         .replace(
           '#include <aomap_fragment>',
-          'reflectedLight.directSpecular *= 0.4; reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vGround, vec3(0.0, 1.0, 0.0));',
+          'reflectedLight.directSpecular *= 0.4; reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vGround, vec3(0.0, 1.0, 0.0)) + mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * moonLight(vGround);',
         )
         .replace(
           '#include <opaque_fragment>',
@@ -190,7 +198,7 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
         )
         .replace(
           '#include <normal_fragment_maps>',
-          'vec2 fb = (fSurface.xy * 2.0 - 1.0) * 1.6; normal = normalize((viewMatrix * vec4(fb.x, 1.0, -fb.y, 0.0)).xyz);',
+          'vec2 fb = (fSurface.xy * 2.0 - 1.0) * (0.5 + uCalm); normal = normalize((viewMatrix * vec4(fb.x, 1.0, -fb.y, 0.0)).xyz);',
         )
     }
     return m
@@ -205,6 +213,8 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
     const u = this.materials.uniforms
     u.uRunner.value.fromArray(room.runner)
     u.uTrim.value.fromArray(room.trim)
+    u.uTunnel.value.fromArray(room.tunnel)
+    this.calmness.value = room.calm
     u.uWall.value.fromArray(room.wall)
     this.key.color.fromArray(room.key)
     this.key.intensity = KEY * Math.PI
@@ -297,7 +307,7 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
     this.sparks.right.set(c.rx, 0, c.rz)
     this.sparks.up.set(c.ux, c.uy, c.uz)
     this.lens.position.set(c.ex, c.ey, c.ez)
-    this.lens.lookAt(c.tx, 0, c.tz)
+    this.lens.lookAt(c.tx, c.ty, c.tz)
     const fov = FOV * DEGREES
     if (this.lens.fov !== fov || this.lens.near !== 1) {
       this.lens.fov = fov

@@ -51,7 +51,11 @@ def door(b):        # the way out; ghosts walk in from the front
         c = ((p[0]+q[0])/2, 0, (p[1]+q[1])/2); b.box(c, (.40, .50, .30), STONE, .035, Y(-math.atan2(c[2]-1.30, c[0])))
     b.box((0, -.05, 2.24), (.36, .60, .42), STONE, .05); b.ball((0, -.36, 2.27), 1, SKIN, 10, 7, (.13, .10, .15))
     for s in (-1, 1): b.ball((s*.05, -.45, 2.29), .034, DARK, 6, 4)
-    b.slab([(-.80, .03), (.80, .03)] + arch(.80, 1.28), .34, .04, (12, (.25, .55, 1), PLASTER))
+    # The light fills the opening on both sides.
+    ring = [(-.80, .02), (.80, .02)] + arch(.80, 1.28, 17); part = (12, (.25, .55, 1), PLASTER)
+    for side in (-1, 1):
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            tri = [(0, 1.0), p, q] if side < 0 else [(0, 1.0), q, p]; b.quad([b.vert((x, .04*side, z)) for x, z in tri], part, [(-side*x + 1.6, z) for x, z in tri])
 
 CREAM = (1, (.80, .74, .62), PLASTER); GREEN2 = (1, (.035, .11, .03), BARK); MOSS = (1, (.06, .13, .03), BARK); BLACK = (4, (.03, .026, .035), WALNUT); GOLDLEAF = (2, (.95, .62, .20), METAL); SOIL = (1, (.06, .035, .02), BARK); INK = (1, (.10, .06, .04), LEATHER)
 T3 = lambda x, y, z: Matrix.Translation((x, y, z))
@@ -73,11 +77,12 @@ def petals(b, c, k, part, core, r):    # a rose or a round flower
         for i in range(n):
             a = TAU*(i + ring*.5)/n + r.uniform(-.1, .1); b.ball(Vector(c) + Vector((math.cos(a)*R*k, math.sin(a)*R*k, (.022 - .018*ring)*k)), 1, part, 6, 3, (.014*k, .032*k, .034*k), Z(a) @ Y(.25 + .45*ring))
 
-def post(b):
-    b.box((0, 0, .035), (.34, .34, .07), WOOD, .02)
-    b.lathe([(.145, .07), (.155, .10), (.12, .135), (.10, .16), (.125, .20), (.135, .25), (.115, .33), (.085, .44), (.078, .55), (.10, .60), (.135, .645), (.10, .69), (.082, .74), (.09, .82), (.135, .90), (.15, .93)], 14, WOOD, lambda a, t: (1 - .05*(math.cos(a*7) > 0)*(.30 < t < .56), 0), curve=3)
-    for z, r in ((.165, .112), (.59, .102), (.70, .098)): b.torus((0, 0, z), r, .014, BRASS, 16, 5)
-    b.box((0, 0, .965), (.33, .33, .07), WOOD, .02)
+def post(b):    # a block of a bridge, 1 high: a plinth, two panels on each side and a brass line
+    b.box((0, 0, .5), (1.06, .52, 1.0), WOOD, .008, n=1); b.box((0, 0, .06), (1.18, .52, .12), WOOD, .02); b.box((0, 0, .95), (1.16, .52, .10), WOOD, .02)
+    for s in (-1, 1):
+        for y in (-.255, 0, .255): b.box((s*.55, y, .5), (.06, .045 if y else .05, .80), WOOD, .012)
+        for y in (-.128, .128): b.box((s*.535, y, .5), (.035, .15, .58), WOOD, .016)
+        b.box((s*.585, 0, .875), (.016, .52, .024), BRASS, .004, n=1); b.box((s*.592, 0, .135), (.016, .52, .02), BRASS, .004, n=1)
 def candelabra(b):
     b.lathe([(.27, 0), (.285, .02), (.27, .05), (.19, .075), (.13, .10), (.075, .15), (.05, .20), (.085, .27), (.095, .33), (.05, .40), (.036, .52), (.034, .64), (.070, .70), (.080, .75), (.045, .81), (.036, .92), (.05, 1.02), (.09, 1.07), (.045, 1.12), (.04, 1.15), (.11, 1.185), (.115, 1.205), (.05, 1.20)], 26, BRASS, lambda a, t: (1 + .035*math.cos(a*6)*(t < .18), 0), curve=2)
     for i in range(3): a = TAU*i/3 + .3; b.ball((*P2(a, .25), .025), 1, BRASS, 9, 5, (.055, .035, .035), Z(a))
