@@ -152,9 +152,15 @@ export function act(root: ParentNode, a: Action): void {
   }
 }
 
+const STEER: ReadonlySet<Action> = new Set<Action>(['left', 'right', 'up', 'down'])
+
+function turnTo(a: Action | undefined): void {
+  director.turn(Number(a === 'right') - Number(a === 'left'))
+}
+
 function playAction(a: Action): void {
   if (a === 'left' || a === 'right') {
-    director.turn(a === 'left' ? -1 : 1)
+    turnTo(a)
   } else if (a === 'press') {
     director.shoot()
   } else if (a === 'swap' || a === 'down') {
@@ -189,6 +195,7 @@ export function useControls(root: RefObject<HTMLElement | null>): void {
     if (!el) {
       return
     }
+    const sides = new Set<Action>() // the turn keys that are down
     const down = (e: KeyboardEvent) => {
       const a = KEYS[e.code] ?? KEYS[e.key]
       if (!a || e.metaKey || e.ctrlKey || e.altKey) {
@@ -199,27 +206,38 @@ export function useControls(root: RefObject<HTMLElement | null>): void {
         return
       }
       e.preventDefault()
-      if (!(e.repeat && director.playing)) {
-        el.dataset.keys = ''
-        act(el, a)
+      // A key that stays down moves the focus on and on. It does nothing else again.
+      if (e.repeat && (director.playing || !STEER.has(a))) {
+        return
       }
+      el.dataset.keys = ''
+      if (a === 'left' || a === 'right') {
+        sides.add(a)
+      }
+      act(el, a)
     }
     const up = (e: KeyboardEvent) => {
       const a = KEYS[e.code] ?? KEYS[e.key]
-      if (a === 'left' || a === 'right') {
-        director.turn(0)
+      if ((a === 'left' || a === 'right') && sides.delete(a)) {
+        turnTo([...sides].at(-1))
       }
+    }
+    const away = () => {
+      sides.clear()
+      director.turn(0)
     }
     const pointer = () => {
       delete el.dataset.keys
     }
     globalThis.addEventListener('keydown', down)
     globalThis.addEventListener('keyup', up)
+    globalThis.addEventListener('blur', away)
     globalThis.addEventListener('pointerdown', pointer)
     const stop = pollGamepads(el)
     return () => {
       globalThis.removeEventListener('keydown', down)
       globalThis.removeEventListener('keyup', up)
+      globalThis.removeEventListener('blur', away)
       globalThis.removeEventListener('pointerdown', pointer)
       stop()
     }
@@ -229,12 +247,21 @@ export function useControls(root: RefObject<HTMLElement | null>): void {
 function pollGamepads(el: HTMLElement): () => void {
   let held = new Set<Action>()
   let frame = 0
+  let seen = false
   const read = () => {
     frame = requestAnimationFrame(read)
     const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard')
     if (!pad) {
+      if (seen) {
+        // It went away, maybe with the stick pushed.
+        seen = false
+        held = new Set()
+        director.stick(0, 0)
+        director.turn(0)
+      }
       return
     }
+    seen = true
     const now = new Set<Action>()
     for (const [i, a] of PAD) {
       if (pad.buttons[i]?.pressed) {

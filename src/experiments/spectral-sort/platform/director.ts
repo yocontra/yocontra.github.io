@@ -449,8 +449,11 @@ class Director {
     this.steer(dt)
     sound.tick(dt)
     feedback.tick(dt)
+    // The screen is dark until the room is there, so nothing walks before that.
     const stopped =
-      this.screen === 'pause' || (this.screen === 'settings' && this.under === 'pause')
+      !world.ready ||
+      this.screen === 'pause' ||
+      (this.screen === 'settings' && this.under === 'pause')
     const pace = stopped ? 0 : dt * feedback.speed
     if (!stopped) {
       this.play(pace, dt)

@@ -288,9 +288,14 @@ describe('powers and Banish', () => {
     s.lines[0].ghosts[1].power = POWER_SLOW
     shootAt(s, 1, 0)
     expect(s.pace(0)).toBeLessThan(normal * 0.5)
-    s.reverse = 1
+  })
+  it('a freed reverse ghost sends the line back', () => {
+    const s = still()
+    s.level.speed = 1
+    put(s.lines[0], '1002', 20)
+    s.lines[0].ghosts[1].power = POWER_REVERSE
+    shootAt(s, 1, 0)
     expect(s.pace(0)).toBeLessThan(0)
-    expect(POWER_REVERSE).toBe(2)
   })
   it('a burst frees the ghosts around it', () => {
     const s = still()
@@ -312,6 +317,29 @@ describe('powers and Banish', () => {
     shootAt(s, 3, 0)
     expect(s.charge).toBe(0)
     expect(s.lines[0].count).toBeLessThan(5)
+  })
+})
+describe('shots in the air', () => {
+  it('three shots can fly, and no more', () => {
+    const s = still()
+    for (let i = 0; i < 4; i++) {
+      s.aim(-20, 0)
+      Reflect.set(s, 'cool', 0)
+      expect(s.fire()).toBe(i < 3)
+    }
+    expect(s.flights.length).toBe(3)
+  })
+  it('a second landing does not stop the first', () => {
+    const s = still()
+    put(s.lines[0], '3110012', 22)
+    for (let i = 0; i < 4; i++) {
+      s.aim(-20, 0)
+      s.fire()
+      tick(s, 0.18)
+    }
+    tick(s, 2)
+    expect(s.shots).toBeGreaterThanOrEqual(3)
+    expect(s.flights.length).toBe(0)
   })
 })
 describe('run', () => {
@@ -375,17 +403,6 @@ describe('run', () => {
     expect(s.held).toBeLessThan(3)
     expect(s.next).toBeLessThan(3)
     expect(lv.colors).toBe(5)
-  })
-  it('three shots can fly, and a second landing does not cut a chain', () => {
-    const s = still()
-    put(s.lines[0], '3110012', 22)
-    for (let i = 0; i < 4; i++) {
-      s.aim(-20, 0)
-      s.fire()
-      tick(s, 0.18)
-    }
-    expect(s.shots).toBeGreaterThanOrEqual(3)
-    expect(s.flights.length).toBeLessThanOrEqual(3)
   })
   it('the boss leads, is hurt by matches beside it, and gives up', () => {
     const s = still()

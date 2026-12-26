@@ -12,6 +12,7 @@ import {
   SpotLight,
   type Texture,
   type WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three'
 import { GHOSTS, type ModelName } from '../config/models.ts'
 import type { Room } from '../config/rooms.ts'
@@ -204,8 +205,10 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     return m
   }
 
+  private reflections: WebGLRenderTarget | null = null
+
   setRoom(room: Room): void {
-    if (this.room === room) {
+    if (this.room?.name === room.name) {
       return
     }
     this.room = room
@@ -221,8 +224,9 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     this.sky.color.fromArray(room.sky)
     this.sky.groundColor.fromArray(room.ground)
     this.sky.intensity = Math.PI * 0.55
-    this.scene.environment?.dispose()
-    this.scene.environment = makeEnvironment(this.gl, room)
+    this.reflections?.dispose()
+    this.reflections = makeEnvironment(this.gl, room)
+    this.scene.environment = this.reflections.texture
     this.scene.environmentIntensity = 0.75
     this.floorScale.value = room.scale
     const outside = room.walls.long.length === 0

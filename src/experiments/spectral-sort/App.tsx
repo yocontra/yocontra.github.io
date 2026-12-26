@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useAppLifecycle } from '../shared/platform/device.ts'
 import { Game } from './Game.tsx'
 import { sound } from './platform/audio.ts'
@@ -28,6 +28,7 @@ function useSplash(ready: boolean): void {
 export default function App() {
   const s = useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot)
   const [drawn, setDrawn] = useState(false)
+  const onRendered = useCallback(() => setDrawn(true), [])
   const root = useRef<HTMLDivElement>(null)
   useSplash(drawn && s.ready)
   useControls(root)
@@ -45,7 +46,7 @@ export default function App() {
   const pausedSettings = s.screen === 'settings' && s.under === 'pause'
   return (
     <div className="spectral" ref={root} data-screen={s.screen}>
-      <Game onRendered={() => setDrawn(true)} />
+      <Game onRendered={onRendered} />
       <div className="sp-danger" data-on={s.danger && s.screen === 'play'} aria-hidden="true" />
       {inPlay || pausedSettings ? <Hud s={s} live={s.screen === 'play'} /> : null}
       {(s.screen === 'title' || (s.screen === 'settings' && s.under === 'title')) && (

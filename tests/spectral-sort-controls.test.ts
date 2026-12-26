@@ -2,6 +2,16 @@ import { beforeEach, describe, expect, test as it, mock } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import type { Action } from '../src/experiments/spectral-sort/platform/input.ts'
 
+/** A page of its own for the saved game. */
+const kept = new Map<string, string>()
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => kept.set(k, v),
+    removeItem: (k: string) => kept.delete(k),
+  },
+})
 // Only Vite can fill the tables of files.
 mock.module('../src/experiments/spectral-sort/assets/files.ts', () => ({
   SOUNDS: {},
@@ -22,9 +32,12 @@ mock.module('../src/experiments/spectral-sort/scene/stage.ts', () => ({
 }))
 const { director } = await import('../src/experiments/spectral-sort/platform/director.ts')
 const { act, KEYS, PAD } = await import('../src/experiments/spectral-sort/platform/input.ts')
+const { saveStore, openLevel } = await import('../src/experiments/spectral-sort/platform/save.ts')
+const { WON, LOST } = await import('../src/experiments/spectral-sort/simulation/sim.ts')
 const { Camera } = await import('../src/experiments/spectral-sort/scene/camera.ts')
 type World = Parameters<typeof director.attach>[0]
-director.attach({ camera: new Camera(), sync: () => undefined, ready: true } as unknown as World)
+const world = { camera: new Camera(), sync: () => undefined, ready: true }
+director.attach(world as unknown as World)
 
 const page = { querySelectorAll: () => [] } as unknown as ParentNode
 const press = (code: string) => act(page, KEYS[code] as Action)
@@ -88,6 +101,39 @@ describe('spectral-sort controls', () => {
     expect(screen()).toBe('play')
     run(0.5)
     expect(director.sim.time).toBeGreaterThan(time)
+  })
+
+  it('saves a win with its stars and opens the next level', () => {
+    const { sim } = director
+    sim.candles = sim.level.candles - 1
+    sim.score = 1234
+    sim.state = WON
+    run(6)
+    expect(screen()).toBe('won')
+    const save = saveStore.load()
+    expect(save.stars[0]).toBe(2)
+    expect(save.best[0]).toBe(1234)
+    expect(openLevel(save)).toBe(1)
+  })
+
+  it('shows a loss and does not give stars for it', () => {
+    director.check(3)
+    run(1)
+    director.sim.state = LOST
+    run(6)
+    expect(screen()).toBe('lost')
+    expect(saveStore.load().stars[3]).toBe(0)
+  })
+
+  it('waits in the dark until the room is there', () => {
+    const { sim } = director
+    const before = sim.time
+    world.ready = false
+    run(1)
+    expect(sim.time).toBe(before)
+    world.ready = true
+    run(1)
+    expect(sim.time).toBeGreaterThan(before)
   })
 
   it('gives a gamepad every action that a key has in a level', () => {

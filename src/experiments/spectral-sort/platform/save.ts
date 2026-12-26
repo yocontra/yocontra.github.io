@@ -1,4 +1,5 @@
 import { createGameSaveStore } from '../../shared/platform/storage.ts'
+import { asRecord, readBool } from '../../shared/utils/validate.ts'
 import { LEVELS, PER_ROOM } from '../config/levels.ts'
 
 const VERSION = 1
@@ -30,18 +31,15 @@ export interface SpectralSettings {
 
 const DEFAULTS: SpectralSettings = { music: 7, sound: 9, haptics: true, calm: false, difficulty: 1 }
 
-type Loose = Readonly<Record<string, unknown>>
-const record = (v: unknown): Loose => (typeof v === 'object' && v !== null ? (v as Loose) : {})
 const whole = (v: unknown, max: number, other = 0): number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : other
-const flag = (v: unknown, other: boolean): boolean => (typeof v === 'boolean' ? v : other)
 const list = (v: unknown, max: number): number[] =>
   Array.from({ length: LEVELS }, (_, i) => whole(Array.isArray(v) ? v[i] : 0, max))
 
 /** Every value that is missing or wrong gets its first value again. */
 export function validateSave(raw: unknown): SpectralSave {
-  const r = record(raw)
-  const s = record(r.settings)
+  const r = asRecord(raw) ?? {}
+  const s = asRecord(r.settings) ?? {}
   return {
     version: VERSION,
     stars: list(r.stars, 3),
@@ -57,8 +55,8 @@ export function validateSave(raw: unknown): SpectralSave {
     settings: {
       music: whole(s.music, 10, DEFAULTS.music),
       sound: whole(s.sound, 10, DEFAULTS.sound),
-      haptics: flag(s.haptics, DEFAULTS.haptics),
-      calm: flag(s.calm, DEFAULTS.calm),
+      haptics: readBool(s.haptics, DEFAULTS.haptics),
+      calm: readBool(s.calm, DEFAULTS.calm),
       difficulty: whole(s.difficulty, 2, DEFAULTS.difficulty),
     },
   }

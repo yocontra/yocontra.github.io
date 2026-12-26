@@ -128,6 +128,7 @@ export function loadTile(name: string, linear = false): Promise<Texture> {
       return map
     })
     kept.set(name, t)
+    t.catch(() => kept.delete(name)) // the next room can try again
   }
   return t
 }

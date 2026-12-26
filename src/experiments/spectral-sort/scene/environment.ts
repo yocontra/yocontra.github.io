@@ -7,8 +7,8 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Scene,
-  type Texture,
   type WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three'
 import type { Room } from '../config/rooms.ts'
 
@@ -19,7 +19,7 @@ const color = (c: readonly number[], k: number) =>
  * The room as metal and polish see it: a dark floor, a cool ceiling, a row of warm lamps on the walls and tall windows.
  * Small bright shapes on a dark ground give brass its sharp highlights.
  */
-export function makeEnvironment(gl: WebGLRenderer, room: Room): Texture {
+export function makeEnvironment(gl: WebGLRenderer, room: Room): WebGLRenderTarget {
   const scene = new Scene()
   const box = new BoxGeometry(20, 10, 20)
   const side = new MeshBasicMaterial({ color: color(room.sky, 0.7), side: BackSide })
@@ -52,5 +52,5 @@ export function makeEnvironment(gl: WebGLRenderer, room: Room): Texture {
   for (const m of [side, top, bottom, warm, cool]) {
     m.dispose()
   }
-  return target.texture
+  return target
 }
