@@ -1,5 +1,7 @@
 import {
+  BufferGeometry,
   Color,
+  Float32BufferAttribute,
   Group,
   HemisphereLight,
   Mesh,
@@ -22,7 +24,7 @@ import { Carpet } from './carpet.ts'
 import { makeEnvironment } from './environment.ts'
 import { type Library, loadFloor } from './library.ts'
 import { makeMaterials, type SpectralMaterials } from './material.ts'
-import { CANDLES, FINISH, FINISH_PARS, FLOORLIGHT, MIST } from './shaders.ts'
+import { CANDLES, FINISH, FINISH_PARS, FLOORLIGHT, MIST, MOONS } from './shaders.ts'
 import { Sparks } from './sparks.ts'
 import { buildWalls, flicker, WALL_X, WALL_Z } from './walls.ts'
 
@@ -32,6 +34,23 @@ const FLOOR_TONE = 0.72
 const NIGHT_AIR = [0.035, 0.062, 0.095] as const
 const LAMP = 0.6
 const DEGREES = 180 / Math.PI
+
+/** One sheet for each window. The shader finds its place. */
+function makeShafts(material: ShaderMaterial): Mesh {
+  const g = new BufferGeometry()
+  const ends: number[] = []
+  const index: number[] = []
+  for (let i = 0; i < MOONS; i++) {
+    ends.push(-1, 0, i, 1, 0, i, -1, 1, i, 1, 1, i)
+    index.push(...[0, 1, 2, 2, 1, 3].map((k) => i * 4 + k))
+  }
+  g.setAttribute('aEnd', new Float32BufferAttribute(ends, 3))
+  g.setIndex(index)
+  const m = new Mesh(g, material)
+  m.frustumCulled = false
+  m.renderOrder = 3
+  return m
+}
 
 /** Everything that three.js draws: the room, the models, the lights and the sparks. */
 export class World {
@@ -122,6 +141,7 @@ export class World {
     )
     this.mist.position.y = 0.42
     this.group.add(this.mist)
+    this.group.add(makeShafts(this.materials.shaft))
     this.group.add(this.key, this.key.target, this.sky, this.floor)
     this.group.add(this.actors.group, this.props.group, this.walls.group, this.sparks.mesh)
     this.shadowsUseSmallModels()
@@ -253,6 +273,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     this.floor.geometry = outside ? this.ground : this.inside
     this.mist.visible = outside
     this.outdoors.value = outside ? 1 : 0
+    this.materials.lights.uPolish.value = outside ? 0 : 1
     this.scene.background = outside
       ? new Color(...NIGHT_AIR)
       : new Color().fromArray(room.ground).multiplyScalar(0.12)

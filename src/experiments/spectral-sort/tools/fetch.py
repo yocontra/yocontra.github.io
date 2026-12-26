@@ -18,7 +18,7 @@ def one(s):
             open(p,'wb').write(b)
         out.append(f'{m} {os.path.getsize(p)//1024}K')
     return f'{s}: '+', '.join(out)
-SCANS='herringbone_parquet diagonal_parquet wood_floor_worn floor_tiles_06 marble_01 monastery_stone_floor cobblestone_floor_04 forrest_ground_01 hessian_230 walnut_veneer metal_plate_02 velour_velvet plaster_grey_04 brown_leather'.split()
+SCANS='herringbone_parquet diagonal_parquet wood_floor_worn floor_tiles_06 marble_01 monastery_stone_floor cobblestone_floor_04 forrest_ground_01 rough_linen walnut_veneer metal_plate_02 velour_velvet plaster_grey_04 brown_leather'.split()
 GROWN='worn_rock_natural_01 bark_willow'.split()
 os.makedirs(root,exist_ok=True)
 with ThreadPoolExecutor(5) as ex:

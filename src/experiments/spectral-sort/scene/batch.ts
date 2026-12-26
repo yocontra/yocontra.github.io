@@ -7,6 +7,7 @@ import {
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
   Mesh,
+  type ShaderMaterial,
 } from 'three'
 import type { ModelName } from '../config/models.ts'
 import type { SpectralMaterials } from './material.ts'
@@ -24,13 +25,14 @@ const PARTS = ['aPlace', 'aTint', 'aShape', 'aExtra', 'aHead', 'aLimbs'] as cons
 export class ModelBatch {
   readonly mesh: Mesh
   readonly shade: Mesh | null
-  readonly halo: Mesh | null
+  readonly fire: Mesh | null
+  readonly glint: Mesh | null
   count = 0
   data: Float32Array
   private buffer: InstancedInterleavedBuffer
   private readonly geometry: InstancedBufferGeometry
   private readonly shadeGeometry: InstancedBufferGeometry | null
-  private readonly haloGeometry: InstancedBufferGeometry | null
+  private readonly fireGeometry: InstancedBufferGeometry | null
 
   /** `simple` is a small copy of the model that only makes the shadow. */
   constructor(
@@ -41,8 +43,9 @@ export class ModelBatch {
   ) {
     this.data = new Float32Array(room * STRIDE)
     this.buffer = new InstancedInterleavedBuffer(this.data, STRIDE)
-    this.geometry = toGeometry(shape)
-    this.shadeGeometry = simple ? toGeometry(simple) : null
+    const { flames, solid } = findFlames(shape)
+    this.geometry = toGeometry(shape, solid)
+    this.shadeGeometry = simple ? toGeometry(simple, findFlames(simple).solid) : null
     this.mesh = toMesh(this.geometry, materials)
     this.mesh.castShadow = !simple
     this.shade = this.shadeGeometry ? toMesh(this.shadeGeometry, materials) : null
@@ -50,19 +53,25 @@ export class ModelBatch {
       this.shade.castShadow = true
       this.shade.visible = false
     }
-    this.haloGeometry = toHalos(shape)
-    this.halo = this.haloGeometry ? new Mesh(this.haloGeometry, materials.halo) : null
-    if (this.halo) {
-      this.halo.frustumCulled = false
-      this.halo.matrixAutoUpdate = false
-      this.halo.renderOrder = 9
+    this.fireGeometry = toFire(shape, flames)
+    const flat = (material: ShaderMaterial, order: number) => {
+      if (!this.fireGeometry) {
+        return null
+      }
+      const m = new Mesh(this.fireGeometry, material)
+      m.frustumCulled = false
+      m.matrixAutoUpdate = false
+      m.renderOrder = order
+      return m
     }
+    this.fire = flat(materials.fire, 9)
+    this.glint = flat(materials.glint, 2)
     this.attach()
   }
 
   private attach(): void {
     this.buffer.setUsage(DynamicDrawUsage)
-    for (const g of [this.geometry, this.shadeGeometry, this.haloGeometry]) {
+    for (const g of [this.geometry, this.shadeGeometry, this.fireGeometry]) {
       PARTS.forEach((name, i) => {
         g?.setAttribute(name, new InterleavedBufferAttribute(this.buffer, 4, i * 4))
       })
@@ -78,7 +87,7 @@ export class ModelBatch {
       // A buffer on the GPU cannot grow, so the geometry gets a new one.
       this.geometry.dispose()
       this.shadeGeometry?.dispose()
-      this.haloGeometry?.dispose()
+      this.fireGeometry?.dispose()
       this.buffer = new InstancedInterleavedBuffer(more, STRIDE)
       this.attach()
     }
@@ -91,9 +100,12 @@ export class ModelBatch {
     if (this.shadeGeometry) {
       this.shadeGeometry.instanceCount = this.count
     }
-    if (this.halo && this.haloGeometry) {
-      this.haloGeometry.instanceCount = this.count
-      this.halo.visible = this.count > 0
+    if (this.fire && this.fireGeometry) {
+      this.fireGeometry.instanceCount = this.count
+      this.fire.visible = this.count > 0
+      if (this.glint) {
+        this.glint.visible = this.count > 0
+      }
     }
     if (this.count > 0) {
       this.buffer.clearUpdateRanges()
@@ -105,13 +117,13 @@ export class ModelBatch {
   dispose(): void {
     this.geometry.dispose()
     this.shadeGeometry?.dispose()
-    this.haloGeometry?.dispose()
+    this.fireGeometry?.dispose()
   }
 }
 
-function toGeometry(shape: ModelShape): InstancedBufferGeometry {
+function toGeometry(shape: ModelShape, triangles: number[]): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry()
-  g.setIndex(shape.index)
+  g.setIndex(triangles)
   for (const [name, attribute] of Object.entries(shape.attributes)) {
     g.setAttribute(name, attribute)
   }
@@ -120,65 +132,89 @@ function toGeometry(shape: ModelShape): InstancedBufferGeometry {
 
 const FLAME = 3 // the material kind of everything that burns or shines
 const BURNING = new Set([4, 6]) // the bones of flames
-const APART = 0.2
 
-/** Finds the flames of a model and makes a square for the glow of each one. Null without flames. */
-function toHalos(shape: ModelShape): InstancedBufferGeometry | null {
-  const { position, normal, aColor, aRig, aKind } = shape.attributes
-  if (!(position && normal && aColor && aRig && aKind)) {
-    return null
+/** Where a flame stands in its model. */
+interface Flame {
+  readonly from: number // one of its vertices
+  readonly base: readonly [number, number, number]
+  readonly tip: readonly [number, number, number]
+}
+
+/** The model marks each flame with a small solid. Finds them, and leaves the other triangles in `solid`. */
+function findFlames(shape: ModelShape): { flames: Flame[]; solid: number[] } {
+  const { position, aRig, aKind } = shape.attributes
+  const solid: number[] = []
+  const parent = new Map<string, string>()
+  const root = (key: string): string => {
+    let k = key
+    while ((parent.get(k) ?? k) !== k) {
+      k = parent.get(k) ?? k
+    }
+    return k
   }
-  const flames: { from: number; x: number; y: number; z: number; n: number; top: number }[] = []
-  for (let i = 0; i < position.count; i++) {
-    if (Math.round(aKind.getX(i)) !== FLAME || !BURNING.has(aRig.getY(i))) {
+  const { index } = shape
+  if (!(position && aRig && aKind && index)) {
+    return { flames: [], solid }
+  }
+  // Vertices at the same place belong together, also when their normals are different.
+  const key = (i: number) =>
+    [position.getX(i), position.getY(i), position.getZ(i)].map((v) => v.toFixed(3)).join()
+  const burning = new Map<string, number>()
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
+    const [a = 0] = corners
+    if (Math.round(aKind.getX(a)) !== FLAME || !BURNING.has(aRig.getY(a))) {
+      solid.push(...corners)
       continue
     }
-    const x = position.getX(i)
-    const y = position.getY(i)
-    const z = position.getZ(i)
-    let f = flames.find((o) => Math.hypot(o.x / o.n - x, o.y / o.n - y, o.z / o.n - z) < APART)
-    if (!f) {
-      f = { from: i, x: 0, y: 0, z: 0, n: 0, top: 0 }
-      flames.push(f)
+    const home = root(key(a))
+    parent.set(home, home)
+    for (const c of corners) {
+      parent.set(root(key(c)), home)
+      burning.set(key(c), c)
     }
-    f.x += x
-    f.y += y
-    f.z += z
-    f.n++
-    f.top = Math.max(f.top, Math.hypot(f.x / f.n - x, f.y / f.n - y, f.z / f.n - z))
   }
-  if (flames.length === 0) {
+  const groups = new Map<string, number[]>()
+  for (const [k, i] of burning) {
+    const home = root(k)
+    groups.set(home, [...(groups.get(home) ?? []), i])
+  }
+  const flames = [...groups.values()].map((all): Flame => {
+    const at = (i: number) => [position.getX(i), position.getY(i), position.getZ(i)] as const
+    const byHeight = all.map(at).sort((a, b) => a[1] - b[1])
+    const tip = byHeight.at(-1) ?? [0, 0, 0]
+    return { from: all[0] ?? 0, base: [tip[0], byHeight[0]?.[1] ?? 0, tip[2]], tip }
+  })
+  return { flames, solid }
+}
+
+/** A square for each flame. The shader draws the fire and its glow on it. Null without flames. */
+function toFire(shape: ModelShape, flames: readonly Flame[]): InstancedBufferGeometry | null {
+  const { aColor, aRig, aKind } = shape.attributes
+  if (!(aColor && aRig && aKind) || flames.length === 0) {
     return null
   }
   const g = new InstancedBufferGeometry()
-  const each = (size: number, of: (f: (typeof flames)[number], corner: number) => number[]) =>
-    new Float32BufferAttribute(
-      flames.flatMap((f) => [0, 1, 2, 3].flatMap((c) => of(f, c))),
-      size,
+  const each = (name: string, size: number, of: (f: Flame, corner: number) => readonly number[]) =>
+    g.setAttribute(
+      name,
+      new Float32BufferAttribute(
+        flames.flatMap((f) => [0, 1, 2, 3].flatMap((c) => [...of(f, c)])),
+        size,
+      ),
     )
-  const same = (a: BufferAttribute) =>
-    each(4, (f) => [0, 1, 2, 3].map((k) => a.getComponent(f.from, k)))
-  g.setAttribute(
-    'position',
-    each(3, (f) => [f.x / f.n, f.y / f.n, f.z / f.n]),
-  )
-  g.setAttribute(
-    'normal',
-    each(3, () => [0, 1, 0]),
-  )
-  g.setAttribute('aRig', same(aRig))
-  g.setAttribute('aKind', same(aKind))
-  g.setAttribute(
-    'aCorner',
-    each(2, (_, c) => [(c % 2) * 2 - 1, c > 1 ? 1 : -1]),
-  )
-  g.setAttribute(
-    'aGlow',
-    each(4, (f) => [
-      ...[0.26, 0.16, 0.1].map((k, i) => k * aColor.getComponent(f.from, i) ** 2),
-      0.24 + Math.min(0.4, f.top * 1.5),
-    ]),
-  )
+  each('position', 3, (f, c) => (c > 1 ? f.tip : f.base))
+  each('normal', 3, () => [0, 1, 0])
+  // Only the tip bends in the wind.
+  each('aRig', 4, (f, c) => [aRig.getX(f.from), aRig.getY(f.from), c > 1 ? 255 : 0, 0])
+  each('aKind', 4, (f) => [0, 1, 2, 3].map((k) => aKind.getComponent(f.from, k)))
+  each('aCorner', 2, (_, c) => [(c % 2) * 2 - 1, c > 1 ? 1 : -1])
+  // Height, a number of its own, and 1 for green ghost fire.
+  each('aFire', 3, (f) => [
+    f.tip[1] - f.base[1],
+    (f.base[0] * 7.3 + f.base[2] * 3.1) % 1,
+    aColor.getY(f.from) > aColor.getX(f.from) ? 1 : 0,
+  ])
   g.setIndex(flames.flatMap((_, i) => [0, 1, 2, 2, 1, 3].map((k) => i * 4 + k)))
   return g
 }
@@ -263,8 +299,11 @@ export class Batch {
       if (m.shade) {
         this.group.add(m.shade)
       }
-      if (m.halo) {
-        this.group.add(m.halo)
+      if (m.fire) {
+        this.group.add(m.fire)
+      }
+      if (m.glint) {
+        this.group.add(m.glint)
       }
     }
     this.now = m

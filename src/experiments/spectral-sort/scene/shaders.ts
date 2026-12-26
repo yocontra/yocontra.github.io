@@ -31,15 +31,11 @@ Pose posed() {
   float w = aRig.z / 255.0;
   float eye = aRig.w / 255.0 * 2.0;
   float t = uTime;
-  bool flame = aKind.x > 2.5 && aKind.x < 3.5;
   if (aTint.w < 0.5) {
-    // Furniture: 4 is a plant or a flag in the air, 5 is a pendulum below its pivot, 6 is a flame.
+    // Furniture: 4 is a plant or a flag in the air, 5 is a pendulum below its pivot.
     float phase = aPlace.x * 1.7 + aPlace.z;
     if (bone == 4) { o.p.x += sin(t * 1.3 + phase + o.p.y * 1.5) * 0.045 * w; o.p.z += cos(t * 1.1 + phase) * 0.03 * w; }
     if (bone == 5) { o.p.x += (eye - o.p.y) * sin(t * 3.1 + phase) * 0.16 * w; }
-    if (flame && bone == 6) {
-      o.p.x += sin(t * 11.0 + phase * 5.0 + o.p.y * 9.0) * 0.022 * w; o.p.y += sin(t * 17.0 + phase * 3.0) * 0.03 * w;
-    }
     return o;
   }
   float s = sin(aShape.w); float c = cos(aShape.w);
@@ -51,7 +47,6 @@ Pose posed() {
     float bend = (o.p.y - 0.93) * w;
     o.p.x -= aLimbs.z * bend * 1.5; o.p.z -= aLimbs.w * bend * 1.5;
     o.p.y -= (abs(aLimbs.z) + abs(aLimbs.w)) * bend * 0.35;
-    if (flame) { o.p.x += sin(t * 13.0 + aPlace.w + aShape.w + o.p.y * 10.0) * 0.03 * w; o.p.y += sin(t * 19.0 + aShape.w) * 0.02 * w; }
   }
   if (bone == 1 || bone == 4 || bone == 5) {
     vec3 e = aHead.xyz * (bone == 1 ? w : 1.0);
@@ -93,13 +88,13 @@ Pose placed() {
 
 /**
  * Material kinds: 0 cloth, 1 matte, 2 metal, 3 flame, 4 polish, 6 carpet, 7 wallpaper, 8 tiles,
- * 9 colored glass, 10 night window, 11 mirror, 12 the light behind the door, 13 portrait.
+ * 9 colored glass, 10 night window, 11 mirror, 12 the light behind the door, 13 portrait, 14 globe.
  */
 export const SURFACE = /* glsl */ `
 varying vec3 vPlace;
 varying vec3 vWay;
 varying vec4 vPaint;
-varying vec4 vTone; varying vec4 vRoom;
+varying vec4 vTone; varying vec4 vRoom; varying float vHigh;
 varying vec2 vLight;
 varying vec2 vTile;
 flat varying vec2 vKind;
@@ -107,7 +102,6 @@ uniform float uTime;
 uniform float uDanger;
 uniform vec3 uRunner;
 uniform vec3 uTrim;
-varying float vFire;
 uniform vec3 uWall;
 uniform mediump sampler2DArray uSurfaces;
 vec3 sBase; float sRough; float sMetal; float sAo; vec3 sTex; float sGlow; float sCarpet;
@@ -115,7 +109,8 @@ void carpet(vec3 q);
 void wallpaper();
 void glaze();
 void painting();
-float sGlass; vec3 night(vec2 q); vec3 mirrored(vec2 q); vec3 beyond();
+void globeMap();
+float sGlass; float misty(vec2 p); vec3 night(vec2 q); vec3 mirrored(vec2 q); vec3 beyond();
 // Strength of the relief and of the tone for each layer: linen, walnut, metal, stone, velvet, bark, plaster, leather.
 const float RELIEF[8] = float[8](1.5, 0.5, 0.5, 1.3, 1.2, 1.6, 0.7, 1.1);
 const float TONE[8] = float[8](0.85, 1.2, 1.1, 1.1, 1.0, 1.1, 0.8, 1.0);
@@ -140,10 +135,12 @@ void readSurface() {
   sGlass = step(8.5, kind) * step(kind, 12.5);
   if (kind > 6.5 && kind < 7.5) { wallpaper(); }
   if (kind > 7.5 && kind < 8.5) { glaze(); }
-  if (kind > 12.5) { painting(); tone = mix(1.0, tone, 0.35); }
+  if (kind > 13.5) { globeMap(); tone = mix(1.0, tone, 0.5); }
+  else if (kind > 12.5) { painting(); tone = mix(1.0, tone, 0.35); }
   if (sGlass > 0.5) { sRough = 0.10; if (kind > 10.5) { sGlass = 0.0; sGlow = kind > 11.5 ? -3.0 : -2.0; sBase = vec3(0.01); sRough = 0.3; } tone = 1.0; if (kind > 9.5 && kind < 10.5) { sGlass = 0.0; sGlow = -1.0; sBase = vec3(0.004); } }
   sBase *= max(tone, 0.12);
-  if (vFire > 0.001) { sBase = vec3(0.0); sRough = 1.0; }
+  // Less light reaches a ghost near the floor, so the body gets a form.
+  if (vTone.w > 0.5) { sBase *= mix(0.50, 1.10, smoothstep(0.0, 0.85, vHigh)); }
 }
 vec3 bumped() {
   // The directions of the texture come from how position and coordinates change between pixels.
@@ -159,19 +156,15 @@ vec3 bumped() {
 vec3 ownLight(vec3 n, vec3 v) {
   float cloth = 1.0 - step(0.5, vKind.x);
   float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.6) * vTone.w;
-  vec3 c = vTone.rgb * (rim * 0.42 + 0.02 * vTone.w * cloth) + vTone.rgb * vLight.x * (0.22 + rim);
+  // Fine hairs on the cloth catch the light at the edge.
+  vec3 fuzz = mix(vTone.rgb, vec3(0.75, 0.80, 1.0), 0.28) * (0.75 + 0.5 * sTex.x);
+  vec3 c = fuzz * rim * mix(0.30, 0.50, cloth) + vTone.rgb * vLight.x * (0.22 + rim);
   float flicker = 0.9 + 0.1 * sin(uTime * 11.0 + vPlace.x * 7.0 + vPlace.z * 5.0);
   if (sGlow > 0.5) {
-    // A flame: blue at the wick, a white heart, then gold, and red at the thin edge and the tip.
-    float heart = clamp(dot(n, v), 0.0, 1.0);
-    float lick = vFire + 0.10 * sin(uTime * 9.0 + vPlace.y * 14.0 + vPlace.x * 9.0);
-    float heat = clamp(1.12 - lick * 1.15 - (1.0 - heart) * 0.75, 0.0, 1.0);
-    vec3 fire = mix(vec3(0.75, 0.035, 0.003), vec3(1.35, 0.26, 0.012), smoothstep(0.0, 0.38, heat));
-    fire = mix(fire, vec3(1.7, 0.78, 0.10), smoothstep(0.34, 0.70, heat));
-    fire = mix(fire, vec3(2.1, 1.65, 0.75), smoothstep(0.70, 1.0, heat));
-    fire = mix(vec3(0.20, 0.24, 0.9), fire, smoothstep(0.0, 0.16, vFire + 0.02));
-    if (vPaint.y > vPaint.x) { fire = fire.bgr * vec3(0.45, 1.0, 0.0) + fire.r * vec3(0.02, 0.75, 0.42); } // ghost fire is green
-    c += mix(vPaint.rgb * vPaint.rgb * vec3(2.3, 1.75, 1.3), fire, step(0.001, vFire)) * flicker;
+    vec3 shine_ = vPaint.rgb * vPaint.rgb * vec3(2.3, 1.75, 1.3) * flicker;
+    // Ghost light moves behind the glass like mist.
+    if (vPaint.y > vPaint.x * 1.5) { shine_ *= 0.35 + 1.9 * misty(vec2(vPlace.x + vPlace.z, vPlace.y * 1.4) * 2.6 - vec2(uTime * 0.12, uTime * 0.35)); }
+    c += shine_;
   }
   if (sGlow < -2.5) { c += beyond(); }
   else if (sGlow < -1.5) { c += mirrored(vTile); }
@@ -271,6 +264,31 @@ void painting() {
   else { c = mix(c, vec3(0.50, 0.44, 0.42) * lit, inked(max(oval(q - vec2(0.0, 0.17), vec2(0.19, 0.16 + 0.012 * sin(atan(q.y - 0.17, q.x) * 18.0))), 0.19 - q.y), w)); }
   sBase = c * (0.88 + 0.16 * brush); sRough = 0.36;
 }
+float misty(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+/** An old map of the earth: land in faded inks with dark coasts, a green sea with wave lines, and a net of thin lines. */
+void globeMap() {
+  float lon = vTile.x * 6.2832; float lat = (vTile.y - 0.5) * 3.1416;
+  vec3 d = vec3(cos(lon) * cos(lat), sin(lon) * cos(lat), sin(lat));
+  vec2 a = d.xy * 1.5 + d.z * 1.1 + 4.3; vec2 b = d.yz * 1.7 - d.x * 0.8 + 9.1;
+  float h = misty(a) * 0.36 + misty(b) * 0.36 + misty(a * 2.7 + b) * 0.17 + misty(b * 6.1 + a) * 0.08 + misty(a * 13.0) * 0.04 - 0.49;
+  float w = fwidth(h) + 0.003;
+  float land = smoothstep(-w, w, h);
+  float zone = misty(a * 1.9 + 31.0);
+  vec3 ink = zone < 0.38 ? vec3(0.40, 0.20, 0.065) : zone < 0.56 ? vec3(0.42, 0.31, 0.10) : vec3(0.20, 0.23, 0.075);
+  vec3 sea = vec3(0.045, 0.125, 0.125) * (0.85 + 0.3 * misty(b * 3.0));
+  sea *= 1.0 + 0.5 * smoothstep(0.6, 1.0, sin(h * 210.0)) * smoothstep(-0.075, -0.01, h);
+  vec3 c = mix(sea, ink * (0.8 + 0.5 * misty(a * 9.0)), land);
+  c = mix(c, vec3(0.035, 0.018, 0.010), (1.0 - smoothstep(0.004, 0.004 + w * 1.6, abs(h))) * 0.9);
+  c = mix(c, vec3(0.52, 0.46, 0.34), smoothstep(1.22, 1.30, abs(lat) + 0.10 * misty(a * 5.0)));
+  vec2 net = abs(fract(vec2(vTile.x * 24.0, vTile.y * 12.0)) - 0.5); vec2 e = fwidth(vec2(vTile.x * 24.0, vTile.y * 12.0));
+  vec2 line = smoothstep(0.5 - e * 1.3, vec2(0.5), net) * step(e, vec2(0.35));
+  c = mix(c, vec3(0.30, 0.20, 0.08), max(line.x * step(abs(lat), 1.35), line.y) * 0.42);
+  sBase = c; sRough = 0.30;
+}
 void glaze() {
   vec2 q = vTile / vec2(0.40, 0.20);
   q.x += 0.5 * mod(floor(q.y), 2.0);
@@ -345,19 +363,26 @@ vec3 night(vec2 q) {
   float h = clamp(q.y / 5.0, 0.0, 1.2);
   vec3 c = mix(vec3(0.20, 0.42, 0.62), vec3(0.030, 0.065, 0.20), smoothstep(0.15, 1.0, h));
   vec2 m = q - vec2(2.05, 3.75);
-  c += vec3(0.55, 0.62, 0.70) * exp(-dot(m, m) * 0.9) * 0.6;
+  float here = step(0.5, normalize(vWay).z) * step(0.0, vPlace.x) * step(vPlace.x, 6.4); // the moon stands in one window only
+  c += vec3(0.55, 0.62, 0.70) * exp(-dot(m, m) * 0.9) * mix(0.25, 0.5, here);
+  vec2 sky = q * 9.0; vec2 star = fract(sky) - 0.5; float luck = fract(sin(dot(floor(sky), vec2(127.1, 311.7))) * 43758.5);
+  c += vec3(0.8, 0.9, 1.1) * step(0.86, luck) * smoothstep(0.11, 0.02, length(star + (luck - 0.93) * 4.0)) * (0.6 + 0.4 * sin(uTime * 2.0 + luck * 90.0));
   // Clouds in front of the moonlit sky.
   float cloud = bump1(along * 0.9 + q.y * 0.6) * bump1(q.y * 2.3 + along * 0.35 + 7.0);
   c *= 0.78 + 0.6 * cloud;
+  float disc = length(m); float seas = misty(m * 7.0 + 3.0) * 0.6 + misty(m * 15.0) * 0.4;
+  c = mix(c, vec3(1.05, 1.02, 0.90) * (0.72 + 0.4 * smoothstep(0.3, 0.62, seas)), here * smoothstep(0.30, 0.28, disc) * (0.75 + 0.25 * cloud));
   float far = 1.55 + 0.55 * bump1(along * 1.3) + 0.22 * bump1(along * 4.7) + 0.08 * bump1(along * 17.0);
   float near = 1.10 + 0.60 * bump1(along * 0.8 + 9.0) + 0.24 * bump1(along * 3.9 + 3.0) + 0.10 * bump1(along * 21.0);
   c = mix(c, vec3(0.045, 0.105, 0.17), 1.0 - smoothstep(far - 0.02, far + 0.05, q.y));
   c = mix(c, vec3(0.012, 0.030, 0.050), 1.0 - smoothstep(near - 0.02, near + 0.04, q.y));
   // Old glass is not flat: each pane catches the light in its own way.
-  vec2 cell = floor(q / vec2(0.62, 0.66));
+  vec2 cell = floor((q - vec2(0.70, 0.72)) / vec2(0.60, 0.655));
   float r = fract(sin(dot(cell, vec2(41.3, 289.1))) * 911.0);
   c *= 0.86 + 0.28 * r;
   c += vec3(0.05, 0.07, 0.10) * smoothstep(0.55, 1.0, sin((q.x * 1.6 + q.y) * 1.9 + r * 6.0));
+  // The candles of the room shine back from the glass.
+  c += vec3(0.20, 0.085, 0.02) * smoothstep(3.2, 0.6, q.y) * (0.35 + 0.65 * r) * 0.35;
   return c;
 }
 /** How far a place is outside the opening: the round arch of the door, or the pointed arch of the gate, which is green. */
@@ -421,6 +446,52 @@ float soft(vec2 p) {
 }
 `
 
+/** The last step of each pixel: film colors, then dark corners. There are no passes over the full screen. */
+export const FINISH_PARS = /* glsl */ `
+uniform vec2 uScreen; // one pixel, as a part of the screen
+float corners() { return smoothstep(0.8, 0.2237, distance(gl_FragCoord.xy * uScreen, vec2(0.5)) * 0.83); }
+`
+export const FINISH = /* glsl */ `
+#include <tonemapping_fragment>
+gl_FragColor.rgb *= corners();
+`
+
+/** A shaft of moonlight from each window to its place on the floor, with slow dust in it. */
+export const SHAFT_VERTEX = /* glsl */ `
+attribute vec3 aEnd; // across, along, number of the window
+uniform vec4 uMoonAt[${MOONS}];
+uniform int uMoons;
+varying vec2 vAt;
+varying float vWho;
+void main() {
+  int i = int(aEnd.z + 0.5);
+  vec4 m = uMoonAt[i];
+  vec3 side = vec3(m.w, 0.0, -m.z);
+  vec3 from = vec3(m.x, 2.9, m.y) + vec3(m.z, 0.0, m.w) * 0.12;
+  vec3 to = vec3(m.x, 0.0, m.y) + vec3(m.z, 0.0, m.w) * 2.75 - side * 0.77;
+  vec3 at = mix(from, to, aEnd.y);
+  // The sheet turns to the camera, so that the shaft has a body from each side.
+  vec3 wide = normalize(cross(to - from, cameraPosition - at));
+  at += wide * aEnd.x * mix(1.0, 1.5, aEnd.y);
+  gl_Position = i < uMoons ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+  vAt = aEnd.xy; vWho = aEnd.z;
+}`
+export const SHAFT_FRAGMENT = /* glsl */ `
+uniform vec3 uMoonColor;
+uniform float uTime;
+varying vec2 vAt;
+varying float vWho;
+${NOISE}
+void main() {
+  float edge = 1.0 - smoothstep(0.35, 1.0, abs(vAt.x));
+  float ray = 0.55 + 0.45 * soft(vec2(vAt.x * 5.0 + vWho * 9.0, uTime * 0.06)) * smoothstep(0.10, 0.35, abs(fract(vAt.x * 1.5 + 0.5) - 0.5));
+  float dust = 0.7 + 0.6 * soft(vec2(vAt.x * 4.0 + uTime * 0.05, vAt.y * 5.0 - uTime * 0.07 + vWho * 5.0));
+  float fade = smoothstep(0.0, 0.12, vAt.y) * (1.0 - smoothstep(0.55, 1.0, vAt.y));
+  gl_FragColor = vec4(uMoonColor * edge * ray * dust * fade * 0.11, 0.0);
+  ${FINISH}
+  #include <colorspace_fragment>
+}`
+
 /** The ground outside gets lost in the night mist. */
 export const MIST = /* glsl */ `
 uniform float uTime;
@@ -436,16 +507,6 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
-`
-
-/** The last step of each pixel: film colors, then dark corners. There are no passes over the full screen. */
-export const FINISH_PARS = /* glsl */ `
-uniform vec2 uScreen; // one pixel, as a part of the screen
-float corners() { return smoothstep(0.8, 0.2237, distance(gl_FragCoord.xy * uScreen, vec2(0.5)) * 0.83); }
-`
-export const FINISH = /* glsl */ `
-#include <tonemapping_fragment>
-gl_FragColor.rgb *= corners();
 `
 
 /**
@@ -496,29 +557,95 @@ void shine(Candles c, vec3 n, vec3 v, vec3 color, float rough, float metal, inou
 `
 
 /** A soft glow around each flame of a model. It follows the pose of the model. */
-export const HALO_VERTEX = /* glsl */ `
+export const FIRE_VERTEX = /* glsl */ `
 uniform vec3 uRight;
 uniform vec3 uUp;
 attribute vec2 aCorner;
-attribute vec4 aGlow; // color and size
-varying vec2 vAt;
-varying vec3 vTint;
+attribute vec3 aFire; // height, a number of its own, 1 for ghost fire
+varying vec2 vAt;     // in heights of the flame, from the wick
+varying vec3 vFlame;  // seed, wildness, 1 for ghost fire
+varying float vGlow;
 void main() {
   Pose q = placed();
-  float flicker = 0.92 + 0.08 * sin(uTime * 11.0 + q.p.x * 7.0 + q.p.z * 5.0);
-  float size = aGlow.w * aShape.x;
-  vec3 at = q.p + (uRight * aCorner.x + uUp * aCorner.y) * size;
+  float tall = aFire.x * aShape.y;
+  float room = 0.10 + tall * 0.75; // space for the glow
+  vec3 at = q.p + (uRight * aCorner.x + uUp * aCorner.y) * room;
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
-  vec4 near = projectionMatrix * viewMatrix * vec4(at + normalize(cameraPosition - at) * (size + 0.2), 1.0);
+  // A little nearer, so that the wax does not cut the fire.
+  vec4 near = projectionMatrix * viewMatrix * vec4(at + normalize(cameraPosition - at) * (0.10 + tall * 0.12), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w;
-  vAt = aCorner; vTint = aGlow.rgb * flicker;
+  vAt = vec2(aCorner.x * room, aCorner.y * room + step(0.0, aCorner.y) * tall) / tall;
+  vFlame = vec3(fract(aFire.y + aPlace.x * 1.37 + aPlace.z * 2.11) * 40.0, smoothstep(0.34, 0.62, aFire.x), aFire.z);
+  vGlow = 0.92 + 0.08 * sin(uTime * 11.0 + aPlace.x * 7.0 + aPlace.z * 5.0);
 }`
-export const HALO_FRAGMENT = /* glsl */ `
+/** The flame again, upside down in the polished floor. It is long and soft, because the floor is not a perfect mirror. */
+export const GLINT_VERTEX = /* glsl */ `
+uniform vec3 uRight;
+uniform vec3 uUp;
+uniform float uPolish;
+attribute vec2 aCorner;
+attribute vec3 aFire;
 varying vec2 vAt;
-varying vec3 vTint;
+varying vec3 vShine;
+void main() {
+  Pose q = placed();
+  float tall = aFire.x * aShape.y;
+  vec3 at = vec3(q.p.x, -q.p.y, q.p.z);
+  float high = q.p.y;
+  at += uRight * aCorner.x * (0.07 + tall * 0.42 + high * 0.03) + uUp * aCorner.y * (0.12 + tall * 0.6 + high * 0.10);
+  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  // It lies on the floor, so things that stand in front of that place hide it.
+  vec3 way = at - cameraPosition;
+  vec4 on = projectionMatrix * viewMatrix * vec4(cameraPosition + way * (cameraPosition.y - 0.02) / max(0.1, -way.y), 1.0);
+  gl_Position.z = on.z / on.w * gl_Position.w;
+  float slant = 1.0 - clamp(-normalize(way).y, 0.0, 1.0);
+  vAt = aCorner;
+  vShine = (aFire.z > 0.5 ? vec3(0.10, 0.75, 0.42) : vec3(1.0, 0.46, 0.13)) * uPolish * (0.20 + 1.5 * slant * slant * slant)
+    * (0.9 + 0.1 * sin(uTime * 11.0 + aPlace.x * 7.0 + aPlace.z * 5.0)) / (1.0 + high * 0.25);
+}`
+export const GLINT_FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+varying vec3 vShine;
 void main() {
   float a = clamp(1.0 - dot(vAt, vAt), 0.0, 1.0);
-  gl_FragColor = vec4(vTint * a * a * a, 0.0);
+  float core = clamp(1.0 - dot(vAt * vec2(2.6, 1.5), vAt * vec2(2.6, 1.5)), 0.0, 1.0);
+  gl_FragColor = vec4(vShine * (a * a * a * 0.45 + core * core), 0.0);
+  ${FINISH}
+  #include <colorspace_fragment>
+}`
+export const FIRE_FRAGMENT = /* glsl */ `
+uniform float uTime;
+varying vec2 vAt;
+varying vec3 vFlame;
+varying float vGlow;
+${NOISE}
+void main() {
+  float wild = vFlame.y; float t = uTime * mix(1.5, 2.3, wild) + vFlame.x; vec2 p = vAt;
+  // Hot air rises: the noise moves up, bends the flame more near the tip, and tears it there.
+  float up = clamp(p.y, 0.0, 1.3);
+  float bend = soft(vec2(vFlame.x, p.y * 1.6 - t * 1.6)) - 0.5;
+  float curl = soft(vec2(p.x * 5.0 + vFlame.x, p.y * 4.2 - t * 2.6)) - 0.5;
+  p.x += (bend * mix(0.16, 0.42, wild) + curl * mix(0.03, 0.22, wild)) * up;
+  float reach = 1.0 + 0.16 * (soft(vec2(t * 1.9, vFlame.x)) - 0.5) + curl * mix(0.10, 0.55, wild);
+  float y = p.y / reach;
+  // A drop: round at the wick, widest at a quarter, thin at the tip.
+  float body = smoothstep(-0.03, 0.26, y) * pow(clamp(1.0 - y, 0.0, 1.0), mix(0.85, 0.65, wild));
+  float wide = mix(0.185, 0.30, wild) * body;
+  float d = 1.0 - abs(p.x) / max(wide, 1e-3);
+  float shape = smoothstep(0.0, mix(0.34, 0.62, wild), d) * step(-0.03, y) * step(y, 1.0);
+  float heat = clamp(d, 0.0, 1.0) * (1.08 - 0.92 * y);
+  vec3 fire = mix(vec3(0.85, 0.06, 0.004), vec3(1.5, 0.34, 0.02), smoothstep(0.0, 0.26, heat));
+  fire = mix(fire, vec3(1.9, 0.92, 0.16), smoothstep(0.18, 0.46, heat));
+  fire = mix(fire, vec3(2.3, 1.85, 0.95), smoothstep(0.40, 0.80, heat));
+  // The gas is blue and clear at the wick, and the wick stands in a dark space.
+  float low = 1.0 - smoothstep(0.02, 0.20, y);
+  fire = mix(fire, vec3(0.10, 0.20, 0.95), low * (1.0 - 0.7 * wild));
+  shape *= 1.0 - low * 0.45;
+  vec2 g = vec2(vAt.x, max(abs(vAt.y - 0.45) - 0.18, 0.0)) / 0.98;
+  float glow = pow(clamp(1.0 - length(g), 0.0, 1.0), 2.6);
+  vec3 c = fire * shape + vec3(0.62, 0.25, 0.06) * glow * mix(0.62, 0.16, wild);
+  if (vFlame.z > 0.5) { c = c.r * vec3(0.03, 0.72, 0.36) + c.g * vec3(0.10, 0.55, 0.30) + c.b * vec3(0.5, 0.6, 0.6); }
+  gl_FragColor = vec4(c * vGlow, 0.0);
   ${FINISH}
   #include <colorspace_fragment>
 }`

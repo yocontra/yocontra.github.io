@@ -69,10 +69,10 @@ def frame(b, c, w, h, y, t, part, bevel=.01):    # four rails around a panel on 
     x, z = c
     for s in (-1, 1): b.box((x + s*(w - t)/2, y, z), (t, .035, h), part, bevel); b.box((x, y, z + s*(h - t)/2), (w - t*1.9, .035, t), part, bevel)
 def scroll(b, c, r, turns, w, part, plane='xz', flip=1, seg=7, start=0.0):    # a carved spiral that ends in a small ball
-    n = round(turns*9); pts = []
+    n = round(turns*18); pts = []
     for k in range(n + 1):
         a = start + turns*TAU*k/n; q = r*(1 - .86*k/n); u, v = math.cos(a)*q*flip, math.sin(a)*q; pts.append((c[0] + u, c[1], c[2] + v) if plane == 'xz' else (c[0], c[1] + u, c[2] + v))
-    b.tube(pts, [w*(1 - .45*k/n) for k in range(n + 1)], part, seg, (0, 1, 0) if plane == 'xz' else (1, 0, 0)); b.ball(pts[-1], w*1.15, part, 8, 5)
+    b.tube(pts, [w*(1 - .45*k/n) for k in range(n + 1)], part, seg, (0, 1, 0) if plane == 'xz' else (1, 0, 0)); b.ball(pts[-1], w*1.15, part, 10, 7); b.ball(pts[0], w, part, 10, 7)
 def petals(b, c, k, part, core, r):    # a rose or a round flower
     b.ball(c, .030*k, core, 8, 5)
     for ring, n, R, l in ((0, 4, .024, .5), (1, 6, .046, .15), (2, 7, .066, -.25)):
@@ -177,16 +177,12 @@ def urn(b):
 def globe(b):
     b.lathe([(.30, .03), (.33, .045), (.335, .075), (.27, .10), (.13, .13), (.065, .18), (.05, .22), (.085, .27), (.090, .31), (.045, .35), (.040, .38), (.065, .41)], 22, WOOD, curve=2); b.torus((0, 0, .115), .175, .011, BRASS, 22, 5); b.torus((0, 0, .29), .092, .010, BRASS, 16, 5)
     for i in range(3): a = TAU*i/3 + .5; b.ball((*P2(a, .30), .03), 1, WOOD, 10, 6, (.075, .05, .034), Z(a))
-    tilt = Y(.40); C = Vector((0, 0, .82)); g = random.Random(9); bumps = [(Vector([g.gauss(0, 1) for _ in range(3)]).normalized(), g.uniform(.35, .72)) for _ in range(11)]
-    def land(d): return sum(max(0, 1 - (d - q).length/w)*1.6 for q, w in bumps) + .10*math.sin(d.x*13 + 1)*math.sin(d.y*11)*math.sin(d.z*12 + 2) - .42
-    S, R = 46, 26; rows = []; LAND = (4, (.46, .30, .10), PLASTER); b.ball(C, .350, (4, (.035, .16, .20), PLASTER), 34, 18)
-    for k in range(R + 1):    # the land comes out of the sea, so that the coast is a clean line
-        t = -math.pi/2 + math.pi*k/R; row = []
-        for i in range(S if 0 < k < R else 1): a = TAU*i/S; d = Vector((math.cos(a)*math.cos(t), math.sin(a)*math.cos(t), math.sin(t))); row.append((b.vert(C + tilt @ d*(.350 + .016*max(-1, min(1, land(d)*5)))), land(d)))
-        rows.append(row if len(row) > 1 else row*S)
+    # The shader draws the map. The coordinates are the length and the width of the earth.
+    tilt = Y(.40); C = Vector((0, 0, .82)); S, R = 48, 28; rows = []; MAP = (14, (1, 1, 1), LEATHER)
+    for k in range(R + 1):
+        t = -math.pi/2 + math.pi*k/R; rows.append([b.vert(C + tilt @ Vector((math.cos(a)*math.cos(t), math.sin(a)*math.cos(t), math.sin(t)))*.352) for a in (TAU*i/S for i in range(S))])
     for k in range(R):
-        for i in range(S):
-            q = [rows[k][i], rows[k][(i+1) % S], rows[k+1][(i+1) % S], rows[k+1][i]]; b.quad([v for v, _ in q], LAND, [(i/S*3, k/R*2), ((i+1)/S*3, k/R*2), ((i+1)/S*3, (k+1)/R*2), (i/S*3, (k+1)/R*2)])
+        for i in range(S): n = (i + 1) % S; b.quad([rows[k][i], rows[k][n], rows[k+1][n], rows[k+1][i]], MAP, [(i/S, k/R), ((i+1)/S, k/R), ((i+1)/S, (k+1)/R), (i/S, (k+1)/R)])
     b.torus(C, .366, .005, BRASS, 44, 4, tilt); b.torus(C, .425, .021, BRASS, 44, 7, X(math.pi/2) @ Matrix.Diagonal((1, 1, .75, 1)))
     for k in range(24): a = TAU*k/24; b.ball(C + Vector((math.cos(a)*.425, -.017, math.sin(a)*.425)), .007, SOOT, 5, 3)
     for s in (-1, 1): p = C + tilt @ Vector((0, 0, s*.385)); b.lathe([(.022, -.05), (.03, 0), (.016, .035), (.026, .06), (0, .09)], 10, BRASS, mat=Matrix.Translation(p) @ tilt @ (Matrix() if s > 0 else X(math.pi)), curve=2)
@@ -435,6 +431,10 @@ def vault(b):
         b.box((s*1.12, .60, .30), (.24, .26, .60), HEWN, .03); b.box((s*1.09, .60, .74), (.18, .22, .32), DUSK, .025); b.box((s*1.11, .60, .61), (.27, .29, .05), DUSK, .018)
         for y in (.21, .99):    # a small window with ghost light
             o = lancet(.085, .55, .16, 6); m = Z(s*math.pi/2); b.slab([(-.085, .36), (.085, .36)] + o, -1.065, .02, (3, (.05, .34, .24), PLASTER), .004, 0, 1, T3(0, y, 0) @ m)
+            for k in range(-3, 6):    # lead bars cross in diamonds
+                for f in (-1, 1):
+                    P = [(f*u, .36 + k*.085 + (u + .085)*1.0) for u in (-.085, -.028, .028, .085)]; P = [(u, v) for u, v in P if .36 < v < .55 + math.sqrt(max(0, .16**2 - (abs(u) + .075)**2))]
+                    if len(P) > 1: b.tube([T3(0, y, 0) @ m @ Vector((u, -1.079, v)) for u, v in P], [.0045]*len(P), IRON, 4, (s, 0, 0))
             b.tube([T3(0, y, 0) @ m @ Vector((x, -1.075, z)) for x, z in [(.10, .34)] + lancet(.10, .55, .18, 6) + [(-.10, .34)]], [.018]*15, HEWN, 7, (s, 0, 0))
         for row in range(7):    # rows of slate; the odd rows stand half a slate further
             for k in range(5):

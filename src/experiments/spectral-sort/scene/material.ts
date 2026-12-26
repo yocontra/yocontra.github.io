@@ -2,6 +2,7 @@ import {
   Color,
   type CubeTexture,
   CustomBlending,
+  DoubleSide,
   type DataArrayTexture,
   MeshDepthMaterial,
   MeshStandardMaterial,
@@ -22,8 +23,12 @@ import {
   FINISH_PARS,
   FLOORLIGHT,
   GLOWS,
-  HALO_FRAGMENT,
-  HALO_VERTEX,
+  FIRE_FRAGMENT,
+  FIRE_VERTEX,
+  GLINT_FRAGMENT,
+  GLINT_VERTEX,
+  SHAFT_FRAGMENT,
+  SHAFT_VERTEX,
   MOONS,
   NIGHT,
   PLACED,
@@ -51,6 +56,8 @@ export interface LightUniforms {
   readonly uMoonAt: { value: Vector4[] }
   readonly uMoonColor: { value: Vector3 }
   readonly uMoons: { value: number }
+  /** How well the floor mirrors a flame. */
+  readonly uPolish: { value: number }
   readonly uStained: { value: number }
   readonly uLampAt: { value: Vector4[] }
   readonly uLampColor: { value: Vector3[] }
@@ -61,7 +68,9 @@ export interface LightUniforms {
 export interface SpectralMaterials {
   readonly surface: MeshStandardMaterial
   readonly depth: MeshDepthMaterial
-  readonly halo: ShaderMaterial
+  readonly fire: ShaderMaterial
+  readonly glint: ShaderMaterial
+  readonly shaft: ShaderMaterial
   readonly floorLight: FloorLight
   readonly uniforms: SharedUniforms
   readonly lights: LightUniforms
@@ -90,6 +99,7 @@ export function makeMaterials(
     uMoonColor: { value: new Vector3() },
     uMoons: { value: 0 },
     uStained: { value: 0 },
+    uPolish: { value: 1 },
     uLampAt: { value: Array.from({ length: LAMP_COUNT }, () => new Vector4()) },
     uLampColor: { value: Array.from({ length: LAMP_COUNT }, () => new Vector3()) },
     uRoom: { value: null },
@@ -135,17 +145,33 @@ export function makeMaterials(
       .replace('#include <common>', `#include <common>\n${PLACED}`)
       .replace('#include <begin_vertex>', 'vec3 transformed = placed().p;')
   }
-  const halo = new ShaderMaterial({
-    uniforms: { ...uniforms, ...lights, uRight: { value: right }, uUp: { value: up } },
-    vertexShader: `${PLACED}\n${HALO_VERTEX}`,
-    fragmentShader: `${FINISH_PARS}\n${HALO_FRAGMENT}`,
+  const glow = {
     transparent: true,
     depthWrite: false,
     blending: CustomBlending,
     blendSrc: OneFactor,
     blendDst: OneMinusSrcColorFactor,
+  } as const
+  const fire = new ShaderMaterial({
+    uniforms: { ...uniforms, ...lights, uRight: { value: right }, uUp: { value: up } },
+    vertexShader: `${PLACED}\n${FIRE_VERTEX}`,
+    fragmentShader: `${FINISH_PARS}\n${FIRE_FRAGMENT}`,
+    ...glow,
   })
-  return { surface, depth, halo, uniforms, lights, floorLight }
+  const glint = new ShaderMaterial({
+    uniforms: fire.uniforms,
+    vertexShader: `${PLACED}\n${GLINT_VERTEX}`,
+    fragmentShader: `${FINISH_PARS}\n${GLINT_FRAGMENT}`,
+    ...glow,
+  })
+  const shaft = new ShaderMaterial({
+    uniforms: { ...uniforms, ...lights },
+    vertexShader: SHAFT_VERTEX,
+    fragmentShader: `${FINISH_PARS}\n${SHAFT_FRAGMENT}`,
+    side: DoubleSide,
+    ...glow,
+  })
+  return { surface, depth, fire, glint, shaft, uniforms, lights, floorLight }
 }
 
 const VARYINGS_OUT = /* glsl */ `
@@ -154,7 +180,7 @@ varying vec3 vWay;
 varying vec4 vPaint;
 varying vec4 vTone;
 varying vec4 vRoom;
-varying float vFire;
+varying float vHigh;
 varying vec2 vLight;
 varying vec2 vTile;
 flat varying vec2 vKind;
@@ -162,11 +188,10 @@ flat varying vec2 vKind;
 const WRITE_VARYINGS = /* glsl */ `
 vPlace = q.p; vWay = q.n;
 vPaint = vec4(aColor.rgb * aColor.rgb, aColor.a);
-// Only flames keep their height there. Eyes also shine, but on other bones the number is a weight.
-vFire = aKind.x > 2.5 && aKind.x < 3.5 && (abs(aRig.y - 4.0) < 0.5 || abs(aRig.y - 6.0) < 0.5) ? aRig.z / 255.0 : 0.0; vTone = aTint; if (aTint.w > 1.5) { vTone = vec4(0.5 + 0.5 * cos(6.2832 * (position.y * 1.15 - uTime * 0.22 + vec3(0.0, 0.33, 0.67))), 1.0); vTone.rgb *= vTone.rgb; } vLight = aExtra.xy;
+vTone = aTint; if (aTint.w > 1.5) { vTone = vec4(0.5 + 0.5 * cos(6.2832 * (position.y * 1.15 - uTime * 0.22 + vec3(0.0, 0.33, 0.67))), 1.0); vTone.rgb *= vTone.rgb; } vLight = aExtra.xy;
 // The corners of furniture carry the light of the walls. The large flat parts of a wall need it for each pixel.
 vRoom = aTint.w < -0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(aTint.w < 0.5 ? roomLight(vPlace, normalize(vWay)) : vec3(0.0), 0.0);
-vTone.w = max(vTone.w, 0.0);
+vTone.w = max(vTone.w, 0.0); vHigh = position.y;
 vKind = vec2(aKind.x, aRig.x);
 vTile = aKind.x > 5.5 && aKind.x < 6.5 ? vec2(q.p.x + q.p.y * 0.6, q.p.z + q.p.y * 0.3) * 1.5 : uv * 16.0;
 `

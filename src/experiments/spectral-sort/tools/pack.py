@@ -28,7 +28,7 @@ def half(m):   # one half of a cloth, so that its threads are large enough to se
     w=m.width//2; f=w//8; big=m.crop((0,0,w+f,w+f)); out=big.crop((0,0,w,w)); ramp=Image.linear_gradient('L').resize((w,f))
     out.paste(big.crop((0,w,w,w+f)),(0,0),ImageOps.flip(ramp)); right=big.crop((w,0,w+f,w)); right.paste(big.crop((w,w,w+f,w+f)),(0,0),ImageOps.flip(Image.linear_gradient('L').resize((f,f))))
     out.paste(right,(0,0),ImageOps.mirror(ramp.rotate(90,expand=True))) ; return out
-for k,src in enumerate('hessian_230 walnut_veneer metal_plate_02 worn_rock_natural_01 velour_velvet bark_willow plaster_grey_04 brown_leather'.split()):
+for k,src in enumerate('rough_linen walnut_veneer metal_plate_02 worn_rock_natural_01 velour_velvet bark_willow plaster_grey_04 brown_leather'.split()):
     p=f'{work}/tex/{src}_'; cut=half if k==0 else (lambda m:m); end='png' if os.path.exists(p+'diff.png') else 'jpg'   # Matsynth writes PNG
     g=cut(Image.open(p+'diff.'+end).convert('L')).resize((S,S),Image.LANCZOS); mean=sum(i*c for i,c in enumerate(g.histogram()))/(S*S)
     # A blurred copy takes out large patches, so that a tile does not repeat in a visible way.
