@@ -345,12 +345,12 @@ export class Stage {
   private crypt(t: Track, from: number, to: number, room: Room, b: Batch): void {
     const [red = 0, green = 0, blue = 0] = room.stone
     let low = 0
-    const put = (model: ModelName, x: number, z: number, yaw: number) => {
+    const put = (model: ModelName, px: number, pz: number, heading: number) => {
       b.mesh(model)
-      b.x = x
-      b.z = z
+      b.x = px
+      b.z = pz
       b.y = -low
-      b.yaw = yaw
+      b.yaw = heading
       // Gray stone with some of the color of the room.
       b.r = 0.17 + red * 0.5
       b.g = 0.18 + green * 0.5
@@ -362,18 +362,17 @@ export class Stage {
     let yaw = Math.atan2(t.tx, t.tz)
     put('gate', x, z, yaw)
     this.light(x + t.tx * 0.9, z + t.tz * 0.9)
+    let span = to - GATE
     const through = from > 0
-    let bays = Math.ceil((to - from - GATE) / BAY)
-    // The end stays at the start of the path, so that it does not go into the wall.
-    let step = Math.min(BAY, (to - GATE) / bays)
     if (through) {
       t.at(from)
       yaw = Math.atan2(x - t.x, z - t.z)
       put('gate', t.x, t.z, yaw + Math.PI)
-      const span = Math.hypot(x - t.x, z - t.z) - GATE * 2
-      bays = Math.ceil(span / BAY - 0.1)
-      step = span / bays
+      span = Math.hypot(x - t.x, z - t.z) - GATE * 2
     }
+    // The bays overlap so that the last one stops at the end wall. A small gap between two does not show.
+    const bays = Math.max(1, Math.ceil(span / BAY - 0.1))
+    const step = bays > 1 ? (span - BAY) / (bays - 1) : 0
     const back = (d: number, model: ModelName) =>
       put(model, x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, yaw)
     for (let i = 0; i < bays; i++) {
@@ -381,7 +380,8 @@ export class Stage {
       back(GATE + i * step, 'vault')
     }
     low = 0
-    back(GATE + (through ? bays / 2 : bays) * step, 'crypt_end')
+    const end = Math.max(span, BAY)
+    back(GATE + (through ? end / 2 : end), 'crypt_end')
   }
 
   private light(x: number, z: number): void {

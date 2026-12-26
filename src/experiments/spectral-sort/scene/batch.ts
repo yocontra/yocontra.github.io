@@ -136,7 +136,7 @@ function toHalos(shape: ModelShape): InstancedBufferGeometry | null {
     const x = position.getX(i)
     const y = position.getY(i)
     const z = position.getZ(i)
-    let f = flames.find((g) => Math.hypot(g.x / g.n - x, g.y / g.n - y, g.z / g.n - z) < APART)
+    let f = flames.find((o) => Math.hypot(o.x / o.n - x, o.y / o.n - y, o.z / o.n - z) < APART)
     if (!f) {
       f = { from: i, x: 0, y: 0, z: 0, n: 0, top: 0 }
       flames.push(f)
@@ -156,13 +156,29 @@ function toHalos(shape: ModelShape): InstancedBufferGeometry | null {
       flames.flatMap((f) => [0, 1, 2, 3].flatMap((c) => of(f, c))),
       size,
     )
-  const same = (a: BufferAttribute) => each(4, (f) => [0, 1, 2, 3].map((k) => a.getComponent(f.from, k)))
-  g.setAttribute('position', each(3, (f) => [f.x / f.n, f.y / f.n, f.z / f.n]))
-  g.setAttribute('normal', each(3, () => [0, 1, 0]))
+  const same = (a: BufferAttribute) =>
+    each(4, (f) => [0, 1, 2, 3].map((k) => a.getComponent(f.from, k)))
+  g.setAttribute(
+    'position',
+    each(3, (f) => [f.x / f.n, f.y / f.n, f.z / f.n]),
+  )
+  g.setAttribute(
+    'normal',
+    each(3, () => [0, 1, 0]),
+  )
   g.setAttribute('aRig', same(aRig))
   g.setAttribute('aKind', same(aKind))
-  g.setAttribute('aCorner', each(2, (_, c) => [(c % 2) * 2 - 1, c > 1 ? 1 : -1]))
-  g.setAttribute('aGlow', each(4, (f) => [...[0.26, 0.16, 0.1].map((k, i) => k * aColor.getComponent(f.from, i) ** 2), 0.24 + Math.min(0.4, f.top * 1.5)]))
+  g.setAttribute(
+    'aCorner',
+    each(2, (_, c) => [(c % 2) * 2 - 1, c > 1 ? 1 : -1]),
+  )
+  g.setAttribute(
+    'aGlow',
+    each(4, (f) => [
+      ...[0.26, 0.16, 0.1].map((k, i) => k * aColor.getComponent(f.from, i) ** 2),
+      0.24 + Math.min(0.4, f.top * 1.5),
+    ]),
+  )
   g.setIndex(flames.flatMap((_, i) => [0, 1, 2, 2, 1, 3].map((k) => i * 4 + k)))
   return g
 }

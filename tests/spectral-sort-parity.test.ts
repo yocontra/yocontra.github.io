@@ -1,5 +1,6 @@
 import { expect, test as it } from 'bun:test'
 import { readFileSync, writeFileSync } from 'node:fs'
+import process from 'node:process'
 import { campaign, seeded } from '../src/experiments/spectral-sort/config/levels.ts'
 import { Bot } from '../src/experiments/spectral-sort/simulation/bot.ts'
 import { PLAYING, Sim, STEP } from '../src/experiments/spectral-sort/simulation/sim.ts'
@@ -8,9 +9,7 @@ import { PLAYING, Sim, STEP } from '../src/experiments/spectral-sort/simulation/
 // level, player, hashes after 600, 2400 and 6000 steps, then the end of the run. After a wanted change of the
 // rules, record them again: RECORD=1 bun test tests/spectral-sort-parity.test.ts
 const FILE = new URL('./fixtures/spectral-sort-runs.txt', import.meta.url)
-const RUNS = readFileSync(FILE, 'utf8')
-  .trim()
-  .split('\n')
+const RUNS = readFileSync(FILE, 'utf8').trim().split('\n')
 const PACE = [0.6, 0.95, 1.4]
 const ERROR = [0.01, 0.035, 0.06]
 const SIGHT = [1, 0.22, 0.1]
