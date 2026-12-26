@@ -112,12 +112,13 @@ void painting();
 void globeMap();
 float sGlass; float misty(vec2 p); vec3 night(vec2 q); vec3 mirrored(vec2 q); vec3 beyond();
 // Strength of the relief and of the tone for each layer: linen, walnut, metal, stone, velvet, bark, plaster, leather.
-const float RELIEF[8] = float[8](1.5, 0.5, 0.5, 1.3, 1.2, 1.6, 0.7, 1.1);
-const float TONE[8] = float[8](0.85, 1.2, 1.1, 1.1, 1.0, 1.1, 0.8, 1.0);
+const float RELIEF[8] = float[8](0.9, 0.5, 0.5, 1.3, 1.2, 1.6, 0.7, 1.1);
+const float TONE[8] = float[8](0.6, 1.2, 1.1, 1.1, 1.0, 1.1, 0.8, 1.0);
 void readSurface() {
   int layer = int(vKind.y + 0.5);
   float kind = vKind.x;
-  sTex = texture(uSurfaces, vec3(vTile, float(layer))).rgb;
+  // Linen has fine threads, so its tile is half as large.
+  sTex = texture(uSurfaces, vec3(layer == 0 ? vTile * 2.0 : vTile, float(layer))).rgb;
   float tone = 1.0 + (sTex.x * 2.0 - 1.0) * TONE[layer];
   float cloth = 1.0 - step(0.5, kind);
   float matte = step(0.5, kind) * step(kind, 1.5);
@@ -235,7 +236,11 @@ void painting() {
   float id = floor(vTile.x * 0.5); vec2 q = vec2(vTile.x - id * 2.0, vTile.y) - 0.5;
   q = vec2(q.x * 0.76, q.y + 0.03) * 0.86;
   float w = fwidth(q.y) + 0.004;
-  float brush = sin(q.x * 140.0 + q.y * 60.0) * 0.5 + 0.5;
+  // Strokes of the brush: they pull the shapes a little and give the paint its grain.
+  vec2 stroke = vec2(misty(q * vec2(26.0, 9.0) + id * 7.0), misty(q * vec2(9.0, 30.0) + id * 3.0 + 5.0)) - 0.5;
+  float brush = clamp(misty(vec2(q.x * 95.0 + q.y * 40.0, q.y * 22.0 - q.x * 14.0) + stroke * 3.0), 0.0, 1.0);
+  vec2 flat_ = q;
+  q += stroke * 0.016;
   float hue = mod(id, 3.0);
   vec3 back = hue < 0.5 ? vec3(0.085, 0.050, 0.026) : hue < 1.5 ? vec3(0.030, 0.055, 0.045) : vec3(0.050, 0.030, 0.055);
   vec3 coat = hue < 0.5 ? vec3(0.19, 0.022, 0.030) : hue < 1.5 ? vec3(0.030, 0.060, 0.15) : vec3(0.055, 0.11, 0.055);
@@ -262,7 +267,11 @@ void painting() {
   if (hue < 0.5) { c = mix(c, vec3(0.028, 0.022, 0.026) * (1.0 + lit), inked(min(oval(q - vec2(0.0, 0.225), vec2(0.21, 0.024)), max(oval(q - vec2(0.0, 0.225), vec2(0.13, 0.15)), 0.225 - q.y)), w)); }
   else if (hue < 1.5) { float spike = 0.25 + 0.085 * abs(fract(q.x * 13.0) * 2.0 - 1.0); c = mix(c, vec3(0.75, 0.48, 0.14) * lit, inked(max(abs(q.x) - 0.115, max(q.y - spike, 0.225 - q.y)), w)); }
   else { c = mix(c, vec3(0.50, 0.44, 0.42) * lit, inked(max(oval(q - vec2(0.0, 0.17), vec2(0.19, 0.16 + 0.012 * sin(atan(q.y - 0.17, q.x) * 18.0))), 0.19 - q.y), w)); }
-  sBase = c * (0.88 + 0.16 * brush); sRough = 0.36;
+  // Old varnish: warm, dark at the edges, with fine cracks.
+  float far = length(flat_ * vec2(1.25, 1.0));
+  c = mix(c, vec3(dot(c, vec3(0.35, 0.5, 0.15))) * vec3(1.15, 0.92, 0.60), 0.22);
+  float crack = abs(misty(flat_ * 34.0 + id) - 0.5) + abs(misty(flat_ * 11.0) - 0.5) * 0.5;
+  sBase = c * (0.70 + 0.55 * brush) * (1.12 - 1.35 * far * far) * (0.78 + 0.22 * smoothstep(0.0, 0.035, crack)); sRough = 0.24 + 0.22 * brush;
 }
 float misty(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -379,10 +388,10 @@ vec3 night(vec2 q) {
   // Old glass is not flat: each pane catches the light in its own way.
   vec2 cell = floor((q - vec2(0.70, 0.72)) / vec2(0.60, 0.655));
   float r = fract(sin(dot(cell, vec2(41.3, 289.1))) * 911.0);
-  c *= 0.86 + 0.28 * r;
-  c += vec3(0.05, 0.07, 0.10) * smoothstep(0.55, 1.0, sin((q.x * 1.6 + q.y) * 1.9 + r * 6.0));
+  c *= 0.96 + 0.08 * r;
+  c += vec3(0.05, 0.07, 0.10) * smoothstep(0.55, 1.0, sin((q.x * 1.6 + q.y) * 1.9 + r * 0.7));
   // The candles of the room shine back from the glass.
-  c += vec3(0.20, 0.085, 0.02) * smoothstep(3.2, 0.6, q.y) * (0.35 + 0.65 * r) * 0.35;
+  c += vec3(0.20, 0.085, 0.02) * smoothstep(3.2, 0.6, q.y) * (0.6 + 0.2 * r) * 0.35;
   return c;
 }
 /** How far a place is outside the opening: the round arch of the door, or the pointed arch of the gate, which is green. */
@@ -555,6 +564,34 @@ void shine(Candles c, vec3 n, vec3 v, vec3 color, float rough, float metal, inou
   light.indirectSpecular += (polish * ab.x + ab.y) * textureLod(uRoom, reflect(-v, n), clamp(7.0 + 2.0 * log2(1.16 * rough), 0.0, 6.0)).rgb * 0.75;
 }
 `
+
+/** The soft dark place under a ghost or a piece of furniture, so that it stands on the ground and does not float. */
+export const CONTACT_VERTEX = /* glsl */ `
+attribute vec2 aCorner;
+attribute vec2 aFoot; // half the size of the place that the model covers
+attribute vec4 aPlace;
+attribute vec4 aShape;
+attribute vec4 aTint;
+varying vec2 vAt;
+varying float vDark;
+void main() {
+  float up = aPlace.y;
+  float ghost = step(0.5, aTint.w);
+  float ground = up > 0.04 ? 0.078 : 0.012;
+  vec2 q = aCorner * aFoot * aShape.x;
+  float s = sin(aPlace.w); float c = cos(aPlace.w);
+  vec3 at = vec3(aPlace.x + q.x * c + q.y * s, ground, aPlace.z + q.y * c - q.x * s);
+  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  vAt = aCorner;
+  vDark = mix(0.85, 0.62, ghost) * (1.0 - smoothstep(0.02, 0.55, up - ground));
+}`
+export const CONTACT_FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+varying float vDark;
+void main() {
+  float a = clamp(1.0 - dot(vAt, vAt), 0.0, 1.0);
+  gl_FragColor = vec4(0.010, 0.004, 0.012, vDark * a * a * (3.0 - 2.0 * a));
+}`
 
 /** A soft glow around each flame of a model. It follows the pose of the model. */
 export const FIRE_VERTEX = /* glsl */ `

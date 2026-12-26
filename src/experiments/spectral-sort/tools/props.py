@@ -44,7 +44,9 @@ def door(b):        # the way out; ghosts walk in from the front
         b.box((s*.98, 0, .12), (.54, .64, .24), STONE, .035); b.box((s*.98, 0, .27), (.44, .54, .08), STONE2, .03)
         for k in range(4): b.box((s*.98 + .006*(-1)**k, 0, .455 + k*.302), (.37 + .012*(k % 2), .47, .288), STONE2 if k % 2 else STONE, .032)
         b.box((s*.98, 0, 1.62), (.52, .62, .12), STONE, .035); b.box((s*.98, 0, 1.535), (.44, .54, .06), STONE2, .02)
-        b.lathe([(.10, 0), (.16, .04), (.12, .09), (.10, .12), (.20, .22), (.215, .28), (.15, .37), (.17, .39), (0, .40)], 14, IRON, mat=Matrix.Translation((s*.98, 0, 1.68)), curve=2); flame(b, s*.98, 0, 2.02, 1.7)
+        b.lathe([(.10, 0), (.16, .04), (.12, .09), (.10, .12), (.20, .22), (.215, .28), (.15, .37), (.178, .39), (.172, .405), (.145, .395), (.125, .345), (0, .34)], 20, IRON, mat=Matrix.Translation((s*.98, 0, 1.68)), curve=2)
+        for i in range(15): a = i*2.4; q = .118*(i/15)**.5; b.ball((s*.98 + math.cos(a)*q, math.sin(a)*q, 2.035 + .012*(i % 3)), 1, (3, (1, .34, .06), PLASTER) if i % 3 else SOOT, 7, 5, (.034, .028, .024), Z(a))
+        for u, v, k in ((0, .01, 1.75), (.055, .03, 1.15), (-.06, -.01, 1.25)): flame(b, s*.98 + u, v, 2.035, k)
         for f in (-1, 1): b.ball((s*.98, f*.255, 1.06), 1, BRASS, 12, 7, (.085, .05, .11)); b.torus((s*.98, f*.32, 1.00), .060, .013, BRASS, 16, 6, X(math.pi/2 + f*.3))
     pts = arch(.86, 1.30)
     for p, q in zip(pts, pts[1:]):
@@ -102,7 +104,7 @@ def stick(b, x, y, z, h, r=.06):    # a used candle: a melted rim, drops on the 
     for i in range(4):
         a = p + TAU*i/4 + g.uniform(-.4, .4); l = min(h*.8, g.uniform(.05, .17)); w = r*g.uniform(.16, .24); c, s = math.cos(a), math.sin(a); at = lambda k, q: (x + c*r*k, y + s*r*k, z + q)
         b.tube([at(.80, h - .004), at(1.03, h - .018), at(1.06, h - .02 - l*.6), at(1.09, h - .03 - l), at(1.05, h - .05 - l)], [w*.6, w, w*.8, w*1.35, 0], WAX, 7, (0, 0, 1), 2)
-    b.tube([(x, y, z + h - .03), (x + .004, y, z + h + .03)], [.007, .005], SOOT, 5); flame(b, x, y, z + h, r/.06)
+    b.tube([(x, y, z + h - .03), (x + .004, y, z + h + .03)], [.007, .005], SOOT, 5); flame(b, x, y, z + h, min(r/.06, .75 + .25*r/.06))
 def flame(b, x, y, z, k=1.0):
     b.rig = (FIRE_, lambda p: smooth(z, z + .27*k, p.z)); b.lathe([(0, .004*k), (.026*k, .022*k), (.045*k, .06*k), (.047*k, .10*k), (.032*k, .16*k), (.012*k, .225*k), (0, .27*k)], 10, GLOW, mat=T3(x, y, z), curve=2); b.rig = (BODY, 1.0)
 def candles(b):
@@ -373,7 +375,7 @@ def pinnacle(b, x, y, z, h, r):
     b.box((x, y, z + .06), (r*2.5, r*2.5, .10), HEWN, .025); b.box((x, y, z + .22), (r*1.8, r*1.8, .26), DUSK, .02); b.box((x, y, z + .37), (r*2.4, r*2.4, .06), HEWN, .02)
     b.lathe([(r*1.25, 0), (r*.95, h*.12), (r*.50, h*.55), (r*.16, h*.93), (0, h*.96)], 8, HEWN, mat=T3(x, y, z + .39) @ Z(TAU/16))
     for k in range(4):    # small leaves climb the edges
-        for q in (.22, .48, .72): a = TAU*(k + .5)/4; rr = r*(1.12 - q*1.05); b.ball((x + math.cos(a)*rr, y + math.sin(a)*rr, z + .39 + h*q), 1, HEWN, 7, 5, (.030, .030, .038))
+        for q in (.22, .48, .72): a = TAU*(k + .5)/4; rr = r*(1.02 - q*1.05); g = 1.15 - q*.5; at = lambda o, up: (x + math.cos(a)*(rr + o*g), y + math.sin(a)*(rr + o*g), z + .39 + h*q + up*g); b.tube([at(-.01, -.03), at(.030, -.012), at(.058, .018), at(.058, .044), at(.038, .046)], [.020*g, .024*g, .021*g, .015*g, .007*g], HEWN, 8, (math.sin(a), -math.cos(a), 0), 2)
     b.ball((x, y, z + .39 + h), 1, BRASS, 12, 8, (.050, .050, .060))
 def gate(b):
     W, H, R = .84, .72, 1.06; inner = lancet(W, H, R); face = -.30
@@ -398,6 +400,7 @@ def gate(b):
         b.box((s*.60, -.02, 1.84), (1.60, .62, .085), DUSK, .025, tilt); b.box((s*.60, -.02, 1.775), (1.56, .56, .05), HEWN, .018, tilt)
         for k in range(5):
             c = Vector((s*1.0, 0, 1.52)) + d*(k*.27); up = Vector((s*.68, 0, .73)); b.tube([c, c + up*.09, c + up*.14 - d*.045, c + up*.115 - d*.09], [.040, .036, .030, .012], HEWN, 9, (0, 1, 0), 3)
+            for f in (-1, 1): b.tube([c + up*.02, c + up*.075 + Vector((0, f*.050, 0)), c + up*.105 + Vector((0, f*.095, 0)) - d*.03, c + up*.085 + Vector((0, f*.115, 0)) - d*.05], [.026, .028, .020, .006], HEWN, 8, (0, 0, 1), 2)
         # Lanterns with ghost fire on curled iron arms.
         b.tube([(s*1.22, -.34, 1.02), (s*1.22, -.50, 1.10), (s*1.22, -.62, 1.06), (s*1.22, -.62, .98)], [.022, .020, .018, .016], IRON, 9, (1, 0, 0), 4)
         b.lathe([(0, 0), (.055, .01), (.085, .05), (.090, .07), (.075, .08), (.03, .08)], 12, IRON, mat=T3(s*1.22, -.62, .62), curve=2); b.lathe([(.10, 0), (.085, .03), (.04, .08), (.018, .10), (0, .11)], 12, IRON, mat=T3(s*1.22, -.62, .90)); b.torus((s*1.22, -.62, .90), .095, .012, BRASS, 16, 6)

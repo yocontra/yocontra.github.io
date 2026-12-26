@@ -30,6 +30,8 @@ import { buildWalls, flicker, WALL_X, WALL_Z } from './walls.ts'
 
 const KEY = 0.62
 const FLOOR_TONE = 0.72
+/** Models that lie on the ground or never touch it. */
+const FLAT: readonly ModelName[] = ['leaf', 'arrow', 'corner', 'corner_stone', 'hedge']
 /** The color of the far mist in the graveyard. */
 const NIGHT_AIR = [0.035, 0.062, 0.095] as const
 const LAMP = 0.6
@@ -107,6 +109,8 @@ export class World {
         small ?? this.shape(name),
         shapes.get(`far_${name}`) ?? null,
         this.materials,
+        8,
+        !name.startsWith('wall_') && !FLAT.includes(name),
       )
     }
     // The front is drawn first, so that no pixel behind it is computed.
@@ -194,7 +198,7 @@ export class World {
           '#include <map_fragment>',
           `#ifdef USE_MAP
 vec3 fMean = texture2D(map, vFloor, 9.0).rgb;
-diffuseColor.rgb *= mix(fMean, texture2D(map, vFloor).rgb, uCalm);
+diffuseColor.rgb *= max(mix(fMean, texture2D(map, vFloor).rgb, uCalm * 1.45), fMean * 0.12);
 #endif
 vec4 fStill = texture2D(uFloorStill, floorAt(vGround));
 diffuseColor.rgb *= fStill.w;
@@ -202,11 +206,11 @@ fSurface = texture2D(uFloor, vFloor).rgb;`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          'float roughnessFactor = clamp(fSurface.b * 0.8 + 0.22, 0.34, 1.0);',
+          'float roughnessFactor = clamp(fSurface.b * 0.8 + mix(0.10, 0.22, uOutside), mix(0.26, 0.34, uOutside), 1.0);',
         )
         .replace(
           '#include <aomap_fragment>',
-          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= 0.4; reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
+          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= mix(0.5, 0.4, uOutside); reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
         )
         .replace(
           '#include <opaque_fragment>',

@@ -23,6 +23,8 @@ import {
   FINISH_PARS,
   FLOORLIGHT,
   GLOWS,
+  CONTACT_FRAGMENT,
+  CONTACT_VERTEX,
   FIRE_FRAGMENT,
   FIRE_VERTEX,
   GLINT_FRAGMENT,
@@ -70,6 +72,7 @@ export interface SpectralMaterials {
   readonly depth: MeshDepthMaterial
   readonly fire: ShaderMaterial
   readonly glint: ShaderMaterial
+  readonly contact: ShaderMaterial
   readonly shaft: ShaderMaterial
   readonly floorLight: FloorLight
   readonly uniforms: SharedUniforms
@@ -164,6 +167,12 @@ export function makeMaterials(
     fragmentShader: `${FINISH_PARS}\n${GLINT_FRAGMENT}`,
     ...glow,
   })
+  const contact = new ShaderMaterial({
+    vertexShader: CONTACT_VERTEX,
+    fragmentShader: CONTACT_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+  })
   const shaft = new ShaderMaterial({
     uniforms: { ...uniforms, ...lights },
     vertexShader: SHAFT_VERTEX,
@@ -171,7 +180,7 @@ export function makeMaterials(
     side: DoubleSide,
     ...glow,
   })
-  return { surface, depth, fire, glint, shaft, uniforms, lights, floorLight }
+  return { surface, depth, fire, glint, contact, shaft, uniforms, lights, floorLight }
 }
 
 const VARYINGS_OUT = /* glsl */ `

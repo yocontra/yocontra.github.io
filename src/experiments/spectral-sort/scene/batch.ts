@@ -27,19 +27,22 @@ export class ModelBatch {
   readonly shade: Mesh | null
   readonly fire: Mesh | null
   readonly glint: Mesh | null
+  readonly contact: Mesh | null
   count = 0
   data: Float32Array
   private buffer: InstancedInterleavedBuffer
   private readonly geometry: InstancedBufferGeometry
   private readonly shadeGeometry: InstancedBufferGeometry | null
   private readonly fireGeometry: InstancedBufferGeometry | null
+  private readonly contactGeometry: InstancedBufferGeometry | null
 
-  /** `simple` is a small copy of the model that only makes the shadow. */
+  /** `simple` is a small copy of the model that only makes the shadow. `stands`: it needs a dark place on the ground. */
   constructor(
     shape: ModelShape,
     simple: ModelShape | null,
     materials: SpectralMaterials,
     room = 8,
+    stands = false,
   ) {
     this.data = new Float32Array(room * STRIDE)
     this.buffer = new InstancedInterleavedBuffer(this.data, STRIDE)
@@ -54,24 +57,26 @@ export class ModelBatch {
       this.shade.visible = false
     }
     this.fireGeometry = toFire(shape, flames)
-    const flat = (material: ShaderMaterial, order: number) => {
-      if (!this.fireGeometry) {
+    this.contactGeometry = stands ? toFoot(shape) : null
+    const flat = (g: InstancedBufferGeometry | null, material: ShaderMaterial, order: number) => {
+      if (!g) {
         return null
       }
-      const m = new Mesh(this.fireGeometry, material)
+      const m = new Mesh(g, material)
       m.frustumCulled = false
       m.matrixAutoUpdate = false
       m.renderOrder = order
       return m
     }
-    this.fire = flat(materials.fire, 9)
-    this.glint = flat(materials.glint, 2)
+    this.fire = flat(this.fireGeometry, materials.fire, 9)
+    this.glint = flat(this.fireGeometry, materials.glint, 2)
+    this.contact = flat(this.contactGeometry, materials.contact, 2)
     this.attach()
   }
 
   private attach(): void {
     this.buffer.setUsage(DynamicDrawUsage)
-    for (const g of [this.geometry, this.shadeGeometry, this.fireGeometry]) {
+    for (const g of [this.geometry, this.shadeGeometry, this.fireGeometry, this.contactGeometry]) {
       PARTS.forEach((name, i) => {
         g?.setAttribute(name, new InterleavedBufferAttribute(this.buffer, 4, i * 4))
       })
@@ -88,6 +93,7 @@ export class ModelBatch {
       this.geometry.dispose()
       this.shadeGeometry?.dispose()
       this.fireGeometry?.dispose()
+      this.contactGeometry?.dispose()
       this.buffer = new InstancedInterleavedBuffer(more, STRIDE)
       this.attach()
     }
@@ -99,6 +105,10 @@ export class ModelBatch {
     this.mesh.visible = this.count > 0
     if (this.shadeGeometry) {
       this.shadeGeometry.instanceCount = this.count
+    }
+    if (this.contact && this.contactGeometry) {
+      this.contactGeometry.instanceCount = this.count
+      this.contact.visible = this.count > 0
     }
     if (this.fire && this.fireGeometry) {
       this.fireGeometry.instanceCount = this.count
@@ -230,6 +240,25 @@ function toMesh(g: InstancedBufferGeometry, materials: SpectralMaterials): Mesh 
 }
 
 /** A pen that writes copies of models: choose a model, set the fields, then add. */
+/** A flat square, a bit larger than the part of the model that is near the ground. */
+function toFoot(shape: ModelShape): InstancedBufferGeometry {
+  const { position } = shape.attributes
+  let x = 0
+  let z = 0
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) < 0.3) {
+      x = Math.max(x, Math.abs(position.getX(i)))
+      z = Math.max(z, Math.abs(position.getZ(i)))
+    }
+  }
+  const g = new InstancedBufferGeometry()
+  const foot = [x * 1.2 + 0.12, z * 1.2 + 0.12]
+  g.setAttribute('aFoot', new Float32BufferAttribute([foot, foot, foot, foot].flat(), 2))
+  g.setAttribute('aCorner', new Float32BufferAttribute([-1, -1, 1, -1, -1, 1, 1, 1], 2))
+  g.setIndex([0, 2, 1, 1, 2, 3])
+  return g
+}
+
 export class Batch {
   readonly group = new Group()
   x = 0
@@ -301,6 +330,9 @@ export class Batch {
       }
       if (m.fire) {
         this.group.add(m.fire)
+      }
+      if (m.contact) {
+        this.group.add(m.contact)
       }
       if (m.glint) {
         this.group.add(m.glint)
