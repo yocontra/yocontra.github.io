@@ -64,14 +64,9 @@ interface Taken {
 }
 
 /** Moves a word down until it covers no other word. */
-function freeLine(
-  taken: readonly Taken[],
-  x: number,
-  half: number,
-  from: number,
-  size: number,
-): number {
-  let y = from
+function freeLine(taken: readonly Taken[], word: Taken): number {
+  const { x, half, size } = word
+  let { y } = word
   for (let i = 0; i < taken.length; i++) {
     const t = taken[i]
     if (t && Math.abs(x - t.x) < half + t.half && y > t.y - t.size && y - size < t.y) {
@@ -104,7 +99,8 @@ function drawWords(places: readonly HTMLElement[], w: number, h: number): void {
     camera.project(word.x, word.y, word.z)
     const half = el.offsetWidth / 2 + 8
     const x = Math.max(half, Math.min(w - half, camera.sx))
-    const y = freeLine(taken, x, half, Math.max(84, camera.sy - ease(t) * 30), size)
+    const from = Math.max(84, camera.sy - ease(t) * 30)
+    const y = freeLine(taken, { x, half, y: from, size })
     taken.push({ x, half, y, size })
     el.style.fontSize = `${size}px`
     el.style.opacity = String(Math.min(1, (1 - t) * 3) * Math.min(1, word.age * 12))

@@ -1,11 +1,7 @@
 import { type AudioBusNodes, WebAudioEngineBase } from '../../shared/platform/audio.ts'
+import { SOUNDS } from '../assets/files.ts'
 
-const FILES = import.meta.glob<string>('../assets/audio/*.mp3', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-})
-const url = (name: string): string | undefined => FILES[`../assets/audio/${name}.mp3`]
+const url = (name: string): string | undefined => SOUNDS[`./audio/${name}.mp3`]
 
 const FADE = 0.8 // seconds to change the song
 const EFFECTS = 0.62 // leaves room for about ten sounds at once
@@ -21,6 +17,14 @@ interface Deck {
 }
 
 /** Plays effects and crossfades the songs. A song streams, so it starts at once and needs little memory. */
+function cue(d: Deck, song: string): void {
+  const file = url(song)
+  if (file && d.song !== song) {
+    d.song = song
+    d.element.src = file
+  }
+}
+
 export class Sound extends WebAudioEngineBase {
   effects = 0.9
   music = 0.7
@@ -34,7 +38,7 @@ export class Sound extends WebAudioEngineBase {
   private touched = false
   private asleep = false
 
-  protected configureChain({ ctx, master, sfxMaster, compressor }: AudioBusNodes): void {
+  protected override configureChain({ ctx, master, sfxMaster, compressor }: AudioBusNodes): void {
     compressor.threshold.value = -14
     compressor.ratio.value = 5
     compressor.attack.value = 0.004
@@ -90,15 +94,7 @@ export class Sound extends WebAudioEngineBase {
     }
     const now = this.decks[this.now]
     if (now && this.song) {
-      this.cue(now, this.song)
-    }
-  }
-
-  private cue(d: Deck, song: string): void {
-    const file = url(song)
-    if (file && d.song !== song) {
-      d.song = song
-      d.element.src = file
+      cue(now, this.song)
     }
   }
 
@@ -110,7 +106,7 @@ export class Sound extends WebAudioEngineBase {
   }
 
   private preload(): void {
-    for (const path of Object.keys(FILES)) {
+    for (const path of Object.keys(SOUNDS)) {
       const name = path.slice(path.lastIndexOf('/') + 1, -4)
       if (!name.startsWith('music')) {
         this.load(name)
@@ -164,7 +160,7 @@ export class Sound extends WebAudioEngineBase {
     const d = this.decks[this.now]
     if (d) {
       d.level = 0
-      this.cue(d, name)
+      cue(d, name)
       this.playSong()
     }
   }

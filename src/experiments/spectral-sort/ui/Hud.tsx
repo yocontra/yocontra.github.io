@@ -20,7 +20,8 @@ function Power({ icon, left, name }: { icon: string; left: number; name: string 
   return left > 0 ? (
     <span className="sp-power" role="img" aria-label={name}>
       <Ring value={left} />
-      <img src={icon} alt="" />
+      {/* biome-ignore lint/performance/noImgElement: Next.js is not in use here */}
+      <img src={icon} alt="" width={64} height={64} />
     </span>
   ) : null
 }
@@ -51,7 +52,7 @@ export function Hud({ s, live }: { readonly s: Snapshot; readonly live: boolean 
           </span>
         )}
       </div>
-      {live && (
+      {live ? (
         <>
           <div className="sp-right">
             {s.streak > 1 && (
@@ -70,13 +71,13 @@ export function Hud({ s, live }: { readonly s: Snapshot; readonly live: boolean 
             </Button>
             <small>{s.bell === 'armed' ? 'Shoot!' : 'Banish'}</small>
           </div>
-          {s.hint && (
+          {s.hint ? (
             <p className="sp-hint" role="status">
               {s.hint}
             </p>
-          )}
+          ) : null}
         </>
-      )}
+      ) : null}
     </div>
   )
 }

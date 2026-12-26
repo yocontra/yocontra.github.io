@@ -1,11 +1,12 @@
 import { expect, test as it } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { campaign, seeded } from '../src/experiments/spectral-sort/config/levels.ts'
 import { Bot } from '../src/experiments/spectral-sort/simulation/bot.ts'
 import { PLAYING, Sim, STEP } from '../src/experiments/spectral-sort/simulation/sim.ts'
 
 // Results of the first version of the game (tag spectral-sort-rive-final). Each line is
 // level, player, hashes after 600, 2400 and 6000 steps, then the end of the run.
-const RUNS = (await Bun.file(new URL('./fixtures/spectral-sort-runs.txt', import.meta.url)).text())
+const RUNS = readFileSync(new URL('./fixtures/spectral-sort-runs.txt', import.meta.url), 'utf8')
   .trim()
   .split('\n')
 const PACE = [0.6, 0.95, 1.4]

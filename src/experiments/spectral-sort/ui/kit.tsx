@@ -63,7 +63,7 @@ export function Card({
         <span className="sp-corner sp-bl" />
         <span className="sp-corner sp-br" />
         <h2 data-tone={tone}>{title}</h2>
-        {note && <p className="sp-note">{note}</p>}
+        {note ? <p className="sp-note">{note}</p> : null}
         {children}
       </section>
     </div>

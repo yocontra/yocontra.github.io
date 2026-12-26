@@ -124,8 +124,9 @@ export function lesson(i: number): string {
       return 'You cannot hit a ghost inside a tunnel.'
     case 20:
       return 'Chained ghosts need two matches.'
+    default:
+      return ''
   }
-  return ''
 }
 
 /** Speed for each difficulty: calm, normal, fierce. */

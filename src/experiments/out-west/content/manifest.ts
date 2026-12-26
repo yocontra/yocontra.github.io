@@ -91,8 +91,8 @@ export const DYNAMIC_ASSETS = {
     bytes: 109800,
   },
   'barrel-fragments': {
-    url: '/experiments/out-west/3d/native-v2/dynamic/barrel-fragments.glb?v=36ba17d733bea58c',
-    hash: '36ba17d733bea58c9cab26c94563a8b8d261eb324b47a4dd859d1577fbe49399',
+    url: '/experiments/out-west/3d/native-v2/dynamic/barrel-fragments.glb?v=0f572acfbf2d3b30',
+    hash: '0f572acfbf2d3b3030a2d312af5f2d3d30eca5317ac818081ead6587cc7f8bda',
     bytes: 776648,
   },
 } as const
@@ -174,8 +174,8 @@ export const ASSETS = {
     hash: '486a0a9f2cd05a8292bd5b699f499863a7f043550c1613214201a0d6e2057d5f',
     bytes: 2361864,
     pair: {
-      url: '/experiments/out-west/3d/native-v2/baked/outlaw-5.pair.glb?v=bf06a529d0415551',
-      hash: 'bf06a529d0415551109735f6fdbd98fdbea5cceaa77aa68875b07be52555f330',
+      url: '/experiments/out-west/3d/native-v2/baked/outlaw-5.pair.glb?v=25a972c9ee2a383b',
+      hash: '25a972c9ee2a383b951bc25334e4cb73dafdd5561b26a46a5c8bdbcf156d6a49',
       bytes: 2542512,
     },
   },
@@ -234,8 +234,8 @@ export const ASSETS = {
     hash: '5e42c15a9e3f9bc9e02ff6ae0e14ea76f5b39d00067044b05b681aa0813c0e23',
     bytes: 2720520,
     pair: {
-      url: '/experiments/out-west/3d/native-v2/baked/outlaw-16.pair.glb?v=3e60697bef926c39',
-      hash: '3e60697bef926c39653d6e242271463010b48fd4c9cde9a1c8777c337de159ed',
+      url: '/experiments/out-west/3d/native-v2/baked/outlaw-16.pair.glb?v=b4da5cb158b75f7d',
+      hash: 'b4da5cb158b75f7d96c9d1fda79c0c03b09651ad04859b6d44be140ec566511b',
       bytes: 2901172,
     },
   },

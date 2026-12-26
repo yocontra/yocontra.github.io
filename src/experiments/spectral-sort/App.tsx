@@ -47,7 +47,7 @@ export default function App() {
     <div className="spectral" ref={root} data-screen={s.screen}>
       <Game onRendered={() => setDrawn(true)} />
       <div className="sp-danger" data-on={s.danger && s.screen === 'play'} aria-hidden="true" />
-      {(inPlay || pausedSettings) && <Hud s={s} live={s.screen === 'play'} />}
+      {inPlay || pausedSettings ? <Hud s={s} live={s.screen === 'play'} /> : null}
       {(s.screen === 'title' || (s.screen === 'settings' && s.under === 'title')) && (
         <TitleScreen s={s} />
       )}

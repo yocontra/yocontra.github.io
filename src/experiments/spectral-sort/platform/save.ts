@@ -88,9 +88,8 @@ export interface Result {
 }
 
 export function recordWin(s: SpectralSave, i: number, stars: number, score: number): Result {
-  const record = score > (s.best[i] ?? 0)
   return {
-    record,
+    record: score > (s.best[i] ?? 0),
     save: {
       ...s,
       stars: s.stars.map((v, k) => (k === i ? Math.max(v, stars) : v)),
@@ -102,12 +101,13 @@ export function recordWin(s: SpectralSave, i: number, stars: number, score: numb
 /** The streak grows only when the player wins on the next day. */
 export function recordDaily(s: SpectralSave, day: number, score: number, won: boolean): Result {
   const next = won && day !== s.dailyDay
+  const streak = day === s.dailyDay + 1 ? s.dailyStreak + 1 : 1
   return {
     record: score > s.dailyBest,
     save: {
       ...s,
       dailyBest: Math.max(s.dailyBest, score),
-      dailyStreak: next ? (day === s.dailyDay + 1 ? s.dailyStreak + 1 : 1) : s.dailyStreak,
+      dailyStreak: next ? streak : s.dailyStreak,
       dailyDay: next ? day : s.dailyDay,
     },
   }

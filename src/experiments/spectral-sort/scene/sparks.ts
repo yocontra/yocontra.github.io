@@ -56,7 +56,8 @@ export class Sparks {
   constructor() {
     this.buffer = new InstancedInterleavedBuffer(this.data, STRIDE)
     this.buffer.setUsage(DynamicDrawUsage)
-    const g = (this.geometry = new InstancedBufferGeometry())
+    const g = new InstancedBufferGeometry()
+    this.geometry = g
     g.setAttribute(
       'position',
       new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),

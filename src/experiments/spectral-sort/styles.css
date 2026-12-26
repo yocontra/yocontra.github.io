@@ -665,8 +665,7 @@
   justify-content: space-between;
   padding: var(--top) var(--right) var(--bottom) var(--left);
   pointer-events: none;
-  background:
-    linear-gradient(#0e0614b8, transparent 38%, transparent 62%, #0e0614e6);
+  background: linear-gradient(#0e0614b8, transparent 38%, transparent 62%, #0e0614e6);
   animation: sp-fade 0.4s ease-out;
 }
 .sp-title header,
@@ -822,10 +821,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spectral *,
-  .spectral *::before {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+  .spectral.spectral.spectral *,
+  .spectral.spectral.spectral *::before {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
   }
 }
 

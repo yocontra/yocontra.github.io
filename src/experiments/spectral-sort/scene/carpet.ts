@@ -18,6 +18,14 @@ const WALNUT = 1
 const BRASS = 2
 const STONE = 3
 const VELVET = 4
+const LAYER: Readonly<Record<number, number>> = {
+  [CARPET]: VELVET,
+  [BLOCKS]: STONE,
+  [METAL]: BRASS,
+}
+/** Which joint of the stones each of four rows shows. */
+const JOINTS: readonly number[] = [0, 0.5, 1, 0.5]
+const RIB_SIDES: readonly number[] = [-1, -1, 0, 0, 1, 1]
 
 export class Carpet {
   readonly shape: ModelShape
@@ -139,12 +147,7 @@ export class Carpet {
     this.normals.push(nx, ny, nz)
     this.paint.push(Math.sqrt(r), Math.sqrt(g), Math.sqrt(b), ao)
     // The shader takes the texture coordinates of paths from the place in the room.
-    this.rig.push(
-      kind === CARPET ? VELVET : kind === BLOCKS ? STONE : kind === METAL ? BRASS : WALNUT,
-      0,
-      0,
-      0,
-    )
+    this.rig.push(LAYER[kind] ?? WALNUT, 0, 0, 0)
     this.kinds.push(kind, 0, 0, 0)
   }
 
@@ -211,7 +214,7 @@ export class Carpet {
     let last = -1
     for (let k = 0; k < 6; k++) {
       t.at(Math.max(0, Math.min(t.length, d + (k < 3 ? -half : half))))
-      const side: number = k < 2 ? -1 : k > 3 ? 1 : 0
+      const side: number = RIB_SIDES[k] ?? 0
       last = this.arch(
         t,
         k % 2 === 1 ? last : -1,
@@ -252,19 +255,7 @@ export class Carpet {
       if (kind === METAL) {
         this.put(x, y, z, nx, ny, nz, METAL, 0.8, 0.43, 0.12, ao)
       } else {
-        this.put(
-          x,
-          y,
-          z,
-          nx,
-          ny,
-          nz,
-          BLOCKS,
-          i % 2,
-          row % 4 === 0 ? 0.0 : row % 4 === 2 ? 1.0 : 0.5,
-          tone,
-          ao,
-        )
+        this.put(x, y, z, nx, ny, nz, BLOCKS, i % 2, JOINTS[row % 4] ?? 0, tone, ao)
       }
     }
     for (let i = 0; from >= 0 && i < TUNNEL_SIDES; i++) {

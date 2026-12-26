@@ -1,6 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import * as React from 'react'
-import { use, useCallback, useEffect, useRef, useState } from 'react'
+import React, { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react'
 import { PCFShadowMap, type PerspectiveCamera, WebGLRenderer } from 'three'
 import { getHostBridge } from '../shared/host/bridge.ts'
 import { isCoarsePointer } from '../shared/platform/device.ts'
@@ -23,17 +22,17 @@ const SHADOW = COMPACT ? 1024 : 2048
 const BEST_RATIO = Math.min(globalThis.devicePixelRatio ?? 1, COMPACT ? 1.75 : 2)
 
 type Fn<T> = T extends (...a: infer A) => infer R ? (...a: A) => R : never
-type GlFactory = Fn<NonNullable<React.ComponentProps<typeof Canvas>['gl']>>
+type GlFactory = Fn<NonNullable<ComponentProps<typeof Canvas>['gl']>>
 
 /** Joins the game to the frames of the canvas. */
 function Scene({ onRendered }: { readonly onRendered: () => void }) {
-  const library = use(loadLibrary())
+  const library = React.use(loadLibrary())
   const { gl, scene, camera, setDpr } = useThree()
   const [world] = useState(
     () => new World(gl, scene, camera as PerspectiveCamera, library, SHADOW, COMPACT),
   )
   const [quality] = useState(() => new Quality(BEST_RATIO))
-  const drawn = useRef(false)
+  const drawn = useRef<boolean>(false)
   useEffect(() => {
     director.attach(world)
     return () => director.detach()

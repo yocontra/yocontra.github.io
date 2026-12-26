@@ -35,10 +35,10 @@ function straight(): Track {
 }
 
 /** A quiet level: nothing enters and nothing walks. */
-function still(near = false): Sim {
+function still(close = false): Sim {
   const lv = new Level()
   lv.tracks = [straight()]
-  if (near) {
+  if (close) {
     lv.tracks.push(new Track([-20, 0, 2, 0, 0, 0, 2, 0, 20, 0, 2, 0]))
   }
   lv.total = 0
@@ -98,9 +98,7 @@ function letters(line: Line): string {
   return r
 }
 
-function near(a: number, b: number, tol: number): void {
-  expect(Math.abs(a - b)).toBeLessThanOrEqual(tol)
-}
+const near = (a: number, b: number, tol: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(tol)
 
 function play(seed: number): Sim {
   const lv = new Level()

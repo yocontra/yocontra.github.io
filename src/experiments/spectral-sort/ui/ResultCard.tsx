@@ -61,7 +61,7 @@ export function ResultCard({ s }: { readonly s: Snapshot }) {
         </Button>
       )}
       <div className="sp-pair">
-        {next && <Button onPress={director.again}>Play again</Button>}
+        {next ? <Button onPress={director.again}>Play again</Button> : null}
         <Button onPress={director.leave}>{s.mode === 0 ? 'Rooms' : 'Title'}</Button>
       </div>
     </Card>

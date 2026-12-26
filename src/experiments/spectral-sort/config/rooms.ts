@@ -157,7 +157,10 @@ const CALM: readonly number[] = [0.6, 0.8, 0.8, 0.5, 0.45, 0.7, 0.85, 0.6, 0.7, 
 
 export function makeRoom(i: number): Room {
   const room = furnished(i)
-  ;[room.wall, room.walls] = PLACES[i] ?? PLACES[0]!
+  const place = PLACES[i]
+  if (place) {
+    ;[room.wall, room.walls] = place
+  }
   room.tunnel = TUNNELS[i] ?? room.tunnel
   room.calm = CALM[i] ?? room.calm
   return room

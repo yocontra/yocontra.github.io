@@ -20,13 +20,13 @@ import { Batch, ModelBatch } from './batch.ts'
 import { Camera, FOV } from './camera.ts'
 import { Carpet } from './carpet.ts'
 import { makeEnvironment } from './environment.ts'
+import { LAMP_COUNT } from './lamps.ts'
 import { type Library, loadTile } from './library.ts'
 import { makeMaterials, type SpectralMaterials } from './material.ts'
 import { MIST, ROOMLIGHT } from './shaders.ts'
 import { Sparks } from './sparks.ts'
 import { buildWalls, flicker, WALL_X, WALL_Z } from './walls.ts'
 
-export const LAMP_COUNT = 6
 const KEY = 0.62
 const FLOOR_TONE = 0.72
 /** The color of the far mist in the graveyard. */

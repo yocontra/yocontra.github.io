@@ -67,6 +67,6 @@ describe('spectral sort save', () => {
   })
 
   it('a full save stays on the last level', () => {
-    expect(openLevel(validateSave({ stars: Array(LEVELS).fill(1) }))).toBe(LEVELS - 1)
+    expect(openLevel(validateSave({ stars: new Array(LEVELS).fill(1) }))).toBe(LEVELS - 1)
   })
 })

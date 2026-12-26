@@ -16,8 +16,9 @@ import type { Track } from '../simulation/track.ts'
 import { Actor, clamp, wrap } from './actor.ts'
 import type { Batch } from './batch.ts'
 import { DECK } from './carpet.ts'
+import { LAMP_COUNT } from './lamps.ts'
 import { DISC, SOFT, STAR } from './sparks.ts'
-import { LAMP_COUNT, type World } from './world.ts'
+import type { World } from './world.ts'
 
 const GHOSTS: readonly ModelName[] = ['candle', 'diver', 'widow', 'jester', 'sheet', 'host']
 const SHEET = 4
@@ -33,6 +34,13 @@ const SIZE: number = 0.93
 const ROOF: number = 0.4 // step of the table for low roofs
 const NEXT_X: number = -1.42 // where the next ghost waits beside the lantern, to the left and behind
 const NEXT_Z: number = 0.74
+
+const shapeOf = (g: Ghost): number => {
+  if (g.kind === KIND_BOSS) {
+    return HOST
+  }
+  return g.kind === KIND_VEILED || g.kind === KIND_WILD ? SHEET : g.color
+}
 
 /** A freed ghost: it jumps with its arms up, turns around once and floats away. */
 class Spirit {
@@ -51,6 +59,58 @@ const RISE: number = 0.85
 function ramp(v: number): number {
   const u = Math.max(0, Math.min(1, v))
   return u * u * (3 - 2 * u)
+}
+
+/** True when no lower path goes through here. The own ramp does not count. */
+function free(level: Level, own: Track, at: number): boolean {
+  const { x, y, z } = own
+  for (let i = 0; i < level.tracks.length; i++) {
+    const t = level.tracks[i]
+    for (let d = 0; d < t.length; d += 0.3) {
+      if (t === own && Math.abs(d - at) < 4) {
+        continue
+      }
+      t.at(d)
+      const dx = t.x - x
+      const dz = t.z - z
+      if (t.y < y - 0.35 && dx * dx + dz * dz < 1.45) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+function paint(b: Batch, c: number): void {
+  b.r = COLOR_R[c]
+  b.g = COLOR_G[c]
+  b.b = COLOR_B[c]
+  b.soft = 1
+}
+
+/** Solid blocks under the raised parts. They leave an opening where a lower path goes through. */
+function posts(level: Level, b: Batch): void {
+  b.mesh('post')
+  for (const t of level.tracks) {
+    for (let d = 0; d < t.length; d += 0.5) {
+      t.at(d - 0.25)
+      let low = t.y
+      t.at(d + 0.25)
+      low = Math.min(low, t.y)
+      t.at(d)
+      if (low < 0.2 || !free(level, t, d)) {
+        continue
+      }
+      t.at(d)
+      b.x = t.x
+      b.y = 0
+      b.z = t.z
+      b.yaw = Math.atan2(t.tx, t.tz)
+      b.tall = low - 0.12
+      b.wide = 1
+      b.add()
+    }
+  }
 }
 
 export class Stage {
@@ -115,7 +175,7 @@ export class Stage {
     this.lampX = []
     this.lampZ = []
     b.clear()
-    this.posts(level, b)
+    posts(level, b)
     for (const t of level.tracks) {
       this.door(t, b)
     }
@@ -289,17 +349,17 @@ export class Stage {
     const clear: number = model === 'organ' || model === 'fence' ? 2.05 : 1.72
     let x = 0
     let z = 0
-    let free = false
+    let open = false
     // A tall piece also hides the floor behind it.
     const { yaw, tilt } = this.scene.camera
     const behind = (b.height(model) * 1.28) / Math.tan(tilt)
     const awayX = -Math.sin(yaw)
     const awayZ = -Math.cos(yaw)
-    for (let out = 0.94; out < 1.34 && !free; out += 0.05) {
+    for (let out = 0.94; out < 1.34 && !open; out += 0.05) {
       x = SLOT_X[slot] * (BOARD_X + 0.9) * out
       z = SLOT_Z[slot] * (BOARD_Z + 0.4) * out
-      free = true
-      for (let i = 0; i < level.tracks.length && free; i++) {
+      open = true
+      for (let i = 0; i < level.tracks.length && open; i++) {
         const t = level.tracks[i]
         for (let d = 0; d < t.length; d += 0.5) {
           t.at(d)
@@ -310,13 +370,13 @@ export class Stage {
           dx -= along * awayX
           dz -= along * awayZ
           if (near || dx * dx + dz * dz < 1.1) {
-            free = false
+            open = false
             break
           }
         }
       }
     }
-    if (!free) {
+    if (!open) {
       return
     }
     b.mesh(model)
@@ -329,51 +389,6 @@ export class Stage {
     if (model === 'candelabra' || model === 'candles' || model === 'pumpkin') {
       this.light(x, z)
     }
-  }
-
-  /** Solid blocks under the raised parts. They leave an opening where a lower path goes through. */
-  private posts(level: Level, b: Batch): void {
-    b.mesh('post')
-    for (const t of level.tracks) {
-      for (let d = 0; d < t.length; d += 0.5) {
-        t.at(d - 0.25)
-        let low = t.y
-        t.at(d + 0.25)
-        low = Math.min(low, t.y)
-        t.at(d)
-        if (low < 0.2 || !this.free(level, t, d)) {
-          continue
-        }
-        t.at(d)
-        b.x = t.x
-        b.y = 0
-        b.z = t.z
-        b.yaw = Math.atan2(t.tx, t.tz)
-        b.tall = low - 0.12
-        b.wide = 1
-        b.add()
-      }
-    }
-  }
-
-  /** True when no lower path goes through here. The own ramp does not count. */
-  private free(level: Level, own: Track, at: number): boolean {
-    const { x, y, z } = own
-    for (let i = 0; i < level.tracks.length; i++) {
-      const t = level.tracks[i]
-      for (let d = 0; d < t.length; d += 0.3) {
-        if (t === own && Math.abs(d - at) < 4) {
-          continue
-        }
-        t.at(d)
-        const dx = t.x - x
-        const dz = t.z - z
-        if (t.y < y - 0.35 && dx * dx + dz * dz < 1.45) {
-          return false
-        }
-      }
-    }
-    return true
   }
 
   /** Fills the scene for this frame. */
@@ -447,13 +462,6 @@ export class Stage {
     return cam.yaw + clamp(wrap(way - cam.yaw) * 0.45, 0.72)
   }
 
-  private paint(b: Batch, c: number): void {
-    b.r = COLOR_R[c]
-    b.g = COLOR_G[c]
-    b.b = COLOR_B[c]
-    b.soft = 1
-  }
-
   private ghosts(sim: Sim, dt: number, match: boolean): void {
     const b = this.scene.actors
     this.frame++
@@ -463,12 +471,7 @@ export class Stage {
         const line = sim.lines[i]
         for (let k = 0; k < line.count; k++) {
           const g = line.ghosts[k]
-          const shape =
-            g.kind === KIND_BOSS
-              ? HOST
-              : g.kind === KIND_VEILED || g.kind === KIND_WILD
-                ? SHEET
-                : g.color
+          const shape = shapeOf(g)
           if (shape === c) {
             this.ghost(
               b,
@@ -555,7 +558,7 @@ export class Stage {
     b.z = z
     b.lean = LEAN
     b.y = y + a.pose(b, size, time)
-    this.paint(b, g.color)
+    paint(b, g.color)
     // Everyone bows under a roof. The boss is tall and bows deeply.
     b.tall *= 1 - low * (g.kind === KIND_BOSS ? 0.42 : 0.17)
     b.nod += low * 0.2
@@ -628,7 +631,7 @@ export class Stage {
         const ease = 1 - (1 - up) * (1 - up)
         const away = Math.max(0, u)
         const wave = Math.sin(p.age * 17) * 0.35 * up
-        this.paint(b, c)
+        paint(b, c)
         b.still()
         b.x = p.x + Math.sin(away * 5) * 0.06
         b.z = p.z
@@ -805,8 +808,10 @@ export class Stage {
     // The next ghost waits beside the lantern and hops into the bowl after a shot.
     const u = this.seat
     const hop = ramp(u)
-    const nx = (this.nextX = x + cam.rx * NEXT_X + Math.sin(cam.yaw) * NEXT_Z)
-    const nz = (this.nextZ = z + cam.rz * NEXT_X + Math.cos(cam.yaw) * NEXT_Z)
+    const nx = x + cam.rx * NEXT_X + Math.sin(cam.yaw) * NEXT_Z
+    const nz = z + cam.rz * NEXT_X + Math.cos(cam.yaw) * NEXT_Z
+    this.nextX = nx
+    this.nextZ = nz
     const r = this.rider
     const w = this.waiting
     const ready = Math.max(0, 1 - (1 - u) * 1.2)
@@ -892,7 +897,7 @@ export class Stage {
     const yaw = this.scene.camera.yaw
     a.move(x, z, yaw, eyes, alert, this.scene.time, dt)
     b.mesh(GHOSTS[c]!)
-    this.paint(b, c)
+    paint(b, c)
     b.x = x
     b.z = z
     b.lean = LEAN
@@ -931,7 +936,7 @@ export class Stage {
         b.add()
       } else {
         b.mesh(GHOSTS[c]!)
-        this.paint(b, c)
+        paint(b, c)
         b.x = f.x
         b.y = LANTERN_Y - 0.1 + up
         b.z = f.z
@@ -1085,10 +1090,10 @@ export class Stage {
     let x = sim.level.lanternX
     let z = sim.level.lanternZ
     if (sim.shotLive) {
-      const f = sim.flights[sim.flights.length - 1]
-      c = f.color
-      x = f.x
-      z = f.z
+      const f = sim.flights.at(-1)
+      c = f?.color ?? c
+      x = f?.x ?? x
+      z = f?.z ?? z
     }
     s.lamp(
       LAMP_COUNT - 1,

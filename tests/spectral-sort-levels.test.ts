@@ -93,8 +93,7 @@ it('every level is complete and keeps the lantern clear', () => {
     expect(levelName(i).length).toBeGreaterThan(0)
     expect(lv.colors).toBeGreaterThanOrEqual(3)
     expect(lv.colors).toBeLessThanOrEqual(5)
-    for (let k = 0; k < lv.tracks.length; k++) {
-      const t = lv.tracks[k]
+    for (const t of lv.tracks) {
       t.at(0)
       expect(t.hidden).toBe(true)
       expect(lowest(t)).toBeGreaterThanOrEqual(0)

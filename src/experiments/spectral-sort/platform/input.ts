@@ -93,7 +93,7 @@ function mute(): void {
   })
 }
 
-type Action =
+export type Action =
   | 'left'
   | 'right'
   | 'up'
@@ -105,7 +105,7 @@ type Action =
   | 'mute'
   | 'again'
 
-const KEYS: Readonly<Record<string, Action>> = {
+export const KEYS: Readonly<Record<string, Action>> = {
   ArrowLeft: 'left',
   KeyA: 'left',
   ArrowRight: 'right',
@@ -128,7 +128,7 @@ const KEYS: Readonly<Record<string, Action>> = {
 }
 
 /** Runs an action from a key, a remote or a gamepad. */
-function act(root: ParentNode, a: Action): void {
+export function act(root: ParentNode, a: Action): void {
   if (a === 'mute') {
     mute()
   } else if (a === 'back') {
@@ -138,8 +138,8 @@ function act(root: ParentNode, a: Action): void {
   } else if (a === 'press') {
     pressFocused(root)
   } else {
-    const dx = a === 'left' ? -1 : a === 'right' ? 1 : 0
-    const dy = a === 'up' ? -1 : a === 'down' ? 1 : 0
+    const dx = Number(a === 'right') - Number(a === 'left')
+    const dy = Number(a === 'down') - Number(a === 'up')
     if (dx + dy === 0) {
       return
     }
@@ -167,7 +167,7 @@ function playAction(a: Action): void {
 }
 
 // Buttons of a standard gamepad.
-const PAD: readonly (readonly [number, Action])[] = [
+export const PAD: readonly (readonly [number, Action])[] = [
   [0, 'press'],
   [7, 'press'],
   [1, 'back'],

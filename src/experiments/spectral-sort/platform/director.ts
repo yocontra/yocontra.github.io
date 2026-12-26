@@ -81,6 +81,18 @@ const TAP = 30 // pixels around the lantern that swap
 
 const today = () => Math.floor(Date.now() / DAY)
 const thisWeek = () => Math.floor((today() + 3) / 7)
+const seedOf = (mode: number, freed: number) => {
+  if (mode === DAILY) {
+    return today()
+  }
+  return mode === WEEKLY ? thisWeek() : freed + today()
+}
+const bellState = (s: Sim) => {
+  if (s.armed) {
+    return 'armed'
+  }
+  return s.ready ? 'ready' : 'idle'
+}
 const steps = (v: number, n: number) => Math.round(Math.max(0, Math.min(1, v)) * n) / n
 const roomOf = (level: number) => Math.floor(level / PER_ROOM)
 
@@ -163,7 +175,7 @@ export class Director {
       freed: s.freed,
       streak: s.streak,
       charge: steps(s.charge, 60),
-      bell: s.armed ? 'armed' : s.ready ? 'ready' : 'idle',
+      bell: bellState(s),
       slow: steps(s.slow / 7, 40),
       reverse: steps(s.reverse / 1.7, 20),
       beam: steps(s.beam / 12, 40),
@@ -297,7 +309,7 @@ export class Director {
       this.load(campaign(this.level, d), roomOf(this.level), false)
       this.hint = lesson(this.level)
     } else {
-      this.seed = mode === DAILY ? today() : mode === WEEKLY ? thisWeek() : save.freed + today()
+      this.seed = seedOf(mode, save.freed)
       // Everyone gets the same speed in the daily and the weekly run.
       this.load(
         seeded(mode, this.seed, mode === ENDLESS ? d : 1),

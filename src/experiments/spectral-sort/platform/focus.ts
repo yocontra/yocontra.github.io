@@ -6,7 +6,7 @@ const choices = (root: ParentNode): HTMLElement[] =>
 /** The topmost open card holds the focus, so that keys cannot reach what is below it. */
 function scope(root: ParentNode): ParentNode {
   const cards = root.querySelectorAll<HTMLElement>('[role="dialog"]')
-  return cards[cards.length - 1] ?? root
+  return [...cards].at(-1) ?? root
 }
 
 /** Gives the focus to the main button of the screen when nothing has it. */

@@ -96,6 +96,17 @@ export class Shot {
   gapAt = 0 // the ghost in front of the last gap, so a gap counts once
 }
 
+/** The boss that stands next to a freed group, or -1. */
+function bossBeside(line: Line, lo: number, hi: number): number {
+  if (lo > 0 && line.ghosts[lo - 1].kind === KIND_BOSS && line.touching(lo - 1)) {
+    return lo - 1
+  }
+  if (hi + 1 < line.count && line.ghosts[hi + 1].kind === KIND_BOSS && line.touching(hi)) {
+    return hi + 1
+  }
+  return -1
+}
+
 export class Sim {
   level: Level
   lines: Line[] = []
@@ -280,7 +291,7 @@ export class Sim {
     this.beam = Math.max(0, this.beam - STEP)
     this.surge = Math.max(0, this.surge - STEP)
     if (this.level.endless) {
-      this.colors = this.freed < 45 ? 3 : this.freed < 120 ? 4 : 5
+      this.colors = 3 + Number(this.freed >= 45) + Number(this.freed >= 120)
     }
     for (let i = 0; i < this.lines.length && this.state === PLAYING; i++) {
       this.spawn(i)
@@ -484,15 +495,7 @@ export class Sim {
     if (hi + 1 < line.count && line.ghosts[hi + 1].kind === KIND_VEILED) {
       this.unmask(line, hi + 1)
     }
-    const boss =
-      !strong && lo > 0 && line.ghosts[lo - 1].kind === KIND_BOSS && line.touching(lo - 1)
-        ? lo - 1
-        : !strong &&
-            hi + 1 < line.count &&
-            line.ghosts[hi + 1].kind === KIND_BOSS &&
-            line.touching(hi)
-          ? hi + 1
-          : -1
+    const boss = strong ? -1 : bossBeside(line, lo, hi)
     if (boss >= 0) {
       this.hurt(line, line.ghosts[boss], 1)
     }

@@ -1,4 +1,4 @@
-/** Writes the packed models of pack.py as one compressed GLB. Run: bun tools/pack_glb.ts <meshes.bin> */
+/** Writes the packed models of pack.py as one compressed GLB. Run: bun tools/pack-glb.ts <meshes.bin> */
 import { Document, type GLTF, NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'

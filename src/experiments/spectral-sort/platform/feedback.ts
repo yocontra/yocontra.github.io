@@ -33,6 +33,20 @@ const POPS: number = 14
 const POWER_NAMES: readonly string[] = ['', 'Slow', 'Turn back', 'True sight', 'Burst']
 const POWER_SOUNDS: readonly string[] = ['', 'slow', 'reverse', 'beam', 'burst']
 
+const CANDLES_LEFT: readonly string[] = ['Dark', 'One candle left', 'A candle goes out']
+/** From the longest chain down: the chain, and what the game says about it. */
+const PRAISE: readonly (readonly [number, string])[] = [
+  [8, 'Unearthly'],
+  [6, 'Phantasmal'],
+  [5, 'Haunting'],
+  [4, 'Marvelous'],
+  [3, 'Lovely'],
+]
+const GRAND = 5 // ghosts in one group
+
+const praiseFor = (chain: number, group: number): string =>
+  PRAISE.find(([least]) => chain >= least)?.[1] ?? (group >= GRAND ? 'Grand' : '')
+
 export class Word {
   text = ''
   x = 0
@@ -257,11 +271,7 @@ export class Feedback {
         this.stage.scene.flash = 0.1
         sparks.ring(e.x, 0.3, e.z, 5, 0.8, 1.6, 0.2, 0.15)
         sparks.burst(26, e.x, 0.8, e.z, 5, 1.6, 0.3, 0.2)
-        this.praise(
-          e.a === 1 ? 'One candle left' : e.a > 0 ? 'A candle goes out' : 'Dark',
-          0xff_ff_8a_7a,
-          1.6,
-        )
+        this.praise(CANDLES_LEFT[Math.min(2, e.a)] ?? '', 0xff_ff_8a_7a, 1.6)
         break
       case EV_POWER:
         this.power(e)
@@ -313,6 +323,8 @@ export class Feedback {
         this.sound.duck = 0
         haptics.buzz('lose')
         break
+      default:
+        break
     }
   }
 
@@ -342,22 +354,8 @@ export class Feedback {
 
   private match(e: SimEvent): void {
     this.combo = e.b - 1
-    const big = e.a >= 5
     const y = e.y + 1.3
-    const words =
-      e.b >= 8
-        ? 'Unearthly'
-        : e.b >= 6
-          ? 'Phantasmal'
-          : e.b >= 5
-            ? 'Haunting'
-            : e.b >= 4
-              ? 'Marvelous'
-              : e.b >= 3
-                ? 'Lovely'
-                : big
-                  ? 'Grand'
-                  : ''
+    const words = praiseFor(e.b, e.a)
     this.word(
       `+${e.v.toString()}`,
       e.x,

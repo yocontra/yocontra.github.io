@@ -13,15 +13,11 @@ import {
 } from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { TEXTURES } from '../assets/files.ts'
 import modelsUrl from '../assets/models.glb?url'
 import surfacesUrl from '../assets/textures/surfaces.webp?url'
 import type { ModelShape } from './batch.ts'
 
-const TEXTURES = import.meta.glob<string>('../assets/textures/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-})
 const TILE = 512
 const ACROSS = 4
 const LAYERS = 8
@@ -118,7 +114,7 @@ const kept = new Map<string, Promise<Texture>>()
 export function loadTile(name: string, linear = false): Promise<Texture> {
   let t = kept.get(name)
   if (!t) {
-    const url = TEXTURES[`../assets/textures/${name}.webp`]
+    const url = TEXTURES[`./textures/${name}.webp`]
     if (!url) {
       return Promise.reject(new Error(`No texture ${name}`))
     }

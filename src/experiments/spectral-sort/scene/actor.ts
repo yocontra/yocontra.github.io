@@ -9,13 +9,7 @@ const FIRM: number = 13
 
 /** Turns an angle into the range from minus pi to pi. */
 export function wrap(a: number): number {
-  while (a > Math.PI) {
-    a -= Math.PI * 2
-  }
-  while (a < -Math.PI) {
-    a += Math.PI * 2
-  }
-  return a
+  return a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
 }
 export function clamp(v: number, m: number): number {
   return Math.max(-m, Math.min(m, v))
