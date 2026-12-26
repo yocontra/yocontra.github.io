@@ -6,17 +6,11 @@ import type { ModelShape } from './batch.ts'
 export const DECK: number = 0.07 // height of the carpet above the track
 const ROW: number = 0.1
 const HALF: number = 0.58
-const METAL: number = 2
 const POLISH: number = 4
 const CARPET: number = 6
 // Layers of textures/surfaces.webp.
 const WALNUT = 1
-const BRASS = 2
 const VELVET = 4
-const LAYER: Readonly<Record<number, number>> = {
-  [CARPET]: VELVET,
-  [METAL]: BRASS,
-}
 
 export class Carpet {
   readonly shape: ModelShape
@@ -65,7 +59,7 @@ export class Carpet {
     this.normals.push(nx, ny, nz)
     this.paint.push(Math.sqrt(r), Math.sqrt(g), Math.sqrt(b), ao)
     // The shader takes the texture coordinates of paths from the place in the room.
-    this.rig.push(LAYER[kind] ?? WALNUT, 0, 0, 0)
+    this.rig.push(kind === CARPET ? VELVET : WALNUT, 0, 0, 0)
     this.kinds.push(kind, 0, 0, 0)
   }
 

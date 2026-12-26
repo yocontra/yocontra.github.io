@@ -269,6 +269,22 @@ describe('match', () => {
       expect(left.filter((g) => g.color === 1 && g !== w).length).toBe(0)
     }
   })
+  it('the aim shows only the ghosts that the match frees', () => {
+    for (const [colors, wild, target] of [
+      ['2113', 0, 2],
+      ['3112', 3, 1],
+    ] as const) {
+      const s = still()
+      put(s.lines[0], colors, 20)
+      s.lines[0].ghosts[wild].kind = KIND_WILD
+      const t = s.lines[0].track
+      t.at(s.lines[0].ghosts[target].d)
+      s.aim(t.x, t.z)
+      s.held = 1
+      expect(s.landing()).toBe(3)
+      expect([s.landLo, s.landHi]).toEqual([1, 2])
+    }
+  })
   it('a wild ghost between two of a group leaves with it', () => {
     const s = still()
     put(s.lines[0], '1121', 20)

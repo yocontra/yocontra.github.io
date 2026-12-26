@@ -256,9 +256,9 @@ void main() {
   vec2 q = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * aPlace.w;
   vec3 r = mix(uRight, vec3(1.0, 0.0, 0.0), aLook.z);
   vec3 u = mix(uUp, vec3(0.0, 0.0, -1.0), aLook.z);
-  gl_Position = projectionMatrix * viewMatrix * vec4(aPlace.xyz + r * q.x + u * q.y, 1.0);
-  // Upright lights stand in front of the floor and the ghosts beside them, so nothing cuts their lower edge.
   vec3 at = aPlace.xyz + r * q.x + u * q.y;
+  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  // Upright lights stand in front of the floor and the ghosts beside them, so nothing cuts their lower edge.
   vec4 near = projectionMatrix * viewMatrix * vec4(at + normalize(cameraPosition - at) * (aPlace.w + 0.2) * (1.0 - aLook.z), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w;
   vAt = position.xy; vTint = aTint; vLook = aLook.x;

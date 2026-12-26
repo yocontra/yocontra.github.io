@@ -13,7 +13,7 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import type { LightUniforms } from './material.ts'
-import { CANDLE_SUM, FLOOR_X, FLOOR_Z, ROOMLIGHT } from './shaders.ts'
+import { CANDLE_SUM, FLOOR_X, FLOOR_Z, MOONLIGHT, NOISE, ROOMLIGHT } from './shaders.ts'
 
 const VERTEX = `
 out vec3 vGround;
@@ -33,13 +33,10 @@ void main() {
 const STILL = `
 layout(location = 0) out vec4 light;
 in vec3 vGround;
-float grid(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float wide(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(grid(i), grid(i + vec2(1.0, 0.0)), f.x), mix(grid(i + vec2(0.0, 1.0)), grid(i + 1.0), f.x), f.y);
-}
+${NOISE}
+${MOONLIGHT}
 void main() {
-  light = vec4(moonLight(vGround), 0.86 + 0.28 * wide(vGround.xz * 0.33) * wide(vGround.zx * 0.71 + 5.0));
+  light = vec4(moonLight(vGround), 0.86 + 0.28 * soft(vGround.xz * 0.33) * soft(vGround.zx * 0.71 + 5.0));
 }`
 
 export class FloorLight {
@@ -90,21 +87,9 @@ export class FloorLight {
 
   private draw(gl: WebGLRenderer, to: WebGLRenderTarget, pass: Mesh): void {
     const before = gl.getRenderTarget()
-    const shadows = gl.shadowMap.autoUpdate
-    gl.shadowMap.autoUpdate = false
     gl.setRenderTarget(to)
     gl.render(pass, this.camera)
     gl.setRenderTarget(before)
-    gl.shadowMap.autoUpdate = shadows
-  }
-
-  dispose(): void {
-    this.moving.dispose()
-    this.still.dispose()
-    this.page.dispose()
-    for (const m of [this.movingPass, this.stillPass]) {
-      ;(m.material as ShaderMaterial).dispose()
-    }
   }
 }
 

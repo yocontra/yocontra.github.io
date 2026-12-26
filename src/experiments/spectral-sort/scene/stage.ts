@@ -344,8 +344,7 @@ export class Stage {
 
   private crypt(t: Track, from: number, to: number, room: Room, b: Batch): void {
     const [red = 0, green = 0, blue = 0] = room.stone
-    let low = 0
-    const put = (model: ModelName, px: number, pz: number, heading: number) => {
+    const put = (model: ModelName, px: number, pz: number, heading: number, low = 0) => {
       b.mesh(model)
       b.x = px
       b.z = pz
@@ -373,13 +372,12 @@ export class Stage {
     // The bays overlap so that the last one stops at the end wall. A small gap between two does not show.
     const bays = Math.max(1, Math.ceil(span / BAY - 0.1))
     const step = bays > 1 ? (span - BAY) / (bays - 1) : 0
-    const back = (d: number, model: ModelName) =>
-      put(model, x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, yaw)
+    const back = (d: number, model: ModelName, low = 0) =>
+      put(model, x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, yaw, low)
     for (let i = 0; i < bays; i++) {
-      low = i * 0.004 // where two bays overlap, one is under the other
-      back(GATE + i * step, 'vault')
+      // Where two bays overlap, one is under the other.
+      back(GATE + i * step, 'vault', i * 0.004)
     }
-    low = 0
     const end = Math.max(span, BAY)
     back(GATE + (through ? end / 2 : end), 'crypt_end')
   }

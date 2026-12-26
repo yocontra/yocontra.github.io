@@ -40,6 +40,13 @@ function Scene({ onRendered }: SceneProps) {
     return () => director.detach()
   }, [world])
   useEffect(() => {
+    // three.js listens first, so its state is new when the world draws its pictures again.
+    const canvas = gl.domElement
+    const restore = () => world.restore()
+    canvas.addEventListener('webglcontextrestored', restore)
+    return () => canvas.removeEventListener('webglcontextrestored', restore)
+  }, [world, gl])
+  useEffect(() => {
     if (import.meta.env.DEV) {
       Reflect.set(globalThis, '__spectral', { director, world, gl })
     }

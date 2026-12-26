@@ -204,7 +204,6 @@ export class Batch {
   g = 1
   b = 1
   soft = 0
-  private layer = 0
   wide = 1
   tall = 1
   lean = 0
@@ -236,8 +235,12 @@ export class Batch {
   private now: ModelBatch | null = null
   private readonly make: (name: ModelName) => ModelBatch
 
-  constructor(make: (name: ModelName) => ModelBatch) {
+  private readonly layer: number
+
+  /** Batches with a lower layer are drawn first. */
+  constructor(make: (name: ModelName) => ModelBatch, layer = 0) {
     this.make = make
+    this.layer = layer
   }
 
   clear(): void {
@@ -311,11 +314,6 @@ export class Batch {
     for (const m of this.models.values()) {
       m.upload()
     }
-  }
-
-  /** Sets when the models of this batch are drawn. */
-  order(n: number): void {
-    this.layer = n
   }
 
   /** Small copies make the shadows. They show only while the shadows are drawn. */

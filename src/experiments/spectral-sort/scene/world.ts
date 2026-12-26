@@ -90,8 +90,9 @@ export class World {
         this.materials,
       )
     }
-    this.actors = new Batch(make)
-    this.props = new Batch(make)
+    // The front is drawn first, so that no pixel behind it is computed.
+    this.actors = new Batch(make, -3)
+    this.props = new Batch(make, -2)
     this.walls = new Batch((name) => {
       const m = make(name)
       m.mesh.castShadow = false
@@ -122,9 +123,6 @@ export class World {
     this.mist.position.y = 0.42
     this.group.add(this.mist)
     this.group.add(this.key, this.key.target, this.sky, this.floor)
-    // The front is drawn first, so that no pixel behind it is computed.
-    this.actors.order(-3)
-    this.props.order(-2)
     this.group.add(this.actors.group, this.props.group, this.walls.group, this.sparks.mesh)
     this.shadowsUseSmallModels()
   }
@@ -218,6 +216,21 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     }
   }
 
+  private reflect(room: Room): void {
+    this.reflections?.dispose()
+    this.reflections = makeEnvironment(this.gl, room)
+    this.materials.lights.uRoom.value = this.reflections.texture
+  }
+
+  /** A phone can drop the graphics context in the background. The pictures that the game drew are then empty. */
+  restore(): void {
+    this.shadowsUseSmallModels()
+    this.wallsFor = '' // the next frame draws the still light of the floor again
+    if (this.room) {
+      this.reflect(this.room)
+    }
+  }
+
   setRoom(room: Room): void {
     if (this.room?.name === room.name) {
       return
@@ -234,9 +247,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     this.sky.color.fromArray(room.sky)
     this.sky.groundColor.fromArray(room.ground)
     this.sky.intensity = Math.PI * 0.55
-    this.reflections?.dispose()
-    this.reflections = makeEnvironment(this.gl, room)
-    this.materials.lights.uRoom.value = this.reflections.texture
+    this.reflect(room)
     this.floorScale.value = room.scale
     const outside = room.walls.long.length === 0
     this.floor.geometry = outside ? this.ground : this.inside

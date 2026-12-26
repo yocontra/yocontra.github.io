@@ -13,7 +13,7 @@ attribute vec4 aColor;  // square root of the color, w: occlusion
 attribute vec4 aRig;    // surface layer, bone, weight, height of the eyes or of a pivot
 attribute vec4 aKind;   // x: material kind
 attribute vec4 aPlace;  // position and heading
-attribute vec4 aTint;   // color, w: 1 for ghosts
+attribute vec4 aTint;   // color, w: 1 for ghosts, 2 for the rainbow ghost
 attribute vec4 aShape;  // width, height, lean, phase of the steps
 attribute vec4 aExtra;  // glow, flash, walk, blink
 attribute vec4 aHead;   // turn, nod, tilt, roll of the body
@@ -92,7 +92,7 @@ Pose placed() {
 `
 
 /**
- * Material kinds: 0 cloth, 1 matte, 2 metal, 3 flame, 4 polish, 5 stone blocks, 6 carpet, 7 wallpaper, 8 tiles,
+ * Material kinds: 0 cloth, 1 matte, 2 metal, 3 flame, 4 polish, 6 carpet, 7 wallpaper, 8 tiles,
  * 9 colored glass, 10 night window, 11 mirror, 12 the light behind the door, 13 portrait.
  */
 export const SURFACE = /* glsl */ `
@@ -294,10 +294,6 @@ export const ROOMLIGHT = /* glsl */ `
 uniform vec4 uGlowAt[${GLOWS}];
 uniform vec3 uGlowColor[${GLOWS}];
 uniform int uGlows;
-uniform vec4 uMoonAt[${MOONS}];
-uniform vec3 uMoonColor;
-uniform int uMoons;
-uniform float uStained;
 vec3 roomLight(vec3 p, vec3 n) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < uGlows; i++) {
@@ -307,6 +303,14 @@ vec3 roomLight(vec3 p, vec3 n) {
   }
   return sum;
 }
+`
+
+/** Moonlight through the windows, for the floor only. */
+export const MOONLIGHT = /* glsl */ `
+uniform vec4 uMoonAt[${MOONS}];
+uniform vec3 uMoonColor;
+uniform int uMoons;
+uniform float uStained;
 /** Window light on the floor. It stays cool on a warm floor. */
 vec3 moonLight(vec3 p) {
   vec3 sum = vec3(0.0);
@@ -356,12 +360,12 @@ vec3 night(vec2 q) {
   c += vec3(0.05, 0.07, 0.10) * smoothstep(0.55, 1.0, sin((q.x * 1.6 + q.y) * 1.9 + r * 6.0));
   return c;
 }
-/** The light behind the door: slow veils that rise, and a bright heart. Ghosts go to rest there. */
 /** How far a place is outside the opening: the round arch of the door, or the pointed arch of the gate, which is green. */
 float corridor(vec2 q) {
   if (vPaint.y > vPaint.z) { return q.y > 0.72 ? length(vec2(abs(q.x) + 0.22, q.y - 0.72)) - 1.08 : abs(q.x) - 0.86; }
   return q.y > 1.28 ? length(q - vec2(0.0, 1.28)) - 0.80 : abs(q.x) - 0.80;
 }
+/** The light behind the door: slow veils that rise, and a bright heart. Ghosts go to rest there. */
 vec3 beyond() {
   // A corridor of light: follow the view until it meets the walls or the floor.
   vec2 p = vec2(vTile.x - 1.6, vTile.y);
@@ -409,15 +413,19 @@ vec3 mirrored(vec2 q) {
 }
 `
 
-/** The ground outside gets lost in the night mist. */
-export const MIST = /* glsl */ `
-uniform float uTime;
-varying vec3 vMist;
+export const NOISE = /* glsl */ `
 float grain(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float soft(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(grain(i), grain(i + vec2(1.0, 0.0)), f.x), mix(grain(i + vec2(0.0, 1.0)), grain(i + 1.0), f.x), f.y);
 }
+`
+
+/** The ground outside gets lost in the night mist. */
+export const MIST = /* glsl */ `
+uniform float uTime;
+varying vec3 vMist;
+${NOISE}
 void main() {
   vec2 p = vMist.xz * 0.22 + vec2(uTime * 0.035, uTime * 0.012);
   float n = soft(p) * 0.55 + soft(p * 2.3 - uTime * 0.03) * 0.30 + soft(p * 5.1 + uTime * 0.02) * 0.15;

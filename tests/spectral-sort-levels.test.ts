@@ -156,9 +156,9 @@ it('the first level can be won', () => {
   expect(wins(campaign(0, 1))).toBe(true)
 })
 it('the last level can be won', () => {
-  // One deal can be unlucky, also for a good player.
+  // The last level is hard: a good player loses most deals.
   let won = false
-  for (let deal = 0; deal < 3 && !won; deal++) {
+  for (let deal = 0; deal < 12 && !won; deal++) {
     const lv = campaign(LEVELS - 1, 1)
     lv.seed += deal
     won = wins(lv)

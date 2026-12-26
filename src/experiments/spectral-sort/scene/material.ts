@@ -164,5 +164,5 @@ vPaint = vec4(aColor.rgb * aColor.rgb, aColor.a);
 // Only flames keep their height there. Eyes also shine, but on other bones the number is a weight.
 vFire = aKind.x > 2.5 && aKind.x < 3.5 && (abs(aRig.y - 4.0) < 0.5 || abs(aRig.y - 6.0) < 0.5) ? aRig.z / 255.0 : 0.0; vTone = aTint; if (aTint.w > 1.5) { vTone = vec4(0.5 + 0.5 * cos(6.2832 * (position.y * 1.15 - uTime * 0.22 + vec3(0.0, 0.33, 0.67))), 1.0); vTone.rgb *= vTone.rgb; } vLight = aExtra.xy;
 vKind = vec2(aKind.x, aRig.x);
-vTile = aKind.x > 4.5 && aKind.x < 6.5 ? vec2(q.p.x + q.p.y * 0.6, q.p.z + q.p.y * 0.3) * 1.5 : uv * 16.0;
+vTile = aKind.x > 5.5 && aKind.x < 6.5 ? vec2(q.p.x + q.p.y * 0.6, q.p.z + q.p.y * 0.3) * 1.5 : uv * 16.0;
 `

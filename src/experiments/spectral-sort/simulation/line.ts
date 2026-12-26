@@ -236,6 +236,13 @@ export class Line {
         this.hi++
       }
     }
+    // A match leaves the rainbow ghosts that it does not need at its ends.
+    while (this.hi - this.lo > 1 && this.hi >= b && g[this.hi].kind === KIND_WILD) {
+      this.hi--
+    }
+    while (this.hi - this.lo > 1 && this.lo <= a && g[this.lo].kind === KIND_WILD) {
+      this.lo++
+    }
     return this.hi - this.lo + 2
   }
 
