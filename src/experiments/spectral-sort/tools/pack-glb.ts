@@ -6,7 +6,7 @@ import { MODELS } from '../config/models.ts'
 
 const GHOSTS = 6
 /** Phones draw ghosts with this part of the triangles. */
-const LIGHT = 0.4
+const LIGHT = 0.25
 const HEAVY = 2500 // triangles
 const FIRST_WALL = MODELS.indexOf('wall_panel')
 const LIGHT_ERROR = 0.02

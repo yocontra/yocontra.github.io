@@ -254,6 +254,61 @@ describe('match', () => {
     shootAt(s, 2, 0)
     expect(count(s, EV_POP)).toBe(0)
   })
+  it('a wild ghost beside a complete group stays on the path', () => {
+    for (const [colors, wild, target] of [
+      ['1123', 2, 0],
+      ['3211', 1, 3],
+    ] as const) {
+      const s = still()
+      put(s.lines[0], colors, 20)
+      const w = s.lines[0].ghosts[wild]
+      w.kind = KIND_WILD
+      shootAt(s, target, 1)
+      const left = s.lines[0].ghosts.slice(0, s.lines[0].count)
+      expect(left).toContain(w)
+      expect(left.filter((g) => g.color === 1 && g !== w).length).toBe(0)
+    }
+  })
+  it('the aim shows only the ghosts that the match frees', () => {
+    for (const [colors, wild, target] of [
+      ['2113', 0, 2],
+      ['3112', 3, 1],
+    ] as const) {
+      const s = still()
+      put(s.lines[0], colors, 20)
+      s.lines[0].ghosts[wild].kind = KIND_WILD
+      const t = s.lines[0].track
+      t.at(s.lines[0].ghosts[target].d)
+      s.aim(t.x, t.z)
+      s.held = 1
+      expect(s.landing()).toBe(3)
+      expect([s.landLo, s.landHi]).toEqual([1, 2])
+    }
+  })
+  it('a wild ghost between two of a group leaves with it', () => {
+    const s = still()
+    put(s.lines[0], '1121', 20)
+    const w = s.lines[0].ghosts[2]
+    w.kind = KIND_WILD
+    shootAt(s, 0, 1)
+    expect(s.lines[0].ghosts.slice(0, s.lines[0].count)).not.toContain(w)
+  })
+  it('a match never frees a ghost in another color', () => {
+    const s = still()
+    put(s.lines[0], '1321', 20)
+    s.lines[0].ghosts[1].kind = KIND_WILD // its own color is 3
+    s.lines[0].ghosts[2].kind = KIND_WILD
+    shootAt(s, 0, 1)
+    const freed: number[] = []
+    for (let i = 0; i < s.events.count; i++) {
+      const e = s.events.get(i)
+      if (e.kind === EV_POP) {
+        freed.push(e.a)
+      }
+    }
+    expect(freed.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(freed)).toEqual(new Set([1]))
+  })
   it('a wild ghost completes a group', () => {
     const s = still()
     put(s.lines[0], '1302', 20)

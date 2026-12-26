@@ -102,7 +102,7 @@ export class Room {
   dust: readonly number[]
   wall: readonly number[] = [0.03, 0.03, 0.03] // wallpaper or tiles
   walls: Walls = DEFAULT_WALLS
-  tunnel: readonly number[] = [0.4, 0.42, 0.52] // color of the tunnels
+  stone: readonly number[] = [0.4, 0.42, 0.52] // color of the crypts where the ghosts come in
   calm = 0.8 // how much of the floor pattern shows
   props: readonly ModelName[] // furniture around the board, clockwise from the far left corner
 
@@ -139,7 +139,7 @@ const WARM: readonly number[] = [2.7, 1.75, 1.0]
 const MOON: readonly number[] = [1.25, 1.65, 2.6]
 
 // Dark wood in the house, brick in the kitchen, moss in the glass house, stone below, iron in the tower.
-const TUNNELS: readonly (readonly number[])[] = [
+const STONES: readonly (readonly number[])[] = [
   [0.4, 0.19, 0.1],
   [0.34, 0.19, 0.1],
   [0.42, 0.13, 0.1],
@@ -161,7 +161,7 @@ export function makeRoom(i: number): Room {
   if (place) {
     ;[room.wall, room.walls] = place
   }
-  room.tunnel = TUNNELS[i] ?? room.tunnel
+  room.stone = STONES[i] ?? room.stone
   room.calm = CALM[i] ?? room.calm
   return room
 }

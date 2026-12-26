@@ -131,6 +131,8 @@ export function lesson(i: number): string {
 
 /** Speed for each difficulty: calm, normal, fierce. */
 const PACE: readonly number[] = [0.78, 1.0, 1.2]
+/** All ghosts walk this much faster than in the first version, which was too easy. */
+const HARDER = 1.1
 
 function place(lv: Level, all: Shape[], shape: number, mirror: number): void {
   const s = all[shape]
@@ -148,7 +150,7 @@ export function campaign(i: number, difficulty: number): Level {
   place(lv, shapes(), t[o], t[o + 1])
   lv.colors = t[o + 2]
   lv.total = t[o + 3]
-  lv.speed = (t[o + 4] / 100) * PACE[difficulty]
+  lv.speed = (t[o + 4] / 100) * PACE[difficulty] * HARDER
   lv.veiled = t[o + 5]
   lv.chained = t[o + 6]
   lv.wild = t[o + 7]
@@ -184,7 +186,7 @@ export function seeded(mode: number, seed: number, difficulty: number): Level {
   }
   place(lv, all, shape, r.int(4))
   lv.seed = seed * 31 + mode
-  lv.speed = 0.6 * PACE[difficulty]
+  lv.speed = 0.6 * PACE[difficulty] * HARDER
   lv.colors = 4
   lv.total = 70
   lv.veiled = 6

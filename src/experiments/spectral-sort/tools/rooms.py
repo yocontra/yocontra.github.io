@@ -298,7 +298,7 @@ def wall_range(b):
 IRONW = (4, (.20, .30, .27), METAL)
 def leaf_fan(b, c, r, n, size, part, up=.8):
     for i in range(n):
-        a = r.uniform(0, TAU); l = size*r.uniform(.7, 1.2); d = Vector((math.cos(a), math.sin(a)*.45 - .15, up*r.uniform(.5, 1.4))).normalized(); s = d.cross(Vector((0, 1, 0))).normalized(); o = Vector(c); k = r.uniform(.6, 1.3); m = (part[0], tuple(v*k for v in part[1]), part[2])
+        a = r.uniform(0, TAU); l = size*r.uniform(.7, 1.2); d = Vector((math.cos(a), math.sin(a)*.45 - .15, up*r.uniform(.5, 1.4))).normalized(); s = Vector((0, 1, 0)).cross(d).normalized(); o = Vector(c); k = r.uniform(.6, 1.3); m = (part[0], tuple(v*k for v in part[1]), part[2])
         rows = []; b.rig = (4, lambda v: min(1, max(0, v.z/4)))
         for j in range(6): t = j/5; q = o + d*l*t + Vector((d.x*.3, d.y*.3, -.55))*l*t*t*.7; w = l*.13*math.sin(math.pi*min(1, t*.93 + .07))**.7; rows.append([b.vert(q - s*w), b.vert(q + Vector((0, -.02, -w*.35))), b.vert(q + s*w)])
         b.grid(rows, m, .3, [l*j/5 for j in range(6)], wrap=False); b.rig = (BODY, 1)

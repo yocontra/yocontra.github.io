@@ -19,6 +19,18 @@ turns the lantern and shoots ghosts into the line. Three of a kind go free. The 
 React does not render for each frame. `Game.tsx` gives each frame to the director. The director steps
 the rules, and `scene/stage.ts` writes all copies of the models into GPU buffers.
 
+## Drawing
+
+The game always draws at the full resolution of the screen, and it must be smooth on an iPhone 13 mini.
+Do not lower the resolution. Make the drawing cheaper instead:
+
+- There are no passes over the full screen. Each material does the film colors and the dark corners, the
+  canvas does the edge smoothing, and each flame has its own glow (`toHalos` in `scene/batch.ts`).
+- `scene/floorlight.ts` keeps the light on the floor in small maps. The floor and the carpets read the maps.
+- All candles share one highlight, and one small cube map gives the reflections (`CANDLES` in `scene/shaders.ts`).
+- Phones draw light copies of the models in play, and the full models on the title, where they are large.
+- The front is drawn first and the floor last, so that hidden pixels cost nothing.
+
 ## Art
 
 The models come from Blender scripts. `ART_WORK` is a directory for work files outside git.
@@ -47,5 +59,6 @@ bun test tests/spectral-sort-*.test.ts
 bun src/experiments/spectral-sort/tools/probe.ts              # wins of three bots in each room
 ```
 
-`tests/fixtures/spectral-sort-runs.txt` holds recorded runs of the first version of the rules. A change of
-the rules or the balance changes them on purpose; a refactor must not.
+`tests/fixtures/spectral-sort-runs.txt` holds recorded runs of the rules. A refactor must not change
+them. After a wanted change of the rules or the balance, record them again with
+`RECORD=1 bun test tests/spectral-sort-parity.test.ts`.

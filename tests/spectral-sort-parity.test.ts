@@ -1,14 +1,15 @@
 import { expect, test as it } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import process from 'node:process'
 import { campaign, seeded } from '../src/experiments/spectral-sort/config/levels.ts'
 import { Bot } from '../src/experiments/spectral-sort/simulation/bot.ts'
 import { PLAYING, Sim, STEP } from '../src/experiments/spectral-sort/simulation/sim.ts'
 
-// Results of the first version of the game (tag spectral-sort-rive-final). Each line is
-// level, player, hashes after 600, 2400 and 6000 steps, then the end of the run.
-const RUNS = readFileSync(new URL('./fixtures/spectral-sort-runs.txt', import.meta.url), 'utf8')
-  .trim()
-  .split('\n')
+// Recorded runs of the game, so that a change of the code does not change the rules by accident. Each line is
+// level, player, hashes after 600, 2400 and 6000 steps, then the end of the run. After a wanted change of the
+// rules, record them again: RECORD=1 bun test tests/spectral-sort-parity.test.ts
+const FILE = new URL('./fixtures/spectral-sort-runs.txt', import.meta.url)
+const RUNS = readFileSync(FILE, 'utf8').trim().split('\n')
 const PACE = [0.6, 0.95, 1.4]
 const ERROR = [0.01, 0.035, 0.06]
 const SIGHT = [1, 0.22, 0.1]
@@ -32,8 +33,14 @@ function play(i: number, k: number): string {
   return `${out} end ${n} ${sim.state} ${sim.score} ${sim.candles} ${sim.hash()}`
 }
 
+if (process.env.RECORD) {
+  const all = RUNS.map((line) => play(Number(line.split(' ')[0]), Number(line.split(' ')[1])))
+  writeFileSync(FILE, `${all.join('\n')}\n`)
+  RUNS.splice(0, RUNS.length, ...all)
+}
+
 for (let k = 0; k < PACE.length; k++) {
-  it(`every level plays the same as the first version, player ${k}`, () => {
+  it(`every level plays as recorded, player ${k}`, () => {
     const runs = RUNS.filter((line) => Number(line.split(' ')[1]) === k)
     expect(runs.length).toBe(72)
     for (const line of runs) {

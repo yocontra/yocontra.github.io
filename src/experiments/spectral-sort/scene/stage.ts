@@ -19,6 +19,7 @@ import { DECK } from './carpet.ts'
 import { LAMP_COUNT } from './lamps.ts'
 import { DISC, RING, SOFT, STAR } from './sparks.ts'
 import { Spirits } from './spirits.ts'
+import { WALL } from './walls.ts'
 import type { World } from './world.ts'
 
 const SHEET = 4
@@ -29,6 +30,10 @@ const SLOT_X: readonly number[] = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0
 const SLOT_Z: readonly number[] = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.1, 1.13, 1.22, 1.22, 1.08]
 
 const DOOR = 1.04
+const RAINBOW = 2 // tells the shader to draw all colors, one above the other
+const GATE = 0.22 // from the middle of a gate to the first bay behind it
+const BAY = 1.2
+const CRYPT = 2.2 // furniture keeps this distance from the middle of a crypt
 const STOOL = 0.17 // height of the cushion for the next ghost
 const SIZE: number = 0.93
 const ROOF: number = 0.4 // step of the table for low roofs
@@ -116,6 +121,7 @@ export class Stage {
   private doorOpen: number[] = []
   private doorPulse = 0
   private readonly spirits: Spirits
+  private gates = 0 // the lamps up to this one stand at doors and gates
 
   constructor(world: World) {
     this.scene = world
@@ -152,6 +158,10 @@ export class Stage {
     for (const t of level.tracks) {
       this.door(t, b)
     }
+    for (const t of level.tracks) {
+      this.crypts(t, room, b)
+    }
+    this.gates = this.lampX.length
     if (!this.scene.camera.hero) {
       const { yaw } = this.scene.camera // not the direction of now, which moves during the entrance
       b.mesh('stool')
@@ -319,6 +329,61 @@ export class Stage {
     return across + clamp(off, 0.75)
   }
 
+  /** A crypt stands over each hidden part of a path: the one at the start, and the tunnels on the way. */
+  private crypts(t: Track, room: Room, b: Batch): void {
+    let from = -1
+    for (let d = 0; d < t.length; d += 0.05) {
+      t.at(d)
+      if (t.hidden && from < 0) {
+        from = d
+      } else if (!t.hidden && from >= 0) {
+        this.crypt(t, from, d, room, b)
+        from = -1
+      }
+    }
+  }
+
+  private crypt(t: Track, from: number, to: number, room: Room, b: Batch): void {
+    const [red = 0, green = 0, blue = 0] = room.stone
+    const put = (model: ModelName, px: number, pz: number, heading: number, low = 0) => {
+      b.mesh(model)
+      b.x = px
+      b.z = pz
+      b.y = -low
+      b.yaw = heading
+      b.soft = WALL
+      // Gray stone with some of the color of the room.
+      b.r = 0.17 + red * 0.5
+      b.g = 0.18 + green * 0.5
+      b.b = 0.21 + blue * 0.5
+      b.add()
+    }
+    t.at(to)
+    const { x, z } = t
+    let yaw = Math.atan2(t.tx, t.tz)
+    put('gate', x, z, yaw)
+    this.light(x + t.tx * 0.9, z + t.tz * 0.9)
+    let span = to - GATE
+    const through = from > 0
+    if (through) {
+      t.at(from)
+      yaw = Math.atan2(x - t.x, z - t.z)
+      put('gate', t.x, t.z, yaw + Math.PI)
+      span = Math.hypot(x - t.x, z - t.z) - GATE * 2
+    }
+    // The bays overlap so that the last one stops at the end wall. A small gap between two does not show.
+    const bays = Math.max(1, Math.ceil(span / BAY - 0.1))
+    const step = bays > 1 ? (span - BAY) / (bays - 1) : 0
+    const back = (d: number, model: ModelName, low = 0) =>
+      put(model, x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, yaw, low)
+    for (let i = 0; i < bays; i++) {
+      // Where two bays overlap, one is under the other.
+      back(GATE + i * step, 'vault', i * 0.004)
+    }
+    const end = Math.max(span, BAY)
+    back(GATE + (through ? end / 2 : end), 'crypt_end')
+  }
+
   private light(x: number, z: number): void {
     if (this.lampX.length < LAMP_COUNT - 1) {
       this.lampX.push(x)
@@ -347,7 +412,8 @@ export class Stage {
           t.at(d)
           let dx = t.x - x
           let dz = t.z - z
-          const near = dx * dx + dz * dz < clear * clear
+          const room = t.hidden ? Math.max(clear, CRYPT) : clear
+          const near = dx * dx + dz * dz < room * room
           const along = Math.max(0, Math.min(behind, dx * awayX + dz * awayZ))
           dx -= along * awayX
           dz -= along * awayZ
@@ -385,6 +451,7 @@ export class Stage {
     }
     s.sparks.begin(dt)
     s.actors.clear()
+    s.actors.near = s.camera.hero !== null // the title shows few ghosts, and they are large
     const size = aiming && sim.state === PLAYING && !sim.armed ? sim.landing() : 0
     this.ghosts(sim, dt, size >= 3)
     this.lantern(sim, dt)
@@ -543,11 +610,9 @@ export class Stage {
       b.b = 0.34
       b.glow = 0.22
     } else if (g.kind === KIND_WILD) {
-      const h = time * 2.2 + g.id
-      b.r = 0.55 + 0.45 * Math.sin(h)
-      b.g = 0.55 + 0.45 * Math.sin(h + 2.1)
-      b.b = 0.55 + 0.45 * Math.sin(h + 4.2)
-      b.glow = 0.9
+      b.soft = RAINBOW
+      b.r = b.g = b.b = 1
+      b.glow = 0.35
     }
     if (g.power > 0) {
       b.glow = 0.5 + 0.35 * Math.sin(time * 5)
@@ -981,6 +1046,10 @@ export class Stage {
       }
       const f = 0.86 + 0.09 * Math.sin(t * 9 + i * 4) + 0.05 * Math.sin(t * 23 + i)
       const door = i < sim.lines.length
+      if (!door && i < this.gates) {
+        s.lamp(i, this.lampX[i], 0.8, this.lampZ[i], 3.6, 0.3 * f, 3.4 * f, 1.9 * f)
+        continue
+      }
       s.lamp(
         i,
         this.lampX[i],

@@ -363,12 +363,102 @@ def stool(b):    # a round cushion for the ghost that waits
     b.torus((0, 0, .100), .384, .012, BRASS, 48, 5); b.ball((0, 0, .150), .030, BRASS, 12, 6)
     for i in range(4): a = TAU*(i + .5)/4; b.ball((*P2(a, .395), .095), .030, BRASS, 10, 6); b.lathe([(.012, 0), (.034, -.012), (.030, -.07), (.036, -.085), (0, -.085)], 12, TRIM, mat=T3(*P2(a, .405), .085))
 
-PROPS = [chainring, hourglass, arrow, eye, bomb, lantern, door, leaf, post, candelabra, candles, books, chair, clock, urn, globe, grave, pumpkin, tree, topiary, crate, barrel, pillar, chest, organ, fence, stool]
+# The crypt where the ghosts come in: a gate, roof bays that repeat behind it, and a closed end. All point to -Y.
+HEWN = (0, (1, 1, 1), STONE_)    # takes the color of the room
+DUSK = (1, (.16, .17, .21), STONE_); SLATE = [(1, (.075, .085, .125), STONE_), (1, (.095, .10, .14), STONE_), (1, (.06, .075, .105), STONE_)]
+BONE = (1, (.78, .72, .60), PLASTER); SPOOK = (3, (.12, .95, .62), PLASTER); BAY_ = 1.2
+def lancet(w, h, R, n=14):
+    """A pointed arch from the right foot over the top to the left foot, half width w, spring height h."""
+    k = R - w; end = math.acos(k/R); r = [(R*math.cos(end*i/n) - k, h + R*math.sin(end*i/n)) for i in range(n + 1)]
+    return r + [(-x, z) for x, z in r[-2::-1]]
+def spook(b, x, y, z, k):
+    b.rig = (FIRE_, lambda p: smooth(z, z + .27*k, p.z)); b.lathe([(0, .004*k), (.026*k, .022*k), (.045*k, .06*k), (.047*k, .10*k), (.032*k, .16*k), (.012*k, .225*k), (0, .27*k)], 12, SPOOK, mat=T3(x, y, z), curve=2); b.rig = (BODY, 1.0)
+def pinnacle(b, x, y, z, h, r):
+    b.box((x, y, z + .06), (r*2.5, r*2.5, .10), HEWN, .025); b.box((x, y, z + .22), (r*1.8, r*1.8, .26), DUSK, .02); b.box((x, y, z + .37), (r*2.4, r*2.4, .06), HEWN, .02)
+    b.lathe([(r*1.25, 0), (r*.95, h*.12), (r*.50, h*.55), (r*.16, h*.93), (0, h*.96)], 8, HEWN, mat=T3(x, y, z + .39) @ Z(TAU/16))
+    for k in range(4):    # small leaves climb the edges
+        for q in (.22, .48, .72): a = TAU*(k + .5)/4; rr = r*(1.12 - q*1.05); b.ball((x + math.cos(a)*rr, y + math.sin(a)*rr, z + .39 + h*q), 1, HEWN, 7, 5, (.030, .030, .038))
+    b.ball((x, y, z + .39 + h), 1, BRASS, 12, 8, (.050, .050, .060))
+def gate(b):
+    W, H, R = .84, .72, 1.06; inner = lancet(W, H, R); face = -.30
+    # The front wall: a steep gable with the arch cut out.
+    b.slab([(1.20, 0), (1.20, 1.22), (0, 2.34), (-1.20, 1.22), (-1.20, 0), (-W, 0)] + inner[::-1] + [(W, 0)], 0, .50, HEWN, .025, 0, 2)
+    # Wedge stones around the arch, each a little different.
+    for s in (-1, 1):
+        end = math.acos((R - W)/R)
+        for i in range(7):
+            a = end*(i + .5)/7.6; r = R + .15; c = (s*(r*math.cos(a) - (R - W)), face - .01 - .012*(i % 2), H + r*math.sin(a)); b.box(c, (.27, .12, end*r/7.6*.93), DUSK if i % 2 else HEWN, .022, Y(-s*a))
+        # Three round moldings, one behind the other, stand on slim columns.
+        for r, y, t, part in ((.015, face + .06, .040, BRASS), (.075, face - .055, .034, HEWN), (.315, face - .05, .038, HEWN)):
+            half = [(s*((R + r)*math.cos(end*k/12) - (R - W)), y, H + (R + r)*math.sin(end*k/12)) for k in range(13)]; half[-1] = (0, y, half[-1][2] + .01); b.tube(half, [t]*13, part, 10, (0, 1, 0))
+        for x, y, r in ((.90, -.37, .055), (1.13, -.38, .062)):
+            b.lathe([(r*1.9, 0), (r*1.9, .05), (r*1.5, .075), (r*1.65, .10), (r*1.05, .13), (r, .17), (r*.93, .52), (r*1.2, .54), (r*1.0, .56), (r*1.35, .62), (r*1.85, .67), (r*1.9, .71), (0, .71)], 18, HEWN, mat=T3(s*x, y, .10), curve=2); b.torus((s*x, y, .40), r*1.05, .012, BRASS, 18, 6)
+        b.box((s*1.03, -.30, .05), (.50, .42, .12), DUSK, .03); b.box((s*1.03, -.33, .845), (.46, .28, .07), DUSK, .02)
+        # A stepped buttress and a spire on each side.
+        b.box((s*1.27, -.02, .30), (.30, .66, .62), HEWN, .035); b.box((s*1.26, .0, .80), (.25, .54, .44), DUSK, .03); b.box((s*1.27, -.02, .63), (.34, .70, .06), DUSK, .02); b.box((s*1.25, .0, 1.06), (.32, .60, .08), HEWN, .025)
+        pinnacle(b, s*1.25, 0, 1.08, .72, .115)
+        # Slabs on the slopes of the gable with curled leaves.
+        d = Vector((-s*1.20, 0, 1.12)).normalized(); tilt = Y(s*math.atan2(1.12, 1.20))
+        b.box((s*.60, -.02, 1.84), (1.60, .62, .085), DUSK, .025, tilt); b.box((s*.60, -.02, 1.775), (1.56, .56, .05), HEWN, .018, tilt)
+        for k in range(5):
+            c = Vector((s*1.0, 0, 1.52)) + d*(k*.27); up = Vector((s*.68, 0, .73)); b.tube([c, c + up*.09, c + up*.14 - d*.045, c + up*.115 - d*.09], [.040, .036, .030, .012], HEWN, 9, (0, 1, 0), 3)
+        # Lanterns with ghost fire on curled iron arms.
+        b.tube([(s*1.22, -.34, 1.02), (s*1.22, -.50, 1.10), (s*1.22, -.62, 1.06), (s*1.22, -.62, .98)], [.022, .020, .018, .016], IRON, 9, (1, 0, 0), 4)
+        b.lathe([(0, 0), (.055, .01), (.085, .05), (.090, .07), (.075, .08), (.03, .08)], 12, IRON, mat=T3(s*1.22, -.62, .62), curve=2); b.lathe([(.10, 0), (.085, .03), (.04, .08), (.018, .10), (0, .11)], 12, IRON, mat=T3(s*1.22, -.62, .90)); b.torus((s*1.22, -.62, .90), .095, .012, BRASS, 16, 6)
+        for k in range(4): a = TAU*(k + .5)/4; b.tube([(s*1.22 + math.cos(a)*.082, -.62 + math.sin(a)*.082, .69), (s*1.22 + math.cos(a)*.088, -.62 + math.sin(a)*.088, .91)], [.009, .009], IRON, 6, (1, 0, 0))
+        spook(b, s*1.22, -.62, .69, .85)
+        # Stone wings hold the skull.
+        wing = [(.13, 1.72), (.24, 1.90), (.40, 1.88), (.60, 1.70), (.52, 1.66), (.50, 1.56), (.41, 1.61), (.35, 1.52), (.28, 1.61), (.20, 1.56)]
+        w = [(s*x, z) for x, z in wing]; b.slab(w if s < 0 else w[::-1], face - .075, .09, BONE, .02, .012, 2)
+        for q in ((.60, 1.70), (.50, 1.56), (.35, 1.52)): b.tube([(s*.17, face - .13, 1.76), (s*(.17 + q[0])/2, face - .14, (1.80 + q[1])/2 + .02), (s*q[0], face - .12, q[1])], [.020, .016, .008], BONE, 7, (0, 1, 0), 3)
+    # The skull at the top of the arch.
+    y = face - .17; b.ball((0, y, 1.82), 1, BONE, 24, 16, (.165, .15, .155)); b.ball((0, y - .035, 1.71), 1, BONE, 18, 10, (.105, .115, .085))
+    for s in (-1, 1): b.ball((s*.062, y - .115, 1.80), 1, DARK, 14, 8, (.046, .045, .050)); b.ball((s*.062, y - .150, 1.798), 1, SPOOK, 10, 6, (.020, .014, .022)); b.ball((s*.105, y - .075, 1.745), 1, BONE, 10, 6, (.040, .050, .030))
+    b.slab([(-.020, 1.735), (.020, 1.735), (0, 1.775)], y - .148, .03, DARK, .004, .004, 1)
+    for k in range(6): b.box(((k - 2.5)*.029, y - .135 + .006*abs(k - 2.5), 1.665), (.024, .035, .050), (1, (.86, .82, .70), PLASTER), .008)
+    # A moon on the top.
+    b.lathe([(.07, 0), (.085, .03), (.045, .07), (.03, .12), (.05, .15), (0, .17)], 14, HEWN, mat=T3(0, -.02, 2.35), curve=2)
+    arc = [(math.sin(a)*.115, -.02, 2.635 - math.cos(a)*.115) for a in [-2.35 + 4.7*k/16 for k in range(17)]]; b.tube(arc, [.034*math.sin(math.pi*k/16)**.7 for k in range(17)], BRASS, 10, (0, 1, 0))
+    # Mist fills the opening. The ghosts walk out of it.
+    ring = [(-W - .02, .02), (W + .02, .02)] + lancet(W + .02, H, R + .02, 8)
+    for side in (-1, 1):
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            tri = [(0, .8), p, q] if side < 0 else [(0, .8), q, p]; b.quad([b.vert((x, .13 + .03*side, z)) for x, z in tri], (12, (.10, 1, .55), PLASTER), [(-side*x + 1.6, z) for x, z in tri])
+def roof(b, ends=(0, BAY_)):
+    y0, y1 = ends; L = y1 - y0; m = (y0 + y1)/2; slope = math.atan2(.98, 1.20)
+    for s in (-1, 1):
+        b.box((s*.96, m, .52), (.20, L, 1.04), HEWN, 0); b.box((s*1.0, m, .10), (.28, L, .20), DUSK, 0); b.box((s*1.0, m, 1.02), (.30, L, .08), DUSK, 0)
+        b.box((s*.57, m, 1.42), (1.42, L, .05), DUSK, 0, Y(s*slope))
+def vault(b):
+    roof(b); slope = math.atan2(.98, 1.20)
+    for s in (-1, 1):
+        b.box((s*1.12, .60, .30), (.24, .26, .60), HEWN, .03); b.box((s*1.09, .60, .74), (.18, .22, .32), DUSK, .025); b.box((s*1.11, .60, .61), (.27, .29, .05), DUSK, .018)
+        for y in (.21, .99):    # a small window with ghost light
+            o = lancet(.085, .55, .16, 6); m = Z(s*math.pi/2); b.slab([(-.085, .36), (.085, .36)] + o, -1.065, .02, (3, (.05, .34, .24), PLASTER), .004, 0, 1, T3(0, y, 0) @ m)
+            b.tube([T3(0, y, 0) @ m @ Vector((x, -1.075, z)) for x, z in [(.10, .34)] + lancet(.10, .55, .18, 6) + [(-.10, .34)]], [.018]*15, HEWN, 7, (s, 0, 0))
+        for row in range(7):    # rows of slate; the odd rows stand half a slate further
+            for k in range(5):
+                q = row*.198; tone = SLATE[(row*7 + k*5 + (s > 0)) % 3]; y = (k + .5 + .5*(row % 2))*.24; lift = .038 + .006*((row*3 + k*7) % 3)
+                shape = [(-.113, .25), (-.113, .04), (-.082, -.018), (0, -.045), (.082, -.018), (.113, .04), (.113, .25)]
+                at = T3(s*(1.24 - q*math.cos(slope)), y, 1.00 + q*math.sin(slope)) @ Z(s*math.pi/2) @ X(-(math.pi/2 - slope) + .09) @ Y(.02*((row + k*3) % 3 - 1)); b.slab(shape, -lift, .034, tone, .010, 0, 1, at)
+    # An iron comb runs along the ridge.
+    b.tube([(0, 0, 1.985), (0, BAY_, 1.985)], [.055, .055], DUSK, 10, (1, 0, 0)); b.tube([(0, 0, 2.065), (0, BAY_, 2.065)], [.012, .012], IRON, 7, (1, 0, 0))
+    for k in range(6):
+        y = (k + .5)*.2; b.tube([(0, y, 2.02), (0, y, 2.17)], [.012, .009], IRON, 7, (1, 0, 0)); b.ball((0, y, 2.18), 1, BRASS if k % 2 else IRON, 9, 6, (.022, .022, .034)); b.torus((0, y + .1, 2.065), .045, .009, IRON, 14, 5, Y(math.pi/2))
+def crypt_end(b):    # the closed end, or the joint in the middle of a long crypt
+    b.slab([(1.16, 0), (1.16, 1.10), (0, 2.12), (-1.16, 1.10), (-1.16, 0)], 0, .20, HEWN, .025, .01, 2)
+    for s in (-1, 1): b.box((s*.60, 0, 1.66), (1.62, .34, .09), DUSK, .025, Y(s*math.atan2(1.02, 1.16))); b.box((s*1.16, 0, .52), (.26, .40, 1.04), HEWN, .03); b.box((s*1.16, 0, 1.06), (.32, .46, .08), DUSK, .025); b.ball((s*1.16, 0, 1.16), .085, HEWN, 14, 9)
+    b.ball((0, 0, 2.28), .075, BRASS, 14, 9); b.lathe([(.09, 0), (.05, .05), (.03, .10)], 12, HEWN, mat=T3(0, 0, 2.12))
+    for f in (-1, 1):
+        b.torus((0, f*.10, 1.22), .26, .035, DUSK, 30, 8, X(math.pi/2)); b.ball((0, f*.09, 1.22), 1, (3, (.05, .34, .24), PLASTER), 24, 6, (.25, .02, .25))
+        for k in range(6): a = TAU*k/6; b.tube([(0, f*.115, 1.22), (math.cos(a)*.25, f*.115, 1.22 + math.sin(a)*.25)], [.016, .016], HEWN, 7, (0, 1, 0))
+
+PROPS = [chainring, hourglass, arrow, eye, bomb, lantern, door, leaf, post, candelabra, candles, books, chair, clock, urn, globe, grave, pumpkin, tree, topiary, crate, barrel, pillar, chest, organ, fence, stool, gate, vault, crypt_end]
 if __name__ == '__main__':
     st = Stage('PROPS'); RESULT = []
     only = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else None
     for i, fn in enumerate(PROPS):
         if only and fn.__name__ not in only: continue
-        b = Build(1.0 if fn in (lantern, door, leaf) else .95); fn(b); me, n, v, wide = pack(b, os.path.join(OUT, fn.__name__ + '.bin'), reach=.9, rays=40, eye=1.40 if fn is clock else 0); print('MESH', fn.__name__, n, 'triangles', v, 'vertices, radius', wide); st.add(me, ((i % 7 - 3)*2.5, (1.5 - i//7)*3.0, 0)); RESULT.append((fn.__name__, n))
+        b = Build(1.0 if fn in (lantern, door, leaf, gate, vault) else .95); fn(b); me, n, v, wide = pack(b, os.path.join(OUT, fn.__name__ + '.bin'), reach=.9, rays=40, eye=1.40 if fn is clock else 0); print('MESH', fn.__name__, n, 'triangles', v, 'vertices, radius', wide); st.add(me, ((i % 7 - 3)*2.5, (1.5 - i//7)*3.0, 0)); RESULT.append((fn.__name__, n))
     st.shoot(os.path.join(OUT, 'sheet_props.jpg'), (0, -17, 17), (0, -.4, .6), 46, 1700, 1000)
     print(RESULT)

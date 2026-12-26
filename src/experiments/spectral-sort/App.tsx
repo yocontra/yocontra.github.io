@@ -3,6 +3,7 @@ import { useAppLifecycle } from '../shared/platform/device.ts'
 import { Game } from './Game.tsx'
 import { sound } from './platform/audio.ts'
 import { director } from './platform/director.ts'
+import { fontsReady } from './platform/fonts.ts'
 import { useControls } from './platform/input.ts'
 import { saveStore } from './platform/save.ts'
 import { Hud } from './ui/Hud.tsx'
@@ -12,7 +13,7 @@ import { RoomMap } from './ui/RoomMap.tsx'
 import { SettingsCard } from './ui/SettingsCard.tsx'
 import { TitleScreen } from './ui/TitleScreen.tsx'
 
-/** The page shows a splash until the first picture is there. */
+/** The page shows a splash until the first picture and the letters are there. */
 function useSplash(ready: boolean): void {
   useEffect(() => {
     const splash = document.querySelector<HTMLElement>('#spectral-splash')
@@ -28,9 +29,13 @@ function useSplash(ready: boolean): void {
 export default function App() {
   const s = useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot)
   const [drawn, setDrawn] = useState(false)
+  const [lettered, setLettered] = useState(false)
   const onRendered = useCallback(() => setDrawn(true), [])
   const root = useRef<HTMLDivElement>(null)
-  useSplash(drawn && s.ready)
+  useSplash(drawn && lettered && s.ready)
+  useEffect(() => {
+    fontsReady().then(() => setLettered(true))
+  }, [])
   useControls(root)
   useEffect(() => sound.listen(), [])
   useEffect(() => saveStore.subscribe((save) => director.applySettings(save.settings)), [])

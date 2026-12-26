@@ -155,8 +155,8 @@ def eyes(b, y, z, dx, w, h, part=DARK, tilt=0.0, glint=True):
         rot = Matrix.Rotation(s * -0.38, 4, 'Z') @ Matrix.Rotation(s * tilt, 4, 'Y'); at = Vector((s * dx, -y, z))
         b.ball(at, 1, part, 12, 7, (w, 0.055, h), rot)
         if glint:
-            b.ball(at + rot @ Vector((-.30*w, -.050, .36*h)), 1, GLINT, 7, 4, (w*.24, .014, w*.27), rot)
-            b.ball(at + rot @ Vector((.28*w, -.050, -.36*h)), 1, GLINT, 5, 3, (w*.12, .012, w*.13), rot)
+            b.ball(at + rot @ Vector((-.28*w, -.0445, .34*h)), 1, GLINT, 12, 6, (w*.25, .008, w*.28), rot)
+            b.ball(at + rot @ Vector((.26*w, -.0450, -.34*h)), 1, GLINT, 8, 4, (w*.12, .007, w*.13), rot)
     b.rig = old
 
 VERTEX = 28

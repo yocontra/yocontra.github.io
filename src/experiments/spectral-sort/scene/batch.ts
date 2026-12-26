@@ -1,6 +1,7 @@
 import {
   type BufferAttribute,
   DynamicDrawUsage,
+  Float32BufferAttribute,
   Group,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
@@ -23,11 +24,13 @@ const PARTS = ['aPlace', 'aTint', 'aShape', 'aExtra', 'aHead', 'aLimbs'] as cons
 export class ModelBatch {
   readonly mesh: Mesh
   readonly shade: Mesh | null
+  readonly halo: Mesh | null
   count = 0
   data: Float32Array
   private buffer: InstancedInterleavedBuffer
   private readonly geometry: InstancedBufferGeometry
   private readonly shadeGeometry: InstancedBufferGeometry | null
+  private readonly haloGeometry: InstancedBufferGeometry | null
 
   /** `simple` is a small copy of the model that only makes the shadow. */
   constructor(
@@ -47,12 +50,19 @@ export class ModelBatch {
       this.shade.castShadow = true
       this.shade.visible = false
     }
+    this.haloGeometry = toHalos(shape)
+    this.halo = this.haloGeometry ? new Mesh(this.haloGeometry, materials.halo) : null
+    if (this.halo) {
+      this.halo.frustumCulled = false
+      this.halo.matrixAutoUpdate = false
+      this.halo.renderOrder = 9
+    }
     this.attach()
   }
 
   private attach(): void {
     this.buffer.setUsage(DynamicDrawUsage)
-    for (const g of [this.geometry, this.shadeGeometry]) {
+    for (const g of [this.geometry, this.shadeGeometry, this.haloGeometry]) {
       PARTS.forEach((name, i) => {
         g?.setAttribute(name, new InterleavedBufferAttribute(this.buffer, 4, i * 4))
       })
@@ -68,6 +78,7 @@ export class ModelBatch {
       // A buffer on the GPU cannot grow, so the geometry gets a new one.
       this.geometry.dispose()
       this.shadeGeometry?.dispose()
+      this.haloGeometry?.dispose()
       this.buffer = new InstancedInterleavedBuffer(more, STRIDE)
       this.attach()
     }
@@ -80,6 +91,10 @@ export class ModelBatch {
     if (this.shadeGeometry) {
       this.shadeGeometry.instanceCount = this.count
     }
+    if (this.halo && this.haloGeometry) {
+      this.haloGeometry.instanceCount = this.count
+      this.halo.visible = this.count > 0
+    }
     if (this.count > 0) {
       this.buffer.clearUpdateRanges()
       this.buffer.addUpdateRange(0, this.count * STRIDE)
@@ -90,6 +105,7 @@ export class ModelBatch {
   dispose(): void {
     this.geometry.dispose()
     this.shadeGeometry?.dispose()
+    this.haloGeometry?.dispose()
   }
 }
 
@@ -99,6 +115,71 @@ function toGeometry(shape: ModelShape): InstancedBufferGeometry {
   for (const [name, attribute] of Object.entries(shape.attributes)) {
     g.setAttribute(name, attribute)
   }
+  return g
+}
+
+const FLAME = 3 // the material kind of everything that burns or shines
+const BURNING = new Set([4, 6]) // the bones of flames
+const APART = 0.2
+
+/** Finds the flames of a model and makes a square for the glow of each one. Null without flames. */
+function toHalos(shape: ModelShape): InstancedBufferGeometry | null {
+  const { position, normal, aColor, aRig, aKind } = shape.attributes
+  if (!(position && normal && aColor && aRig && aKind)) {
+    return null
+  }
+  const flames: { from: number; x: number; y: number; z: number; n: number; top: number }[] = []
+  for (let i = 0; i < position.count; i++) {
+    if (Math.round(aKind.getX(i)) !== FLAME || !BURNING.has(aRig.getY(i))) {
+      continue
+    }
+    const x = position.getX(i)
+    const y = position.getY(i)
+    const z = position.getZ(i)
+    let f = flames.find((o) => Math.hypot(o.x / o.n - x, o.y / o.n - y, o.z / o.n - z) < APART)
+    if (!f) {
+      f = { from: i, x: 0, y: 0, z: 0, n: 0, top: 0 }
+      flames.push(f)
+    }
+    f.x += x
+    f.y += y
+    f.z += z
+    f.n++
+    f.top = Math.max(f.top, Math.hypot(f.x / f.n - x, f.y / f.n - y, f.z / f.n - z))
+  }
+  if (flames.length === 0) {
+    return null
+  }
+  const g = new InstancedBufferGeometry()
+  const each = (size: number, of: (f: (typeof flames)[number], corner: number) => number[]) =>
+    new Float32BufferAttribute(
+      flames.flatMap((f) => [0, 1, 2, 3].flatMap((c) => of(f, c))),
+      size,
+    )
+  const same = (a: BufferAttribute) =>
+    each(4, (f) => [0, 1, 2, 3].map((k) => a.getComponent(f.from, k)))
+  g.setAttribute(
+    'position',
+    each(3, (f) => [f.x / f.n, f.y / f.n, f.z / f.n]),
+  )
+  g.setAttribute(
+    'normal',
+    each(3, () => [0, 1, 0]),
+  )
+  g.setAttribute('aRig', same(aRig))
+  g.setAttribute('aKind', same(aKind))
+  g.setAttribute(
+    'aCorner',
+    each(2, (_, c) => [(c % 2) * 2 - 1, c > 1 ? 1 : -1]),
+  )
+  g.setAttribute(
+    'aGlow',
+    each(4, (f) => [
+      ...[0.26, 0.16, 0.1].map((k, i) => k * aColor.getComponent(f.from, i) ** 2),
+      0.24 + Math.min(0.4, f.top * 1.5),
+    ]),
+  )
+  g.setIndex(flames.flatMap((_, i) => [0, 1, 2, 2, 1, 3].map((k) => i * 4 + k)))
   return g
 }
 
@@ -150,12 +231,18 @@ export class Batch {
     return g?.boundingBox?.max.y ?? 0
   }
 
-  private readonly models = new Map<ModelName, ModelBatch>()
+  /** The camera is close, so the next copies need the full models. */
+  near = false
+  private readonly models = new Map<string, ModelBatch>()
   private now: ModelBatch | null = null
-  private readonly make: (name: ModelName) => ModelBatch
+  private readonly make: (name: ModelName, near: boolean) => ModelBatch
 
-  constructor(make: (name: ModelName) => ModelBatch) {
+  private readonly layer: number
+
+  /** Batches with a lower layer are drawn first. */
+  constructor(make: (name: ModelName, near: boolean) => ModelBatch, layer = 0) {
     this.make = make
+    this.layer = layer
   }
 
   clear(): void {
@@ -166,13 +253,18 @@ export class Batch {
 
   /** The next copies use this model. */
   mesh(name: ModelName): void {
-    let m = this.models.get(name)
+    const id = this.near ? `near_${name}` : name
+    let m = this.models.get(id)
     if (!m) {
-      m = this.make(name)
-      this.models.set(name, m)
+      m = this.make(name, this.near)
+      this.models.set(id, m)
+      m.mesh.renderOrder = this.layer
       this.group.add(m.mesh)
       if (m.shade) {
         this.group.add(m.shade)
+      }
+      if (m.halo) {
+        this.group.add(m.halo)
       }
     }
     this.now = m
