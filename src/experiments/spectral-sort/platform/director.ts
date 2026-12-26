@@ -18,6 +18,7 @@ import { Stage } from '../scene/stage.ts'
 import type { World } from '../scene/world.ts'
 import { Bot } from '../simulation/bot.ts'
 import { type Level, PLAYING, Sim, STEP, WON } from '../simulation/sim.ts'
+import { isCoarsePointer } from '../../shared/platform/device.ts'
 import { sound } from './audio.ts'
 import { Feedback } from './feedback.ts'
 import { haptics } from './haptics.ts'
@@ -238,14 +239,24 @@ class Director {
     const m = this.margins
     const tall = this.height > this.width
     const u = Math.max(0.85, Math.min(1.5, Math.min(this.width, this.height) / 480))
-    const top = m.top + (tall ? 116 : 46) * u
-    const bottom = m.bottom + (tall ? 128 : 14) * u
-    // On a low screen the bell needs the sides. The card with the levels needs the bottom.
-    const side = tall ? 4 : Math.max(m.left, m.right) + (this.height < 520 ? 74 : 40 * u)
+    const touch = isCoarsePointer()
     const wide = this.height < 480 ? 88 : 150 * u
     const shelf = Math.min(this.height * 0.36, tall ? 215 * u : wide)
     const card = this.screen === 'rooms' ? shelf : 0
-    this.world?.camera.fit(this.width, this.height, top, Math.max(bottom, m.bottom + card), side)
+    this.world?.camera.fit(
+      this.width,
+      this.height,
+      {
+        // With a mouse, small ghosts are easy to hit, so more of the room can show.
+        top: m.top + (tall ? 75 : 58) * u + (touch ? 0 : this.height * 0.1),
+        bottom: Math.max(m.bottom + (tall ? 62 : 14) * u, m.bottom + card),
+        side: tall ? 4 : Math.max(m.left, m.right) + (touch ? 6 : 40 * u),
+        bellX: m.right + Math.max(68, 62 * u),
+        bellY: m.bottom + Math.max(84, 76 * u),
+      },
+      this.sim.lines.flatMap((line) => line.track.outline()),
+      touch,
+    )
   }
 
   applySettings(s: SpectralSettings): void {
@@ -301,6 +312,7 @@ class Director {
     this.ended = 0
     this.kept = false
     this.shownScore = 0
+    this.fit()
   }
 
   /** Starts a run. 0 is the campaign level, the others are seeded. */

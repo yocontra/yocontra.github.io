@@ -1,5 +1,6 @@
 // An authored path. Control points become a smooth curve, sampled at equal distances.
 // Points are x, y, z, hidden: y lifts bridges, hidden marks tunnels that block shots.
+import { BOARD_X } from './sim.ts'
 const STEP: number = 0.05
 const STRIDE: number = 4
 const FINE: number = 48
@@ -113,6 +114,24 @@ export class Track {
       this.tz = dz / l
     }
     this.hidden = g[o + 3] > 0.5
+  }
+
+  /** Points around the visible part, from the floor to the top of a ghost: x, y, z of each. The camera shows all of them. */
+  outline(): number[] {
+    const points: number[] = []
+    for (let d = 0; d <= this.length; d += 0.6) {
+      this.at(d)
+      if (this.hidden || Math.abs(this.x) > BOARD_X) {
+        continue
+      }
+      const half = d > this.length - 0.6 ? 1.1 : 0.5 // the door at the end is wider than the carpet
+      for (const side of [-half, half]) {
+        for (const up of [0, 1]) {
+          points.push(this.x + this.tz * side, this.y + up, this.z - this.tx * side)
+        }
+      }
+    }
+    return points
   }
 }
 
