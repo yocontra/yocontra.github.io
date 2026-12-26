@@ -17,19 +17,19 @@ Build inside the hairpin pockets so towers cover 3 parallel lanes.
 ===
 3|Frozen Spiral|winter|103|0,0,0|-h|courtyard|1
 -16,-8 14,-8 14,8 -12,8 -12,-4 8,-4 8,4 -6,4 -6,0 -2,0
--8,2:crypt -7,4:grave 8,-5:grave 8,5:grave -8,-1:lamp 5,0:grave 0,-3:lamp 0,3:lamp
+-8,2:crypt -7,4:grave 8,-5:grave 8,5:grave -8,-1:lamp 5,0:grave -3,-3:lamp 0,3:lamp
 An inward snowy snail spiral circling your central frost-covered home.
 Place towers on the inner ring to fire outward across every turn.
 ===
 4|Willow Pond Loop|marsh|104|12,0,-6|-h|hill|1|-2,-1,1,1 0,2,0,5
 -16,8 -12,8 -12,-8 -6,-8 -6,6 8,6 8,-6 10,-6
--1,-3:crypt 2,-4:fountain 6,1:tree 6,4:tree -5,3:lamp 2,1:lamp -7,-1:grave -2,-4:grave
+-1,-3:crypt 2,-4:fountain 6,1:tree 6,4:tree -5,3:lamp 3,1:lamp -7,-1:grave -2,-4:grave
 A winding marshland lane circles a glowing lily pond and crosses a timber creek bridge.
 Line the pond banks with Frost Bells & Sun Lanterns to cover both sides of the loop!
 ===
 5|Crimson Promenade|crimson|105|12,0,6|-h|twin|1
 -16,-8 12,-8 12,-2 -12,-2 -12,6 10,6
-0,1:fountain -4,1:crypt -7,-2:tree 7,0:tree -4,-3:lamp 4,1:lamp -4,5:grave 4,5:grave
+0,1:fountain -4,1:crypt -7,4:tree 7,0:tree -4,-3:lamp 4,1:lamp -4,5:grave 4,5:grave
 Three sweeping grand avenues under a blood moon with wide straightaways and sharp turns.
 Aim Flame Cannons straight down the three long avenues to pierce entire columns!
 ===

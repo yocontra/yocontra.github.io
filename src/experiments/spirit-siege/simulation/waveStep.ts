@@ -15,9 +15,9 @@ export function castShockBellInSim(env: SimRunEnv, x: number, z: number): void {
   sim.shockCooldown = getPowerMaxCooldown('shock', sim.perks, ctx.homeUpgrades.lucky_bells)
   sim.powersUsedCount += 1
   sim.hitStopTimer = 0.032
-  spawnRingInPool(sim.rings, [x, z, 4.4, '#fde047'])
-  spawnRingInPool(sim.rings, [x, z, 2.8, '#fffbeb'])
-  spawnRingInPool(sim.rings, [x, z, 1.5, '#fbbf24'])
+  spawnRingInPool(sim.rings, [x, z, 5.0, '#fde047'])
+  spawnRingInPool(sim.rings, [x, z, 3.2, '#fffbeb'])
+  spawnRingInPool(sim.rings, [x, z, 1.7, '#fbbf24'])
   spawnBurstInPool(sim.particles, [x, 0.8, z, '#fde047', 36, 5.4], () => nextSimRandom(sim))
   events.push(
     { type: 'power_mode', mode: 'none' },
@@ -28,7 +28,7 @@ export function castShockBellInSim(env: SimRunEnv, x: number, z: number): void {
   )
   pushCombatCalloutInSim(sim, events, ['SHOCK!', '#fde047', x, 2.2, z, 'power'])
   events.push({ type: 'goal_progress', kind: 'use_powers', amount: 1 })
-  const { structuralDirty } = damageGhostsInRadiusInSim(env, { x, z, radius: 4.4 }, (g) => {
+  const { structuralDirty } = damageGhostsInRadiusInSim(env, { x, z, radius: 5.0 }, (g) => {
     const isGiant = g.type === 'ship' || g.type === 'dreadnought' || g.type === 'boss'
     if (!isGiant) {
       g.freezeTimer = Math.max(g.freezeTimer, 2.4)

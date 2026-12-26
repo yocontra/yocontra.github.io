@@ -43,7 +43,7 @@ coin_flame|Gold Burner|#facc15|Sprays a 3-bolt fan of golden embers for +30% ext
 4|410|Treasure Brazier|5-way molten fan & +40% Ghost Coins on every burned spirit.
 5|1250|Golden Furnace|Blazing 5-bolt golden barrage showering +50% bonus coins every wave.
 ===
-ice|Frost Bell|Frost Tower|Frost|2|65|90|16|4.5|0.92|#38bdf8|#67e8f9
+ice|Frost Bell|Twin Frost Bell|Frost|2|65|90|16|4.5|0.92|#38bdf8|#67e8f9
 360° RING TOLL: Best inside loops & bends! Every chime chills, damages & uncloaks ALL ghosts around it.
 deep_freeze|Ice Freeze|#bae6fd|360° glacial tolls freeze every surrounding ghost solid in ice.
 3|175|Ice Freeze|Wide frost chime freezes nearby spirits solid in crystal blocks.

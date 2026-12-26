@@ -38,11 +38,11 @@ export function SceneLighting({
       <Environment
         resolution={IS_COMPACT_MOBILE_GPU ? 128 : 256}
         frames={1}
-        environmentIntensity={0.46}
+        environmentIntensity={0.56}
       >
         <Lightformer
           form="rect"
-          intensity={1.45}
+          intensity={1.85}
           color={activeBiome.sunTint}
           scale={[28, 28, 1]}
           position={[6, 18, 6]}
@@ -50,7 +50,7 @@ export function SceneLighting({
         />
         <Lightformer
           form="ring"
-          intensity={1.35}
+          intensity={1.55}
           color={activeBiome.rimTint}
           scale={14}
           position={[-14, 6, -12]}
@@ -58,7 +58,7 @@ export function SceneLighting({
         />
         <Lightformer
           form="rect"
-          intensity={0.72}
+          intensity={1.05}
           color={activeBiome.moonHalo}
           scale={[40, 8, 1]}
           position={[0, 7, 20]}
@@ -66,7 +66,7 @@ export function SceneLighting({
         />
         <Lightformer
           form="rect"
-          intensity={0.28}
+          intensity={0.48}
           color={activeBiome.fogColor}
           scale={[40, 40, 1]}
           position={[0, -10, 0]}
@@ -95,11 +95,11 @@ export function ScenePostProcessing() {
       <Bloom
         luminanceThreshold={1.38}
         luminanceSmoothing={0.85}
-        intensity={0.2}
+        intensity={0.22}
         levels={5}
         mipmapBlur
       />
-      <Vignette eskil={false} offset={0.3} darkness={0.4} />
+      <Vignette eskil={false} offset={0.34} darkness={0.18} />
     </EffectComposer>
   )
 }

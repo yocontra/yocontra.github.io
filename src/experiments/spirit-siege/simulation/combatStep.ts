@@ -43,6 +43,7 @@ const NOISY_CALLOUT_KINDS = new Set<CalloutKind>([
   'reveal',
   'shatter',
 ])
+const ELITE_GHOST_TYPES = new Set<GhostType>(['heavy', 'wraith_knight', 'porcelain', 'iron'])
 
 export function pushCombatCalloutInSim(
   sim: SimulationState,
@@ -76,10 +77,10 @@ export function pushCombatCalloutInSim(
 export function registerComboStreakInSim(sim: SimulationState, events: SimEvent[]): void {
   sim.totalCombosTriggered += 1
   sim.comboStreak = Math.min(5, sim.comboStreak + 1)
-  sim.comboStreakTimer = 7
+  sim.comboStreakTimer = 8.5
   if (sim.comboStreak >= 2) {
-    sim.coins += sim.comboStreak * 2
-    events.push({ type: 'score_delta', delta: sim.comboStreak * 30 })
+    sim.coins += sim.comboStreak * 4
+    events.push({ type: 'score_delta', delta: sim.comboStreak * 50 })
   }
 }
 
@@ -100,6 +101,9 @@ export function triggerElementalComboInSim(
   },
 ): void {
   registerComboStreakInSim(sim, events)
+  sim.hitStopTimer = Math.max(sim.hitStopTimer, 0.024)
+  spawnRingInPool(sim.rings, [o.x, o.z, 2.6, o.color])
+  spawnBurstInPool(sim.particles, [o.x, 1.4, o.z, o.color, 16, 4.6], () => nextSimRandom(sim))
   events.push(
     { type: 'audio', cue: { kind: o.audioKind, streak: sim.comboStreak } },
     { type: 'haptic', cue: { kind: 'combo', streak: sim.comboStreak } },
@@ -108,7 +112,7 @@ export function triggerElementalComboInSim(
     { type: 'goal_progress', kind: 'trigger_combos', amount: 1 },
     { type: 'discover_combo', combo: o.discover },
   )
-  const suffix = sim.comboStreak >= 2 ? `x${sim.comboStreak}` : ''
+  const suffix = sim.comboStreak >= 2 ? `x${sim.comboStreak} +${sim.comboStreak * 4}` : ''
   pushCombatCalloutInSim(sim, events, [
     suffix,
     o.calloutColor ?? o.color,
@@ -207,6 +211,44 @@ function spawnDeathChildren(env: SimRunEnv, g: GhostInstance, fromIceBreak?: boo
   }
 }
 
+function emitBanishEffects(
+  env: SimRunEnv,
+  ghost: GhostInstance,
+  isGiant: boolean,
+  col: string,
+): void {
+  const { sim, events } = env
+  const [isBoss, isShip, isDread] = [
+    ghost.type === 'boss',
+    ghost.type === 'ship',
+    ghost.type === 'dreadnought',
+  ]
+  if (!isGiant) {
+    if (ELITE_GHOST_TYPES.has(ghost.type)) {
+      spawnRingInPool(sim.rings, [ghost.x, ghost.z, 2.2, col])
+    }
+    events.push({ type: 'haptic', cue: { kind: 'pop', streak: sim.comboStreak } })
+    return
+  }
+  sim.hitStopTimer = isDread || isBoss ? 0.06 : 0.045
+  let ringColor = '#fbbf24'
+  if (isDread) {
+    ringColor = '#ef4444'
+  } else if (isShip) {
+    ringColor = '#2dd4bf'
+  }
+  spawnRingInPool(sim.rings, [ghost.x, ghost.z, isDread ? 5.2 : 4.2, ringColor])
+  events.push(
+    { type: 'haptic', cue: { kind: 'boss_kill' } },
+    { type: 'light_flash', args: [ghost.x, 2.2, ghost.z, ringColor, 56, 1.1] },
+    { type: 'screen_flash', kind: 'power' },
+  )
+  if (sim.isEndless && (isBoss || isDread)) {
+    events.push({ type: 'bonus_gems', gems: 5 })
+    pushCombatCalloutInSim(sim, events, ['+5', '#fde047', ghost.x, 2.7, ghost.z, 'gems'])
+  }
+}
+
 function handleGhostBanished(
   env: SimRunEnv,
   ghost: GhostInstance,
@@ -232,40 +274,15 @@ function handleGhostBanished(
   if (ghost.burnTimer > 0) {
     events.push({ type: 'discover_combo', combo: 'Coin Burn' })
   }
-  const [isBoss, isShip, isDread] = [
-    ghost.type === 'boss',
-    ghost.type === 'ship',
-    ghost.type === 'dreadnought',
-  ]
-  const isGiant = isBoss || isShip || isDread
+  const isGiant = ghost.type === 'boss' || ghost.type === 'ship' || ghost.type === 'dreadnought'
   const col = opts?.sourceColor ?? GHOST_SPECS[ghost.type].color
   spawnBurstInPool(
     sim.particles,
-    [ghost.x, ghost.y + 1.1, ghost.z, col, isGiant ? 36 : 12, isGiant ? 6.2 : 3.4],
+    [ghost.x, ghost.y + 1.1, ghost.z, col, isGiant ? 36 : 18, isGiant ? 6.2 : 4.2],
     () => nextSimRandom(sim),
   )
   events.push({ type: 'audio', cue: { kind: 'ghost_banish', isGiant, ghostType: ghost.type } })
-  if (isGiant) {
-    sim.hitStopTimer = isDread || isBoss ? 0.06 : 0.045
-    let ringColor = '#fbbf24'
-    if (isDread) {
-      ringColor = '#ef4444'
-    } else if (isShip) {
-      ringColor = '#2dd4bf'
-    }
-    spawnRingInPool(sim.rings, [ghost.x, ghost.z, isDread ? 5.2 : 4.2, ringColor])
-    events.push(
-      { type: 'haptic', cue: { kind: 'boss_kill' } },
-      { type: 'light_flash', args: [ghost.x, 2.2, ghost.z, ringColor, 56, 1.1] },
-      { type: 'screen_flash', kind: 'power' },
-    )
-    if (sim.isEndless && (isBoss || isDread)) {
-      events.push({ type: 'bonus_gems', gems: 5 })
-      pushCombatCalloutInSim(sim, events, ['+5', '#fde047', ghost.x, 2.7, ghost.z, 'gems'])
-    }
-  } else {
-    events.push({ type: 'haptic', cue: { kind: 'pop', streak: sim.comboStreak } })
-  }
+  emitBanishEffects(env, ghost, isGiant, col)
   spawnDeathChildren(env, ghost, opts?.fromIceBreak)
 }
 

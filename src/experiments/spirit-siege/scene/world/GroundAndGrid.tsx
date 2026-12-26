@@ -80,9 +80,9 @@ const MoonlitSkyBackdrop = memo(function MoonlitSkyBackdropImpl({
       const [theta, phi, rad] = [rng() * Math.PI * 2, 0.2 + rng() * 0.85, 52 + rng() * 14]
       return {
         x: Math.cos(theta) * Math.cos(phi) * rad,
-        y: 12 + Math.sin(phi) * rad * 0.6,
+        y: 26 + Math.sin(phi) * rad * 0.6,
         z: Math.sin(theta) * Math.cos(phi) * rad - 8,
-        size: 0.12 + rng() * 0.18,
+        size: 0.055 + rng() * 0.065,
         phase: rng() * Math.PI * 2,
       }
     })

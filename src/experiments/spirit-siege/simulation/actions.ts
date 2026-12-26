@@ -231,13 +231,14 @@ export function catchGoldenWispInSim(env: SimRunEnv): void {
   }
   const { x: wx, z: wz } = sim.goldenWisp
   sim.goldenWisp.active = false
-  const bonus = 22 + Math.min(45, sim.wave * 2)
+  const bonus = 28 + Math.min(60, sim.wave * 3)
   sim.coins += bonus
-  spawnRingInPool(sim.rings, [wx, wz, 3.4, '#fde047'])
-  spawnBurstInPool(sim.particles, [wx, 1.7, wz, '#fde047', 26, 5], () => nextSimRandom(sim))
+  spawnRingInPool(sim.rings, [wx, wz, 3.8, '#fde047'])
+  spawnRingInPool(sim.rings, [wx, wz, 2.2, '#fef08a'])
+  spawnBurstInPool(sim.particles, [wx, 1.7, wz, '#fde047', 32, 5.6], () => nextSimRandom(sim))
   events.push(
     { type: 'wisp_visible', visible: false },
-    { type: 'score_delta', delta: 200 },
+    { type: 'score_delta', delta: 250 },
     { type: 'light_flash', args: [wx, 2.2, wz, '#fde047', 46, 0.32] },
     { type: 'audio', cue: { kind: 'golden_wisp' } },
     { type: 'haptic', cue: { kind: 'jackpot' } },
@@ -254,8 +255,10 @@ export function castSpeedBoostInSim(env: SimRunEnv): void {
     return
   }
   sim.boostCooldown = getPowerMaxCooldown('boost', sim.perks, ctx.homeUpgrades.lucky_bells)
-  sim.boostActiveTimer = 6
+  sim.boostActiveTimer = 7.5
   sim.powersUsedCount += 1
+  spawnRingInPool(sim.rings, [0, 0, 7.5, '#fde047'])
+  spawnBurstInPool(sim.particles, [0, 1.8, 0, '#fde047', 28, 5.5], () => nextSimRandom(sim))
   events.push(
     { type: 'boost_visual', active: true },
     { type: 'audio', cue: { kind: 'speed_boost' } },

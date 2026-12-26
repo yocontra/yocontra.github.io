@@ -130,7 +130,7 @@ function PowersAndWaveRail({
         title={
           hud.boostCooldown > 0 && !boostActive
             ? `Speed Boost [E] — Recharging (${Math.ceil(hud.boostCooldown)}s remaining)`
-            : "Speed Boost [E] — Overcharges every tower's fire rate for 6 seconds"
+            : "Speed Boost [E] — Overcharges every tower's fire rate for 7.5 seconds"
         }
         onClick={() => api()?.castSpeedBoost()}
         className={`flex-1 min-w-0 h-full px-0.5 sm:px-1 ${boostActive ? 'ring-2 ring-yellow-200' : ''}`}
@@ -204,7 +204,9 @@ export function CommandDock({ c }: { c: SiegeController }) {
       {hud.selectedTower &&
       !inspectedUpgrade &&
       !(onboardingStep === 'upgrade_tower' && hud.selectedTower.level === 1) ? (
-        <TowerHeaderStrip tower={hud.selectedTower} stats={hud.selectedTowerStats} />
+        <div data-tower-header-strip="true" className="contents">
+          <TowerHeaderStrip tower={hud.selectedTower} stats={hud.selectedTowerStats} />
+        </div>
       ) : null}
       <div className="ss-dock-host" style={dockVars}>
         <div data-onboarding-dock="true" className="ss-dock-shell tabular-nums">

@@ -127,16 +127,28 @@ function measureTargetAnchor(container: HTMLElement, targetId: string): AnchorRe
   if (cRect.width <= 0 || tRect.width <= 0 || tRect.height <= 0) {
     return null
   }
+  const isMobilePickFire = targetId === 'pick_fire' && cRect.width < 640
+  let anchorTop = tRect.top
   const dock = target.closest('[data-onboarding-dock="true"]')
   const dockTop = dock instanceof HTMLElement ? dock.getBoundingClientRect().top : tRect.top
-  const anchorTop = Math.min(tRect.top, dockTop)
+  anchorTop = Math.min(anchorTop, dockTop)
+  if (!isMobilePickFire) {
+    const stripEl = container.querySelector('[data-tower-header-strip="true"] > *')
+    if (stripEl instanceof HTMLElement) {
+      const stripRect = stripEl.getBoundingClientRect()
+      if (stripRect.height > 0) {
+        anchorTop = Math.min(anchorTop, stripRect.top)
+      }
+    }
+  }
   const centerX = tRect.left - cRect.left + tRect.width * 0.5
   const pillHalf = 68
   const clampedCenter = Math.max(pillHalf + 8, Math.min(cRect.width - pillHalf - 8, centerX))
+  const clearance = cRect.width < 520 ? 12 : 10
   return {
     boxLeft: clampedCenter,
     arrowOffset: Math.max(-44, Math.min(44, centerX - clampedCenter)),
-    bottom: Math.max(12, cRect.bottom - anchorTop + 10),
+    bottom: Math.max(12, cRect.bottom - anchorTop + clearance),
     width: cRect.width,
   }
 }
@@ -456,7 +468,7 @@ export function GameplayOverlays({ c }: { c: SiegeController }) {
           onSkip={() => c.finishOnboarding(false)}
         />
       ) : null}
-      {onboardingPointer && !hud.bossHud ? (
+      {onboardingPointer && !hud.bossHud && hud.activePowerMode === 'none' ? (
         <AnchoredCoachPointer pointer={onboardingPointer} />
       ) : null}
 

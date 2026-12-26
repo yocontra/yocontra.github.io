@@ -213,17 +213,17 @@ function stepStartCam(camera: Camera, t: number, dt: number, aspect: number): vo
   const orbitAngle = t * 0.14
   let radius = 29
   if (aspect < 1) {
-    radius = 56.5
+    radius = 65.0
   } else if (aspect < 1.45) {
     radius = 31.2
   }
   _camDesired.set(
     Math.sin(orbitAngle) * radius * 0.85,
-    (aspect < 1 ? 31.5 : 21.5) + Math.sin(t * 0.25) * 1.4,
+    (aspect < 1 ? 35.0 : 21.5) + Math.sin(t * 0.25) * 1.4,
     Math.cos(orbitAngle) * radius * 0.85,
   )
   camera.position.lerp(_camDesired, Math.min(1, 2.8 * dt))
-  camera.lookAt(_camTarget.set(aspect < 1 ? -1.8 : 0, 1, -0.5))
+  camera.lookAt(_camTarget.set(aspect < 1 ? 0.8 : 0, 1, -0.5))
 }
 
 export function TacticalCameraController(p: {
@@ -295,8 +295,15 @@ export function TacticalCameraController(p: {
     const [shakeX, shakeY] =
       shake > 0 ? [Math.sin(t * 62) * 0.34 * shake, Math.cos(t * 54) * 0.22 * shake] : [0, 0]
     const isShort = aspect > 1.85 && size.height < 460
-    const zScale = computeAspectPull(aspect, 1.52, 0.24, isShort ? 1.08 : 1) * p.zoomRef.current
-    const dockBiasZ = aspect < 1 ? 1.15 : Number(isShort) * 0.75
+    const portraitPull = aspect < 0.72 ? 1.38 : 1
+    const zScale =
+      computeAspectPull(aspect, 1.52, 0.24, isShort ? 1.08 : 1) * portraitPull * p.zoomRef.current
+    let dockBiasZ = Number(isShort) * 0.75
+    if (aspect < 0.72) {
+      dockBiasZ = 0.55
+    } else if (aspect < 1) {
+      dockBiasZ = 1.15
+    }
     const { x: px, z: pz } = p.panOffsetRef.current
     _camDesired.set(
       px + getConfig('cameraX') * zScale + shakeX,
@@ -343,7 +350,7 @@ export function MoonDirectionalLight({
         shadow-bias={-0.0003}
         shadow-normalBias={0.028}
       />
-      <directionalLight position={[-16, 15, -20]} intensity={2.05} color={rimColor} />
+      <directionalLight position={[-16, 15, -20]} intensity={2.45} color={rimColor} />
     </group>
   )
 }

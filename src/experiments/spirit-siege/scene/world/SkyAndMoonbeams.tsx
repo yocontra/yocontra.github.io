@@ -1,17 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import { type RefObject, useEffect, useMemo, useRef } from 'react'
 import type { Group, InstancedMesh, Mesh, MeshBasicMaterial } from 'three'
-import { DoubleSide, Object3D } from 'three'
+import { DoubleSide, MeshStandardMaterial, Object3D } from 'three'
 import { createCanvasTexture } from '../../../shared/scene/meshParts.tsx'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import type { BiomePalette } from '../../config/biomes.ts'
 import { getTerrainHeightAt } from '../../simulation/terrain.ts'
 import { getSharedModelAssets } from '../assets/index.ts'
 import { radGrad } from '../assets/textures.ts'
-import {
-  createMoonbeamShaderMaterial,
-  createVictorianFoliageShaderMaterial,
-} from '../shaders/ShaderMaterials.tsx'
+import { createMoonbeamShaderMaterial } from '../shaders/ShaderMaterials.tsx'
 import {
   ClocktowerKeepLandmark,
   GothicCathedralLandmark,
@@ -123,15 +120,13 @@ export function DistantSkyAndMoonbeams({
   )
   const foliageMat = useMemo(
     () =>
-      createVictorianFoliageShaderMaterial({
-        baseHex: palette.treePalette[0],
-        rimHex: palette.moonHalo,
-        fogHex: palette.fogColor,
-        fogNear: 30,
-        fogFar: 62,
-        leafTex: assets.pineNeedleTex,
+      new MeshStandardMaterial({
+        color: palette.treePalette[0],
+        map: assets.pineNeedleTex,
+        roughness: 0.92,
+        metalness: 0.02,
       }),
-    [palette.treePalette, palette.moonHalo, palette.fogColor, assets.pineNeedleTex],
+    [palette.treePalette, assets.pineNeedleTex],
   )
   const horizonTrees = useMemo(() => {
     const rng = mulberry32(3141)
@@ -161,7 +156,6 @@ export function DistantSkyAndMoonbeams({
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime()
     moonbeamMat.uniforms.uTime.value = t
-    foliageMat.uniforms.uTime.value = t
     if (cloudGroupRef.current) {
       cloudGroupRef.current.rotation.y += delta * 0.012
     }

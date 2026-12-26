@@ -123,7 +123,7 @@ export function getEffectiveTowerStats(
     getConfig('towerDamageScale') *
     (ctx.assistOn ? 1.15 : 1) *
     (ctx.centuryCrown ? 1.15 : 1)
-  stats.fireRate *= (ctx.centuryCrown ? 1.15 : 1) * (ctx.boostActive ? 1.55 : 1)
+  stats.fireRate *= (ctx.centuryCrown ? 1.15 : 1) * (ctx.boostActive ? 1.75 : 1)
   return { ...stats, alchCoated: bestWarBrew >= 3, alchArmorPierce: bestWarBrew >= 4 }
 }
 

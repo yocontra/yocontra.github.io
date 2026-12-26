@@ -4,6 +4,8 @@ import type { GameControlApi } from '../simulation/types.ts'
 import type { ActiveSubModal, GameState, HudSnapshot, PerkId, TowerType } from '../types.ts'
 import { gameAudio } from './audio.ts'
 
+const DIGIT_CODE_RE = /^Digit(?<digit>[1-6])$/u
+
 export interface GameplayShortcutsOptions {
   readonly gameStateRef: RefObject<GameState>
   readonly gameApiRef: RefObject<GameControlApi | null>
@@ -49,8 +51,10 @@ export function useGameplayShortcuts({
         return
       }
       const key = e.key.toLowerCase()
-      const type = TOWER_ORDER[Number(key) - 1]
+      const digitFromCode = DIGIT_CODE_RE.exec(e.code)?.groups?.digit
+      const type = TOWER_ORDER[Number(digitFromCode ?? key) - 1]
       if (type) {
+        e.preventDefault()
         if (hud.selectedPadId && api) {
           api.buildTower(hud.selectedPadId, type)
         } else {
@@ -58,6 +62,9 @@ export function useGameplayShortcuts({
           gameAudio.playCrispClick()
         }
       } else if (api) {
+        if (key === 'q' || key === 'e' || key === 'x' || key === 'u') {
+          e.preventDefault()
+        }
         dispatchActionHotkey(key, hud, api)
       }
     }

@@ -23,13 +23,13 @@ function stepGoldenWispInSim(sim: SimulationState, rawDt: number, events: SimEve
   const gw = sim.goldenWisp
   if (
     sim.waveActive &&
-    sim.wave >= 4 &&
-    sim.wave % 4 === 0 &&
+    sim.wave >= 2 &&
+    sim.wave % 2 === 0 &&
     gw.lastSpawnWave !== sim.wave &&
     !gw.active &&
     sim.spawnQueue.length <= 4
   ) {
-    const fromLeft = sim.wave % 8 === 4
+    const fromLeft = sim.wave % 4 === 2
     Object.assign(gw, {
       lastSpawnWave: sim.wave,
       active: true,
@@ -37,7 +37,7 @@ function stepGoldenWispInSim(sim: SimulationState, rawDt: number, events: SimEve
       z: (nextSimRandom(sim) - 0.5) * 10,
       vx: fromLeft ? 3.1 : -3.1,
       phase: nextSimRandom(sim) * Math.PI * 2,
-      life: 11.5,
+      life: 13.0,
     })
     events.push({ type: 'wisp_visible', visible: true })
     pushCombatCalloutInSim(sim, events, ['WISP!', '#fde047', gw.x * 0.5, 2.8, gw.z, 'wisp'])

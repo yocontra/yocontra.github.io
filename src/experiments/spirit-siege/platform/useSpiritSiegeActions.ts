@@ -198,6 +198,9 @@ export function useSiegeRunActions(params: SiegeActionsParams) {
   )
 
   const initGame = useCallback(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
     const p = ref.current
     gameAudio.playConfirmSelect()
     haptics.tap()

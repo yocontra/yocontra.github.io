@@ -161,6 +161,9 @@ const EVENT_HANDLERS: EventHandlerMap = {
   boost_visual: (ev, t) => t.setters.setBoostActiveVisual(ev.active),
   wisp_visible: (ev, t) => t.setters.setGoldenWispVisible(ev.visible),
   power_mode: (ev, t) => {
+    if (ev.mode !== 'none') {
+      t.runtime.callbacksRef.current.onClearQuickBuild()
+    }
     t.setters.setActivePowerMode(ev.mode)
     t.runtime.callbacksRef.current = { ...t.runtime.callbacksRef.current, activePowerMode: ev.mode }
   },

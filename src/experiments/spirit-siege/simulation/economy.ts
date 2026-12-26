@@ -88,7 +88,7 @@ export function getTowerUpgradeCost(
 export const getTowerSellRefund = (tower: PlacedTower): number =>
   Math.round(tower.totalSpent * 0.72)
 export const getEarlyWaveBonus = (waveActive: boolean, wave: number): number =>
-  waveActive ? 25 : (wave > 0 && 15) || 0
+  waveActive ? 35 : (wave > 0 && 20) || 0
 
 export function getPowerMaxCooldown(
   which: 'shock' | 'boost',
