@@ -213,17 +213,17 @@ function stepStartCam(camera: Camera, t: number, dt: number, aspect: number): vo
   const orbitAngle = t * 0.14
   let radius = 29
   if (aspect < 1) {
-    radius = 34.5
+    radius = 56.5
   } else if (aspect < 1.45) {
     radius = 31.2
   }
   _camDesired.set(
     Math.sin(orbitAngle) * radius * 0.85,
-    (aspect < 1 ? 24.5 : 21.5) + Math.sin(t * 0.25) * 1.4,
+    (aspect < 1 ? 31.5 : 21.5) + Math.sin(t * 0.25) * 1.4,
     Math.cos(orbitAngle) * radius * 0.85,
   )
   camera.position.lerp(_camDesired, Math.min(1, 2.8 * dt))
-  camera.lookAt(_camTarget.set(0, 1, -0.5))
+  camera.lookAt(_camTarget.set(aspect < 1 ? -1.8 : 0, 1, -0.5))
 }
 
 export function TacticalCameraController(p: {
@@ -343,7 +343,7 @@ export function MoonDirectionalLight({
         shadow-bias={-0.0003}
         shadow-normalBias={0.028}
       />
-      <directionalLight position={[-16, 15, -20]} intensity={1.7} color={rimColor} />
+      <directionalLight position={[-16, 15, -20]} intensity={2.05} color={rimColor} />
     </group>
   )
 }

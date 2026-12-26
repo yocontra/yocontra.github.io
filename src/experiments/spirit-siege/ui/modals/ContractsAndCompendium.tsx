@@ -23,8 +23,8 @@ const splitRows = (s: string) =>
 
 const COMBO_ENTRIES = splitRows(
   `Ice Break|#79a7c7|Sun Lantern bolts shatter chilled ghosts for +50% burst & stop Split Ghosts!
-Shock Chain|#9d75b8|Tesla Coil hits chilled ghost for +2 extra lightning jumps!
-Coin Burn|#d4af37|Burning ghosts drop extra Coins & cuts Heart Ghost healing in half!`,
+Shock Chain|#9d75b8|Tesla Coil hits a chilled ghost for +2 extra lightning jumps!
+Coin Burn|#d4af37|Burning ghosts drop extra Coins & cut Heart Ghost healing in half!`,
 )
 const TRAIT_ENTRIES = splitRows(
   `Armored Bands|#cbd5e1|+42% HP & takes less damage until cracked below 50% HP!
@@ -238,36 +238,44 @@ export function SpectralCompendiumModal({ c }: { c: SiegeController }) {
       accent="#79a7c7"
       borderClass="border-[#79a7c7]/55"
       maxWidthClass="max-w-2xl"
-      panelClass="max-h-[calc(100dvh-24px)] overflow-y-auto p-4 sm:p-5 [@media(max-height:450px)]:p-3 gap-3 [@media(max-height:450px)]:gap-1.5"
+      panelClass="max-h-[calc(100dvh-24px)] overflow-hidden p-4 sm:p-5 [@media(max-height:450px)]:p-3 gap-2.5 [@media(max-height:450px)]:gap-1.5"
     >
-      <EntrySection heading="Arcane Tower Combos" entries={COMBO_ENTRIES} seenNames={seenCombos} />
-      <EntrySection
-        heading="Special Traits (Round 3+)"
-        entries={TRAIT_ENTRIES}
-        className="text-[12px] md:text-sm"
-      />
-      <div className="w-full grid grid-cols-1 min-[370px]:grid-cols-2 md:grid-cols-3 gap-1.5">
-        {(Object.keys(GHOST_SPECS) as GhostType[]).map((gt) => {
-          const [sp, seen] = [GHOST_SPECS[gt], seenGhosts.includes(gt)]
-          return (
-            <div key={gt} className="ss-card p-2 rounded-[9px] border flex items-start gap-2">
-              <GhostPortraitIcon type={gt} locked={!seen} size={32} />
-              <div className="min-w-0">
-                <div
-                  className="ss-disp font-bold text-xs leading-tight"
-                  style={{ color: getGhostNameColor(gt, seen, sp.color) }}
-                >
-                  {seen ? sp.name : 'Unknown Spirit'}
-                </div>
-                <div className="text-[11px] md:text-[13px] text-[#cbbca0] leading-snug mt-0.5">
-                  {seen ? sp.tip : 'Play more rounds to log this spirit.'}
+      <div className="flex-1 min-h-0 w-full overflow-y-auto flex flex-col items-center gap-3 pr-0.5">
+        <EntrySection
+          heading="Arcane Tower Combos"
+          entries={COMBO_ENTRIES}
+          seenNames={seenCombos}
+        />
+        <EntrySection
+          heading="Special Traits (Round 3+)"
+          entries={TRAIT_ENTRIES}
+          className="text-[12px] md:text-sm"
+        />
+        <div className="w-full grid grid-cols-1 min-[370px]:grid-cols-2 md:grid-cols-3 gap-1.5 pb-1">
+          {(Object.keys(GHOST_SPECS) as GhostType[]).map((gt) => {
+            const [sp, seen] = [GHOST_SPECS[gt], seenGhosts.includes(gt)]
+            return (
+              <div key={gt} className="ss-card p-2 rounded-[9px] border flex items-start gap-2">
+                <GhostPortraitIcon type={gt} locked={!seen} size={32} />
+                <div className="min-w-0">
+                  <div
+                    className="ss-disp font-bold text-xs leading-tight"
+                    style={{ color: getGhostNameColor(gt, seen, sp.color) }}
+                  >
+                    {seen ? sp.name : 'Unknown Spirit'}
+                  </div>
+                  <div className="text-[11px] md:text-[13px] text-[#cbbca0] leading-snug mt-0.5">
+                    {seen ? sp.tip : 'Play more rounds to log this spirit.'}
+                  </div>
                 </div>
               </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </div>
-      <ModalBackBtn title="Close Spectral Compendium" c={c} />
+      <div className="shrink-0 w-full flex justify-center pt-1.5 border-t border-[#79a7c7]/25">
+        <ModalBackBtn title="Close Spectral Compendium" c={c} />
+      </div>
     </ModalShell>
   )
 }

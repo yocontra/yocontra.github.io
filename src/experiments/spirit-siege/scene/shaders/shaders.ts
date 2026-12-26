@@ -161,9 +161,10 @@ export const VICTORIAN_FOLIAGE_FRAG = /* glsl */ `
     float moonWrap = clamp((dot(N, normalize(vec3(-0.45, 0.62, -0.64))) + 0.35) / 1.35, 0.0, 1.0);
     float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0001, 1.0), 2.5);
     float dapple = vnoise(vWorldPos.xz * 2.6 + vec2(vWorldPos.y * 1.9));
-    vec3 shadowCol = uBaseColor * vec3(0.44, 0.48, 0.64) * mix(0.82, 1.08, texGrain * 0.75);
-    vec3 litCol = uBaseColor * (0.9 + dapple * 0.24) * clamp(0.68 + vLocalY * 0.25, 0.5, 1.2) * texGrain;
-    vec3 col = mix(shadowCol, litCol, keyWrap) + uRimColor * (fresnel * 0.34 + moonWrap * 0.15) * mix(0.75, 1.15, texGrain * 0.7);
+    vec3 shadowCol = uBaseColor * vec3(0.62, 0.68, 0.86) * mix(0.84, 1.08, texGrain * 0.75);
+    vec3 litCol = uBaseColor * (0.94 + dapple * 0.24) * clamp(0.72 + vLocalY * 0.25, 0.56, 1.2) * texGrain;
+    vec3 col = mix(shadowCol, litCol, keyWrap) + uRimColor * (fresnel * 0.38 + moonWrap * 0.22) * mix(0.78, 1.15, texGrain * 0.7);
+    col = max(col, vec3(0.055, 0.095, 0.145) * (0.85 + 0.35 * texGrain));
     col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, length(cameraPosition - vWorldPos)));
     gl_FragColor = vec4(clamp(col, 0.0, 3.0), 1.0);
   }`
@@ -195,10 +196,58 @@ export const MOONBEAM_FRAG = /* glsl */ `
   void main() {
     ${GLSL_VIEW_VEC}
     vec3 N = normalize(vNormalW + vec3(0.0, 0.0001, 0.0));
-    float centerSoft = pow(clamp(abs(dot(N, V)), 0.0001, 1.0), 1.75);
+    float centerSoft = pow(clamp(abs(dot(N, V)), 0.0001, 1.0), 1.65);
     float vertFade = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.65, 1.0, vUv.y));
     float motes = fbm(vec2(vUv.x * 5.0 + uTime * 0.04, vUv.y * 4.0 - uTime * 0.09));
-    float alpha = centerSoft * vertFade * (0.022 + motes * 0.028);
+    float alpha = centerSoft * vertFade * (0.036 + motes * 0.042);
     if (alpha < 0.003) discard;
     gl_FragColor = vec4(clamp(uColor, 0.0, 2.5), clamp(alpha, 0.0, 1.0));
+  }`
+
+export const VOLUMETRIC_FLAME_VERT = /* glsl */ `
+  uniform float uTime; uniform float uPhase;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vec3 p = position;
+    float h = max(uv.y, 0.0);
+    float sway = pow(h, 1.4);
+    p.x += (sin(uTime * 6.2 + uPhase + h * 4.5) * 0.14 + sin(uTime * 11.7 + uPhase * 1.7 + h * 7.2) * 0.06) * sway;
+    p.z += cos(uTime * 5.1 + uPhase * 1.3 + h * 3.8) * 0.08 * sway;
+    p.y *= 1.0 + sin(uTime * 8.4 + uPhase) * 0.09 + sin(uTime * 15.1 + uPhase * 2.1) * 0.04;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }`
+
+export const VOLUMETRIC_FLAME_FRAG = /* glsl */ `
+  uniform float uTime; uniform float uPhase; uniform float uIntensity;
+  uniform vec3 uCoreColor; uniform vec3 uMidColor; uniform vec3 uTipColor;
+  varying vec2 vUv;
+  ${GLSL_NOISE_UTILS}
+  void main() {
+    vec2 uv = vUv;
+    float t = uTime * 2.4 + uPhase;
+    // Domain-warped upward scrolling flame turbulence
+    float n1 = fbm(vec2(uv.x * 3.4 + sin(uv.y * 4.2 - t * 1.4) * 0.25, uv.y * 2.6 - t));
+    float n2 = fbm(vec2(uv.x * 6.8 - t * 0.35, uv.y * 5.4 - t * 1.65));
+    float turb = n1 * 0.62 + n2 * 0.38;
+    float xDist = abs(uv.x - 0.5) * 2.0;
+    // Organic teardrop pinch & licking wispy tip
+    float halfWidth = mix(0.88, 0.12, pow(clamp(uv.y, 0.0, 1.0), 0.78)) * (0.76 + 0.44 * turb);
+    float body = 1.0 - smoothstep(halfWidth * 0.42, halfWidth, xDist);
+    float vertMask = smoothstep(0.0, 0.12, uv.y) * (1.0 - smoothstep(0.56, 1.0, uv.y - (turb - 0.5) * 0.42));
+    float shape = body * vertMask;
+    // Rising detached ember spark flecks inside top zone
+    vec2 spUv = vec2(uv.x * 9.0, uv.y * 12.0 - t * 2.6);
+    vec2 spCell = floor(spUv);
+    vec2 spF = fract(spUv) - 0.5;
+    float spRnd = hash21(spCell + uPhase);
+    float spark = step(0.92, spRnd) * (1.0 - smoothstep(0.05, 0.22, length(spF))) * smoothstep(0.32, 0.68, uv.y) * (1.0 - smoothstep(0.84, 1.0, uv.y));
+    float alpha = clamp(shape * 1.15 + spark * 0.9, 0.0, 1.0);
+    if (alpha < 0.02) discard;
+    // 3-stop blackbody gradient (white-gold core -> mid -> crimson/indigo tips)
+    float coreHeat = smoothstep(0.38, 0.88, shape) * (1.0 - smoothstep(0.18, 0.66, uv.y));
+    vec3 col = mix(uTipColor, uMidColor, smoothstep(0.08, 0.62, shape + (1.0 - uv.y) * 0.25));
+    col = mix(col, uCoreColor, coreHeat);
+    col += uCoreColor * spark * 1.4;
+    gl_FragColor = vec4(clamp(col * uIntensity, 0.0, 2.4), alpha * 0.92);
   }`

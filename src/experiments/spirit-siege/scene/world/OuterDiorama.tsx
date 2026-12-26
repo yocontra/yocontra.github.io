@@ -6,6 +6,7 @@ import { getTerrainHeightAt } from '../../simulation/terrain.ts'
 import type { HouseMapDef } from '../../types.ts'
 import { GlbModel } from '../assets/glbModels.ts'
 import { P } from '../partBuilders.tsx'
+import { GroundLightPool, VolumetricFlame } from './FlameEffects.tsx'
 
 export function FenceWroughtIronSwags() {
   return null
@@ -63,6 +64,23 @@ export function GrandOuterDioramaLandmarks({
         rotation={[0, P.HPI, 0]}
       >
         <GlbModel stem="ruin-arch" castShadow receiveShadow disableRaycast />
+        <VolumetricFlame
+          position={[0, 0.58, 0]}
+          width={0.95}
+          height={1.45}
+          palette="warm"
+          phase={1.1}
+          intensity={1.18}
+        />
+        <GroundLightPool position={[0, 0, 0]} scale={1.25} />
+        <pointLight
+          position={[0, 1.35, 0]}
+          color="#ff9a3c"
+          intensity={3.8}
+          distance={8.5}
+          decay={2.0}
+          castShadow={false}
+        />
       </group>
       <group position={[20.8, getTerrainHeightAt(seed, 20.8, 1.5), 1.5]}>
         <P.Sh r={2.45} y={0.03} op={0.38} segs={24} />

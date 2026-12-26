@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getConfig } from './config/rules.ts'
 import { Game } from './Game.tsx'
 import { gameAudio } from './platform/audio.ts'
@@ -20,9 +20,11 @@ import { TopHudBar } from './ui/TopHudBar.tsx'
 function SiegeViewport({
   c,
   onRendered,
+  onMapAssetsReady,
 }: {
   c: SiegeController
   onRendered: (ready: true) => void
+  onMapAssetsReady: () => void
 }) {
   const { homeUpgrades, centuryUnlocked, difficulty } = c.save.meta
   const pushSeen = (field: 'seenGhosts' | 'seenCombos', val: string) =>
@@ -80,6 +82,7 @@ function SiegeViewport({
         onScreenFlash={c.triggerScreenFlash}
         onRoundBanner={c.triggerRoundBanner}
         onToggleMenu={c.handleCancelKey}
+        onMapAssetsReady={onMapAssetsReady}
       />
 
       {playing && <ViewportGothicFrame />}
@@ -92,14 +95,26 @@ function SiegeViewport({
 export default function App() {
   const c = useSpiritSiegeController()
   const [rendered, setRendered] = useState(false)
+  const [mapReady, setMapReady] = useState(false)
+  const handleMapAssetsReady = useCallback(() => setMapReady(true), [])
   useEffect(() => {
     if (!rendered) {
+      return
+    }
+    if (mapReady) {
+      return
+    }
+    const cap = globalThis.setTimeout(() => setMapReady(true), 2500)
+    return () => clearTimeout(cap)
+  }, [rendered, mapReady])
+  useEffect(() => {
+    if (!(rendered && mapReady)) {
       return
     }
     const splash = document.querySelector<HTMLElement>('#siege-splash')
     const start = Number(splash?.dataset.start)
     const remaining =
-      splash && Number.isFinite(start) ? Math.max(0, 800 - (performance.now() - start)) : 0
+      splash && Number.isFinite(start) ? Math.max(0, 200 - (performance.now() - start)) : 0
     let cancelled = false
     let removal: ReturnType<typeof globalThis.setTimeout> | undefined
     let fontCap: ReturnType<typeof globalThis.setTimeout> | undefined
@@ -127,7 +142,7 @@ export default function App() {
       clearTimeout(fontCap)
       clearTimeout(removal)
     }
-  }, [rendered])
+  }, [rendered, mapReady])
 
   return (
     <div className="ss-serif relative w-full h-full overflow-hidden touch-none flex flex-col bg-[#0d0912] text-[#f3e7ca] select-none antialiased">
@@ -140,7 +155,7 @@ export default function App() {
         speedMult={c.hud.speedMult}
       />
       {c.gameState.status === 'PLAYING' && <TopHudBar c={c} />}
-      <SiegeViewport c={c} onRendered={setRendered} />
+      <SiegeViewport c={c} onRendered={setRendered} onMapAssetsReady={handleMapAssetsReady} />
       {c.gameState.status === 'START' &&
         c.activeSubModal !== 'upgrades' &&
         c.selectedStartMap !== undefined && <StartOverlay c={c} />}

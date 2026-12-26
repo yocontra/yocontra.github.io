@@ -53,6 +53,7 @@ export interface GameProps {
   onScreenFlash?: (kind: ScreenFlashKind) => void
   onRoundBanner?: (banner: RoundBannerInfo) => void
   onToggleMenu: () => void
+  onMapAssetsReady?: () => void
 }
 
 export interface SceneInnerProps extends GameProps {

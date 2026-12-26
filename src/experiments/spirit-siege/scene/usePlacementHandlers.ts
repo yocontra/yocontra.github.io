@@ -144,6 +144,7 @@ export function usePlacementHandlers(p: {
         haptics.tap()
       }
       if (existing) {
+        cb.onClearQuickBuild()
         return toggle(true, existing.id)
       }
       if (cell?.kind === 'open') {

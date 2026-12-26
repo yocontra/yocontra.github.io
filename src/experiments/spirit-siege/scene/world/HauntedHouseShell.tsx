@@ -6,6 +6,7 @@ import type { HomeUpgradesState } from '../../types.ts'
 import { cloneGlbScene, GlbModel, useGlbAsset } from '../assets/glbModels.ts'
 import { P } from '../partBuilders.tsx'
 import { createChimneySmokeShaderMaterial } from '../shaders/ShaderMaterials.tsx'
+import { GroundLightPool, VolumetricFlame } from './FlameEffects.tsx'
 import { buildHouseTextures } from './houseTextures.ts'
 
 function getWindowTint(isDanger: boolean, brightLevel: number): [string, string] {
@@ -82,7 +83,7 @@ export function HauntedHouse({
   const windowMatsRef = useRef<MeshStandardMaterial[]>([])
   const { wardRuneTex } = useMemo(() => buildHouseTextures(), [])
 
-  const windowBoost = 1 + upgrades.bright_windows * 0.45
+  const windowBoost = 1 + upgrades.bright_windows * 0.22
   const hasSecondTurret = style === 'twin' || style === 'courtyard'
   const goldTrim = upgrades.sturdy_roof >= 1
   const houseStem = `haunted-house-${hasSecondTurret ? 'twin' : 'hill'}${goldTrim ? '-gold' : ''}`
@@ -99,11 +100,11 @@ export function HauntedHouse({
     }
     if (porchLightRef.current) {
       porchLightRef.current.intensity =
-        16 + upgrades.porch_lamps * 3.5 + Math.sin(t * 7) * 1.4 + Math.sin(t * 17) * 0.7
+        4.2 + upgrades.porch_lamps * 0.85 + Math.sin(t * 7) * 0.28 + Math.sin(t * 17) * 0.14
       porchLightRef.current.color.set(isDanger ? '#f87171' : '#ffb84d')
     }
     const [tint, glow] = getWindowTint(isDanger, upgrades.bright_windows)
-    const winIntensity = 1.15 * windowBoost * (0.94 + Math.sin(t * 3.4) * 0.06)
+    const winIntensity = 0.78 * windowBoost * (0.95 + Math.sin(t * 3.4) * 0.05)
     for (const mat of windowMatsRef.current) {
       mat.color.set(tint)
       mat.emissive.set(glow)
@@ -199,12 +200,20 @@ export function HauntedHouse({
       ))}
       <pointLight
         ref={porchLightRef}
-        position={[0, 2.5, 3.25]}
+        position={[0, 2.18, 3.32]}
         color="#ffb84d"
-        intensity={18}
-        distance={16}
-        decay={1.8}
+        intensity={4.2}
+        distance={10}
+        decay={2.0}
         castShadow={false}
+      />
+      <GroundLightPool position={[0, 0, 3.55]} scale={1.15} />
+      <VolumetricFlame
+        position={[-1.32, 6.44, -1.28]}
+        scale={0.34}
+        palette="warm"
+        phase={1.9}
+        intensity={0.95}
       />
     </group>
   )

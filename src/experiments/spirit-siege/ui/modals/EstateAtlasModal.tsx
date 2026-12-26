@@ -160,6 +160,7 @@ export function EstateAtlasModal({ c }: { c: SiegeController }) {
           variant="ironBrass"
           size="sm"
           title="Close Estate Atlas"
+          className="shrink-0 whitespace-nowrap min-w-[88px] px-3"
           onClick={() => {
             gameAudio.playCrispClick()
             c.setActiveSubModal('none')
@@ -184,7 +185,7 @@ export function EstateAtlasModal({ c }: { c: SiegeController }) {
           ))}
         </div>
       </div>
-      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-amber-300/20">
+      <div className="shrink-0 grid grid-cols-2 gap-2 sm:gap-2.5 pt-2 border-t border-amber-300/20">
         <GameButton
           variant="gold"
           size="lg"

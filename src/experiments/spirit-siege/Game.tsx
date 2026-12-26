@@ -96,6 +96,7 @@ export function Game({
       glCleanupRef.current?.()
       glCleanupRef.current = attachWebGlContextLossReporter(renderer.domElement, 'spirit-siege')
       globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('spirit-siege'))
+      renderer.setPixelRatio(globalThis.devicePixelRatio || 1)
       renderer.toneMapping = ACESFilmicToneMapping
       renderer.toneMappingExposure = 1.0
       renderer.shadowMap.enabled = true
@@ -120,7 +121,7 @@ export function Game({
   )
   const activeBiome = BIOME_PALETTES[activeMap.biome]
   const bgColor = activeBiome.fogColor
-  const [fogNear, fogFar] = props.dailyTwist === 'foggy_night' ? [28, 66] : [44, 96]
+  const [fogNear, fogFar] = props.dailyTwist === 'foggy_night' ? [22, 48] : [30, 62]
 
   return (
     <div
@@ -131,7 +132,7 @@ export function Game({
       {webGlAvailable ? (
         <CanvasErrorBoundary gameId="spirit-siege" title="Spirit Siege" bgColor={bgColor}>
           <Canvas
-            shadows
+            shadows="percentage"
             dpr={CANVAS_DPR}
             camera={CANVAS_CAMERA}
             gl={createGlRenderer}

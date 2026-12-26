@@ -6,7 +6,7 @@ import type { BiomePalette } from '../config/biomes.ts'
 import { getConfig } from '../config/rules.ts'
 import { TOWER_SPECS } from '../config/towers.ts'
 import { getHouseDoorRotY } from '../simulation/paths.ts'
-import { preloadGlbStems } from './assets/glbModels.ts'
+import { preloadGlbStems, preloadGlbStemsAsync } from './assets/glbModels.ts'
 import { CombatRenderer } from './CombatRenderer.tsx'
 import { TowerPlacementGhost } from './entities/TowerEntity.tsx'
 import { IS_COMPACT_MOBILE_GPU } from './mobileProfile.ts'
@@ -38,7 +38,7 @@ export function SceneLighting({
       <Environment
         resolution={IS_COMPACT_MOBILE_GPU ? 128 : 256}
         frames={1}
-        environmentIntensity={0.4}
+        environmentIntensity={0.46}
       >
         <Lightformer
           form="rect"
@@ -93,9 +93,9 @@ export function ScenePostProcessing() {
     <EffectComposer multisampling={0} enableNormalPass={false}>
       <SMAA />
       <Bloom
-        luminanceThreshold={1.15}
+        luminanceThreshold={1.38}
         luminanceSmoothing={0.85}
-        intensity={0.32}
+        intensity={0.2}
         levels={5}
         mipmapBlur
       />
@@ -276,23 +276,25 @@ const PlacementController = memo(function PlacementControllerImpl({
 
 export function SceneController(props: SceneInnerProps) {
   const ctrl = useSceneControllerLogic(props)
-  const biome = ctrl.mapDef.biome
+  const { biome, houseStyle, overpasses } = ctrl.mapDef
+  const hasOverpasses = Boolean(overpasses?.length)
+  const houseModelStem = houseStyle === 'hill' ? 'hill' : 'twin'
+  const { onMapAssetsReady } = props
   useEffect(() => {
-    preloadGlbStems([
+    const critical = [
       `terrain-${biome}`,
       `path-tile-${biome}`,
+      `haunted-house-${houseModelStem}`,
+      `house-windows-${houseModelStem}`,
+      'portal-gate',
+      'portal-flames',
+    ]
+    const secondary = [
       `path-curb-${biome}`,
       `path-bollard-${biome}`,
       'path-medallion',
       'path-grate',
-      `overpass-bridge-${biome}`,
-      'bridge-step',
-      'portal-gate',
-      'portal-flames',
-      'haunted-house-hill',
-      'haunted-house-twin',
-      'house-windows-hill',
-      'house-windows-twin',
+      ...(hasOverpasses ? [`overpass-bridge-${biome}`, 'bridge-step'] : []),
       'fountain-prop',
       'crypt-prop',
       'gravestone',
@@ -302,8 +304,53 @@ export function SceneController(props: SceneInnerProps) {
       `tree-pine-${biome}-0`,
       `tree-oak-${biome}-0`,
       `tree-willow-${biome}-0`,
-    ])
-  }, [biome])
+    ]
+    const deferred = [
+      'tower-fire-base-1',
+      'tower-fire-top-1',
+      'tower-ice-base-1',
+      'tower-ice-top-1',
+      'tower-zap-base-1',
+      'tower-zap-top-1',
+      'tower-sun-base-1',
+      'tower-sun-top-1',
+      'tower-sniper-base-1',
+      'tower-sniper-top-1',
+      'tower-alch-base-1',
+      'tower-alch-top-1',
+      'ghost-fast',
+      'ghost-lantern',
+      'ghost-prop-lantern',
+      'ghost-heavy',
+    ]
+    let alive = true
+    let idleId: number | undefined
+    let timerId: ReturnType<typeof globalThis.setTimeout> | undefined
+    preloadGlbStems(secondary)
+    void preloadGlbStemsAsync(critical).then(() => {
+      if (!alive) {
+        return
+      }
+      onMapAssetsReady?.()
+      const schedule = () => {
+        if (alive) {
+          preloadGlbStems(deferred)
+        }
+      }
+      if ('requestIdleCallback' in globalThis) {
+        idleId = globalThis.requestIdleCallback(schedule, { timeout: 1200 })
+      } else {
+        timerId = globalThis.setTimeout(schedule, 600)
+      }
+    })
+    return () => {
+      alive = false
+      if (idleId !== undefined && 'cancelIdleCallback' in globalThis) {
+        globalThis.cancelIdleCallback(idleId)
+      }
+      clearTimeout(timerId)
+    }
+  }, [biome, houseModelStem, hasOverpasses, onMapAssetsReady])
   return (
     <group>
       <TacticalCameraController

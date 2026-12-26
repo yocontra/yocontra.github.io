@@ -21,6 +21,8 @@ import {
   SPECTRAL_PORTAL_VERT,
   VICTORIAN_FOLIAGE_FRAG,
   VICTORIAN_FOLIAGE_VERT,
+  VOLUMETRIC_FLAME_FRAG,
+  VOLUMETRIC_FLAME_VERT,
 } from './shaders.ts'
 
 const col = (hex: string) => ({ value: new Color(hex) })
@@ -38,8 +40,8 @@ function mkShader(
   return new ShaderMaterial({
     transparent: opts.transparent ?? true,
     depthWrite: opts.transparent === false,
-    side: opts.side,
-    blending: opts.blending,
+    ...(opts.side === undefined ? {} : { side: opts.side }),
+    ...(opts.blending === undefined ? {} : { blending: opts.blending }),
     uniforms: { uTime: { value: 0 }, ...uniforms },
     vertexShader,
     fragmentShader,
@@ -130,3 +132,32 @@ export const createMoonbeamShaderMaterial = (colorHex: string) =>
     { uColor: col(colorHex) },
     { side: DoubleSide, blending: AdditiveBlending },
   )
+
+export type FlamePalette = 'warm' | 'spectral' | 'arcane' | 'gold'
+
+const FLAME_PALETTE_COLORS: Record<FlamePalette, readonly [string, string, string]> = {
+  warm: ['#fffbeb', '#f97316', '#b91c1c'],
+  spectral: ['#f0f9ff', '#38bdf8', '#6d28d9'],
+  arcane: ['#faf5ff', '#c084fc', '#581c87'],
+  gold: ['#fffbeb', '#fbbf24', '#c2410c'],
+}
+
+export const createVolumetricFlameShaderMaterial = (
+  palette: FlamePalette = 'warm',
+  phase = 0,
+  intensity = 1.05,
+) => {
+  const [core, mid, tip] = FLAME_PALETTE_COLORS[palette]
+  return mkShader(
+    VOLUMETRIC_FLAME_VERT,
+    VOLUMETRIC_FLAME_FRAG,
+    {
+      uPhase: { value: phase },
+      uIntensity: { value: intensity },
+      uCoreColor: col(core),
+      uMidColor: col(mid),
+      uTipColor: col(tip),
+    },
+    { side: DoubleSide, blending: AdditiveBlending },
+  )
+}

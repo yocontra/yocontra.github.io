@@ -1,6 +1,7 @@
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type BufferGeometry,
+  Cache,
   Color,
   DoubleSide,
   Euler,
@@ -12,13 +13,65 @@ import {
   MeshStandardMaterial,
   type Object3D,
   Quaternion,
+  type Texture,
   Vector3,
 } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { GLTFLoader, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 const MODEL_BASE_URL = '/experiments/spirit-siege/models/'
 
+Cache.enabled = true
+
+const sharedTexCache = new Map<string, Promise<Texture>>()
+
+function getSharedTextureKey(parser: GLTFParser, textureIndex: number): string | null {
+  const json = parser.json as {
+    textures?: { source?: number; sampler?: number }[]
+    images?: { uri?: string }[]
+    samplers?: { wrapS?: number; wrapT?: number; minFilter?: number; magFilter?: number }[]
+  }
+  const texDef = json.textures?.[textureIndex]
+  const srcIdx = texDef?.source
+  if (typeof srcIdx !== 'number') {
+    return null
+  }
+  const uri = json.images?.[srcIdx]?.uri
+  if (!uri?.startsWith('tex/')) {
+    return null
+  }
+  const sampler = typeof texDef?.sampler === 'number' ? json.samplers?.[texDef.sampler] : undefined
+  const sKey = `${sampler?.wrapS ?? 10_497}:${sampler?.wrapT ?? 10_497}:${sampler?.minFilter ?? 9987}:${sampler?.magFilter ?? 9729}`
+  return `${uri}|${sKey}`
+}
+
 const loader = new GLTFLoader()
+loader.setMeshoptDecoder(MeshoptDecoder)
+loader.register((parser) => ({
+  name: 'SS_SHARED_TEX',
+  loadTexture(textureIndex: number): Promise<Texture> | null {
+    const key = getSharedTextureKey(parser, textureIndex)
+    if (!key) {
+      return null
+    }
+    const existing = sharedTexCache.get(key)
+    if (existing) {
+      return existing
+    }
+    const texDef = (parser.json as { textures?: { source?: number }[] }).textures?.[textureIndex]
+    const srcIdx = texDef?.source
+    if (typeof srcIdx !== 'number') {
+      return null
+    }
+    const p = parser.loadTextureImage(textureIndex, srcIdx, parser.textureLoader).catch((err) => {
+      sharedTexCache.delete(key)
+      throw err
+    })
+    sharedTexCache.set(key, p)
+    return p
+  },
+}))
+
 const gltfCache = new Map<string, Promise<Group>>()
 const resolvedCache = new Map<string, Group>()
 
@@ -102,6 +155,16 @@ export function preloadGlbStems(stems: readonly string[]): void {
       })
     }
   }
+}
+
+export function preloadGlbStemsAsync(stems: readonly string[]): Promise<void> {
+  return Promise.all(
+    stems.map((s) =>
+      loadGlbStem(s).catch(() => {
+        // Keep startup resilient if a single asset fails transiently.
+      }),
+    ),
+  ).then(() => undefined)
 }
 
 export interface CloneGlbOptions {

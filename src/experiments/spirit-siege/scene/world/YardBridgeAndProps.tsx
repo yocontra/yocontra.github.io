@@ -1,7 +1,10 @@
-import type { ShaderMaterial } from 'three'
+import { useFrame } from '@react-three/fiber'
+import { useRef } from 'react'
+import type { PointLight, ShaderMaterial } from 'three'
 import type { HouseMapDef, MapTileLayout } from '../../types.ts'
 import { GlbModel } from '../assets/glbModels.ts'
 import { P } from '../partBuilders.tsx'
+import { GroundLightPool, VolumetricFlame } from './FlameEffects.tsx'
 import { HauntedTree } from './TreesAndCrypts.tsx'
 import { AnimatedFountain } from './WaterAndAtmosphere.tsx'
 
@@ -21,6 +24,21 @@ export function SculptedCrypt({ x, z, rotY }: { x: number; z: number; rotY: numb
     <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
       <P.Sh r={1.38} op={0.44} segs={20} />
       <GlbModel stem="crypt-prop" castShadow receiveShadow disableRaycast />
+      <VolumetricFlame
+        position={[-0.43, 0.56, 0.81]}
+        scale={0.42}
+        palette="arcane"
+        phase={0.7}
+        intensity={1.08}
+      />
+      <VolumetricFlame
+        position={[0.43, 0.56, 0.81]}
+        scale={0.42}
+        palette="arcane"
+        phase={2.4}
+        intensity={1.08}
+      />
+      <GroundLightPool position={[0, 0, 0.72]} scale={0.75} arcane />
     </group>
   )
 }
@@ -36,6 +54,16 @@ function StreetLampProp({
   rotY: number
   luckyBellsLevel: number
 }) {
+  const lightRef = useRef<PointLight>(null)
+  const phase = (x * 1.7 + z * 2.3) % 6.28
+  useFrame(({ clock }) => {
+    if (lightRef.current) {
+      const t = clock.getElapsedTime()
+      const base = 4.8 + luckyBellsLevel * 1.0
+      lightRef.current.intensity =
+        base * (0.94 + Math.sin(t * 7.2 + phase) * 0.045 + Math.sin(t * 15.8 + phase) * 0.025)
+    }
+  })
   return (
     <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
       <GlbModel
@@ -44,12 +72,14 @@ function StreetLampProp({
         receiveShadow
         disableRaycast
       />
+      <GroundLightPool position={[0, 0, 0]} scale={0.95} arcane={luckyBellsLevel > 0} />
       <pointLight
+        ref={lightRef}
         position={[0, 2.58, 0]}
         color={luckyBellsLevel > 0 ? '#c084fc' : '#ffbe5c'}
-        intensity={14 + luckyBellsLevel * 3}
-        distance={9.5}
-        decay={1.8}
+        intensity={4.8 + luckyBellsLevel * 1.0}
+        distance={7.5}
+        decay={2.0}
         castShadow={false}
       />
     </group>
