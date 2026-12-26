@@ -2,6 +2,8 @@
 // Points are x, y, z, hidden: y lifts bridges, hidden marks tunnels that block shots.
 import { BOARD_X } from './sim.ts'
 
+const TOWARD: number = 0.35 // a path that ends like this still shows its ghosts
+const HOOK: number = 0.12 // the largest part of a path that can go
 const STEP: number = 0.05
 const STRIDE: number = 4
 const FINE: number = 48
@@ -56,6 +58,17 @@ export class Track {
     }
     this.length = (this.count - 1) * STEP
     this.ramps()
+  }
+
+  /** Ends the path before a last turn toward the player, because the door would hide the ghosts behind it. */
+  straighten(): void {
+    const least = this.length * (1 - HOOK)
+    this.at(this.length)
+    while (this.tz > TOWARD && this.length > least) {
+      this.count--
+      this.length = (this.count - 1) * STEP
+      this.at(this.length)
+    }
   }
 
   /** Gives each bridge a long, soft way up and down. The highest part keeps its height. */

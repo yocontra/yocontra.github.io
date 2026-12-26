@@ -127,7 +127,7 @@ export function lesson(i: number): string {
     case 3:
       return 'A rainbow ghost joins every color.'
     case 4:
-      return 'The Host leads this line. Free ghosts right beside them to hurt them.'
+      return 'The Host leads this line. Free ghosts next to the Host to hurt the Host.'
     case 9:
       return 'Two lines walk at once. Watch both doors.'
     case 10:

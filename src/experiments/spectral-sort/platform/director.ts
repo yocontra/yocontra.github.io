@@ -740,8 +740,10 @@ class Director {
   }
 
   private fire(): void {
-    // The first hint is about shooting, so it goes after a few shots.
-    if (this.sim.fire() && this.hint === SHOOT_HINT && this.sim.shots > this.hintShots + 2) {
+    // The hint of the bell goes with its shot, and the first hint goes after a few shots.
+    const most = this.hint === ARMED_HINT ? 0 : 2
+    const short = this.hint === ARMED_HINT || this.hint === SHOOT_HINT
+    if (this.sim.fire() && short && this.sim.shots > this.hintShots + most) {
       this.hintLeft = Math.min(this.hintLeft, 1.5)
     }
   }

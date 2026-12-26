@@ -33,11 +33,7 @@ const POPS: number = 14
 const POWER_NAMES: readonly string[] = ['', 'Slow', 'Turn back', 'True sight', 'Burst']
 const POWER_SOUNDS: readonly string[] = ['', 'slow', 'reverse', 'beam', 'burst']
 
-const CANDLES_LEFT: readonly string[] = [
-  'The last candle goes out',
-  'One candle left!',
-  'A candle goes out!',
-]
+const CANDLES_LEFT: readonly string[] = ['The last candle!', 'One candle left!', 'Candle lost!']
 const PARTY: number = 1.7 // seconds of light after a win
 /** From the longest chain down: the chain, and what the game says about it. */
 const PRAISE: readonly (readonly [number, string])[] = [

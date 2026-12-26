@@ -21,6 +21,15 @@ describe('the outline of a path', () => {
   })
 })
 
+describe('the end of a path', () => {
+  it('of a long path does not run toward the player, so the door hides no ghosts of its own', () => {
+    for (const track of LEVELS.flatMap((level) => campaign(level, 1).tracks)) {
+      track.at(track.length)
+      expect(track.tz < 0.46 || track.length < 20).toBe(true)
+    }
+  })
+})
+
 describe('the camera', () => {
   const screens = [
     { name: 'an unfolded phone', w: 951, h: 669 },

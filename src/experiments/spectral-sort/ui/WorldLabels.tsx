@@ -130,6 +130,7 @@ function drawCheer(el: HTMLElement | null): void {
     return
   }
   const cheer = director.playing ? director.feedback?.cheer : null
+  el.closest('.spectral')?.toggleAttribute('data-cheer', Boolean(cheer))
   if (!cheer) {
     el.style.opacity = '0'
     return

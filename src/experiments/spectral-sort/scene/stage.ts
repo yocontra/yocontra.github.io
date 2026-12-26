@@ -32,6 +32,7 @@ const SLOT_X: readonly number[] = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0
 const SLOT_Z: readonly number[] = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.1, 1.13, 1.22, 1.22, 1.08]
 
 const DOOR = 1.04
+const DOOR_TALL = 0.9 // low enough to see the row of ghosts behind it
 const RAINBOW = 2 // tells the shader to draw all colors, one above the other
 const GATE = 0.22 // from the middle of a gate to the first bay behind it
 const BAY = 1.2
@@ -319,7 +320,8 @@ export class Stage {
     b.y = t.y
     b.z = t.z + t.tz * 0.35
     b.yaw = this.doorYaw(t)
-    b.wide = b.tall = DOOR
+    b.wide = DOOR
+    b.tall = DOOR_TALL
     b.add()
     this.light(t.x - t.tx * 0.5, t.z - t.tz * 0.5)
   }
@@ -327,11 +329,9 @@ export class Stage {
   /** A door stands across the path, but it turns a little so that the player sees into it. */
   private doorYaw(t: Track): number {
     const across = Math.atan2(-t.tx, -t.tz)
-    let off = wrap(this.scene.camera.yaw - across)
-    if (Math.abs(off) > Math.PI / 2) {
-      off -= Math.sign(off) * Math.PI // both sides of the door show the light
-    }
-    return across + clamp(off, 0.58)
+    const off = wrap(this.scene.camera.yaw - across)
+    // The side where the ghosts go in always turns to the player, more so when it looks away.
+    return across + clamp(off, Math.abs(off) > Math.PI / 2 ? 0.75 : 0.58)
   }
 
   /** A crypt stands over each hidden part of a path: the one at the start, and the tunnels on the way. */
@@ -664,7 +664,8 @@ export class Stage {
         b.z = z + oz * c - ox * s
         b.y = t.y + 0.02
         b.yaw = face + (side < 0 ? -this.doorOpen[i] * 1.75 : Math.PI + this.doorOpen[i] * 1.75)
-        b.wide = b.tall = DOOR
+        b.wide = DOOR
+        b.tall = DOOR_TALL
         b.add()
       }
     }

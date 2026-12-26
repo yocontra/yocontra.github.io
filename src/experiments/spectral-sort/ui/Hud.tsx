@@ -3,6 +3,7 @@ import arrowIcon from '../assets/textures/icon_arrow.webp?url'
 import eyeIcon from '../assets/textures/icon_eye.webp?url'
 import hourglassIcon from '../assets/textures/icon_hourglass.webp?url'
 import { director, type Snapshot } from '../platform/director.ts'
+import { saveStore } from '../platform/save.ts'
 import { BellIcon, Candle, PauseIcon } from './icons.tsx'
 import { Button, grouped } from './kit.tsx'
 
@@ -37,7 +38,7 @@ const SHAKE = [0, -5, 5, -3, 3, 0].map((x) => ({ transform: `translateX(${x}px)`
 export function Hud({ s, live }: { readonly s: Snapshot; readonly live: boolean }) {
   const bell = useRef<HTMLDivElement>(null)
   const ring = () => {
-    if (s.bell === 'idle') {
+    if (s.bell === 'idle' && !saveStore.load().settings.calm) {
       bell.current?.animate(SHAKE, 260) // not full yet
     }
     director.arm()

@@ -199,7 +199,7 @@ export class World {
           '#include <map_fragment>',
           `#ifdef USE_MAP
 vec3 fMean = texture2D(map, vFloor, 9.0).rgb;
-diffuseColor.rgb *= max(mix(fMean, texture2D(map, vFloor).rgb, uCalm * 1.45), fMean * 0.12);
+diffuseColor.rgb *= max(mix(fMean, texture2D(map, vFloor).rgb, uCalm * 1.7), fMean * 0.12);
 #endif
 vec4 fStill = texture2D(uFloorStill, floorAt(vGround));
 diffuseColor.rgb *= fStill.w;
@@ -211,7 +211,7 @@ fSurface = texture2D(uFloor, vFloor).rgb;`,
         )
         .replace(
           '#include <aomap_fragment>',
-          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= 0.4; reflectedLight.directSpecular /= 1.0 + 3.5 * reflectedLight.directSpecular; reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
+          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= 0.32; reflectedLight.directSpecular /= 1.0 + 3.5 * reflectedLight.directSpecular; reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
         )
         .replace(
           '#include <opaque_fragment>',

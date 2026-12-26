@@ -36,7 +36,7 @@ function detail(s: Snapshot, won: boolean): string {
 /** What can help in the next try. */
 function advice(s: Snapshot): string {
   if (s.host > 0) {
-    return `The Host still has ${s.host} of ${s.hostFull}. Free ghosts right beside them.`
+    return `The Host still has ${s.host} of ${s.hostFull}. Free ghosts next to the Host.`
   }
   if (s.bell !== 'idle') {
     return 'The bell was full. Ring it when a crowd is near the door.'
