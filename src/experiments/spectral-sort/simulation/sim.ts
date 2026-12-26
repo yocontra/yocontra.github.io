@@ -63,7 +63,7 @@ const CLOAKS: number = 3 // ghosts that one order hides
 const GUARD: number = 4 // the three ghosts beside the boss stay visible, because only they can hurt it
 const PATIENCE: number = 1 // an order waits this long for a shot that flies
 const OMEN: number = 1 // the boss shows an order this long before it comes
-const THROW: number = 3 // time that a line walks back after it reached the door
+const DOOR_PAST: number = 0.45 // distance past the door where draining ghosts finish stepping through
 const HEAD: number = 14 // ghosts at the front that the color pick prefers
 export const BURST_RADIUS: number = 3.05
 const WISP_RADIUS: number = 0.62
@@ -135,6 +135,7 @@ export class Sim {
   candles = 3
   freed = 0
   escaped = 0 // went through the door
+  private bossEscaped = 0 // health of any boss that slipped through the door
   /** False for a place that the player cannot see. The page sets it. */
   sees: ((x: number, z: number) => boolean) | null = null
   colors = 3 // colors that can come now; an endless run adds more
@@ -238,6 +239,17 @@ export class Sim {
   get ready(): boolean {
     return this.charge >= 1
   }
+  /** Health of every Host that has not been defeated, including one that reached the door. */
+  get hostHealth(): number {
+    let h = this.bossEscaped
+    for (let i = 0; i < this.lines.length; i++) {
+      const at = this.lines[i].boss
+      if (at >= 0) {
+        h += this.lines[i].ghosts[at].health
+      }
+    }
+    return h
+  }
 
   /** Runs whole fixed steps for the elapsed time. */
   advance(seconds: number): void {
@@ -315,6 +327,10 @@ export class Sim {
 
   step(): void {
     this.time += STEP
+    if (this.state === LOST) {
+      this.drain()
+      return
+    }
     if (this.state !== PLAYING) {
       return
     }
@@ -487,8 +503,14 @@ export class Sim {
         k = -1
       }
     }
-    // After a breach the line walks back, so one visit to the door costs one candle.
-    if (line.count > 0 && line.left <= 0 && this.reverse <= 0) {
+    // Each ghost that reaches the door slips through and snuffs a candle. The line keeps walking.
+    while (
+      this.state === PLAYING &&
+      line.count > 0 &&
+      line.left <= 0 &&
+      !line.ghosts[0].joining &&
+      this.reverse <= 0
+    ) {
       this.breach(i)
     }
   }
@@ -702,27 +724,40 @@ export class Sim {
 
   private breach(i: number): void {
     const line = this.lines[i]
-    this.candles--
+    const g = line.ghosts[0]
+    const boss = g.kind === KIND_BOSS
+    if (boss) {
+      this.bossEscaped += g.health
+      this.candles = 0
+    } else {
+      this.candles--
+    }
     this.combo = 0
     this.streak = 0
+    const packed = g.kind * 8 + g.color
+    line.remove(0)
+    this.escaped++
     line.track.at(line.track.length)
-    this.events.push(EV_BREACH, this.candles, i, 0, line.track.x, line.track.y, line.track.z)
+    this.events.push(EV_BREACH, this.candles, i, packed, line.track.x, line.track.y, line.track.z)
     if (this.candles <= 0) {
       this.state = LOST
       this.events.push(EV_LOSE)
-      return
     }
-    // The first ghosts escape and the rest is thrown back. The boss never leaves.
-    for (let n = 0; n < 4; n++) {
-      const boss = line.boss
-      const k = boss === 0 ? 1 : 0
-      if (line.count <= (boss >= 0 ? 2 : 1)) {
-        break
+  }
+
+  /** After a loss, the remaining ghosts keep walking through the open door. */
+  private drain(): void {
+    const move = Math.max(1.8, this.level.speed * 2.4) * STEP
+    for (let i = 0; i < this.lines.length; i++) {
+      const line = this.lines[i]
+      for (let k = 0; k < line.count; k++) {
+        line.ghosts[k].d += move
       }
-      line.remove(k)
-      this.escaped++
+      while (line.count > 0 && line.ghosts[0].d >= line.track.length + DOOR_PAST) {
+        line.remove(0)
+        this.escaped++
+      }
     }
-    this.reverse = THROW
   }
 
   private checkDanger(): void {

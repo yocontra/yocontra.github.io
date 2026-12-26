@@ -5,6 +5,7 @@ import {
   EV_BREACH,
   EV_FREED,
   EV_GAP,
+  EV_LOSE,
   EV_MATCH,
   EV_MISS,
   EV_POP,
@@ -399,19 +400,34 @@ describe('shots in the air', () => {
   })
 })
 describe('run', () => {
-  it('a breach costs one candle and the third one ends the run', () => {
+  it('a breach costs one candle without pushback and the third one ends the run', () => {
     const s = still()
-    for (let k = 0; k < 3; k++) {
-      put(s.lines[0], '0123012', s.lines[0].track.length + 0.1)
-      s.reverse = 0
-      tick(s, 0.05)
-      expect(s.candles).toBe(2 - k)
-      while (s.lines[0].count > 0) {
-        s.lines[0].remove(0)
-      }
+    s.level.speed = 1
+    const line = s.lines[0]
+    line.remove(0) // remove the placeholder ghost from still()
+    put(line, '012301', line.track.length - 0.1)
+    tick(s, 0.35)
+    expect(s.candles).toBe(2)
+    expect(s.escaped).toBe(1)
+    expect(s.reverse).toBe(0)
+    const frontAfterFirst = line.ghosts[0].d
+    tick(s, 0.25)
+    expect(line.ghosts[0].d).toBeGreaterThan(frontAfterFirst)
+    while (s.state !== LOST && s.time < 10) {
+      s.step()
     }
     expect(count(s, EV_BREACH)).toBe(3)
+    expect(s.candles).toBe(0)
     expect(s.state).toBe(LOST)
+    const leftAtLoss = line.count
+    const frontAtLoss = line.ghosts[0].d
+    tick(s, 0.5)
+    expect(line.ghosts[0].d).toBeGreaterThan(frontAtLoss)
+    tick(s, 3.0)
+    expect(line.count).toBe(0)
+    expect(s.escaped).toBe(6)
+    expect(leftAtLoss).toBe(3)
+    expect(count(s, EV_BREACH)).toBe(3)
   })
   it('a gap that closes while the line walks back still makes a chain', () => {
     const s = still()
@@ -479,10 +495,14 @@ describe('run', () => {
     expect(count(s, EV_BOSS)).toBeGreaterThanOrEqual(2)
     expect(line.ghosts[0].kind === KIND_BOSS).toBe(false)
   })
-  it('a breach never takes the boss, even with a ghost before them', () => {
+})
+describe('door and breaches', () => {
+  it('a ghost in front of the boss slips through and the boss keeps walking forward', () => {
     const s = still()
+    s.level.speed = 1
     const line = s.lines[0]
-    put(line, '0123', 20)
+    line.remove(0)
+    put(line, '0123', 20.25)
     const b = line.make(0, KIND_BOSS, 0)
     b.d = 21.5
     b.span = 1.5
@@ -492,30 +512,69 @@ describe('run', () => {
     front.d = line.track.length + 0.1
     line.insert(0, front)
     const before = line.count
+    const bossBefore = b.d
     tick(s, 0.05)
     expect(count(s, EV_BREACH)).toBe(1)
+    expect(s.candles).toBe(2)
+    expect(s.escaped).toBe(1)
+    expect(s.reverse).toBe(0)
     expect(line.boss).toBe(0)
-    expect(line.count).toBe(before - 4)
+    expect(line.count).toBe(before - 1)
+    expect(line.ghosts[0].d).toBeGreaterThan(bossBefore)
   })
-  it('a boss at the door costs one candle, also when a ghost joins behind them', () => {
-    for (let at = 0.3; at < 0.7; at += 0.02) {
-      const s = still()
-      const line = s.lines[0]
-      const b = line.make(0, KIND_BOSS, 0)
-      b.d = line.track.length - at
-      b.span = 1.55
-      b.health = 3
-      line.insert(0, b)
-      put(line, '01230123', b.d - 1.275 * SPACING)
-      const g = line.make(2, 0, 0)
-      g.d = b.d - 1.0
-      g.size = 0
-      g.joining = true
-      line.insert(1, g)
-      tick(s, 0.5)
-      expect(s.candles).toBeGreaterThanOrEqual(2)
-    }
+  it('the boss reaching the door snuffs all remaining candles and preserves hostHealth', () => {
+    const s = still()
+    const line = s.lines[0]
+    put(line, '0123', line.track.length - 1.5)
+    const b = line.make(0, KIND_BOSS, 0)
+    b.d = line.track.length + 0.05
+    b.span = 1.55
+    b.health = 3
+    line.insert(0, b)
+    tick(s, 0.05)
+    expect(s.candles).toBe(0)
+    expect(s.state).toBe(LOST)
+    expect(count(s, EV_BREACH)).toBe(1)
+    expect(s.escaped).toBe(1)
+    expect(s.hostHealth).toBe(3)
+    expect(s.events.get(s.events.count - 1).kind).toBe(EV_LOSE)
   })
+  it('a shot joining at the front of the door resolves its match before breaching', () => {
+    const s = still()
+    const line = s.lines[0]
+    put(line, '0012', line.track.length - 0.1)
+    const g = line.make(0, 0, 0)
+    g.d = line.track.length + 0.05
+    g.size = 0
+    g.joining = true
+    line.insert(0, g)
+    tick(s, 0.2)
+    expect(s.candles).toBe(3)
+    expect(count(s, EV_BREACH)).toBe(0)
+    expect(count(s, EV_MATCH)).toBe(1)
+  })
+  it('the last single ghost slipping through wins if candles remain, or loses on the last candle', () => {
+    const winCase = still()
+    winCase.lines[0].remove(0)
+    winCase.level.total = 1
+    Reflect.set(winCase, 'spawned', [1])
+    put(winCase.lines[0], '0', winCase.lines[0].track.length + 0.05)
+    winCase.step()
+    expect(winCase.candles).toBe(2)
+    expect(winCase.state).toBe(WON)
+
+    const loseCase = still()
+    loseCase.lines[0].remove(0)
+    loseCase.level.total = 1
+    Reflect.set(loseCase, 'spawned', [1])
+    loseCase.candles = 1
+    put(loseCase.lines[0], '0', loseCase.lines[0].track.length + 0.05)
+    loseCase.step()
+    expect(loseCase.candles).toBe(0)
+    expect(loseCase.state).toBe(LOST)
+  })
+})
+describe('run invariants', () => {
   it('the lantern holds only colors that are on the board', () => {
     const s = still()
     s.held = 0
@@ -648,7 +707,8 @@ describe('orders of the boss, the door and the start', () => {
     put(s.lines[0], '012012', s.lines[0].track.length + 0.1)
     s.step()
     expect(s.candles).toBe(s.level.candles - 1)
-    expect([s.freed, s.escaped]).toEqual([0, 4])
+    expect(s.reverse).toBe(0)
+    expect([s.freed, s.escaped]).toEqual([0, 1])
   })
 
   it('the lantern starts with two colors', () => {

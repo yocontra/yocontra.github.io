@@ -33,7 +33,7 @@ const POPS: number = 14
 const POWER_NAMES: readonly string[] = ['', 'Slow', 'Turn back', 'True sight', 'Burst']
 const POWER_SOUNDS: readonly string[] = ['', 'slow', 'reverse', 'beam', 'burst']
 
-const CANDLES_LEFT: readonly string[] = ['The last candle!', 'One candle left!', 'Candle lost!']
+const CANDLES_LEFT: readonly string[] = ['The candles are out', 'One candle left!', 'Candle lost!']
 const PARTY: number = 1.7 // seconds of light after a win
 /** From the longest chain down: the chain, and what the game says about it. */
 const PRAISE: readonly (readonly [number, string])[] = [
@@ -274,15 +274,37 @@ export class Feedback {
         haptics.buzz('tick')
         sparks.burst(10, e.x, e.y + 0.6, e.z, 2.6, 0.9, 0.9, 1.1)
         break
-      case EV_BREACH:
-        this.sound.play('breach')
-        this.sound.duck = 0.25
+      case EV_BREACH: {
+        this.stage.slip(sim, e.b, e.v)
+        this.sound.play('breach', e.a > 0 ? 0.65 : 0.9)
+        this.sound.duck = 0.2
         haptics.buzz('breach')
-        this.shake(1)
-        sparks.ring(e.x, 0.3, e.z, 5, 0.8, 1.6, 0.2, 0.15)
-        sparks.burst(26, e.x, 0.8, e.z, 5, 1.6, 0.3, 0.2)
+        this.shake(e.a > 0 ? 0.3 : 0.55)
+        const track = sim.lines[e.b]?.track
+        if (track) {
+          track.at(track.length)
+          for (let i = 0; i < 7; i++) {
+            const spread = (sparks.rand() - 0.5) * 0.55
+            const warm = i % 2 === 0
+            const p = sparks.spawn(
+              SOFT,
+              e.x - track.tz * spread,
+              e.y + 0.35 + sparks.rand() * 0.65,
+              e.z + track.tx * spread,
+              0.15 + sparks.rand() * 0.13,
+              0.55,
+              warm ? 1.15 : 0.65,
+              warm ? 0.85 : 0.95,
+              warm ? 0.45 : 1.25,
+            )
+            p.vx = track.tx * (0.9 + sparks.rand() * 0.55)
+            p.vz = track.tz * (0.9 + sparks.rand() * 0.55)
+            p.vy = 0.25 + sparks.rand() * 0.35
+          }
+        }
         this.praise(CANDLES_LEFT[Math.min(2, e.a)] ?? '', '#ff8a7a', 1.6)
         break
+      }
       case EV_POWER:
         this.power(e)
         break
