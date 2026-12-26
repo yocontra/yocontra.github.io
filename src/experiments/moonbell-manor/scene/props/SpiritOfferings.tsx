@@ -11,7 +11,11 @@ import type {
 } from '../../types.ts'
 import { env as e, GroupParts, type PartSpec } from '../environment/envMaterials.tsx'
 import { useMoonbellModel } from '../modelLoader.ts'
-import { createEctoplasmShaderMaterial, createRiftVortexShaderMaterial } from '../shaders.ts'
+import {
+  createEctoplasmShaderMaterial,
+  createRiftVortexShaderMaterial,
+  createSoftLightPoolMaterial,
+} from '../shaders.ts'
 
 const SHARD_PARTS: readonly PartSpec[] = [
   e.oct(undefined, 0.24, { ...e.glow('#fde047', '#f59e0b', 1.8, 0.2), metalness: 0.65 }),
@@ -191,7 +195,14 @@ export function SpectralRiftPortalMesh({ rift }: { rift: SpectralRiftEffect; key
   const ringBRef = useRef<Mesh>(null)
   const shardsRef = useRef<Group>(null)
   const vortexMat = useMemo(() => createRiftVortexShaderMaterial(rift.color), [rift.color])
-  useEffect(() => () => vortexMat.dispose(), [vortexMat])
+  const groundPoolMat = useMemo(() => createSoftLightPoolMaterial(rift.color, 0.34), [rift.color])
+  useEffect(
+    () => () => {
+      vortexMat.dispose()
+      groundPoolMat.dispose()
+    },
+    [vortexMat, groundPoolMat],
+  )
 
   useFrame(({ clock }) => {
     const g = rootRef.current
@@ -234,22 +245,32 @@ export function SpectralRiftPortalMesh({ rift }: { rift: SpectralRiftEffect; key
     isRift || rift.kind === 'ascend' ? [rift.x, rift.y, rift.z] : [rift.x, rift.y + 0.072, rift.z]
 
   return (
-    <GroupParts
-      gRef={rootRef}
-      pos={rootPos}
-      rot={isRift ? [0, rift.yaw, 0] : undefined}
-      parts={portalParts(rift, ringARef, ringBRef, vortexMat)}
-    >
-      {isRift ? (
-        <GroupParts
-          gRef={shardsRef}
-          parts={e
-            .ringA(6)
-            .map((a) =>
-              e.oct([Math.cos(a) * 0.66, Math.sin(a) * 1.2, 0.04], 0.075, shardMat, [0, 0, a]),
-            )}
-        />
-      ) : null}
-    </GroupParts>
+    <group>
+      <mesh
+        position={[rift.x, 0.025, rift.z]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={groundPoolMat}
+        renderOrder={1}
+      >
+        <planeGeometry args={[2.8, 2.8]} />
+      </mesh>
+      <GroupParts
+        gRef={rootRef}
+        pos={rootPos}
+        rot={isRift ? [0, rift.yaw, 0] : undefined}
+        parts={portalParts(rift, ringARef, ringBRef, vortexMat)}
+      >
+        {isRift ? (
+          <GroupParts
+            gRef={shardsRef}
+            parts={e
+              .ringA(6)
+              .map((a) =>
+                e.oct([Math.cos(a) * 0.66, Math.sin(a) * 1.2, 0.04], 0.075, shardMat, [0, 0, a]),
+              )}
+          />
+        ) : null}
+      </GroupParts>
+    </group>
   )
 }

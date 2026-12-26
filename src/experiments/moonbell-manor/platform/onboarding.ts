@@ -24,7 +24,7 @@ const STEP_META: Record<
   Exclude<MoonbellOnboardingStep, 'complete'>,
   readonly [index: number, tag: string, tone: MoonbellOnboardingTone]
 > = {
-  move_brew: [1, 'Grab Glowing Tea', 'gold'],
+  move_brew: [1, 'Brew an Offering', 'gold'],
   serve_guest: [2, 'Serve the Spirit', 'emerald'],
   dash_move: [3, 'Dash Across Hall', 'rose'],
   ring_bell: [4, 'Ring the Bell', 'teal'],
@@ -78,7 +78,7 @@ function buildMoveOrActionPointer(
     if (hud && TEA_LABELS.has(hud.contextActionLabel)) {
       return showTouchControls
         ? { targetId: 'act', label: 'TAP BREW', tone: 'gold' }
-        : { targetId: 'act', label: 'BREW TEA', hotkey: keys.act, tone: 'gold' }
+        : { targetId: 'act', label: 'BREW', hotkey: keys.act, tone: 'gold' }
     }
     return showTouchControls
       ? { targetId: 'move', label: useJoystick ? 'DRAG TO CAULDRON' : 'TAP CAULDRON', tone: 'gold' }

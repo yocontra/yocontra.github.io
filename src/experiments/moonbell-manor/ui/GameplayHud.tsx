@@ -106,6 +106,7 @@ function DesktopActionBar({
   const promptInteractive = Boolean(hud.contextPrompt) && hud.contextActionTone !== 'idle'
   return (
     <div
+      data-desktop-action-bar="true"
       className="absolute inset-x-0 flex flex-col items-center gap-1.5 pointer-events-none z-10 px-4"
       style={BOTTOM_STYLE}
     >
@@ -177,7 +178,7 @@ export function GameplayHud(p: GameplayHudProps) {
 
   return (
     <>
-      <header className={HEADER_CLS} style={HEADER_STYLE}>
+      <header className={HEADER_CLS} style={HEADER_STYLE} inert={p.isOverlayPaused || undefined}>
         <div className="hidden min-[900px]:block" aria-hidden="true" />
         <div className="mb-shift-panels flex items-center gap-1.5 min-w-0 flex-1 min-[900px]:flex-initial min-[900px]:justify-center">
           <GameHudNightPlaque

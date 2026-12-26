@@ -38,7 +38,7 @@ const POPUP_TONE: Record<ContextActionTone, { cls: string; fill: string; stroke:
 }
 
 const BTN_CLS =
-  'pointer-events-auto cursor-pointer select-none inline-flex flex-col items-center bg-transparent border-0 p-0 active:scale-95 transition-transform focus:outline-none'
+  'pointer-events-auto cursor-pointer select-none inline-flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-2 py-2.5 bg-transparent border-0 active:scale-95 transition-transform focus:outline-none'
 const PILL_CLS =
   'inline-flex items-center justify-center gap-1.5 min-h-[28px] px-3 rounded-[9px] bg-gradient-to-b border text-[11.5px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_8px_20px_rgba(0,0,0,0.72)]'
 
@@ -57,7 +57,12 @@ function WorldActionPopupInner({
 }) {
   const palette = POPUP_TONE[tone]
   return (
-    <Html position={position} center distanceFactor={13.5 * htmlScale} zIndexRange={[16, 0]}>
+    <Html
+      position={[position[0], position[1] + 0.62, position[2]]}
+      center
+      distanceFactor={13.5 * htmlScale}
+      zIndexRange={[16, 0]}
+    >
       <button
         type="button"
         aria-label={prompt}

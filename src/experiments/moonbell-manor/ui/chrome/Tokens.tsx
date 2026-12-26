@@ -18,7 +18,7 @@ export const Dt = ({ c: cls = '', children }: { c?: string; children: ReactNode 
 
 const BTN_ACT =
   'min-w-0 max-w-full active:translate-y-[1px] border font-bold leading-tight uppercase transition-all flex items-center justify-center gap-2 text-center cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2'
-const SEC_BTN = `min-h-[42px] sm:min-h-[46px] [@media(max-height:450px)]:min-h-[38px] [@media(max-height:360px)]:min-h-[34px] px-2 min-[380px]:px-3 sm:px-4 py-2 rounded-[11px] gap-1.5 min-[380px]:gap-2 text-[10.5px] min-[380px]:text-[11.5px] sm:text-[13px] tracking-[0.02em] min-[380px]:tracking-[0.04em] sm:tracking-[0.05em] ${BTN_ACT}`
+const SEC_BTN = `min-h-[44px] sm:min-h-[46px] [@media(max-height:450px)]:min-h-[38px] [@media(max-height:360px)]:min-h-[34px] px-2 min-[380px]:px-3 sm:px-4 py-2 rounded-[11px] gap-1.5 min-[380px]:gap-2 text-[10.5px] min-[380px]:text-[11.5px] sm:text-[13px] tracking-[0.02em] min-[380px]:tracking-[0.04em] sm:tracking-[0.05em] ${BTN_ACT}`
 
 export const VICTORIAN_PANEL =
   'w-full rounded-[12px] bg-[#100b1d]/95 border border-[#c89643]/40 shadow-[inset_0_2px_10px_rgba(0,0,0,0.55)]'

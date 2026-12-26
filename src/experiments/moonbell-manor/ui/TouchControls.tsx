@@ -67,7 +67,7 @@ export const useTouchReset = (
 const NO_CALLOUT: CSSProperties = { WebkitTouchCallout: 'none' }
 const PRESSED = { opacity: '1', transform: 'scale(0.9)', filter: 'brightness(1.14)' }
 const RELEASED = { opacity: '', transform: '', filter: '' }
-const SAFE_B = 'max(24px, calc(16px + env(safe-area-inset-bottom, 0px)))'
+const SAFE_B = 'max(34px, calc(20px + env(safe-area-inset-bottom, 0px)))'
 const STICK_AREA_CLS =
   'left-8 bottom-8 w-[calc(46%-32px)] max-w-[204px] min-w-[96px] h-[34%] max-h-[176px] min-h-[104px] [@media(max-height:450px)]:h-[44%] [@media(max-height:450px)]:min-h-[92px] [@media(max-height:450px)]:max-h-[136px] absolute touch-none select-none pointer-events-auto cursor-grab active:cursor-grabbing'
 const STICK_BASE_CLS =
@@ -265,8 +265,8 @@ function TouchBtn({
   }
   const actSz =
     label.length >= 7
-      ? 'text-[8px] min-[380px]:text-[8.5px] sm:text-[9.5px]'
-      : 'text-[9px] min-[380px]:text-[10px] sm:text-[10.5px]'
+      ? 'text-[9.5px] min-[380px]:text-[10px] sm:text-[10.5px]'
+      : 'text-[10px] min-[380px]:text-[10.5px] sm:text-[11px]'
 
   return (
     <button
@@ -285,7 +285,7 @@ function TouchBtn({
         className={
           name === 'act'
             ? `mb-display-text whitespace-nowrap text-center font-bold uppercase tracking-[0.03em] ${actSz}`
-            : 'mb-display-text text-[8px] min-[380px]:text-[8.5px] font-bold uppercase tracking-[0.05em]'
+            : 'mb-display-text text-[10px] min-[380px]:text-[10.5px] font-bold uppercase tracking-[0.04em]'
         }
         style={DISPLAY_FONT_STYLE}
       >

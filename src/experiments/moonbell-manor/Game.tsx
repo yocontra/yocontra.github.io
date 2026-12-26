@@ -118,8 +118,9 @@ export const Game = React.memo(function GameInner({
       glCleanupRef.current?.()
       glCleanupRef.current = attachWebGlContextLossReporter(renderer.domElement, 'moonbell-manor')
       globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('moonbell-manor'))
+      renderer.setPixelRatio(Math.max(1, globalThis.window.devicePixelRatio || 1))
       renderer.toneMapping = ACESFilmicToneMapping
-      renderer.toneMappingExposure = 0.8
+      renderer.toneMappingExposure = 0.86
       renderer.shadowMap.enabled = true
       renderer.shadowMap.type = PCFShadowMap
       return renderer

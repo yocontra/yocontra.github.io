@@ -105,31 +105,110 @@ export const createArcaneSigilShaderMaterial = (colorHex = '#d99a32') =>
     { additive: true },
   )
 
-/** 4. Living spectral hearthfire & altar flame shader with vertex-displaced swaying tongues. */
-export const createSpectralFlameShaderMaterial = (innerHex = '#fff3c4', outerHex = '#ea580c') =>
+/** 4. Living multi-stop thermal hearthfire & altar flame shader with upward-scrolling FBM licks. */
+export const createSpectralFlameShaderMaterial = (
+  innerHex = '#fff0a8',
+  outerHex = '#c92a14',
+  midHex = '#ff7a18',
+) =>
   makeShaderMat(
-    { uTime: 0, uInnerColor: new Color(innerHex), uOuterColor: new Color(outerHex), uBoost: 1.0 },
+    {
+      uTime: 0,
+      uInnerColor: new Color(innerHex),
+      uMidColor: new Color(midHex),
+      uOuterColor: new Color(outerHex),
+      uBoost: 1.0,
+    },
     /* glsl */ `
-      uniform float uTime, uBoost; uniform vec3 uInnerColor, uOuterColor; varying float vHeight;
+      uniform float uTime, uBoost;
+      uniform vec3 uInnerColor, uMidColor, uOuterColor;
+      varying float vHeight;
       void main() {
-        float n = fbm(vec2(vUv.x * 4.0, vUv.y * 3.5 - uTime * 3.4));
-        float core = clamp(1.0 - vHeight * 0.92 + (n - 0.45) * 0.65, 0.0, 1.0);
-        vec3 col = clamp(mix(uOuterColor, uInnerColor, smoothstep(0.32, 0.88, core)) * (1.12 + 0.32 * n) * uBoost, 0.0, 2.2);
-        gl_FragColor = vec4(col, clamp(smoothstep(0.05, 0.25, 1.0 - vHeight + n * 0.38) * 0.94, 0.0, 0.98));
+        vec2 uv = vUv;
+        float h = clamp(uv.y, 0.0, 1.0);
+        // Upward-scrolling dual-octave FBM turbulence for organic licking tongues
+        float n1 = fbm(vec2(uv.x * 3.8 + sin(uTime * 1.9 + h * 3.2) * 0.25, h * 3.0 - uTime * 3.6));
+        float n2 = fbm(vec2(uv.x * 6.4 - cos(uTime * 2.3 + h * 4.5) * 0.20, h * 4.8 - uTime * 5.2 + 3.1));
+        float turb = n1 * 0.62 + n2 * 0.38;
+        // Tapered teardrop envelope narrowing toward jagged dancing tips
+        float centerDist = abs(uv.x - 0.5 + (n1 - 0.5) * 0.28 * h);
+        float maxW = mix(0.46, 0.08, pow(h, 0.78)) * (0.78 + 0.52 * turb);
+        float sideFade = 1.0 - smoothstep(maxW * 0.42, maxW, centerDist);
+        float bottomFade = smoothstep(0.0, 0.14, h);
+        float topCut = 1.0 - smoothstep(0.42 + turb * 0.48, 0.88 + turb * 0.28, h);
+        float alpha = sideFade * bottomFade * topCut * (0.85 + 0.28 * turb);
+        if (alpha < 0.03) discard;
+        // Thermal gradient: butter-gold core -> rich orange mid -> deep crimson/violet tips (capped <= 1.48 to prevent white clip)
+        float heat = clamp(1.0 - h * 0.92 - centerDist * 1.05 + (turb - 0.44) * 0.52, 0.0, 1.0);
+        vec3 col = mix(uOuterColor, uMidColor, smoothstep(0.08, 0.52, heat));
+        col = mix(col, uInnerColor, smoothstep(0.56, 0.92, heat));
+        col *= (0.98 + 0.32 * turb) * clamp(uBoost, 0.8, 1.35);
+        gl_FragColor = vec4(clamp(col, 0.0, 1.48), clamp(alpha * 0.94, 0.0, 0.94));
       }
     `,
     {
       vertex: /* glsl */ `
         uniform float uTime, uBoost; varying vec2 vUv; varying float vHeight;
         void main() {
-          vUv = uv; vec3 pos = position; float h = clamp(pos.y * 1.4, 0.0, 1.0); vHeight = h;
-          pos.x += sin(uTime * 8.5 + pos.y * 7.0) * 0.065 * h * uBoost;
-          pos.z += cos(uTime * 7.2 + pos.y * 6.0) * 0.055 * h * uBoost;
+          vUv = uv;
+          vec3 pos = position;
+          float h = clamp(uv.y, 0.0, 1.0);
+          vHeight = h;
+          float bend = pow(h, 1.35) * uBoost;
+          pos.x += (sin(uTime * 6.8 + pos.y * 5.5) * 0.075 + cos(uTime * 10.4 + pos.z * 4.2) * 0.03) * bend;
+          pos.z += (cos(uTime * 5.9 + pos.y * 4.8) * 0.060 + sin(uTime * 8.7 + pos.x * 4.6) * 0.025) * bend;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
         }
       `,
+      additive: false,
+      cacheKey: 'moonbell-spectral-flame-v2',
     },
   )
+
+/** 4b. Rising glowing hearth/brazier ember sparks (single lightweight Points draw call). */
+export const createEmberSparksShaderMaterial = (colorHex = '#ff9a2e', size = 22) =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new Color(colorHex) },
+      uSize: { value: size },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      attribute float aSpeed;
+      attribute float aDrift;
+      uniform float uTime, uSize;
+      varying float vLife;
+      void main() {
+        float life = fract(aPhase + uTime * aSpeed);
+        vLife = life;
+        vec3 p = position;
+        p.y += life * (1.25 + aDrift * 0.65);
+        p.x += sin(uTime * 3.2 + aPhase * 18.0 + life * 5.0) * (0.14 + aDrift * 0.10) * life;
+        p.z += cos(uTime * 2.6 + aPhase * 14.0 + life * 4.0) * 0.09 * life;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float pulse = 0.65 + 0.35 * sin(uTime * 11.0 + aPhase * 28.0);
+        gl_PointSize = clamp((uSize * (1.0 - life * 0.65) * pulse) / max(1.0, -mv.z), 1.5, 16.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      varying float vLife;
+      void main() {
+        vec2 p = gl_PointCoord * 2.0 - 1.0;
+        float d = length(p);
+        if (d > 1.0) discard;
+        float glow = pow(1.0 - d, 2.2);
+        float fade = smoothstep(0.0, 0.12, vLife) * (1.0 - smoothstep(0.62, 1.0, vLife));
+        vec3 col = mix(uColor, vec3(1.0, 0.94, 0.68), smoothstep(0.55, 1.0, glow));
+        gl_FragColor = vec4(clamp(col, 0.0, 1.45), glow * fade * 0.95);
+      }
+    `,
+  })
 
 /** 5. Dimensional spectral rift vortex shader with swirling polar-twisted cosmic arms. */
 export const createRiftVortexShaderMaterial = (accentHex = '#c084fc') =>

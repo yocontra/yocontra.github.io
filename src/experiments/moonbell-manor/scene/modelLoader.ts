@@ -156,6 +156,12 @@ function tuneMaterials(obj: Object3D, opts: TuneOptions) {
       if ('envMapIntensity' in std && typeof std.envMapIntensity === 'number') {
         std.envMapIntensity = envIntensityFor(std.name, child.name, opts.envIntensity)
       }
+      if (std.name === 'harvest_moon' || std.name === 'moon_halo_m') {
+        std.fog = false
+      }
+      if (std.name.includes('halo')) {
+        std.depthWrite = false
+      }
       return target
     }
     if (Array.isArray(child.material)) {

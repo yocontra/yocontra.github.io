@@ -58,7 +58,7 @@ export function GameHudNightPlaque(pr: {
       </div>
       <span className="h-3.5 w-px bg-[#c89643]/30 shrink-0" />
       <span
-        className="mb-score shrink-0 leading-none min-w-[46px] sm:min-w-[54px] text-right text-[11.5px] sm:text-[13px] font-bold text-[#fef3c7] tabular-nums"
+        className="mb-score shrink-0 leading-none min-w-0 pl-0.5 sm:min-w-[46px] text-right text-[11.5px] sm:text-[13px] font-bold text-[#fef3c7] tabular-nums"
         style={SCORE_STYLE}
       >
         {formatNumber(pr.score)}

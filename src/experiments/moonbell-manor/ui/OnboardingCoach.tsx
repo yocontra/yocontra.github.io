@@ -95,9 +95,11 @@ function OnboardingProgressRibbon({
           }}
           title="Skip interactive walkthrough"
           style={DISPLAY_FONT_STYLE}
-          className="cursor-pointer shrink-0 h-[20px] px-2 rounded-full bg-[#24183b] hover:bg-[#332252] border border-[#d4a24c]/45 hover:border-[#f6da92]/80 text-[10px] font-bold uppercase tracking-[0.05em] text-[#cbbca0] hover:text-[#fff7e2] leading-none transition-colors"
+          className="cursor-pointer shrink-0 min-w-[44px] min-h-[44px] -my-[10px] px-2 flex items-center justify-center"
         >
-          <Dt>Skip</Dt>
+          <span className="h-[22px] px-2 rounded-full bg-[#24183b] hover:bg-[#332252] border border-[#d4a24c]/45 hover:border-[#f6da92]/80 text-[10px] font-bold uppercase tracking-[0.05em] text-[#cbbca0] hover:text-[#fff7e2] leading-none flex items-center justify-center transition-colors">
+            <Dt>Skip</Dt>
+          </span>
         </button>
       </div>
     </div>
@@ -123,10 +125,13 @@ function measureTargetAnchor(container: HTMLElement, targetId: string): AnchorRe
   const centerX = tRect.left - cRect.left + tRect.width * 0.5
   const pillHalf = 74
   const clampedCenter = Math.max(pillHalf + 8, Math.min(cRect.width - pillHalf - 8, centerX))
+  const bar =
+    targetId === 'act' ? container.querySelector('[data-desktop-action-bar="true"]') : null
+  const topEdge = bar instanceof HTMLElement ? bar.getBoundingClientRect().top : tRect.top
   return {
     boxLeft: clampedCenter,
     arrowOffset: Math.max(-32, Math.min(32, centerX - clampedCenter)),
-    bottom: Math.max(16, cRect.bottom - tRect.top + 10),
+    bottom: Math.max(16, cRect.bottom - topEdge + 10),
   }
 }
 

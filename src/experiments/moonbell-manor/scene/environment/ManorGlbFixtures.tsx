@@ -13,10 +13,8 @@ import {
 } from 'three'
 import type { MovingScreenDef } from '../../config/maps.ts'
 import { isBodyAlive, toVec3 } from '../../platform/haptics.ts'
-import type { TeaType } from '../../types.ts'
 import { useMoonbellModel } from '../modelLoader.ts'
 
-const TEA_TYPES: readonly TeaType[] = ['amber', 'moonmint', 'starberry']
 const SPRAY_INDICES = Array.from({ length: 16 }, (_, i) => i)
 
 export function FloatingTaperInstance({
@@ -77,7 +75,7 @@ export function LunaMothInstance({
   })
 
   return (
-    <group ref={bodyRef} position={[pos[0], pos[1], pos[2]]}>
+    <group ref={bodyRef} position={[pos[0], pos[1], pos[2]]} scale={0.72}>
       <primitive object={body} />
       <group ref={leftRef}>
         <primitive object={left} />
@@ -85,96 +83,6 @@ export function LunaMothInstance({
       <group ref={rightRef}>
         <primitive object={right} />
       </group>
-    </group>
-  )
-}
-
-function animateFlameNode(g: Group | null, i: number, t: number, pulse: number): void {
-  if (!g) {
-    return
-  }
-  const phase = t + i * 0.71
-  const base = i < 3 ? 0.78 : 1.0
-  const boostXZ = i === 3 ? pulse * 0.35 : 0
-  const boostY = i === 3 ? pulse * 0.65 : 0
-  g.scale.set(
-    base * (1 + Math.sin(phase * 10) * 0.06 + boostXZ),
-    base * (1 + Math.sin(phase * 14.5) * 0.12 + boostY),
-    base * (1 + Math.cos(phase * 12) * 0.06 + boostXZ),
-  )
-  if (i === 0) {
-    g.rotation.set(0, Math.sin(t * 6.5) * 0.1, 0)
-  } else if (i === 3) {
-    g.rotation.set(0, t * (1.4 + pulse * 5.0), 0)
-  } else {
-    const sign = i === 1 ? 1 : -1
-    g.rotation.set(0, sign * 0.5, sign * 0.18)
-  }
-}
-
-export function HearthAndAltarFlames({
-  altarPos,
-  altarPulseRef,
-  witchingHour,
-}: {
-  altarPos: readonly [number, number, number]
-  altarPulseRef: React.MutableRefObject<Record<TeaType, number>>
-  witchingHour: boolean
-}) {
-  const hearthRef = useRef<Group>(null)
-  const wispLRef = useRef<Group>(null)
-  const wispRRef = useRef<Group>(null)
-  const altarRef = useRef<Group>(null)
-  const lightRef = useRef<PointLight>(null)
-
-  const hearthFire = useMoonbellModel(witchingHour ? 'fire-witching.glb' : 'fire-hearth.glb', {
-    castShadow: false,
-    receiveShadow: false,
-  })
-  const wispL = useMoonbellModel('fire-wisp.glb', { castShadow: false, receiveShadow: false })
-  const wispR = useMoonbellModel('fire-wisp.glb', { castShadow: false, receiveShadow: false })
-  const altarFire = useMoonbellModel('fire-altar.glb', { castShadow: false, receiveShadow: false })
-
-  useFrame(({ clock }, delta) => {
-    const t = clock.getElapsedTime()
-    const dt = Math.min(delta, 0.05)
-    for (const tea of TEA_TYPES) {
-      if (altarPulseRef.current[tea] > 0) {
-        altarPulseRef.current[tea] = Math.max(0, altarPulseRef.current[tea] - dt * 2.4)
-      }
-    }
-    const pulse = altarPulseRef.current.amber
-    animateFlameNode(hearthRef.current, 0, t, pulse)
-    animateFlameNode(wispLRef.current, 1, t, pulse)
-    animateFlameNode(wispRRef.current, 2, t, pulse)
-    animateFlameNode(altarRef.current, 3, t, pulse)
-    if (lightRef.current) {
-      lightRef.current.intensity = 13.2 + Math.sin(t * 4.2) * 0.75 + Math.cos(t * 6.8) * 0.4
-    }
-  })
-
-  return (
-    <group>
-      <group ref={hearthRef} position={[0, 0.18, -7.08]}>
-        <primitive object={hearthFire} />
-      </group>
-      <group ref={wispLRef} position={[-0.22, 0.2, -7.02]}>
-        <primitive object={wispL} />
-      </group>
-      <group ref={wispRRef} position={[0.22, 0.2, -7.02]}>
-        <primitive object={wispR} />
-      </group>
-      <group ref={altarRef} position={[altarPos[0], 1.63, altarPos[2]]}>
-        <primitive object={altarFire} />
-      </group>
-      <pointLight
-        ref={lightRef}
-        color={witchingHour ? '#a855f7' : '#f59e42'}
-        intensity={13.2}
-        distance={13}
-        decay={1.6}
-        position={[0, 1.45, -5.77]}
-      />
     </group>
   )
 }

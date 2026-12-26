@@ -149,7 +149,7 @@ export function StartModal(p: {
 }
 
 const TOGGLE_BASE =
-  'min-w-0 min-h-[42px] px-1 min-[380px]:px-2 py-1.5 rounded-[11px] border font-bold text-[9.5px] min-[380px]:text-[10.5px] sm:text-[11.5px] tracking-[0.02em] min-[380px]:tracking-[0.04em] uppercase transition-all active:translate-y-[1px] flex items-center justify-center gap-1 min-[380px]:gap-1.5 cursor-pointer disabled:cursor-not-allowed'
+  'min-w-0 min-h-[44px] px-1 min-[380px]:px-2 py-1.5 rounded-[11px] border font-bold text-[9.5px] min-[380px]:text-[10.5px] sm:text-[11.5px] tracking-[0.02em] min-[380px]:tracking-[0.04em] uppercase transition-all active:translate-y-[1px] flex items-center justify-center gap-1 min-[380px]:gap-1.5 cursor-pointer disabled:cursor-not-allowed'
 
 function ToggleChip(p: { label: string; active: boolean; tip: string; onToggle: () => void }) {
   const isZap = p.label === 'Haptics'
@@ -205,12 +205,16 @@ export function PauseModal(p: {
   const toggles = [
     ['SFX', !p.isSfxMuted, p.isSfxMuted ? 'Unmute SFX' : 'Mute SFX', p.onToggleSfx],
     ['Music', !p.isMusicMuted, p.isMusicMuted ? 'Unmute Music' : 'Mute Music', p.onToggleMusic],
-    [
-      'Haptics',
-      p.hapticsOn,
-      `${p.hapticsOn ? 'Disable' : 'Enable'} tactile haptics`,
-      p.onToggleHaptics,
-    ],
+    ...(p.showTouchControls
+      ? ([
+          [
+            'Haptics',
+            p.hapticsOn,
+            `${p.hapticsOn ? 'Disable' : 'Enable'} tactile haptics`,
+            p.onToggleHaptics,
+          ],
+        ] as const)
+      : []),
   ] as const
   return (
     <VictorianModalFrame tone="manor">
@@ -242,7 +246,9 @@ export function PauseModal(p: {
           p.onQuitToMenu,
           { tone: 'danger' },
         ])}
-        <div className="col-span-2 grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div
+          className={`col-span-2 grid gap-1.5 sm:gap-2 ${toggles.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}
+        >
           {toggles.map(([label, active, tip, onToggle]) => (
             <ToggleChip key={label} label={label} active={active} tip={tip} onToggle={onToggle} />
           ))}

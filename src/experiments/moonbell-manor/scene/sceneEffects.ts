@@ -60,8 +60,8 @@ export function computeCameraRig(width: number, height: number) {
   let pullback = aspect < 1.35 ? 1.08 : 1
   let fov = aspect < 1.35 ? baseFov + 3 : baseFov
   if (aspect < 1) {
-    pullback = Math.min(1.88, 1.04 / clampedAspect ** 0.56)
-    fov = Math.min(78, baseFov / clampedAspect ** 0.36)
+    pullback = Math.min(2.14, 1.08 / clampedAspect ** 0.58)
+    fov = Math.min(82, baseFov / clampedAspect ** 0.38)
   }
   let [followX, lookX] = [0.38, 0.3]
   if (aspect < 0.55) {
@@ -90,7 +90,7 @@ export function updateSceneCamera(
     playerPos.z * (sim ? 0.38 : 0.42) + getConfig('cameraZ') * pullback,
   )
   camera.position.lerp(_camDesired, Math.min(1, (sim ? 5.2 : 5) * dt))
-  _camLookAt.set(playerPos.x * lookX, sim ? 0.55 : 0.4, sim ? playerPos.z * 0.3 - 0.5 : -0.4)
+  _camLookAt.set(playerPos.x * lookX, sim ? 0.95 : 0.7, sim ? playerPos.z * 0.3 : 0.0)
   camera.lookAt(_camLookAt)
 
   if (sim && camera instanceof PerspectiveCamera) {

@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react'
+import { Play, X } from 'lucide-react'
 import { blurActiveElement } from '../../../shared/input/touch.ts'
 import { formatNumber, formatRatio } from '../../../shared/utils/format.ts'
 import {
@@ -71,12 +71,12 @@ function LevelPickerModal({ c }: { c: Controller }) {
           tone="secondary"
           title="Return to Title"
           onClick={tap(() => c.setOpenModal('none'))}
-          icon={<CheckIcon size={14} />}
-          extraClass="shrink-0 !w-auto min-h-[34px] px-3 py-1.5 text-[11px]"
+          icon={<X size={15} />}
+          extraClass="shrink-0 !w-auto min-h-[44px] px-3.5 py-1.5 text-[11px]"
         />
       </div>
       <div className="mb-scroll w-full max-h-[58dvh] [@media(max-height:450px)]:max-h-[46dvh] overflow-y-auto pr-0.5">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5 content-start pb-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 content-start pb-1">
           {MAP_LAYOUTS.map((m) => {
             const active = selected.shift === m.shift
             return (
@@ -124,7 +124,7 @@ function LevelPickerModal({ c }: { c: Controller }) {
           })}
         </div>
       </div>
-      <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#c89643]/25">
+      <div className="w-full pt-2 border-t border-[#c89643]/25">
         <ModalBtn
           label={`Play Night ${selected.shift} · ${selected.roomName}`}
           tone="primary"
@@ -134,13 +134,6 @@ function LevelPickerModal({ c }: { c: Controller }) {
             c.initGame()
           }}
           icon={<Play size={15} />}
-        />
-        <ModalBtn
-          label="Close"
-          tone="secondary"
-          title="Return to Title"
-          onClick={tap(() => c.setOpenModal('none'))}
-          icon={<CheckIcon size={16} />}
         />
       </div>
     </VictorianModalFrame>

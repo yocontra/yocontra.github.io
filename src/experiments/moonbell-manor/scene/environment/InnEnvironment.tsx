@@ -1,22 +1,26 @@
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier'
 import React, { useMemo, useRef } from 'react'
-import { AdditiveBlending, DoubleSide, type Group, type Vector3 } from 'three'
+import type { Group, Vector3 } from 'three'
 import { TEA_META } from '../../config/catalog.ts'
 import type { MapLayoutDef } from '../../config/maps.ts'
 import type { InnUpgrades, TeaType } from '../../types.ts'
 import { useMoonbellModel } from '../modelLoader.ts'
-import { createArcaneSigilShaderMaterial, createSoftLightPoolMaterial } from '../shaders.ts'
+import {
+  createArcaneSigilShaderMaterial,
+  createMoonbeamShaderMaterial,
+  createSoftLightPoolMaterial,
+} from '../shaders.ts'
 import { createArcaneFloorSigilTexture } from '../textures/signage.ts'
 import { FeatheredWindowMoonlight, WindowRainStreaks } from './DynamicFeatures.tsx'
 import { env as e, GeoMeshes, GroupParts, useDispose } from './envMaterials.tsx'
+import { HearthAndAltarFlames } from './HearthFlames.tsx'
 import { FloatingStardust, HauntedFloorMist } from './LightingAndAtmosphere.tsx'
 import {
   ChandelierGlb,
   ClockPendulumGlb,
   FloatingTaperInstance,
   GramophoneGlb,
-  HearthAndAltarFlames,
   KettleCoilGlb,
   LunaMothInstance,
   MochiFamiliarGlb,
@@ -37,7 +41,7 @@ const TAPERS: readonly [number, number, number][] = [
 const MOTHS: readonly [number, number, number][] = [
   [-4.6, 2.3, -5.8],
   [4.6, 2.3, -5.8],
-  [0, 2.6, -5.6],
+  [-6.2, 2.65, -3.6],
   [-6.5, 2.8, 0.5],
   [6.5, 2.8, 0.5],
 ]
@@ -225,7 +229,9 @@ function InteractiveSigilsAndLights({
     () => ({
       sigilTex: createArcaneFloorSigilTexture('#ffffff'),
       sigilMat: createArcaneSigilShaderMaterial('#fef08a'),
-      tablePoolMat: createSoftLightPoolMaterial('#f59e0b', 0.16),
+      beamMat: createMoonbeamShaderMaterial('#fde68a', 0.34),
+      tablePoolMat: createSoftLightPoolMaterial('#f59e0b', 0.26),
+      stepLampPoolMat: createSoftLightPoolMaterial('#ff9a3c', 0.32),
     }),
     [],
   )
@@ -234,6 +240,7 @@ function InteractiveSigilsAndLights({
   const shrineActive = hearthTargetActive || hearthBlessHint
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
+    res.beamMat.uniforms.uTime.value = t
     if (shrineActive) {
       res.sigilMat.uniforms.uTime.value = t * (hearthTargetActive ? 1.9 : 1.35)
       res.sigilMat.uniforms.uColor.value.set(hearthTargetActive ? '#fef9c3' : '#fde047')
@@ -242,9 +249,9 @@ function InteractiveSigilsAndLights({
       res.sigilMat.uniforms.uIntensity.value = 0
     }
     if (beamRef.current) {
-      beamRef.current.visible = shrineActive
-      if (shrineActive) {
-        const s = 0.92 + Math.sin(t * 4.5) * 0.1
+      beamRef.current.visible = hearthTargetActive
+      if (hearthTargetActive) {
+        const s = 0.94 + Math.sin(t * 4.5) * 0.08
         beamRef.current.scale.set(s, 1, s)
       }
     }
@@ -256,14 +263,36 @@ function InteractiveSigilsAndLights({
   } else if (hearthBlessHint) {
     shrineLight = 4.4
   }
-  const beamBasic = e.fade('#fef08a', hearthTargetActive ? 0.18 : 0.1, {
-    side: DoubleSide,
-    blending: AdditiveBlending,
-  })
   const [sx, , sz] = layout.blessPos
 
   return (
     <group>
+      <pointLight
+        color="#ff9e44"
+        intensity={2.6}
+        distance={7.5}
+        decay={1.8}
+        position={[-6.3, 2.35, 0.3]}
+      />
+      <pointLight
+        color="#ff9e44"
+        intensity={2.6}
+        distance={7.5}
+        decay={1.8}
+        position={[6.3, 2.35, 0.3]}
+      />
+      {([-2.85, 2.85] as const).map((lx) => (
+        <GeoMeshes
+          key={`slp-${lx}`}
+          items={[
+            e.plane([lx, -0.37, 8.45], [3.2, 3.2], undefined, {
+              rot: e.rx90,
+              renderOrder: 1,
+              material: res.stepLampPoolMat,
+            }),
+          ]}
+        />
+      ))}
       {layout.tables.map((tbl) => (
         <GeoMeshes
           key={`tp-${tbl.id}`}
@@ -329,8 +358,14 @@ function InteractiveSigilsAndLights({
         <GroupParts gRef={beamRef} visible={false}>
           <GeoMeshes
             items={[
-              e.cyl([0, 1.95, 0], [0.26, 0.42, 1.9, 14, 1, true], undefined, {
-                basic: beamBasic,
+              e.plane([0, 2.25, 0], [1.45, 2.8], undefined, {
+                renderOrder: 3,
+                material: res.beamMat,
+              }),
+              e.plane([0, 2.25, 0], [1.45, 2.8], undefined, {
+                rot: [0, Math.PI * 0.5, 0],
+                renderOrder: 3,
+                material: res.beamMat,
               }),
             ]}
           />
@@ -378,6 +413,8 @@ function InnEnvironmentInner(p: InnEnvironmentProps) {
         <PerchedOwlGlb />
         <HearthAndAltarFlames
           altarPos={layout.cauldrons.amber.pos}
+          ectoPos={layout.cauldrons.moonmint.pos}
+          incensePos={layout.cauldrons.starberry.pos}
           altarPulseRef={p.altarPulseRef}
           witchingHour={p.witchingHour}
         />
