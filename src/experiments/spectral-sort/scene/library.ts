@@ -126,7 +126,11 @@ async function loadSurfaces(): Promise<DataArrayTexture> {
 const kept = new Map<string, Promise<Texture>>()
 
 /** A tile for a floor or a wall. `linear` is for pictures that hold numbers, such as normals. */
-export function loadTile(name: string, linear = false): Promise<Texture> {
+/** The two pictures of a floor. */
+export const loadFloor = (name: string): Promise<[Texture, Texture]> =>
+  Promise.all([loadTile(name), loadTile(`${name}_s`, true)])
+
+function loadTile(name: string, linear = false): Promise<Texture> {
   let t = kept.get(name)
   if (!t) {
     const url = TEXTURES[`./textures/${name}.webp`]

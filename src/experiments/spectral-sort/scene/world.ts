@@ -22,7 +22,7 @@ import { Camera, FOV } from './camera.ts'
 import { Carpet } from './carpet.ts'
 import { makeEnvironment } from './environment.ts'
 import { LAMP_COUNT } from './lamps.ts'
-import { type Library, loadTile } from './library.ts'
+import { type Library, loadFloor } from './library.ts'
 import { makeMaterials, type SpectralMaterials } from './material.ts'
 import { MIST, ROOMLIGHT } from './shaders.ts'
 import { Sparks } from './sparks.ts'
@@ -211,6 +211,13 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
 
   private reflections: WebGLRenderTarget | null = null
 
+  /** Loads the floor of a room that the player can open next. */
+  prepare(room: Room): void {
+    if (room.floor !== this.room?.floor) {
+      loadFloor(room.floor).catch(() => null) // the room itself tries again
+    }
+  }
+
   setRoom(room: Room): void {
     if (this.room?.name === room.name) {
       return
@@ -252,7 +259,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
       this.floorMaps.value = surface
       this.ready = true
     }
-    Promise.all([loadTile(room.floor), loadTile(`${room.floor}_s`, true)]).then(
+    loadFloor(room.floor).then(
       ([map, surface]) => show(map, surface),
       () => show(null, null),
     )

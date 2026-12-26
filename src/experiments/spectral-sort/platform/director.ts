@@ -355,6 +355,12 @@ class Director {
     this.page = page
     this.demo(page)
     this.show('rooms')
+    // The rooms beside this one load early, so the dark moment between rooms stays short.
+    for (const next of [page - 1, page + 1]) {
+      if (next >= 0 && next < LEVELS / PER_ROOM) {
+        this.world?.prepare(makeRoom(next))
+      }
+    }
   }
 
   private get title(): string {
