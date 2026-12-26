@@ -1,0 +1,124 @@
+// Turns a track into a carpet runner with gilded edges, and its hidden parts into stone tunnels.
+import { BufferAttribute } from 'three';
+import type { ModelShape } from './batch.ts';
+import { Track } from '../simulation/track.ts';
+
+export const DECK: number = 0.07;  // height of the carpet above the track
+const ROW: number = 0.1;
+const HALF: number = 0.58;
+const TUNNEL_R: number = 0.86;
+const TUNNEL_SIDES: number = 15;
+const STONES: number = 0.4;
+const METAL: number = 2;
+const POLISH: number = 4;
+const BLOCKS: number = 5;
+const CARPET: number = 6;
+// Layers of textures/surfaces.webp.
+const WALNUT = 1;
+const BRASS = 2;
+const STONE = 3;
+const VELVET = 4;
+
+export class Carpet {
+    readonly shape: ModelShape;
+    private at: number[] = [];
+    private normals: number[] = [];
+    private paint: number[] = [];
+    private rig: number[] = [];
+    private kinds: number[] = [];
+    private index: number[] = [];
+    private n: number = 0;
+
+    constructor(track: Track) {
+        let rows = Math.ceil(track.length / ROW) + 1;
+        for (let i = 0; i < rows; i++) {
+            track.at(Math.min(track.length, i * ROW));
+            this.deck(track, i);
+        }
+        // Tunnels are vaults of stone. They have raised ribs, and a thick arch with a brass rim at each mouth.
+        let open = false, skin = -1, n = Math.ceil(track.length / STONES) + 1;
+        for (let i = 0; i < n; i++) {
+            let d = Math.min(track.length, i * STONES);
+            track.at(Math.min(track.length, d + STONES));
+            let more = track.hidden && i + 1 < n;
+            track.at(d);
+            if (!track.hidden) { open = false; skin = -1; continue; }
+            if (!open) { this.rib(track, d, 0.16, 1.15, 0.92, BLOCKS); this.rib(track, d - 0.17, 0.035, 1.18, 1.0, METAL); this.rib(track, d + 0.17, 0.035, 1.10, 1.0, METAL); }
+            else if (!more) { this.rib(track, d, 0.16, 1.15, 0.92, BLOCKS); this.rib(track, d + 0.17, 0.035, 1.18, 1.0, METAL); this.rib(track, d - 0.17, 0.035, 1.10, 1.0, METAL); }
+            else if (i % 3 === 0) { this.rib(track, d, 0.09, 1.075, 0.99, BLOCKS); }
+            track.at(d);
+            skin = this.arch(track, skin, i, 1, 0, BLOCKS, 0.20);
+            open = true;
+        }
+        this.shape = {
+            index: new BufferAttribute(new Uint32Array(this.index), 1),
+            attributes: {
+                position: new BufferAttribute(new Float32Array(this.at), 3),
+                normal: new BufferAttribute(new Float32Array(this.normals), 3),
+                uv: new BufferAttribute(new Float32Array(this.n * 2), 2),
+                aColor: new BufferAttribute(new Float32Array(this.paint), 4),
+                aRig: new BufferAttribute(new Uint8Array(this.rig), 4),
+                aKind: new BufferAttribute(new Uint8Array(this.kinds), 4),
+            },
+        };
+        this.at = []; this.normals = []; this.paint = []; this.rig = []; this.kinds = []; this.index = [];
+    }
+
+    private put(x: number, y: number, z: number, nx: number, ny: number, nz: number, kind: number, r: number, g: number, b: number, ao: number): void {
+        this.n++;
+        this.at.push(x, y, z);
+        this.normals.push(nx, ny, nz);
+        this.paint.push(Math.sqrt(r), Math.sqrt(g), Math.sqrt(b), ao);
+        // The shader takes the texture coordinates of paths from the place in the room.
+        this.rig.push(kind === CARPET ? VELVET : kind === BLOCKS ? STONE : kind === METAL ? BRASS : WALNUT, 0, 0, 0);
+        this.kinds.push(kind, 0, 0, 0);
+    }
+
+    private quad(a: number, b: number, c: number, d: number): void {
+        let i = this.index;
+        i.push(a, c, b, a, d, c);
+    }
+
+    private deck(t: Track, row: number): void {
+        let sx = -t.tz, sz = t.tx, top = t.y + DECK, low = t.y > 0.2 ? t.y - 0.14 : 0.0;
+        let zig = (row % 8) / 4, slow = (row % 16) / 8;
+        if (zig > 1) { zig = 2 - zig; }
+        if (slow > 1) { slow = 2 - slow; }
+        this.put(t.x + sx * HALF, top, t.z + sz * HALF, 0, 1, 0, CARPET, 0, zig, slow, 1);
+        this.put(t.x - sx * HALF, top, t.z - sz * HALF, 0, 1, 0, CARPET, 1, zig, slow, 1);
+        for (let s: number = 1; s >= -1; s -= 2) {
+            this.put(t.x + sx * HALF * s, top, t.z + sz * HALF * s, sx * s * 0.8, 0.6, sz * s * 0.8, POLISH, 0.16, 0.07, 0.03, 1);
+            this.put(t.x + sx * (HALF + 0.07) * s, low, t.z + sz * (HALF + 0.07) * s, sx * s, 0, sz * s, POLISH, 0.12, 0.05, 0.02, 0.5);
+        }
+        if (row === 0) { return; }
+        let b = this.n - 6, a = b - 6;
+        this.quad(a, a + 1, b + 1, b);
+        this.quad(a + 2, b + 2, b + 3, a + 3);
+        this.quad(a + 4, a + 5, b + 5, b + 4);
+    }
+
+    /** A band around the tunnel at a distance: up, across and down again, with hard corners. */
+    private rib(t: Track, d: number, half: number, high: number, low: number, kind: number): void {
+        let last = -1;
+        for (let k = 0; k < 6; k++) {
+            t.at(Math.max(0, Math.min(t.length, d + (k < 3 ? -half : half))));
+            let side: number = k < 2 ? -1 : k > 3 ? 1 : 0;
+            last = this.arch(t, k % 2 === 1 ? last : -1, k < 3 ? 0 : 2, k === 0 || k === 5 ? low : high, side, kind, 0.36);
+        }
+    }
+
+    /** One row of points over the path, joined to the row that starts at point from. Returns its own first point. side turns the light direction along the path. */
+    private arch(t: Track, from: number, row: number, size: number, side: number, kind: number, tone: number): number {
+        let first = this.n, sx = -t.tz, sz = t.tx, up = side === 0 ? 1.0 : 0.0;
+        for (let i = 0; i <= TUNNEL_SIDES; i++) {
+            let a = i / TUNNEL_SIDES * Math.PI, c = Math.cos(a), h = Math.sin(a), ao = 0.35 + 0.65 * h;
+            let nx = sx * c * up * 0.86 + t.tx * side, ny = h * up * 0.99, nz = sz * c * up * 0.86 + t.tz * side;
+            let x = t.x + sx * c * TUNNEL_R * size, y = t.y + h * 1.42 * size, z = t.z + sz * c * TUNNEL_R * size;
+            if (kind === METAL) { this.put(x, y, z, nx, ny, nz, METAL, 0.80, 0.43, 0.12, ao); }
+            else { this.put(x, y, z, nx, ny, nz, BLOCKS, (i % 2), row % 4 === 0 ? 0.0 : row % 4 === 2 ? 1.0 : 0.5, tone, ao); }
+        }
+        for (let i = 0; from >= 0 && i < TUNNEL_SIDES; i++) { this.quad(from + i, from + i + 1, first + i + 1, first + i); }
+        return first;
+    }
+
+}

@@ -1,0 +1,588 @@
+import {
+  campaign,
+  DAILY,
+  ENDLESS,
+  LEVELS,
+  lesson,
+  levelName,
+  PER_ROOM,
+  seeded,
+  seededRoom,
+  TWISTS,
+  WEEKLY,
+} from '../config/levels.ts'
+import { makeRoom, type Room } from '../config/rooms.ts'
+import { Stage } from '../scene/stage.ts'
+import type { World } from '../scene/world.ts'
+import { Bot } from '../simulation/bot.ts'
+import { type Level, PLAYING, Sim, STEP, WON } from '../simulation/sim.ts'
+import { sound } from './audio.ts'
+import { Feedback } from './feedback.ts'
+import { haptics } from './haptics.ts'
+import {
+  openLevel,
+  recordDaily,
+  recordEndless,
+  recordWeekly,
+  recordWin,
+  type Result,
+  type SpectralSettings,
+  saveStore,
+} from './save.ts'
+
+export type ScreenName = 'title' | 'rooms' | 'play' | 'pause' | 'won' | 'lost' | 'settings'
+
+/** What React shows. A new object comes only when a value changed. */
+export interface Snapshot {
+  readonly ready: boolean
+  readonly screen: ScreenName
+  readonly under: ScreenName
+  readonly mode: number
+  readonly level: number
+  readonly page: number
+  readonly roomName: string
+  readonly title: string
+  readonly hint: string
+  readonly last: boolean
+  readonly candles: number
+  readonly candlesFull: number
+  readonly score: number
+  readonly progress: number
+  readonly endless: boolean
+  readonly freed: number
+  readonly streak: number
+  readonly charge: number
+  readonly bell: 'idle' | 'ready' | 'armed'
+  readonly slow: number
+  readonly reverse: number
+  readonly beam: number
+  readonly danger: boolean
+  readonly stars: number
+  readonly record: boolean
+  readonly bestCombo: number
+  readonly aim: number
+  readonly finalScore: number
+  readonly day: number
+  readonly week: number
+}
+
+const FADE_OUT = 0.22
+const FADE_IN = 0.38
+const TURN = 1.5 // radians each second when a key is held
+const END_WAIT = 1.5 // time from the last ghost to the result
+const HINT = 8
+const DAY = 86_400_000
+const SONGS = ['music_a', 'music_b', 'music_c', 'music_d'] as const
+const TAP = 30 // pixels around the lantern that swap
+
+const today = () => Math.floor(Date.now() / DAY)
+const thisWeek = () => Math.floor((today() + 3) / 7)
+const steps = (v: number, n: number) => Math.round(Math.max(0, Math.min(1, v)) * n) / n
+const roomOf = (level: number) => Math.floor(level / PER_ROOM)
+
+/** The flow of the game: which screen shows, which level runs and what the player presses. */
+export class Director {
+  sim: Sim
+  stage: Stage | null = null
+  feedback: Feedback | null = null
+  /** 1 is dark. The page shows it as a black cover. */
+  fade = 1
+  private world: World | null = null
+  private screen: ScreenName = 'title'
+  private under: ScreenName = 'title'
+  private mode = 0
+  private level = 0
+  private page = 0
+  private seed = 1
+  private room: Room
+  private hint = ''
+  private hintLeft = 0
+  private stars = 0
+  private record = false
+  private since = 0
+  private shownScore = 0
+  private starShown = 0
+  private kept = false
+  private ended = 0
+  private bot: Bot | null = null // plays behind the title and the room map
+  private pilot: Bot | null = null // plays the real game in checks
+  private fading = -1 // 1 darkens, -1 brightens
+  private idle = false // the fade that runs only starts the demo again
+  private todo: (() => void) | null = null
+  private turning = 0
+  private turnTime = 0
+  private stickX = 0
+  private stickY = 0
+  private readonly listeners = new Set<() => void>()
+  private shot: Snapshot
+  private width = 1
+  private height = 1
+  private margins = { top: 0, right: 0, bottom: 0, left: 0 }
+  private systemCalm = false
+
+  constructor() {
+    this.sim = new Sim(campaign(2, 1))
+    this.room = makeRoom(0)
+    this.shot = this.look()
+  }
+
+  // ---- React
+
+  subscribe = (f: () => void): (() => void) => {
+    this.listeners.add(f)
+    return () => this.listeners.delete(f)
+  }
+  snapshot = (): Snapshot => this.shot
+
+  private look(): Snapshot {
+    const s = this.sim
+    let left = 0
+    for (const line of s.lines) {
+      left += line.count
+    }
+    return {
+      ready: this.world !== null,
+      screen: this.screen,
+      under: this.under,
+      mode: this.mode,
+      level: this.level,
+      page: this.page,
+      roomName: this.room.name,
+      title: this.title,
+      hint: this.hintLeft > 0 ? this.hint : '',
+      last: this.mode !== 0 || this.level === LEVELS - 1,
+      candles: s.candles,
+      candlesFull: s.level.candles,
+      score: Math.round(this.shownScore),
+      progress: steps(s.progress - left / Math.max(1, s.total), 100),
+      endless: s.level.endless,
+      freed: s.freed,
+      streak: s.streak,
+      charge: steps(s.charge, 60),
+      bell: s.armed ? 'armed' : s.ready ? 'ready' : 'idle',
+      slow: steps(s.slow / 7, 40),
+      reverse: steps(s.reverse / 1.7, 20),
+      beam: steps(s.beam / 12, 40),
+      danger: (this.world?.danger ?? 0) > 0.05,
+      stars: this.stars,
+      record: this.record,
+      bestCombo: s.bestCombo,
+      aim: s.shots > 0 ? Math.round((s.hits * 100) / s.shots) : 0,
+      finalScore: s.score,
+      day: today(),
+      week: thisWeek(),
+    }
+  }
+
+  private tell(): void {
+    const next = this.look()
+    const old = this.shot
+    if ((Object.keys(next) as (keyof Snapshot)[]).some((k) => next[k] !== old[k])) {
+      this.shot = next
+      for (const f of this.listeners) {
+        f()
+      }
+    }
+  }
+
+  // ---- set-up
+
+  attach(world: World): void {
+    this.world = world
+    this.stage = new Stage(world)
+    this.feedback = new Feedback(this.stage, sound)
+    this.applySettings(saveStore.load().settings)
+    this.fade = 1
+    this.fading = -1
+    this.title_()
+    this.fit()
+    this.tell()
+  }
+
+  detach(): void {
+    this.world = null
+    this.stage = null
+    this.feedback = null
+  }
+
+  resize(
+    width: number,
+    height: number,
+    margins: { top: number; right: number; bottom: number; left: number },
+  ): void {
+    this.width = Math.max(1, width)
+    this.height = Math.max(1, height)
+    this.margins = margins
+    this.fit()
+  }
+
+  private fit(): void {
+    const m = this.margins
+    const tall = this.height > this.width
+    const u = Math.max(0.85, Math.min(1.5, Math.min(this.width, this.height) / 480))
+    const top = m.top + (tall ? 84 : 46) * u
+    const bottom = m.bottom + (tall ? 96 : 14) * u
+    const side = tall ? 4 : Math.max(m.left, m.right) + 40 * u
+    this.world?.camera.fit(this.width, this.height, top, bottom, side)
+  }
+
+  applySettings(s: SpectralSettings): void {
+    haptics.setEnabled(s.haptics)
+    sound.music = s.music / 10
+    sound.effects = s.sound / 10
+    this.systemCalm =
+      globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (this.feedback) {
+      this.feedback.calm = s.calm || this.systemCalm
+    }
+  }
+
+  // ---- flow
+
+  /** Darkens the screen, runs the action and shows the result. */
+  go(action: () => void): void {
+    // An action of the player replaces a restart of the demo.
+    if (this.fading === 1 && !this.idle) {
+      return
+    }
+    this.idle = false
+    this.todo = action
+    this.fading = 1
+  }
+
+  private show(s: ScreenName): void {
+    this.screen = s
+    this.turning = 0
+    this.since = 0
+    this.tell()
+  }
+
+  private load(level: Level, room: number, demo: boolean): void {
+    this.sim = new Sim(level)
+    this.room = makeRoom(room)
+    this.feedback?.clear()
+    this.stage?.build(this.room, level)
+    const t = level.tracks[0]
+    if (t) {
+      t.at(t.length * 0.25)
+      this.sim.aim(t.x, t.z)
+    }
+    this.pilot = null
+    this.bot = demo ? new Bot(this.sim, 1, 0.015, 9) : null
+    if (this.bot) {
+      this.bot.rays = 3
+    }
+    this.ended = 0
+    this.kept = false
+    this.shownScore = 0
+  }
+
+  /** Starts a run. 0 is the campaign level, the others are seeded. */
+  private begin(mode: number): void {
+    this.mode = mode
+    const save = saveStore.load()
+    const d = save.settings.difficulty
+    if (mode === 0) {
+      this.load(campaign(this.level, d), roomOf(this.level), false)
+      this.hint = lesson(this.level)
+    } else {
+      this.seed = mode === DAILY ? today() : mode === WEEKLY ? thisWeek() : save.freed + today()
+      // Everyone gets the same speed in the daily and the weekly run.
+      this.load(
+        seeded(mode, this.seed, mode === ENDLESS ? d : 1),
+        seededRoom(mode, this.seed),
+        false,
+      )
+      this.hint = mode === WEEKLY ? (TWISTS[this.seed % 4] ?? '') : ''
+    }
+    this.hintLeft = this.hint ? HINT : 0
+    const song = SONGS[(mode === 0 ? roomOf(this.level) : this.seed) % SONGS.length] ?? SONGS[0]
+    sound.track(this.sim.level.boss > 0 ? 'music_boss' : song)
+    sound.play('start', 0.8)
+    if (this.world) {
+      this.world.camera.intro = this.feedback?.calm ? 0 : 1
+    }
+    this.show('play')
+  }
+
+  private demo(room: number): void {
+    this.load(campaign(room * PER_ROOM + 2, 1), room, true)
+    this.hintLeft = 0
+    sound.track('music_menu')
+  }
+
+  private title_(): void {
+    this.demo(roomOf(openLevel(saveStore.load())))
+    this.show('title')
+  }
+
+  private map(page: number): void {
+    this.page = page
+    this.demo(page)
+    this.show('rooms')
+  }
+
+  private get title(): string {
+    if (this.mode === DAILY) {
+      return 'Daily Procession'
+    }
+    if (this.mode === WEEKLY) {
+      return 'Weekly Procession'
+    }
+    return this.mode === ENDLESS ? 'Endless Night' : levelName(this.level)
+  }
+
+  // What the buttons do.
+  openTitle = (): void => this.go(() => this.title_())
+  openMap = (page?: number): void =>
+    this.go(() => this.map(page ?? roomOf(openLevel(saveStore.load()))))
+  turnPage = (by: number): void => {
+    const to = this.page + by
+    if (to < 0 || to >= LEVELS / PER_ROOM) {
+      return
+    }
+    sound.play('swap', 0.7)
+    this.go(() => this.map(to))
+  }
+  start = (level: number): void =>
+    this.go(() => {
+      this.level = level
+      this.begin(0)
+    })
+  startRun = (mode: number): void => this.go(() => this.begin(mode))
+  again = (): void => this.go(() => this.begin(this.mode))
+  leave = (): void =>
+    this.go(() => (this.mode === 0 ? this.map(roomOf(this.level)) : this.title_()))
+  resume = (): void => this.show('play')
+  pause = (): void => {
+    if (this.screen === 'play' && this.sim.state === PLAYING) {
+      this.show('pause')
+    }
+  }
+  openSettings = (): void => {
+    this.under = this.screen
+    this.show('settings')
+  }
+  closeSettings = (): void => this.show(this.under)
+
+  back = (): void => {
+    sound.play('back', 0.8)
+    if (this.screen === 'play') {
+      this.pause()
+    } else if (this.screen === 'pause') {
+      this.resume()
+    } else if (this.screen === 'settings') {
+      this.closeSettings()
+    } else if (this.screen !== 'title') {
+      this.openTitle()
+    }
+  }
+
+  /** Stores the result at once. The card for it comes a moment later. */
+  private keep(): void {
+    this.kept = true
+    const s = this.sim
+    const won = s.state === WON
+    this.stars = won ? Math.max(1, 3 - (s.level.candles - s.candles)) : 0
+    this.starShown = 0
+    let result: Result = { save: saveStore.load(), record: false }
+    if (this.mode === 0) {
+      result = won ? recordWin(result.save, this.level, this.stars, s.score) : result
+    } else if (this.mode === DAILY) {
+      result = recordDaily(result.save, this.seed, s.score, won)
+    } else if (this.mode === WEEKLY) {
+      result = recordWeekly(result.save, this.seed, s.score)
+    } else {
+      result = recordEndless(result.save, s.score)
+    }
+    this.record = result.record
+    saveStore.save({
+      ...result.save,
+      freed: result.save.freed + s.freed,
+      combo: Math.max(result.save.combo, s.bestCombo),
+    })
+  }
+
+  // ---- each frame
+
+  frame(real: number): void {
+    const { stage, feedback, world } = this
+    if (!(stage && feedback && world)) {
+      return
+    }
+    const dt = Math.min(0.1, Math.max(0, real))
+    this.since += dt
+    this.steer(dt)
+    sound.tick(dt)
+    feedback.tick(dt)
+    const stopped = this.screen === 'pause' || (this.screen === 'settings' && this.under === 'pause')
+    const pace = stopped ? 0 : dt * feedback.speed
+    if (!stopped) {
+      this.play(pace, dt)
+    }
+    stage.show(this.sim, pace, this.screen === 'play' && !this.bot)
+    world.sync()
+    this.moveFade(dt)
+    this.tell()
+  }
+
+  private steer(dt: number): void {
+    const c = this.world?.camera
+    if (this.screen !== 'play' || !c) {
+      return
+    }
+    if (this.stickX ** 2 + this.stickY ** 2 > 0.2) {
+      // The stick points where to aim, as the player sees it.
+      const l = this.sim.level
+      this.sim.aim(
+        l.lanternX + this.stickX * c.rx + this.stickY * Math.sin(c.yaw),
+        l.lanternZ + this.stickX * c.rz + this.stickY * Math.cos(c.yaw),
+      )
+    }
+    if (this.turning !== 0) {
+      this.turnTime += dt
+      this.sim.turn(this.turning * dt * TURN * Math.min(1.5, 0.25 + this.turnTime * 1.8))
+    }
+  }
+
+  private play(dt: number, real: number): void {
+    const s = this.sim
+    if (this.bot) {
+      this.playDemo(this.bot, dt)
+      return
+    }
+    this.pilot?.act(dt)
+    s.advance(dt)
+    this.feedback?.read(s)
+    this.feedback?.danger(s, real)
+    this.hintLeft = Math.max(0, this.hintLeft - real)
+    this.shownScore += (s.score - this.shownScore) * Math.min(1, real * 9)
+    if (Math.abs(s.score - this.shownScore) < 0.5) {
+      this.shownScore = s.score
+    }
+    if (s.state !== PLAYING && this.screen === 'play') {
+      if (!this.kept) {
+        this.keep()
+      }
+      this.ended += real
+      if (this.ended > END_WAIT) {
+        this.show(s.state === WON ? 'won' : 'lost')
+      }
+    }
+    if (
+      this.screen === 'won' &&
+      this.starShown < this.stars &&
+      this.since > 0.45 + this.starShown * 0.38
+    ) {
+      this.starShown++
+      sound.play(`star_${this.starShown}`)
+      haptics.buzz('star')
+    }
+  }
+
+  private playDemo(bot: Bot, dt: number): void {
+    const n = Math.min(12, Math.round(dt / STEP))
+    for (let i = 0; i < n; i++) {
+      bot.step(STEP)
+    }
+    this.sim.events.clear()
+    // The demo starts over before it ends.
+    if (this.sim.state !== PLAYING && this.fading !== 1) {
+      this.go(() =>
+        this.demo(this.screen === 'rooms' ? this.page : roomOf(openLevel(saveStore.load()))),
+      )
+      this.idle = true
+    }
+  }
+
+  private moveFade(dt: number): void {
+    if (this.fading === 1) {
+      this.fade = Math.min(1, this.fade + dt / FADE_OUT)
+      if (this.fade >= 1) {
+        const { todo } = this
+        this.todo = null
+        this.fading = -1
+        todo?.()
+      }
+    } else if (this.world?.ready) {
+      this.fade = Math.max(0, this.fade - dt / FADE_IN)
+    }
+  }
+
+  // ---- input
+
+  get aiming(): boolean {
+    return (
+      this.screen === 'play' && !this.bot && this.sim.state === PLAYING && this.fading !== 1
+    )
+  }
+
+  get playing(): boolean {
+    return this.screen === 'play'
+  }
+
+  aimAt(x: number, y: number): void {
+    const c = this.world?.camera
+    if (c && this.aiming) {
+      c.pick(x, y, 0.4)
+      this.sim.aim(c.px, c.pz)
+    }
+  }
+
+  /** True on the lantern or on the ghost that waits beside it. */
+  onLantern(x: number, y: number): boolean {
+    const c = this.world?.camera
+    if (!(c && this.stage && this.aiming)) {
+      return false
+    }
+    const l = this.sim.level
+    c.project(l.lanternX, 0.4, l.lanternZ)
+    const [ax, ay] = [c.sx, c.sy]
+    c.project(this.stage.nextX, 0.4, this.stage.nextZ)
+    const dx = c.sx - ax
+    const dy = c.sy - ay
+    const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+    return Math.hypot(x - ax - dx * k, y - ay - dy * k) < TAP
+  }
+
+  shoot(): void {
+    if (this.aiming && this.sim.fire() && this.hintLeft > 1.5 && this.sim.shots > 2) {
+      this.hintLeft = 1.5
+    }
+  }
+  swap(): void {
+    if (this.aiming) {
+      this.sim.swap()
+    }
+  }
+  arm = (): void => {
+    if (this.aiming && !this.sim.arm()) {
+      sound.play('back', 0.6)
+    }
+  }
+  /** -1 and 1 turn the lantern while a key is down, 0 stops. */
+  turn(way: number): void {
+    if (way !== this.turning) {
+      this.turning = way
+      this.turnTime = 0
+    }
+  }
+  stick(x: number, y: number): void {
+    this.stickX = x
+    this.stickY = y
+  }
+
+  // ---- checks
+
+  /** Opens a level at once. With a pace, a bot shoots every `pace` seconds. */
+  check(level: number, pace = 0): void {
+    this.level = Math.max(0, Math.min(LEVELS - 1, level))
+    this.begin(0)
+    this.fade = 0
+    if (pace > 0) {
+      this.pilot = new Bot(this.sim, pace, 0.02, 4)
+    }
+  }
+}
+
+export const director = new Director()

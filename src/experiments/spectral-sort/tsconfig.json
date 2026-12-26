@@ -18,5 +18,6 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["**/*.ts", "**/*.tsx", "*.d.ts", "../shared/**/*.ts", "../shared/**/*.tsx"]
+  "include": ["**/*.ts", "**/*.tsx", "*.d.ts", "../shared/**/*.ts", "../shared/**/*.tsx"],
+  "exclude": ["tools", "game", "web"]
 }

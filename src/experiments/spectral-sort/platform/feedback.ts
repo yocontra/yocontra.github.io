@@ -1,0 +1,229 @@
+// Turns what the rules report into sound, light, touch and floating words.
+import { COLOR_B, COLOR_G, COLOR_R } from '../config/models.ts';
+import type { Stage } from '../scene/stage.ts';
+import { RING, SOFT, STAR } from '../scene/sparks.ts';
+import {
+    EV_ARM, EV_BANISH, EV_BOSS, EV_STREAK, EV_BREACH, EV_CLASH, EV_FIRE, EV_FREED, EV_GAP, EV_JOIN, EV_LOSE, EV_MATCH, EV_MISS,
+    EV_POP, EV_POWER, EV_READY, EV_SWAP, EV_WIN, EV_WISP, SimEvent,
+} from '../simulation/events.ts';
+import type { Sim } from '../simulation/sim.ts';
+import { type Buzz, haptics } from './haptics.ts';
+import type { Sound } from './audio.ts';
+
+const POP_STEP: number = 0.055;   // time between two ghosts of one group
+const POPS: number = 14;
+const POWER_NAMES: readonly string[] = ["", "Slow", "Turn back", "True sight", "Burst"];
+const POWER_SOUNDS: readonly string[] = ["", "slow", "reverse", "beam", "burst"];
+
+export class Word {
+    text: string = "";
+    x: number = 0; y: number = 0; z: number = 0;
+    age: number = 0; life: number = 1; size: number = 1;
+    color: number = 0xFFFFFFFF;
+}
+
+class Later {
+    at: number = 0;
+    sound: string = "";
+    volume: number = 1;
+    buzz: Buzz | '' = '';
+}
+
+export class Feedback {
+    words: Word[] = [];
+    calm: boolean = false;
+    speed: number = 1;            // play slows down for a moment on great moves
+    private stage: Stage;
+    private sound: Sound;
+    private queue: Later[] = [];
+    private time: number = 0;
+    private hold: number = 0;
+    private beat: number = 0;
+    private combo: number = 0;
+
+    constructor(stage: Stage, sound: Sound) { this.stage = stage; this.sound = sound; }
+
+    later(wait: number, sound: string, volume: number, buzz: Buzz | '' = ''): void {
+        let l = new Later();
+        l.at = this.time + wait; l.sound = sound; l.volume = volume; l.buzz = buzz;
+        this.queue.push(l);
+    }
+
+    word(text: string, x: number, y: number, z: number, size: number, color: number, life: number = 1.0): void {
+        let w = new Word();
+        w.text = text; w.x = x; w.y = y; w.z = z; w.size = size; w.color = color; w.life = life;
+        this.words.push(w);
+        if (this.words.length > 4) { this.words.splice(0, 1); }
+    }
+
+    clear(): void { this.words.length = 0; this.queue.length = 0; this.hold = 0; this.speed = 1; }
+
+    tick(dt: number): void {
+        this.time += dt;
+        for (let i = 0; i < this.queue.length; i++) {
+            let l = this.queue[i];
+            if (l.at > this.time) { continue; }
+            if (l.sound !== "") { this.sound.play(l.sound, l.volume); }
+            if (l.buzz) { haptics.buzz(l.buzz); }
+            this.queue.splice(i--, 1);
+        }
+        for (let i = 0; i < this.words.length; i++) {
+            this.words[i].age += dt;
+            if (this.words[i].age >= this.words[i].life) { this.words.splice(i--, 1); }
+        }
+        this.hold = Math.max(0, this.hold - dt);
+        let want = this.hold > 0 && !this.calm ? 0.35 : 1.0;
+        this.speed += (want - this.speed) * Math.min(1, dt * (want < 1 ? 30 : 6));
+        let s = this.stage.scene;
+        s.flash = Math.max(0, s.flash - dt * 1.6);
+        s.camera.shake = Math.max(0, s.camera.shake - dt * 2.6);
+        s.camera.zoom += (1 - s.camera.zoom) * Math.min(1, dt * 7);
+    }
+
+    /** The heartbeat while a line is close to a door. */
+    danger(sim: Sim, dt: number): void {
+        let s = this.stage.scene, near: number = 0;
+        for (let i = 0; i < sim.lines.length; i++) { near = Math.max(near, 1 - sim.lines[i].left / sim.near(i)); }
+        near = sim.state === 0 ? Math.max(0, near) : 0;
+        this.beat += dt * (0.8 + near * 1.3);
+        let pulse = near > 0 ? near * (0.45 + 0.55 * Math.max(0, Math.sin(this.beat * Math.PI * 2))) : 0;
+        s.danger += (pulse - s.danger) * Math.min(1, dt * 12);
+        if (near > 0 && this.beat >= 1) { this.sound.play("heart", 0.4 + near * 0.6); haptics.buzz('miss'); }
+        if (this.beat >= 1) { this.beat -= 1; }
+    }
+
+    private shake(v: number): void { if (!this.calm) { this.stage.scene.camera.shake = Math.max(this.stage.scene.camera.shake, v); } }
+    private punch(v: number): void { if (!this.calm) { this.stage.scene.camera.zoom = Math.min(this.stage.scene.camera.zoom, 1 - v); } }
+
+    read(sim: Sim): void {
+        for (let i = 0; i < sim.events.count; i++) { this.event(sim, sim.events.get(i)); }
+        sim.events.clear();
+    }
+
+    private event(sim: Sim, e: SimEvent): void {
+        let sparks = this.stage.scene.sparks;
+        switch (e.kind) {
+            case EV_FIRE:
+                this.stage.recoil = 1;
+                if (e.b === 0) { this.stage.reload(); }   // the bomb does not use the ghost in the bowl
+                this.sound.play("fire", e.b === 1 ? 1 : 0.65); haptics.buzz('fire');
+                sparks.ring(e.x + sim.aimX, 0.4, e.z + sim.aimZ, 0.9, 0.25, COLOR_R[e.a], COLOR_G[e.a], COLOR_B[e.a]);
+                break;
+            case EV_SWAP: this.stage.reload(true); this.sound.play("swap", 0.7); haptics.buzz('swap'); break;
+            case EV_JOIN:
+                this.stage.jolt(sim, e.x, e.z, 2.4, 0.55);
+                this.sound.play("join", 0.8); haptics.buzz('join');
+                sparks.burst(4, e.x, 0.5, e.z, 1.6, COLOR_R[e.a], COLOR_G[e.a], COLOR_B[e.a]);
+                break;
+            case EV_POP: this.pop(e); break;
+            case EV_MATCH: this.match(e); this.stage.jolt(sim, e.x, e.z, 3.2, 0.5); break;
+            case EV_STREAK: this.streak(e); break;
+            case EV_MISS:
+                this.sound.play("miss", 0.8); haptics.buzz('miss');
+                sparks.burst(8, e.x, 0.4, e.z, 2.2, 0.5, 0.5, 0.7);
+                break;
+            case EV_CLASH:
+                this.stage.jolt(sim, e.x, e.z, 3.4, Math.min(1, 0.3 + e.v * 0.09));
+                this.sound.play("clash", Math.min(1, 0.25 + e.v * 0.08)); haptics.buzz('join');
+                if (e.v > 2) { sparks.ring(e.x, e.y + 0.1, e.z, 1.0, 0.3, 0.9, 0.7, 0.4); }
+                break;
+            case EV_FREED:
+                this.sound.play("freed", 0.7); haptics.buzz('tick');
+                sparks.burst(10, e.x, e.y + 0.6, e.z, 2.6, 0.9, 0.9, 1.1);
+                break;
+            case EV_BREACH:
+                this.sound.play("breach"); this.sound.duck = 0.25; haptics.buzz('breach');
+                this.shake(1); this.stage.scene.flash = 0.10;
+                sparks.ring(e.x, 0.3, e.z, 5, 0.8, 1.6, 0.2, 0.15); sparks.burst(26, e.x, 0.8, e.z, 5, 1.6, 0.3, 0.2);
+                this.word(e.a === 1 ? "One candle left" : e.a > 0 ? "A candle goes out" : "Dark", e.x, 1.6, e.z, 1.2, 0xFFFF8A7A, 1.6);
+                break;
+            case EV_POWER: this.power(e); break;
+            case EV_GAP:
+                this.sound.play("gap", 0.9); haptics.buzz('star');
+                this.word("Through the gap +" + e.v.toString(), e.x, 1.4, e.z, 1.0, 0xFF9BE8FF, 1.3);
+                break;
+            case EV_WISP:
+                if (e.a === 0) { break; }
+                this.sound.play(e.a === 1 ? "wisp" : "catch", e.a === 1 ? 0.6 : 1);
+                sparks.burst(e.a === 1 ? 8 : 26, e.x, e.y, e.z, e.a === 1 ? 1.5 : 4, 0.5, 1.4, 1.8);
+                if (e.a === 2) { haptics.buzz('star'); this.word("Wisp +" + e.v.toString(), e.x, 1.4, e.z, 1.1, 0xFFB9F4FF, 1.3); }
+                break;
+            case EV_READY: this.sound.play("ready"); haptics.buzz('power'); break;
+            case EV_ARM: this.sound.play(e.a === 1 ? "arm" : "back", 0.9); haptics.buzz('tick'); break;
+            case EV_BOSS: this.boss(sim, e); break;
+            case EV_BANISH:
+                this.sound.play("banish"); this.sound.duck = 0.3; haptics.buzz('grand');
+                this.shake(0.9); this.hold = 0.30; this.stage.scene.flash = 0.16;
+                this.blast(e.x, e.z);
+                this.word("Banished " + e.a.toString(), e.x, 1.6, e.z, 1.4, 0xFFFFD98A, 1.4);
+                break;
+            case EV_WIN: this.sound.play("win"); this.sound.duck = 0; haptics.buzz('win'); break;
+            case EV_LOSE: this.sound.play("lose"); this.sound.duck = 0; haptics.buzz('lose'); break;
+        }
+    }
+
+    private blast(x: number, z: number): void {
+        let s = this.stage.scene.sparks;
+        s.ring(x, 0.25, z, 3.2, 0.45, 2.2, 1.2, 0.4); s.ring(x, 0.45, z, 2.2, 0.6, 1.6, 0.6, 0.2);
+        s.burst(34, x, 0.6, z, 6.5, 1.8, 0.9, 0.3);
+        let p = s.spawn(SOFT, x, 0.8, z, 2.6, 0.30, 2.6, 1.6, 0.7);
+        p.grow = 4;
+    }
+
+    /** One freed ghost. Each one in a group plays the next note and gives a small tick. */
+    private pop(e: SimEvent): void {
+        let wait = e.b * POP_STEP, note = this.combo * 2 + e.b;
+        this.stage.ascend(e.a, e.x, e.y, e.z, wait);
+        if (e.b < 9) { this.later(wait, "pop_" + (note < POPS ? note : POPS - 1 - (note % 3)).toString(), 0.85, e.b > 0 && e.b < 6 ? 'tick' : ''); }
+    }
+
+    private match(e: SimEvent): void {
+        this.combo = e.b - 1;
+        let big = e.a >= 5, y = e.y + 1.3;
+        let words = e.b >= 8 ? "Unearthly" : e.b >= 6 ? "Phantasmal" : e.b >= 5 ? "Haunting" : e.b >= 4 ? "Marvelous" : e.b >= 3 ? "Lovely" : big ? "Grand" : "";
+        this.word("+" + e.v.toString(), e.x, y, e.z, 0.95 + Math.min(0.8, e.v / 700), 0xFFFFF0C8);
+        if (words !== "") { this.word(words, e.x, y + 0.8, e.z, 1.35, 0xFFFFC96B, 1.25); }
+        if (e.b > 1) { this.word("Chain x" + e.b.toString(), e.x, y - 0.75, e.z, 0.85, 0xFFFF9FD0, 1.1); }
+        this.stage.scene.sparks.ring(e.x, e.y + 0.12, e.z, 1.0 + e.a * 0.2, 0.4, 1.3, 1.0, 0.5);
+        if (e.b % 5 === 0 || e.a >= 8) { this.later(0.05, "grand", 0.9, 'grand'); this.hold = 0.22; this.punch(0.05); this.shake(0.35); }
+        else if (e.b >= 2) { this.later(0.05, "chain", 0.7, 'chain'); this.punch(0.028); }
+        else if (e.a >= 4) { this.later(0.04, "match_big", 0.7, 'big'); this.punch(0.018); }
+        else { this.later(0.04, "match", 0.5, 'match'); }
+    }
+
+    /** Every fifth hit in a row is worth a word. */
+    private streak(e: SimEvent): void {
+        this.word(e.a.toString() + " in a row", e.x, e.y + 2.3, e.z, 1.2, 0xFFFFC96B, 1.3);
+        this.later(0.1, "chain", 0.8, 'chain');
+    }
+
+    private boss(sim: Sim, e: SimEvent): void {
+        let sparks = this.stage.scene.sparks;
+        if (e.a === 0) {
+            this.sound.play("clash"); haptics.buzz('big'); this.shake(0.35);
+            sparks.burst(18, e.x, 1.4, e.z, 4, 1.4, 0.5, 1.6);
+            this.word(e.b > 0 ? e.b.toString() + " more" : "Enough!", e.x, 2.6, e.z, 1.15, 0xFFE3A6FF, 1.2);
+            this.stage.jolt(sim, e.x, e.z, 2.0, 1);
+        } else if (e.a === 3) {
+            this.sound.play("grand"); haptics.buzz('grand'); this.hold = 0.3; this.shake(0.8); this.punch(0.06);
+            sparks.ring(e.x, 0.3, e.z, 6, 0.8, 1.4, 0.6, 1.8); sparks.burst(40, e.x, 1.2, e.z, 6, 1.6, 0.8, 2.0);
+            this.word("The host gives up", e.x, 2.4, e.z, 1.4, 0xFFFFC96B, 1.8);
+        } else {
+            this.sound.play(e.a === 1 ? "freed" : "breach", e.a === 1 ? 0.8 : 0.45); haptics.buzz('power');
+            sparks.ring(e.x, 0.3, e.z, 4.5, 0.6, 0.7, 0.25, 1.0);
+            this.word(e.a === 1 ? "Hide!" : "Faster!", e.x, 2.6, e.z, 1.2, 0xFFFF9FD0, 1.2);
+            this.stage.jolt(sim, e.x, e.z, 4.5, 0.6);
+        }
+    }
+
+    private power(e: SimEvent): void {
+        this.sound.play(POWER_SOUNDS[e.a]); haptics.buzz(e.a === 4 ? 'burst' : 'power');
+        this.word(POWER_NAMES[e.a], e.x, 2.0, e.z, 1.2, 0xFFD9C4FF, 1.3);
+        if (e.a === 4) { this.blast(e.x, e.z); this.shake(0.6); return; }
+        let s = this.stage.scene.sparks;
+        for (let i = 0; i < 14; i++) {
+            let a = i / 14 * Math.PI * 2, p = s.spawn(i % 2 === 0 ? STAR : RING, e.x, 0.8, e.z, 0.22, 0.7, 1.0, 0.8, 1.6);
+            p.vx = Math.cos(a) * 3.4; p.vz = Math.sin(a) * 3.4; p.vy = 1.4; p.drag = 2.4;
+        }
+    }
+}
