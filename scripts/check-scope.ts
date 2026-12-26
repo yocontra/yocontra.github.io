@@ -88,6 +88,7 @@ const SPECTRAL_SORT_TESTS = [
   'tests/spectral-sort-parity.test.ts',
   'tests/spectral-sort-save.test.ts',
   'tests/spectral-sort-sim.test.ts',
+  'tests/spectral-sort-view.test.ts',
 ]
 
 const API_FRONTIER_TESTS = [

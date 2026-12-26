@@ -249,12 +249,12 @@ void painting() {
   float fold = 0.5 + 0.5 * sin(q.x * 62.0 + q.y * 5.0);
   c = mix(c, coat * (0.25 + 0.55 * fold), smoothstep(0.27, 0.33, q.x + 0.10 * q.y * q.y) * 0.8);
   // The sheet that falls over the head, then the coat over it, then the collar and a bow.
-  float lit = smoothstep(0.24, -0.20, q.x) * 0.72 + 0.28;
+  float lit = (1.0 - smoothstep(-0.20, 0.24, q.x)) * 0.72 + 0.28;
   float sheet = min(oval(q - vec2(0.0, 0.07), vec2(0.185, 0.215)), max(abs(q.x) - 0.185 - 0.10 * max(0.05 - q.y, 0.0), abs(q.y + 0.12) - 0.18));
-  float crease = 0.92 + 0.08 * sin(q.x * 70.0) * smoothstep(0.05, -0.15, q.y);
+  float crease = 0.92 + 0.08 * sin(q.x * 70.0) * (1.0 - smoothstep(-0.15, 0.05, q.y));
   c = mix(c, vec3(0.60, 0.64, 0.66) * lit * crease * (0.92 + 0.08 * brush), inked(sheet, w));
   float body = oval(q - vec2(0.0, -0.53), vec2(0.37, 0.36));
-  c = mix(c, coat * (0.7 + 1.3 * smoothstep(0.24, -0.28, q.x + q.y * 0.3)), inked(body, w));
+  c = mix(c, coat * (0.7 + 1.3 * (1.0 - smoothstep(-0.28, 0.24, q.x + q.y * 0.3))), inked(body, w));
   float lapel = abs(abs(q.x) - (-0.18 - q.y) * 0.45) - 0.013;
   c = mix(c, vec3(0.50, 0.32, 0.10), inked(max(lapel, body), w) * step(q.y, -0.18));
   c = mix(c, vec3(0.60, 0.58, 0.50) * lit, inked(oval(q - vec2(0.0, -0.165), vec2(0.155, 0.040)), w));
@@ -375,12 +375,12 @@ vec3 night(vec2 q) {
   float here = step(0.5, normalize(vWay).z) * step(0.0, vPlace.x) * step(vPlace.x, 6.4); // the moon stands in one window only
   c += vec3(0.55, 0.62, 0.70) * exp(-dot(m, m) * 0.9) * mix(0.25, 0.5, here);
   vec2 sky = q * 9.0; vec2 star = fract(sky) - 0.5; float luck = fract(sin(dot(floor(sky), vec2(127.1, 311.7))) * 43758.5);
-  c += vec3(0.8, 0.9, 1.1) * step(0.86, luck) * smoothstep(0.11, 0.02, length(star + (luck - 0.93) * 4.0)) * (0.6 + 0.4 * sin(uTime * 2.0 + luck * 90.0));
+  c += vec3(0.8, 0.9, 1.1) * step(0.86, luck) * (1.0 - smoothstep(0.02, 0.11, length(star + (luck - 0.93) * 4.0))) * (0.6 + 0.4 * sin(uTime * 2.0 + luck * 90.0));
   // Clouds in front of the moonlit sky.
   float cloud = bump1(along * 0.9 + q.y * 0.6) * bump1(q.y * 2.3 + along * 0.35 + 7.0);
   c *= 0.78 + 0.6 * cloud;
   float disc = length(m); float seas = misty(m * 7.0 + 3.0) * 0.6 + misty(m * 15.0) * 0.4;
-  c = mix(c, vec3(1.05, 1.02, 0.90) * (0.72 + 0.4 * smoothstep(0.3, 0.62, seas)), here * smoothstep(0.30, 0.28, disc) * (0.75 + 0.25 * cloud));
+  c = mix(c, vec3(1.05, 1.02, 0.90) * (0.72 + 0.4 * smoothstep(0.3, 0.62, seas)), here * (1.0 - smoothstep(0.28, 0.30, disc)) * (0.75 + 0.25 * cloud));
   float far = 1.55 + 0.55 * bump1(along * 1.3) + 0.22 * bump1(along * 4.7) + 0.08 * bump1(along * 17.0);
   float near = 1.10 + 0.60 * bump1(along * 0.8 + 9.0) + 0.24 * bump1(along * 3.9 + 3.0) + 0.10 * bump1(along * 21.0);
   c = mix(c, vec3(0.045, 0.105, 0.17), 1.0 - smoothstep(far - 0.02, far + 0.05, q.y));
@@ -391,7 +391,7 @@ vec3 night(vec2 q) {
   c *= 0.96 + 0.08 * r;
   c += vec3(0.05, 0.07, 0.10) * smoothstep(0.55, 1.0, sin((q.x * 1.6 + q.y) * 1.9 + r * 0.7));
   // The candles of the room shine back from the glass.
-  c += vec3(0.20, 0.085, 0.02) * smoothstep(3.2, 0.6, q.y) * (0.6 + 0.2 * r) * 0.35;
+  c += vec3(0.20, 0.085, 0.02) * (1.0 - smoothstep(0.6, 3.2, q.y)) * (0.6 + 0.2 * r) * 0.35;
   return c;
 }
 /** How far a place is outside the opening: the round arch of the door, or the pointed arch of the gate, which is green. */
@@ -458,7 +458,7 @@ float soft(vec2 p) {
 /** The last step of each pixel: film colors, then dark corners. There are no passes over the full screen. */
 export const FINISH_PARS = /* glsl */ `
 uniform vec2 uScreen; // one pixel, as a part of the screen
-float corners() { return smoothstep(0.8, 0.2237, distance(gl_FragCoord.xy * uScreen, vec2(0.5)) * 0.83); }
+float corners() { return (1.0 - smoothstep(0.2237, 0.8, distance(gl_FragCoord.xy * uScreen, vec2(0.5)) * 0.83)); }
 `
 export const FINISH = /* glsl */ `
 #include <tonemapping_fragment>
@@ -593,7 +593,7 @@ void main() {
   gl_FragColor = vec4(0.010, 0.004, 0.012, vDark * a * a * (3.0 - 2.0 * a));
 }`
 
-/** A soft glow around each flame of a model. It follows the pose of the model. */
+/** The fire and the soft glow of each flame of a model. It follows the pose of the model. */
 export const FIRE_VERTEX = /* glsl */ `
 uniform vec3 uRight;
 uniform vec3 uUp;
@@ -612,7 +612,9 @@ void main() {
   vec4 near = projectionMatrix * viewMatrix * vec4(at + normalize(cameraPosition - at) * (0.10 + tall * 0.12), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w;
   vAt = vec2(aCorner.x * room, aCorner.y * room + step(0.0, aCorner.y) * tall) / tall;
-  vFlame = vec3(fract(aFire.y + aPlace.x * 1.37 + aPlace.z * 2.11) * 40.0, smoothstep(0.34, 0.62, aFire.x), aFire.z);
+  // A ghost walks, so its number may only change slowly.
+  float seed = aTint.w > 0.5 ? aFire.y * 40.0 + (aPlace.x + aPlace.z) * 0.6 : fract(aFire.y + aPlace.x * 1.37 + aPlace.z * 2.11) * 40.0;
+  vFlame = vec3(seed, smoothstep(0.34, 0.62, aFire.x), aFire.z);
   vGlow = 0.92 + 0.08 * sin(uTime * 11.0 + aPlace.x * 7.0 + aPlace.z * 5.0);
 }`
 /** The flame again, upside down in the polished floor. It is long and soft, because the floor is not a perfect mirror. */
@@ -635,6 +637,7 @@ void main() {
   vec3 way = at - cameraPosition;
   vec4 on = projectionMatrix * viewMatrix * vec4(cameraPosition + way * (cameraPosition.y - 0.02) / max(0.1, -way.y), 1.0);
   gl_Position.z = on.z / on.w * gl_Position.w;
+  if (uPolish == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } // the ground outside has no polish
   float slant = 1.0 - clamp(-normalize(way).y, 0.0, 1.0);
   vAt = aCorner;
   vShine = (aFire.z > 0.5 ? vec3(0.10, 0.75, 0.42) : vec3(1.0, 0.46, 0.13)) * uPolish * (0.20 + 1.5 * slant * slant * slant)

@@ -50,8 +50,12 @@ export class Camera {
     this.w = w
     this.h = h
     this.yaw = w >= h ? 0 : Math.PI * 0.5
-    const { intro, hero } = this
+    if (paths.length === 0) {
+      return
+    }
+    const { intro, hero, zoom } = this
     this.hero = null
+    this.zoom = 1
     this.shake = 0
     this.intro = 0
     let best = 0
@@ -70,6 +74,7 @@ export class Camera {
     this.approach(free, paths)
     this.intro = intro
     this.hero = hero
+    this.zoom = zoom
     this.place(0)
   }
 

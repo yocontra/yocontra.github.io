@@ -128,6 +128,7 @@ export class ModelBatch {
     this.geometry.dispose()
     this.shadeGeometry?.dispose()
     this.fireGeometry?.dispose()
+    this.contactGeometry?.dispose()
   }
 }
 
@@ -151,7 +152,7 @@ interface Flame {
 }
 
 /** The model marks each flame with a small solid. Finds them, and leaves the other triangles in `solid`. */
-function findFlames(shape: ModelShape): { flames: Flame[]; solid: number[] } {
+export function findFlames(shape: ModelShape): { flames: Flame[]; solid: number[] } {
   const { position, aRig, aKind } = shape.attributes
   const solid: number[] = []
   const parent = new Map<string, string>()
@@ -239,7 +240,6 @@ function toMesh(g: InstancedBufferGeometry, materials: SpectralMaterials): Mesh 
   return m
 }
 
-/** A pen that writes copies of models: choose a model, set the fields, then add. */
 /** A flat square, a bit larger than the part of the model that is near the ground. */
 function toFoot(shape: ModelShape): InstancedBufferGeometry {
   const { position } = shape.attributes
@@ -259,6 +259,7 @@ function toFoot(shape: ModelShape): InstancedBufferGeometry {
   return g
 }
 
+/** A pen that writes copies of models: choose a model, set the fields, then add. */
 export class Batch {
   readonly group = new Group()
   x = 0
