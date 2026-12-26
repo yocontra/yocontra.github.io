@@ -100,16 +100,31 @@ export default function App() {
     const start = Number(splash?.dataset.start)
     const remaining =
       splash && Number.isFinite(start) ? Math.max(0, 800 - (performance.now() - start)) : 0
+    let cancelled = false
     let removal: ReturnType<typeof globalThis.setTimeout> | undefined
-    const timer = globalThis.setTimeout(() => {
-      if (splash) {
-        splash.dataset.ready = 'true'
-        splash.setAttribute('aria-hidden', 'true')
-        removal = globalThis.setTimeout(() => splash.remove(), 240)
+    let fontCap: ReturnType<typeof globalThis.setTimeout> | undefined
+    const minDelay = new Promise<void>((resolve) => {
+      globalThis.setTimeout(resolve, remaining)
+    })
+    const fontsReady = document.fonts
+      ? Promise.race([
+          document.fonts.ready.then(() => undefined),
+          new Promise<void>((resolve) => {
+            fontCap = globalThis.setTimeout(resolve, 1500)
+          }),
+        ])
+      : Promise.resolve()
+    void Promise.all([minDelay, fontsReady]).then(() => {
+      if (cancelled || !splash) {
+        return
       }
-    }, remaining)
+      splash.dataset.ready = 'true'
+      splash.setAttribute('aria-hidden', 'true')
+      removal = globalThis.setTimeout(() => splash.remove(), 240)
+    })
     return () => {
-      clearTimeout(timer)
+      cancelled = true
+      clearTimeout(fontCap)
       clearTimeout(removal)
     }
   }, [rendered])

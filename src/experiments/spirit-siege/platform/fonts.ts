@@ -4,9 +4,15 @@ import crimsonPro from '@fontsource-variable/crimson-pro/files/crimson-pro-latin
 import { type FontFaceDef, installFontFaces } from '../../shared/platform/fonts.ts'
 
 const FACES: readonly FontFaceDef[] = [
-  { family: 'Cinzel', url: cinzel, weight: '400 900' },
-  { family: 'Crimson Pro', url: crimsonPro, weight: '400 700' },
-  { family: 'Crimson Pro', url: crimsonProItalic, weight: '400 700', style: 'italic' },
+  { family: 'Cinzel', url: cinzel, weight: '400 900', display: 'block' },
+  { family: 'Crimson Pro', url: crimsonPro, weight: '400 700', display: 'block' },
+  {
+    family: 'Crimson Pro',
+    url: crimsonProItalic,
+    weight: '400 700',
+    style: 'italic',
+    display: 'block',
+  },
 ]
 
 const STYLE_ID = 'spirit-siege-fonts'

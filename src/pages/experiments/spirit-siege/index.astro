@@ -26,11 +26,13 @@ import Bare from '~/layouts/Bare.astro'
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Spirit Siege" />
     <link rel="preload" href={cinzel} as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href={crimsonPro} as="font" type="font/woff2" crossorigin="anonymous" />
     <style
+      id="spirit-siege-fonts"
       is:inline
-      set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}");font-weight:400 900;font-display:swap}
-      @font-face{font-family:"Crimson Pro";src:url("${crimsonPro}");font-weight:400 700;font-display:swap}
-      @font-face{font-family:"Crimson Pro";src:url("${crimsonProItalic}");font-weight:400 700;font-style:italic;font-display:swap}`}
+      set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}") format("woff2");font-weight:400 900;font-display:block}
+      @font-face{font-family:"Crimson Pro";src:url("${crimsonPro}") format("woff2");font-weight:400 700;font-display:block}
+      @font-face{font-family:"Crimson Pro";src:url("${crimsonProItalic}") format("woff2");font-weight:400 700;font-style:italic;font-display:block}`}
     />
     <style is:inline>
       html,
