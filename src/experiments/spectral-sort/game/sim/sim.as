@@ -8,6 +8,7 @@ import {
 } from "./events";
 
 export const STEP: f64 = 1.0 / 120.0;
+const ALIKE: i32 = 4;            // the longest row of one color that walks in
 const RADIUS: f64 = 0.46;
 export const REACH: f64 = RADIUS * 1.72;   // a shot hits a ghost that is this near to its way
 export const BOARD_X: f64 = 8.6;
@@ -107,6 +108,7 @@ export class Sim {
     private rng: Rng;
     private spawned: Array<i32> = [];
     private lastColor: Array<i32> = [];
+    private alike: Array<i32> = [];   // how many ghosts of the last color came one after the other
     private rushing: Array<bool> = [];
     private cool: f64 = 0;
     private blasts: i32 = 0;  // blasts that run now, one inside the other
@@ -125,6 +127,7 @@ export class Sim {
             this.lines.push(new Line(level.tracks[i]));
             this.spawned.push(0);
             this.lastColor.push(this.rng.int(this.colors));
+            this.alike.push(0);
             this.rushing.push(true);
         }
         this.held = this.rng.int(this.colors);
@@ -242,6 +245,9 @@ export class Sim {
             return;
         }
         let color = r.int(100) < lv.run ? this.lastColor[i] : r.int(this.colors);
+        // Long rows of one color are dull, because there is nothing to think about.
+        if (color == this.lastColor[i] && this.alike[i] >= ALIKE && this.colors > 1) { color = (color + 1 + r.int(this.colors - 1)) % this.colors; }
+        this.alike[i] = color == this.lastColor[i] ? this.alike[i] + 1 : 1;
         this.lastColor[i] = color;
         let kind = KIND_PLAIN, power = 0;
         let roll = r.int(100);

@@ -54,14 +54,15 @@ tools/              scripts that make the models, textures, sounds and icons
 ### Budgets
 
 - One 4-channel color target, no multisampling, no `discard`.
-- A vertex is 28 bytes. All 38 models have about 77,000 vertices and 89,000 triangles. Ghosts have a second, smaller
+- A vertex is 28 bytes. All 38 models have about 190,000 vertices and 235,000 triangles.
+  No model may have fewer than 100 triangles; `tools/pack.py` stops if one does. Ghosts have a second, smaller
   model (`_far`) that the shadow pass uses. Each model has its own buffers, because the runtime checks every draw against
   the largest index in its buffer.
 - Ghosts move with eight bones in the vertex shader (`posed` in `scene.wgsl`). `render/actor.as` holds the springs.
 - `textures/surfaces.webp` has eight surfaces. `render/textures.as` makes its mip levels on the GPU.
 - `render/quality.as` lowers the pixel count in five steps when frames are late.
 - One script call must stay far below 200 ms. The hosts stop a script that takes longer.
-- Keep the `.riv` under 13 MB.
+- Keep the `.riv` under 17 MB.
 
 ## Levels
 
@@ -80,8 +81,9 @@ Work files go to `.spectral-art-work/` at the repository root (ignored), or to `
 1. `tools/fetch.py` downloads the floor and surface textures.
 2. `tools/ghosts.py`, `tools/props.py` and `tools/icons.py` make the models and icons without a window:
    `Blender -b --factory-startup -P tools/ghosts.py`. `tools/kit.py` has the shared parts.
-3. `tools/pack.py` writes `meshes.bin` and the textures. `tools/sfx.py` makes the sounds.
-4. `tools/audio.sh <music folder>` compresses the audio. The original music is in the git history of this folder.
+3. `tools/pack.py` writes `meshes.bin` and the textures. `tools/pack.py meshes` writes only the models.
+4. `tools/sfx.py` makes the sounds and `tools/audio.sh` compresses the long ones. `tools/music.py [song ...]` holds the
+   score of the six songs, plays it with its own instruments and writes the MP3 files.
 5. `tools/rml.py` writes the asset list in `game.rml`. Run it after you add or remove a file.
 
 Floor textures are from [Poly Haven](https://polyhaven.com), CC0: herringbone_parquet, diagonal_parquet,

@@ -40,7 +40,7 @@ fn tent(t: texture_2d<f32>, uv: vec2<f32>) -> vec3<f32> {
   o = 1.0 - (1.0 - o) * (1.0 - film(bloom * 0.85));
   let r = i.uv - 0.5;
   let edge = dot(r, r);
-  o *= 1.0 - edge * 0.75;
+  o *= 1.0 - edge * 0.55;
   o = mix(vec3<f32>(dot(o, vec3<f32>(0.3, 0.59, 0.11))), o, k.fx.w) * k.grade.rgb;
   o += vec3<f32>(0.55, 0.02, 0.03) * k.fx.x * smoothstep(0.08, 0.5, edge) + vec3<f32>(k.fx.y);
   o = pow(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(0.4545));

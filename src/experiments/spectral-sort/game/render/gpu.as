@@ -92,8 +92,7 @@ export class MeshPack {
             let end = i + 1 < n ? <i32>Buffer.readu32(b, row + 20) : vn;
             this.size.push(<u32>size);
             this.vb.push(new GPUBuffer(BufferUsage.vertex, <u32>((end - base) * VERTEX), b.slice(verts + base * VERTEX, verts + end * VERTEX), true));
-            let bytes = new ArrayBuffer((size * 2 + 3) & ~3);
-            for (let k = 0; k < size; k++) { Buffer.writeu16(bytes, <f64>(k * 2), Buffer.readu16(b, index + (first + k) * 2)); }
+            let bytes = b.slice(index + first * 2, index + (first + size + (size & 1)) * 2);
             this.ib.push(new GPUBuffer(BufferUsage.index, <u32>bytes.byteLength, bytes, true));
         }
     }

@@ -173,19 +173,24 @@ export class Stage {
     }
 
     private furnish(model: i32, slot: i32, level: Level, b: Batch): void {
-        let x = SLOT_X[slot] * (BOARD_X + 0.9), z = SLOT_Z[slot] * (BOARD_Z + 0.4);
-        for (let i = 0; i < level.tracks.length; i++) {
-            let t = level.tracks[i];
-            for (let d: f64 = 0; d < t.length; d += 0.5) {
-                t.at(d);
-                let dx = t.x - x, dz = t.z - z;
-                if (dx * dx + dz * dz < 2.6) { return; }
+        // Wide pieces need more room. A piece moves out a little until it is clear of all paths.
+        let clear: f64 = model == Model.organ || model == Model.fence ? 2.05 : 1.72, x: f64 = 0, z: f64 = 0, free = false;
+        for (let out: f64 = 0.94; out < 1.2 && !free; out += 0.05) {
+            x = SLOT_X[slot] * (BOARD_X + 0.9) * out; z = SLOT_Z[slot] * (BOARD_Z + 0.4) * out; free = true;
+            for (let i = 0; i < level.tracks.length && free; i++) {
+                let t = level.tracks[i];
+                for (let d: f64 = 0; d < t.length; d += 0.5) {
+                    t.at(d);
+                    let dx = t.x - x, dz = t.z - z;
+                    if (dx * dx + dz * dz < clear * clear) { free = false; break; }
+                }
             }
         }
+        if (!free) { return; }
         b.mesh(model);
         b.x = x; b.y = 0; b.z = z;
         b.yaw = Math.atan2(-x, -z + 7) + Math.sin(<f64>slot * 2.4) * 0.25;
-        b.wide = b.tall = 1.12;
+        b.wide = b.tall = 1.28;
         b.add();
         if (model == Model.candelabra || model == Model.candles || model == Model.pumpkin) { this.light(x, z); }
     }

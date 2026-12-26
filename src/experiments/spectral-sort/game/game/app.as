@@ -153,7 +153,7 @@ export class App {
             this.hint = mode == WEEKLY ? TWISTS[this.seed % 4] : "";
         }
         this.hintLeft = this.hint == "" ? 0 : 8;
-        this.sound.track(["music_a", "music_b", "music_c"][(mode == 0 ? this.level / PER_ROOM : this.seed) % 3]);
+        this.sound.track(this.sim.level.boss > 0 ? "music_boss" : ["music_a", "music_b", "music_c", "music_d"][(mode == 0 ? this.level / PER_ROOM : this.seed) % 4]);
         this.sound.play("start", 0.8);
         this.stage.scene.camera.intro = this.feedback.calm ? 0 : 1;
         this.show(Screen.play);

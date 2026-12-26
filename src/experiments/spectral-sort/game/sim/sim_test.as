@@ -85,15 +85,15 @@ export class SimTests extends Tests {
             });
         });
         group("line", () => {
-            test("a gap stops the front part and the tail closes it", (e) => {
+            test("the front part rolls back and closes a gap between different colors", (e) => {
                 let line = new Line(straight());
                 put(line, "01", 12); put(line, "23", 5);
                 let front = line.ghosts[0].d;
-                for (let i = 0; i < 240; i++) { line.move(0.01, STEP); }
-                e.that(line.ghosts[0].d).is(front);
-                near(e, line.ghosts[2].d, 7.4, 0.001);
-                for (let i = 0; i < 600; i++) { line.move(0.01, STEP); }
-                e.that(line.ghosts[0].d).greaterThan(front);
+                for (let i = 0; i < 30; i++) { line.move(0, STEP); }
+                e.that(line.ghosts[0].d).lessThan(front);
+                e.that(line.rushing).is(false);
+                for (let i = 0; i < 270; i++) { line.move(0, STEP); }
+                near(e, line.ghosts[2].d, 5, 0.001);
                 for (let i = 0; i + 1 < line.count; i++) { near(e, line.ghosts[i].d - line.ghosts[i + 1].d, SPACING, 0.001); }
             });
             test("equal colors at a gap pull the front part back as one body", (e) => {

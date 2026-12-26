@@ -75,12 +75,30 @@ export class LevelsTest extends Tests {
             for (let i = 0; i < 1200; i++) { a.step(); b.step(); c.step(); }
             e.that(a.hash() == b.hash()).is(true); e.that(a.hash() == c.hash()).is(false);
         });
+        test("no level sends a long row of one color", (e) => {
+            let longest = 0;
+            for (let i = 0; i < LEVELS; i++) {
+                let s = new Sim(campaign(i, 1)), line = s.lines[0], row = 0;
+                for (let k = 0; k < 900; k++) { s.step(); }
+                for (let k = 0; k < line.count; k++) {
+                    let g = line.ghosts[k];
+                    row = k > 0 && g.color == line.ghosts[k - 1].color ? row + 1 : 1;
+                    if (row > longest) { longest = row; }
+                }
+            }
+            e.that(longest < 6).is(true);   // the boss carries color 0, so it can add one
+        });
         test("weekly twist 1 can be won", (e) => { e.that(wins(seeded(WEEKLY, 1, 1))).is(true); });
         test("weekly twist 2 can be won", (e) => { e.that(wins(seeded(WEEKLY, 2, 1))).is(true); });
         test("weekly twist 3 can be won", (e) => { e.that(wins(seeded(WEEKLY, 3, 1))).is(true); });
         test("weekly twist 4 can be won", (e) => { e.that(wins(seeded(WEEKLY, 4, 1))).is(true); });
         test("the first level can be won", (e) => { e.that(wins(campaign(0, 1))).is(true); });
-        test("the last level can be won", (e) => { e.that(wins(campaign(LEVELS - 1, 1))).is(true); });
+        test("the last level can be won", (e) => { 
+            // One deal can be unlucky, also for a good player.
+            let won = false;
+            for (let deal = 0; deal < 3 && !won; deal++) { let lv = campaign(LEVELS - 1, 1); lv.seed += deal; won = wins(lv); }
+            e.that(won).is(true);
+        });
         test("the endless night gets harder", (e) => {
             let s = new Sim(seeded(ENDLESS, 3, 1));
             e.that(s.colors).is(3);

@@ -161,7 +161,7 @@ fn light(s: Surface, w: vec3<f32>) -> vec3<f32> {
   let nl = clamp((dot(s.n, l) + s.soft) / (1.0 + s.soft), 0.0, 1.0);
   let power = mix(5.0, 90.0, s.gloss);
   let edge = clamp(length(w.xz) * f.sky.w, 0.0, 1.0);
-  let pool = 1.0 - edge * edge * 0.92;
+  let pool = 1.0 - edge * edge * 0.80;
   let key = f.keyColor.rgb * sh * pool;
   var diffuse = mix(f.ground.rgb, f.sky.rgb, s.n.y * 0.5 + 0.5) * s.ao * (0.35 + 0.65 * pool) + key * nl;
   var spec = key * pow(clamp(dot(s.n, normalize(l + v)), 0.0, 1.0), power) * (0.04 + s.gloss * 0.9);
@@ -214,19 +214,34 @@ const TONE = array<f32, 8>(0.85, 1.2, 1.1, 1.1, 1.0, 1.1, 0.8, 1.0);
   if (kind > 4.5 && kind < 5.5) {
     // Stone blocks: red and green zigzag from joint to joint, blue is the tone.
     let joint = min(min(i.color.r, 1.0 - i.color.r), min(i.color.g, 1.0 - i.color.g));
-    s.base = vec3<f32>(0.75, 0.80, 1.0) * i.color.b * mix(0.22, 1.0, smoothstep(0.02, 0.14, joint));
+    s.base = vec3<f32>(0.75, 0.80, 1.0) * i.color.b * mix(0.25, 1.0, smoothstep(0.02, 0.09, joint));
     s.gloss = 0.1;
   }
   if (carpet > 0.5) {
-    // color.r runs across the runner, color.g zigzags along it.
-    let q = i.color.rg;
+    // color.r runs across the runner, color.g zigzags along it, and color.b at half the speed.
+    let q = i.color.rgb;
     let across = abs(q.x * 2.0 - 1.0);
-    let diamond = abs(across * 1.25 - q.y) ;
-    let band = smoothstep(0.80, 0.815, across) * (1.0 - smoothstep(0.90, 0.915, across));
-    let motif = smoothstep(0.10, 0.07, diamond) * step(across, 0.76) + smoothstep(0.22, 0.19, length(vec2<f32>(across * 1.3, q.y)));
-    let gold = clamp(band + motif * 0.55, 0.0, 1.0);
-    s.base = mix(f.runner.rgb * (0.85 + 0.3 * q.y), f.trim.rgb, gold);
-    s.gloss = gold * 0.45; s.metal = band * 0.5;
+    let w = (length(px) + length(py)) * 0.7 + 0.004;
+    // Border: a cord, a dark band with a row of beads, and a thin line.
+    let cord = smoothstep(0.93 - w, 0.93 + w, across);
+    let band = smoothstep(0.76 - w, 0.76 + w, across) * (1.0 - cord);
+    let bead = 1.0 - smoothstep(0.050 - w, 0.050 + w, length(vec2<f32>(across - 0.855, (abs(fract(q.y * 2.0) - 0.5)) * 0.35)));
+    let line = 1.0 - smoothstep(0.012, 0.012 + 2.0 * w, abs(across - 0.76));
+    // Field: a double lattice around medallions with petals. Every second medallion is a small star.
+    let d = abs(across / 0.76 - q.y);
+    let lattice = (1.0 - smoothstep(0.045, 0.045 + 2.5 * w, abs(d - 0.05))) * step(across, 0.76);
+    let m = vec2<f32>(q.x * 2.0 - 1.0, (1.0 - q.y) * 0.69);
+    let r = length(m); let turn8 = cos(atan2(m.y, m.x) * 8.0);
+    let big = smoothstep(0.45, 0.55, q.z);
+    let petal = mix(0.17, 0.25, big) + turn8 * mix(0.05, 0.045, big);
+    let flower = 1.0 - smoothstep(petal - w, petal + w, r);
+    let heart = 1.0 - smoothstep(0.075 - w, 0.075 + w, r);
+    let ringed = 1.0 - smoothstep(0.012, 0.012 + 2.0 * w, abs(r - petal * 0.62));
+    let gold = clamp(cord + band * bead + line + lattice * 0.42 + flower * (1.0 - heart) * mix(0.25, 0.85, ringed) + heart, 0.0, 1.0);
+    let inside = step(across / 0.76, q.y);
+    let field = f.runner.rgb * mix(0.62, 1.15, inside) * (1.0 - band * 0.62);
+    s.base = mix(field, f.trim.rgb * 0.78, gold);
+    s.gloss = gold * 0.5; s.metal = gold * 0.45;
   }
   s.base *= max(tone, 0.12);
   var c = light(s, i.world);

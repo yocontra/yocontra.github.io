@@ -6,12 +6,13 @@ here=os.path.dirname(os.path.abspath(__file__)); out=os.path.join(here,'..','gam
 ghosts='candle diver widow jester sheet host'.split()
 order=ghosts+'lantern door leaf post chainring hourglass arrow eye bomb candelabra candles books chair clock urn globe grave pumpkin tree topiary crate barrel pillar chest organ fence'.split()+[g+'_far' for g in ghosts]   # the order of Model in data/models.as
 V=28; v=b'';ix=b'';rows=[];base=0;tri=0
-for n in order:   # each model has its own indices from zero: first index, index count, first vertex
+for n in order:   # each model has its own indices from zero, and an even number of them: first index, index count, first vertex
     d=open(f'{work}/out/{n}.bin','rb').read();nv,ni=struct.unpack_from('<II',d);v+=d[8:8+nv*V]
-    rows.append((len(ix)//2,ni,base));ix+=d[8+nv*V:8+nv*V+ni*2];base+=nv;tri+=ni//3
-if len(ix)%4: ix+=b'\0\0'
+    assert ni>=300,f'{n} has only {ni//3} triangles, a model needs 100'
+    rows.append((len(ix)//2,ni,base));ix+=d[8+nv*V:8+nv*V+ni*2]+b'\0\0'*(ni%2);base+=nv;tri+=ni//3
 open(f'{out}/data/meshes.bin','wb').write(struct.pack('<III',len(rows),base,len(ix)//2)+b''.join(struct.pack('<III',*r) for r in rows)+v+ix)
 print(len(rows),'meshes',base,'vertices',tri,'triangles')
+if 'meshes' in sys.argv: sys.exit()   # python3 pack.py meshes: only the models
 os.makedirs(f'{out}/textures',exist_ok=True)
 for name,src in {'parquet':'herringbone_parquet','diagonal':'diagonal_parquet','boards':'wood_floor_worn','tiles':'floor_tiles_06','marble':'marble_01','stone':'monastery_stone_floor','cobble':'cobblestone_floor_04','earth':'forrest_ground_01'}.items():
     p=f'{work}/tex/{src}_'; s=(1024,1024)

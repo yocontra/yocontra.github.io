@@ -12,6 +12,8 @@ const TOUCH: f64 = 0.0001;
 const JOIN_TIME: f64 = 0.11;
 const PULL_ACCEL: f64 = 26;
 const PULL_MAX: f64 = 13;
+const ROLL_ACCEL: f64 = 5;     // colors that differ also close a gap, but slower
+const ROLL_MAX: f64 = 4.5;
 
 export class Ghost {
     id: i32 = 0;
@@ -66,9 +68,9 @@ export class Line {
         return SPACING * 0.5 * (a.size * a.span + b.size * b.span); }
     touching(i: i32): bool { return this.ghosts[i].d - this.ghosts[i + 1].d <= this.room(i) + TOUCH; }
 
-    /** True while a front part rushes back. */
+    /** True while a front part rushes back to its own color. */
     get rushing(): bool {
-        for (let i = 0; i < this.ghosts.length; i++) { if (this.ghosts[i].pull > 0) { return true; } }
+        for (let i = 0; i + 1 < this.ghosts.length; i++) { if (this.ghosts[i].pull > 0 && this.attracts(i)) { return true; } }
         return false;
     }
 
@@ -86,7 +88,7 @@ export class Line {
 
     /**
      * Moves the line. The tail part walks and pushes what it touches. A part in front of a gap
-     * stands still, or rushes back when the colors at the gap match.
+     * rolls back to close it, and rushes when the colors at the gap match.
      * Marks the ghost in front of a gap that closed in this step.
      */
     move(walk: f64, dt: f64): void {
@@ -117,8 +119,8 @@ export class Line {
             }
             if (g[i].d - need <= TOUCH) { continue; }
             g[i].gap = true;
-            if (!this.attracts(i)) { g[i].pull = 0; continue; }
-            g[i].pull = Math.min(PULL_MAX, g[i].pull + PULL_ACCEL * dt);
+            let rush = this.attracts(i);
+            g[i].pull = Math.min(rush ? PULL_MAX : ROLL_MAX, g[i].pull + (rush ? PULL_ACCEL : ROLL_ACCEL) * dt);
             let back = Math.min(g[i].pull * dt, g[i].d - need);
             // The touching part in front moves as one body.
             let lead = i;
