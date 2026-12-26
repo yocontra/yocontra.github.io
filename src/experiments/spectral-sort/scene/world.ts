@@ -14,7 +14,7 @@ import {
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three'
-import { GHOSTS, type ModelName } from '../config/models.ts'
+import type { ModelName } from '../config/models.ts'
 import type { Room } from '../config/rooms.ts'
 import type { Track } from '../simulation/track.ts'
 import { Batch, ModelBatch } from './batch.ts'
@@ -85,11 +85,11 @@ export class World {
     this.library = library
     this.materials = makeMaterials(library.surfaces)
     const make = (name: ModelName) => {
-      const ghost = GHOSTS.includes(name)
-      const far = ghost ? this.shape(`far_${name}`) : null
+      const { shapes } = library
+      const small = light ? shapes.get(`light_${name}`) : undefined
       return new ModelBatch(
-        this.shape(ghost && light ? `light_${name}` : name),
-        far,
+        small ?? this.shape(name),
+        shapes.get(`far_${name}`) ?? null,
         this.materials,
       )
     }

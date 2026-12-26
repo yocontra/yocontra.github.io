@@ -7,6 +7,8 @@ import { MODELS } from '../config/models.ts'
 const GHOSTS = 6
 /** Phones draw ghosts with this part of the triangles. */
 const LIGHT = 0.4
+const HEAVY = 2500 // triangles
+const FIRST_WALL = MODELS.indexOf('wall_panel')
 const LIGHT_ERROR = 0.02
 await MeshoptSimplifier.ready
 
@@ -102,8 +104,8 @@ for (let i = 0; i < count; i++) {
         .setMesh(doc.createMesh(title).addPrimitive(make(indices))),
     )
   add(name, index)
-  if (i < GHOSTS) {
-    const [light] = MeshoptSimplifier.simplifyWithAttributes(
+  const simple = (part: number, error: number): Uint16Array => {
+    const [out] = MeshoptSimplifier.simplifyWithAttributes(
       new Uint32Array(index),
       Float32Array.from(position, (p) => p / 32_767),
       3,
@@ -111,11 +113,20 @@ for (let i = 0; i < count; i++) {
       3,
       [0.4, 0.4, 0.4],
       null,
-      Math.floor((length * LIGHT) / 3) * 3,
-      LIGHT_ERROR,
+      Math.floor((length * part) / 3) * 3,
+      error,
     )
-    console.log(`${name}: ${length / 3} triangles, ${light.length / 3} on phones`)
-    add(`light_${name}`, new Uint16Array(light))
+    console.log(`${name}: ${length / 3} triangles, ${out.length / 3} in the small copy`)
+    return new Uint16Array(out)
+  }
+  // Phones draw light copies. The shadow of a heavy model comes from a rough one.
+  if (i < GHOSTS) {
+    add(`light_${name}`, simple(LIGHT, LIGHT_ERROR))
+  } else if (i < MODELS.length && length / 3 > HEAVY) {
+    add(`light_${name}`, simple(LIGHT, LIGHT_ERROR / 2))
+    if (i < FIRST_WALL) {
+      add(`far_${name}`, simple(0.12, 0.08))
+    }
   }
 }
 

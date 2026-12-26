@@ -578,17 +578,20 @@ export class Stage {
         Math.min(1, dt * 5)
       t.at(t.length)
       const yaw = this.doorYaw(t)
-      const c = Math.cos(yaw)
-      const s = Math.sin(yaw)
       const x = t.x + t.tx * 0.35
       const z = t.z + t.tz * 0.35
-      for (let side = -1; side <= 1; side += 2) {
+      // Both sides have doors, so the way out looks the same from everywhere.
+      for (let k = 0; k < 4; k++) {
+        const side = k % 2 === 0 ? -1 : 1
+        const face = k < 2 ? yaw : yaw + Math.PI
+        const c = Math.cos(face)
+        const s = Math.sin(face)
         const ox = side * 0.79 * DOOR
         const oz = 0.22
         b.x = x + ox * c + oz * s
         b.z = z + oz * c - ox * s
         b.y = t.y + 0.02
-        b.yaw = yaw + (side < 0 ? -this.doorOpen[i] * 1.75 : Math.PI + this.doorOpen[i] * 1.75)
+        b.yaw = face + (side < 0 ? -this.doorOpen[i] * 1.75 : Math.PI + this.doorOpen[i] * 1.75)
         b.wide = b.tall = DOOR
         b.add()
       }

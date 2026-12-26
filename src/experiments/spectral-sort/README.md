@@ -38,7 +38,7 @@ all sound from code.
 
 Each vertex has a kind, and `scene/shaders.ts` draws it: 0 cloth in the ghost color, 1 matte, 2 metal,
 3 flame, 4 polished, 5 stone blocks, 6 carpet, 7 wallpaper, 8 glazed tiles, 9 colored glass, 10 night
-window, 11 mirror, 12 the light behind the door.
+window, 11 mirror, 12 the light behind the door, 13 a painted portrait.
 
 ## Tests
 

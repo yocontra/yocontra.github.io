@@ -1,4 +1,4 @@
-"""Gets the free scans from Poly Haven, and grows rock and bark with Matsynth (https://github.com/xirtus/Matsynth, MPL-2.0; MATSYNTH is its program)."""
+"""Gets the free scans from Poly Haven, and grows rock and bark with Matsynth (https://github.com/xirtus/Matsynth at 43de6b6, MPL-2.0; MATSYNTH is its program)."""
 import json,sys,os,shutil,hashlib,subprocess,urllib.request
 from concurrent.futures import ThreadPoolExecutor
 UA={'User-Agent':'asset-fetch/1.0'}
@@ -24,7 +24,7 @@ os.makedirs(root,exist_ok=True)
 with ThreadPoolExecutor(5) as ex:
     for r in ex.map(one,sys.argv[1:] or SCANS): print(r)
 if not sys.argv[1:]:
-    tool=os.environ.get('MATSYNTH') or shutil.which('matsynth') or sys.exit('Matsynth is missing: cargo install --git https://github.com/xirtus/Matsynth')
+    tool=os.environ.get('MATSYNTH') or shutil.which('matsynth') or sys.exit('Matsynth is missing: cargo install --git https://github.com/xirtus/Matsynth --rev 43de6b6')
     for g in GROWN:
         subprocess.run([tool,'preset',g,'--size','1024','--out',root],check=True)
         for a,b in (('diff','diff'),('nor_gl','nor')): os.replace(f'{root}/{g}_{a}_1k.png',f'{root}/{g}_{b}.png')

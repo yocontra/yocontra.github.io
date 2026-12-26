@@ -28,7 +28,7 @@ function useCount(to: number): number {
 
 function detail(s: Snapshot, won: boolean): string {
   if (!(won || s.endless)) {
-    return `${Math.round(s.progress * 100)}% of the procession came through`
+    return `You freed ${Math.round(s.progress * 100)}% of the procession`
   }
   return s.bestCombo > 1 ? `Best chain x${s.bestCombo}  ·  Aim ${s.aim}%` : `Aim ${s.aim}%`
 }

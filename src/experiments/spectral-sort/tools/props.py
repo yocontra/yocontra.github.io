@@ -45,12 +45,14 @@ def door(b):        # the way out; ghosts walk in from the front
         for k in range(4): b.box((s*.98 + .006*(-1)**k, 0, .455 + k*.302), (.37 + .012*(k % 2), .47, .288), STONE2 if k % 2 else STONE, .032)
         b.box((s*.98, 0, 1.62), (.52, .62, .12), STONE, .035); b.box((s*.98, 0, 1.535), (.44, .54, .06), STONE2, .02)
         b.lathe([(.10, 0), (.16, .04), (.12, .09), (.10, .12), (.20, .22), (.215, .28), (.15, .37), (.17, .39), (0, .40)], 14, IRON, mat=Matrix.Translation((s*.98, 0, 1.68)), curve=2); flame(b, s*.98, 0, 2.02, 1.7)
-        b.ball((s*.98, -.255, 1.06), 1, BRASS, 12, 7, (.085, .05, .11)); b.torus((s*.98, -.32, 1.00), .060, .013, BRASS, 16, 6, X(math.pi/2 - .3))
+        for f in (-1, 1): b.ball((s*.98, f*.255, 1.06), 1, BRASS, 12, 7, (.085, .05, .11)); b.torus((s*.98, f*.32, 1.00), .060, .013, BRASS, 16, 6, X(math.pi/2 + f*.3))
     pts = arch(.86, 1.30)
     for p, q in zip(pts, pts[1:]):
         c = ((p[0]+q[0])/2, 0, (p[1]+q[1])/2); b.box(c, (.40, .50, .30), STONE, .035, Y(-math.atan2(c[2]-1.30, c[0])))
-    b.box((0, -.05, 2.24), (.36, .60, .42), STONE, .05); b.ball((0, -.36, 2.27), 1, SKIN, 10, 7, (.13, .10, .15))
-    for s in (-1, 1): b.ball((s*.05, -.45, 2.29), .034, DARK, 6, 4)
+    b.box((0, 0, 2.24), (.36, .68, .42), STONE, .05)
+    for f in (-1, 1):    # the same face and rings on both sides, because some paths show the back
+        b.ball((0, f*.35, 2.27), 1, SKIN, 10, 7, (.13, .10, .15))
+        for s in (-1, 1): b.ball((s*.05, f*.44, 2.29), .034, DARK, 6, 4)
     # The light fills the opening on both sides.
     ring = [(-.80, .02), (.80, .02)] + arch(.80, 1.28, 17); part = (12, (.25, .55, 1), PLASTER)
     for side in (-1, 1):
