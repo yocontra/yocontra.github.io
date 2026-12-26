@@ -1,3 +1,4 @@
+import { isCoarsePointer } from '../../shared/platform/device.ts'
 import {
   campaign,
   DAILY,
@@ -18,7 +19,6 @@ import { Stage } from '../scene/stage.ts'
 import type { World } from '../scene/world.ts'
 import { Bot } from '../simulation/bot.ts'
 import { type Level, PLAYING, Sim, STEP, WON } from '../simulation/sim.ts'
-import { isCoarsePointer } from '../../shared/platform/device.ts'
 import { sound } from './audio.ts'
 import { Feedback } from './feedback.ts'
 import { haptics } from './haptics.ts'

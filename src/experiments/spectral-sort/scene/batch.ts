@@ -155,8 +155,8 @@ function findFlames(shape: ModelShape): { flames: Flame[]; solid: number[] } {
   const { position, aRig, aKind } = shape.attributes
   const solid: number[] = []
   const parent = new Map<string, string>()
-  const root = (key: string): string => {
-    let k = key
+  const root = (corner: string): string => {
+    let k = corner
     while ((parent.get(k) ?? k) !== k) {
       k = parent.get(k) ?? k
     }

@@ -57,7 +57,8 @@ export class Camera {
     let best = 0
     let tilt = WIDE
     // A finger needs large ghosts, so a touch screen can look more from above. That makes the far row larger.
-    for (const t of w < h ? [TALL] : touch ? STEEPER : [WIDE]) {
+    const wide = touch ? STEEPER : [WIDE]
+    for (const t of w < h ? [TALL] : wide) {
       this.tilt = t
       const size = this.approach(free, paths)
       if (size > best * 1.03) {

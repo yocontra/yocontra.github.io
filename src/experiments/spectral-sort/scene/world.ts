@@ -110,7 +110,7 @@ export class World {
         shapes.get(`far_${name}`) ?? null,
         this.materials,
         8,
-        !name.startsWith('wall_') && !FLAT.includes(name),
+        !(name.startsWith('wall_') || FLAT.includes(name)),
       )
     }
     // The front is drawn first, so that no pixel behind it is computed.
@@ -210,7 +210,7 @@ fSurface = texture2D(uFloor, vFloor).rgb;`,
         )
         .replace(
           '#include <aomap_fragment>',
-          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= mix(0.5, 0.4, uOutside); reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
+          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= 0.4; reflectedLight.directSpecular /= 1.0 + 3.5 * reflectedLight.directSpecular; reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
         )
         .replace(
           '#include <opaque_fragment>',

@@ -1,6 +1,7 @@
 // An authored path. Control points become a smooth curve, sampled at equal distances.
 // Points are x, y, z, hidden: y lifts bridges, hidden marks tunnels that block shots.
 import { BOARD_X } from './sim.ts'
+
 const STEP: number = 0.05
 const STRIDE: number = 4
 const FINE: number = 48
