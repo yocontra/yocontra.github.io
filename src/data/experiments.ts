@@ -17,12 +17,12 @@ export const experiments: readonly Experiment[] = [
   {
     slug: 'spectral-sort',
     title: 'Spectral Sort',
-    date: '2026-12-19',
+    date: '2026-12-25',
     blurb:
-      'A photoreal séance-table marble shooter: fire spirit orbs into the winding chain, match three to release them, and keep the chain from the cloche.',
-    tags: ['game', 'rive', 'shader', 'audio'],
+      'Lead a parade of restless ghosts to rest. Aim the lantern, match three of a kind, and set off chains through twelve rooms of a haunted manor.',
+    tags: ['game', '3d', 'marble-shooter'],
     thumb: '/experiments/spectral-sort/thumb.webp',
-    hue: 255,
+    hue: 268,
   },
   {
     slug: 'flow',

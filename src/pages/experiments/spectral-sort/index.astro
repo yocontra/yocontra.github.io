@@ -1,55 +1,40 @@
 ---
 import cinzel from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url'
-import interTight from '@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2?url'
-import riveWasmUrl from '@rive-app/webgl2/rive.wasm?url'
-import Game from '~/experiments/spectral-sort/web/Game.tsx'
+import crimsonProItalic from '@fontsource-variable/crimson-pro/files/crimson-pro-latin-wght-italic.woff2?url'
+import crimsonPro from '@fontsource-variable/crimson-pro/files/crimson-pro-latin-wght-normal.woff2?url'
+import Root from '~/experiments/spectral-sort/Root.tsx'
 import Bare from '~/layouts/Bare.astro'
 ---
 
 <Bare
   title="Spectral Sort"
-  description="A photoreal 3D séance-table marble shooter: fire spirit orbs into the winding chain, match three or more to release them, and keep the chain from reaching the cloche. 12 chapters, Daily Séance, Weekly Haunt, Midnight Loop and the Spirit Album."
+  description="A procession of ghosts walks through a Victorian house. Shoot matching ghosts into the line and set them free before they reach the door."
+  image="/experiments/og/spectral-sort.png"
+  imageAlt="Spectral Sort — ghosts walk a carpet through a Victorian house"
+  imageWidth={1200}
+  imageHeight={630}
   viewport="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
   staticFavicon
+  icon="/experiments/spectral-sort/icon.svg"
+  appleIcon="/experiments/spectral-sort/apple-touch-icon.png"
 >
   <Fragment slot="head">
-    <meta name="theme-color" content="#050507" />
+    <meta name="theme-color" content="#0c0812" />
+    <link rel="manifest" href="/experiments/spectral-sort/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Spectral Sort" />
-    <meta property="og:title" content="Spectral Sort" />
-    <meta
-      property="og:description"
-      content="A photoreal 3D séance-table marble shooter. Fire spirit orbs into the winding chain and match three to release them across 300 levels, Daily Séance, Weekly Haunt, Midnight Loop and the Spirit Album."
-    />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link
-      rel="preload"
-      href={riveWasmUrl}
-      as="fetch"
-      type="application/wasm"
-      crossorigin="anonymous"
-    />
     <link rel="preload" href={cinzel} as="font" type="font/woff2" crossorigin="anonymous" />
-    <link rel="preload" href={interTight} as="font" type="font/woff2" crossorigin="anonymous" />
-    <link
-      rel="preload"
-      href="/experiments/spectral-sort/spectral-sort.riv"
-      as="fetch"
-      type="application/octet-stream"
-      crossorigin="anonymous"
-    />
     <style
       is:inline
       set:html={`@font-face{font-family:Cinzel;src:url("${cinzel}");font-weight:400 900;font-display:swap}
-      @font-face{font-family:"Inter Tight";src:url("${interTight}");font-weight:100 900;font-display:swap}`}
+      @font-face{font-family:"Crimson Pro";src:url("${crimsonPro}");font-weight:400 700;font-display:swap}
+      @font-face{font-family:"Crimson Pro";src:url("${crimsonProItalic}");font-weight:400 700;font-style:italic;font-display:swap}`}
     />
     <style is:inline>
       html,
       body {
-        position: fixed;
-        inset: 0;
         margin: 0;
         padding: 0;
         width: 100%;
@@ -57,225 +42,149 @@ import Bare from '~/layouts/Bare.astro'
         overflow: hidden;
         overscroll-behavior: none;
         touch-action: none;
-        background: #050507;
-        -webkit-text-size-adjust: 100%;
-        -webkit-tap-highlight-color: transparent;
-        -webkit-touch-callout: none;
-        -webkit-user-select: none;
-        user-select: none;
+        background: #0d0912;
       }
       #spectral-splash {
-        position: fixed;
+        position: absolute;
         inset: 0;
-        z-index: 0;
+        z-index: 100;
         display: grid;
         place-items: center;
-        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
-          max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-        background:
-          radial-gradient(
-            ellipse 90% 70% at 50% 42%,
-            rgba(214, 154, 74, 0.22),
-            rgba(90, 52, 24, 0.14) 38%,
-            transparent 70%
-          ),
-          radial-gradient(ellipse at center, #1a130d 0%, #0c0907 52%, #050507 100%);
-        color: #e9d9b6;
-        opacity: 1;
-        transition: opacity 360ms ease-out;
+        background: radial-gradient(ellipse at center, #211635, #0d0912 68%);
+        transition: opacity 240ms ease-out;
       }
       #spectral-splash[data-ready] {
         opacity: 0;
         pointer-events: none;
       }
-      #spectral-splash[data-hidden] {
+      body:has([aria-label="Spectral Sort 3D renderer fallback"]) #spectral-splash {
         display: none;
       }
-      body:has([data-spectral-fallback]) #spectral-splash {
-        display: none;
-      }
-      .ss-splash-inner {
+      #spectral-splash > div {
+        width: min(74vw, 340px, 82dvh);
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 14px;
-        text-align: center;
+        filter: drop-shadow(0 12px 24px #06030bcc);
       }
-      .ss-splash-kicker {
-        margin: 0;
-        padding-left: 0.4em;
-        font-family: "Inter Tight", system-ui, -apple-system, sans-serif;
-        font-size: clamp(10px, 1.4vw, 12px);
-        font-weight: 500;
-        letter-spacing: 0.4em;
+      #spectral-splash .ss-splash-title {
+        font-family: Cinzel, Georgia, serif;
+        font-weight: 900;
+        font-size: clamp(22px, 4.4vw, 34px);
+        letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: rgba(214, 183, 124, 0.72);
-      }
-      .ss-splash-title {
+        color: #f5e1a4;
+        text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9);
         margin: 0;
-        padding-left: 0.16em;
-        font-family: Cinzel, "Times New Roman", serif;
-        font-weight: 500;
-        font-size: clamp(28px, 6.2vw, 60px);
-        letter-spacing: 0.16em;
-        color: #f0e0bd;
-        text-shadow:
-          0 0 28px rgba(226, 170, 84, 0.35),
-          0 2px 4px rgba(0, 0, 0, 0.7);
       }
-      .ss-splash-rule {
+      #spectral-splash span {
         position: relative;
-        width: min(180px, 42vw);
+        display: block;
+        width: 62%;
         height: 1px;
-        background: linear-gradient(90deg, transparent, rgba(214, 170, 96, 0.85), transparent);
+        background: linear-gradient(90deg, transparent, #c9a24b, transparent);
       }
-      .ss-splash-rule::after {
+      #spectral-splash span::after {
         content: "";
         position: absolute;
-        top: 50%;
+        width: 7px;
+        height: 7px;
+        background: #fde68a;
+        box-shadow: 0 0 10px #fbbf24a3;
         left: 50%;
-        width: 6px;
-        height: 6px;
-        background: #e7c47e;
-        box-shadow: 0 0 10px rgba(231, 196, 126, 0.8);
-        transform: translate(-50%, -50%) rotate(45deg);
-      }
-      .ss-splash-sub {
-        margin: 0;
-        font-family: "Inter Tight", system-ui, -apple-system, sans-serif;
-        font-size: clamp(12px, 1.6vw, 14px);
-        letter-spacing: 0.16em;
-        color: rgba(226, 210, 178, 0.62);
-        animation: ss-breathe 2.4s ease-in-out infinite;
-      }
-      @keyframes ss-breathe {
-        0%,
-        100% {
-          opacity: 0.55;
-        }
-        50% {
-          opacity: 0.95;
-        }
-      }
-      .ss-canvas {
-        position: fixed;
-        inset: 0;
-        z-index: 1;
-        display: block;
-        width: 100%;
-        height: 100%;
-        outline: 2px solid transparent;
-        outline-offset: -2px;
-        touch-action: none;
-        background: transparent;
-      }
-      .ss-canvas:focus-visible {
-        outline-color: #ffd99a;
-      }
-      .ss-sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        padding: 0;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        clip-path: inset(50%);
-        white-space: nowrap;
-        border: 0;
-      }
-      .ss-fallback {
-        position: fixed;
-        inset: 0;
-        z-index: 2;
-        display: grid;
-        place-items: center;
-        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
-          max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-        background:
-          radial-gradient(ellipse 80% 60% at 50% 38%, rgba(190, 128, 58, 0.2), transparent 70%),
-          #050507;
-        color: #e9d9b6;
-        font-family: "Inter Tight", system-ui, -apple-system, sans-serif;
-      }
-      .ss-fallback-card {
-        max-width: 440px;
-        padding: 32px 28px;
-        text-align: center;
-        border: 1px solid rgba(214, 170, 96, 0.28);
-        border-radius: 4px;
-        background: linear-gradient(180deg, rgba(28, 20, 13, 0.92), rgba(10, 8, 6, 0.96));
-        box-shadow:
-          0 24px 70px rgba(0, 0, 0, 0.65),
-          inset 0 1px 0 rgba(255, 236, 196, 0.08);
-      }
-      .ss-fallback-kicker {
-        margin: 0 0 10px;
-        font-size: 11px;
-        letter-spacing: 0.34em;
-        text-transform: uppercase;
-        color: rgba(214, 183, 124, 0.8);
-      }
-      .ss-fallback-title {
-        margin: 0 0 16px;
-        font-family: Cinzel, "Times New Roman", serif;
-        font-weight: 500;
-        font-size: clamp(24px, 5vw, 34px);
-        letter-spacing: 0.14em;
-        color: #f0e0bd;
-      }
-      .ss-fallback-body {
-        margin: 0 0 12px;
-        font-size: 15px;
-        line-height: 1.55;
-        color: rgba(238, 225, 198, 0.88);
-      }
-      .ss-fallback-hint {
-        margin: 0;
-        font-size: 12.5px;
-        line-height: 1.5;
-        color: rgba(214, 196, 162, 0.58);
-      }
-      .ss-fallback-retry {
-        margin-top: 20px;
-        padding: 11px 26px;
-        border: 1px solid rgba(231, 196, 126, 0.55);
-        border-radius: 999px;
-        background: linear-gradient(180deg, rgba(236, 185, 104, 0.96), rgba(190, 132, 56, 0.96));
-        color: #1b1208;
-        font: inherit;
-        font-size: 12.5px;
-        font-weight: 600;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        cursor: pointer;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      }
-      .ss-fallback-retry:hover {
-        filter: brightness(1.06);
-      }
-      .ss-fallback-retry:focus-visible {
-        outline: 2px solid #f0e0bd;
-        outline-offset: 3px;
+        transform: translate(-50%, -45%) rotate(45deg);
       }
       @media (prefers-reduced-motion: reduce) {
         #spectral-splash {
           transition: none;
         }
-        .ss-splash-sub {
-          animation: none;
-        }
       }
     </style>
   </Fragment>
 
-  <div id="spectral-splash" role="status" aria-live="polite" aria-label="Loading Spectral Sort">
-    <div class="ss-splash-inner">
-      <p class="ss-splash-kicker">Séance Table</p>
-      <h1 class="ss-splash-title">SPECTRAL SORT</h1>
-      <span class="ss-splash-rule" aria-hidden="true"></span>
-      <p class="ss-splash-sub">Summoning the séance…</p>
+  <div id="spectral-splash" role="status" aria-label="Loading Spectral Sort">
+    <div>
+      <svg viewBox="0 0 512 512" width="112" height="112" aria-hidden="true">
+        <defs>
+          <radialGradient id="ss-bg" cx="50%" cy="42%" r="74%">
+            <stop offset="0" stop-color="#4a2f73" />
+            <stop offset=".5" stop-color="#251640" />
+            <stop offset="1" stop-color="#0c0812" />
+          </radialGradient>
+          <radialGradient id="ss-halo">
+            <stop offset="0" stop-color="#ffd27a" stop-opacity=".85" />
+            <stop offset=".45" stop-color="#e8953a" stop-opacity=".28" />
+            <stop offset="1" stop-color="#e8953a" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="ss-gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffe9a8" />
+            <stop offset=".45" stop-color="#d79a35" />
+            <stop offset="1" stop-color="#7a4714" />
+          </linearGradient>
+          <linearGradient id="ss-cloth" x1=".2" y1="0" x2=".8" y2="1">
+            <stop offset="0" stop-color="#ffffff" />
+            <stop offset=".55" stop-color="#cfd6f6" />
+            <stop offset="1" stop-color="#8587c9" />
+          </linearGradient>
+          <linearGradient id="ss-fire" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff6cf" />
+            <stop offset=".5" stop-color="#ffc24a" />
+            <stop offset="1" stop-color="#f0701c" />
+          </linearGradient>
+        </defs>
+        <circle cx="256" cy="196" r="206" fill="url(#ss-halo)" />
+        <path
+          d="M82 300C60 190 120 76 256 60M430 300C452 190 392 76 256 60"
+          fill="none"
+          stroke="url(#ss-gold)"
+          stroke-width="20"
+          stroke-linecap="round"
+        />
+        <path
+          d="M256 24c26 32 34 50 34 66a34 34 0 0 1-68 0c0-16 10-34 34-66z"
+          fill="url(#ss-fire)"
+        />
+        <path
+          d="M256 128c-64 0-108 50-108 122v130h216V250c0-72-44-122-108-122z"
+          fill="url(#ss-cloth)"
+        />
+        <path
+          d="M176 250c0-52 24-90 62-102-54 6-78 48-78 104v120h22c-6-40-6-80-6-122z"
+          fill="#fff"
+          opacity=".55"
+        />
+        <ellipse cx="216" cy="244" rx="19" ry="27" fill="#1a1030" />
+        <ellipse cx="296" cy="244" rx="19" ry="27" fill="#1a1030" />
+        <circle cx="210" cy="234" r="7" fill="#fff" />
+        <circle cx="290" cy="234" r="7" fill="#fff" />
+        <path
+          d="M240 288c8 12 24 12 32 0"
+          fill="none"
+          stroke="#1a1030"
+          stroke-width="8"
+          stroke-linecap="round"
+        />
+        <ellipse cx="184" cy="284" rx="17" ry="10" fill="#f59ac0" opacity=".6" />
+        <ellipse cx="328" cy="284" rx="17" ry="10" fill="#f59ac0" opacity=".6" />
+        <path d="M66 336h380c-8 74-84 122-190 122S74 410 66 336z" fill="url(#ss-gold)" />
+        <path d="M58 322h396a14 14 0 0 1 0 28H58a14 14 0 0 1 0-28z" fill="#ffe3a0" />
+        <path
+          d="M116 384c30 34 80 52 140 52"
+          fill="none"
+          stroke="#fff0c4"
+          stroke-width="8"
+          stroke-linecap="round"
+          opacity=".7"
+        />
+        <path d="M196 456h120l22 30H174z" fill="#8a5419" />
+      </svg>
+      <p class="ss-splash-title">Spectral Sort</p>
+      <span aria-hidden="true"></span>
     </div>
   </div>
-  <Game client:only="react" />
+  <script is:inline>
+    document.querySelector('#spectral-splash').dataset.start = performance.now()
+  </script>
+  <Root client:only="react" />
 </Bare>

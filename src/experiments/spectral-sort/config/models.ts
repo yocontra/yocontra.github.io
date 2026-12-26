@@ -1,0 +1,67 @@
+// Order of the models in meshes.bin (see tools/pack.py).
+export const MODELS = [
+  'candle',
+  'diver',
+  'widow',
+  'jester',
+  'sheet',
+  'host',
+  'lantern',
+  'door',
+  'leaf',
+  'post',
+  'chain',
+  'hourglass',
+  'arrow',
+  'eye',
+  'bomb',
+  'candelabra',
+  'candles',
+  'books',
+  'chair',
+  'clock',
+  'urn',
+  'globe',
+  'grave',
+  'pumpkin',
+  'tree',
+  'topiary',
+  'crate',
+  'barrel',
+  'pillar',
+  'chest',
+  'organ',
+  'fence',
+  'stool',
+  'wall_panel',
+  'wall_portrait',
+  'wall_portraits',
+  'wall_window',
+  'wall_fire',
+  'wall_books',
+  'wall_stone',
+  'wall_arch',
+  'wall_stained',
+  'wall_planks',
+  'wall_round',
+  'wall_tiles',
+  'wall_range',
+  'wall_glass',
+  'wall_mirror',
+  'wall_gears',
+  'wall_dial',
+  'hedge',
+  'mausoleum',
+  'bare_tree',
+  'corner',
+  'corner_stone',
+] as const
+export type ModelName = (typeof MODELS)[number]
+
+/** The models of ghosts: one for each color, then the boss. */
+export const GHOSTS: readonly ModelName[] = ['candle', 'diver', 'widow', 'jester', 'sheet', 'host']
+
+/** Match colors in linear light, in the order of the ghost models. */
+export const COLOR_R: readonly number[] = [1.0, 0.012, 0.36, 0.9, 0.2]
+export const COLOR_G: readonly number[] = [0.2, 0.22, 0.07, 0.03, 0.74]
+export const COLOR_B: readonly number[] = [0.01, 0.95, 0.9, 0.08, 0.16]

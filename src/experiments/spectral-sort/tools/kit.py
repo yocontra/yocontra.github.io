@@ -98,24 +98,44 @@ class Build:
                 row.append(s.vert(m @ Vector(((R*k + r*math.cos(b))*math.cos(a), (R*k + r*math.cos(b))*math.sin(a), r*math.sin(b) + dz))))
             rows.append(row)
         s.grid(rows, part, TAU*R, [TAU*r*j/sub for j in range(sub + 1)])
-    def box(s, c, size, part, bevel=.03, rot=None):
-        """A box with rounded corners that catch the light."""
-        x, y, z = (k/2 for k in size); b = min(bevel, x*.9, y*.9, z*.9); old = s.smooth; s.smooth = False
-        m = Matrix.Translation(Vector(c)) @ (rot or Matrix()); k = b*.3
-        def ring(ex, ey, h, b): return [s.vert(m @ Vector(p)) for p in ((-ex+b, -ey, h), (ex-b, -ey, h), (ex, -ey+b, h), (ex, ey-b, h), (ex-b, ey, h), (-ex+b, ey, h), (-ex, ey-b, h), (-ex, -ey+b, h))]
-        rows = [ring(x-b, y-b, -z, k), ring(x-k, y-k, -z+k, k), ring(x, y, -z+b, b), ring(x, y, z-b, b), ring(x-k, y-k, z-k, k), ring(x-b, y-b, z, k)]
-        for a, q in zip(rows, rows[1:]):
-            for i in range(8): s.quad([a[i], a[(i+1) % 8], q[(i+1) % 8], q[i]], part)
-        s.quad(rows[0][::-1], part); s.quad(rows[-1], part); s.smooth = old
-    def slab(s, outline, y, depth, part):
-        """An upright flat shape from x, z points, counterclockwise when seen from the front (-Y)."""
-        old = s.smooth; s.smooth = False; mx = sum(p[0] for p in outline)/len(outline); mz = sum(p[1] for p in outline)/len(outline); b = min(.018, depth*.3)
-        row = lambda y, e: [s.vert((x + (mx - x)*e, y, z + (mz - z)*e)) for x, z in outline]
-        rows = [row(y - depth/2, b*2.4), row(y - depth/2 + b, 0), row(y + depth/2 - b, 0), row(y + depth/2, b*2.4)]
-        s.quad(rows[0], part); s.quad(rows[3][::-1], part)
+    def box(s, c, size, part, bevel=.03, rot=None, n=2):
+        """A box with round edges and corners. n is the number of steps of each edge."""
+        x, y, z = (k/2 for k in size); b = min(bevel, x*.95, y*.95, z*.95); m = Matrix.Translation(Vector(c)) @ (rot or Matrix()); rows = []
+        for top in (-1, 1):
+            for k in (range(n + 1) if top < 0 else range(n, -1, -1)):
+                r = b*math.sin(math.pi/2*k/n); h = top*(z - b + b*math.cos(math.pi/2*k/n)); row = []
+                for q in range(4):
+                    cx, cy = ((1, 1), (-1, 1), (-1, -1), (1, -1))[q]; at = lambda a: s.vert(m @ Vector((cx*(x - b) + r*math.cos(a), cy*(y - b) + r*math.sin(a), h)))
+                    row += [at(0)]*(n + 1) if r < 1e-7 else [at(math.pi/2*(q + i/n)) for i in range(n + 1)]
+                rows.append(row)
+        w = len(rows[0])
+        for f, g in zip(rows, rows[1:]):
+            for i in range(w): s.quad([f[i], f[(i+1) % w], g[(i+1) % w], g[i]], part)
+        s.quad(rows[0][::-1], part); s.quad(rows[-1], part)
+    def slab(s, outline, y, depth, part, bevel=.018, fillet=.02, n=2, mat=None):
+        """An upright flat shape from x, z points, counterclockwise when seen from the front (-Y). Its corners and edges are round."""
+        P = [Vector(p) for p in outline]; pts = []
+        for i, p in enumerate(P):    # round corners; almost straight ones stay
+            u, v = P[i-1] - p, P[(i+1) % len(P)] - p; k = u.angle(v); t = min(fillet/max(.05, math.tan(k/2)), u.length*.45, v.length*.45)
+            if k > 2.75 or fillet <= 0: pts.append(p); continue
+            a, b = p + u.normalized()*t, p + v.normalized()*t; pts += [a*(1-q)**2 + p*2*q*(1-q) + b*q*q for q in (j/(n + 1) for j in range(n + 2))]
+        N = len(pts); out = []
+        for i in range(N):    # the direction to the outside at each point
+            d, e = (pts[i] - pts[i-1]).normalized(), (pts[(i+1) % N] - pts[i]).normalized(); q = Vector((d.y + e.y, -d.x - e.x)); q.normalize(); out.append(q / max(.5, q.dot(Vector((d.y, -d.x)))))
+        b = min(bevel, depth*.48); m = mat or Matrix(); T = [math.pi/2*k/n for k in range(n + 1)]
+        row = lambda h, e: [s.vert(m @ Vector((p.x - q.x*e, h, p.y - q.y*e))) for p, q in zip(pts, out)]
+        rows = [row(y - depth/2 + b*(1 - math.sin(t)), b*(1 - math.cos(t))) for t in T[::-1]] + [row(y + depth/2 - b*(1 - math.sin(t)), b*(1 - math.cos(t))) for t in T]
+        s.quad(rows[0], part); s.quad(rows[-1][::-1], part)
         for f, k in zip(rows, rows[1:]):
-            for i in range(len(f)): j = (i+1) % len(f); s.quad([f[i], k[i], k[j], f[j]], part)
-        s.smooth = old
+            for i in range(N): j = (i+1) % N; s.quad([f[i], k[i], k[j], f[j]], part)
+    def tufts(s, c, R, count, size, part, r, squash=1.0, up=.35):
+        """Folded leaves that stand out from a ball."""
+        for i in range(count):
+            z = 1 - 2*(i + .5)/count; a = i*2.39996; q = math.sqrt(1 - z*z); d = Vector((math.cos(a)*q, math.sin(a)*q, z*squash)).normalized(); o = Vector(c) + d*R*r.uniform(.94, 1.03)
+            t = (Vector((0, 0, 1)).cross(d) + Vector((r.uniform(-.6, .6), r.uniform(-.6, .6), r.uniform(-.3, .3)))).normalized(); l = (d.cross(t)*r.choice((-1, 1)) + d*up + Vector((0, 0, r.uniform(-.2, .4)))).normalized(); t = l.cross(d).normalized(); k = size*r.uniform(.8, 1.2)
+            A, B, C, D, E = (s.vert(p) for p in (o, o + l*k*.5 + t*k*.30 + d*k*.05, o + l*k + d*k*.16, o + l*k*.5 - t*k*.30 + d*k*.05, o + l*k*.5 + d*k*.17))
+            for f in ((A, B, E), (B, C, E), (C, D, E), (D, A, E)):
+                w = (f[1].co - f[0].co).cross(f[2].co - f[0].co); s.quad(list(f) if w.dot(d) > 0 else list(f)[::-1], part)
 
 def folds(n, depth, scallop, seed=1):
     """Cloth folds with sharp valleys. They are deep at the hem and vanish at the shoulders."""
@@ -144,6 +164,14 @@ def pack(b, path, tint=(1, 1, 1), reach=.55, rays=48, eye=0.0):
     """Bakes occlusion, writes the game file (y up, 28 bytes for each vertex) and returns a preview mesh. eye is the height of the eyes."""
     bm = b.bm
     bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.normal_update()
+    # Weighted normals: large faces decide the direction, so flat sides stay flat and round edges catch the light.
+    bm.verts.index_update(); soft = [Vector() for _ in bm.verts]
+    for f in bm.faces:
+        if f.smooth:
+            area = f.calc_area()
+            for l in f.loops: soft[l.vert.index] += f.normal*area*l.calc_angle()
+    for n in soft: n.normalize()
+    shown = []
     tree = BVHTree.FromBMesh(bm); rnd = random.Random(4); dirs = []
     while len(dirs) < rays:
         d = Vector([rnd.uniform(-1, 1) for _ in range(3)])
@@ -168,7 +196,7 @@ def pack(b, path, tint=(1, 1, 1), reach=.55, rays=48, eye=0.0):
     for f in bm.faces:
         kind, rgb, layer = b.mats[f[b.part]]; m = low[f[b.part]]
         for l in f.loops:
-            v = l.vert; n = v.normal if f.smooth else f.normal; u = l[b.uv].uv; uv = (u.x - math.floor(m[0]), u.y - math.floor(m[1]))
+            v = l.vert; n = soft[v.index] if f.smooth else f.normal; shown.append(n.copy()); u = l[b.uv].uv; uv = (u.x - math.floor(m[0]), u.y - math.floor(m[1]))
             k = (v.index, f[b.part], round(uv[0], 3), round(uv[1], 3), None if f.smooth else tuple(round(c, 2) for c in n))
             if k not in seen:
                 seen[k] = len(out); out.append((v.co.copy(), n.copy(), kind, rgb, bake(v.co, n), uv, layer, v[b.bone], v[b.weight]))
@@ -181,7 +209,7 @@ def pack(b, path, tint=(1, 1, 1), reach=.55, rays=48, eye=0.0):
             h.write(struct.pack('<3f4b4B2H4B', c.x, c.z, -c.y, q(n.x), q(n.z), q(-n.y), kind, *(round(255*min(1, x)**.5) for x in rgb), round(a*255),
                                 *(min(65535, max(0, round(t/16*65535))) for t in uv), layer, bone, round(255*max(0, min(1, w))), round(eye/2*255)))
         h.write(struct.pack('<%dH' % len(idx), *idx))
-    me = bpy.data.meshes.new(os.path.basename(path)); bm.to_mesh(me); wide = max(math.hypot(v.co.x, v.co.y) for v in bm.verts); bm.free()
+    me = bpy.data.meshes.new(os.path.basename(path)); bm.to_mesh(me); me.normals_split_custom_set(shown); wide = max(math.hypot(v.co.x, v.co.y) for v in bm.verts); bm.free()
     return me, len(me.polygons), len(out), round(wide, 3)
 
 class Stage:

@@ -332,7 +332,9 @@
       }
     },
     {
-      "includes": ["src/experiments/{shared,moonbell-manor,spirit-siege}/**/*.{ts,tsx}"],
+      "includes": [
+        "src/experiments/{shared,moonbell-manor,spirit-siege,spectral-sort}/**/*.{ts,tsx}"
+      ],
       "linter": {
         "rules": {
           "correctness": {
@@ -350,6 +352,61 @@
           "suspicious": {
             "noReactSpecificProps": "off",
             "noUnknownAttribute": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/experiments/spectral-sort/tools/**"],
+      "javascript": {
+        "globals": ["Bun"]
+      },
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/experiments/spectral-sort/styles.css", "tests/spectral-sort*.test.ts"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          },
+          "style": {
+            "noExcessiveLinesPerFile": "off"
+          },
+          "suspicious": {
+            "noMisplacedAssertion": "off",
+            "useExpect": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/experiments/spectral-sort/{config,simulation,scene,platform,tools}/**/*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off",
+            "noExcessiveLinesPerFunction": "off",
+            "useMaxParams": "off"
+          },
+          "style": {
+            "noExcessiveClassesPerFile": "off",
+            "noExcessiveLinesPerFile": "off",
+            "noMultiAssign": "off",
+            "noNonNullAssertion": "off",
+            "useExplicitLengthCheck": "off",
+            "useForOf": "off"
+          },
+          "suspicious": {
+            "noUnnecessaryConditions": "off"
           }
         }
       }

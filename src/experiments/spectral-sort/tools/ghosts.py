@@ -144,5 +144,5 @@ if __name__ in ('__main__', 'art'):
     st = Stage('GHOSTS')
     for i, (fn, (col, eye)) in enumerate(COLORS.items()):
         b = Build(.42); fn(b); print('MESH far', fn.__name__, *pack(b, os.path.join(OUT, fn.__name__ + '_far.bin'), col, eye=eye, rays=8)[1:])
-        b = Build(.74); fn(b); me, n, v, wide = pack(b, os.path.join(OUT, fn.__name__ + '.bin'), col, eye=eye); st.add(me, ((i - 2.5)*1.2, 0, 0), -.30); print('MESH', fn.__name__, n, 'triangles', v, 'vertices, radius', wide)
+        b = Build(1.0); fn(b); me, n, v, wide = pack(b, os.path.join(OUT, fn.__name__ + '.bin'), col, eye=eye); st.add(me, ((i - 2.5)*1.2, 0, 0), -.30); print('MESH', fn.__name__, n, 'triangles', v, 'vertices, radius', wide)
     st.shoot(os.path.join(OUT, 'sheet_ghosts.jpg'), (0, -5.6, 5.2), (0, 0, .60), 46, 1800, 640)

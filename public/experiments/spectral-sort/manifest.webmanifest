@@ -1,0 +1,34 @@
+{
+  "id": "/experiments/spectral-sort/",
+  "name": "Spectral Sort",
+  "short_name": "Spectral Sort",
+  "description": "Lead a parade of restless ghosts to rest. Aim the lantern, match three of a kind, and set off chains through twelve rooms of a haunted manor.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0c0812",
+  "theme_color": "#0c0812",
+  "categories": ["games", "puzzle"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

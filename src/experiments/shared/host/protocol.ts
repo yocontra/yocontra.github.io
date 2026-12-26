@@ -1,6 +1,11 @@
 import type { AppLifecycleState, GameSettings, SafeAreaInsets } from '../types.ts'
 
-export type ExpoGameId = 'moonbell-manor' | 'spirit-siege' | 'out-west' | 'out-west-frontier'
+export type ExpoGameId =
+  | 'moonbell-manor'
+  | 'spirit-siege'
+  | 'spectral-sort'
+  | 'out-west'
+  | 'out-west-frontier'
 export type PreferredOrientation = 'landscape' | 'portrait' | 'any'
 export type GameErrorSource = 'webgl-context-lost' | 'canvas-boundary' | 'startup' | 'runtime'
 

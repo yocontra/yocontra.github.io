@@ -1,0 +1,61 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useAppLifecycle } from '../shared/platform/device.ts'
+import { Game } from './Game.tsx'
+import { sound } from './platform/audio.ts'
+import { director } from './platform/director.ts'
+import { useControls } from './platform/input.ts'
+import { saveStore } from './platform/save.ts'
+import { Hud } from './ui/Hud.tsx'
+import { PauseCard } from './ui/PauseCard.tsx'
+import { ResultCard } from './ui/ResultCard.tsx'
+import { RoomMap } from './ui/RoomMap.tsx'
+import { SettingsCard } from './ui/SettingsCard.tsx'
+import { TitleScreen } from './ui/TitleScreen.tsx'
+
+/** The page shows a splash until the first picture is there. */
+function useSplash(ready: boolean): void {
+  useEffect(() => {
+    const splash = document.querySelector<HTMLElement>('#spectral-splash')
+    if (!(ready && splash)) {
+      return
+    }
+    splash.dataset.ready = ''
+    const t = globalThis.setTimeout(() => splash.remove(), 700)
+    return () => globalThis.clearTimeout(t)
+  }, [ready])
+}
+
+export default function App() {
+  const s = useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot)
+  const [drawn, setDrawn] = useState(false)
+  const onRendered = useCallback(() => setDrawn(true), [])
+  const root = useRef<HTMLDivElement>(null)
+  useSplash(drawn && s.ready)
+  useControls(root)
+  useEffect(() => sound.listen(), [])
+  useEffect(() => saveStore.subscribe((save) => director.applySettings(save.settings)), [])
+  useAppLifecycle(
+    () => {
+      sound.sleep(true)
+      director.pause()
+    },
+    () => sound.sleep(false),
+  )
+
+  const inPlay = s.screen === 'play' || s.screen === 'pause'
+  const pausedSettings = s.screen === 'settings' && s.under === 'pause'
+  return (
+    <div className="spectral" ref={root} data-screen={s.screen}>
+      <Game onRendered={onRendered} />
+      <div className="sp-danger" data-on={s.danger && s.screen === 'play'} aria-hidden="true" />
+      {inPlay || pausedSettings ? <Hud s={s} live={s.screen === 'play'} /> : null}
+      {(s.screen === 'title' || (s.screen === 'settings' && s.under === 'title')) && (
+        <TitleScreen s={s} />
+      )}
+      {s.screen === 'rooms' && <RoomMap s={s} />}
+      {s.screen === 'pause' && <PauseCard s={s} />}
+      {(s.screen === 'won' || s.screen === 'lost') && <ResultCard s={s} />}
+      {s.screen === 'settings' && <SettingsCard />}
+    </div>
+  )
+}
