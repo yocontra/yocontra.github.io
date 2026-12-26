@@ -74,11 +74,7 @@ export class Line {
   }
 
   insert(i: number, g: Ghost): void {
-    this.ghosts.push(g)
-    for (let k = this.ghosts.length - 1; k > i; k--) {
-      this.ghosts[k] = this.ghosts[k - 1]
-    }
-    this.ghosts[i] = g
+    this.ghosts.splice(i, 0, g)
   }
 
   /** Room that ghosts i and i + 1 need between their centers. */

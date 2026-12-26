@@ -85,7 +85,10 @@ Pose placed() {
 }
 `
 
-/** Material kinds: cloth, matte, metal, glow, polish, stone blocks, carpet. */
+/**
+ * Material kinds: 0 cloth, 1 matte, 2 metal, 3 flame, 4 polish, 5 stone blocks, 6 carpet, 7 wallpaper, 8 tiles,
+ * 9 colored glass, 10 night window, 11 mirror, 12 the light behind the door, 13 portrait.
+ */
 export const SURFACE = /* glsl */ `
 varying vec3 vPlace;
 varying vec3 vWay;

@@ -11,12 +11,12 @@ const UNLOCK = ['pointerdown', 'touchend', 'keydown', 'click'] as const
 
 interface Deck {
   readonly element: HTMLAudioElement
-  gain: GainNode | null
+  readonly gain: GainNode
   level: number
   song: string
 }
 
-/** Plays effects and crossfades the songs. A song streams, so it starts at once and needs little memory. */
+/** Puts a song on a deck. */
 function cue(d: Deck, song: string): void {
   const file = url(song)
   if (file && d.song !== song) {
@@ -25,6 +25,7 @@ function cue(d: Deck, song: string): void {
   }
 }
 
+/** Plays effects and crossfades the songs. A song streams, so it starts at once and needs little memory. */
 export class Sound extends WebAudioEngineBase {
   effects = 0.9
   music = 0.7
@@ -186,7 +187,7 @@ export class Sound extends WebAudioEngineBase {
     this.decks.forEach((d, i) => {
       const live = i === this.now && this.music > 0
       d.level = Math.max(0, Math.min(1, d.level + (live ? dt : -dt) / FADE))
-      d.gain?.gain.setTargetAtTime(d.level * this.music * MUSIC * this.duck, ctx.currentTime, 0.02)
+      d.gain.gain.setTargetAtTime(d.level * this.music * MUSIC * this.duck, ctx.currentTime, 0.02)
       if (d.level === 0 && !d.element.paused) {
         d.element.pause()
       }

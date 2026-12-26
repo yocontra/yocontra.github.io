@@ -2,7 +2,6 @@
   --gold: #e9b863;
   --cream: #fff0d4;
   --dim: #c9b6a8;
-  --ink: #160d1c;
   --title: Cinzel, Georgia, serif;
   --body: "Crimson Pro", Georgia, serif;
   --unit: clamp(14px, 3.1vmin, 24px);
@@ -79,7 +78,6 @@
 }
 .sp-word[data-look="score"] {
   font-family: var(--body);
-  font-weight: 700;
 }
 .sp-slot {
   position: absolute;
@@ -129,9 +127,6 @@
 .sp-host i[data-on="true"] {
   background: radial-gradient(circle at 35% 30%, #ffd0a8, #ff5a3a 60%);
   box-shadow: 0 0 6px #ff6a4a;
-}
-.sp-host i[hidden] {
-  display: none;
 }
 .sp-danger {
   position: absolute;

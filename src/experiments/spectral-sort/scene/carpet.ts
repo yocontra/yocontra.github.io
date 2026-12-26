@@ -86,12 +86,6 @@ export class Carpet {
         aKind: new BufferAttribute(new Uint8Array(this.kinds), 4),
       },
     }
-    this.at = []
-    this.normals = []
-    this.paint = []
-    this.rig = []
-    this.kinds = []
-    this.index = []
   }
 
   /** Closes the tunnel where a path starts, with wedge stones around a middle stone. */

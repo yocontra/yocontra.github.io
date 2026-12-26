@@ -1,3 +1,4 @@
+// Every glowing bit: trails, bursts, rings, dust and the aim line.
 import {
   BufferAttribute,
   CustomBlending,
@@ -7,18 +8,16 @@ import {
   InterleavedBufferAttribute,
   Mesh,
   OneFactor,
-  OneMinusSrcAlphaFactor,
   ShaderMaterial,
   Vector3,
 } from 'three'
-// Every glowing bit: trails, bursts, rings, dust and the aim line.
 
 export const SOFT: number = 0
 export const RING: number = 1
 export const DISC: number = 2
 export const STAR: number = 3
 const MAX: number = 420
-const STRIDE: number = 12
+const STRIDE: number = 10
 
 class Bit {
   look = 0
@@ -64,8 +63,8 @@ export class Sparks {
     )
     g.setIndex([0, 1, 2, 0, 2, 3])
     g.setAttribute('aPlace', new InterleavedBufferAttribute(this.buffer, 4, 0))
-    g.setAttribute('aTint', new InterleavedBufferAttribute(this.buffer, 4, 4))
-    g.setAttribute('aLook', new InterleavedBufferAttribute(this.buffer, 4, 8))
+    g.setAttribute('aTint', new InterleavedBufferAttribute(this.buffer, 3, 4))
+    g.setAttribute('aLook', new InterleavedBufferAttribute(this.buffer, 3, 7))
     const material = new ShaderMaterial({
       uniforms: { uRight: { value: this.right }, uUp: { value: this.up } },
       vertexShader: SPARK_VERTEX,
@@ -75,7 +74,7 @@ export class Sparks {
       toneMapped: false,
       blending: CustomBlending,
       blendSrc: OneFactor,
-      blendDst: OneMinusSrcAlphaFactor,
+      blendDst: OneFactor,
     })
     this.mesh = new Mesh(g, material)
     this.mesh.frustumCulled = false
@@ -200,11 +199,11 @@ export class Sparks {
       p.size += p.grow * dt
       const u = p.age / p.life
       const f = Math.min(1, (1 - u) * (1 - u) * 1.6)
-      this.dot(p.look, p.x, p.y, p.z, p.size, p.r * f, p.g * f, p.b * f, 0, p.spin, 1, p.flat)
+      this.dot(p.look, p.x, p.y, p.z, p.size, p.r * f, p.g * f, p.b * f, p.spin, p.flat)
     }
   }
 
-  /** Draws one mark for this frame only. cover: 0 adds light, 1 hides what is behind it. */
+  /** Draws one mark for this frame only. */
   dot(
     look: number,
     x: number,
@@ -214,9 +213,7 @@ export class Sparks {
     r: number,
     g: number,
     b: number,
-    cover = 0,
     spin = 0,
-    stretch = 1,
     flat = false,
   ): void {
     if (this.count >= MAX) {
@@ -231,11 +228,9 @@ export class Sparks {
     d[o + 4] = r
     d[o + 5] = g
     d[o + 6] = b
-    d[o + 7] = cover
-    d[o + 8] = look
-    d[o + 9] = spin
-    d[o + 10] = stretch
-    d[o + 11] = flat ? 1 : 0
+    d[o + 7] = look
+    d[o + 8] = spin
+    d[o + 9] = flat ? 1 : 0
   }
 
   upload(): void {
@@ -254,25 +249,24 @@ export class Sparks {
 
 const SPARK_VERTEX = /* glsl */ `
 attribute vec4 aPlace;
-attribute vec4 aTint;
-attribute vec4 aLook;  // kind, spin, stretch, lies flat
+attribute vec3 aTint;
+attribute vec3 aLook;  // kind, spin, lies flat
 uniform vec3 uRight;
 uniform vec3 uUp;
 varying vec2 vAt;
-varying vec4 vTint;
+varying vec3 vTint;
 flat varying float vLook;
 void main() {
   float c = cos(aLook.y); float s = sin(aLook.y);
-  vec2 k = position.xy * vec2(1.0, aLook.z);
-  vec2 q = vec2(k.x * c - k.y * s, k.x * s + k.y * c) * aPlace.w;
-  vec3 r = mix(uRight, vec3(1.0, 0.0, 0.0), aLook.w);
-  vec3 u = mix(uUp, vec3(0.0, 0.0, -1.0), aLook.w);
+  vec2 q = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * aPlace.w;
+  vec3 r = mix(uRight, vec3(1.0, 0.0, 0.0), aLook.z);
+  vec3 u = mix(uUp, vec3(0.0, 0.0, -1.0), aLook.z);
   gl_Position = projectionMatrix * viewMatrix * vec4(aPlace.xyz + r * q.x + u * q.y, 1.0);
   vAt = position.xy; vTint = aTint; vLook = aLook.x;
 }`
 const SPARK_FRAGMENT = /* glsl */ `
 varying vec2 vAt;
-varying vec4 vTint;
+varying vec3 vTint;
 flat varying float vLook;
 void main() {
   float d = length(vAt);
@@ -280,6 +274,5 @@ void main() {
   if (vLook > 2.5) { a = clamp(0.055 / (abs(vAt.x * vAt.y) * 9.0 + 0.05) - 0.12, 0.0, 1.0) * clamp(1.0 - d, 0.0, 1.0); }
   else if (vLook > 1.5) { a = smoothstep(1.0, 0.72, d); }
   else if (vLook > 0.5) { a = smoothstep(0.13, 0.0, abs(d - 0.82)); }
-  // Alpha decides how much of the background stays: 0 adds light, 1 covers.
-  gl_FragColor = vec4(vTint.rgb * a, a * vTint.a);
+  gl_FragColor = vec4(vTint * a, 0.0);
 }`

@@ -144,7 +144,7 @@ function put(b: Batch, name: ModelName, x: number, z: number, yaw: number, size 
 /** The graveyard: hedges, a tomb and a row of dead trees. */
 function outside(tall: boolean, b: Batch): void {
   for (let i = -5; i <= 5; i++) {
-    if (Math.abs(i) > 0) {
+    if (i !== 0) {
       put(b, 'hedge', i * BAY, -WALL_Z - 0.6, 0)
     }
   }

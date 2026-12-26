@@ -20,10 +20,8 @@ export class Shape {
       const p = this.lines[i]
       const q: number[] = []
       for (let k = 0; k + 2 < p.length; k += 3) {
-        q.push(p[k] * sx)
-        q.push(p[k + 2] === 1 ? BRIDGE : 0.0)
-        q.push(p[k + 1] * sz)
-        q.push(k === 0 || p[k + 2] === 2 ? 1.0 : 0.0)
+        const tag = p[k + 2]
+        q.push(p[k] * sx, tag === 1 ? BRIDGE : 0, p[k + 1] * sz, k === 0 || tag === 2 ? 1 : 0)
       }
       out.push(new Track(q))
     }

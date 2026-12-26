@@ -91,7 +91,7 @@ function drawWords(places: readonly HTMLElement[], w: number, h: number): void {
     if (el.textContent !== word.text) {
       el.textContent = word.text
       el.dataset.look = word.text.startsWith('+') ? 'score' : 'word'
-      el.style.color = `#${(word.color & 0xff_ff_ff).toString(16).padStart(6, '0')}`
+      el.style.color = word.color
     }
     const t = word.age / word.life
     const size = unit * word.size
@@ -126,16 +126,17 @@ function drawHosts(places: readonly HTMLElement[]): void {
 }
 
 function drawCheer(el: HTMLElement | null): void {
+  if (!el) {
+    return
+  }
   const cheer = director.playing ? director.feedback?.cheer : null
-  if (!(el && cheer)) {
-    if (el) {
-      el.style.opacity = '0'
-    }
+  if (!cheer) {
+    el.style.opacity = '0'
     return
   }
   if (el.textContent !== cheer.text) {
     el.textContent = cheer.text
-    el.style.color = `#${(cheer.color & 0xff_ff_ff).toString(16).padStart(6, '0')}`
+    el.style.color = cheer.color
   }
   const { age, life } = cheer
   el.style.opacity = String(Math.min(1, age * 14) * Math.min(1, (life - age) * 4))

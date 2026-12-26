@@ -13,7 +13,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three'
-import type { ModelName } from '../config/models.ts'
+import { GHOSTS, type ModelName } from '../config/models.ts'
 import type { Room } from '../config/rooms.ts'
 import type { Track } from '../simulation/track.ts'
 import { Batch, ModelBatch } from './batch.ts'
@@ -32,7 +32,6 @@ const FLOOR_TONE = 0.72
 /** The color of the far mist in the graveyard. */
 const NIGHT_AIR = [0.035, 0.062, 0.095] as const
 const LAMP = Math.PI * 0.6
-const GHOSTS = new Set<ModelName>(['candle', 'diver', 'widow', 'jester', 'sheet', 'host'])
 const DEGREES = 180 / Math.PI
 
 /** Everything that three.js draws: the room, the models, the lights and the sparks. */
@@ -47,7 +46,6 @@ export class World {
   room: Room | null = null
   time = 0
   danger = 0
-  flash = 0
   /** False while the pictures of a new room load. */
   ready = false
   private readonly gl: WebGLRenderer
@@ -85,7 +83,7 @@ export class World {
     this.library = library
     this.materials = makeMaterials(library.surfaces)
     const make = (name: ModelName) => {
-      const ghost = GHOSTS.has(name)
+      const ghost = GHOSTS.includes(name)
       const far = ghost ? this.shape(`far_${name}`) : null
       return new ModelBatch(
         this.shape(ghost && light ? `light_${name}` : name),
@@ -224,15 +222,14 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
     this.scene.environment?.dispose()
     this.scene.environment = makeEnvironment(this.gl, room)
     this.scene.environmentIntensity = 0.75
-    this.scene.background = new Color().fromArray(room.ground).multiplyScalar(0.12)
     this.floorScale.value = room.scale
     const outside = room.walls.long.length === 0
     this.floor.geometry = outside ? this.ground : this.inside
     this.mist.visible = outside
     this.outdoors.value = outside ? 1 : 0
-    if (outside) {
-      this.scene.background = new Color(...NIGHT_AIR)
-    }
+    this.scene.background = outside
+      ? new Color(...NIGHT_AIR)
+      : new Color().fromArray(room.ground).multiplyScalar(0.12)
     const turn = ++this.turn
     const show = (map: Texture | null, surface: Texture | null) => {
       if (turn !== this.turn) {
@@ -260,7 +257,6 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
     this.carpets = tracks.map((t) => {
       const c = new ModelBatch(new Carpet(t).shape, null, this.materials, 1)
       const o = c.next()
-      c.data.fill(0)
       c.data.fill(1, o + 4, o + 7)
       c.data[o + 8] = 1
       c.data[o + 9] = 1
@@ -281,9 +277,6 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
     b: number,
   ): void {
     const l = this.lamps[i]
-    if (!l) {
-      return
-    }
     l.position.set(x, y, z)
     l.distance = Math.max(0.01, reach)
     l.color.setRGB(r, g, b)
@@ -330,7 +323,6 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
     for (const c of this.carpets) {
       c.dispose()
     }
-    this.floor.geometry.dispose()
     this.floor.material.dispose()
     this.materials.surface.dispose()
     this.materials.depth.dispose()

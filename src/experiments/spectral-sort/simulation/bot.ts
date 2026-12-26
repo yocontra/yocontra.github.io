@@ -19,7 +19,7 @@ export class Bot {
   private bestZ = 1
   private swap = false
 
-  /** Directions that it looks at in one step. The demo uses few, because a full look takes long without compiled code. */
+  /** Directions that it looks at in one step. The demo uses few, so that no frame takes long. */
   rays: number = RAYS
 
   constructor(sim: Sim, pace: number, error: number, seed: number, sight = 1) {

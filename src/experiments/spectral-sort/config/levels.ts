@@ -216,7 +216,6 @@ export function seeded(mode: number, seed: number, difficulty: number): Level {
     lv.colors = 3
     lv.veiled = 4
     lv.chained = 4
-    lv.candles = 3
     lv.speed *= 0.92
   }
   return lv

@@ -7,6 +7,9 @@ const TALL: number = 1.22
 const WIDE: number = 0.84
 const EDGE: number = 0.35
 
+/** A view along the floor: what it looks at to the right and toward the player, then angle and distance. */
+export type LowView = readonly [right: number, back: number, tilt: number, distance: number]
+
 export class Camera {
   yaw = 0 // 0 looks toward -z, half pi looks toward -x
   ex = 0
@@ -26,7 +29,7 @@ export class Camera {
   tilt: number = WIDE
   shake = 0
   zoom = 1
-  hero: readonly [x: number, z: number, tilt: number, distance: number] | null = null // the title looks along the floor
+  hero: LowView | null = null // the title looks along the floor
   intro = 0 // 1 at the start of a level: low and close, then it rises
   private w = 1
   private h = 1
@@ -98,48 +101,37 @@ export class Camera {
     const k = this.intro * this.intro * (3 - 2 * this.intro)
     const tilt = this.tilt - k * 0.42
     const yaw = this.yaw + k * 0.3
-    const sy = Math.sin(yaw)
-    const cy = Math.cos(yaw)
-    const flat = Math.cos(tilt)
-    const up = Math.sin(tilt)
     const s = this.shake * 0.16
-    const d = this.dist * this.zoom * (1 - k * 0.38)
-    const tx = sy * this.rise + Math.sin(time * 71) * s
-    const tz = cy * this.rise + Math.sin(time * 83 + 1) * s
-    this.ty = 0
-    this.ex = tx + sy * flat * d
-    this.ey = up * d
-    this.ez = tz + cy * flat * d
-    this.fx = -sy * flat
-    this.fy = -up
-    this.fz = -cy * flat
-    this.rx = cy
-    this.rz = -sy
-    this.ux = -sy * up
-    this.uy = flat
-    this.uz = -cy * up
-    this.tx = tx
-    this.tz = tz
+    this.look(
+      Math.sin(yaw) * this.rise + Math.sin(time * 71) * s,
+      0,
+      Math.cos(yaw) * this.rise + Math.sin(time * 83 + 1) * s,
+      yaw,
+      tilt,
+      this.dist * this.zoom * (1 - k * 0.38),
+    )
   }
 
-  /** A slow drift near the floor. x is to the right and z toward the player. */
-  private low(
-    [right, back, tilt, d]: readonly [number, number, number, number],
-    time: number,
-  ): void {
+  /** A slow drift near the floor. */
+  private low([right, back, tilt, d]: LowView, time: number): void {
+    const a = Math.sin(this.yaw)
+    const b = Math.cos(this.yaw)
     const yaw = this.yaw + Math.sin(time * 0.13) * 0.05
+    this.look(b * right + a * back, 1.5, -a * right + b * back, yaw, tilt, d)
+  }
+
+  /** Looks at a place from the distance d. */
+  private look(tx: number, ty: number, tz: number, yaw: number, tilt: number, d: number): void {
     const sy = Math.sin(yaw)
     const cy = Math.cos(yaw)
     const flat = Math.cos(tilt)
     const up = Math.sin(tilt)
-    const a = Math.sin(this.yaw)
-    const b = Math.cos(this.yaw)
-    this.tx = b * right + a * back
-    this.ty = 1.5
-    this.tz = -a * right + b * back
-    this.ex = this.tx + sy * flat * d
-    this.ey = this.ty + up * d
-    this.ez = this.tz + cy * flat * d
+    this.tx = tx
+    this.ty = ty
+    this.tz = tz
+    this.ex = tx + sy * flat * d
+    this.ey = ty + up * d
+    this.ez = tz + cy * flat * d
     this.fx = -sy * flat
     this.fy = -up
     this.fz = -cy * flat

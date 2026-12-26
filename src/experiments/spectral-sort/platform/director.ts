@@ -13,6 +13,7 @@ import {
 } from '../config/levels.ts'
 import { parade, walk } from '../config/parade.ts'
 import { makeRoom, type Room } from '../config/rooms.ts'
+import type { LowView } from '../scene/camera.ts'
 import { Stage } from '../scene/stage.ts'
 import type { World } from '../scene/world.ts'
 import { Bot } from '../simulation/bot.ts'
@@ -31,7 +32,7 @@ import {
   saveStore,
 } from './save.ts'
 
-export type ScreenName = 'title' | 'rooms' | 'play' | 'pause' | 'won' | 'lost' | 'settings'
+type ScreenName = 'title' | 'rooms' | 'play' | 'pause' | 'won' | 'lost' | 'settings'
 
 /** What React shows. A new object comes only when a value changed. */
 export interface Snapshot {
@@ -51,7 +52,6 @@ export interface Snapshot {
   readonly progress: number
   readonly endless: boolean
   readonly freed: number
-  readonly streak: number
   readonly charge: number
   readonly bell: 'idle' | 'ready' | 'armed'
   readonly slow: number
@@ -74,9 +74,9 @@ const END_WAIT = 1.5 // time from the last ghost to the result
 const HINT = 8
 const DAY = 86_400_000
 const SONGS = ['music_a', 'music_b', 'music_c', 'music_d'] as const
-// Where the title camera looks: to the right, toward the player, angle, distance.
-const WIDE_VIEW: readonly [number, number, number, number] = [-3.1, -0.8, 0.3, 10.5]
-const TALL_VIEW: readonly [number, number, number, number] = [-0.3, -0.6, 0.42, 14]
+// Where the title camera looks.
+const WIDE_VIEW: LowView = [-3.1, -0.8, 0.3, 10.5]
+const TALL_VIEW: LowView = [-0.3, -0.6, 0.42, 14]
 const TAP = 30 // pixels around the lantern that swap
 
 const today = () => Math.floor(Date.now() / DAY)
@@ -95,9 +95,11 @@ const bellState = (s: Sim) => {
 }
 const steps = (v: number, n: number) => Math.round(Math.max(0, Math.min(1, v)) * n) / n
 const roomOf = (level: number) => Math.floor(level / PER_ROOM)
+/** The room of the last level that can be played. */
+const openRoom = () => roomOf(openLevel(saveStore.load()))
 
 /** The flow of the game: which screen shows, which level runs and what the player presses. */
-export class Director {
+class Director {
   sim: Sim
   stage: Stage | null = null
   feedback: Feedback | null = null
@@ -134,7 +136,8 @@ export class Director {
   private width = 1
   private height = 1
   private margins = { top: 0, right: 0, bottom: 0, left: 0 }
-  private systemCalm = false
+  private paradeTall = false
+  private early: readonly [number, number] | null = null // the aim of a shot that waits
 
   constructor() {
     this.sim = new Sim(campaign(2, 1))
@@ -173,7 +176,6 @@ export class Director {
       progress: steps(s.progress - left / Math.max(1, s.total), 100),
       endless: s.level.endless,
       freed: s.freed,
-      streak: s.streak,
       charge: steps(s.charge, 60),
       bell: bellState(s),
       slow: steps(s.slow / 7, 40),
@@ -210,7 +212,7 @@ export class Director {
     this.applySettings(saveStore.load().settings)
     this.fade = 1
     this.fading = -1
-    this.title_()
+    this.showTitle()
     this.fit()
     this.tell()
   }
@@ -248,9 +250,9 @@ export class Director {
     haptics.setEnabled(s.haptics)
     sound.music = s.music / 10
     sound.effects = s.sound / 10
-    this.systemCalm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    const systemCalm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     if (this.feedback) {
-      this.feedback.calm = s.calm || this.systemCalm
+      this.feedback.calm = s.calm || systemCalm
     }
   }
 
@@ -275,12 +277,7 @@ export class Director {
     this.tell()
   }
 
-  private load(
-    level: Level,
-    room: number,
-    demo: boolean,
-    hero: typeof WIDE_VIEW | null = null,
-  ): void {
+  private load(level: Level, room: number, demo: boolean, hero: LowView | null = null): void {
     this.sim = new Sim(level)
     this.early = null
     if (this.world) {
@@ -336,16 +333,10 @@ export class Director {
   private parade(): void {
     const tall = this.height > this.width
     this.paradeTall = tall
-    this.load(
-      parade(tall),
-      roomOf(openLevel(saveStore.load())),
-      false,
-      tall ? TALL_VIEW : WIDE_VIEW,
-    )
+    this.load(parade(tall), openRoom(), false, tall ? TALL_VIEW : WIDE_VIEW)
     this.hintLeft = 0
     sound.track('music_menu')
   }
-  private paradeTall = false
 
   private demo(room: number): void {
     this.load(campaign(room * PER_ROOM + 2, 1), room, true)
@@ -353,12 +344,12 @@ export class Director {
     sound.track('music_menu')
   }
 
-  private title_(): void {
+  private showTitle(): void {
     this.parade()
     this.show('title')
   }
 
-  private map(page: number): void {
+  private showMap(page: number): void {
     this.page = page
     this.demo(page)
     this.show('rooms')
@@ -375,16 +366,15 @@ export class Director {
   }
 
   // What the buttons do.
-  openTitle = (): void => this.go(() => this.title_())
-  openMap = (page?: number): void =>
-    this.go(() => this.map(page ?? roomOf(openLevel(saveStore.load()))))
+  openTitle = (): void => this.go(() => this.showTitle())
+  openMap = (page?: number): void => this.go(() => this.showMap(page ?? openRoom()))
   turnPage = (by: number): void => {
     const to = this.page + by
     if (to < 0 || to >= LEVELS / PER_ROOM) {
       return
     }
     sound.play('swap', 0.7)
-    this.go(() => this.map(to))
+    this.go(() => this.showMap(to))
   }
   start = (level: number): void =>
     this.go(() => {
@@ -394,7 +384,7 @@ export class Director {
   startRun = (mode: number): void => this.go(() => this.begin(mode))
   again = (): void => this.go(() => this.begin(this.mode))
   leave = (): void =>
-    this.go(() => (this.mode === 0 ? this.map(roomOf(this.level)) : this.title_()))
+    this.go(() => (this.mode === 0 ? this.showMap(roomOf(this.level)) : this.showTitle()))
   resume = (): void => this.show('play')
   pause = (): void => {
     if (this.screen === 'play' && this.sim.state === PLAYING) {
@@ -539,9 +529,7 @@ export class Director {
     this.sim.events.clear()
     // The demo starts over before it ends.
     if (this.sim.state !== PLAYING && this.fading !== 1) {
-      this.go(() =>
-        this.demo(this.screen === 'rooms' ? this.page : roomOf(openLevel(saveStore.load()))),
-      )
+      this.go(() => this.demo(this.screen === 'rooms' ? this.page : openRoom()))
       this.idle = true
     }
   }
@@ -605,7 +593,6 @@ export class Director {
       this.fire()
     }
   }
-  private early: readonly [number, number] | null = null
 
   private shootEarly(): void {
     const { early, sim } = this
@@ -624,6 +611,7 @@ export class Director {
       this.hintLeft = 1.5
     }
   }
+
   swap(): void {
     if (this.aiming) {
       this.sim.swap()

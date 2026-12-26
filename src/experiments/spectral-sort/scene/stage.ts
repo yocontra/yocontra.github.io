@@ -1,5 +1,5 @@
 // Shows the rules as a scene: places ghosts, furniture, the lantern and the lamps.
-import { COLOR_B, COLOR_G, COLOR_R, type ModelName } from '../config/models.ts'
+import { COLOR_B, COLOR_G, COLOR_R, GHOSTS, type ModelName } from '../config/models.ts'
 import type { Room } from '../config/rooms.ts'
 import { type Ghost, KIND_BOSS, KIND_CHAINED, KIND_VEILED, KIND_WILD } from '../simulation/line.ts'
 import {
@@ -13,19 +13,18 @@ import {
   type Sim,
 } from '../simulation/sim.ts'
 import type { Track } from '../simulation/track.ts'
-import { Actor, clamp, wrap } from './actor.ts'
+import { Actor, clamp, LEAN, paint, ramp, wrap } from './actor.ts'
 import type { Batch } from './batch.ts'
 import { DECK } from './carpet.ts'
 import { LAMP_COUNT } from './lamps.ts'
-import { DISC, SOFT, STAR } from './sparks.ts'
+import { DISC, RING, SOFT, STAR } from './sparks.ts'
+import { Spirits } from './spirits.ts'
 import type { World } from './world.ts'
 
-const GHOSTS: readonly ModelName[] = ['candle', 'diver', 'widow', 'jester', 'sheet', 'host']
 const SHEET = 4
 const HOST = 5
 /** Marks above ghosts: a chain, then the four powers. */
 const SIGNS: readonly ModelName[] = ['chain', 'hourglass', 'arrow', 'eye', 'bomb']
-const LEAN: number = 0.36
 const SLOT_X: readonly number[] = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0.35, -0.42, -1.1]
 const SLOT_Z: readonly number[] = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.1, 1.13, 1.22, 1.22, 1.08]
 
@@ -41,28 +40,6 @@ const shapeOf = (g: Ghost): number => {
     return HOST
   }
   return g.kind === KIND_VEILED || g.kind === KIND_WILD ? SHEET : g.color
-}
-
-/** A freed ghost: it jumps with its arms up, turns around once and floats away. */
-class Spirit {
-  color = 0
-  x = 0
-  y = 0
-  z = 0
-  age = 0 // since the match
-  wait = 0 // before it leaves
-  sideX = 0 // the way off the path
-  sideZ = 0
-  own = 1 // each one jumps a little higher or lower
-  low = 0 // 1 under a roof: there it cannot jump and becomes light
-}
-const JUMP: number = 0.26
-const RISE: number = 0.85
-
-/** A soft step from 0 to 1. */
-function ramp(v: number): number {
-  const u = Math.max(0, Math.min(1, v))
-  return u * u * (3 - 2 * u)
 }
 
 /** True when no lower path goes through here. The own ramp does not count. */
@@ -85,13 +62,6 @@ function free(level: Level, own: Track, at: number): boolean {
   return true
 }
 
-function paint(b: Batch, c: number): void {
-  b.r = COLOR_R[c]
-  b.g = COLOR_G[c]
-  b.b = COLOR_B[c]
-  b.soft = 1
-}
-
 /** Solid blocks under the raised parts. They leave an opening where a lower path goes through. */
 function posts(level: Level, b: Batch): void {
   b.mesh('post')
@@ -105,13 +75,12 @@ function posts(level: Level, b: Batch): void {
       if (low < 0.2 || !free(level, t, d)) {
         continue
       }
-      t.at(d)
+      t.at(d) // free() moves the same track
       b.x = t.x
       b.y = 0
       b.z = t.z
       b.yaw = Math.atan2(t.tx, t.tz)
       b.tall = low - 0.12
-      b.wide = 1
       b.add()
     }
   }
@@ -119,7 +88,12 @@ function posts(level: Level, b: Batch): void {
 
 export class Stage {
   readonly scene: World
-  recoil = 0
+  recoil = 0 // 1 when the lantern shoots
+  hurt = 0 // 1 when the boss was hit
+  /** Where the next ghost waits. */
+  nextX = 0
+  nextZ = 0
+  private tall = false // the player looks along the long side of the board
   private lampX: number[] = []
   private lampZ: number[] = []
   private facing = 0 // smooth lantern heading
@@ -141,11 +115,11 @@ export class Stage {
   private turns = 8
   private doorOpen: number[] = []
   private doorPulse = 0
-
-  private readonly spirits: Spirit[] = []
+  private readonly spirits: Spirits
 
   constructor(world: World) {
     this.scene = world
+    this.spirits = new Spirits(world)
   }
 
   /** Builds the paths and the furniture. */
@@ -154,16 +128,11 @@ export class Stage {
     s.setRoom(room)
     s.lay(level.tracks)
     s.sparks.clear()
-    this.spirits.length = 0
+    this.spirits.clear()
     this.cast.clear()
     this.rider.reset(3)
     this.waiting.reset(8)
-    this.doorOpen = []
-    for (let i = 0; i < level.tracks.length; i++) {
-      this.doorOpen.push(0)
-    }
-    this.lampX = []
-    this.lampZ = []
+    this.doorOpen = level.tracks.map(() => 0)
     this.dress(room, level)
     this.facing = this.facingV = this.kick = this.kickV = this.recoil = 0
     this.seat = 1
@@ -175,7 +144,7 @@ export class Stage {
   private dress(room: Room, level: Level): void {
     const b = this.scene.props
     const tall = this.scene.camera.yaw > 0
-    this.dressed = tall
+    this.tall = tall
     this.lampX = []
     this.lampZ = []
     b.clear()
@@ -190,7 +159,6 @@ export class Stage {
       b.y = 0
       b.z = level.lanternZ + rz * NEXT_X + Math.cos(yaw) * NEXT_Z
       b.yaw = yaw
-      b.wide = b.tall = 1
       b.add()
     }
     const hearth = !tall && room.walls.long[3] === 'wall_fire' // nothing stands before the fire
@@ -202,12 +170,11 @@ export class Stage {
     })
     b.upload()
   }
-  private dressed = false
+
   /** Ghosts are a little smaller on a tall screen, where the line runs up and down and they stand behind each other. */
   private get scale(): number {
-    return this.dressed ? SIZE * 0.9 : SIZE
+    return this.tall ? SIZE * 0.9 : SIZE
   }
-  hurt = 0 // 1 when the boss was hit
 
   /** Finds where a path has a roof: in a tunnel or under a bridge. */
   private findRoofs(level: Level): void {
@@ -225,9 +192,7 @@ export class Stage {
           under.push(d)
         }
         if (s.y > 0.2) {
-          this.ramps.push(s.x)
-          this.ramps.push(s.y)
-          this.ramps.push(s.z)
+          this.ramps.push(s.x, s.y, s.z)
         }
       }
       for (let k = 0; k < level.tracks.length; k++) {
@@ -236,9 +201,7 @@ export class Stage {
         for (let q = 0; q < t.length; q += 0.4) {
           t.at(q)
           if (t.y > 0.9) {
-            high.push(t.x)
-            high.push(t.y)
-            high.push(t.z)
+            high.push(t.x, t.y, t.z)
           }
         }
         for (let d = 0; high.length > 0 && d < s.length; d += 0.4) {
@@ -298,11 +261,11 @@ export class Stage {
   /** Height of a shot on levels with bridges: over ramps, below decks, and up to the ghost it will meet. */
   private climb(sim: Sim, f: Shot): number {
     const r = this.ramps
-    let first = 3.6
-    let goal = 0
     if (r.length === 0) {
       return 0
     }
+    let first = 3.6
+    let goal = 0
     for (let i = 0; i < sim.lines.length; i++) {
       const line = sim.lines[i]
       const t = line.track
@@ -417,7 +380,7 @@ export class Stage {
     s.camera.intro = Math.max(0, s.camera.intro - dt / 1.5)
     this.hurt = Math.max(0, this.hurt - dt * 2.4)
     s.camera.place(s.time)
-    if (s.room && this.dressed !== s.camera.yaw > 0) {
+    if (s.room && this.tall !== s.camera.yaw > 0) {
       this.dress(s.room, sim.level)
     }
     s.sparks.begin(dt)
@@ -426,7 +389,7 @@ export class Stage {
     this.ghosts(sim, dt, size >= 3)
     this.lantern(sim, dt)
     this.shots(sim, dt)
-    this.rise(dt)
+    this.spirits.show(dt, this.scale, this.tall)
     this.doors(sim, dt)
     this.dust(dt)
     if (sim.wispLeft > 0) {
@@ -444,8 +407,8 @@ export class Stage {
       const line = sim.lines[i]
       for (let k = 0; k < line.count; k++) {
         const g = line.ghosts[k]
-        const id = g.id * 2 + i
-        if (g.d < 0 || !this.cast.has(id)) {
+        const a = this.cast.get(g.id * 2 + i)
+        if (g.d < 0 || !a) {
           continue
         }
         line.track.at(g.d)
@@ -453,27 +416,21 @@ export class Stage {
         const dz = line.track.z - z
         const d = Math.sqrt(dx * dx + dz * dz)
         if (d < reach) {
-          this.cast
-            .get(id)!
-            .jolt(dx / Math.max(0.2, d), dz / Math.max(0.2, d), power * (1 - d / reach))
+          a.jolt(dx / Math.max(0.2, d), dz / Math.max(0.2, d), power * (1 - d / reach))
         }
       }
     }
   }
 
   private actor(id: number): Actor {
-    if (this.cast.has(id)) {
-      return this.cast.get(id)!
+    let a = this.cast.get(id)
+    if (!a) {
+      a = this.spare.pop() ?? new Actor()
+      a.reset(id)
+      this.cast.set(id, a)
     }
-    const a = this.spare.length > 0 ? this.spare.pop()! : new Actor()
-    a.reset(id)
-    this.cast.set(id, a)
     return a
   }
-
-  /** Where the next ghost waits. */
-  nextX = 0
-  nextZ = 0
 
   private headingFor(tx: number, tz: number): number {
     // Walks along the runner, but turns the face a little to the camera, so the player can see who it is.
@@ -486,22 +443,14 @@ export class Stage {
     const b = this.scene.actors
     this.frame++
     for (let c = 0; c < GHOSTS.length; c++) {
-      b.mesh(GHOSTS[c]!)
+      b.mesh(GHOSTS[c])
       for (let i = 0; i < sim.lines.length; i++) {
         const line = sim.lines[i]
         for (let k = 0; k < line.count; k++) {
           const g = line.ghosts[k]
-          const shape = shapeOf(g)
-          if (shape === c) {
-            this.ghost(
-              b,
-              sim,
-              line.track,
-              g,
-              g.id * 2 + i,
-              dt,
-              match && i === sim.landLine && k >= sim.landLo && k <= sim.landHi,
-            )
+          if (shapeOf(g) === c) {
+            const chosen = match && i === sim.landLine && k >= sim.landLo && k <= sim.landHi
+            this.ghost(b, sim, i, g, dt, chosen)
           }
         }
       }
@@ -524,22 +473,15 @@ export class Stage {
     }
   }
 
-  private ghost(
-    b: Batch,
-    sim: Sim,
-    t: Track,
-    g: Ghost,
-    id: number,
-    dt: number,
-    chosen: boolean,
-  ): void {
+  private ghost(b: Batch, sim: Sim, line: number, g: Ghost, dt: number, chosen: boolean): void {
     if (g.d < 0) {
       return
     }
+    const t = sim.lines[line].track
     t.at(g.d)
     const time = this.scene.time
     const left = t.length - g.d
-    const a = this.actor(id)
+    const a = this.actor(g.id * 2 + line)
     a.seen = this.frame
     let x = t.x
     let z = t.z
@@ -547,7 +489,7 @@ export class Stage {
     // It comes out of the dark at the start and becomes small in the door.
     let size =
       this.scale * g.span * Math.min(1, g.d * 1.6 + 0.2) * (1 - Math.max(0, 1 - left / 1.2) * 0.5)
-    const low = this.duck(id % 2, g.d)
+    const low = this.duck(line, g.d)
     if (g.joining) {
       // It hops over its new neighbors and grows as they make room, so nothing overlaps.
       const u = g.size
@@ -556,7 +498,7 @@ export class Stage {
       y += Math.sin(Math.min(1, 0.35 + u * 0.65) * Math.PI) * 0.85 * (1 - low * 0.45)
       size *= 0.84 + 0.16 * u
     }
-    a.fear += ((left < sim.near(id % 2) * 0.6 ? 1.0 : 0.0) - a.fear) * Math.min(1, dt * 4)
+    a.fear += ((left < sim.near(line) * 0.6 ? 1.0 : 0.0) - a.fear) * Math.min(1, dt * 4)
     a.joy += ((chosen ? 1.0 : 0.0) - a.joy) * Math.min(1, dt * 12)
     // Ghosts near a shot look at it. Ghosts in the way of the aim look at the lantern.
     let lx = sim.level.lanternX - x
@@ -616,157 +558,8 @@ export class Stage {
 
   /** Sends a ghost up and away. All of a group jump together, then they leave one after the other. */
   ascend(sim: Sim, color: number, x: number, y: number, z: number, wait: number): void {
-    const p = new Spirit()
-    p.color = color
-    p.x = x
-    p.y = y
-    p.z = z
-    this.leave(sim, p)
-    p.own = 0.65 + 0.7 * this.scene.sparks.rand()
-    p.wait = JUMP + wait * (0.8 + 0.6 * this.scene.sparks.rand())
+    const p = this.spirits.add(sim, color, x, y, z, wait)
     p.low = this.cover(p.x, p.z, y)
-    this.spirits.push(p)
-  }
-
-  /** Finds the way off the path. A ghost that is not out of the first tunnel yet leaves at its mouth. */
-  private leave(sim: Sim, p: Spirit): void {
-    const { camera } = this.scene
-    let least = 1e9
-    let mine = sim.lines[0].track
-    let at = 0
-    for (const { track: t } of sim.lines) {
-      for (let d = 0; d < t.length; d += 0.4) {
-        t.at(d)
-        const far = (t.x - p.x) ** 2 + (t.z - p.z) ** 2 + (t.y - p.y) ** 2
-        if (far < least) {
-          least = far
-          mine = t
-          at = d
-        }
-      }
-    }
-    let mouth = 0
-    for (mine.at(0); mine.hidden && mouth < mine.length; mine.at(mouth)) {
-      mouth += 0.4
-    }
-    if (at < mouth) {
-      mine.at(mouth + 0.3)
-      p.x = mine.x
-      p.y = mine.y
-      p.z = mine.z
-    } else {
-      mine.at(at)
-    }
-    p.sideX = -mine.tz
-    p.sideZ = mine.tx
-    // Away from the lantern, but never off the screen.
-    const l = sim.level
-    if ((p.x - l.lanternX) * p.sideX + (p.z - l.lanternZ) * p.sideZ < 0) {
-      p.sideX *= -1
-      p.sideZ *= -1
-    }
-    if (!camera.sees(p.x + p.sideX * 2, p.y + 2.5, p.z + p.sideZ * 2)) {
-      p.sideX *= -1
-      p.sideZ *= -1
-    }
-  }
-
-  private rise(dt: number): void {
-    const b = this.scene.actors
-    const s = this.scene.sparks
-    const time = this.scene.time
-    for (let c = 0; c < 5; c++) {
-      b.mesh(GHOSTS[c]!)
-      for (let i = 0; i < this.spirits.length; i++) {
-        const p = this.spirits[i]
-        if (p.color !== c) {
-          continue
-        }
-        const before = p.age
-        const r = COLOR_R[c] * 1.5 + 0.1
-        const g = COLOR_G[c] * 1.5 + 0.1
-        const l = COLOR_B[c] * 1.5 + 0.1
-        p.age += dt
-        if (before < p.wait && p.age >= p.wait) {
-          s.burst(9, p.x, p.y + 1.9 - p.low * 1.3, p.z, 3, r, g, l)
-          s.ring(p.x, p.y + 0.15, p.z, 0.8, 0.35, r * 0.6, g * 0.6, l * 0.6)
-        }
-        const u = (p.age - p.wait) / RISE
-        if (u >= 1) {
-          if (p.low < 0.5) {
-            s.spawn(
-              STAR,
-              p.x + p.sideX * 1.45,
-              p.y + 0.4 + 3.2 * p.own,
-              p.z + p.sideZ * 1.45,
-              0.6,
-              0.3,
-              1.8,
-              1.7,
-              1.3,
-            )
-          }
-          this.spirits.splice(i--, 1)
-          continue
-        }
-        // First a crouch, then a high jump over the line, so the ghosts that close the gap walk under it.
-        const j = Math.min(1, p.age / JUMP)
-        const crouch = Math.sin(Math.min(1, j * 2.6) * Math.PI) * 0.26
-        const up = j < 0.28 ? 0.0 : (j - 0.28) / 0.72
-        const ease = 1 - (1 - up) * (1 - up)
-        const away = Math.max(0, u)
-        const wave = Math.sin(p.age * 17) * 0.35 * up
-        paint(b, c)
-        b.still()
-        const off = (ease * 0.7 + Math.min(1, away * 1.6) * 0.75) * (this.dressed ? 1.35 : 1)
-        b.x = p.x + p.sideX * off + Math.sin(away * 5) * 0.06
-        b.z = p.z + p.sideZ * off
-        b.y =
-          p.y +
-          DECK +
-          (1 - p.low) *
-            (ease * 1.2 * p.own +
-              Math.sin(time * 6 + p.x * 3) * 0.05 * ease +
-              away * away * 2.2 * p.own)
-        b.yaw = this.scene.camera.yaw + ramp(away * 2.6) * Math.PI * 2 // one quick turn, then it looks at the player
-        b.lean = LEAN
-        b.phase = p.age * 14
-        b.walk = up * (1 - away * 0.6)
-        const stretch = 1 - crouch + Math.sin(up * Math.PI) * 0.2
-        const k = this.scale * (1 - away * away * 0.9) * (1 - p.low * Math.min(1, p.age / 0.3))
-        if (k < 0.05) {
-          continue
-        }
-        b.tall = k * stretch
-        b.wide = k * (1 - (stretch - 1) * 0.6)
-        b.left = 0.3 + up * 2.0 + wave
-        b.right = 0.3 + up * 2.0 - wave
-        b.nod = -0.3 * up
-        b.tilt = Math.sin(p.age * 9) * 0.16 * up
-        b.blink = 0.75 * up // happy, almost closed eyes
-        b.swayZ = -0.15 + crouch
-        b.swayX = -away * 0.4
-        b.glow = 0.25 + ease * 0.45 + away * 1.3
-        b.flash = Math.max(0, 0.12 - p.age)
-        b.add()
-        if (away > 0 && s.rand() < dt * 34) {
-          const q = s.spawn(
-            SOFT,
-            b.x + (s.rand() - 0.5) * 0.4,
-            b.y + 0.2,
-            b.z,
-            0.2,
-            0.45,
-            r * 0.7,
-            g * 0.7,
-            l * 0.7,
-          )
-          q.vy = -0.5
-          q.grow = -0.3
-        }
-      }
-    }
-    b.still()
   }
 
   /** The two leaves of each door swing open when a ghost is near. */
@@ -856,7 +649,7 @@ export class Stage {
   /** Chains around bound ghosts and signs above ghosts that carry a power. */
   private extras(sim: Sim, b: Batch): void {
     for (let m = 0; m < 5; m++) {
-      b.mesh(SIGNS[m]!)
+      b.mesh(SIGNS[m])
       for (let i = 0; i < sim.lines.length; i++) {
         const line = sim.lines[i]
         const t = line.track
@@ -883,7 +676,6 @@ export class Stage {
               : this.scene.camera.yaw + Math.sin(this.scene.time * 2) * 0.4
           b.lean = LEAN
           b.wide = b.tall = m === 0 ? SIZE : 1.05 * show
-          b.glow = 0
           b.add()
         }
       }
@@ -915,9 +707,11 @@ export class Stage {
     const kick = this.kick
     const sn = Math.sin(this.facing)
     const cs = Math.cos(this.facing)
+    const toX = x - sn * kick
+    const toZ = z - cs * kick
     b.mesh('lantern')
-    b.x = x - sn * kick
-    b.z = z - cs * kick
+    b.x = toX
+    b.z = toZ
     b.y = 0
     b.yaw = this.facing
     b.wide = 1.04 + kick * 0.25
@@ -936,13 +730,9 @@ export class Stage {
     if (sim.state === PLAYING) {
       r.joy = w.joy = r.fear = w.fear = 0
     } else {
-      r.joy = sim.candles > 0 ? 1 : 0
-      w.joy = r.joy
-      r.fear = 1 - r.joy
-      w.fear = r.fear
+      r.joy = w.joy = sim.candles > 0 ? 1 : 0
+      r.fear = w.fear = 1 - r.joy
     }
-    const toX = x - sn * kick
-    const toZ = z - cs * kick
     this.sit(
       b,
       r,
@@ -997,7 +787,6 @@ export class Stage {
     b.tall *= 1 - dodge * 0.72
     b.wide *= 1 + dodge * 0.15
     b.add()
-    b.still()
   }
 
   private sit(
@@ -1014,7 +803,7 @@ export class Stage {
   ): void {
     const yaw = this.scene.camera.yaw
     a.move(x, z, yaw, eyes, alert, this.scene.time, dt)
-    b.mesh(GHOSTS[c]!)
+    b.mesh(GHOSTS[c])
     paint(b, c)
     b.x = x
     b.z = z
@@ -1053,12 +842,11 @@ export class Stage {
         b.wide = b.tall = 1.9
         b.add()
       } else {
-        b.mesh(GHOSTS[c]!)
+        b.mesh(GHOSTS[c])
         paint(b, c)
         b.x = f.x
         b.y = LANTERN_Y - 0.1 + up
         b.z = f.z
-        b.still()
         // It flies like a hero: arms ahead, hat and hem behind, and it turns around its way.
         const v = this.scene.time * 9 + f.id
         b.yaw = this.scene.camera.yaw + Math.sin(v) * 0.5
@@ -1109,7 +897,6 @@ export class Stage {
       1.5 * fade,
       2.4 * fade,
       2.8 * fade,
-      0,
       t,
     )
     s.dot(DISC, sim.wispX, y, sim.wispZ, 0.17, 2 * fade, 3 * fade, 3 * fade)
@@ -1161,8 +948,6 @@ export class Stage {
         g * k,
         b * k,
         0,
-        0,
-        1,
         true,
       )
     }
@@ -1172,7 +957,7 @@ export class Stage {
     const x = l.lanternX + sim.aimX * far
     const z = l.lanternZ + sim.aimZ * far
     s.dot(
-      1,
+      RING,
       x,
       0.35,
       z,

@@ -10,7 +10,7 @@ import {
 import { CARPET, GLOWS, MOONS, NIGHT, PLACED, ROOMLIGHT, SURFACE, WALLS } from './shaders.ts'
 
 /** Values that all models share. */
-export interface SharedUniforms {
+interface SharedUniforms {
   readonly uTime: { value: number }
   readonly uYaw: { value: number }
   readonly uDanger: { value: number }

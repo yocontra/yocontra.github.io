@@ -83,10 +83,7 @@ export class Track {
   }
 
   private push(x: number, y: number, z: number, h: number): void {
-    this.data.push(x)
-    this.data.push(y)
-    this.data.push(z)
-    this.data.push(h)
+    this.data.push(x, y, z, h)
     this.count++
   }
 

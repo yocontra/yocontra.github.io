@@ -1,4 +1,4 @@
-// The rules of The Procession. No drawing, sound or screen size here: see events.as.
+// The rules of The Procession. No drawing, sound or screen size here: see events.ts.
 
 import {
   EV_ARM,
@@ -470,12 +470,12 @@ export class Sim {
     const r = line.group(k, color)
     const lo = Math.floor(r / 1000)
     const hi = r % 1000
-    if (hi - lo + 1 < 3) {
+    const n = hi - lo + 1
+    if (n < 3) {
       return false
     }
     this.combo = ++line.chain
     this.bestCombo = Math.max(this.combo, this.bestCombo)
-    const n = hi - lo + 1
     let points = (n * 10 + (n > 3 ? (n - 3) * 20 : 0) + (chain ? 60 : 0)) * Math.min(this.combo, 10)
     line.track.at((line.ghosts[lo].d + line.ghosts[hi].d) * 0.5)
     if (!chain && this.streak >= 2) {

@@ -1,6 +1,8 @@
 // How one ghost moves: steps, a heavy head, a hat and a hem that lag behind, looks, blinks and shocks.
+import { COLOR_B, COLOR_G, COLOR_R } from '../config/models.ts'
 import type { Batch } from './batch.ts'
 
+export const LEAN: number = 0.36 // toward the camera
 const STRIDE: number = 5.4 // step angle for each unit of way
 const STIFF: number = 95 // springs of the hat and the hem
 const SOFT: number = 9
@@ -13,6 +15,18 @@ export function wrap(a: number): number {
 }
 export function clamp(v: number, m: number): number {
   return Math.max(-m, Math.min(m, v))
+}
+/** A soft step from 0 to 1. */
+export function ramp(v: number): number {
+  const u = Math.max(0, Math.min(1, v))
+  return u * u * (3 - 2 * u)
+}
+/** Gives the next copies the color of a ghost. */
+export function paint(b: Batch, c: number): void {
+  b.r = COLOR_R[c]
+  b.g = COLOR_G[c]
+  b.b = COLOR_B[c]
+  b.soft = 1
 }
 
 export class Actor {
