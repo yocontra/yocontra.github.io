@@ -1,5 +1,7 @@
 import {
+  BufferGeometry,
   Color,
+  Float32BufferAttribute,
   Group,
   HemisphereLight,
   Mesh,
@@ -22,16 +24,35 @@ import { Carpet } from './carpet.ts'
 import { makeEnvironment } from './environment.ts'
 import { type Library, loadFloor } from './library.ts'
 import { makeMaterials, type SpectralMaterials } from './material.ts'
-import { CANDLES, FINISH, FINISH_PARS, FLOORLIGHT, MIST } from './shaders.ts'
+import { CANDLES, FINISH, FINISH_PARS, FLOORLIGHT, MIST, MOONS } from './shaders.ts'
 import { Sparks } from './sparks.ts'
 import { buildWalls, flicker, WALL_X, WALL_Z } from './walls.ts'
 
 const KEY = 0.62
 const FLOOR_TONE = 0.72
+/** Models that lie on the ground or never touch it. */
+const FLAT: readonly ModelName[] = ['leaf', 'arrow', 'corner', 'corner_stone', 'hedge']
 /** The color of the far mist in the graveyard. */
 const NIGHT_AIR = [0.035, 0.062, 0.095] as const
 const LAMP = 0.6
 const DEGREES = 180 / Math.PI
+
+/** One sheet for each window. The shader finds its place. */
+function makeShafts(material: ShaderMaterial): Mesh {
+  const g = new BufferGeometry()
+  const ends: number[] = []
+  const index: number[] = []
+  for (let i = 0; i < MOONS; i++) {
+    ends.push(-1, 0, i, 1, 0, i, -1, 1, i, 1, 1, i)
+    index.push(...[0, 1, 2, 2, 1, 3].map((k) => i * 4 + k))
+  }
+  g.setAttribute('aEnd', new Float32BufferAttribute(ends, 3))
+  g.setIndex(index)
+  const m = new Mesh(g, material)
+  m.frustumCulled = false
+  m.renderOrder = 3
+  return m
+}
 
 /** Everything that three.js draws: the room, the models, the lights and the sparks. */
 export class World {
@@ -45,6 +66,7 @@ export class World {
   room: Room | null = null
   time = 0
   danger = 0
+  gloom = 0 // 1 after a loss: the candles of the room are out
   /** False while the pictures of a new room load. */
   ready = false
   private readonly gl: WebGLRenderer
@@ -88,6 +110,8 @@ export class World {
         small ?? this.shape(name),
         shapes.get(`far_${name}`) ?? null,
         this.materials,
+        8,
+        !(name.startsWith('wall_') || FLAT.includes(name)),
       )
     }
     // The front is drawn first, so that no pixel behind it is computed.
@@ -122,6 +146,7 @@ export class World {
     )
     this.mist.position.y = 0.42
     this.group.add(this.mist)
+    this.group.add(makeShafts(this.materials.shaft))
     this.group.add(this.key, this.key.target, this.sky, this.floor)
     this.group.add(this.actors.group, this.props.group, this.walls.group, this.sparks.mesh)
     this.shadowsUseSmallModels()
@@ -174,7 +199,7 @@ export class World {
           '#include <map_fragment>',
           `#ifdef USE_MAP
 vec3 fMean = texture2D(map, vFloor, 9.0).rgb;
-diffuseColor.rgb *= mix(fMean, texture2D(map, vFloor).rgb, uCalm);
+diffuseColor.rgb *= max(mix(fMean, texture2D(map, vFloor).rgb, uCalm * 1.7), fMean * 0.12);
 #endif
 vec4 fStill = texture2D(uFloorStill, floorAt(vGround));
 diffuseColor.rgb *= fStill.w;
@@ -182,11 +207,11 @@ fSurface = texture2D(uFloor, vFloor).rgb;`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          'float roughnessFactor = clamp(fSurface.b * 0.8 + 0.22, 0.34, 1.0);',
+          'float roughnessFactor = clamp(fSurface.b * 0.8 + mix(0.10, 0.22, uOutside), mix(0.26, 0.34, uOutside), 1.0);',
         )
         .replace(
           '#include <aomap_fragment>',
-          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= 0.4; reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
+          'vec3 fn = inverseTransformDirection(normal, viewMatrix);\nshine(floorCandles(vGround, fn), fn, normalize(cameraPosition - vGround), diffuseColor.rgb, roughnessFactor, 0.0, reflectedLight);\nreflectedLight.directSpecular *= 0.32; reflectedLight.directSpecular /= 1.0 + 3.5 * reflectedLight.directSpecular; reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.75) * fStill.rgb;',
         )
         .replace(
           '#include <opaque_fragment>',
@@ -243,7 +268,6 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     this.calmness.value = room.calm
     u.uWall.value.fromArray(room.wall)
     this.key.color.fromArray(room.key)
-    this.key.intensity = KEY * Math.PI
     this.sky.color.fromArray(room.sky)
     this.sky.groundColor.fromArray(room.ground)
     this.sky.intensity = Math.PI * 0.55
@@ -253,6 +277,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     this.floor.geometry = outside ? this.ground : this.inside
     this.mist.visible = outside
     this.outdoors.value = outside ? 1 : 0
+    this.materials.lights.uPolish.value = room.polish
     this.scene.background = outside
       ? new Color(...NIGHT_AIR)
       : new Color().fromArray(room.ground).multiplyScalar(0.12)
@@ -324,7 +349,9 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     u.uTime.value = this.time
     u.uYaw.value = c.yaw
     u.uDanger.value = this.danger
-    flicker(this.materials.lights, this.time)
+    u.uGloom.value = this.gloom
+    this.key.intensity = KEY * Math.PI * (1 - this.gloom * 0.5)
+    flicker(this.materials.lights, this.time, 1 - this.gloom * 0.9)
     this.materials.floorLight.update(this.gl)
     const { width, height } = this.gl.domElement
     this.materials.lights.uScreen.value.set(1 / width, 1 / height)

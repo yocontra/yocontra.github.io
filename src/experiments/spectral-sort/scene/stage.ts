@@ -1,10 +1,12 @@
 // Shows the rules as a scene: places ghosts, furniture, the lantern and the lamps.
+import { isCoarsePointer } from '../../shared/platform/device.ts'
 import { COLOR_B, COLOR_G, COLOR_R, GHOSTS, type ModelName } from '../config/models.ts'
 import type { Room } from '../config/rooms.ts'
 import { type Ghost, KIND_BOSS, KIND_CHAINED, KIND_VEILED, KIND_WILD } from '../simulation/line.ts'
 import {
   BOARD_X,
   BOARD_Z,
+  BURST_RADIUS,
   LANTERN_Y,
   type Level,
   PLAYING,
@@ -30,9 +32,12 @@ const SLOT_X: readonly number[] = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0
 const SLOT_Z: readonly number[] = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.1, 1.13, 1.22, 1.22, 1.08]
 
 const DOOR = 1.04
+const DOOR_TALL = 0.9 // low enough to see the row of ghosts behind it
 const RAINBOW = 2 // tells the shader to draw all colors, one above the other
 const GATE = 0.22 // from the middle of a gate to the first bay behind it
 const BAY = 1.2
+const OVERLAP = 0.06
+const TOUCH_SIGN = 1.35 // signs are larger on a phone
 const CRYPT = 2.2 // furniture keeps this distance from the middle of a crypt
 const STOOL = 0.17 // height of the cushion for the next ghost
 const SIZE: number = 0.93
@@ -121,6 +126,7 @@ export class Stage {
   private doorOpen: number[] = []
   private doorPulse = 0
   private readonly spirits: Spirits
+  private readonly touch = isCoarsePointer()
   private gates = 0 // the lamps up to this one stand at doors and gates
 
   constructor(world: World) {
@@ -314,7 +320,8 @@ export class Stage {
     b.y = t.y
     b.z = t.z + t.tz * 0.35
     b.yaw = this.doorYaw(t)
-    b.wide = b.tall = DOOR
+    b.wide = DOOR
+    b.tall = DOOR_TALL
     b.add()
     this.light(t.x - t.tx * 0.5, t.z - t.tz * 0.5)
   }
@@ -322,11 +329,9 @@ export class Stage {
   /** A door stands across the path, but it turns a little so that the player sees into it. */
   private doorYaw(t: Track): number {
     const across = Math.atan2(-t.tx, -t.tz)
-    let off = wrap(this.scene.camera.yaw - across)
-    if (Math.abs(off) > Math.PI / 2) {
-      off -= Math.sign(off) * Math.PI // both sides of the door show the light
-    }
-    return across + clamp(off, 0.75)
+    const off = wrap(this.scene.camera.yaw - across)
+    // The side where the ghosts go in always turns to the player, more so when it looks away.
+    return across + clamp(off, Math.abs(off) > Math.PI / 2 ? 0.75 : 0.58)
   }
 
   /** A crypt stands over each hidden part of a path: the one at the start, and the tunnels on the way. */
@@ -372,7 +377,7 @@ export class Stage {
       span = Math.hypot(x - t.x, z - t.z) - GATE * 2
     }
     // The bays overlap so that the last one stops at the end wall. A small gap between two does not show.
-    const bays = Math.max(1, Math.ceil(span / BAY - 0.1))
+    const bays = Math.max(1, Math.ceil(span / (BAY - OVERLAP) - 0.1))
     const step = bays > 1 ? (span - BAY) / (bays - 1) : 0
     const back = (d: number, model: ModelName, low = 0) =>
       put(model, x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, yaw, low)
@@ -602,8 +607,11 @@ export class Stage {
       b.roll += Math.sin(hurt * 21) * hurt * 0.34
       b.tall *= 1 - hurt * 0.2
       b.wide *= 1 + hurt * 0.16
-      b.left += hurt * 1.6
-      b.right += hurt * 1.6
+      // Before an order it lifts its arms and lights up.
+      const { omen } = sim
+      b.glow += omen * 0.9
+      b.left += hurt * 1.6 + omen * 1.9
+      b.right += hurt * 1.6 + omen * 1.9
     } else if (g.kind === KIND_VEILED) {
       b.r = 0.17
       b.g = 0.2
@@ -645,10 +653,9 @@ export class Stage {
       const yaw = this.doorYaw(t)
       const x = t.x + t.tx * 0.35
       const z = t.z + t.tz * 0.35
-      // Both sides have doors, so the way out looks the same from everywhere.
-      for (let k = 0; k < 4; k++) {
-        const side = k % 2 === 0 ? -1 : 1
-        const face = k < 2 ? yaw : yaw + Math.PI
+      // The leaves hang on the far side and swing away, so no ghost walks through them.
+      const face = t.tx * Math.sin(yaw) + t.tz * Math.cos(yaw) > 0 ? yaw : yaw + Math.PI
+      for (const side of [-1, 1]) {
         const c = Math.cos(face)
         const s = Math.sin(face)
         const ox = side * 0.79 * DOOR
@@ -657,7 +664,8 @@ export class Stage {
         b.z = z + oz * c - ox * s
         b.y = t.y + 0.02
         b.yaw = face + (side < 0 ? -this.doorOpen[i] * 1.75 : Math.PI + this.doorOpen[i] * 1.75)
-        b.wide = b.tall = DOOR
+        b.wide = DOOR
+        b.tall = DOOR_TALL
         b.add()
       }
     }
@@ -716,6 +724,8 @@ export class Stage {
 
   /** Chains around bound ghosts and signs above ghosts that carry a power. */
   private extras(sim: Sim, b: Batch): void {
+    const large = this.touch ? TOUCH_SIGN : 1
+    const { sparks } = this.scene
     for (let m = 0; m < 5; m++) {
       b.mesh(SIGNS[m])
       for (let i = 0; i < sim.lines.length; i++) {
@@ -734,7 +744,7 @@ export class Stage {
           if (show < 0.05) {
             continue
           }
-          const up = m === 0 ? 0.12 : 1.5 + 0.06 * Math.sin(this.scene.time * 3 + g.id)
+          const up = m === 0 ? 0.12 : 1.36 + 0.03 * Math.sin(this.scene.time * 3 + g.id)
           b.x = t.x - this.scene.camera.fx * (m === 0 ? 0 : -0.2)
           b.z = t.z
           b.y = t.y + DECK + up
@@ -743,8 +753,25 @@ export class Stage {
               ? this.headingFor(t.tx, t.tz)
               : this.scene.camera.yaw + Math.sin(this.scene.time * 2) * 0.4
           b.lean = LEAN
-          b.wide = b.tall = m === 0 ? SIZE : 1.05 * show
+          b.wide = b.tall = m === 0 ? SIZE : 0.95 * show * large
+          b.glow = m === 0 ? 0 : 0.35
           b.add()
+          if (m > 0) {
+            // Light in the color of its owner shows who carries it.
+            const [red, green, blue] = [COLOR_R[g.color], COLOR_G[g.color], COLOR_B[g.color]]
+            const dim = 0.5 * show
+            sparks.dot(SOFT, b.x, b.y + 0.2, b.z, 0.62 * large, red * dim, green * dim, blue * dim)
+            sparks.dot(
+              RING,
+              b.x,
+              b.y + 0.2,
+              b.z,
+              0.4 * large,
+              (red + 0.2) * show,
+              (green + 0.2) * show,
+              (blue + 0.2) * show,
+            )
+          }
         }
       }
     }
@@ -813,6 +840,10 @@ export class Stage {
       0.9,
       dt,
     )
+    if (sim.armed) {
+      b.glow = 0.4 + 0.2 * Math.sin(this.scene.time * 8)
+      this.scene.sparks.dot(SOFT, toX, 0.7, toZ, 1.7, 0.5, 0.27, 0.06)
+    }
     b.roll += (1 - hop) * Math.sin(u * Math.PI) * 0.5
     b.left += Math.sin(u * Math.PI) * 1.5
     b.right += Math.sin(u * Math.PI) * 1.5
@@ -1024,6 +1055,11 @@ export class Stage {
     }
     const x = l.lanternX + sim.aimX * far
     const z = l.lanternZ + sim.aimZ * far
+    if (sim.armed) {
+      // The place that the shot clears.
+      const wide = BURST_RADIUS * (0.97 + 0.03 * Math.sin(this.scene.time * 6))
+      s.dot(RING, x, 0.1, z, wide, 1.5, 0.9, 0.25, 0, true)
+    }
     s.dot(
       RING,
       x,

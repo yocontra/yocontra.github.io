@@ -34,6 +34,7 @@ const { director } = await import('../src/experiments/spectral-sort/platform/dir
 const { act, KEYS, PAD } = await import('../src/experiments/spectral-sort/platform/input.ts')
 const { saveStore, openLevel } = await import('../src/experiments/spectral-sort/platform/save.ts')
 const { WON, LOST } = await import('../src/experiments/spectral-sort/simulation/sim.ts')
+const { KIND_WILD } = await import('../src/experiments/spectral-sort/simulation/line.ts')
 const { Camera } = await import('../src/experiments/spectral-sort/scene/camera.ts')
 type World = Parameters<typeof director.attach>[0]
 const world = { camera: new Camera(), sync: () => undefined, ready: true }
@@ -101,6 +102,46 @@ describe('spectral-sort controls', () => {
     expect(screen()).toBe('play')
     run(0.5)
     expect(director.sim.time).toBeGreaterThan(time)
+  })
+
+  it('shows a hint at the moment when it helps', () => {
+    director.check(3) // the rainbow ghost
+    run(0.1)
+    expect(director.snapshot().hint).toBe('')
+    // Another hint that comes first does not take the place of the hint of the level.
+    director.sim.charge = 1
+    director.sim.arm()
+    run(0.1)
+    expect(director.snapshot().hint).toContain('ring')
+    const [line] = director.sim.lines
+    const g = line.make(0, KIND_WILD, 0)
+    g.d = 8
+    line.insert(0, g)
+    run(0.1)
+    expect(director.snapshot().hint).toContain('rainbow')
+    director.check(0)
+    run(0.1)
+    expect(director.snapshot().hint).toContain('Three walk free')
+  })
+
+  it('stops the game when a phone is turned or folded, but not for a small change', () => {
+    const none = { top: 0, right: 0, bottom: 0, left: 0 }
+    const old = globalThis.matchMedia
+    globalThis.matchMedia = (() => ({ matches: true })) as unknown as typeof matchMedia
+    try {
+      director.resize(400, 800, none)
+      press('Escape')
+      if (screen() === 'pause') {
+        press('Escape')
+      }
+      director.resize(400, 740, none) // a bar of the browser came back
+      expect(screen()).toBe('play')
+      director.resize(800, 400, none)
+      expect(screen()).toBe('pause')
+    } finally {
+      globalThis.matchMedia = old
+      director.resize(1, 1, none)
+    }
   })
 
   it('saves a win with its stars and opens the next level', () => {

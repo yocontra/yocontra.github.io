@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import arrowIcon from '../assets/textures/icon_arrow.webp?url'
 import eyeIcon from '../assets/textures/icon_eye.webp?url'
 import hourglassIcon from '../assets/textures/icon_hourglass.webp?url'
@@ -31,7 +32,16 @@ function Power({ icon, left, name }: { icon: string; left: number; name: string 
   ) : null
 }
 
+const SHAKE = [0, -5, 5, -3, 3, 0].map((x) => ({ transform: `translateX(${x}px)` }))
+
 export function Hud({ s, live }: { readonly s: Snapshot; readonly live: boolean }) {
+  const bell = useRef<HTMLDivElement>(null)
+  const ring = () => {
+    if (s.bell === 'idle' && !director.feedback?.calm) {
+      bell.current?.animate(SHAKE, 260) // not full yet
+    }
+    director.arm()
+  }
   return (
     <div className="sp-hud">
       <div className="sp-left">
@@ -64,15 +74,15 @@ export function Hud({ s, live }: { readonly s: Snapshot; readonly live: boolean 
               <PauseIcon />
             </Button>
           </div>
-          <div className="sp-bell" data-state={s.bell}>
-            <Button look="round" label="Banish bell" onPress={director.arm} quiet={true}>
+          <div className="sp-bell" data-state={s.bell} ref={bell}>
+            <Button look="round" label="Banish bell" onPress={ring} quiet={true}>
               <Ring value={s.charge} />
               <BellIcon />
             </Button>
             <small>{s.bell === 'armed' ? 'Shoot!' : 'Banish'}</small>
           </div>
           {s.hint ? (
-            <p className="sp-hint" role="status">
+            <p className="sp-hint" role="status" data-host={s.hostFull > 0} key={s.hint}>
               {s.hint}
             </p>
           ) : null}

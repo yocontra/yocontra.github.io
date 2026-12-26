@@ -48,16 +48,25 @@ export function Card({
   title,
   note,
   tone = 'plain',
+  wide,
   children,
 }: {
   readonly title: string
   readonly note?: string
   readonly tone?: 'plain' | 'sad'
+  /** Uses two columns on a low screen. */
+  readonly wide?: boolean
   readonly children: ReactNode
 }) {
   return (
     <div className="sp-veil">
-      <section className="sp-card" role="dialog" aria-modal="true" aria-label={title}>
+      <section
+        className="sp-card"
+        data-wide={wide}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
         <span className="sp-corner sp-tl" />
         <span className="sp-corner sp-tr" />
         <span className="sp-corner sp-bl" />

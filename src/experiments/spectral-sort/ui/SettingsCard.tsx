@@ -58,7 +58,7 @@ export function SettingsCard() {
   const { settings: v } = useSave()
   useFirstFocus('settings')
   return (
-    <Card title="Settings">
+    <Card title="Settings" wide={true}>
       <Amount name="Music" value={v.music} onChange={(music) => change({ music })} />
       <Amount
         name="Sound"

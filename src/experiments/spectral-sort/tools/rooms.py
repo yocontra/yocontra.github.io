@@ -72,13 +72,26 @@ def sconce_at(b, x, z):
 
 def wall_panel(b): wainscot(b); papered(b); pilaster(b); cornice(b); sconce_at(b, 0, 3.05)
 
+CARVED = [(.115, -.0), (.115, .05), (.100, .068), (.085, .070), (.078, .090), (.050, .135), (.022, .150), (.004, .138), (-.006, .112), (-.022, .104), (-.034, .112), (-.046, .104), (-.054, .080), (-.075, .062), (-.080, .030)]
+def carved(b, x, z, w, h, y=0, k=1.0, part=GILT):
+    """A picture frame with one carved profile and mitred corners, a row of beads and a leaf on each corner. w and h: the opening and a bit more."""
+    rows = [[b.vert((x + sx*(w/2 + o*k), y - d*k, z + sz*(h/2 + o*k))) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for o, d in CARVED]; up = [0]
+    for p, q in zip(CARVED, CARVED[1:]): up.append(up[-1] + math.dist(p, q)*k)
+    for i in range(4):
+        j = (i + 1) % 4; L = (w, h, w, h)[i]/1.7
+        for a, c, u, v in zip(rows, rows[1:], up, up[1:]): b.quad([a[i], a[j], c[j], c[i]], part, [(0, u/1.7 + i*.3), (L, u/1.7 + i*.3), (L, v/1.7 + i*.3), (0, v/1.7 + i*.3)])
+    for side in range(4):
+        L = (w, h)[side % 2]; n = max(4, round(L/(.062*k))); e = (h, w)[side % 2]/2 - .014*k
+        for i in range(n):
+            t = ((i + .5)/n - .5)*L; s = 1 if side < 2 else -1; b.ball((x + (t if side % 2 == 0 else s*e), y - .104*k, z + (s*e if side % 2 == 0 else t)), .013*k, part, 6, 4)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            at = Vector((x + sx*(w/2 + .030*k), y - .125*k, z + sz*(h/2 + .030*k))); b.ball(at + Vector((0, -.02*k, 0)), 1, part, 10, 7, (.036*k, .034*k, .036*k))
+            for a in (-1.15, -.45, .45, 1.15): d = Vector((-sx*math.cos(a + math.pi/4), 0, -sz*math.sin(a + math.pi/4))); m = Matrix.Rotation(math.atan2(-d.z, d.x), 4, 'Y'); b.ball(at + d*.080*k, 1, part, 10, 6, (.062*k, .026*k, .022*k), m)
+
 def portrait(b, x, z, w, h, seed):
     r = random.Random(seed); y = -.10
-    # A frame in three steps: a flat outside, a high ridge and a thin inner edge.
-    b.box((x, y + .05, z), (w, .10, h), GILT, .01, n=1)
-    for o, t, d in ((.06, .09, .10), (-.01, .055, .16), (-.055, .035, .09)): rails(b, x - w/2 - o, x + w/2 + o, z - h/2 - o, z + h/2 + o, y - .02, t, d, GILT, .010)
-    for sx in (-1, 1):
-        for sz in (-1, 1): petals(b, (x + sx*(w/2 - .05), y - .09, z + sz*(h/2 - .05)), .085, GILT, GILT, r)
+    b.box((x, y + .05, z), (w, .10, h), DARKW, .01, n=1); carved(b, x, z, w - .10, h - .10, -.02, min(1.0, .55 + .35*w))
     # The shader paints the person. The coordinates give the number of the picture.
     x0, x1, z0, z1 = x - w/2 + .1, x + w/2 - .1, z - h/2 + .1, z + h/2 - .1; u = seed*2
     b.quad([b.vert((p, y - .015, q)) for p, q in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))], (13, (1, 1, 1), LEATHER), [(u, 0), (u + 1, 0), (u + 1, 1), (u, 1)])
@@ -95,7 +108,7 @@ def curtain(b, x, s, z1, part=RED, w=.62):
         for i in range(cols):
             u = i/(cols - 1); fold = math.sin(u*TAU*4.5 + math.sin(t*5)*.35); row.append(b.vert((x + s*(w*(1 - u*k) - w*.05), -.24 - .055*fold*(.55 + .45*k) - .05*(1 - k), z)))
         rows.append(row)
-    if s < 0: rows = [r[::-1] for r in rows]
+    if s > 0: rows = [r[::-1] for r in rows]    # the front looks into the room
     b.grid(rows, part, 1.6, [t*z1 for t in hs], wrap=False)
     b.tube([(x + s*w*1.02, -.20, z1*.40), (x + s*w*.82, -.35, z1*.355), (x + s*w*.60, -.33, z1*.35), (x + s*w*.52, -.18, z1*.37)], [.028]*4, GILT, 7, curve=3); b.ball((x + s*w*.72, -.36, z1*.30), 1, GILT, 9, 6, (.045, .045, .10))
 
@@ -124,10 +137,23 @@ def wall_window(b):
     pilaster(b); cornice(b)
 
 def fire(b, x, y, z, w):
-    for i in range(3): b.tube([(x - w*.42, y + .06 - i*.10, z + .05 + i*.05), (x + w*.42, y + .02 - i*.08, z + .06 + i*.05)], [.055, .05], BARK_, 8, (0, 0, 1))
-    for row, n, k0 in ((.06, 5, 3.5), (0, 6, 2.5), (-.07, 5, 1.5)):
-        for i in range(n): k = k0*(.72 + .42*math.sin(1.1 + i*2.2 + row*30)**2); u = i/(n - 1) - .5; flame(b, x + u*w*(.72 + abs(row)), y + row + .02*(i % 2), z + .10, k*(1 - .5*abs(u)))
-    for i in range(12): b.ball((x + (i/11 - .5)*w*.85, y - .04 + .05*math.sin(i*4), z + .05), .045, EMBER, 6, 4)
+    # Logs on a bed of embers, one across the others. The ends show the pale cut.
+    for p, q, r in (((-.44, .10, .06), (.40, .06, .07), .062), ((-.38, -.07, .06), (.45, -.04, .06), .058), ((-.30, .10, .17), (.24, -.08, .15), .052), ((.34, .10, .15), (-.10, -.02, .22), .042)):
+        P, Q = (Vector((x + c[0]*w, y + c[1], z + c[2])) for c in (p, q)); M = (P + Q)/2 + Vector((0, .01, .012)); b.tube([P, P.lerp(M, .5), M, M.lerp(Q, .5), Q], [r*.92, r*1.06, r*.96, r*1.05, r*.9], BARK_, 12, (0, 1, 0), 2)
+        for e, o in ((P, Q), (Q, P)): d = (e - o).normalized(); b.tube([e, e + d*.008, e + d*.010], [r*.9, r*.84, 0], PAPER, 12, (0, 1, 0))
+    for i in range(26): a = i*2.4; k = (i/26)**.5; b.ball((x + math.cos(a)*w*.42*k, y + math.sin(a)*.13*k, z + .012), 1, EMBER if i % 3 else COAL, 7, 5, (.036, .030, .022), Z(a))
+    for u, v, k in ((-.27, .05, 2.5), (-.03, .07, 3.7), (.24, .05, 2.8), (-.15, -.04, 2.0), (.12, -.05, 2.3), (.36, -.02, 1.5), (-.39, -.01, 1.4)): flame(b, x + u*w, y + v, z + .13, k)
+
+def mantel_clock(b, x, y, z):
+    """A small clock with a round face between two columns."""
+    at = lambda u, v: (x + u, y - .118, z + v); INK = (1, (.02, .015, .02), LEATHER)
+    b.box((x, y, z + .025), (.50, .24, .05), WOOD, .015); b.box((x, y, z + .20), (.32, .19, .32), WOOD, .02); b.box((x, y, z + .375), (.46, .24, .035), WOOD, .012)
+    b.ball((x, y, z + .39), 1, WOOD, 20, 8, (.17, .10, .095)); b.lathe([(.03, 0), (.018, .02), (.032, .05), (.012, .085), (0, .11)], 12, GILT, mat=Matrix.Translation((x, y, z + .475)), curve=2)
+    for s in (-1, 1): b.lathe([(.030, 0), (.030, .02), (.020, .035), (.019, .27), (.031, .285), (.031, .31)], 14, GILT, mat=Matrix.Translation((x + s*.195, y - .06, z + .05))); b.ball((x + s*.21, y - .02, z + .42), .026, GILT, 10, 7)
+    b.lathe([(0, 0), (.112, 0), (.118, .004)], 32, (4, (.80, .74, .60), PLASTER), mat=Matrix.Translation(at(0, .21)) @ X(math.pi/2)); b.torus(at(0, .21), .122, .013, GILT, 36, 8, X(math.pi/2))
+    for i in range(12): a = TAU*i/12; b.box(at(math.sin(a)*.092, .21 + math.cos(a)*.092), (.006 + .004*(i % 3 == 0), .012, .026), INK, .001, Y(a), 1)
+    for a, l, t in ((-.95, .060, .011), (.62, .088, .007)): b.box((x + math.sin(a)*l*.42, y - .128, z + .21 + math.cos(a)*l*.42), (t, .006, l), INK, .001, Y(a), 1)
+    b.ball(at(0, .21), 1, GILT, 10, 6, (.012, .014, .012))
 
 def wall_fire(b):
     x = .72; z1 = 1.42
@@ -146,9 +172,9 @@ def wall_fire(b):
     for i in range(9): b.tube([(-.44 + i*.11, -.12, .16), (-.44 + i*.11, -.12, .42)], [.012, .012], IRON, 5)
     b.tube([(-.5, -.12, .42), (.5, -.12, .42)], [.018, .018], BRASS, 6, (0, 0, 1))
     # On the shelf: a mirror, a clock and candles.
-    face(b, -.86, .86, 2.18, 4.52, -.04, MIRROR, True); rails(b, -1.0, 1.0, 2.06, 4.64, -.05, .09, .12, GILT, .012); rails(b, -.93, .93, 2.13, 4.57, -.05, .07, .19, GILT, .012); petals(b, (0, -.16, 4.60), .16, GILT, GILT, rnd)
+    face(b, -.86, .86, 2.18, 4.52, -.04, MIRROR, True); carved(b, 0, 3.35, 1.80, 2.42, -.02, 1.1); petals(b, (0, -.16, 4.60), .16, GILT, GILT, rnd)
     for s in (-1, 1): scroll(b, (s*.30, -.13, 4.66), .13, 1.7, .05, GILT, flip=s); stick(b, s*1.10, -.22, 1.90, .34, .05); stick(b, s*.92, -.25, 1.90, .22, .045)
-    b.box((0, -.20, 2.06), (.34, .20, .34), WOOD, .04); b.lathe([(0, -.01), (.115, -.01), (.13, .01), (0, .03)], 18, GILT, mat=Matrix.Translation((0, -.31, 2.08)) @ X(math.pi/2)); b.ball((0, -.20, 2.26), 1, WOOD, 12, 6, (.17, .10, .10))
+    mantel_clock(b, 0, -.20, 1.90)
     pilaster(b); cornice(b)
 
 COVERS = [(1, c, LEATHER) for c in ((.22, .03, .035), (.03, .09, .07), (.03, .05, .15), (.16, .08, .03), (.10, .03, .09), (.20, .13, .05), (.05, .045, .05), (.11, .015, .02))]

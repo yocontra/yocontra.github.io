@@ -125,11 +125,18 @@ function drawHosts(places: readonly HTMLElement[]): void {
   })
 }
 
+/** A long message also needs the place of the bar of the Host. */
+const size = (text: string) => (text.length > 13 ? 'long' : 'short')
+
 function drawCheer(el: HTMLElement | null): void {
   if (!el) {
     return
   }
   const cheer = director.playing ? director.feedback?.cheer : null
+  const root = el.closest<HTMLElement>('.spectral')
+  if (root) {
+    root.dataset.cheer = cheer ? size(cheer.text) : 'none'
+  }
   if (!cheer) {
     el.style.opacity = '0'
     return

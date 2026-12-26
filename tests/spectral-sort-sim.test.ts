@@ -21,6 +21,7 @@ import {
 import {
   Level,
   LOST,
+  POWER_BEAM,
   POWER_BURST,
   POWER_REVERSE,
   POWER_SLOW,
@@ -550,5 +551,127 @@ describe('run', () => {
       }
     }
     expect(wins).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('orders of the boss, the door and the start', () => {
+  /** A boss with nine ghosts behind it, and the number of the next order. */
+  function court(orders = 0) {
+    const s = still()
+    s.level.boss = 3
+    const line = s.lines[0]
+    const boss = line.make(0, KIND_BOSS, 0)
+    boss.d = 30
+    boss.health = 3
+    line.insert(0, boss)
+    put(line, '012012012', 30 - SPACING * 1.5)
+    const inner = s as unknown as { bossWait: number; orders: number }
+    inner.bossWait = 0
+    inner.orders = orders
+    const hidden = () => line.ghosts.flatMap((g, k) => (g.kind === KIND_VEILED ? [k] : []))
+    return { s, line, inner, hidden }
+  }
+
+  it('the boss hides three ghosts, but never the ones beside it, and only for a time', () => {
+    const { s, inner, hidden } = court()
+    s.step()
+    expect(hidden()).toEqual([4, 6, 8])
+    inner.bossWait = 0
+    s.step()
+    expect(hidden()).toEqual([])
+  })
+
+  it('the boss gives no order while a shot is on its way', () => {
+    const { s, hidden } = court()
+    s.aim(0, -5)
+    s.fire()
+    s.step()
+    expect(hidden()).toEqual([])
+    tick(s, 3)
+    expect(hidden().length).toBe(3)
+  })
+
+  it('True Sight lifts all veils and no order of the boss can hide a ghost again', () => {
+    const { s, line, inner, hidden } = court()
+    s.step()
+    put(line, '3', 5)
+    put(line, '33', 5 - SPACING)
+    const at = line.ghosts.findIndex((g) => g.color === 3)
+    line.ghosts[at].power = POWER_BEAM
+    const inside = s as unknown as {
+      clear: (i: number, lo: number, hi: number, strong: boolean) => number
+    }
+    inside.clear(0, at, at + 2, false)
+    expect(hidden()).toEqual([])
+    inner.orders = 0
+    inner.bossWait = 0
+    s.step()
+    expect(hidden()).toEqual([])
+  })
+
+  it('quick shots hold the boss back only for a moment', () => {
+    const { s, inner } = court()
+    for (let i = 0; i < 3 * 120; i++) {
+      s.aim(0, -5)
+      s.fire()
+      s.step()
+    }
+    expect(inner.orders).toBeGreaterThan(0)
+  })
+
+  it('the veils go when the boss gives up', () => {
+    const { s, line, hidden } = court()
+    s.step()
+    expect(hidden().length).toBe(3)
+    line.ghosts[line.boss].health = 0
+    s.step()
+    expect(line.boss).toBe(-1)
+    expect(hidden()).toEqual([])
+  })
+
+  it('what the screen shows does not change the ghosts that come', () => {
+    const colors = (sees: (x: number) => boolean) => {
+      const lv = new Level()
+      lv.tracks = [straight()]
+      lv.seed = 5
+      lv.total = 200
+      const s = new Sim(lv)
+      s.sees = sees
+      tick(s, 40)
+      return s.lines[0].ghosts.map((g) => g.color).join('')
+    }
+    expect(colors((x) => x < -4)).toBe(colors(() => true))
+  })
+
+  it('ghosts that reach the door do not count as freed', () => {
+    const s = still()
+    put(s.lines[0], '012012', s.lines[0].track.length + 0.1)
+    s.step()
+    expect(s.candles).toBe(s.level.candles - 1)
+    expect([s.freed, s.escaped]).toEqual([0, 4])
+  })
+
+  it('the lantern starts with two colors', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const lv = new Level()
+      lv.tracks = [straight()]
+      lv.seed = seed
+      const s = new Sim(lv)
+      expect(s.held).not.toBe(s.next)
+    }
+  })
+
+  it('the wisp only comes where the player can see it', () => {
+    const s = still()
+    const asked: number[] = []
+    s.sees = (x) => {
+      asked.push(x)
+      return x < 0
+    }
+    for (let i = 0; i < 6000 && s.wispLeft <= 0; i++) {
+      s.step()
+    }
+    expect(asked.length).toBeGreaterThan(0)
+    expect(s.wispX).toBeLessThan(0)
   })
 })

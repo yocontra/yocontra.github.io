@@ -19,7 +19,8 @@ class Spirit {
   low = 0 // 1 under a roof: there it cannot jump and becomes light
 }
 const JUMP: number = 0.26
-const RISE: number = 0.85
+const RISE: number = 0.6
+const NO_SHADOW: number = 1.2 // the shadow shader skips a ghost with this value
 
 export class Spirits {
   private readonly scene: World
@@ -138,6 +139,7 @@ export class Spirits {
         const wave = Math.sin(p.age * 17) * 0.35 * up
         paint(b, c)
         b.still()
+        b.soft = NO_SHADOW
         const off = (ease * 0.7 + Math.min(1, away * 1.6) * 0.75) * (tall ? 1.35 : 1)
         b.x = p.x + p.sideX * off + Math.sin(away * 5) * 0.06
         b.z = p.z + p.sideZ * off
@@ -145,7 +147,7 @@ export class Spirits {
           p.y +
           DECK +
           (1 - p.low) *
-            (ease * 1.2 * p.own +
+            (ease * 1.55 * p.own +
               Math.sin(time * 6 + p.x * 3) * 0.05 * ease +
               away * away * 2.2 * p.own)
         b.yaw = this.scene.camera.yaw + ramp(away * 2.6) * Math.PI * 2 // one quick turn, then it looks at the player
@@ -153,7 +155,12 @@ export class Spirits {
         b.phase = p.age * 14
         b.walk = up * (1 - away * 0.6)
         const stretch = 1 - crouch + Math.sin(up * Math.PI) * 0.2
-        const k = size * (1 - away * away * 0.9) * (1 - p.low * Math.min(1, p.age / 0.3))
+        // It gets small soon, so that the player sees the ghosts that still walk.
+        const k =
+          size *
+          (1 - ease * 0.22) *
+          (1 - away * away * 0.9) *
+          (1 - p.low * Math.min(1, p.age / 0.3))
         if (k < 0.05) {
           continue
         }

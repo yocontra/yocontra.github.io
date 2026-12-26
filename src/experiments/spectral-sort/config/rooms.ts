@@ -104,6 +104,7 @@ export class Room {
   walls: Walls = DEFAULT_WALLS
   stone: readonly number[] = [0.4, 0.42, 0.52] // color of the crypts where the ghosts come in
   calm = 0.8 // how much of the floor pattern shows
+  polish = 1 // how well the floor mirrors a flame
   props: readonly ModelName[] // furniture around the board, clockwise from the far left corner
 
   constructor(
@@ -155,6 +156,9 @@ const STONES: readonly (readonly number[])[] = [
 ]
 const CALM: readonly number[] = [0.6, 0.8, 0.8, 0.5, 0.45, 0.7, 0.85, 0.6, 0.7, 0.8, 0.85, 0.7]
 
+// Waxed wood and marble mirror a flame. Rough stone and dry boards do not.
+const POLISH: readonly number[] = [0.7, 0.6, 0.6, 0.5, 0.35, 0.7, 0.2, 0, 0.12, 0, 0.12, 0.7]
+
 export function makeRoom(i: number): Room {
   const room = furnished(i)
   const place = PLACES[i]
@@ -163,6 +167,7 @@ export function makeRoom(i: number): Room {
   }
   room.stone = STONES[i] ?? room.stone
   room.calm = CALM[i] ?? room.calm
+  room.polish = POLISH[i] ?? room.polish
   return room
 }
 
@@ -227,7 +232,7 @@ function furnished(i: number): Room {
         [2.8, 1.6, 0.85],
         [0.24, 0.14, 0.34],
         [0.1, 0.05, 0.06],
-        [0.11, 0.016, 0.105],
+        [0.07, 0.01, 0.06],
         GOLD,
         [1.0, 0.5, 0.3],
         [
@@ -302,7 +307,7 @@ function furnished(i: number): Room {
         [2.4, 1.6, 1.5],
         [0.26, 0.16, 0.42],
         [0.09, 0.05, 0.08],
-        [0.04, 0.022, 0.18],
+        [0.022, 0.014, 0.085],
         GOLD,
         [0.9, 0.5, 1.0],
         [
@@ -377,7 +382,7 @@ function furnished(i: number): Room {
         MOON,
         [0.18, 0.24, 0.52],
         [0.06, 0.05, 0.1],
-        [0.018, 0.03, 0.17],
+        [0.012, 0.02, 0.085],
         GOLD,
         [0.6, 0.8, 1.0],
         [

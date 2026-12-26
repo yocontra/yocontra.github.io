@@ -23,7 +23,9 @@ export class Shape {
         const tag = p[k + 2]
         q.push(p[k] * sx, tag === 1 ? BRIDGE : 0, p[k + 1] * sz, k === 0 || tag === 2 ? 1 : 0)
       }
-      out.push(new Track(q))
+      const track = new Track(q)
+      track.straighten()
+      out.push(track)
     }
     return out
   }

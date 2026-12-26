@@ -25,10 +25,12 @@ The game always draws at the full resolution of the screen, and it must be smoot
 Do not lower the resolution. Make the drawing cheaper instead:
 
 - There are no passes over the full screen. Each material does the film colors and the dark corners, the
-  canvas does the edge smoothing, and each flame has its own glow (`toHalos` in `scene/batch.ts`).
+  canvas does the edge smoothing, and each flame is one square with its own fire, glow and
+  floor reflection (`toFire` in `scene/batch.ts`). The model only marks the place and the height of a flame.
 - `scene/floorlight.ts` keeps the light on the floor in small maps. The floor and the carpets read the maps.
 - All candles share one highlight, and one small cube map gives the reflections (`CANDLES` in `scene/shaders.ts`).
 - Phones draw light copies of the models in play, and the full models on the title, where they are large.
+- A ghost or a piece of furniture has a soft dark square on the ground below it, and each window has one sheet of light.
 - The front is drawn first and the floor last, so that hidden pixels cost nothing.
 
 ## Art
@@ -50,7 +52,8 @@ all sound from code.
 
 Each vertex has a kind, and `scene/shaders.ts` draws it: 0 cloth in the ghost color, 1 matte, 2 metal,
 3 flame, 4 polished, 5 stone blocks, 6 carpet, 7 wallpaper, 8 glazed tiles, 9 colored glass, 10 night
-window, 11 mirror, 12 the light behind the door, 13 a painted portrait.
+window, 11 mirror, 12 the light behind the door, 13 a painted portrait,
+14 the map on a globe.
 
 ## Tests
 

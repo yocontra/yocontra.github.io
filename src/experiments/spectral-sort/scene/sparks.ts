@@ -271,8 +271,8 @@ void main() {
   float d = length(vAt);
   float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.0);
   if (vLook > 2.5) { a = clamp(0.055 / (abs(vAt.x * vAt.y) * 9.0 + 0.05) - 0.12, 0.0, 1.0) * clamp(1.0 - d, 0.0, 1.0); }
-  else if (vLook > 1.5) { a = smoothstep(1.0, 0.72, d); }
-  else if (vLook > 0.5) { a = smoothstep(0.13, 0.0, abs(d - 0.82)); }
+  else if (vLook > 1.5) { a = (1.0 - smoothstep(0.72, 1.0, d)); }
+  else if (vLook > 0.5) { a = (1.0 - smoothstep(0.0, 0.13, abs(d - 0.82))); }
   gl_FragColor = vec4(vTint * a, 0.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
