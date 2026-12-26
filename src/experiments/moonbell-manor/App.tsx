@@ -11,7 +11,10 @@ const SPLASH_FONT_QUERIES = [
   '700 16px Cinzel',
   '600 16px Spectral',
   '700 16px Spectral',
+  '800 16px Spectral',
   '400 16px Lora',
+  '700 16px Lora',
+  'italic 400 16px Lora',
 ]
 
 function waitForSplashFonts(): Promise<unknown> {

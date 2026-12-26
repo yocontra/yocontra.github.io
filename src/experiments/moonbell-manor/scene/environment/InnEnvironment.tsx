@@ -373,39 +373,53 @@ function InnEnvironmentInner(p: InnEnvironmentProps) {
       <HauntedFloorMist />
       <WindowRainStreaks />
       <FeatheredWindowMoonlight />
-      <ClockPendulumGlb />
-      <PerchedOwlGlb />
-      <HearthAndAltarFlames
-        altarPos={layout.cauldrons.amber.pos}
-        altarPulseRef={p.altarPulseRef}
-        witchingHour={p.witchingHour}
-      />
-      {TAPERS.map((pos, i) => (
-        <FloatingTaperInstance key={`tap-${pos[0]}-${pos[1]}-${pos[2]}`} pos={pos} index={i} />
-      ))}
-      {MOTHS.map((pos, i) => (
-        <LunaMothInstance key={`moth-${pos[0]}-${pos[1]}-${pos[2]}`} pos={pos} index={i} />
-      ))}
-      {layout.movingScreen ? <MovingScreenGlb def={layout.movingScreen} paused={p.paused} /> : null}
-      {layout.fountain ? <MoonFountainGlb /> : null}
+      <React.Suspense fallback={null}>
+        <ClockPendulumGlb />
+        <PerchedOwlGlb />
+        <HearthAndAltarFlames
+          altarPos={layout.cauldrons.amber.pos}
+          altarPulseRef={p.altarPulseRef}
+          witchingHour={p.witchingHour}
+        />
+        {TAPERS.map((pos, i) => (
+          <FloatingTaperInstance key={`tap-${pos[0]}-${pos[1]}-${pos[2]}`} pos={pos} index={i} />
+        ))}
+        {MOTHS.map((pos, i) => (
+          <LunaMothInstance key={`moth-${pos[0]}-${pos[1]}-${pos[2]}`} pos={pos} index={i} />
+        ))}
+        {layout.movingScreen ? (
+          <MovingScreenGlb def={layout.movingScreen} paused={p.paused} />
+        ) : null}
+        {layout.fountain ? <MoonFountainGlb /> : null}
+      </React.Suspense>
       {upgrades.copperKettle > 0
         ? TEA_TYPES.map((tea) => (
-            <KettleCoilGlb key={`coil-${tea}`} pos={layout.cauldrons[tea].pos} />
+            <React.Suspense key={`coil-${tea}`} fallback={null}>
+              <KettleCoilGlb pos={layout.cauldrons[tea].pos} />
+            </React.Suspense>
           ))
         : null}
-      {upgrades.gramophone > 0 ? <GramophoneGlb /> : null}
+      {upgrades.gramophone > 0 ? (
+        <React.Suspense fallback={null}>
+          <GramophoneGlb />
+        </React.Suspense>
+      ) : null}
       {upgrades.chandelier > 0 ? (
-        <ChandelierGlb
-          playerPosRef={p.playerPosRef}
-          stations={TEA_TYPES.map((tea) => layout.cauldrons[tea].pos)}
-        />
+        <React.Suspense fallback={null}>
+          <ChandelierGlb
+            playerPosRef={p.playerPosRef}
+            stations={TEA_TYPES.map((tea) => layout.cauldrons[tea].pos)}
+          />
+        </React.Suspense>
       ) : null}
       {upgrades.spiritCat > 0 ? (
-        <MochiFamiliarGlb
-          catPosRef={p.catPosRef}
-          catRotRef={p.catRotRef}
-          catPounceRef={p.catPounceRef}
-        />
+        <React.Suspense fallback={null}>
+          <MochiFamiliarGlb
+            catPosRef={p.catPosRef}
+            catRotRef={p.catRotRef}
+            catPounceRef={p.catPounceRef}
+          />
+        </React.Suspense>
       ) : null}
       <InteractiveSigilsAndLights
         layout={layout}

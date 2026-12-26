@@ -36,9 +36,13 @@ const HALO_MAT = e.glow('#c084fc', '#a855f7', 1.15, {
   opacity: 0.72,
   depthWrite: false,
 })
-const HALO_PARTS = [
-  e.tor([0, 0.85, 0], [0.56, 0.018, 6, 28], HALO_MAT, { key: 'halo', rot: e.rxp90 }),
-]
+// Subtle low-lying violet poltergeist wisps instead of a ring around the ghost's head.
+const HALO_PARTS = [0, 1, 2].map((i) => {
+  const a = (i / 3) * Math.PI * 2
+  return e.oct([Math.cos(a) * 0.48, 0.08 + (i % 2) * 0.06, Math.sin(a) * 0.48], 0.055, HALO_MAT, {
+    key: `wisp-${i}`,
+  })
+})
 
 const _e = new Euler()
 const _qA = new Quaternion()

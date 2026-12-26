@@ -4,7 +4,7 @@ import {
   type RapierRigidBody,
   RigidBody,
 } from '@react-three/rapier'
-import type { Dispatch, SetStateAction } from 'react'
+import React, { type Dispatch, type SetStateAction } from 'react'
 import { type Group, Vector3 } from 'three'
 import type { MapLayoutDef } from '../config/maps.ts'
 import { getConfig, type ShiftConfig } from '../config/rules.ts'
@@ -345,7 +345,9 @@ function CaretakerRig({
           position={[0.32, 1.35, -0.4]}
           castShadow={false}
         />
-        <SilverServingTrayVisual tray={state.tray} />
+        <React.Suspense fallback={null}>
+          <SilverServingTrayVisual tray={state.tray} />
+        </React.Suspense>
       </group>
     </RigidBody>
   )
@@ -402,15 +404,16 @@ export function SceneWorld(p: SceneWorldProps) {
       {state.propsState.map((prop) => {
         const slot = mapLayout.tables[prop.tableId]
         return slot ? (
-          <PoltergeistChair
-            key={prop.tableId}
-            tableId={prop.tableId}
-            tableSlot={slot}
-            haunted={prop.haunted}
-            calmedFlashActive={prop.calmedFlash > 0}
-            chairAssets={p.chairAssets}
-            chairDropRef={refs.chairDropRef}
-          />
+          <React.Suspense key={prop.tableId} fallback={null}>
+            <PoltergeistChair
+              tableId={prop.tableId}
+              tableSlot={slot}
+              haunted={prop.haunted}
+              calmedFlashActive={prop.calmedFlash > 0}
+              chairAssets={p.chairAssets}
+              chairDropRef={refs.chairDropRef}
+            />
+          </React.Suspense>
         ) : null
       })}
       {state.spills.map((spill) => (
@@ -425,7 +428,11 @@ export function SceneWorld(p: SceneWorldProps) {
       ))}
       {state.servedCups.map((cup) => {
         const slot = mapLayout.tables[cup.tableId]
-        return slot ? <ServedTeaTableProp key={cup.id} cup={cup} tablePos={slot.pos} /> : null
+        return slot ? (
+          <React.Suspense key={cup.id} fallback={null}>
+            <ServedTeaTableProp cup={cup} tablePos={slot.pos} />
+          </React.Suspense>
+        ) : null
       })}
       {state.orders.map((order) => {
         const tableSlot = mapLayout.tables[order.tableId]
@@ -447,33 +454,36 @@ export function SceneWorld(p: SceneWorldProps) {
           isNearby && seated && (isHoldingMatch || needsBell) && p.isPlaying && !p.isPaused
         const onActionTap = isHoldingMatch ? triggerActTap : triggerBellTap
         return (
-          <GhostGuestMesh
-            key={order.id}
-            order={order}
-            tableSlot={tableSlot}
-            showHtml={showWorldHtml}
-            seated={seated}
-            patiencePct={patiencePct}
-            firstDelivered={Boolean(order.firstDelivered)}
-            secondDelivered={Boolean(order.secondDelivered)}
-            isNearby={isNearby}
-            isHoldingMatch={isHoldingMatch}
-            needsBellPing={needsBell}
-            isChairHaunted={Boolean(state.propsState[order.tableId]?.haunted)}
-            canTapAct={canTapAct}
-            onActionTap={onActionTap}
-            htmlScale={htmlScale}
-          />
+          <React.Suspense key={order.id} fallback={null}>
+            <GhostGuestMesh
+              order={order}
+              tableSlot={tableSlot}
+              showHtml={showWorldHtml}
+              seated={seated}
+              patiencePct={patiencePct}
+              firstDelivered={Boolean(order.firstDelivered)}
+              secondDelivered={Boolean(order.secondDelivered)}
+              isNearby={isNearby}
+              isHoldingMatch={isHoldingMatch}
+              needsBellPing={needsBell}
+              isChairHaunted={Boolean(state.propsState[order.tableId]?.haunted)}
+              canTapAct={canTapAct}
+              onActionTap={onActionTap}
+              htmlScale={htmlScale}
+            />
+          </React.Suspense>
         )
       })}
-      <KeepsakePickupMesh
-        keepsake={state.keepsake}
-        alcoves={mapLayout.alcoves}
-        showHtml={showWorldHtml}
-        canTake={state.contextActionLabel === 'Take' && p.isPlaying && !p.isPaused}
-        onTakeTap={triggerActTap}
-        htmlScale={htmlScale}
-      />
+      <React.Suspense fallback={null}>
+        <KeepsakePickupMesh
+          keepsake={state.keepsake}
+          alcoves={mapLayout.alcoves}
+          showHtml={showWorldHtml}
+          canTake={state.contextActionLabel === 'Take' && p.isPlaying && !p.isPaused}
+          onTakeTap={triggerActTap}
+          htmlScale={htmlScale}
+        />
+      </React.Suspense>
       {worldPopupPos ? (
         <WorldActionPopup
           position={worldPopupPos}
@@ -502,7 +512,9 @@ export function SceneWorld(p: SceneWorldProps) {
       ))}
       <BellSonarWave bellWaveRef={refs.bellWaveRef} />
       <SparkBurstSystem sparksRef={refs.sparksRef} paused={p.isPaused} />
-      <CaretakerRig refs={refs} state={state} playerSpawn={mapLayout.playerSpawn} />
+      <React.Suspense fallback={null}>
+        <CaretakerRig refs={refs} state={state} playerSpawn={mapLayout.playerSpawn} />
+      </React.Suspense>
     </group>
   )
 }

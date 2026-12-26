@@ -45,6 +45,8 @@ export function setPivotTransform(
 
 const NO_SHADOW_PREFIXES = [
   'ext_cobble',
+  'ext_lawn',
+  'ext_walkway',
   'ext_ridge',
   'ext_moon',
   'ext_tower_win',
@@ -197,9 +199,83 @@ export function useMoonbellModel(
   }, [gltf.scene, envMapIntensity, castShadow, receiveShadow, cloneMaterials])
 }
 
-/** Preload only the smallest essential models on mount to avoid stalling first paint. */
+const CORE_PRELOAD_MODELS: readonly string[] = [
+  'room-1.glb',
+  'chair.glb',
+  'tray-1.glb',
+  'tray-2.glb',
+  'caretaker.glb',
+  'caretaker-head.glb',
+  'caretaker-hat.glb',
+  'caretaker-cape.glb',
+  'caretaker-left-arm.glb',
+  'caretaker-right-arm.glb',
+  'caretaker-left-leg.glb',
+  'caretaker-right-leg.glb',
+  'caretaker-bell.glb',
+  'caretaker-lantern.glb',
+  'mochi.glb',
+  'mochi-tail.glb',
+  'mochi-halo.glb',
+  'watch.glb',
+  'watch-dim.glb',
+  'compass.glb',
+  'compass-dim.glb',
+  'locket.glb',
+  'locket-dim.glb',
+  'musicbox.glb',
+  'musicbox-dim.glb',
+  'amber.glb',
+  'amber-blessed.glb',
+  'moonmint.glb',
+  'moonmint-blessed.glb',
+  'starberry.glb',
+  'starberry-blessed.glb',
+  'clock-pendulum.glb',
+  'owl-head.glb',
+  'owl-eyes.glb',
+  'luna-body.glb',
+  'luna-left.glb',
+  'luna-right.glb',
+  'floating-taper.glb',
+  'gramophone-base.glb',
+  'gramophone-horn.glb',
+  'hearth-chandelier.glb',
+  'kettle-coil.glb',
+  'fire-hearth.glb',
+  'fire-wisp.glb',
+  'fire-altar.glb',
+  'fire-witching.glb',
+]
+
+const GHOST_PRELOAD_ARCHETYPES: readonly string[] = [
+  'gentleman',
+  'countess',
+  'sailor',
+  'bookworm',
+  'automaton',
+  'botanist',
+  'musician',
+  'chef',
+  'vip',
+]
+
+/** Preload all core gameplay and ghost GLBs so spawning never triggers a Suspense flash. */
 export function preloadMoonbellCoreModels(): void {
-  for (const name of ['room-1.glb', 'caretaker.glb', 'chair.glb']) {
+  for (const name of CORE_PRELOAD_MODELS) {
     useGLTF.preload(modelUrl(name))
+  }
+  for (const arch of GHOST_PRELOAD_ARCHETYPES) {
+    for (const suffix of ['', '-arms', '-tail', '-detail']) {
+      useGLTF.preload(modelUrl(`${arch}${suffix}.glb`))
+    }
+  }
+  for (const extra of [
+    'automaton-detail2.glb',
+    'musician-detail2.glb',
+    'vip-detail2.glb',
+    'vip-detail3.glb',
+  ]) {
+    useGLTF.preload(modelUrl(extra))
   }
 }
