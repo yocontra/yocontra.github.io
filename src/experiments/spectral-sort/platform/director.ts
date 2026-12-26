@@ -84,7 +84,7 @@ const SHOOT_HINT = lesson(0)
 const SWAP_HINT = lesson(1)
 const END_WAIT = 2.1 // time from the last ghost to the result
 const HINT = 8
-const DOOR_HINT = 'Do not let them reach the door. Each time costs a candle.'
+const DOOR_HINT = 'Do not let them reach the door. Each ghost costs a candle.'
 const READY_HINT = 'The bell is full. Ring it, then shoot into a crowd.'
 const ARMED_HINT = 'This shot clears every ghost in the ring.'
 const POWER_HINTS: readonly string[] = [
@@ -186,10 +186,8 @@ class Director {
   private look(): Snapshot {
     const s = this.sim
     let left = 0
-    let host = 0
     for (const line of s.lines) {
       left += line.count
-      host += line.ghosts[line.boss]?.health ?? 0
     }
     this.top = Math.max(this.top, steps(s.progress - left / Math.max(1, s.total), 100))
     const others = s.escaped + left + Math.round(s.total * (1 - s.progress))
@@ -211,7 +209,7 @@ class Director {
       endless: s.level.endless,
       freed: s.freed,
       share: Math.round((100 * s.freed) / Math.max(1, s.freed + others)),
-      host,
+      host: s.hostHealth,
       hostFull: s.level.boss * s.lines.length,
       charge: s.ready ? 1 : Math.min(0.94, steps(s.charge, 60)),
       bell: bellState(s),

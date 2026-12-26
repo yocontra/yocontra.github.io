@@ -41,11 +41,14 @@ const TOUCH_SIGN = 1.35 // signs are larger on a phone
 const CRYPT = 2.2 // furniture keeps this distance from the middle of a crypt
 const STOOL = 0.17 // height of the cushion for the next ghost
 const SIZE: number = 0.93
+const SLIP: number = 0.35 // time for a ghost to step through the doorway into the light
+const SLIP_PAST: number = 0.45 // distance past the door where it vanishes
+const DOOR_FADE_SPAN: number = 0.75
 const ROOF: number = 0.4 // step of the table for low roofs
 const NEXT_X: number = -1.42 // where the next ghost waits beside the lantern, to the left and behind
 const NEXT_Z: number = 0.74
 
-const shapeOf = (g: Ghost): number => {
+const shapeOf = (g: { readonly kind: number; readonly color: number }): number => {
   if (g.kind === KIND_BOSS) {
     return HOST
   }
@@ -114,6 +117,7 @@ export class Stage {
   private swapping = false
   private readonly cast: Map<number, Actor> = new Map<number, Actor>() // by line and ghost
   private readonly spare: Actor[] = []
+  private readonly escaping: { line: number; kind: number; color: number; age: number }[] = []
   private frame = 0
   private roofX: number[] = []
   private roofZ: number[] = []
@@ -142,6 +146,7 @@ export class Stage {
     s.sparks.clear()
     this.spirits.clear()
     this.cast.clear()
+    this.escaping.length = 0
     this.rider.reset(3)
     this.waiting.reset(8)
     this.doorOpen = level.tracks.map(() => 0)
@@ -459,6 +464,7 @@ export class Stage {
     s.actors.near = s.camera.hero !== null // the title shows few ghosts, and they are large
     const size = aiming && sim.state === PLAYING && !sim.armed ? sim.landing() : 0
     this.ghosts(sim, dt, size >= 3)
+    this.slips(sim, dt)
     this.lantern(sim, dt)
     this.shots(sim, dt)
     this.spirits.show(dt, this.scale, this.tall)
@@ -558,9 +564,12 @@ export class Stage {
     let x = t.x
     let z = t.z
     let y = t.y + DECK
-    // It comes out of the dark at the start and becomes small in the door.
-    let size =
-      this.scale * g.span * Math.min(1, g.d * 1.6 + 0.2) * (1 - Math.max(0, 1 - left / 1.2) * 0.5)
+    // It comes out of the dark at the start and shrinks smoothly as it steps into the door.
+    const doorFade = Math.max(0, Math.min(1, (left + SLIP_PAST) / DOOR_FADE_SPAN))
+    let size = this.scale * g.span * Math.min(1, g.d * 1.6 + 0.2) * doorFade
+    if (size < 0.01) {
+      return
+    }
     const low = this.duck(line, g.d)
     if (g.joining) {
       // It hops over its new neighbors and grows as they make room, so nothing overlaps.
@@ -627,6 +636,64 @@ export class Stage {
     }
     b.glow += a.joy * 0.55
     b.add()
+  }
+
+  /** Starts a smooth doorway walk-through for a ghost that just reached the door. */
+  slip(sim: Sim, line: number, packed: number): void {
+    if (line >= 0 && line < sim.lines.length) {
+      this.escaping.push({ line, kind: Math.floor(packed / 8), color: packed & 7, age: 0 })
+    }
+  }
+
+  /** Draws ghosts finishing their step through the open door into the light. */
+  private slips(sim: Sim, dt: number): void {
+    const b = this.scene.actors
+    for (let i = this.escaping.length - 1; i >= 0; i--) {
+      const e = this.escaping[i]
+      e.age += dt
+      if (e.age >= SLIP) {
+        this.escaping.splice(i, 1)
+        continue
+      }
+      const t = sim.lines[e.line]?.track
+      if (!t) {
+        continue
+      }
+      const u = e.age / SLIP
+      const doorFade = Math.max(0, (SLIP_PAST - u * SLIP_PAST) / DOOR_FADE_SPAN)
+      const s = this.scale * (e.kind === KIND_BOSS ? 1.55 : 1) * doorFade
+      if (s < 0.01) {
+        continue
+      }
+      t.at(t.length + u * SLIP_PAST)
+      b.mesh(GHOSTS[shapeOf(e)])
+      b.still()
+      b.x = t.x
+      b.z = t.z
+      b.y = t.y + DECK
+      b.yaw = this.headingFor(t.tx, t.tz)
+      b.lean = LEAN
+      b.wide = b.tall = s
+      b.phase = this.scene.time * 9
+      b.walk = 1
+      paint(b, e.color)
+      if (e.kind === KIND_BOSS) {
+        b.r = 0.42
+        b.g = 0.08
+        b.b = 0.55
+      } else if (e.kind === KIND_VEILED) {
+        b.r = 0.17
+        b.g = 0.2
+        b.b = 0.34
+        b.glow = 0.22
+      } else if (e.kind === KIND_WILD) {
+        b.soft = RAINBOW
+        b.r = b.g = b.b = 1
+        b.glow = 0.35
+      }
+      b.glow += 0.3 + u * 1.1
+      b.add()
+    }
   }
 
   /** Sends a ghost up and away. All of a group jump together, then they leave one after the other. */
