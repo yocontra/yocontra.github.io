@@ -58,10 +58,6 @@ import Bare from '~/layouts/Bare.astro'
         opacity: 0;
         pointer-events: none;
       }
-      /* The small title goes first, so that two titles never show together. */
-      #spectral-splash[data-ready] > div {
-        opacity: 0;
-      }
       body:has([aria-label="Spectral Sort 3D renderer fallback"]) #spectral-splash {
         display: none;
       }
@@ -73,6 +69,10 @@ import Bare from '~/layouts/Bare.astro'
         gap: 14px;
         filter: drop-shadow(0 12px 24px #06030bcc);
         transition: opacity 110ms ease-out;
+      }
+      /* The small title goes first, so that two titles never show together. */
+      #spectral-splash[data-ready] > div {
+        opacity: 0;
       }
       /* Outlines, so that the first picture has the final letters. Cap height and size are those of Cinzel. */
       #spectral-splash .ss-splash-title {
