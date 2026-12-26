@@ -7,7 +7,7 @@ const BAY = 3.2
 export const WALL_X = BAY * 3.5
 export const WALL_Z = BAY * 2.5
 const HALF = Math.PI / 2
-const WALL = -1 // tells the shader to compute the light of the room for each pixel
+export const WALL = -1 // tells the shader to compute the light of the room for each pixel
 
 type Glow = readonly [
   x: number,

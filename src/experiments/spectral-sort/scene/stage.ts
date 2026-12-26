@@ -19,6 +19,7 @@ import { DECK } from './carpet.ts'
 import { LAMP_COUNT } from './lamps.ts'
 import { DISC, RING, SOFT, STAR } from './sparks.ts'
 import { Spirits } from './spirits.ts'
+import { WALL } from './walls.ts'
 import type { World } from './world.ts'
 
 const SHEET = 4
@@ -350,6 +351,7 @@ export class Stage {
       b.z = pz
       b.y = -low
       b.yaw = heading
+      b.soft = WALL
       // Gray stone with some of the color of the room.
       b.r = 0.17 + red * 0.5
       b.g = 0.18 + green * 0.5

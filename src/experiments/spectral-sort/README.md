@@ -28,6 +28,7 @@ Do not lower the resolution. Make the drawing cheaper instead:
   canvas does the edge smoothing, and each flame has its own glow (`toHalos` in `scene/batch.ts`).
 - `scene/floorlight.ts` keeps the light on the floor in small maps. The floor and the carpets read the maps.
 - All candles share one highlight, and one small cube map gives the reflections (`CANDLES` in `scene/shaders.ts`).
+- Phones draw light copies of the models in play, and the full models on the title, where they are large.
 - The front is drawn first and the floor last, so that hidden pixels cost nothing.
 
 ## Art
