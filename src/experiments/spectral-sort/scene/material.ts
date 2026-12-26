@@ -68,7 +68,10 @@ export function makeMaterials(surfaces: DataArrayTexture): SpectralMaterials {
       )
       .replace('#include <begin_vertex>', `vec3 transformed = q.p;\n${WRITE_VARYINGS}`)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SURFACE}\n${CARPET}\n${WALLS}\n${ROOMLIGHT}\n${NIGHT}`)
+      .replace(
+        '#include <common>',
+        `#include <common>\n${SURFACE}\n${CARPET}\n${WALLS}\n${ROOMLIGHT}\n${NIGHT}`,
+      )
       .replace('#include <map_fragment>', 'readSurface(); diffuseColor.rgb = sBase;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMetal;')

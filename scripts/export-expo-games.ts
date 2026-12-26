@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 type PreferredOrientation = 'landscape' | 'portrait' | 'any'
 
 interface GameSpec {
-  readonly id: 'moonbell-manor' | 'spirit-siege' | 'out-west'
+  readonly id: 'moonbell-manor' | 'spirit-siege' | 'spectral-sort' | 'out-west'
   readonly title: string
   readonly orientation: PreferredOrientation
   readonly htmlPages: readonly string[]
@@ -41,6 +41,12 @@ const GAMES: readonly GameSpec[] = [
     title: 'Spirit Siege',
     orientation: 'landscape',
     htmlPages: ['experiments/spirit-siege/index.html'],
+  },
+  {
+    id: 'spectral-sort',
+    title: 'Spectral Sort',
+    orientation: 'any',
+    htmlPages: ['experiments/spectral-sort/index.html'],
   },
   {
     id: 'out-west',

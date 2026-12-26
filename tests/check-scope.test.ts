@@ -38,22 +38,16 @@ describe('check-scope planner', () => {
     ])
   })
 
-  it('skips astro check and bun tests for Spectral Sort-only edits', () => {
-    const files = [
-      'src/experiments/spectral-sort/README.md',
-      'src/experiments/spectral-sort/game/sim/sim.as',
-      'src/experiments/spectral-sort/game/shaders/scene.wgsl',
-    ]
+  it('checks and tests only Spectral Sort for Spectral Sort edits', () => {
+    const files = ['src/experiments/spectral-sort/simulation/sim.ts']
     const plan = planChecks(files, new Set(files))
     expect(plan.mode).toBe('scoped')
     expect(hasCmd(plan.staticStages, ['bun', '--bun', 'astro', 'check'])).toBe(false)
     expect(hasCmd(plan.staticStages, ['tsrs', '--noEmit'])).toBe(false)
-    expect(
-      hasCmd(plan.staticStages, ['biome', 'ci', '--error-on-warnings', '--no-errors-on-unmatched']),
-    ).toBe(true)
-    expect(hasCmd(plan.assetStages, ['bun', 'scripts/no-js.ts'])).toBe(true)
+    expect(hasCmd(plan.staticStages, ['tsrs', '-p', 'src/experiments/spectral-sort'])).toBe(true)
     expect(hasCmd(plan.assetStages, ['bun', 'tools/check-item-thumbs.ts'])).toBe(false)
-    expect(plan.testStages).toEqual([])
+    expect(JSON.stringify(plan.testStages)).toContain('tests/spectral-sort-sim.test.ts')
+    expect(JSON.stringify(plan.testStages)).not.toContain('spirit-siege')
   })
 
   it('runs full format:check without running tests when only .oxfmtrc.json changes', () => {

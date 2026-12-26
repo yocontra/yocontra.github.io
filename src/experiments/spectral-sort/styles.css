@@ -145,9 +145,7 @@
   min-height: max(44px, 2.5em);
   padding: 0.35em 1em;
   border-radius: 0.5em;
-  background:
-    linear-gradient(#ffffff14, transparent 45%),
-    linear-gradient(#432a3d, #251525);
+  background: linear-gradient(#ffffff14, transparent 45%), linear-gradient(#432a3d, #251525);
   box-shadow:
     inset 0 0 0 1.5px #a77a3f,
     inset 0 0 0 3px #1a0e1a,
@@ -757,7 +755,7 @@
 .sp-stars .sp-star:nth-child(2) {
   transform: translateY(3px);
 }
-@media (max-aspect-ratio: 1/1) {
+@media (max-aspect-ratio: 1 / 1) {
   .sp-shelf {
     display: grid;
     grid-template-columns: 1fr 1fr;

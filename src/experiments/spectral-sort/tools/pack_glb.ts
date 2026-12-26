@@ -64,9 +64,15 @@ for (let i = 0; i < count; i++) {
     uv[v * 2] = view.getUint16(o + 20, true)
     uv[v * 2 + 1] = view.getUint16(o + 22, true)
   }
-  const index = new Uint16Array(data.slice(indexStart + first * 2, indexStart + (first + length) * 2))
+  const index = new Uint16Array(
+    data.slice(indexStart + first * 2, indexStart + (first + length) * 2),
+  )
   triangles += length / 3
-  const put = (type: GLTF.AccessorType, array: Int16Array | Int8Array | Uint8Array | Uint16Array, normalized = false) =>
+  const put = (
+    type: GLTF.AccessorType,
+    array: Int16Array | Int8Array | Uint8Array | Uint16Array,
+    normalized = false,
+  ) =>
     doc.createAccessor().setType(type).setArray(array).setNormalized(normalized).setBuffer(buffer)
   const parts = {
     POSITION: put('VEC3', position, true),
@@ -124,4 +130,6 @@ const io = new NodeIO()
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
 const bytes = await io.writeBinary(doc)
 await Bun.write(new URL('../assets/models.glb', import.meta.url), bytes)
-console.log(`${count} models, ${vertices} vertices, ${triangles} triangles, ${(bytes.length / 1e6).toFixed(2)} MB`)
+console.log(
+  `${count} models, ${vertices} vertices, ${triangles} triangles, ${(bytes.length / 1e6).toFixed(2)} MB`,
+)

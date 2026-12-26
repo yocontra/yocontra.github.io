@@ -5,5 +5,5 @@
     "noEmit": true
   },
   "include": ["**/*.ts"],
-  "exclude": []
+  "exclude": ["spectral-sort*.test.ts"]
 }

@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { use, useCallback, useEffect, useRef, useState } from 'react'
 import * as React from 'react'
+import { use, useCallback, useEffect, useRef, useState } from 'react'
 import { PCFShadowMap, type PerspectiveCamera, WebGLRenderer } from 'three'
 import { getHostBridge } from '../shared/host/bridge.ts'
 import { isCoarsePointer } from '../shared/platform/device.ts'

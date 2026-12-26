@@ -31,6 +31,10 @@ const EXPECTED_PAGE_IMAGES: readonly { page: string; image: string }[] = [
     image: '/experiments/og/moonbell-manor.png',
   },
   {
+    page: 'src/pages/experiments/spectral-sort/index.astro',
+    image: '/experiments/og/spectral-sort.png',
+  },
+  {
     page: 'src/pages/experiments/spirit-siege/index.astro',
     image: '/experiments/og/spirit-siege.png',
   },

@@ -16,7 +16,6 @@ styles/*
 styles/config/grammars/
 !styles/Blog/
 
-# Parallel spectral-sort agent staging + generated Rive build outputs
+# Spectral Sort art work files
 .spectral-*-work
-src/experiments/spectral-sort/game/build/
 __pycache__/

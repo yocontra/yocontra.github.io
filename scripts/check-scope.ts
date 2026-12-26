@@ -23,6 +23,7 @@ export const FULL_STATIC_STAGES: Stage[] = [
   [['tsrs', '-p', 'src/experiments/shared']],
   [['tsrs', '-p', 'src/experiments/moonbell-manor']],
   [['tsrs', '-p', 'src/experiments/spirit-siege']],
+  [['tsrs', '-p', 'src/experiments/spectral-sort']],
   [['tsrs', '-p', 'scripts']],
   [['oxlint', '--deny-warnings']],
   [['bun', 'run', 'format:check']],
@@ -44,7 +45,8 @@ const TEST_FILE_RE = /^(?:tests|api)\/.*\.test\.ts$/u
 const ASTRO_CHECK_RE =
   /^(?:src\/.*\.(?:astro|mdx)|src\/content\.config\.ts|src\/(?:content\/blog|pages|layouts|components|lib|styles|data)\/.*|tsconfig\.astro\.json|astro\.config\..*)$/u
 const ROOT_TS_RE = /^(?:src\/.*\.tsx?|astro\.config\..*)$/u
-const ROOT_TS_EXCLUDED_RE = /^src\/experiments\/(?:shared|moonbell-manor|spirit-siege)\//u
+const ROOT_TS_EXCLUDED_RE =
+  /^src\/experiments\/(?:shared|moonbell-manor|spirit-siege|spectral-sort)\//u
 const BIOME_EXT_RE = /\.(?:[cm]?[jt]sx?|jsonc?|css|html|astro|md)$/u
 const BIOME_EXCLUDED_RE = /^(?:dist|\.astro|public|node_modules|tools\/art)\//u
 const OXLINT_EXT_RE = /\.(?:[cm]?[jt]sx?)$/u
@@ -78,6 +80,13 @@ const SPIRIT_SIEGE_TESTS = [
   'tests/spirit-siege-controls.test.ts',
   'tests/spirit-siege-sim.test.ts',
   'tests/spirit-siege.test.ts',
+]
+
+const SPECTRAL_SORT_TESTS = [
+  'tests/spectral-sort-levels.test.ts',
+  'tests/spectral-sort-parity.test.ts',
+  'tests/spectral-sort-save.test.ts',
+  'tests/spectral-sort-sim.test.ts',
 ]
 
 const API_FRONTIER_TESTS = [
@@ -202,15 +211,18 @@ function addTsrsProjectStages(stages: Stage[], files: readonly string[]): void {
   const hasMoonbell =
     hasShared || files.some((f) => f.startsWith('src/experiments/moonbell-manor/'))
   const hasSpirit = hasShared || files.some((f) => f.startsWith('src/experiments/spirit-siege/'))
+  const hasSpectral =
+    hasShared ||
+    files.some(
+      (f) => f.startsWith('src/experiments/spectral-sort/') || f.startsWith('tests/spectral-sort'),
+    )
   const hasScripts = files.some((f) => f.startsWith('scripts/'))
   const hasTests = files.some(
     (f) =>
       f.startsWith('tests/') ||
       f.startsWith('api/') ||
       isToolsSource(f) ||
-      (f.startsWith('src/') &&
-        !f.startsWith('src/content/blog/') &&
-        !f.startsWith('src/experiments/spectral-sort/')),
+      (f.startsWith('src/') && !f.startsWith('src/content/blog/')),
   )
 
   if (hasTests) {
@@ -230,6 +242,9 @@ function addTsrsProjectStages(stages: Stage[], files: readonly string[]): void {
   }
   if (hasSpirit) {
     stages.push([['tsrs', '-p', 'src/experiments/spirit-siege']])
+  }
+  if (hasSpectral) {
+    stages.push([['tsrs', '-p', 'src/experiments/spectral-sort']])
   }
   if (hasScripts) {
     stages.push([['tsrs', '-p', 'scripts']])
@@ -315,6 +330,10 @@ function addFileTestTargets(targets: Set<string>, file: string): void {
     targets.add('tests/games-shared.test.ts')
     addAll(targets, MOONBELL_TESTS)
     addAll(targets, SPIRIT_SIEGE_TESTS)
+    addAll(targets, SPECTRAL_SORT_TESTS)
+  }
+  if (file.startsWith('src/experiments/spectral-sort/')) {
+    addAll(targets, SPECTRAL_SORT_TESTS)
   }
   if (file.startsWith('src/experiments/moonbell-manor/')) {
     addAll(targets, MOONBELL_TESTS)

@@ -87,8 +87,18 @@ export function Candle({ lit }: { readonly lit: boolean }) {
       <path d="M7 23c0-2 10-2 10 0v22H7z" fill="url(#sp-wax)" />
       <path d="M7 23c1 0 1 5 2.2 5s1-4 2.3-4 1 7 2.3 7S15 24 17 23c0-2-10-2-10 0z" fill="#fff8e6" />
       <path d="M12 22v-4" stroke="#3a2418" strokeWidth="1.3" />
-      <path className="sp-flame" d="M12 3c4.5 6 5 9 5 11a5 5 0 0 1-10 0c0-3 3-5 5-11z" fill="url(#sp-flame)" />
-      <path className="sp-smoke" d="M12 17c-3-4 3-6 0-10s2-5 1-6" stroke="#cfc4d8" strokeWidth="1.4" fill="none" />
+      <path
+        className="sp-flame"
+        d="M12 3c4.5 6 5 9 5 11a5 5 0 0 1-10 0c0-3 3-5 5-11z"
+        fill="url(#sp-flame)"
+      />
+      <path
+        className="sp-smoke"
+        d="M12 17c-3-4 3-6 0-10s2-5 1-6"
+        stroke="#cfc4d8"
+        strokeWidth="1.4"
+        fill="none"
+      />
     </svg>
   )
 }

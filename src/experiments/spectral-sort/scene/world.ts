@@ -87,7 +87,11 @@ export class World {
     const make = (name: ModelName) => {
       const ghost = GHOSTS.has(name)
       const far = ghost ? this.shape(`far_${name}`) : null
-      return new ModelBatch(this.shape(ghost && light ? `light_${name}` : name), far, this.materials)
+      return new ModelBatch(
+        this.shape(ghost && light ? `light_${name}` : name),
+        far,
+        this.materials,
+      )
     }
     this.actors = new Batch(make)
     this.props = new Batch(make)
@@ -96,7 +100,7 @@ export class World {
       m.mesh.castShadow = false
       return m
     })
-    this.key = new SpotLight(0xffffff, 1, 0, 0.8, 1, 0)
+    this.key = new SpotLight(0xff_ff_ff, 1, 0, 0.8, 1, 0)
     this.key.position.set(-5.5, 13, -4.5)
     this.key.castShadow = true
     this.key.shadow.mapSize.set(shadow, shadow)
@@ -105,14 +109,15 @@ export class World {
     this.key.shadow.bias = -0.0006
     this.key.shadow.normalBias = 0.035
     for (let i = 0; i < LAMP_COUNT; i++) {
-      this.lamps.push(new PointLight(0xffffff, 0, 6, 2))
+      this.lamps.push(new PointLight(0xff_ff_ff, 0, 6, 2))
     }
     this.floor = new Mesh(this.ground, this.floorMaterial())
     this.floor.receiveShadow = true
     this.mist = new Mesh(
       this.ground,
       new ShaderMaterial({
-        vertexShader: 'varying vec3 vMist;\nvoid main() { vMist = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        vertexShader:
+          'varying vec3 vMist;\nvoid main() { vMist = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: MIST,
         uniforms: { uTime: this.materials.uniforms.uTime },
         transparent: true,
@@ -152,8 +157,14 @@ export class World {
       shader.uniforms.uOutside = this.outdoors
       Object.assign(shader.uniforms, this.materials.lights)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTiles;\nvarying vec2 vFloor;\nvarying vec3 vGround;')
-        .replace('#include <uv_vertex>', 'vFloor = position.xz * uTiles;\nvGround = position;\n#ifdef USE_MAP\nvMapUv = vFloor;\n#endif')
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float uTiles;\nvarying vec2 vFloor;\nvarying vec3 vGround;',
+        )
+        .replace(
+          '#include <uv_vertex>',
+          'vFloor = position.xz * uTiles;\nvGround = position;\n#ifdef USE_MAP\nvMapUv = vFloor;\n#endif',
+        )
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
@@ -163,7 +174,10 @@ export class World {
           '#include <map_fragment>',
           '#include <map_fragment>\nfSurface = texture2D(uFloor, vFloor).rgb;',
         )
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(fSurface.b * 0.8 + 0.22, 0.34, 1.0);')
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor = clamp(fSurface.b * 0.8 + 0.22, 0.34, 1.0);',
+        )
         .replace(
           '#include <aomap_fragment>',
           'reflectedLight.directSpecular *= 0.4; reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vGround, vec3(0.0, 1.0, 0.0));',
@@ -246,7 +260,16 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
     })
   }
 
-  lamp(i: number, x: number, y: number, z: number, reach: number, r: number, g: number, b: number): void {
+  lamp(
+    i: number,
+    x: number,
+    y: number,
+    z: number,
+    reach: number,
+    r: number,
+    g: number,
+    b: number,
+  ): void {
     const l = this.lamps[i]
     if (!l) {
       return

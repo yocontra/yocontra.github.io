@@ -332,7 +332,9 @@
       }
     },
     {
-      "includes": ["src/experiments/{shared,moonbell-manor,spirit-siege}/**/*.{ts,tsx}"],
+      "includes": [
+        "src/experiments/{shared,moonbell-manor,spirit-siege,spectral-sort}/**/*.{ts,tsx}"
+      ],
       "linter": {
         "rules": {
           "correctness": {
@@ -350,6 +352,25 @@
           "suspicious": {
             "noReactSpecificProps": "off",
             "noUnknownAttribute": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/experiments/spectral-sort/{config,simulation,scene,platform,tools}/**/*.ts"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off",
+            "useMaxParams": "off"
+          },
+          "style": {
+            "noExcessiveClassesPerFile": "off",
+            "noExcessiveLinesPerFile": "off",
+            "useExplicitLengthCheck": "off"
+          },
+          "suspicious": {
+            "noUnnecessaryConditions": "off"
           }
         }
       }

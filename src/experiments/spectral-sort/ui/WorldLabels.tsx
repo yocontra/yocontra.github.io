@@ -58,7 +58,13 @@ interface Taken {
 }
 
 /** Moves a word down until it covers no other word. */
-function freeLine(taken: readonly Taken[], x: number, half: number, from: number, size: number): number {
+function freeLine(
+  taken: readonly Taken[],
+  x: number,
+  half: number,
+  from: number,
+  size: number,
+): number {
   let y = from
   for (let i = 0; i < taken.length; i++) {
     const t = taken[i]

@@ -8,9 +8,17 @@ export const WALL_X = BAY * 3.5
 export const WALL_Z = BAY * 2.5
 const HALF = Math.PI / 2
 
-type Glow = readonly [x: number, y: number, z: number, reach: number, r: number, g: number, b: number]
+type Glow = readonly [
+  x: number,
+  y: number,
+  z: number,
+  reach: number,
+  r: number,
+  g: number,
+  b: number,
+]
 const LAMPLIGHT: Glow = [0, 3.2, 0.75, 4.2, 1.5, 0.82, 0.36]
-const MOONLIT: Glow = [0, 2.6, 1.3, 3.2, 0.10, 0.22, 0.46]
+const MOONLIT: Glow = [0, 2.6, 1.3, 3.2, 0.1, 0.22, 0.46]
 /** The light of each kind of bay, seen from the front of the bay. */
 const GLOW: Partial<Record<ModelName, readonly Glow[]>> = {
   wall_panel: [LAMPLIGHT],
@@ -19,24 +27,30 @@ const GLOW: Partial<Record<ModelName, readonly Glow[]>> = {
   wall_window: [MOONLIT],
   wall_fire: [
     [0, 0.75, 1.0, 5.6, 2.6, 0.95, 0.26],
-    [0, 2.7, 0.9, 3.2, 1.2, 0.66, 0.30],
+    [0, 2.7, 0.9, 3.2, 1.2, 0.66, 0.3],
   ],
-  wall_books: [[0, 3.0, 1.6, 3.6, 0.8, 0.50, 0.24]],
+  wall_books: [[0, 3.0, 1.6, 3.6, 0.8, 0.5, 0.24]],
   wall_stone: [[0, 3.3, 0.9, 5.0, 2.1, 0.92, 0.32]],
   wall_arch: [[0, 1.6, 0.9, 2.6, 0.7, 0.32, 0.12]],
   wall_stained: [[0, 2.6, 1.3, 3.4, 0.26, 0.24, 0.52]],
-  wall_planks: [[0.6, 2.6, 0.75, 4.2, 1.5, 0.80, 0.34]],
+  wall_planks: [[0.6, 2.6, 0.75, 4.2, 1.5, 0.8, 0.34]],
   wall_round: [MOONLIT],
-  wall_tiles: [[0, 3.4, 1.3, 3.4, 0.9, 0.60, 0.34]],
-  wall_range: [[0.6, 0.9, 1.4, 4.6, 2.2, 0.80, 0.24]],
-  wall_glass: [[0, 2.6, 1.3, 3.4, 0.10, 0.30, 0.34]],
+  wall_tiles: [[0, 3.4, 1.3, 3.4, 0.9, 0.6, 0.34]],
+  wall_range: [[0.6, 0.9, 1.4, 4.6, 2.2, 0.8, 0.24]],
+  wall_glass: [[0, 2.6, 1.3, 3.4, 0.1, 0.3, 0.34]],
   wall_mirror: [[0, 3.2, 0.9, 4.2, 1.5, 0.95, 0.58]],
-  wall_gears: [[0, 1.4, 1.2, 3.8, 1.3, 0.70, 0.28]],
+  wall_gears: [[0, 1.4, 1.2, 3.8, 1.3, 0.7, 0.28]],
   wall_dial: [[0, 3.0, 1.3, 4.0, 1.2, 0.95, 0.52]],
-  hedge: [[0, 1.6, 2.2, 4.4, 0.16, 0.34, 0.50]],
+  hedge: [[0, 1.6, 2.2, 4.4, 0.16, 0.34, 0.5]],
   mausoleum: [[0, 1.4, 1.6, 4.0, 0.5, 0.75, 0.95]],
 }
-const WINDOWS = new Set<ModelName>(['wall_window', 'wall_stained', 'wall_glass', 'wall_dial', 'wall_round'])
+const WINDOWS = new Set<ModelName>([
+  'wall_window',
+  'wall_stained',
+  'wall_glass',
+  'wall_dial',
+  'wall_round',
+])
 let lights: LightUniforms | null = null
 const base: [number, number, number][] = []
 
@@ -61,7 +75,9 @@ export function buildWalls(room: Room, tall: boolean, b: Batch, l: LightUniforms
   l.uGlows.value = 0
   l.uMoons.value = 0
   l.uStained.value = room.walls.long.includes('wall_stained') ? 1 : 0
-  l.uMoonColor.value.fromArray(room.walls.long.includes('wall_dial') ? [2.4, 1.8, 0.9] : [0.85, 1.3, 2.4])
+  l.uMoonColor.value.fromArray(
+    room.walls.long.includes('wall_dial') ? [2.4, 1.8, 0.9] : [0.85, 1.3, 2.4],
+  )
   if (room.walls.long.length === 0) {
     outside(tall, b)
     return

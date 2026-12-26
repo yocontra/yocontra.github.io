@@ -21,11 +21,11 @@ import { Feedback } from './feedback.ts'
 import { haptics } from './haptics.ts'
 import {
   openLevel,
+  type Result,
   recordDaily,
   recordEndless,
   recordWeekly,
   recordWin,
-  type Result,
   type SpectralSettings,
   saveStore,
 } from './save.ts'
@@ -230,8 +230,7 @@ export class Director {
     haptics.setEnabled(s.haptics)
     sound.music = s.music / 10
     sound.effects = s.sound / 10
-    this.systemCalm =
-      globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    this.systemCalm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     if (this.feedback) {
       this.feedback.calm = s.calm || this.systemCalm
     }
@@ -415,7 +414,8 @@ export class Director {
     this.steer(dt)
     sound.tick(dt)
     feedback.tick(dt)
-    const stopped = this.screen === 'pause' || (this.screen === 'settings' && this.under === 'pause')
+    const stopped =
+      this.screen === 'pause' || (this.screen === 'settings' && this.under === 'pause')
     const pace = stopped ? 0 : dt * feedback.speed
     if (!stopped) {
       this.play(pace, dt)
@@ -512,9 +512,7 @@ export class Director {
   // ---- input
 
   get aiming(): boolean {
-    return (
-      this.screen === 'play' && !this.bot && this.sim.state === PLAYING && this.fading !== 1
-    )
+    return this.screen === 'play' && !this.bot && this.sim.state === PLAYING && this.fading !== 1
   }
 
   get playing(): boolean {

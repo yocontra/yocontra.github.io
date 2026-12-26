@@ -93,7 +93,17 @@ function mute(): void {
   })
 }
 
-type Action = 'left' | 'right' | 'up' | 'down' | 'press' | 'back' | 'swap' | 'bell' | 'mute' | 'again'
+type Action =
+  | 'left'
+  | 'right'
+  | 'up'
+  | 'down'
+  | 'press'
+  | 'back'
+  | 'swap'
+  | 'bell'
+  | 'mute'
+  | 'again'
 
 const KEYS: Readonly<Record<string, Action>> = {
   ArrowLeft: 'left',
@@ -189,7 +199,7 @@ export function useControls(root: RefObject<HTMLElement | null>): void {
         return
       }
       e.preventDefault()
-      if (!e.repeat || !director.playing) {
+      if (!(e.repeat && director.playing)) {
         el.dataset.keys = ''
         act(el, a)
       }

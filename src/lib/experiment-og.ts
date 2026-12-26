@@ -41,6 +41,17 @@ export const EXPERIMENT_OG_SPECS: readonly ExperimentOgSpec[] = [
     thumb: '/experiments/moonbell-manor/thumb.webp',
   },
   {
+    slug: 'spectral-sort',
+    title: 'Spectral Sort',
+    description:
+      'Lead a parade of restless ghosts to rest. Aim the lantern, match three of a kind, and set off chains through twelve rooms of a haunted manor.',
+    eyebrow: 'CONTRA.IO / GAME',
+    badge: 'PLAY IN BROWSER',
+    tags: ['game', '3d', 'marble-shooter'],
+    hue: 268,
+    thumb: '/experiments/spectral-sort/thumb.webp',
+  },
+  {
     slug: 'spirit-siege',
     title: 'Spirit Siege',
     description:

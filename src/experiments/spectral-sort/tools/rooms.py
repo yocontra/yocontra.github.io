@@ -20,6 +20,12 @@ def face(b, x0, x1, z0, z1, y, part, unit=False):
     vs = [b.vert(p) for p in ((x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1))]
     b.quad(vs, part, [(x0 + W/2, z0), (x1 + W/2, z0), (x1 + W/2, z1), (x0 + W/2, z1)] if unit else None)
 
+def disc(b, x, y, z, R, part, n=32):
+    """A round pane that looks into the room."""
+    at = lambda a, r: (x + math.cos(a)*r, z + math.sin(a)*r)
+    for i in range(n):
+        q = [(x, z), at(TAU*i/n, R), at(TAU*(i + 1)/n, R)]; b.quad([b.vert((u, y, v)) for u, v in q], part, [(u + W/2, v) for u, v in q])
+
 def molding(b, z, steps, part, x0=-W/2, x1=W/2):
     """A long profile along the wall. steps: (distance from the wall, height) from the bottom up."""
     rows = [[b.vert((x, -d, z + h)) for x in (x0, x1)] for d, h in steps]; old = b.smooth; b.smooth = False
@@ -247,7 +253,7 @@ def wall_stained(b):
             if c[1] > top(c[0]) - .02: continue
             q = STAIN[(abs(2*i - nx + 1)//2 + j) % 3 if (i + j) % 3 else 3 + (j % 3)]; k = .5 + .6*r.random(); a, d = pt(i, j), pt(i + 1, j + 1); face(b, a[0] + .008, d[0] - .008, a[1] + .008, min(d[1] - .008, top(c[0])), .04, (9, tuple(v*k for v in q[1]), PLASTER), True)
     face(b, -w, w, 1.05, z + h*.96, .07, SOOT); R = .44; m = (0, z + .62)
-    b.torus((m[0], -.0, m[1]), R, .05, STONE, 26, 6, X(math.pi/2)); b.lathe([(0, 0), (R, 0)], 24, (9, (.05, .10, .50), PLASTER), mat=Matrix.Translation((m[0], .01, m[1])) @ X(math.pi/2))
+    b.torus((m[0], -.0, m[1]), R, .05, STONE, 26, 6, X(math.pi/2)); disc(b, m[0], .01, m[1], R, (9, (.05, .10, .50), PLASTER), 24)
     for i in range(8): a = TAU*i/8; b.ball((m[0] + math.cos(a)*.25, -.005, m[1] + math.sin(a)*.25), 1, STAIN[i % 2*2], 10, 5, (.12, .02, .12))
     b.ball((m[0], -.02, m[1]), 1, STAIN[2], 12, 6, (.10, .03, .10))
     for s in (-1, 0, 1): b.box((s*w*.5, .0, (1.05 + z + .2)/2), (.05, .10, z - .85), STONE, .015, n=1)
@@ -265,7 +271,7 @@ def wall_planks(b):
     b.lathe([(.12, 0), (.13, .03), (.10, .05), (.10, .30), (.12, .33), (.05, .42), (.0, .44)], 12, IRON, mat=Matrix.Translation((.6, -.24, 2.35))); flame(b, .6, -.24, 2.44, 1.5)
 def wall_round(b):
     planks(b, 0, H, seed=6); R = .85; c = (0, 3.05); beam(b, (-W/2, -.14, 0), (-W/2, -.14, H), .26, .26); beam(b, (-W/2, -.12, 1.4), (W/2, -.12, 1.4), .18, .16); beam(b, (-W/2, -.12, 4.4), (W/2, -.12, 4.4), .24, .22)
-    b.lathe([(0, 0), (R, 0)], 32, MOON, mat=Matrix.Translation((c[0], -.05, c[1])) @ X(math.pi/2)); b.torus((c[0], -.09, c[1]), R, .11, WOOD, 36, 8, X(math.pi/2)); b.torus((c[0], -.07, c[1]), R*.42, .035, WOOD, 24, 6, X(math.pi/2))
+    disc(b, c[0], -.05, c[1], R, MOON); b.torus((c[0], -.09, c[1]), R, .11, WOOD, 36, 8, X(math.pi/2)); b.torus((c[0], -.07, c[1]), R*.42, .035, WOOD, 24, 6, X(math.pi/2))
     for i in range(8): a = TAU*i/8; beam(b, (c[0] + math.cos(a)*R*.42, -.07, c[1] + math.sin(a)*R*.42), (c[0] + math.cos(a)*R, -.07, c[1] + math.sin(a)*R), .05, .06, WOOD)
 
 def wall_tiles(b):
@@ -326,7 +332,7 @@ def wall_gears(b):
 def wall_dial(b):
     """The back of the large clock: moonlight comes through the glass and the numbers stand dark before it."""
     ashlar(b, 0, H, part=(1, (.30, .24, .20), 3), hole=lambda cx, cz, bw, bh: (cx**2 + (cz - 3.1)**2) < 1.55**2); beam(b, (-W/2, -.14, 0), (-W/2, -.14, H), .26, .26); c = (0, 3.1); R = 1.42; m = Matrix.Translation((c[0], -.04, c[1])) @ X(math.pi/2)
-    b.lathe([(0, 0), (R*.5, .001), (R, 0)], 48, (9, (.95, .80, .48), PLASTER), mat=m); b.torus((c[0], -.08, c[1]), R, .11, IRON, 48, 8, X(math.pi/2)); b.torus((c[0], -.07, c[1]), R*.70, .025, IRON, 40, 6, X(math.pi/2)); gear(b, c, .34, 12, .10, BRASS, 5, -.16)
+    disc(b, c[0], -.05, c[1], R, (9, (.86, .66, .34), PLASTER), 48); b.torus((c[0], -.08, c[1]), R, .11, IRON, 48, 8, X(math.pi/2)); b.torus((c[0], -.07, c[1]), R*.70, .025, IRON, 40, 6, X(math.pi/2)); gear(b, c, .34, 12, .10, BRASS, 5, -.16)
     for i in range(12): a = TAU*i/12; b.box((0, 0, 0), (R*.20, .055 if i % 3 else .12, .04), IRON, .01, m @ Z(a) @ Matrix.Translation((R*.84, 0, .02)), n=1)
     for a, l, w in ((2.2, .78, .07), (.75, .55, .10)): b.box((0, 0, 0), (R*l, w, .04), IRON, .02, m @ Z(a) @ Matrix.Translation((R*l*.42, 0, .10)), n=1)
 

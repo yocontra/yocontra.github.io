@@ -31,6 +31,12 @@ const GAMES: Game[] = [
     name: 'Spirit Siege',
     shortName: 'Spirit Siege',
   },
+  {
+    slug: 'spectral-sort',
+    theme: '#0c0812',
+    name: 'Spectral Sort',
+    shortName: 'Spectral Sort',
+  },
 ]
 
 const TARGETS: Target[] = [

@@ -1,7 +1,7 @@
-import { expect, test } from 'bun:test'
+import { expect, test as it } from 'bun:test'
 import { campaign, seeded } from '../src/experiments/spectral-sort/config/levels.ts'
 import { Bot } from '../src/experiments/spectral-sort/simulation/bot.ts'
-import { PLAYING, STEP, Sim } from '../src/experiments/spectral-sort/simulation/sim.ts'
+import { PLAYING, Sim, STEP } from '../src/experiments/spectral-sort/simulation/sim.ts'
 
 // Results of the first version of the game (tag spectral-sort-rive-final). Each line is
 // level, player, hashes after 600, 2400 and 6000 steps, then the end of the run.
@@ -32,7 +32,7 @@ function play(i: number, k: number): string {
 }
 
 for (let k = 0; k < PACE.length; k++) {
-  test(`every level plays the same as the first version, player ${k}`, () => {
+  it(`every level plays the same as the first version, player ${k}`, () => {
     const runs = RUNS.filter((line) => Number(line.split(' ')[1]) === k)
     expect(runs.length).toBe(72)
     for (const line of runs) {

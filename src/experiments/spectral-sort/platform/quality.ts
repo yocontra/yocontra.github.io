@@ -15,7 +15,10 @@ export class Quality {
   private readonly top: number
 
   constructor(max: number) {
-    this.top = Math.max(0, STEPS.findIndex((s) => s <= max))
+    this.top = Math.max(
+      0,
+      STEPS.findIndex((s) => s <= max),
+    )
     this.at = this.top
   }
 

@@ -37,7 +37,11 @@ export function ResultCard({ s }: { readonly s: Snapshot }) {
       {won && (
         <div className="sp-result-stars" role="img" aria-label={`${s.stars} of 3 stars`}>
           {[1, 2, 3].map((k) => (
-            <span key={k} style={{ animationDelay: `${0.45 + (k - 1) * 0.38}s` }} data-on={s.stars >= k}>
+            <span
+              key={k}
+              style={{ animationDelay: `${0.45 + (k - 1) * 0.38}s` }}
+              data-on={s.stars >= k}
+            >
               <Star on={s.stars >= k} />
             </span>
           ))}
