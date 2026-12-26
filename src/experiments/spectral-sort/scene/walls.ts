@@ -7,6 +7,7 @@ const BAY = 3.2
 export const WALL_X = BAY * 3.5
 export const WALL_Z = BAY * 2.5
 const HALF = Math.PI / 2
+const WALL = -1 // tells the shader to compute the light of the room for each pixel
 
 type Glow = readonly [
   x: number,
@@ -110,6 +111,7 @@ export function buildWalls(room: Room, tall: boolean, b: Batch, l: LightUniforms
 
 function put(b: Batch, name: ModelName, x: number, z: number, yaw: number, size = 1): void {
   b.mesh(name)
+  b.soft = WALL
   b.x = x
   b.y = 0
   b.z = z

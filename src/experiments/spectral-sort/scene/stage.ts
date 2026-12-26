@@ -449,6 +449,7 @@ export class Stage {
     }
     s.sparks.begin(dt)
     s.actors.clear()
+    s.actors.near = s.camera.hero !== null // the title shows few ghosts, and they are large
     const size = aiming && sim.state === PLAYING && !sim.armed ? sim.landing() : 0
     this.ghosts(sim, dt, size >= 3)
     this.lantern(sim, dt)

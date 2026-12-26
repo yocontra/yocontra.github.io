@@ -13,7 +13,7 @@ attribute vec4 aColor;  // square root of the color, w: occlusion
 attribute vec4 aRig;    // surface layer, bone, weight, height of the eyes or of a pivot
 attribute vec4 aKind;   // x: material kind
 attribute vec4 aPlace;  // position and heading
-attribute vec4 aTint;   // color, w: 1 for ghosts, 2 for the rainbow ghost
+attribute vec4 aTint;   // color, w: 1 for ghosts, 2 for the rainbow ghost, -1 for walls
 attribute vec4 aShape;  // width, height, lean, phase of the steps
 attribute vec4 aExtra;  // glow, flash, walk, blink
 attribute vec4 aHead;   // turn, nod, tilt, roll of the body
@@ -99,7 +99,7 @@ export const SURFACE = /* glsl */ `
 varying vec3 vPlace;
 varying vec3 vWay;
 varying vec4 vPaint;
-varying vec4 vTone;
+varying vec4 vTone; varying vec4 vRoom;
 varying vec2 vLight;
 varying vec2 vTile;
 flat varying vec2 vKind;

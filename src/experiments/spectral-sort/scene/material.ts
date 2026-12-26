@@ -100,7 +100,7 @@ export function makeMaterials(
   surface.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, lights, floorLight.maps)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${PLACED}\n${VARYINGS_OUT}`)
+      .replace('#include <common>', `#include <common>\n${PLACED}\n${ROOMLIGHT}\n${VARYINGS_OUT}`)
       .replace(
         '#include <beginnormal_vertex>',
         'Pose q = placed(); vec3 objectNormal = q.n;\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(1.0, 0.0, 0.0);\n#endif',
@@ -124,7 +124,7 @@ export function makeMaterials(
       )
       .replace(
         '#include <aomap_fragment>',
-        'vec3 wn = inverseTransformDirection(normal, viewMatrix);\nbool low = sCarpet > 0.5 && vPlace.y < 0.3;\nCandles lit;\nif (low) { lit = floorCandles(vPlace, wn); } else { lit = candlesAt(vPlace, wn); }\nshine(lit, wn, normalize(cameraPosition - vPlace), diffuseColor.rgb, roughnessFactor, metalnessFactor, reflectedLight);\nif (!low && vTone.w < 0.5) { reflectedLight.directDiffuse += diffuseColor.rgb * roomLight(vPlace, normalize(vWay)); }\nreflectedLight.indirectDiffuse *= sAo; reflectedLight.indirectSpecular *= sAo; reflectedLight.directDiffuse *= mix(1.0, sAo, 0.45);',
+        'vec3 wn = inverseTransformDirection(normal, viewMatrix);\nbool low = sCarpet > 0.5 && vPlace.y < 0.3;\nCandles lit;\nif (low) { lit = floorCandles(vPlace, wn); } else { lit = candlesAt(vPlace, wn); }\nshine(lit, wn, normalize(cameraPosition - vPlace), diffuseColor.rgb, roughnessFactor, metalnessFactor, reflectedLight);\nif (!low) { reflectedLight.directDiffuse += diffuseColor.rgb * (vRoom.w > 0.5 ? roomLight(vPlace, normalize(vWay)) : vRoom.rgb); }\nreflectedLight.indirectDiffuse *= sAo; reflectedLight.indirectSpecular *= sAo; reflectedLight.directDiffuse *= mix(1.0, sAo, 0.45);',
       )
       .replace('#include <tonemapping_fragment>', FINISH)
   }
@@ -153,6 +153,7 @@ varying vec3 vPlace;
 varying vec3 vWay;
 varying vec4 vPaint;
 varying vec4 vTone;
+varying vec4 vRoom;
 varying float vFire;
 varying vec2 vLight;
 varying vec2 vTile;
@@ -163,6 +164,9 @@ vPlace = q.p; vWay = q.n;
 vPaint = vec4(aColor.rgb * aColor.rgb, aColor.a);
 // Only flames keep their height there. Eyes also shine, but on other bones the number is a weight.
 vFire = aKind.x > 2.5 && aKind.x < 3.5 && (abs(aRig.y - 4.0) < 0.5 || abs(aRig.y - 6.0) < 0.5) ? aRig.z / 255.0 : 0.0; vTone = aTint; if (aTint.w > 1.5) { vTone = vec4(0.5 + 0.5 * cos(6.2832 * (position.y * 1.15 - uTime * 0.22 + vec3(0.0, 0.33, 0.67))), 1.0); vTone.rgb *= vTone.rgb; } vLight = aExtra.xy;
+// The corners of furniture carry the light of the walls. The large flat parts of a wall need it for each pixel.
+vRoom = aTint.w < -0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(aTint.w < 0.5 ? roomLight(vPlace, normalize(vWay)) : vec3(0.0), 0.0);
+vTone.w = max(vTone.w, 0.0);
 vKind = vec2(aKind.x, aRig.x);
 vTile = aKind.x > 5.5 && aKind.x < 6.5 ? vec2(q.p.x + q.p.y * 0.6, q.p.z + q.p.y * 0.3) * 1.5 : uv * 16.0;
 `

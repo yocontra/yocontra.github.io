@@ -81,9 +81,9 @@ export class World {
     this.lens = lens
     this.library = library
     this.materials = makeMaterials(library.surfaces, this.sparks.right, this.sparks.up)
-    const make = (name: ModelName) => {
+    const make = (name: ModelName, near: boolean) => {
       const { shapes } = library
-      const small = light ? shapes.get(`light_${name}`) : undefined
+      const small = light && !near ? shapes.get(`light_${name}`) : undefined
       return new ModelBatch(
         small ?? this.shape(name),
         shapes.get(`far_${name}`) ?? null,
@@ -93,8 +93,8 @@ export class World {
     // The front is drawn first, so that no pixel behind it is computed.
     this.actors = new Batch(make, -3)
     this.props = new Batch(make, -2)
-    this.walls = new Batch((name) => {
-      const m = make(name)
+    this.walls = new Batch((name, near) => {
+      const m = make(name, near)
       m.mesh.castShadow = false
       return m
     })

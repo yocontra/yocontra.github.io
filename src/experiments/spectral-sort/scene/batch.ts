@@ -231,14 +231,16 @@ export class Batch {
     return g?.boundingBox?.max.y ?? 0
   }
 
-  private readonly models = new Map<ModelName, ModelBatch>()
+  /** The camera is close, so the next copies need the full models. */
+  near = false
+  private readonly models = new Map<string, ModelBatch>()
   private now: ModelBatch | null = null
-  private readonly make: (name: ModelName) => ModelBatch
+  private readonly make: (name: ModelName, near: boolean) => ModelBatch
 
   private readonly layer: number
 
   /** Batches with a lower layer are drawn first. */
-  constructor(make: (name: ModelName) => ModelBatch, layer = 0) {
+  constructor(make: (name: ModelName, near: boolean) => ModelBatch, layer = 0) {
     this.make = make
     this.layer = layer
   }
@@ -251,10 +253,11 @@ export class Batch {
 
   /** The next copies use this model. */
   mesh(name: ModelName): void {
-    let m = this.models.get(name)
+    const id = this.near ? `near_${name}` : name
+    let m = this.models.get(id)
     if (!m) {
-      m = this.make(name)
-      this.models.set(name, m)
+      m = this.make(name, this.near)
+      this.models.set(id, m)
       m.mesh.renderOrder = this.layer
       this.group.add(m.mesh)
       if (m.shade) {
