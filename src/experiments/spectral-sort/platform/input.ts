@@ -205,7 +205,7 @@ export function useControls(root: RefObject<HTMLElement | null>): void {
       }
     }
     const up = (e: KeyboardEvent) => {
-      const a = KEYS[e.code]
+      const a = KEYS[e.code] ?? KEYS[e.key]
       if (a === 'left' || a === 'right') {
         director.turn(0)
       }

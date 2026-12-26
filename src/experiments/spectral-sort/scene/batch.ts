@@ -235,10 +235,4 @@ export class Batch {
       }
     }
   }
-
-  dispose(): void {
-    for (const m of this.models.values()) {
-      m.dispose()
-    }
-  }
 }

@@ -242,7 +242,9 @@ class Director {
     const bottom = m.bottom + (tall ? 128 : 14) * u
     // On a low screen the bell needs the sides. The card with the levels needs the bottom.
     const side = tall ? 4 : Math.max(m.left, m.right) + (this.height < 520 ? 74 : 40 * u)
-    const card = this.screen === 'rooms' ? Math.min(this.height * 0.36, (tall ? 215 : 150) * u) : 0
+    const wide = this.height < 480 ? 88 : 150 * u
+    const shelf = Math.min(this.height * 0.36, tall ? 215 * u : wide)
+    const card = this.screen === 'rooms' ? shelf : 0
     this.world?.camera.fit(this.width, this.height, top, Math.max(bottom, m.bottom + card), side)
   }
 

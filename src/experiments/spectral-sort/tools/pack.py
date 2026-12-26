@@ -28,15 +28,16 @@ def half(m):   # one half of a cloth, so that its threads are large enough to se
     w=m.width//2; f=w//8; big=m.crop((0,0,w+f,w+f)); out=big.crop((0,0,w,w)); ramp=Image.linear_gradient('L').resize((w,f))
     out.paste(big.crop((0,w,w,w+f)),(0,0),ImageOps.flip(ramp)); right=big.crop((w,0,w+f,w)); right.paste(big.crop((w,w,w+f,w+f)),(0,0),ImageOps.flip(Image.linear_gradient('L').resize((f,f))))
     out.paste(right,(0,0),ImageOps.mirror(ramp.rotate(90,expand=True))) ; return out
-for k,src in enumerate('hessian_230 walnut_veneer metal_plate_02 grey_plaster_03 velour_velvet bark_brown_02 plaster_grey_04 brown_leather'.split()):
-    p=f'{work}/tex/{src}_'; cut=half if k==0 else (lambda m:m)
-    g=cut(Image.open(p+'diff.jpg').convert('L')).resize((S,S),Image.LANCZOS); mean=sum(i*c for i,c in enumerate(g.histogram()))/(S*S)
+for k,src in enumerate('hessian_230 walnut_veneer metal_plate_02 worn_rock_natural_01 velour_velvet bark_willow plaster_grey_04 brown_leather'.split()):
+    p=f'{work}/tex/{src}_'; cut=half if k==0 else (lambda m:m); end='png' if os.path.exists(p+'diff.png') else 'jpg'   # Matsynth writes PNG
+    g=cut(Image.open(p+'diff.'+end).convert('L')).resize((S,S),Image.LANCZOS); mean=sum(i*c for i,c in enumerate(g.histogram()))/(S*S)
     # A blurred copy takes out large patches, so that a tile does not repeat in a visible way.
     wide=Image.new('L',(S*3,S*3)); [wide.paste(g,(x*S,y*S)) for x in range(3) for y in range(3)]
     low=wide.filter(ImageFilter.GaussianBlur(90)).crop((S,S,S*2,S*2)); keep=.35 if k!=1 else .8
     t=ImageChops.subtract(g,low.point(lambda x:int(x*(1-keep))),1,int(128-mean*keep))
-    e=ImageStat.Stat(t).stddev[0]; want=(26,34,24,30,16,38,15,26)[k]; m=ImageStat.Stat(t).mean[0]; t=t.point(lambda x:max(0,min(255,int((x-m)*want/max(e,1)+128))))
-    n=cut(Image.open(p+'nor.jpg').convert('RGB')).resize((S,S),Image.LANCZOS).split()
+    e=ImageStat.Stat(t).stddev[0]; want=(26,34,24,22,16,38,15,26)[k]; m=ImageStat.Stat(t).mean[0]; t=t.point(lambda x:max(0,min(255,int((x-m)*want/max(e,1)+128))))
+    n=cut(Image.open(p+'nor.'+end).convert('RGB')).resize((S,S),Image.LANCZOS).split()
+    if k==3: n=[c.point(lambda x:int(128+(x-128)*.62)) for c in n]   # cut stone is smoother than a cliff
     sheet.paste(Image.merge('RGB',(t,n[0],n[1])),(k%4*S,k//4*S))
 sheet.save(f'{out}/textures/surfaces.webp',quality=84,method=6)
 for f in sorted(os.listdir(f'{work}/out')):

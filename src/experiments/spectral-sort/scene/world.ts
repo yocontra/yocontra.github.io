@@ -191,7 +191,9 @@ fSurface = texture2D(uFloor, vFloor).rgb;`,
         .replace(
           '#include <opaque_fragment>',
           `vec2 fo = max(abs(vGround.xz) - vec2(11.0, 8.0), 0.0);
+vec2 fw = max(abs(vGround.xz) - vec2(${WALL_X.toFixed(2)}, ${WALL_Z.toFixed(2)}), 0.0);
 outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smoothstep(0.5, 10.0, length(fo)));
+outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there is no floor behind a wall
 #include <opaque_fragment>`,
         )
         .replace(
@@ -310,24 +312,5 @@ outgoingLight = mix(outgoingLight, vec3(${NIGHT_AIR.join(', ')}), uOutside * smo
     }
     this.actors.upload()
     this.sparks.upload()
-  }
-
-  dispose(): void {
-    this.actors.dispose()
-    this.props.dispose()
-    this.walls.dispose()
-    this.mist.material.dispose()
-    this.ground.dispose()
-    this.inside.dispose()
-    this.sparks.dispose()
-    for (const c of this.carpets) {
-      c.dispose()
-    }
-    this.floor.material.dispose()
-    this.materials.surface.dispose()
-    this.materials.depth.dispose()
-    this.key.shadow.map?.dispose()
-    this.scene.environment?.dispose()
-    this.scene.environment = null
   }
 }

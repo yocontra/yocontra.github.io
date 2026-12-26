@@ -240,11 +240,6 @@ export class Sparks {
     this.buffer.addUpdateRange(0, this.count * STRIDE)
     this.buffer.needsUpdate = true
   }
-
-  dispose(): void {
-    this.geometry.dispose()
-    ;(this.mesh.material as ShaderMaterial).dispose()
-  }
 }
 
 const SPARK_VERTEX = /* glsl */ `

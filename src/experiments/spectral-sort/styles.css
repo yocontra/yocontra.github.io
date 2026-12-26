@@ -888,3 +888,35 @@
     left: 20%;
   }
 }
+
+/* A phone on its side. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 480px) {
+  .sp-levels {
+    display: grid;
+    padding: 0.4em 0.8em;
+  }
+  .sp-levels > p {
+    display: none;
+  }
+  .sp-levels ol {
+    margin: 0;
+  }
+  .sp-levels li {
+    gap: 0.1em;
+  }
+}
+/* The same phone with the bars of the browser. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 330px) {
+  .sp-card {
+    gap: 0.25em;
+    padding: 0.7em 1.2em;
+  }
+  .sp-card .sp-main,
+  .sp-card .sp-plain {
+    min-height: 38px;
+    padding-block: 0.2em;
+  }
+  .sp-title nav .sp-note {
+    display: none;
+  }
+}

@@ -153,11 +153,11 @@ export class Stage {
       this.door(t, b)
     }
     if (!this.scene.camera.hero) {
-      const { rx, rz, yaw } = this.scene.camera
+      const { yaw } = this.scene.camera // not the direction of now, which moves during the entrance
       b.mesh('stool')
-      b.x = level.lanternX + rx * NEXT_X + Math.sin(yaw) * NEXT_Z
+      b.x = level.lanternX + Math.cos(yaw) * NEXT_X + Math.sin(yaw) * NEXT_Z
       b.y = 0
-      b.z = level.lanternZ + rz * NEXT_X + Math.cos(yaw) * NEXT_Z
+      b.z = level.lanternZ - Math.sin(yaw) * NEXT_X + Math.cos(yaw) * NEXT_Z
       b.yaw = yaw
       b.add()
     }

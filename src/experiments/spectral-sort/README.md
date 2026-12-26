@@ -25,7 +25,7 @@ The models come from Blender scripts. `ART_WORK` is a directory for work files o
 
 ```sh
 export ART_WORK=~/.cache/spectral-sort
-python3 tools/fetch.py                                        # free textures from Poly Haven
+python3 tools/fetch.py                                        # scans from Poly Haven, rock and bark grown by Matsynth
 for f in ghosts props rooms; do blender -b --factory-startup -P tools/$f.py; done
 python3 tools/pack.py                                         # textures and meshes.bin
 bun tools/pack-glb.ts "$ART_WORK/meshes.bin"                  # assets/models.glb
