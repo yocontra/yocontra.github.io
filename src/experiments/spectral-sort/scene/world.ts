@@ -268,7 +268,6 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     this.calmness.value = room.calm
     u.uWall.value.fromArray(room.wall)
     this.key.color.fromArray(room.key)
-    this.key.intensity = KEY * Math.PI
     this.sky.color.fromArray(room.sky)
     this.sky.groundColor.fromArray(room.ground)
     this.sky.intensity = Math.PI * 0.55

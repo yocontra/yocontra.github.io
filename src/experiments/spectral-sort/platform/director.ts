@@ -139,6 +139,9 @@ class Director {
   private hint = ''
   private hintLeft = 0
   private wait: Moment | null = null // the hint of the level comes at this moment
+  private lesson = '' // the hint of the level
+  private fitted = '' // what the camera fits now
+  private fittedSim: Sim | null = null
   private hintShots = 0 // shots when the hint came
   private readonly told = new Set<string>() // each of these hints shows once in a visit
   private top = 0 // the bar never goes back
@@ -241,6 +244,7 @@ class Director {
 
   attach(world: World): void {
     this.world = world
+    this.fittedSim = null
     this.stage = new Stage(world)
     this.feedback = new Feedback(this.stage, sound)
     this.applySettings(saveStore.load().settings)
@@ -286,21 +290,24 @@ class Director {
     const gap = 6
     const shelf = Math.min(this.height * 0.36, tall ? 215 * u : wide)
     const card = this.screen === 'rooms' ? shelf : 0
-    this.world?.camera.fit(
-      this.width,
-      this.height,
-      {
-        // With a mouse, small ghosts are easy to hit, so more of the room can show.
-        top: m.top + (tall ? 75 : 58) * u + (touch ? 0 : this.height * 0.1),
-        bottom: Math.max(m.bottom + (tall ? 62 : 14) * u, m.bottom + card),
-        side: tall ? 4 : Math.max(m.left, m.right) + (touch ? 6 : 40 * u),
-        bellX: Math.max(14, m.right) + bell / 2,
-        bellY: Math.max(14, m.bottom) + 1.4 * unit + bell / 2,
-        bellR: bell / 2 + gap,
-      },
-      this.sim.lines.flatMap((line) => line.track.outline()),
-      touch,
-    )
+    const free = {
+      // With a mouse, small ghosts are easy to hit, so more of the room can show.
+      top: m.top + (tall ? 75 : 58) * u + (touch ? 0 : this.height * 0.1),
+      bottom: Math.max(m.bottom + (tall ? 62 : 14) * u, m.bottom + card),
+      side: tall ? 4 : Math.max(m.left, m.right) + (touch ? 6 : 40 * u),
+      bellX: Math.max(14, m.right) + bell / 2,
+      bellY: Math.max(14, m.bottom) + 1.4 * unit + bell / 2,
+      bellR: bell / 2 + gap,
+    }
+    // The search for the best view takes time, so a card that opens does not repeat it.
+    const now = JSON.stringify([this.width, this.height, free, touch])
+    if (!this.world || (this.fitted === now && this.fittedSim === this.sim)) {
+      return
+    }
+    this.fitted = now
+    this.fittedSim = this.sim
+    const paths = this.sim.lines.flatMap((line) => line.track.outline())
+    this.world.camera.fit(this.width, this.height, free, paths, touch)
   }
 
   applySettings(s: SpectralSettings): void {
@@ -369,8 +376,8 @@ class Director {
     const d = save.settings.difficulty
     if (mode === 0) {
       this.load(campaign(this.level, d), roomOf(this.level), false)
-      this.hint = lesson(this.level)
-      this.wait = this.hint ? lessonMoment(this.level) : null
+      this.lesson = lesson(this.level)
+      this.wait = this.lesson ? lessonMoment(this.level) : null
     } else {
       this.seed = seedOf(mode, save.freed)
       // Everyone gets the same speed in the daily and the weekly run.
@@ -379,9 +386,10 @@ class Director {
         seededRoom(mode, this.seed),
         false,
       )
-      this.hint = mode === WEEKLY ? (TWISTS[this.seed % 4] ?? '') : ''
-      this.wait = this.hint ? 'start' : null
+      this.lesson = mode === WEEKLY ? (TWISTS[this.seed % 4] ?? '') : ''
+      this.wait = this.lesson ? 'start' : null
     }
+    this.hint = ''
     this.hintLeft = 0
     this.hintShots = 0
     const song = SONGS[(mode === 0 ? roomOf(this.level) : this.seed) % SONGS.length] ?? SONGS[0]
@@ -614,7 +622,6 @@ class Director {
       return true
     }
     const kind = {
-      match: -1,
       power: -1,
       wild: KIND_WILD,
       veiled: KIND_VEILED,
@@ -636,7 +643,7 @@ class Director {
     const { events } = this.sim
     if (this.wait && this.due(this.wait)) {
       this.wait = null
-      this.point(this.hint)
+      this.point(this.lesson)
     }
     for (let i = 0; i < events.count; i++) {
       const e = events.get(i)

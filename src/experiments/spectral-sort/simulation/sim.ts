@@ -60,7 +60,8 @@ const BOSS_SPAN: number = 1.55
 const BOSS_WAIT: number = 7 // time between two orders of the boss
 const SURGE: number = 1.3
 const CLOAKS: number = 3 // ghosts that one order hides
-const GUARD: number = 4 // the ghosts beside the boss stay visible, because only they can hurt it
+const GUARD: number = 4 // the three ghosts beside the boss stay visible, because only they can hurt it
+const PATIENCE: number = 1 // an order waits this long for a shot that flies
 const OMEN: number = 1 // the boss shows an order this long before it comes
 const THROW: number = 3 // time that a line walks back after it reached the door
 const HEAD: number = 14 // ghosts at the front that the color pick prefers
@@ -168,6 +169,8 @@ export class Sim {
   landHi = -1
 
   private readonly rng: Rng
+  /** The wisp depends on what the screen shows, so it must not change the colors that come. */
+  private readonly wispRng: Rng
   private readonly spawned: number[] = []
   private readonly lastColor: number[] = []
   private readonly alike: number[] = [] // how many ghosts of the last color came one after the other
@@ -188,6 +191,7 @@ export class Sim {
     this.level = level
     this.colors = level.endless ? 3 : level.colors
     this.rng = new Rng(level.seed)
+    this.wispRng = new Rng(level.seed + 7919)
     this.candles = level.candles
     for (let i = 0; i < level.tracks.length; i++) {
       this.lines.push(new Line(level.tracks[i]))
@@ -580,8 +584,8 @@ export class Sim {
   /** Orders of the boss, and its end when it has no health or no followers. */
   private command(): void {
     this.bossWait -= STEP
-    // An order never takes away a match that is on its way.
-    const order = this.bossWait <= 0 && !this.busy
+    // An order does not take away a match that is on its way, but quick shots cannot stop the boss.
+    const order = this.bossWait <= 0 && (!this.busy || this.bossWait < -PATIENCE)
     if (order) {
       this.bossWait = BOSS_WAIT
       this.orders++
@@ -601,14 +605,18 @@ export class Sim {
         this.freed++
         this.slow = 5
         this.events.push(EV_BOSS, 3, 0, 1000, t.x, t.y, t.z)
+        this.uncloak(line)
         continue
+      }
+      if (order && this.orders % 2 === 0) {
+        this.uncloak(line)
+        t.at(Math.max(0, g.d))
       }
       if (!order || t.hidden) {
         continue
       }
       if (this.orders % 2 === 0) {
         this.surge = SURGE
-        this.uncloak(line)
       } else if (this.beam <= 0) {
         cloak(line, at + GUARD)
       } else {
@@ -893,13 +901,13 @@ export class Sim {
       return
     }
     // One place for each try, because the search reads whole paths.
-    const x = (this.rng.unit() * 2 - 1) * (BOARD_X - 1)
-    const z = (this.rng.unit() * 2 - 1) * (BOARD_Z - 1)
+    const x = (this.wispRng.unit() * 2 - 1) * (BOARD_X - 1)
+    const z = (this.wispRng.unit() * 2 - 1) * (BOARD_Z - 1)
     if (!this.open(x, z) || this.sees?.(x, z) === false) {
       this.wispWait = 0.05
       return
     }
-    this.wispWait = 14 + this.rng.unit() * 10
+    this.wispWait = 14 + this.wispRng.unit() * 10
     this.wispX = x
     this.wispZ = z
     this.wispLeft = 9

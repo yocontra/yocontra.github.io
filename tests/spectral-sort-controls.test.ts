@@ -108,6 +108,11 @@ describe('spectral-sort controls', () => {
     director.check(3) // the rainbow ghost
     run(0.1)
     expect(director.snapshot().hint).toBe('')
+    // Another hint that comes first does not take the place of the hint of the level.
+    director.sim.charge = 1
+    director.sim.arm()
+    run(0.1)
+    expect(director.snapshot().hint).toContain('ring')
     const [line] = director.sim.lines
     const g = line.make(0, KIND_WILD, 0)
     g.d = 8

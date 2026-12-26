@@ -609,6 +609,40 @@ describe('orders of the boss, the door and the start', () => {
     expect(hidden()).toEqual([])
   })
 
+  it('quick shots hold the boss back only for a moment', () => {
+    const { s, inner } = court()
+    for (let i = 0; i < 3 * 120; i++) {
+      s.aim(0, -5)
+      s.fire()
+      s.step()
+    }
+    expect(inner.orders).toBeGreaterThan(0)
+  })
+
+  it('the veils go when the boss gives up', () => {
+    const { s, line, hidden } = court()
+    s.step()
+    expect(hidden().length).toBe(3)
+    line.ghosts[line.boss].health = 0
+    s.step()
+    expect(line.boss).toBe(-1)
+    expect(hidden()).toEqual([])
+  })
+
+  it('what the screen shows does not change the ghosts that come', () => {
+    const colors = (sees: (x: number) => boolean) => {
+      const lv = new Level()
+      lv.tracks = [straight()]
+      lv.seed = 5
+      lv.total = 200
+      const s = new Sim(lv)
+      s.sees = sees
+      tick(s, 40)
+      return s.lines[0].ghosts.map((g) => g.color).join('')
+    }
+    expect(colors((x) => x < -4)).toBe(colors(() => true))
+  })
+
   it('ghosts that reach the door do not count as freed', () => {
     const s = still()
     put(s.lines[0], '012012', s.lines[0].track.length + 0.1)

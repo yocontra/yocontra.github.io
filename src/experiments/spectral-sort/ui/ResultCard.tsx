@@ -69,7 +69,7 @@ export function ResultCard({ s }: { readonly s: Snapshot }) {
       <p className="sp-note" data-record={s.record}>
         {s.record ? 'New best!' : detail(s, won)}
       </p>
-      {won || s.endless ? null : <p className="sp-note sp-advice">{advice(s)}</p>}
+      {won || s.endless ? null : <p className="sp-note">{advice(s)}</p>}
       {next ? (
         <Button look="main" first={true} onPress={() => director.start(s.level + 1)}>
           Next level

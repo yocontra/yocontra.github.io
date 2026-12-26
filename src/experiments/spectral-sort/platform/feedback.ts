@@ -107,7 +107,7 @@ export class Feedback {
     }
   }
 
-  /** One short line under the score. A new one takes the place of the old one. */
+  /** One short line at the top. A new one takes the place of the old one. */
   private praise(text: string, color: string, life = 1.3): void {
     this.cheer = { text, color, life, age: 0 }
   }

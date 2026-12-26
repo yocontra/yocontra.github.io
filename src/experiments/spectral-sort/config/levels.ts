@@ -102,7 +102,7 @@ export function levelName(i: number): string {
 }
 
 /** The moment when a hint has something to point at. */
-export type Moment = 'start' | 'match' | 'power' | 'wild' | 'veiled' | 'chained'
+export type Moment = 'start' | 'power' | 'wild' | 'veiled' | 'chained'
 
 /** When the hint of a level shows. */
 export function lessonMoment(i: number): Moment {

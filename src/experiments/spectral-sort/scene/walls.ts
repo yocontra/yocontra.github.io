@@ -55,8 +55,7 @@ const WINDOWS = new Set<ModelName>([
 let lights: LightUniforms | null = null
 const base: [number, number, number][] = []
 
-/** Flames are not steady. Moonlight is. */
-/** strength is 1 while the flames burn. */
+/** Flames are not steady. Moonlight is. strength is 1 while the flames burn. */
 export function flicker(l: LightUniforms, time: number, strength: number): void {
   for (let i = 0; i < l.uGlows.value; i++) {
     const c = base[i]
