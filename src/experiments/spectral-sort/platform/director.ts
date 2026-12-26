@@ -5,7 +5,9 @@ import {
   ENDLESS,
   LEVELS,
   lesson,
+  lessonMoment,
   levelName,
+  type Moment,
   PER_ROOM,
   seeded,
   seededRoom,
@@ -18,6 +20,8 @@ import type { LowView } from '../scene/camera.ts'
 import { Stage } from '../scene/stage.ts'
 import type { World } from '../scene/world.ts'
 import { Bot } from '../simulation/bot.ts'
+import { EV_ARM, EV_MATCH, EV_POWER, EV_READY, EV_SWAP } from '../simulation/events.ts'
+import { KIND_CHAINED, KIND_VEILED, KIND_WILD } from '../simulation/line.ts'
 import { type Level, PLAYING, Sim, STEP, WON } from '../simulation/sim.ts'
 import { sound } from './audio.ts'
 import { Feedback } from './feedback.ts'
@@ -53,6 +57,11 @@ export interface Snapshot {
   readonly progress: number
   readonly endless: boolean
   readonly freed: number
+  /** Part of the ghosts of this level that the player freed. */
+  readonly share: number
+  /** Health of the leader that is still on the board. */
+  readonly host: number
+  readonly hostFull: number
   readonly charge: number
   readonly bell: 'idle' | 'ready' | 'armed'
   readonly slow: number
@@ -71,8 +80,21 @@ export interface Snapshot {
 const FADE_OUT = 0.22
 const FADE_IN = 0.38
 const TURN = 1.5 // radians each second when a key is held
-const END_WAIT = 1.5 // time from the last ghost to the result
+const SHOOT_HINT = lesson(0)
+const SWAP_HINT = lesson(1)
+const END_WAIT = 2.1 // time from the last ghost to the result
 const HINT = 8
+const DOOR_HINT = 'Do not let them reach the door. Each time costs a candle.'
+const READY_HINT = 'The bell is full. Ring it, then shoot into a crowd.'
+const ARMED_HINT = 'This shot clears every ghost in the ring.'
+const POWER_HINTS: readonly string[] = [
+  '',
+  'Slow: the ghosts walk slowly for a while.',
+  'Turn back: the ghosts walk away from the door.',
+  'True sight: hidden ghosts show their color, and you see farther.',
+  'Burst: every ghost near it walks free.',
+]
+const FOLD = 0.12 // a screen that changes its width by more than this part was turned or folded
 const DAY = 86_400_000
 const SONGS = ['music_a', 'music_b', 'music_c', 'music_d'] as const
 // Where the title camera looks.
@@ -116,6 +138,10 @@ class Director {
   private room: Room
   private hint = ''
   private hintLeft = 0
+  private wait: Moment | null = null // the hint of the level comes at this moment
+  private hintShots = 0 // shots when the hint came
+  private readonly told = new Set<string>() // each of these hints shows once in a visit
+  private top = 0 // the bar never goes back
   private stars = 0
   private record = false
   private since = 0
@@ -157,9 +183,13 @@ class Director {
   private look(): Snapshot {
     const s = this.sim
     let left = 0
+    let host = 0
     for (const line of s.lines) {
       left += line.count
+      host += line.ghosts[line.boss]?.health ?? 0
     }
+    this.top = Math.max(this.top, steps(s.progress - left / Math.max(1, s.total), 100))
+    const others = s.escaped + left + Math.round(s.total * (1 - s.progress))
     return {
       ready: this.world !== null,
       screen: this.screen,
@@ -174,10 +204,13 @@ class Director {
       candles: s.candles,
       candlesFull: s.level.candles,
       score: Math.round(this.shownScore),
-      progress: steps(s.progress - left / Math.max(1, s.total), 100),
+      progress: this.top,
       endless: s.level.endless,
       freed: s.freed,
-      charge: steps(s.charge, 60),
+      share: Math.round((100 * s.freed) / Math.max(1, s.freed + others)),
+      host,
+      hostFull: s.level.boss * s.lines.length,
+      charge: s.ready ? 1 : Math.min(0.94, steps(s.charge, 60)),
       bell: bellState(s),
       slow: steps(s.slow / 7, 40),
       reverse: steps(s.reverse / 1.7, 20),
@@ -229,6 +262,12 @@ class Director {
     height: number,
     margins: { top: number; right: number; bottom: number; left: number },
   ): void {
+    const change = Math.abs(width - this.width) / Math.max(1, this.width)
+    // A turned or folded phone stops the game, because the board is in another place now.
+    if (this.width > 1 && change > FOLD && isCoarsePointer()) {
+      this.stickX = this.stickY = 0
+      this.pause()
+    }
     this.width = Math.max(1, width)
     this.height = Math.max(1, height)
     this.margins = margins
@@ -241,6 +280,10 @@ class Director {
     const u = Math.max(0.85, Math.min(1.5, Math.min(this.width, this.height) / 480))
     const touch = isCoarsePointer()
     const wide = this.height < 480 ? 88 : 150 * u
+    // The same sizes as the bell in styles.css, and some room for a thumb.
+    const unit = Math.max(14, Math.min(24, Math.min(this.width, this.height) * 0.031))
+    const bell = Math.max(64, 3.9 * unit)
+    const gap = 6
     const shelf = Math.min(this.height * 0.36, tall ? 215 * u : wide)
     const card = this.screen === 'rooms' ? shelf : 0
     this.world?.camera.fit(
@@ -251,8 +294,9 @@ class Director {
         top: m.top + (tall ? 75 : 58) * u + (touch ? 0 : this.height * 0.1),
         bottom: Math.max(m.bottom + (tall ? 62 : 14) * u, m.bottom + card),
         side: tall ? 4 : Math.max(m.left, m.right) + (touch ? 6 : 40 * u),
-        bellX: m.right + Math.max(68, 62 * u),
-        bellY: m.bottom + Math.max(84, 76 * u),
+        bellX: Math.max(14, m.right) + bell / 2,
+        bellY: Math.max(14, m.bottom) + 1.4 * unit + bell / 2,
+        bellR: bell / 2 + gap,
       },
       this.sim.lines.flatMap((line) => line.track.outline()),
       touch,
@@ -292,7 +336,10 @@ class Director {
 
   private load(level: Level, room: number, demo: boolean, hero: LowView | null = null): void {
     this.sim = new Sim(level)
+    this.sim.sees = (x, z) => this.world?.camera.sees(x, 0.6, z) ?? true
     this.early = null
+    this.top = 0
+    this.wait = null
     if (this.world) {
       this.world.camera.hero = hero
     }
@@ -323,6 +370,7 @@ class Director {
     if (mode === 0) {
       this.load(campaign(this.level, d), roomOf(this.level), false)
       this.hint = lesson(this.level)
+      this.wait = this.hint ? lessonMoment(this.level) : null
     } else {
       this.seed = seedOf(mode, save.freed)
       // Everyone gets the same speed in the daily and the weekly run.
@@ -332,8 +380,10 @@ class Director {
         false,
       )
       this.hint = mode === WEEKLY ? (TWISTS[this.seed % 4] ?? '') : ''
+      this.wait = this.hint ? 'start' : null
     }
-    this.hintLeft = this.hint ? HINT : 0
+    this.hintLeft = 0
+    this.hintShots = 0
     const song = SONGS[(mode === 0 ? roomOf(this.level) : this.seed) % SONGS.length] ?? SONGS[0]
     sound.track(this.sim.level.boss > 0 ? 'music_boss' : song)
     sound.play('start', 0.8)
@@ -517,6 +567,7 @@ class Director {
     this.pilot?.act(dt)
     s.advance(dt)
     this.shootEarly()
+    this.teach()
     this.feedback?.read(s)
     this.feedback?.danger(s, real)
     this.hintLeft = Math.max(0, this.hintLeft - real)
@@ -541,6 +592,65 @@ class Director {
       this.starShown++
       sound.play(`star_${this.starShown}`)
       haptics.buzz('star')
+    }
+  }
+
+  private tellOnce(text: string): void {
+    if (!this.told.has(text)) {
+      this.told.add(text)
+      this.point(text)
+    }
+  }
+
+  private point(text: string): void {
+    this.hint = text
+    this.hintLeft = HINT
+    this.hintShots = this.sim.shots
+  }
+
+  /** True when the board shows what the hint of the level is about. */
+  private due(moment: Moment): boolean {
+    if (moment === 'start') {
+      return true
+    }
+    const kind = {
+      match: -1,
+      power: -1,
+      wild: KIND_WILD,
+      veiled: KIND_VEILED,
+      chained: KIND_CHAINED,
+    }[moment]
+    return this.sim.lines.some(({ ghosts, track }) =>
+      ghosts.some((g) => {
+        if (g.d < 1 || (moment === 'power' ? g.power === 0 : g.kind !== kind)) {
+          return false
+        }
+        track.at(g.d)
+        return !track.hidden
+      }),
+    )
+  }
+
+  /** Shows each hint at the moment when the player can use it. */
+  private teach(): void {
+    const { events } = this.sim
+    if (this.wait && this.due(this.wait)) {
+      this.wait = null
+      this.point(this.hint)
+    }
+    for (let i = 0; i < events.count; i++) {
+      const e = events.get(i)
+      if (e.kind === EV_MATCH && this.mode === 0 && this.level === 0) {
+        this.tellOnce(DOOR_HINT)
+      } else if (e.kind === EV_READY) {
+        this.tellOnce(READY_HINT)
+      } else if (e.kind === EV_ARM && e.a === 1) {
+        this.tellOnce(ARMED_HINT)
+      } else if (e.kind === EV_POWER) {
+        this.tellOnce(POWER_HINTS[e.a] ?? '')
+      } else if (e.kind === EV_SWAP && this.hint === SWAP_HINT) {
+        this.hintLeft = Math.min(this.hintLeft, 0.6)
+      }
     }
   }
 
@@ -630,8 +740,9 @@ class Director {
   }
 
   private fire(): void {
-    if (this.sim.fire() && this.hintLeft > 1.5 && this.sim.shots > 2) {
-      this.hintLeft = 1.5
+    // The first hint is about shooting, so it goes after a few shots.
+    if (this.sim.fire() && this.hint === SHOOT_HINT && this.sim.shots > this.hintShots + 2) {
+      this.hintLeft = Math.min(this.hintLeft, 1.5)
     }
   }
 

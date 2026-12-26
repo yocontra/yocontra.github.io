@@ -66,6 +66,7 @@ export class World {
   room: Room | null = null
   time = 0
   danger = 0
+  gloom = 0 // 1 after a loss: the candles of the room are out
   /** False while the pictures of a new room load. */
   ready = false
   private readonly gl: WebGLRenderer
@@ -277,7 +278,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     this.floor.geometry = outside ? this.ground : this.inside
     this.mist.visible = outside
     this.outdoors.value = outside ? 1 : 0
-    this.materials.lights.uPolish.value = outside ? 0 : 1
+    this.materials.lights.uPolish.value = room.polish
     this.scene.background = outside
       ? new Color(...NIGHT_AIR)
       : new Color().fromArray(room.ground).multiplyScalar(0.12)
@@ -349,7 +350,9 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     u.uTime.value = this.time
     u.uYaw.value = c.yaw
     u.uDanger.value = this.danger
-    flicker(this.materials.lights, this.time)
+    u.uGloom.value = this.gloom
+    this.key.intensity = KEY * Math.PI * (1 - this.gloom * 0.5)
+    flicker(this.materials.lights, this.time, 1 - this.gloom * 0.9)
     this.materials.floorLight.update(this.gl)
     const { width, height } = this.gl.domElement
     this.materials.lights.uScreen.value.set(1 / width, 1 / height)

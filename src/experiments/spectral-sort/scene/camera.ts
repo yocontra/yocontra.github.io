@@ -10,8 +10,10 @@ export interface FreeArea {
   readonly top: number
   readonly bottom: number
   readonly side: number
+  /** The middle of the bell, from the right and from the bottom, and the room around it. */
   readonly bellX: number
   readonly bellY: number
+  readonly bellR: number
 }
 
 /** A view along the floor: what it looks at to the right and toward the player, then angle and distance. */
@@ -97,7 +99,7 @@ export class Camera {
 
   /** Centers the paths in the free area. Returns true when all of them are visible. */
   private settle(free: FreeArea, paths: readonly number[]): boolean {
-    const { top, bottom, side, bellX, bellY } = free
+    const { top, bottom, side, bellX, bellY, bellR } = free
     const high = this.h - top - bottom
     const perPixel = ((2 * Math.tan(FOV * 0.5)) / this.h) * this.dist
     this.rise = 0
@@ -120,7 +122,7 @@ export class Camera {
         min = Math.min(min, this.sy)
         max = Math.max(max, this.sy)
         this.far = Math.min(this.far, this.scale)
-        clear &&= this.sx < this.w - bellX || this.sy < this.h - bellY
+        clear &&= Math.hypot(this.sx - this.w + bellX, this.sy - this.h + bellY) > bellR
       }
       if (k === 3) {
         break

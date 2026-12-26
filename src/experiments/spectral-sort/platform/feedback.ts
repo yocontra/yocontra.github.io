@@ -33,7 +33,12 @@ const POPS: number = 14
 const POWER_NAMES: readonly string[] = ['', 'Slow', 'Turn back', 'True sight', 'Burst']
 const POWER_SOUNDS: readonly string[] = ['', 'slow', 'reverse', 'beam', 'burst']
 
-const CANDLES_LEFT: readonly string[] = ['Dark', 'One candle left', 'A candle goes out']
+const CANDLES_LEFT: readonly string[] = [
+  'The last candle goes out',
+  'One candle left!',
+  'A candle goes out!',
+]
+const PARTY: number = 1.7 // seconds of light after a win
 /** From the longest chain down: the chain, and what the game says about it. */
 const PRAISE: readonly (readonly [number, string])[] = [
   [8, 'Unearthly'],
@@ -42,7 +47,7 @@ const PRAISE: readonly (readonly [number, string])[] = [
   [4, 'Marvelous'],
   [3, 'Lovely'],
 ]
-const GRAND = 5 // ghosts in one group
+const GRAND = 6 // ghosts in one group
 
 const praiseFor = (chain: number, group: number): string =>
   PRAISE.find(([least]) => chain >= least)?.[1] ?? (group >= GRAND ? 'Grand' : '')
@@ -78,6 +83,9 @@ export class Feedback {
   private hold = 0
   private beat = 0
   private combo = 0
+  private party = 0
+  private dark = false
+  private lastPower = -1
 
   constructor(stage: Stage, sound: Sound) {
     this.stage = stage
@@ -114,6 +122,9 @@ export class Feedback {
     this.queue.length = 0
     this.hold = 0
     this.speed = 1
+    this.party = 0
+    this.dark = false
+    this.stage.scene.gloom = 0
   }
 
   tick(dt: number): void {
@@ -147,6 +158,24 @@ export class Feedback {
     const s = this.stage.scene
     s.camera.shake = Math.max(0, s.camera.shake - dt * 2.6)
     s.camera.zoom += (1 - s.camera.zoom) * Math.min(1, dt * 7)
+    s.gloom += (Number(this.dark) - s.gloom) * Math.min(1, dt * 1.6)
+    this.celebrate(dt)
+  }
+
+  /** Sparks in all colors over the board after a win. */
+  private celebrate(dt: number): void {
+    const before = Math.ceil(this.party * 9)
+    this.party = Math.max(0, this.party - dt)
+    if (before === Math.ceil(this.party * 9)) {
+      return
+    }
+    const { sparks } = this.stage.scene
+    const [x, z] = [(sparks.rand() * 2 - 1) * 6, (sparks.rand() * 2 - 1) * 3.6]
+    const c = Math.floor(sparks.rand() * COLOR_R.length)
+    const [r, g, b] = [(COLOR_R[c] ?? 1) * 2, (COLOR_G[c] ?? 1) * 2, (COLOR_B[c] ?? 1) * 2]
+    sparks.burst(this.calm ? 6 : 26, x, 1.6, z, 5.5, r + 0.3, g + 0.3, b + 0.2)
+    const flash = sparks.spawn(STAR, x, 1.8, z, 1.3, 0.35, r + 0.6, g + 0.6, b + 0.6)
+    flash.grow = 3
   }
 
   /** The heartbeat while a line is close to a door. */
@@ -300,11 +329,14 @@ export class Feedback {
       case EV_WIN:
         this.sound.play('win')
         this.sound.duck = 0
+        this.party = PARTY
+        this.hold = 0.35
         haptics.buzz('win')
         break
       case EV_LOSE:
         this.sound.play('lose')
         this.sound.duck = 0
+        this.dark = true
         haptics.buzz('lose')
         break
       default:
@@ -343,7 +375,9 @@ export class Feedback {
     this.word(`+${e.v}`, e.x, y, e.z, 0.8 + Math.min(0.5, e.v / 1200), '#fff0c8', 0.7)
     const chain = e.b > 1 ? `Chain x${e.b}` : ''
     if (words !== '' || chain !== '') {
-      this.praise(words && chain ? `${words}! ${chain}` : words + chain, '#ffc96b')
+      // It shows where the player looks, and a longer chain is larger.
+      const text = words && chain ? `${words}! ${chain}` : words + chain
+      this.word(text, e.x, y + 0.9, e.z, 0.85 + Math.min(0.5, e.b * 0.07), '#ffd27a', 1.3)
     }
     this.stage.scene.sparks.ring(e.x, e.y + 0.12, e.z, 1.0 + e.a * 0.2, 0.4, 1.3, 1.0, 0.5)
     if (e.b % 5 === 0 || e.a >= 8) {
@@ -404,7 +438,10 @@ export class Feedback {
   private power(e: SimEvent): void {
     this.sound.play(POWER_SOUNDS[e.a])
     haptics.buzz(e.a === 4 ? 'burst' : 'power')
-    this.praise(POWER_NAMES[e.a], '#d9c4ff')
+    const name = POWER_NAMES[e.a] ?? ''
+    const both = this.lastPower === this.time && this.cheer !== null
+    this.praise(both ? `${this.cheer?.text} + ${name}` : name, '#e6d6ff')
+    this.lastPower = this.time
     if (e.a === 4) {
       this.blast(e.x, e.z)
       this.shake(0.6)

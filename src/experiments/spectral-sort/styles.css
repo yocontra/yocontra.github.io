@@ -25,10 +25,7 @@
 .spectral *::after {
   box-sizing: border-box;
 }
-.spectral h1,
-.spectral h2,
-.spectral p,
-.spectral ol {
+.spectral :where(h1, h2, p, ol) {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -111,7 +108,9 @@
 .sp-cheer {
   opacity: 0;
   white-space: nowrap;
-  font: 700 clamp(17px, 4.6vmin, 42px) / 1.1 var(--title);
+  padding: 0.25em 1.1em;
+  background: radial-gradient(closest-side, #12081ad9 40%, #12081a00);
+  font: 700 clamp(18px, 4.8vmin, 44px) / 1.1 var(--title);
   text-shadow:
     0 2px 0 #1a0d14,
     0 0 8px #1a0d14,
@@ -260,7 +259,14 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(#0e0614c4, #0e061400 calc(var(--top) + 78px));
+}
+/* It lies under the words, so they stay bright. */
+.spectral[data-screen="play"] .sp-labels::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--top) + 78px);
+  background: linear-gradient(#0e0614d0, #0e061400);
 }
 .sp-left {
   position: absolute;
@@ -334,6 +340,10 @@
   background: #1b1022cc;
   animation: sp-pop 0.3s ease-out;
 }
+/* The arrow is dark purple. */
+.sp-power img[src*="arrow"] {
+  filter: brightness(1.7) saturate(0.7);
+}
 .sp-power img {
   position: absolute;
   inset: 7px;
@@ -364,6 +374,9 @@
   display: grid;
   justify-items: center;
   gap: 5px;
+  padding: 5px 16px 8px;
+  border-radius: 14px;
+  background: #140a1a99;
   text-shadow: 0 2px 6px #000c;
 }
 .sp-score strong {
@@ -408,6 +421,11 @@
   font-weight: 600;
   color: var(--dim);
   text-shadow: 0 1px 4px #000c;
+}
+.sp-bell small {
+  padding: 0.05em 0.7em 0.1em;
+  border-radius: 1em;
+  background: #140a1acc;
 }
 .sp-bell .sp-round > svg:last-child {
   width: 50%;
@@ -578,7 +596,7 @@
   min-height: 44px;
 }
 .sp-row .sp-plain {
-  min-height: 40px;
+  min-height: 44px;
 }
 .sp-row input {
   appearance: none;
@@ -707,7 +725,7 @@
 }
 .sp-runs small {
   display: block;
-  font-size: 0.78em;
+  font-size: 0.82em;
   font-weight: 500;
   color: var(--gold);
 }
@@ -793,6 +811,9 @@
     width: calc(100vw - var(--left) - var(--right) - max(64px, 3.9em) - 14px);
     max-width: none;
   }
+  .sp-hint[data-host="true"] {
+    bottom: calc(var(--bottom) + 3.2em);
+  }
 }
 @media (max-height: 480px) {
   .sp-card {
@@ -866,10 +887,12 @@
   }
   .sp-cheer {
     position: absolute;
-    left: calc(50% + var(--unit) * 5.4);
-    top: 2px;
-    transform-origin: 0 50%;
-    font-size: clamp(20px, 4.4vmin, 40px);
+    left: 0;
+    right: 0;
+    width: max-content;
+    margin-inline: auto;
+    top: 3.6em;
+    font-size: clamp(20px, 5.2vmin, 44px);
   }
 }
 
@@ -913,8 +936,8 @@
   }
   .sp-card .sp-main,
   .sp-card .sp-plain {
-    min-height: 38px;
-    padding-block: 0.2em;
+    min-height: 44px;
+    padding-block: 0.1em;
   }
   .sp-title nav .sp-note {
     display: none;

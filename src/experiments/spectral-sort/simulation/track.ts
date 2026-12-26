@@ -120,12 +120,16 @@ export class Track {
   /** Points around the visible part, from the floor to the top of a ghost: x, y, z of each. The camera shows all of them. */
   outline(): number[] {
     const points: number[] = []
+    let inside = false
     for (let d = 0; d <= this.length; d += 0.6) {
       this.at(d)
-      if (this.hidden || Math.abs(this.x) > BOARD_X) {
+      const gate = inside && !this.hidden // the first place in front of a crypt
+      inside = this.hidden
+      if (this.hidden || (!gate && Math.abs(this.x) > BOARD_X)) {
         continue
       }
-      const half = d > this.length - 0.6 ? 1.1 : 0.5 // the door at the end is wider than the carpet
+      // The door at the end is wider than the carpet.
+      const half = d > this.length - 0.6 ? 1.1 : 0.5
       for (const side of [-half, half]) {
         for (const up of [0, 1]) {
           points.push(this.x + this.tz * side, this.y + up, this.z - this.tx * side)

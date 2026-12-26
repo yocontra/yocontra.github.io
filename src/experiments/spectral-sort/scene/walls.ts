@@ -56,11 +56,14 @@ let lights: LightUniforms | null = null
 const base: [number, number, number][] = []
 
 /** Flames are not steady. Moonlight is. */
-export function flicker(l: LightUniforms, time: number): void {
+/** strength is 1 while the flames burn. */
+export function flicker(l: LightUniforms, time: number, strength: number): void {
   for (let i = 0; i < l.uGlows.value; i++) {
     const c = base[i]
     if (c && c[0] > c[2]) {
-      const k = 1 + 0.07 * Math.sin(time * 7.3 + i * 2.1) + 0.05 * Math.sin(time * 12.7 + i * 4.7)
+      const wave =
+        1 + 0.07 * Math.sin(time * 7.3 + i * 2.1) + 0.05 * Math.sin(time * 12.7 + i * 4.7)
+      const k = wave * strength
       l.uGlowColor.value[i]?.set(c[0] * k, c[1] * k, c[2] * k)
     }
   }

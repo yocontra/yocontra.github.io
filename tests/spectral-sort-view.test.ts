@@ -6,7 +6,7 @@ import { Camera } from '../src/experiments/spectral-sort/scene/camera.ts'
 import { BOARD_X } from '../src/experiments/spectral-sort/simulation/sim.ts'
 
 const LEVELS = Array.from({ length: 60 }, (_, i) => i)
-const FREE = { top: 70, bottom: 40, side: 6, bellX: 80, bellY: 100 }
+const FREE = { top: 70, bottom: 40, side: 6, bellX: 48, bellY: 68, bellR: 40 }
 
 const pathsOf = (level: number) => campaign(level, 1).tracks.flatMap((t) => t.outline())
 
@@ -16,7 +16,7 @@ describe('the outline of a path', () => {
       const points = pathsOf(level)
       expect(points.length).toBeGreaterThan(100)
       const far = Math.max(...points.filter((_, i) => i % 3 === 0).map(Math.abs))
-      expect(far).toBeLessThan(BOARD_X + 1.2) // half a door more than the board
+      expect(far).toBeLessThan(BOARD_X + 1.8) // a gate can stand a little outside the board
     }
   })
 })
@@ -41,7 +41,8 @@ describe('the camera', () => {
             camera.sx < w - FREE.side + 1 &&
             camera.sy > FREE.top - 1 &&
             camera.sy < h - FREE.bottom + 1
-          const underBell = camera.sx > w - FREE.bellX + 1 && camera.sy > h - FREE.bellY + 1
+          const underBell =
+            Math.hypot(camera.sx - w + FREE.bellX, camera.sy - h + FREE.bellY) < FREE.bellR - 1
           if (!inside || underBell) {
             hidden.push(`level ${level + 1}: ${camera.sx.toFixed(0)}, ${camera.sy.toFixed(0)}`)
           }

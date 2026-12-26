@@ -44,6 +44,8 @@ interface SharedUniforms {
   readonly uTime: { value: number }
   readonly uYaw: { value: number }
   readonly uDanger: { value: number }
+  /** From 0 to 1: the flames of the room go out, one after the other. */
+  readonly uGloom: { value: number }
   readonly uRunner: { value: Color }
   readonly uTrim: { value: Color }
   readonly uWall: { value: Color }
@@ -89,6 +91,7 @@ export function makeMaterials(
     uTime: { value: 0 },
     uYaw: { value: 0 },
     uDanger: { value: 0 },
+    uGloom: { value: 0 },
     uRunner: { value: new Color() },
     uTrim: { value: new Color() },
     uWall: { value: new Color() },
@@ -146,7 +149,10 @@ export function makeMaterials(
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${PLACED}`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = placed().p;')
+      .replace(
+        '#include <begin_vertex>',
+        'vec3 transformed = placed().p;\nif (aTint.w > 1.0 && aTint.w < 1.5) { transformed = vec3(0.0, -50.0, 0.0); }',
+      )
   }
   const glow = {
     transparent: true,

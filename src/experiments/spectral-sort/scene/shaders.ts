@@ -602,9 +602,13 @@ attribute vec3 aFire; // height, a number of its own, 1 for ghost fire
 varying vec2 vAt;     // in heights of the flame, from the wick
 varying vec3 vFlame;  // seed, wildness, 1 for ghost fire
 varying float vGlow;
+uniform float uGloom;
+// Each flame goes out at its own time.
+float burning(vec4 at) { return 1.0 - clamp(uGloom * 2.0 - fract(at.x * 0.37 + at.z * 0.71), 0.0, 1.0); }
 void main() {
   Pose q = placed();
-  float tall = aFire.x * aShape.y;
+  float alive = burning(aPlace);
+  float tall = max(aFire.x * aShape.y * alive, 0.001);
   float room = 0.10 + tall * 0.75; // space for the glow
   vec3 at = q.p + (uRight * aCorner.x + uUp * aCorner.y) * room;
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
@@ -615,13 +619,14 @@ void main() {
   // A ghost walks, so its number may only change slowly.
   float seed = aTint.w > 0.5 ? aFire.y * 40.0 + (aPlace.x + aPlace.z) * 0.6 : fract(aFire.y + aPlace.x * 1.37 + aPlace.z * 2.11) * 40.0;
   vFlame = vec3(seed, smoothstep(0.34, 0.62, aFire.x), aFire.z);
-  vGlow = 0.92 + 0.08 * sin(uTime * 11.0 + aPlace.x * 7.0 + aPlace.z * 5.0);
+  vGlow = (0.92 + 0.08 * sin(uTime * 11.0 + aPlace.x * 7.0 + aPlace.z * 5.0)) * alive;
 }`
 /** The flame again, upside down in the polished floor. It is long and soft, because the floor is not a perfect mirror. */
 export const GLINT_VERTEX = /* glsl */ `
 uniform vec3 uRight;
 uniform vec3 uUp;
 uniform float uPolish;
+uniform float uGloom;
 attribute vec2 aCorner;
 attribute vec3 aFire;
 varying vec2 vAt;
@@ -640,7 +645,7 @@ void main() {
   if (uPolish == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } // the ground outside has no polish
   float slant = 1.0 - clamp(-normalize(way).y, 0.0, 1.0);
   vAt = aCorner;
-  vShine = (aFire.z > 0.5 ? vec3(0.10, 0.75, 0.42) : vec3(1.0, 0.46, 0.13)) * uPolish * (0.20 + 1.5 * slant * slant * slant)
+  vShine = (aFire.z > 0.5 ? vec3(0.10, 0.75, 0.42) : vec3(1.0, 0.46, 0.13)) * uPolish * (1.0 - uGloom) * (0.20 + 1.5 * slant * slant * slant)
     * (0.9 + 0.1 * sin(uTime * 11.0 + aPlace.x * 7.0 + aPlace.z * 5.0)) / (1.0 + high * 0.25);
 }`
 export const GLINT_FRAGMENT = /* glsl */ `

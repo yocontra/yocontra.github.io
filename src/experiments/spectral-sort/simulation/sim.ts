@@ -50,7 +50,7 @@ export const WON: number = 1
 export const LOST: number = 2
 export const POWER_SLOW: number = 1
 export const POWER_REVERSE: number = 2
-const POWER_BEAM: number = 3
+export const POWER_BEAM: number = 3
 export const POWER_BURST: number = 4
 
 const MAX_STEPS: number = 6
@@ -59,8 +59,12 @@ const FLIGHTS: number = 3 // shots in the air at once
 const BOSS_SPAN: number = 1.55
 const BOSS_WAIT: number = 7 // time between two orders of the boss
 const SURGE: number = 1.3
+const CLOAKS: number = 3 // ghosts that one order hides
+const GUARD: number = 4 // the ghosts beside the boss stay visible, because only they can hurt it
+const OMEN: number = 1 // the boss shows an order this long before it comes
+const THROW: number = 3 // time that a line walks back after it reached the door
 const HEAD: number = 14 // ghosts at the front that the color pick prefers
-const BURST_RADIUS: number = 3.05
+export const BURST_RADIUS: number = 3.05
 const WISP_RADIUS: number = 0.62
 
 /** Everything that makes one level different from another. */
@@ -81,6 +85,7 @@ export class Level {
   boss = 0 // health of the boss at the head of each line, 0 for none
   seed = 1
   endless = false
+  chime = 1 // how fast the bell fills
 }
 
 /** A ghost in the air. */
@@ -94,6 +99,18 @@ export class Shot {
   dz = 0
   gaps = 0
   gapAt = 0 // the ghost in front of the last gap, so a gap counts once
+}
+
+/** The boss hides the color of a few ghosts. */
+function cloak(line: Line, from: number): void {
+  for (let n = 0, k = from; k < line.count && n < CLOAKS; k += 2) {
+    const g = line.ghosts[k]
+    if (g.kind === KIND_PLAIN && g.power === 0) {
+      g.kind = KIND_VEILED
+      g.cast = true
+      n++
+    }
+  }
 }
 
 /** The boss that stands next to a freed group, or -1. */
@@ -116,6 +133,9 @@ export class Sim {
   score = 0
   candles = 3
   freed = 0
+  escaped = 0 // went through the door
+  /** False for a place that the player cannot see. The page sets it. */
+  sees: ((x: number, z: number) => boolean) | null = null
   colors = 3 // colors that can come now; an endless run adds more
   combo = 0 // matches in the last chain reaction
   streak = 0 // shots in a row that made a match
@@ -177,7 +197,8 @@ export class Sim {
       this.rushing.push(true)
     }
     this.held = this.rng.int(this.colors)
-    this.next = this.rng.int(this.colors)
+    // Two colors from the start, so that the first swap shows a difference.
+    this.next = (this.held + 1 + this.rng.int(Math.max(1, this.colors - 1))) % this.colors
   }
 
   get total(): number {
@@ -205,6 +226,10 @@ export class Sim {
   }
   get shotLive(): boolean {
     return this.flights.length > 0
+  }
+  /** From 0 to 1 in the last moment before an order of the boss. */
+  get omen(): number {
+    return this.level.boss > 0 ? Math.max(0, Math.min(1, 1 - this.bossWait / OMEN)) : 0
   }
   get ready(): boolean {
     return this.charge >= 1
@@ -497,7 +522,7 @@ export class Sim {
     }
     this.events.push(EV_MATCH, n, this.combo, points, line.track.x, line.track.y, line.track.z)
     this.score += points
-    this.fill(0.01 * n + (chain ? 0.04 : 0))
+    this.fill((0.01 * n + (chain ? 0.04 : 0)) * this.level.chime)
     this.clear(i, lo, hi, false)
     return true
   }
@@ -555,7 +580,8 @@ export class Sim {
   /** Orders of the boss, and its end when it has no health or no followers. */
   private command(): void {
     this.bossWait -= STEP
-    const order = this.bossWait <= 0
+    // An order never takes away a match that is on its way.
+    const order = this.bossWait <= 0 && !this.busy
     if (order) {
       this.bossWait = BOSS_WAIT
       this.orders++
@@ -582,21 +608,35 @@ export class Sim {
       }
       if (this.orders % 2 === 0) {
         this.surge = SURGE
+        this.uncloak(line)
+      } else if (this.beam <= 0) {
+        cloak(line, at + GUARD)
       } else {
-        for (let n = 0, k = at + 2; k < line.count && n < 3; k += 2) {
-          if (line.ghosts[k].kind === KIND_PLAIN && line.ghosts[k].power === 0) {
-            line.ghosts[k].kind = KIND_VEILED
-            n++
-          }
-        }
+        continue // True Sight looks through every veil
       }
       this.events.push(EV_BOSS, this.orders % 2 === 0 ? 2 : 1, g.health, 0, t.x, t.y, t.z)
+    }
+  }
+
+  /** True while a shot flies or joins a line. */
+  private get busy(): boolean {
+    return this.shotLive || this.lines.some((l) => l.ghosts.some((g) => g.joining))
+  }
+
+  /** Lifts the veils of the boss, or all of them. */
+  private uncloak(line: Line, all = false): void {
+    for (let k = 0; k < line.count; k++) {
+      const g = line.ghosts[k]
+      if (g.kind === KIND_VEILED && (all || g.cast)) {
+        this.unmask(line, k)
+      }
     }
   }
 
   private unmask(line: Line, k: number): void {
     const g = line.ghosts[k]
     g.kind = KIND_PLAIN
+    g.cast = false
     line.track.at(g.d)
     this.events.push(EV_FREED, g.color, 0, 0, line.track.x, line.track.y, line.track.z)
   }
@@ -610,6 +650,11 @@ export class Sim {
       this.beam = 12
     }
     this.events.push(EV_POWER, p, 0, 0, t.x, t.y, t.z)
+    if (p === POWER_BEAM) {
+      for (const line of this.lines) {
+        this.uncloak(line, true)
+      }
+    }
   }
 
   /** Frees every visible ghost near a point. */
@@ -667,9 +712,9 @@ export class Sim {
         break
       }
       line.remove(k)
-      this.freed++
+      this.escaped++
     }
-    this.reverse = 2.6
+    this.reverse = THROW
   }
 
   private checkDanger(): void {
@@ -850,7 +895,7 @@ export class Sim {
     // One place for each try, because the search reads whole paths.
     const x = (this.rng.unit() * 2 - 1) * (BOARD_X - 1)
     const z = (this.rng.unit() * 2 - 1) * (BOARD_Z - 1)
-    if (!this.open(x, z)) {
+    if (!this.open(x, z) || this.sees?.(x, z) === false) {
       this.wispWait = 0.05
       return
     }

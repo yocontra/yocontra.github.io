@@ -6,6 +6,7 @@ import type { ModelShape } from './batch.ts'
 export const DECK: number = 0.07 // height of the carpet above the track
 const ROW: number = 0.1
 const HALF: number = 0.58
+const SILL: number = 0.4 // the carpet goes on through the door
 const POLISH: number = 4
 const CARPET: number = 6
 // Layers of textures/surfaces.webp.
@@ -23,9 +24,12 @@ export class Carpet {
   private n = 0
 
   constructor(track: Track) {
-    const rows = Math.ceil(track.length / ROW) + 1
+    const rows = Math.ceil((track.length + SILL) / ROW) + 1
     for (let i = 0; i < rows; i++) {
       track.at(Math.min(track.length, i * ROW))
+      const past = Math.max(0, i * ROW - track.length)
+      track.x += track.tx * past
+      track.z += track.tz * past
       this.deck(track, i)
     }
     this.shape = {

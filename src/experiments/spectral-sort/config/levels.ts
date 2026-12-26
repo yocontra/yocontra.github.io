@@ -10,7 +10,7 @@ const COLS: number = 10
 
 // shape, mirror (1 left-right, 2 far-near, 3 both), colors, ghosts in each line, speed x100, veiled %, chained %, wild %, powers %, repeat %
 const TABLE: readonly number[] = [
-  0, 0, 3, 42, 86, 0, 0, 0, 0, 55, 14, 0, 3, 50, 90, 0, 0, 0, 0, 52, 1, 0, 3, 59, 92, 0, 0, 0, 6,
+  0, 0, 3, 42, 94, 0, 0, 0, 0, 46, 14, 0, 3, 50, 106, 0, 0, 0, 0, 40, 1, 0, 3, 59, 92, 0, 0, 0, 6,
   50, 9, 0, 3, 64, 96, 0, 0, 2, 6, 48, 2, 0, 3, 78, 103, 0, 0, 3, 7, 46, 11, 0, 3, 64, 138, 0, 0, 3,
   6, 45, 0, 2, 4, 64, 129, 0, 0, 3, 7, 50, 6, 0, 4, 70, 93, 0, 0, 3, 7, 48, 3, 0, 4, 70, 69, 0, 0,
   3, 7, 48, 17, 0, 3, 38, 33, 0, 0, 3, 8, 50, 1, 1, 4, 73, 107, 7, 0, 3, 7, 47, 13, 0, 4, 78, 122,
@@ -101,21 +101,33 @@ export function levelName(i: number): string {
   return NAMES[i]
 }
 
+/** The moment when a hint has something to point at. */
+export type Moment = 'start' | 'match' | 'power' | 'wild' | 'veiled' | 'chained'
+
+/** When the hint of a level shows. */
+export function lessonMoment(i: number): Moment {
+  const late: Readonly<Record<number, Moment>> = {
+    2: 'power',
+    3: 'wild',
+    10: 'veiled',
+    20: 'chained',
+  }
+  return late[i] ?? 'start'
+}
+
 /** What a level shows for the first time. The game explains it once. */
 export function lesson(i: number): string {
   switch (i) {
     case 0:
-      return 'Aim and shoot. Three of a kind walk free.'
+      return 'Shoot a ghost beside two of its kind. Three walk free.'
     case 1:
       return 'Tap the lantern to swap the ghost you hold.'
     case 2:
-      return 'Some ghosts carry a power. Free them to use it.'
+      return 'This ghost carries a power. Free it to use the power.'
     case 3:
       return 'A rainbow ghost joins every color.'
     case 4:
-      return 'The host leads this line. Make matches beside them to break their hold.'
-    case 5:
-      return 'Matches fill the Banish bell. Ring it to clear a crowd.'
+      return 'The Host leads this line. Free ghosts right beside them to hurt them.'
     case 9:
       return 'Two lines walk at once. Watch both doors.'
     case 10:
@@ -132,7 +144,7 @@ export function lesson(i: number): string {
 /** Speed for each difficulty: calm, normal, fierce. */
 const PACE: readonly number[] = [0.78, 1.0, 1.2]
 /** All ghosts walk this much faster than in the first version, which was too easy. */
-const HARDER = 1.1
+const HARDER = 1.2
 
 function place(lv: Level, all: Shape[], shape: number, mirror: number): void {
   const s = all[shape]
@@ -161,6 +173,8 @@ export function campaign(i: number, difficulty: number): Level {
   if (i % PER_ROOM === PER_ROOM - 1) {
     lv.boss = 3 + Math.floor(i / 20)
   }
+  // In the first rooms everyone gets to ring the bell.
+  lv.chime = i < PER_ROOM ? 1.5 : 1.15
   lv.seed = 7919 * (i + 1)
   return lv
 }

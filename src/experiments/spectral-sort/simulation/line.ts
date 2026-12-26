@@ -30,6 +30,7 @@ export class Ghost {
   gap = false // there is open space behind this ghost
   closed = false // the space behind this ghost closed and was not tested for a match yet
   joining = false // a shot that has not been tested for a match yet
+  cast = false // the boss put the veil on, so it does not last
 }
 
 export class Line {
@@ -65,6 +66,7 @@ export class Line {
     g.gap = false
     g.closed = false
     g.joining = false
+    g.cast = false
     return g
   }
 

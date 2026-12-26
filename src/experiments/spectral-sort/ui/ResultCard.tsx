@@ -28,9 +28,20 @@ function useCount(to: number): number {
 
 function detail(s: Snapshot, won: boolean): string {
   if (!(won || s.endless)) {
-    return `You freed ${Math.round(s.progress * 100)}% of the procession`
+    return `The ghosts reached the door. You freed ${s.share}% of the procession.`
   }
   return s.bestCombo > 1 ? `Best chain x${s.bestCombo}  ·  Aim ${s.aim}%` : `Aim ${s.aim}%`
+}
+
+/** What can help in the next try. */
+function advice(s: Snapshot): string {
+  if (s.host > 0) {
+    return `The Host still has ${s.host} of ${s.hostFull}. Free ghosts right beside them.`
+  }
+  if (s.bell !== 'idle') {
+    return 'The bell was full. Ring it when a crowd is near the door.'
+  }
+  return 'Free the ghosts at the front first. A gap makes the line roll back.'
 }
 
 export function ResultCard({ s }: { readonly s: Snapshot }) {
@@ -58,6 +69,7 @@ export function ResultCard({ s }: { readonly s: Snapshot }) {
       <p className="sp-note" data-record={s.record}>
         {s.record ? 'New best!' : detail(s, won)}
       </p>
+      {won || s.endless ? null : <p className="sp-note sp-advice">{advice(s)}</p>}
       {next ? (
         <Button look="main" first={true} onPress={() => director.start(s.level + 1)}>
           Next level
