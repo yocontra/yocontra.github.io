@@ -14,7 +14,7 @@ import {
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { TEXTURES } from '../assets/files.ts'
-import modelsUrl from '../assets/models.glb?url'
+import modelsUrl from '../assets/models.glb.gz?url'
 import surfacesUrl from '../assets/textures/surfaces.webp?url'
 import type { ModelShape } from './batch.ts'
 
@@ -39,8 +39,23 @@ export function loadLibrary(): Promise<Library> {
   return loading
 }
 
+/** Hosts do not compress models, so the file is compressed. A server can still unpack it on the way. */
+async function unpacked(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`Models: ${response.status}`)
+  }
+  const file = await response.blob()
+  const [first, second] = new Uint8Array(await file.slice(0, 2).arrayBuffer())
+  if (first !== 0x1f || second !== 0x8b) {
+    return file.arrayBuffer()
+  }
+  return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}
+
 async function loadShapes(): Promise<Map<string, ModelShape>> {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelsUrl)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const gltf = await loader.parseAsync(await unpacked(modelsUrl), '')
   const shapes = new Map<string, ModelShape>()
   for (const node of gltf.scene.children) {
     if (!(node instanceof Mesh)) {

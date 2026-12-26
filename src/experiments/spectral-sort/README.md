@@ -28,7 +28,7 @@ export ART_WORK=~/.cache/spectral-sort
 python3 tools/fetch.py                                        # scans from Poly Haven, rock and bark grown by Matsynth
 for f in ghosts props rooms; do blender -b --factory-startup -P tools/$f.py; done
 python3 tools/pack.py                                         # textures and meshes.bin
-bun tools/pack-glb.ts "$ART_WORK/meshes.bin"                  # assets/models.glb
+bun tools/pack-glb.ts "$ART_WORK/meshes.bin"                  # assets/models.glb.gz
 ```
 
 `ONLY=wall_fire,hedge` limits `rooms.py` and `props.py` to those models. `music.py` and `sfx.py` make

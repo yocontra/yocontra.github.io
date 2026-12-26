@@ -140,7 +140,8 @@ const io = new NodeIO()
   .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
 const bytes = await io.writeBinary(doc)
-await Bun.write(new URL('../assets/models.glb', import.meta.url), bytes)
+const small = Bun.gzipSync(new Uint8Array(bytes), { level: 9 })
+await Bun.write(new URL('../assets/models.glb.gz', import.meta.url), small)
 console.log(
-  `${count} models, ${vertices} vertices, ${triangles} triangles, ${(bytes.length / 1e6).toFixed(2)} MB`,
+  `${count} models, ${vertices} vertices, ${triangles} triangles, ${(small.length / 1e6).toFixed(2)} MB`,
 )

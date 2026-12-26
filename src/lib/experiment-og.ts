@@ -49,7 +49,7 @@ export const EXPERIMENT_OG_SPECS: readonly ExperimentOgSpec[] = [
     badge: 'PLAY IN BROWSER',
     tags: ['game', '3d', 'marble-shooter'],
     hue: 268,
-    thumb: '/experiments/spectral-sort/thumb.webp',
+    thumb: '/experiments/spectral-sort/share.webp',
   },
   {
     slug: 'spirit-siege',
