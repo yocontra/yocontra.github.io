@@ -236,7 +236,7 @@ export class Feedback {
         sparks.burst(4, e.x, 0.5, e.z, 1.6, COLOR_R[e.a], COLOR_G[e.a], COLOR_B[e.a])
         break
       case EV_POP:
-        this.pop(e)
+        this.pop(sim, e)
         break
       case EV_MATCH:
         this.match(e)
@@ -338,10 +338,10 @@ export class Feedback {
   }
 
   /** One freed ghost. Each one in a group plays the next note and gives a small tick. */
-  private pop(e: SimEvent): void {
+  private pop(sim: Sim, e: SimEvent): void {
     const wait = e.b * POP_STEP
     const note = this.combo * 2 + e.b
-    this.stage.ascend(e.a, e.x, e.y, e.z, wait)
+    this.stage.ascend(sim, e.a, e.x, e.y, e.z, wait)
     if (e.b < 9) {
       this.later(
         wait,
@@ -397,8 +397,12 @@ export class Feedback {
     if (e.a === 0) {
       this.sound.play('clash')
       haptics.buzz('big')
-      this.shake(0.35)
-      sparks.burst(18, e.x, 1.4, e.z, 4, 1.4, 0.5, 1.6)
+      this.shake(0.5)
+      this.punch(0.04)
+      this.hold = 0.12
+      this.stage.hurt = 1
+      sparks.ring(e.x, 0.3, e.z, 2.6, 0.45, 1.5, 0.6, 1.7)
+      sparks.burst(26, e.x, 1.4, e.z, 4, 1.4, 0.5, 1.6)
       if (e.b === 0) {
         this.praise('Enough!', 0xff_e3_a6_ff)
       }

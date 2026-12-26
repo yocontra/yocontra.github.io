@@ -113,7 +113,7 @@
 .sp-cheer {
   opacity: 0;
   white-space: nowrap;
-  font: 700 clamp(19px, 4.6vmin, 42px) / 1.1 var(--title);
+  font: 700 clamp(17px, 4.6vmin, 42px) / 1.1 var(--title);
   text-shadow:
     0 2px 0 #1a0d14,
     0 0 8px #1a0d14,
@@ -401,12 +401,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.sp-streak {
-  color: var(--gold);
-  font-weight: 700;
-  text-shadow: 0 1px 4px #000c;
-  animation: sp-pop 0.25s ease-out;
 }
 .sp-bell {
   --size: max(64px, 3.9em);
@@ -857,8 +851,8 @@
   }
 }
 
-/* A low screen has no space under the score, so these stand beside it. */
-@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+/* The path of a wide screen starts right below the score, so these stand beside it. */
+@media (min-aspect-ratio: 1 / 1) {
   .sp-slot {
     top: var(--top);
     left: 0;
@@ -880,9 +874,22 @@
     left: calc(50% + var(--unit) * 5.4);
     top: 2px;
     transform-origin: 0 50%;
-    font-size: 21px;
+    font-size: clamp(20px, 4.4vmin, 40px);
   }
-  .sp-streak {
-    display: none;
+}
+
+/* A tall screen has space beside the bell. */
+@media (max-aspect-ratio: 1 / 1) {
+  .sp-host {
+    position: fixed;
+    left: var(--left);
+    bottom: calc(var(--bottom) + 0.4em);
+  }
+  .sp-host ~ .sp-host {
+    bottom: calc(var(--bottom) + 2.9em);
+  }
+  .sp-slot {
+    transform: none;
+    left: 20%;
   }
 }

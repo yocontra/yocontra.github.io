@@ -76,7 +76,7 @@ export function buildWalls(room: Room, tall: boolean, b: Batch, l: LightUniforms
   l.uMoons.value = 0
   l.uStained.value = room.walls.long.includes('wall_stained') ? 1 : 0
   l.uMoonColor.value.fromArray(
-    room.walls.long.includes('wall_dial') ? [2.4, 1.8, 0.9] : [0.85, 1.3, 2.4],
+    room.walls.long.includes('wall_dial') ? [1.5, 1.55, 1.7] : [0.85, 1.3, 2.4],
   )
   if (room.walls.long.length === 0) {
     outside(tall, b)

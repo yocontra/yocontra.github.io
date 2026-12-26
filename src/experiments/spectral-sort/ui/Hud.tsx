@@ -55,11 +55,6 @@ export function Hud({ s, live }: { readonly s: Snapshot; readonly live: boolean 
       {live ? (
         <>
           <div className="sp-right">
-            {s.streak > 1 && (
-              <span className="sp-streak" key={s.streak}>
-                {s.streak} in a row
-              </span>
-            )}
             <Button look="round" label="Pause" onPress={director.pause}>
               <PauseIcon />
             </Button>

@@ -248,7 +248,9 @@ def wall_stained(b):
         for j in range(nz):
             c = pt(i + .5, j + .5)
             if c[1] > top(c[0]) - .02: continue
-            q = STAIN[(abs(2*i - nx + 1)//2 + j) % 3 if (i + j) % 3 else 3 + (j % 3)]; k = .5 + .6*r.random(); a, d = pt(i, j), pt(i + 1, j + 1); face(b, a[0] + .008, d[0] - .008, a[1] + .008, min(d[1] - .008, top(c[0])), .04, (9, tuple(v*k for v in q[1]), PLASTER), True)
+            u = abs(2*i - nx + 1)/nx; v = (j + .5)/nz; ring = abs(u*1.15) + abs(v - .36)*2.3
+            q = (.035, .070, .40) if u > .8 or j == 0 else (.62, .30, .035) if ring < .30 else (.44, .030, .035) if ring < .62 else (.05, .24, .16) if ring < .88 else (.055, .11, .42) if (i + j) % 2 else (.10, .17, .50)
+            k = .8 + .35*r.random(); a, d = pt(i, j), pt(i + 1, j + 1); face(b, a[0] + .012, d[0] - .012, a[1] + .012, min(d[1] - .012, top(c[0])), .04, (9, tuple(v_*k for v_ in q), PLASTER), True)
     face(b, -w, w, 1.05, z + h*.96, .07, SOOT); R = .44; m = (0, z + .62)
     b.torus((m[0], -.0, m[1]), R, .05, STONE, 26, 6, X(math.pi/2)); disc(b, m[0], .01, m[1], R, (9, (.05, .10, .50), PLASTER), 24)
     for i in range(8): a = TAU*i/8; b.ball((m[0] + math.cos(a)*.25, -.005, m[1] + math.sin(a)*.25), 1, STAIN[i % 2*2], 10, 5, (.12, .02, .12))
@@ -333,10 +335,11 @@ def wall_dial(b):
     for i in range(12): a = TAU*i/12; b.box((0, 0, 0), (R*.20, .055 if i % 3 else .12, .04), IRON, .01, m @ Z(a) @ Matrix.Translation((R*.84, 0, .02)), n=1)
     for a, l, w in ((2.2, .78, .07), (.75, .55, .10)): b.box((0, 0, 0), (R*l, w, .04), IRON, .02, m @ Z(a) @ Matrix.Translation((R*l*.42, 0, .10)), n=1)
 
-def hedge(b):
-    r = random.Random(9); b.box((0, .25, 1.0), (W, .7, 2.0), (1, (.018, .05, .02), VELVET), .2, n=2)
-    for i in range(5):
-        for j in range(3): b.tufts((-W/2 + .32 + i*.64, .10, .35 + j*.66), .42, 26, .24, (1, tuple(c*r.uniform(.6, 1.3) for c in (.05, .15, .05)), VELVET), r, .9)
+def hedge(b):    # a clipped yew hedge: many small leaves with little change of color, lighter at the top
+    r = random.Random(9); b.box((0, .25, 1.0), (W, .7, 2.0), (1, (.022, .060, .026), VELVET), .2, n=3)
+    for i in range(8):
+        for j in range(5):
+            k = .75 + .16*j; b.tufts((-W/2 + .2 + i*.4, .06, .22 + j*.42), .30, 24, .13, (1, tuple(c*k*r.uniform(.88, 1.12) for c in (.040, .110, .045)), VELVET), r, .8)
 def mausoleum(b):
     ashlar(b, 0, 3.4, y=.0, deep=.3, hole=lambda x, z, w, h: abs(x) - w/2 < .62 and z < 2.6); b.slab([(-1.95, 3.45), (1.95, 3.45), (0, 4.55)], -.10, .7, STONE, .05); b.box((0, -.12, 3.42), (3.9, .8, .18), STONE2, .03); b.box((0, -.30, .10), (3.7, 1.3, .20), STONE2, .04)
     for s in (-1, 1): column(b, s*1.45, .17, 3.4, STONE, y=-.45); column(b, s*.85, .17, 3.4, STONE, y=-.45)

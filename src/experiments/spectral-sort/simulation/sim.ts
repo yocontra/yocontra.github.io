@@ -153,6 +153,10 @@ export class Sim {
   private readonly alike: number[] = [] // how many ghosts of the last color came one after the other
   private readonly rushing: boolean[] = []
   private cool = 0
+  /** True for a moment after each shot. */
+  get cooling(): boolean {
+    return this.cool > 0
+  }
   private blasts = 0 // blasts that run now, one inside the other
   private last = -1 // color of the shot before
   private wispWait = 12

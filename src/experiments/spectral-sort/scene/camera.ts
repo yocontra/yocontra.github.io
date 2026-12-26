@@ -3,7 +3,7 @@ import { BOARD_X, BOARD_Z } from '../simulation/sim.ts'
 
 export const FOV: number = 0.56
 // Radians above the floor. A tall screen has space for the far wall, a wide screen must look lower to show it.
-const TALL: number = 1.16
+const TALL: number = 1.22
 const WIDE: number = 0.84
 const EDGE: number = 0.35
 
@@ -81,7 +81,7 @@ export class Camera {
       span = max - min
       // A tall screen puts the board a little lower. The far wall is more interesting than the empty floor.
       const free = this.tilt === TALL ? Math.max(0, this.h - top - bottom - span) : 0
-      const want = (top + this.h - bottom) * 0.5 + free * 0.24
+      const want = (top + this.h - bottom) * 0.5 + free * 0.1
       this.rise +=
         ((((min + max) * 0.5 - want) / this.h) * 2 * Math.tan(FOV * 0.5) * this.dist) /
         Math.sin(this.tilt)
@@ -153,6 +153,13 @@ export class Camera {
   // Results of project().
   sx = 0
   sy = 0
+
+  /** True when a place is well inside the screen. */
+  sees(x: number, y: number, z: number): boolean {
+    this.project(x, y, z)
+    const edge = Math.min(this.w, this.h) * 0.07
+    return this.sx > edge && this.sx < this.w - edge && this.sy > edge && this.sy < this.h - edge
+  }
 
   /** World to screen. */
   project(x: number, y: number, z: number): void {

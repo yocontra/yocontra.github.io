@@ -30,6 +30,7 @@ const SLOT_X: readonly number[] = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0
 const SLOT_Z: readonly number[] = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.1, 1.13, 1.22, 1.22, 1.08]
 
 const DOOR = 1.04
+const STOOL = 0.17 // height of the cushion for the next ghost
 const SIZE: number = 0.93
 const ROOF: number = 0.4 // step of the table for low roofs
 const NEXT_X: number = -1.42 // where the next ghost waits beside the lantern, to the left and behind
@@ -50,6 +51,9 @@ class Spirit {
   z = 0
   age = 0 // since the match
   wait = 0 // before it leaves
+  sideX = 0 // the way off the path
+  sideZ = 0
+  own = 1 // each one jumps a little higher or lower
   low = 0 // 1 under a roof: there it cannot jump and becomes light
 }
 const JUMP: number = 0.26
@@ -179,6 +183,16 @@ export class Stage {
     for (const t of level.tracks) {
       this.door(t, b)
     }
+    if (!this.scene.camera.hero) {
+      const { rx, rz, yaw } = this.scene.camera
+      b.mesh('stool')
+      b.x = level.lanternX + rx * NEXT_X + Math.sin(yaw) * NEXT_Z
+      b.y = 0
+      b.z = level.lanternZ + rz * NEXT_X + Math.cos(yaw) * NEXT_Z
+      b.yaw = yaw
+      b.wide = b.tall = 1
+      b.add()
+    }
     const hearth = !tall && room.walls.long[3] === 'wall_fire' // nothing stands before the fire
     room.props.forEach((name, i) => {
       // The place in the middle near the player stays empty.
@@ -189,6 +203,11 @@ export class Stage {
     b.upload()
   }
   private dressed = false
+  /** Ghosts are a little smaller on a tall screen, where the line runs up and down and they stand behind each other. */
+  private get scale(): number {
+    return this.dressed ? SIZE * 0.9 : SIZE
+  }
+  hurt = 0 // 1 when the boss was hit
 
   /** Finds where a path has a roof: in a tunnel or under a bridge. */
   private findRoofs(level: Level): void {
@@ -334,7 +353,7 @@ export class Stage {
     if (Math.abs(off) > Math.PI / 2) {
       off -= Math.sign(off) * Math.PI // both sides of the door show the light
     }
-    return across + clamp(off, 0.6)
+    return across + clamp(off, 0.75)
   }
 
   private light(x: number, z: number): void {
@@ -396,6 +415,7 @@ export class Stage {
     const s = this.scene
     s.time += dt
     s.camera.intro = Math.max(0, s.camera.intro - dt / 1.5)
+    this.hurt = Math.max(0, this.hurt - dt * 2.4)
     s.camera.place(s.time)
     if (s.room && this.dressed !== s.camera.yaw > 0) {
       this.dress(s.room, sim.level)
@@ -526,7 +546,7 @@ export class Stage {
     let y = t.y + DECK
     // It comes out of the dark at the start and becomes small in the door.
     let size =
-      SIZE * g.span * Math.min(1, g.d * 1.6 + 0.2) * (1 - Math.max(0, 1 - left / 1.2) * 0.5)
+      this.scale * g.span * Math.min(1, g.d * 1.6 + 0.2) * (1 - Math.max(0, 1 - left / 1.2) * 0.5)
     const low = this.duck(id % 2, g.d)
     if (g.joining) {
       // It hops over its new neighbors and grows as they make room, so nothing overlaps.
@@ -534,7 +554,7 @@ export class Stage {
       x = g.fromX + (t.x - g.fromX) * u
       z = g.fromZ + (t.z - g.fromZ) * u
       y += Math.sin(Math.min(1, 0.35 + u * 0.65) * Math.PI) * 0.85 * (1 - low * 0.45)
-      size *= 0.45 + 0.55 * u
+      size *= 0.84 + 0.16 * u
     }
     a.fear += ((left < sim.near(id % 2) * 0.6 ? 1.0 : 0.0) - a.fear) * Math.min(1, dt * 4)
     a.joy += ((chosen ? 1.0 : 0.0) - a.joy) * Math.min(1, dt * 12)
@@ -566,10 +586,20 @@ export class Stage {
       b.r = 0.42
       b.g = 0.08
       b.b = 0.55
+      // A hit throws it back: it goes flat, shakes and lights up.
+      const { hurt } = this
+      b.flash = Math.max(0, hurt - 0.7) * 0.9
+      b.glow += hurt * 0.7
+      b.roll += Math.sin(hurt * 21) * hurt * 0.34
+      b.tall *= 1 - hurt * 0.2
+      b.wide *= 1 + hurt * 0.16
+      b.left += hurt * 1.6
+      b.right += hurt * 1.6
     } else if (g.kind === KIND_VEILED) {
-      b.r = 0.16
-      b.g = 0.17
-      b.b = 0.24
+      b.r = 0.17
+      b.g = 0.2
+      b.b = 0.34
+      b.glow = 0.22
     } else if (g.kind === KIND_WILD) {
       const h = time * 2.2 + g.id
       b.r = 0.55 + 0.45 * Math.sin(h)
@@ -585,15 +615,60 @@ export class Stage {
   }
 
   /** Sends a ghost up and away. All of a group jump together, then they leave one after the other. */
-  ascend(color: number, x: number, y: number, z: number, wait: number): void {
+  ascend(sim: Sim, color: number, x: number, y: number, z: number, wait: number): void {
     const p = new Spirit()
     p.color = color
     p.x = x
     p.y = y
     p.z = z
-    p.wait = JUMP + wait
-    p.low = this.cover(x, z, y)
+    this.leave(sim, p)
+    p.own = 0.65 + 0.7 * this.scene.sparks.rand()
+    p.wait = JUMP + wait * (0.8 + 0.6 * this.scene.sparks.rand())
+    p.low = this.cover(p.x, p.z, y)
     this.spirits.push(p)
+  }
+
+  /** Finds the way off the path. A ghost that is not out of the first tunnel yet leaves at its mouth. */
+  private leave(sim: Sim, p: Spirit): void {
+    const { camera } = this.scene
+    let least = 1e9
+    let mine = sim.lines[0].track
+    let at = 0
+    for (const { track: t } of sim.lines) {
+      for (let d = 0; d < t.length; d += 0.4) {
+        t.at(d)
+        const far = (t.x - p.x) ** 2 + (t.z - p.z) ** 2 + (t.y - p.y) ** 2
+        if (far < least) {
+          least = far
+          mine = t
+          at = d
+        }
+      }
+    }
+    let mouth = 0
+    for (mine.at(0); mine.hidden && mouth < mine.length; mine.at(mouth)) {
+      mouth += 0.4
+    }
+    if (at < mouth) {
+      mine.at(mouth + 0.3)
+      p.x = mine.x
+      p.y = mine.y
+      p.z = mine.z
+    } else {
+      mine.at(at)
+    }
+    p.sideX = -mine.tz
+    p.sideZ = mine.tx
+    // Away from the lantern, but never off the screen.
+    const l = sim.level
+    if ((p.x - l.lanternX) * p.sideX + (p.z - l.lanternZ) * p.sideZ < 0) {
+      p.sideX *= -1
+      p.sideZ *= -1
+    }
+    if (!camera.sees(p.x + p.sideX * 2, p.y + 2.5, p.z + p.sideZ * 2)) {
+      p.sideX *= -1
+      p.sideZ *= -1
+    }
   }
 
   private rise(dt: number): void {
@@ -619,7 +694,17 @@ export class Stage {
         const u = (p.age - p.wait) / RISE
         if (u >= 1) {
           if (p.low < 0.5) {
-            s.spawn(STAR, p.x, p.y + 4.1, p.z, 0.6, 0.3, 1.8, 1.7, 1.3)
+            s.spawn(
+              STAR,
+              p.x + p.sideX * 1.45,
+              p.y + 0.4 + 3.2 * p.own,
+              p.z + p.sideZ * 1.45,
+              0.6,
+              0.3,
+              1.8,
+              1.7,
+              1.3,
+            )
           }
           this.spirits.splice(i--, 1)
           continue
@@ -633,19 +718,22 @@ export class Stage {
         const wave = Math.sin(p.age * 17) * 0.35 * up
         paint(b, c)
         b.still()
-        b.x = p.x + Math.sin(away * 5) * 0.06
-        b.z = p.z
+        const off = (ease * 0.7 + Math.min(1, away * 1.6) * 0.75) * (this.dressed ? 1.35 : 1)
+        b.x = p.x + p.sideX * off + Math.sin(away * 5) * 0.06
+        b.z = p.z + p.sideZ * off
         b.y =
           p.y +
           DECK +
           (1 - p.low) *
-            (ease * 1.45 + Math.sin(time * 6 + p.x * 3) * 0.05 * ease + away * away * 2.4)
-        b.yaw = this.scene.camera.yaw + (1 - (1 - away) * (1 - away)) * Math.PI * 2
+            (ease * 1.2 * p.own +
+              Math.sin(time * 6 + p.x * 3) * 0.05 * ease +
+              away * away * 2.2 * p.own)
+        b.yaw = this.scene.camera.yaw + ramp(away * 2.6) * Math.PI * 2 // one quick turn, then it looks at the player
         b.lean = LEAN
         b.phase = p.age * 14
         b.walk = up * (1 - away * 0.6)
         const stretch = 1 - crouch + Math.sin(up * Math.PI) * 0.2
-        const k = SIZE * (1 - away * away * away * 0.85) * (1 - p.low * Math.min(1, p.age / 0.3))
+        const k = this.scale * (1 - away * away * 0.9) * (1 - p.low * Math.min(1, p.age / 0.3))
         if (k < 0.05) {
           continue
         }
@@ -659,7 +747,7 @@ export class Stage {
         b.swayZ = -0.15 + crouch
         b.swayX = -away * 0.4
         b.glow = 0.25 + ease * 0.45 + away * 1.3
-        b.flash = Math.max(0, 0.22 - p.age * 2)
+        b.flash = Math.max(0, 0.12 - p.age)
         b.add()
         if (away > 0 && s.rand() < dt * 34) {
           const q = s.spawn(
@@ -685,6 +773,7 @@ export class Stage {
   private doors(sim: Sim, dt: number): void {
     const b = this.scene.actors
     this.doorPulse += dt * (2 + this.scene.danger * 9)
+    this.motes(sim, dt)
     b.mesh('leaf')
     for (let i = 0; i < sim.lines.length; i++) {
       const t = sim.lines[i].track
@@ -711,6 +800,35 @@ export class Stage {
         b.add()
       }
     }
+  }
+
+  /** Light drifts out of each open door. */
+  private motes(sim: Sim, dt: number): void {
+    const s = this.scene.sparks
+    if (s.rand() > dt * 9) {
+      return
+    }
+    const line = sim.lines[Math.floor(s.rand() * sim.lines.length)]
+    if (!line) {
+      return
+    }
+    const t = line.track
+    t.at(t.length)
+    const across = s.rand() * 1.2 - 0.6
+    const p = s.spawn(
+      s.rand() < 0.3 ? STAR : SOFT,
+      t.x - t.tz * across,
+      t.y + 0.2 + s.rand() * 1.1,
+      t.z + t.tx * across,
+      0.1 + s.rand() * 0.14,
+      1.6,
+      0.5,
+      0.9,
+      1.5,
+    )
+    p.vx = -t.tx * 0.7
+    p.vz = -t.tz * 0.7
+    p.vy = 0.35
   }
 
   private dust(dt: number): void {
@@ -830,7 +948,7 @@ export class Stage {
       r,
       sim.held,
       nx + (toX - nx) * hop,
-      0.05 + 0.33 * hop + Math.sin(u * Math.PI) * 0.95,
+      STOOL + (0.38 - STOOL) * hop + Math.sin(u * Math.PI) * 0.95,
       nz + (toZ - nz) * hop,
       0.7 + 0.12 * hop,
       want,
@@ -841,14 +959,14 @@ export class Stage {
     b.left += Math.sin(u * Math.PI) * 1.5
     b.right += Math.sin(u * Math.PI) * 1.5
     b.add()
-    // With a swap both ghosts change places. After a shot a new one pops up from the floor.
+    // With a swap both ghosts change places. After a shot a new one drops onto the cushion.
     if (this.swapping && u < 1) {
       this.sit(
         b,
         w,
         sim.next,
         toX + (nx - toX) * hop,
-        0.38 - 0.33 * hop + Math.sin(u * Math.PI) * 0.5,
+        0.38 - (0.38 - STOOL) * hop + Math.sin(u * Math.PI) * 0.5,
         toZ + (nz - toZ) * hop,
         0.82 - 0.12 * hop,
         want,
@@ -861,9 +979,9 @@ export class Stage {
         w,
         sim.next,
         nx,
-        0.05 + Math.sin(ready * Math.PI) * 0.25,
+        STOOL + (1 - ready) * 1.5,
         nz,
-        0.7 * ready,
+        0.7 * Math.min(1, ready * 3),
         want,
         0.4,
         dt,

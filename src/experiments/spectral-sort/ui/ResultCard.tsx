@@ -26,6 +26,13 @@ function useCount(to: number): number {
   return v
 }
 
+function detail(s: Snapshot, won: boolean): string {
+  if (!(won || s.endless)) {
+    return `${Math.round(s.progress * 100)}% of the procession came through`
+  }
+  return s.bestCombo > 1 ? `Best chain x${s.bestCombo}  ·  Aim ${s.aim}%` : `Aim ${s.aim}%`
+}
+
 export function ResultCard({ s }: { readonly s: Snapshot }) {
   const won = s.screen === 'won'
   const count = useCount(s.finalScore)
@@ -49,7 +56,7 @@ export function ResultCard({ s }: { readonly s: Snapshot }) {
       )}
       <strong className="sp-final">{grouped(count)}</strong>
       <p className="sp-note" data-record={s.record}>
-        {s.record ? 'New best!' : `Best chain x${s.bestCombo}  ·  Aim ${s.aim}%`}
+        {s.record ? 'New best!' : detail(s, won)}
       </p>
       {next ? (
         <Button look="main" first={true} onPress={() => director.start(s.level + 1)}>

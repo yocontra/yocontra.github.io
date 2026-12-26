@@ -236,10 +236,12 @@ export class Director {
     const m = this.margins
     const tall = this.height > this.width
     const u = Math.max(0.85, Math.min(1.5, Math.min(this.width, this.height) / 480))
-    const top = m.top + (tall ? 84 : 46) * u
-    const bottom = m.bottom + (tall ? 96 : 14) * u
-    const side = tall ? 4 : Math.max(m.left, m.right) + 40 * u
-    this.world?.camera.fit(this.width, this.height, top, bottom, side)
+    const top = m.top + (tall ? 116 : 46) * u
+    const bottom = m.bottom + (tall ? 128 : 14) * u
+    // On a low screen the bell needs the sides. The card with the levels needs the bottom.
+    const side = tall ? 4 : Math.max(m.left, m.right) + (this.height < 520 ? 74 : 40 * u)
+    const card = this.screen === 'rooms' ? Math.min(this.height * 0.36, (tall ? 215 : 150) * u) : 0
+    this.world?.camera.fit(this.width, this.height, top, Math.max(bottom, m.bottom + card), side)
   }
 
   applySettings(s: SpectralSettings): void {
@@ -269,6 +271,7 @@ export class Director {
     this.screen = s
     this.turning = 0
     this.since = 0
+    this.fit()
     this.tell()
   }
 
@@ -279,6 +282,7 @@ export class Director {
     hero: typeof WIDE_VIEW | null = null,
   ): void {
     this.sim = new Sim(level)
+    this.early = null
     if (this.world) {
       this.world.camera.hero = hero
     }
@@ -499,6 +503,7 @@ export class Director {
     }
     this.pilot?.act(dt)
     s.advance(dt)
+    this.shootEarly()
     this.feedback?.read(s)
     this.feedback?.danger(s, real)
     this.hintLeft = Math.max(0, this.hintLeft - real)
@@ -590,7 +595,32 @@ export class Director {
   }
 
   shoot(): void {
-    if (this.aiming && this.sim.fire() && this.hintLeft > 1.5 && this.sim.shots > 2) {
+    if (!this.aiming) {
+      return
+    }
+    // A shot that comes too early waits for its turn.
+    const { sim } = this
+    this.early = sim.cooling ? [sim.aimX, sim.aimZ] : null
+    if (!this.early) {
+      this.fire()
+    }
+  }
+  private early: readonly [number, number] | null = null
+
+  private shootEarly(): void {
+    const { early, sim } = this
+    if (early && !sim.cooling) {
+      this.early = null
+      const { aimX, aimZ } = sim
+      ;[sim.aimX, sim.aimZ] = early
+      this.fire()
+      sim.aimX = aimX
+      sim.aimZ = aimZ
+    }
+  }
+
+  private fire(): void {
+    if (this.sim.fire() && this.hintLeft > 1.5 && this.sim.shots > 2) {
       this.hintLeft = 1.5
     }
   }

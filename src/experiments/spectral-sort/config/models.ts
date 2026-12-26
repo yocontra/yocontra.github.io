@@ -32,6 +32,7 @@ export const MODELS = [
   'chest',
   'organ',
   'fence',
+  'stool',
   'wall_panel',
   'wall_portrait',
   'wall_portraits',

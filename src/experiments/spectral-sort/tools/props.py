@@ -271,6 +271,8 @@ def pillar(b):
     for sx in (-1, 1):
         for y in (-.385, .385): scroll(b, (sx*.30, y, 1.985), .092, 1.8, .026, STONE, 'xz', sx, 7, 1.57)
     b.box((0, 0, 2.105), (.80, .80, .07), STONE2, .02); b.box((0, 0, 2.20), (.90, .90, .12), STONE, .03)
+    b.lathe([(.15, 2.26), (.16, 2.29), (.08, 2.33), (.07, 2.37), (.16, 2.43), (.27, 2.52), (.30, 2.60), (.33, 2.63), (.30, 2.65), (.24, 2.61), (0, 2.58)], 32, IRON, curve=2); b.torus((0, 0, 2.60), .305, .016, BRASS, 32, 6)
+    for x, y, k in ((0, 0, 2.6), (.11, .03, 1.7), (-.10, .05, 1.9), (.02, -.11, 1.6)): flame(b, x, y, 2.56, k)
 def chest(b):
     D = .30; W2 = (4, (.30, .125, .045), WALNUT)
     b.box((0, 0, .245), (.97, .56, .42), SOOT, .02)
@@ -352,7 +354,14 @@ def bomb(b):
         a = TAU*k/7; d = Vector((math.cos(a), .35*math.sin(a*2), math.sin(a))); c = Vector((.14, 0, .535)); b.tube([c, c + d*.05, c + d*(.105 if k % 2 else .08)], [.018, .012, 0], FIRE, 6, (0, 1, .01))
     b.ball((.14, 0, .535), .036, GLOW, 12, 7)
 
-PROPS = [chainring, hourglass, arrow, eye, bomb, lantern, door, leaf, post, candelabra, candles, books, chair, clock, urn, globe, grave, pumpkin, tree, topiary, crate, barrel, pillar, chest, organ, fence]
+def stool(b):    # a round cushion for the ghost that waits
+    WINE = (1, (.20, .018, .05), VELVET)
+    b.lathe([(0, 0), (.33, 0), (.36, .015), (.36, .045), (.33, .06)], 40, WOOD, curve=2); b.torus((0, 0, .052), .345, .014, BRASS, 40, 6)
+    b.lathe([(.32, .055), (.375, .085), (.385, .115), (.35, .15), (.24, .168), (.10, .158), (0, .148)], 48, WINE, lambda a, t: (1 - .035*abs(math.sin(a*8))*smooth(0, .3, t)*smooth(1, .5, t), 0), curve=3)
+    b.torus((0, 0, .100), .384, .012, BRASS, 48, 5); b.ball((0, 0, .150), .030, BRASS, 12, 6)
+    for i in range(4): a = TAU*(i + .5)/4; b.ball((*P2(a, .395), .095), .030, BRASS, 10, 6); b.lathe([(.012, 0), (.034, -.012), (.030, -.07), (.036, -.085), (0, -.085)], 12, TRIM, mat=T3(*P2(a, .405), .085))
+
+PROPS = [chainring, hourglass, arrow, eye, bomb, lantern, door, leaf, post, candelabra, candles, books, chair, clock, urn, globe, grave, pumpkin, tree, topiary, crate, barrel, pillar, chest, organ, fence, stool]
 if __name__ == '__main__':
     st = Stage('PROPS'); RESULT = []
     only = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else None
