@@ -8,7 +8,7 @@ import { BIOME_PALETTES } from './config/biomes.ts'
 import { getMapForLevel } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { type ControlMode, type InputPulse, useInput } from './platform/input.ts'
-import { openingZoom } from './scene/cameraPose.ts'
+import { openingPan, openingZoom } from './scene/cameraPose.ts'
 import { IS_COMPACT_MOBILE_GPU } from './scene/mobileProfile.ts'
 import { SceneController, SceneLighting, ScenePostProcessing } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/sceneTypes.ts'
@@ -133,20 +133,19 @@ export function Game({
       return
     }
     // The canvas fills this container, which is shorter than the window by the HUD header.
-    const fitZoom = () =>
-      openingZoom(activeMap.paths, {
-        width: container.clientWidth,
-        height: container.clientHeight,
-      })
-    let fitted = fitZoom()
-    zoomRef.current = fitted
-    // A turned phone or a resized window keeps the player's zoom relative to the new fit.
+    const openingView = () => {
+      const size = { width: container.clientWidth, height: container.clientHeight }
+      return { pan: openingPan(activeMap, size), zoom: openingZoom(activeMap, size) }
+    }
+    let fitted = openingView()
+    zoomRef.current = fitted.zoom
+    panOffsetRef.current.z = fitted.pan
+    // A turned phone or a resized window keeps the player's view relative to the new fit.
     const observer = new ResizeObserver(() => {
-      const next = fitZoom()
-      if (next !== fitted) {
-        zoomRef.current = clampZoom((zoomRef.current * next) / fitted)
-        fitted = next
-      }
+      const next = openingView()
+      zoomRef.current = clampZoom((zoomRef.current * next.zoom) / fitted.zoom)
+      panOffsetRef.current.z += next.pan - fitted.pan
+      fitted = next
     })
     observer.observe(container)
     return () => observer.disconnect()

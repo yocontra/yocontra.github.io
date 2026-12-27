@@ -5,6 +5,7 @@ import { AdditiveBlending, type Group, type MeshStandardMaterial } from 'three'
 import type { SimulationState } from '../../simulation/types.ts'
 import type { HouseMapDef } from '../../types.ts'
 import { cloneGlbScene, GlbModel, useGlbAsset } from '../assets/glbModels.ts'
+import type { FlashGate } from '../flash.ts'
 import {
   createDoorState,
   type DoorState,
@@ -75,12 +76,14 @@ export function ManorDoor({
   mapDef,
   simRef,
   hitPulseRef,
+  flashGateRef,
   doorRef,
   inUse,
 }: {
   mapDef: HouseMapDef
   simRef: RefObject<SimulationState>
   hitPulseRef: RefObject<number>
+  flashGateRef: RefObject<FlashGate>
   /** Written here, read by the manor for its windows and porch light. */
   doorRef: RefObject<DoorState>
   /** False on the title and in the upgrade view, where the door stays shut. */
@@ -111,7 +114,12 @@ export function ManorDoor({
         ? 0
         : Math.max(0, ...pathLengths.map((len, i) => guideWispRun(len, i, t).ajar))
       const near = ghostAtDoor(mapDef, sim.ghosts, sim.speedMult)
-      stepDoor(door, Math.min(delta, 0.08), { near, breached, ajar })
+      stepDoor(door, Math.min(delta, 0.08), {
+        near,
+        breached,
+        mayFlare: flashGateRef.current.breachFlares,
+        ajar,
+      })
     } else {
       Object.assign(door, createDoorState())
     }

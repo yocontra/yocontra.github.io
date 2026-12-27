@@ -11,6 +11,7 @@ import {
 import type { SimulationState } from '../../simulation/types.ts'
 import type { HomeUpgradesState, HouseMapDef } from '../../types.ts'
 import { GlbModel } from '../assets/glbModels.ts'
+import type { FlashGate } from '../flash.ts'
 import { P } from '../partBuilders.tsx'
 import { createChimneySmokeShaderMaterial } from '../shaders/ShaderMaterials.tsx'
 import { GroundLightPool } from './FlameEffects.tsx'
@@ -49,6 +50,7 @@ export function HauntedHouse({
   healthRatioRef,
   upgrades,
   hitPulseRef,
+  flashGateRef,
   centuryCrown = false,
   mapDef,
   simRef,
@@ -60,6 +62,7 @@ export function HauntedHouse({
   healthRatioRef: RefObject<number>
   upgrades: HomeUpgradesState
   hitPulseRef: RefObject<number>
+  flashGateRef: RefObject<FlashGate>
   centuryCrown?: boolean
   mapDef: HouseMapDef
   simRef: RefObject<SimulationState>
@@ -187,6 +190,7 @@ export function HauntedHouse({
         mapDef={mapDef}
         simRef={simRef}
         hitPulseRef={hitPulseRef}
+        flashGateRef={flashGateRef}
         doorRef={door}
         inUse={doorInUse}
       />

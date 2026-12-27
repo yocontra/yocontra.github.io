@@ -5,6 +5,7 @@ import { getConfig } from '../src/experiments/spirit-siege/config/rules.ts'
 import {
   easeFlight,
   isSideView,
+  openingPan,
   openingZoom,
   screenToGround,
   tacticalPose,
@@ -13,7 +14,11 @@ import {
   createInitialSimulationState,
   releaseSoulInPool,
 } from '../src/experiments/spirit-siege/simulation/engine.ts'
-import type { GhostInstance } from '../src/experiments/spirit-siege/types.ts'
+import {
+  buildMapTileLayout,
+  getHouseDoorRotY,
+} from '../src/experiments/spirit-siege/simulation/paths.ts'
+import type { GhostInstance, HouseMapDef } from '../src/experiments/spirit-siege/types.ts'
 
 const VIEWPORTS = [
   [390, 844],
@@ -24,13 +29,25 @@ const VIEWPORTS = [
   [1280, 720],
 ] as const
 
-/** Pixels that the HUD and the dock cover at the top and the bottom. */
-const covered = (width: number, height: number) =>
-  width < 700 && width < height ? [60, 195] : [40, 80]
+const UP = new Vector3(0, 1, 0)
 
-function restingCamera(width: number, height: number, zoom = 1) {
+/** The manor's walls, roof and tower in its own space, from the model's bounds. */
+const MANOR = [
+  ...[-3.4, 3.24].flatMap((x) => [0, 5].flatMap((y) => [-2.07, 3.56].map((z) => [x, y, z]))),
+  ...[-1.2, 1.13].flatMap((x) => [-0.72, 1.25].map((z) => [x, 8.17, z])),
+] as [number, number, number][]
+
+/** Pixels that the HUD and the dock cover at the top and the bottom. */
+const covered = (width: number, height: number) => {
+  if (width < 700 && width < height) {
+    return [60, 195]
+  }
+  return height < 460 ? [40, 70] : [40, 80]
+}
+
+function restingCamera(width: number, height: number, zoom = 1, panZ = 0) {
   const pose = tacticalPose(
-    { x: 0, z: 0 },
+    { x: 0, z: panZ },
     zoom,
     { width, height },
     {
@@ -47,25 +64,53 @@ function restingCamera(width: number, height: number, zoom = 1) {
   return camera
 }
 
+/** What of an estate the opening view cuts: its paths, the whole manor, and the pads. */
+function cutFromView(map: HouseMapDef, width: number, height: number): string[] {
+  const size = { width, height }
+  const zoom = openingZoom(map, size)
+  const camera = restingCamera(width, height, zoom, openingPan(map, size))
+  const [top = 0, bottom = 0] = covered(width, height)
+  const cuts = (at: Vector3, side: number) => {
+    const p = at.project(camera)
+    const y = ((1 - p.y) / 2) * height
+    return Math.abs(p.x) > 1 - side * 2 || y < top || y > height - bottom
+  }
+  // The road is 1.9 wide, and runs down the screen on a portrait one. A bend may lose a little
+  // of its kerb.
+  const verge = isSideView(width, height) ? 0.95 : 0
+  const paths = map.paths
+    .flat()
+    .filter(
+      ([x, z]) =>
+        cuts(new Vector3(x, 0, z), 0.025) ||
+        cuts(new Vector3(x, 0, z - verge), -0.02) ||
+        cuts(new Vector3(x, 0, z + verge), -0.02),
+    )
+  // The whole body: its centre alone can be in sight while the screen cuts a wall.
+  const turn = getHouseDoorRotY(map)
+  const manor = MANOR.filter((corner) => {
+    const at = new Vector3(...corner).multiplyScalar(0.86).applyAxisAngle(UP, turn)
+    return cuts(at.add(new Vector3(...map.housePos)), 0.015)
+  })
+  // The opening view shows every pad that the centred one shows.
+  const centred = restingCamera(width, height, zoom === 1.08 ? 1 : zoom)
+  const pads = buildMapTileLayout(map).openTiles.filter(({ x, z }) => {
+    const across = (view: PerspectiveCamera) => Math.abs(new Vector3(x, 0, z).project(view).x)
+    return across(centred) <= 1 && across(camera) > 1
+  })
+  return [
+    ...paths.map((p) => `path ${p}`),
+    ...manor.map((p) => `manor ${p}`),
+    ...pads.map(({ id }) => `pad ${id}`),
+  ]
+}
+
 describe('spirit-siege camera', () => {
   for (const [width, height] of VIEWPORTS) {
-    it(`keeps every path and manor on a ${width}x${height} screen`, () => {
-      const [top = 0, bottom = 0] = covered(width, height)
-      const lost: string[] = []
-      for (const [i, map] of STORY_MAPS.entries()) {
-        const camera = restingCamera(width, height, openingZoom(map.paths, { width, height }))
-        const spots = [
-          ['manor', map.housePos[0], map.housePos[2]],
-          ...map.paths.flat().map(([x, z]) => ['path', x, z]),
-        ] as [string, number, number][]
-        for (const [name, x, z] of spots) {
-          const p = new Vector3(x, 0, z).project(camera)
-          const y = ((1 - p.y) / 2) * height
-          if (Math.abs(p.x) > 0.95 || y < top || y > height - bottom) {
-            lost.push(`${i + 1} ${name} ${p.x.toFixed(2)},${y.toFixed(0)}`)
-          }
-        }
-      }
+    it(`keeps every path, manor and pad on a ${width}x${height} screen`, () => {
+      const lost = STORY_MAPS.flatMap((map, i) =>
+        cutFromView(map, width, height).map((what) => `${i + 1} ${what}`),
+      )
       expect(lost).toEqual([])
     })
 

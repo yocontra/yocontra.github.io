@@ -131,7 +131,7 @@ export interface DoorState {
 }
 
 /** Seconds the flare stays up after the last ghost got in. */
-const FLARE_HOLD = 0.45
+export const FLARE_HOLD = 0.45
 
 export const createDoorState = (): DoorState => ({
   open: 0,
@@ -168,18 +168,25 @@ export function ghostAtDoor(
 export function stepDoor(
   door: DoorState,
   dt: number,
-  cue: { near: number; breached: boolean; ajar: number },
+  cue: {
+    near: number
+    breached: boolean
+    /** Whether the light may start again now; see `scene/flash.ts`. */
+    mayFlare: boolean
+    ajar: number
+  },
 ): void {
   // A ghost that comes while the manor is lit keeps the light up. It never falls and rises again
   // within FLARE_HOLD, so a crowd of ghosts cannot make it flash.
-  if (cue.breached) {
+  if (cue.breached && (door.lit > 0 || cue.mayFlare)) {
     door.lit = FLARE_HOLD
-    door.burst = door.burst < 0.5 ? 1 : door.burst
   } else {
     door.lit = Math.max(0, door.lit - dt)
   }
-  door.rise =
-    door.lit > 0 ? Math.min(1, door.rise + dt / 0.08) : Math.max(0, door.rise - dt / 0.6)
+  if (cue.breached && door.burst < 0.5) {
+    door.burst = 1
+  }
+  door.rise = door.lit > 0 ? Math.min(1, door.rise + dt / 0.08) : Math.max(0, door.rise - dt / 0.6)
   if (cue.near > 0 || cue.breached) {
     door.hold = 0.4
   } else {

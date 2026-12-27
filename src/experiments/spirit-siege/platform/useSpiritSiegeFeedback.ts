@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { getHostBridge, subscribeHostSettings } from '../../shared/host/bridge.ts'
 import { useAppLifecycle } from '../../shared/platform/device.ts'
 import { getConfig } from '../config/rules.ts'
+import { EDGE_SECONDS } from '../scene/flash.ts'
 import type { GameControlApi } from '../simulation/types.ts'
 import type {
   GameState,
@@ -16,12 +17,6 @@ import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
 import { resolveOnboardingStep } from './onboarding.ts'
 import type { SpiritSiegeSaveData } from './save.ts'
-
-/**
- * More than a third of a second: a new flash in that time keeps the edge lit, so it never flashes
- * more than three times a second.
- */
-export const SCREEN_FLASH_MS = 350
 
 export interface SiegeFlags {
   won: boolean
@@ -272,7 +267,7 @@ export function useSiegeTransientFeedback({
   const triggerScreenFlash = useCallback(
     (kind: ScreenFlashKind) => {
       setScreenFlash(kind)
-      armTimer('flash', SCREEN_FLASH_MS, () => setScreenFlash('none'))
+      armTimer('flash', EDGE_SECONDS * 1000, () => setScreenFlash('none'))
     },
     [armTimer],
   )

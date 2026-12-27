@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 import { STORY_MAPS } from '../src/experiments/spirit-siege/config/maps.ts'
-import { SCREEN_FLASH_MS } from '../src/experiments/spirit-siege/platform/useSpiritSiegeFeedback.ts'
-import { triggerCombatLightFlash } from '../src/experiments/spirit-siege/scene/combatDamage.ts'
 import {
   createDoorState,
   doorFlare,
@@ -53,13 +51,13 @@ describe('the way into the manor', () => {
 
   it('the door opens for a ghost and shuts after it', () => {
     const door = createDoorState()
-    stepDoor(door, 1 / 60, { near: 0, breached: true, ajar: 0 })
+    stepDoor(door, 1 / 60, { near: 0, breached: true, mayFlare: true, ajar: 0 })
     for (let i = 0; i < 20; i++) {
-      stepDoor(door, 1 / 60, { near: 0, breached: false, ajar: 0 })
+      stepDoor(door, 1 / 60, { near: 0, breached: false, mayFlare: true, ajar: 0 })
     }
     expect(door.open).toBe(1)
     for (let i = 0; i < 120; i++) {
-      stepDoor(door, 1 / 60, { near: 0, breached: false, ajar: 0 })
+      stepDoor(door, 1 / 60, { near: 0, breached: false, mayFlare: true, ajar: 0 })
     }
     expect([door.open, door.burst]).toEqual([0, 0])
   })
@@ -67,16 +65,16 @@ describe('the way into the manor', () => {
   it('only a ghost sets off the flare, not a guide light', () => {
     const door = createDoorState()
     for (let i = 0; i < 60; i++) {
-      stepDoor(door, 1 / 60, { near: 0, breached: false, ajar: 1 })
+      stepDoor(door, 1 / 60, { near: 0, breached: false, mayFlare: true, ajar: 1 })
       expect(doorFlare(door)).toBe(0)
     }
     expect(door.open).toBeGreaterThan(0.2)
     for (let i = 0; i < 12; i++) {
-      stepDoor(door, 1 / 60, { near: 0, breached: i === 0, ajar: 0 })
+      stepDoor(door, 1 / 60, { near: 0, breached: i === 0, mayFlare: true, ajar: 0 })
     }
     expect(doorFlare(door)).toBe(1)
     for (let i = 0; i < 60; i++) {
-      stepDoor(door, 1 / 60, { near: 0, breached: false, ajar: 0 })
+      stepDoor(door, 1 / 60, { near: 0, breached: false, mayFlare: true, ajar: 0 })
     }
     expect(doorFlare(door)).toBe(0)
   })
@@ -85,7 +83,7 @@ describe('the way into the manor', () => {
   const crowd = (count: number, gap: number) => {
     const door = createDoorState()
     return Array.from({ length: count * gap }, (_, frame) => {
-      stepDoor(door, 1 / 60, { near: 0, breached: frame % gap === 0, ajar: 0 })
+      stepDoor(door, 1 / 60, { near: 0, breached: frame % gap === 0, mayFlare: true, ajar: 0 })
       return doorFlare(door)
     })
   }
@@ -94,20 +92,13 @@ describe('the way into the manor', () => {
     expect(new Set(crowd(40, 6).slice(6))).toEqual(new Set([1]))
   })
 
-  it('a breach starts no light of its own and keeps the red edge lit', () => {
-    const flash = { intensity: 7, x: 1, y: 2, z: 3, color: '#fff' }
-    const runtime = { combatFlashRef: { current: flash }, camShakeRef: { current: 0 } }
+  it('a breach starts no light of its own', () => {
     const events: SimRunEnv['events'] = []
     const sim = { houseHealth: 20, maxHouseHealth: 20, particles: [] }
-    handleHouseBreachInSim({ sim, ctx: { mapDef: STORY_MAPS[0] }, events } as unknown as SimRunEnv, 1)
-    for (const event of events) {
-      if (event.type === 'light_flash') {
-        triggerCombatLightFlash(runtime, event.args)
-      }
-    }
-    expect(runtime.combatFlashRef.current).toBe(flash)
-    expect(runtime.camShakeRef.current).toBe(0.9)
-    expect(SCREEN_FLASH_MS).toBeGreaterThan(1000 / 3)
+    const env = { sim, ctx: { mapDef: STORY_MAPS[0] }, events } as unknown as SimRunEnv
+    handleHouseBreachInSim(env, 1)
+    const lights = events.flatMap((ev) => (ev.type === 'light_flash' ? [ev.args[4]] : []))
+    expect(lights).toEqual([0])
   })
 
   it('the flare never flashes more than three times in any second', () => {

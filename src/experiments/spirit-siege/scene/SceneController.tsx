@@ -151,6 +151,7 @@ const SceneWorld = memo(function SceneWorldImpl({
         healthRatioRef={runtime.lastHouseRatioRef}
         upgrades={props.homeUpgrades}
         hitPulseRef={runtime.houseHitPulseRef}
+        flashGateRef={runtime.flashGateRef}
         centuryCrown={Boolean(props.centuryCrownUnlocked)}
         mapDef={mapDef}
         simRef={runtime.simRef}
