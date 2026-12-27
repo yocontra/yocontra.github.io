@@ -26,7 +26,7 @@ import { type Library, loadFloor } from './library.ts'
 import { makeMaterials, type SpectralMaterials } from './material.ts'
 import { CANDLES, FINISH, FINISH_PARS, FLOORLIGHT, MIST, MOONS } from './shaders.ts'
 import { Sparks } from './sparks.ts'
-import { buildWalls, flicker, WALL_X, WALL_Z } from './walls.ts'
+import { buildWalls, flicker, moonWindow, WALL_X, WALL_Z } from './walls.ts'
 
 const KEY = 0.62
 const FLOOR_TONE = 0.72
@@ -348,6 +348,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     const u = this.materials.uniforms
     u.uTime.value = this.time
     u.uYaw.value = c.yaw
+    this.materials.lights.uMoonX.value = moonWindow(c.hero !== null)
     u.uDanger.value = this.danger
     u.uGloom.value = this.gloom
     this.key.intensity = KEY * Math.PI * (1 - this.gloom * 0.5)

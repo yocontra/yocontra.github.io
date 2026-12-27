@@ -41,8 +41,13 @@ export const LockIcon = () => (
 )
 export const GearIcon = () => (
   <Icon>
-    <circle cx="12" cy="12" r="3.2" />
-    <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M10.3 3.2h3.4l.5 2.6 1.9 1.1 2.5-.9 1.7 3-2 1.7v2.6l2 1.7-1.7 3-2.5-.9-1.9 1.1-.5 2.6h-3.4l-.5-2.6-1.9-1.1-2.5.9-1.7-3 2-1.7v-2.6l-2-1.7 1.7-3 2.5.9 1.9-1.1z" />
+  </Icon>
+)
+export const ShareIcon = () => (
+  <Icon>
+    <path d="M12 15V4M8 7.5L12 3.5l4 4M6 12v7h12v-7" />
   </Icon>
 )
 export const TrophyIcon = () => (

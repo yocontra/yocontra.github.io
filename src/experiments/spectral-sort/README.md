@@ -56,6 +56,15 @@ bun tools/pack-glb.ts "$ART_WORK/meshes.bin"                  # assets/models.gl
 `ONLY=wall_fire,hedge` limits `rooms.py` and `props.py` to those models. `music.py` and `sfx.py` make
 all sound from code.
 
+## The end of a run
+
+- After a win a light runs along each carpet to the door, and the doors open (`celebrate` in `platform/feedback.ts`).
+- The result shows the new trophies, or the locked trophy that is nearest (`nextTrophy` in `config/achievements.ts`).
+- The trophy art in `assets/trophies/` is the art of the store achievements of the native game.
+- A Daily, Weekly or Endless result can be shared as text (`platform/share.ts`).
+
+The native game in `../spectral-sort` has the same screens, scene and rules. Make each change in both.
+
 ## Material kinds
 
 Each vertex has a kind, and `scene/shaders.ts` draws it: 0 cloth in the ghost color, 1 matte, 2 metal,

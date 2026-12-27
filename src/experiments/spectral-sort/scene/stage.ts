@@ -103,6 +103,7 @@ export class Stage {
   readonly scene: World
   recoil = 0 // 1 when the lantern shoots
   hurt = 0 // 1 when the boss was hit
+  welcome = false // after a win all doors stand open
   /** Where the next ghost waits. */
   nextX = 0
   nextZ = 0
@@ -147,6 +148,7 @@ export class Stage {
     this.spirits.clear()
     this.cast.clear()
     this.escaping.length = 0
+    this.welcome = false
     this.rider.reset(3)
     this.waiting.reset(8)
     this.doorOpen = level.tracks.map(() => 0)
@@ -712,7 +714,8 @@ export class Stage {
       const t = sim.lines[i].track
       const near = sim.near(i)
       const left = sim.lines[i].left
-      const want = left < near ? 0.25 + 0.75 * Math.min(1, ((near - left) / near) * 1.5) : 0.1
+      const near01 = left < near ? 0.25 + 0.75 * Math.min(1, ((near - left) / near) * 1.5) : 0.1
+      const want = this.welcome ? 1 : near01
       this.doorOpen[i] +=
         (want + Math.sin(this.doorPulse) * 0.035 * (left < near ? 2.0 : 1.0) - this.doorOpen[i]) *
         Math.min(1, dt * 5)

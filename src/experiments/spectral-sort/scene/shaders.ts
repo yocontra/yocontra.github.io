@@ -366,13 +366,14 @@ vec3 moonLight(vec3 p) {
 
 /** What the windows show: a night sky with a moon, stars, and the tops of trees. */
 export const NIGHT = /* glsl */ `
+uniform float uMoonX;
 float bump1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 127.1) * 437.5), fract(sin((i + 1.0) * 127.1) * 437.5), f); }
 vec3 night(vec2 q) {
   float along = vPlace.x + vPlace.z * 1.37;
   float h = clamp(q.y / 5.0, 0.0, 1.2);
   vec3 c = mix(vec3(0.20, 0.42, 0.62), vec3(0.030, 0.065, 0.20), smoothstep(0.15, 1.0, h));
   vec2 m = q - vec2(2.05, 3.75);
-  float here = step(0.5, normalize(vWay).z) * step(0.0, vPlace.x) * step(vPlace.x, 6.4); // the moon stands in one window only
+  float here = step(0.5, normalize(vWay).z) * step(abs(vPlace.x - uMoonX), 1.6); // the moon stands in one window only
   c += vec3(0.55, 0.62, 0.70) * exp(-dot(m, m) * 0.9) * mix(0.25, 0.5, here);
   vec2 sky = q * 9.0; vec2 star = fract(sky) - 0.5; float luck = fract(sin(dot(floor(sky), vec2(127.1, 311.7))) * 43758.5);
   c += vec3(0.8, 0.9, 1.1) * step(0.86, luck) * (1.0 - smoothstep(0.02, 0.11, length(star + (luck - 0.93) * 4.0))) * (0.6 + 0.4 * sin(uTime * 2.0 + luck * 90.0));

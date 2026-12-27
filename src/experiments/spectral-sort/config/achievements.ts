@@ -101,7 +101,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     bit: 8,
     id: 'gap_sniper',
     title: 'Gap Sniper',
-    goal: 'Score 10 through-the-gap shots',
+    goal: 'Score 10 gap shots',
     target: 10,
     progress: (s) => s.gapShots,
   },
@@ -131,14 +131,16 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   },
 ]
 
-/** Progress clamped to `[0, def.target]`. */
-export const achievementProgress = (def: AchievementDef, save: AchievementProgressSource): number =>
-  Math.max(0, Math.min(def.target, Math.floor(def.progress(save))))
-
 export const achievementUnlocked = (
   def: AchievementDef,
   save: AchievementProgressSource,
 ): boolean => (save.unlockedAchievements & (1 << def.bit)) !== 0 || def.progress(save) >= def.target
+
+/** Progress clamped to `[0, def.target]`. A trophy that the player has stays full. */
+export const achievementProgress = (def: AchievementDef, save: AchievementProgressSource): number =>
+  achievementUnlocked(def, save)
+    ? def.target
+    : Math.max(0, Math.min(def.target, Math.floor(def.progress(save))))
 
 /** Computes the 12-bit mask of achievements satisfied by stats or already unlocked. */
 export function achievementMask(save: AchievementProgressSource): number {
@@ -162,4 +164,22 @@ export function unlockedCount(saveOrMask: AchievementProgressSource | number): n
     mask >>>= 1
   }
   return count
+}
+
+/** The trophies whose bits are in `mask`. */
+export const trophiesIn = (mask: number): readonly AchievementDef[] =>
+  ACHIEVEMENTS.filter((def) => (mask & (1 << def.bit)) !== 0)
+
+/** The locked trophy that is nearest to its goal, so a result always shows something almost done. */
+export function nextTrophy(save: AchievementProgressSource): AchievementDef | null {
+  let best: AchievementDef | null = null
+  let most = 0 // a trophy without any progress is not near
+  for (const def of ACHIEVEMENTS) {
+    const part = achievementProgress(def, save) / def.target
+    if (!achievementUnlocked(def, save) && part > most) {
+      best = def
+      most = part
+    }
+  }
+  return best
 }

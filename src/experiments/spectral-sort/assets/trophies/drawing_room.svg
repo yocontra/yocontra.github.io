@@ -1,0 +1,44 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="1024"
+  height="1024"
+  viewBox="0 0 512 512"
+  fill="none"
+  aria-hidden="true"
+>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#3a2042" />
+      <stop offset="70%" stop-color="#1f1028" />
+      <stop offset="100%" stop-color="#120818" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff0b8" />
+      <stop offset="52%" stop-color="#e4a948" />
+      <stop offset="100%" stop-color="#a26323" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe599" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffe599" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="236" fill="url(#bg)" stroke="url(#gold)" stroke-width="18" />
+  <circle
+    cx="256"
+    cy="256"
+    r="208"
+    fill="none"
+    stroke="#c89448"
+    stroke-opacity="0.45"
+    stroke-width="4"
+    stroke-dasharray="10 8"
+  />
+  <circle cx="256" cy="256" r="156" fill="url(#glow)" />
+  <circle cx="256" cy="196" r="56" fill="url(#gold)" />
+  <circle cx="256" cy="196" r="22" fill="#22112a" />
+  <rect x="242" y="246" width="28" height="128" rx="10" fill="url(#gold)" />
+  <rect x="204" y="314" width="42" height="22" rx="8" fill="url(#gold)" />
+  <rect x="218" y="346" width="28" height="20" rx="7" fill="url(#gold)" />
+  <circle cx="332" cy="198" r="10" fill="#d9b4ff" />
+  <circle cx="178" cy="310" r="9" fill="#ffe79e" />
+</svg>

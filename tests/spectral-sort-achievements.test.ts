@@ -6,6 +6,8 @@ import {
   achievementMask,
   achievementProgress,
   achievementUnlocked,
+  nextTrophy,
+  trophiesIn,
   unlockedCount,
 } from '../src/experiments/spectral-sort/config/achievements.ts'
 import { LEVELS } from '../src/experiments/spectral-sort/config/levels.ts'
@@ -45,6 +47,13 @@ const defById = (id: string) => {
 describe('spectral-sort 12 achievements', () => {
   beforeEach(() => {
     kept.clear()
+  })
+
+  it('keeps a streak trophy full after the streak is lost', () => {
+    const def = defById('daily_devotee')
+    const save = { ...clean, dailyStreak: 1, unlockedAchievements: 1 << def.bit }
+    expect(achievementProgress(def, save)).toBe(def.target)
+    expect(achievementProgress(def, { ...clean, dailyStreak: 1 })).toBe(1)
   })
 
   it('defines the canonical 12 achievements with unique ids and contiguous bits', () => {
@@ -202,5 +211,22 @@ describe('spectral-sort 12 achievements', () => {
 
     const invalidMask = validateSave({ unlockedAchievements: 0xff_ff, gapShots: 10 })
     expect(invalidMask.unlockedAchievements).toBe(1 << 8)
+  })
+})
+
+describe('the goal on a result', () => {
+  it('names the locked trophy that is nearest', () => {
+    const save = { ...validateSave(null), gapShots: 9, wispsCaught: 4 }
+    expect(nextTrophy(save)?.id).toBe('gap_sniper')
+    expect(nextTrophy({ ...save, gapShots: 10 })?.id).toBe('wisp_catcher')
+  })
+
+  it('names nothing when there is no progress', () => {
+    expect(nextTrophy(validateSave(null))).toBeNull()
+  })
+
+  it('finds the trophies of a mask', () => {
+    expect(trophiesIn(0b101).map((def) => def.bit)).toEqual([0, 2])
+    expect(trophiesIn(0)).toEqual([])
   })
 })

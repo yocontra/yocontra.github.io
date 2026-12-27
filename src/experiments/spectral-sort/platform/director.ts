@@ -35,6 +35,7 @@ import { sound } from './audio.ts'
 import { Feedback } from './feedback.ts'
 import { haptics } from './haptics.ts'
 import {
+  achievementMask,
   openLevel,
   type Result,
   recordBossWin,
@@ -90,6 +91,8 @@ export interface Snapshot {
   readonly danger: boolean
   readonly stars: number
   readonly record: boolean
+  /** The bits of the trophies that this run unlocked. */
+  readonly unlocked: number
   readonly bestCombo: number
   readonly aim: number
   readonly finalScore: number
@@ -122,6 +125,7 @@ const WIDE_VIEW: LowView = [-3.1, -0.8, 0.3, 10.5]
 const TALL_VIEW: LowView = [-0.3, -0.6, 0.42, 14]
 const TAP = 30 // pixels around the lantern that swap
 
+/** The UTC day, as in the native game: the Daily is the same for everyone. */
 const today = () => Math.floor(Date.now() / DAY)
 const thisWeek = () => Math.floor((today() + 3) / 7)
 const seedOf = (mode: number, freed: number) => {
@@ -167,6 +171,8 @@ class Director {
   private top = 0 // the bar never goes back
   private stars = 0
   private record = false
+  private unlocked = 0
+  private trophies = 0 // the trophies at the start of the run
   private since = 0
   private shownScore = 0
   private starShown = 0
@@ -220,7 +226,7 @@ class Director {
       page: this.page,
       roomName: this.room.name,
       title: this.title,
-      hint: this.hintLeft > 0 ? this.hint : '',
+      hint: this.hintLeft > 0 && s.state === PLAYING ? this.hint : '',
       last: this.mode !== 0 || this.level === LEVELS - 1,
       candles: s.candles,
       candlesFull: s.level.candles,
@@ -239,6 +245,7 @@ class Director {
       danger: (this.world?.danger ?? 0) > 0.05,
       stars: this.stars,
       record: this.record,
+      unlocked: this.unlocked,
       bestCombo: s.bestCombo,
       aim: s.shots > 0 ? Math.round((s.hits * 100) / s.shots) : 0,
       finalScore: s.score,
@@ -391,6 +398,8 @@ class Director {
   private begin(mode: number): void {
     this.mode = mode
     const save = saveStore.load()
+    this.trophies = achievementMask(save)
+    this.unlocked = 0
     const d = save.settings.difficulty
     if (mode === 0) {
       this.load(campaign(this.level, d), roomOf(this.level), false)
@@ -536,7 +545,9 @@ class Director {
       freed: result.save.freed + s.freed,
       combo: Math.max(result.save.combo, s.bestCombo),
     }
-    saveStore.save(withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next))
+    const kept = withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next)
+    this.unlocked = kept.unlockedAchievements & ~this.trophies
+    saveStore.save(kept)
   }
 
   // ---- each frame

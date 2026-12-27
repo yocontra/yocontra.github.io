@@ -54,6 +54,7 @@ const WINDOWS = new Set<ModelName>([
 ])
 let lights: LightUniforms | null = null
 const base: [number, number, number][] = []
+const NO_MOON = 1000 // no window is this far away
 
 /** Flames are not steady. Moonlight is. strength is 1 while the flames burn. */
 export function flicker(l: LightUniforms, time: number, strength: number): void {
@@ -68,6 +69,15 @@ export function flicker(l: LightUniforms, time: number, strength: number): void 
   }
 }
 
+let moonX: [right: number, left: number] = [NO_MOON, NO_MOON]
+
+/**
+ * The window with the moon: the first one right of the middle. On the title it is the first one
+ * left of the middle, because the star count covers the other.
+ */
+export const moonWindow = (title: boolean): number =>
+  title && moonX[1] !== NO_MOON ? moonX[1] : moonX[0]
+
 /**
  * Builds the walls that the camera sees. A wide screen looks toward -z, a tall screen toward -x.
  * The wall behind the camera stays away, because the camera looks through it.
@@ -77,6 +87,7 @@ export function buildWalls(room: Room, tall: boolean, b: Batch, l: LightUniforms
   lights = l
   l.uGlows.value = 0
   l.uMoons.value = 0
+  moonX = [NO_MOON, NO_MOON]
   l.uStained.value = room.walls.long.includes('wall_stained') ? 1 : 0
   l.uMoonColor.value.fromArray(
     room.walls.long.includes('wall_dial') ? [1.5, 1.55, 1.7] : [0.85, 1.3, 2.4],
@@ -141,6 +152,13 @@ function put(b: Batch, name: ModelName, x: number, z: number, yaw: number, size 
     if (at) {
       at.set(x, z, s, c)
       lights.uMoons.value++
+    }
+    // The far wall can have many windows, but the sky has one moon.
+    if (yaw === 0) {
+      const side = x < 0 ? 1 : 0
+      if (Math.abs(x) < Math.abs(moonX[side])) {
+        moonX[side] = x
+      }
     }
   }
 }

@@ -1,5 +1,8 @@
 // Frames the board on any screen. A tall screen looks along the long side of the board.
+import { WALL_X } from './walls.ts'
+
 export const FOV: number = 0.56
+const WALL_TOP: number = 5 // the height of the walls
 // Radians above the floor. A tall screen has space for the far wall, a wide screen must look lower to show it.
 const TALL: number = 1.22
 const WIDE: number = 0.84
@@ -118,6 +121,16 @@ export class Camera {
     return false
   }
 
+  /** Above the far wall there is nothing. On a tall screen the board goes up until the top of the wall is out of sight. */
+  private under(want: number, top: number, min: number, max: number): number {
+    if (this.w >= this.h) {
+      return want
+    }
+    this.project(-WALL_X, WALL_TOP, 0)
+    const lowest = (min + max) * 0.5 - this.sy - 2
+    return Math.max(top + (max - min) * 0.5, Math.min(want, lowest))
+  }
+
   private center(
     free: FreeArea,
     paths: readonly number[],
@@ -157,7 +170,8 @@ export class Camera {
       const room = Math.max(0, high - (max - min)) * 0.5
       const want = (top + this.h - bottom) * 0.5 + spare * 0.1 * (1 - up) - room * up
       const middle = this.w * 0.5 - Math.max(0, this.w - side * 2 - (right - left)) * 0.5 * aside
-      this.rise += (((min + max) * 0.5 - want) * perPixel) / Math.sin(this.tilt)
+      this.rise +=
+        (((min + max) * 0.5 - this.under(want, top, min, max)) * perPixel) / Math.sin(this.tilt)
       this.slide += ((left + right) * 0.5 - middle) * perPixel
     }
     if (max - min > high || right - left > this.w - side * 2) {

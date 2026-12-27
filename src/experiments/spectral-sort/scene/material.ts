@@ -63,6 +63,8 @@ export interface LightUniforms {
   /** How well the floor mirrors a flame. */
   readonly uPolish: { value: number }
   readonly uStained: { value: number }
+  /** The middle of the one window that shows the moon. */
+  readonly uMoonX: { value: number }
   readonly uLampAt: { value: Vector4[] }
   readonly uLampColor: { value: Vector3[] }
   readonly uRoom: { value: CubeTexture | null }
@@ -105,6 +107,7 @@ export function makeMaterials(
     uMoonColor: { value: new Vector3() },
     uMoons: { value: 0 },
     uStained: { value: 0 },
+    uMoonX: { value: 0 },
     uPolish: { value: 1 },
     uLampAt: { value: Array.from({ length: LAMP_COUNT }, () => new Vector4()) },
     uLampColor: { value: Array.from({ length: LAMP_COUNT }, () => new Vector3()) },

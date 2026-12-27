@@ -2,8 +2,8 @@ import { ACHIEVEMENTS, achievementProgress, achievementUnlocked } from '../confi
 import { director } from '../platform/director.ts'
 import { useFirstFocus } from '../platform/input.ts'
 import { unlockedCount } from '../platform/save.ts'
-import { TrophyIcon } from './icons.tsx'
 import { Button, Card } from './kit.tsx'
+import { Medal } from './Medal.tsx'
 import { useSave } from './useSave.ts'
 
 export function AchievementsCard() {
@@ -19,9 +19,7 @@ export function AchievementsCard() {
           const pct = Math.round((current / def.target) * 100)
           return (
             <li key={def.id} className="sp-trophy" data-unlocked={done}>
-              <span className="sp-trophy-icon" aria-hidden="true">
-                <TrophyIcon />
-              </span>
+              <Medal id={def.id} lit={done} />
               <div className="sp-trophy-copy">
                 <strong>{def.title}</strong>
                 <small>{def.goal}</small>

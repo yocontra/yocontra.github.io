@@ -25,6 +25,7 @@ import {
   type SimEvent,
 } from '../simulation/events.ts'
 import { PLAYING, type Sim } from '../simulation/sim.ts'
+import type { Track } from '../simulation/track.ts'
 import type { Sound } from './audio.ts'
 import { type Buzz, haptics } from './haptics.ts'
 
@@ -34,7 +35,9 @@ const POWER_NAMES: readonly string[] = ['', 'Slow', 'Turn back', 'True sight', '
 const POWER_SOUNDS: readonly string[] = ['', 'slow', 'reverse', 'beam', 'burst']
 
 const CANDLES_LEFT: readonly string[] = ['The candles are out', 'One candle left!', 'Candle lost!']
-const PARTY: number = 1.7 // seconds of light after a win
+/** After a win a light runs along each carpet, from the gate to the door, and the door takes it. */
+const RUN: number = 1.15 // seconds from the gate to the door
+const LIGHTS: number = 34 // stars that it leaves on the carpet
 /** From the longest chain down: the chain, and what the game says about it. */
 const PRAISE: readonly (readonly [number, string])[] = [
   [8, 'Unearthly'],
@@ -79,7 +82,8 @@ export class Feedback {
   private hold = 0
   private beat = 0
   private combo = 0
-  private party = 0
+  private party = -1 // seconds since the win
+  private carpets: readonly Track[] = []
   private dark = false
   private lastPower = -1
 
@@ -118,7 +122,8 @@ export class Feedback {
     this.queue.length = 0
     this.hold = 0
     this.speed = 1
-    this.party = 0
+    this.party = -1
+    this.carpets = []
     this.dark = false
     this.stage.scene.gloom = 0
   }
@@ -158,20 +163,70 @@ export class Feedback {
     this.celebrate(dt)
   }
 
-  /** Sparks in all colors over the board after a win. */
   private celebrate(dt: number): void {
-    const before = Math.ceil(this.party * 9)
-    this.party = Math.max(0, this.party - dt)
-    if (before === Math.ceil(this.party * 9)) {
+    if (this.party < 0 || this.party > RUN) {
       return
     }
+    // It starts slowly and gets faster, like a held breath that goes out.
+    const step = (t: number) => Math.floor(Math.min(1, t / RUN) ** 1.5 * LIGHTS)
+    const from = step(this.party)
+    this.party += dt
+    const to = step(this.party)
+    for (const t of this.carpets) {
+      for (let i = from; i < to; i++) {
+        t.at((t.length * (i + 0.5)) / LIGHTS)
+        this.lightCarpet(t, i)
+      }
+      if (this.party > RUN) {
+        t.at(t.length)
+        this.lightDoor(t)
+      }
+    }
+    if (this.party > RUN) {
+      haptics.buzz('grand')
+      this.punch(0.05)
+    } else if (to > from && to % 5 === 0) {
+      haptics.buzz('tick')
+    }
+    this.stage.welcome ||= this.party > RUN * 0.6
+  }
+
+  /** The ghosts are gone, but their colors walk the carpet one last time. */
+  private lightCarpet(t: Track, i: number): void {
     const { sparks } = this.stage.scene
-    const [x, z] = [(sparks.rand() * 2 - 1) * 6, (sparks.rand() * 2 - 1) * 3.6]
-    const c = Math.floor(sparks.rand() * COLOR_R.length)
-    const [r, g, b] = [(COLOR_R[c] ?? 1) * 2, (COLOR_G[c] ?? 1) * 2, (COLOR_B[c] ?? 1) * 2]
-    sparks.burst(this.calm ? 6 : 26, x, 1.6, z, 5.5, r + 0.3, g + 0.3, b + 0.2)
-    const flash = sparks.spawn(STAR, x, 1.8, z, 1.3, 0.35, r + 0.6, g + 0.6, b + 0.6)
-    flash.grow = 3
+    const c = i % COLOR_R.length
+    const [r, g, b] = [(COLOR_R[c] ?? 1) + 0.35, (COLOR_G[c] ?? 1) + 0.35, (COLOR_B[c] ?? 1) + 0.35]
+    const star = sparks.spawn(STAR, t.x, t.y + 0.55, t.z, 0.85, 0.75, r * 1.5, g * 1.5, b * 1.5)
+    star.vy = 0.9
+    star.spin = 1.2
+    sparks.ring(t.x, t.y + 0.08, t.z, 0.75, 0.5, r, g, b)
+    for (let k = this.calm ? 2 : 5; k > 0; k--) {
+      const side = (sparks.rand() - 0.5) * 1.1
+      const p = sparks.spawn(
+        SOFT,
+        t.x - t.tz * side,
+        t.y + 0.2,
+        t.z + t.tx * side,
+        0.1 + 0.12 * sparks.rand(),
+        0.7 + 0.6 * sparks.rand(),
+        r,
+        g,
+        b,
+      )
+      p.vy = 0.8 + 1.8 * sparks.rand()
+      p.vx = t.tx * 1.6
+      p.vz = t.tz * 1.6
+      p.drag = 1.2
+    }
+  }
+
+  private lightDoor(t: Track): void {
+    const { sparks } = this.stage.scene
+    sparks.ring(t.x, t.y + 0.1, t.z, 3.4, 0.7, 1.5, 1.7, 2.2)
+    sparks.ring(t.x, t.y + 0.14, t.z, 2.1, 0.55, 2.0, 1.5, 0.7)
+    sparks.burst(this.calm ? 12 : 44, t.x, t.y + 0.9, t.z, 5.5, 1.6, 1.5, 1.7)
+    const glow = sparks.spawn(SOFT, t.x, t.y + 1.0, t.z, 2.4, 0.55, 1.7, 1.9, 2.4)
+    glow.grow = 3
   }
 
   /** The heartbeat while a line is close to a door. */
@@ -347,8 +402,10 @@ export class Feedback {
       case EV_WIN:
         this.sound.play('win')
         this.sound.duck = 0
-        this.party = PARTY
+        this.party = 0
+        this.carpets = sim.lines.map((line) => line.track)
         this.hold = 0.35
+        this.punch(0.04)
         haptics.buzz('win')
         break
       case EV_LOSE:
@@ -394,7 +451,7 @@ export class Feedback {
     const chain = e.b > 1 ? `Chain x${e.b}` : ''
     if (words !== '' || chain !== '') {
       // It shows where the player looks, and a longer chain is larger.
-      const text = words && chain ? `${words}! ${chain}` : words + chain
+      const text = words && chain ? `${words} · ${chain}` : words + chain
       this.word(text, e.x, y + 0.9, e.z, 0.85 + Math.min(0.5, e.b * 0.07), '#ffd27a', 1.3)
     }
     this.stage.scene.sparks.ring(e.x, e.y + 0.12, e.z, 1.0 + e.a * 0.2, 0.4, 1.3, 1.0, 0.5)

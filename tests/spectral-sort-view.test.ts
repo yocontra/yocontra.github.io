@@ -3,6 +3,7 @@ import { BufferAttribute } from 'three'
 import { campaign } from '../src/experiments/spectral-sort/config/levels.ts'
 import { findFlames } from '../src/experiments/spectral-sort/scene/batch.ts'
 import { Camera } from '../src/experiments/spectral-sort/scene/camera.ts'
+import { WALL_X } from '../src/experiments/spectral-sort/scene/walls.ts'
 import { BOARD_X } from '../src/experiments/spectral-sort/simulation/sim.ts'
 
 const LEVELS = Array.from({ length: 60 }, (_, i) => i)
@@ -60,6 +61,22 @@ describe('the camera', () => {
       expect(hidden).toEqual([])
     })
   }
+
+  it('never shows the dark above the far wall on a tall screen', () => {
+    const camera = new Camera()
+    for (const [w, h] of [
+      [375, 812],
+      [430, 932],
+      [768, 1024],
+    ] as const) {
+      for (const level of LEVELS) {
+        camera.fit(w, h, FREE, pathsOf(level), true)
+        camera.place(0)
+        camera.project(-WALL_X, 5, 0)
+        expect(camera.sy, `level ${level + 1} at ${w}x${h}`).toBeLessThanOrEqual(1)
+      }
+    }
+  })
 
   it('finds the same place during a camera punch', () => {
     const calm = new Camera()
