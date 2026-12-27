@@ -2,8 +2,10 @@ import { createGameSaveStore, type LegacyRunData } from '../../shared/platform/s
 import type { GameSettings } from '../../shared/types.ts'
 import { getTodayDateKey } from '../../shared/utils/random.ts'
 import { asRecord, clampInt, readBool } from '../../shared/utils/validate.ts'
+import { type Care, type CareOffer, NO_CARE, WELCOME_GIFT } from '../config/care.ts'
 import { ALL_GHOST_ARCHETYPES, MANOR_RELICS } from '../config/catalog.ts'
 import { getDailyHauntProfile } from '../config/daily.ts'
+import { DAILY_REWARDS, type DailyRewards, NO_REWARDS_USED } from '../config/rewards.ts'
 import { MAX_BOND_LEVEL, MAX_UPGRADE_LEVEL, TOTAL_SHIFTS } from '../config/rules.ts'
 import type {
   CareerStats,
@@ -28,6 +30,8 @@ export interface MoonbellSaveData {
     readonly dailyContracts: DailyContract[]
     readonly onboardingComplete: boolean
     readonly useJoystick: boolean
+    readonly rewards: DailyRewards
+    readonly care: Care
   }
   readonly settings: GameSettings
 }
@@ -123,6 +127,31 @@ function validateContracts(
   }
 }
 
+function validateRewards(value: unknown): DailyRewards {
+  const used = asRecord(value)
+  return {
+    dateKey: typeof used?.dateKey === 'string' ? used.dateKey : '',
+    doubles: clampInt(used?.doubles, 0, DAILY_REWARDS, 0),
+    continues: clampInt(used?.continues, 0, DAILY_REWARDS, 0),
+  }
+}
+
+const CARE_OFFERS: readonly CareOffer[] = ['none', 'stuck', 'bounce', 'away']
+
+function validateCare(value: unknown, hasProgress: boolean): Care {
+  const care = asRecord(value)
+  const count = (n: unknown) => clampInt(n, 0, Number.MAX_SAFE_INTEGER, 0)
+  return {
+    won: readBool(care?.won, hasProgress),
+    trying: readBool(care?.trying, false),
+    lostLevel: count(care?.lostLevel),
+    losses: count(care?.losses),
+    seenDay: count(care?.seenDay),
+    offerDay: count(care?.offerDay),
+    offer: CARE_OFFERS.find((offer) => offer === care?.offer) ?? 'none',
+  }
+}
+
 function createInitialMoonbellSave(date = new Date()): MoonbellSaveData {
   const profile = getDailyHauntProfile(date)
   return {
@@ -139,6 +168,8 @@ function createInitialMoonbellSave(date = new Date()): MoonbellSaveData {
       dailyContracts: profile.contracts.map((c) => ({ ...c })),
       onboardingComplete: false,
       useJoystick: false,
+      rewards: NO_REWARDS_USED,
+      care: NO_CARE,
     },
     settings: { ...DEFAULT_SETTINGS },
   }
@@ -172,12 +203,14 @@ function validateMoonbellSave(raw: unknown): MoonbellSaveData {
   for (const key of SETTINGS_KEYS) {
     settings[key] = readBool(settingsRec?.[key], DEFAULT_SETTINGS[key])
   }
+  const run = validateRun(root.run)
+  const moonCycle = clampInt(metaRec?.moonCycle, 1, Number.MAX_SAFE_INTEGER, 1)
   return {
     version: SAVE_VERSION,
-    run: validateRun(root.run),
+    run,
     meta: {
       moonShards: clampInt(metaRec?.moonShards, 0, Number.MAX_SAFE_INTEGER, 0),
-      moonCycle: clampInt(metaRec?.moonCycle, 1, Number.MAX_SAFE_INTEGER, 1),
+      moonCycle,
       activeRelic,
       upgrades: validateIntMap(metaRec?.upgrades, UPGRADE_KEYS, MAX_UPGRADE_LEVEL),
       bonds: validateIntMap(metaRec?.bonds, ALL_GHOST_ARCHETYPES, MAX_BOND_LEVEL),
@@ -186,8 +219,30 @@ function validateMoonbellSave(raw: unknown): MoonbellSaveData {
       dailyContracts,
       onboardingComplete: readBool(metaRec?.onboardingComplete, career.totalServed >= 3),
       useJoystick: readBool(metaRec?.useJoystick, false),
+      rewards: validateRewards(metaRec?.rewards),
+      care: validateCare(metaRec?.care, run.level > 1 || run.score > 0 || moonCycle > 1),
     },
     settings,
+  }
+}
+
+export function newCareer(
+  prev: MoonbellSaveData,
+  level: number,
+  score: number,
+  contracts: readonly DailyContract[],
+): MoonbellSaveData {
+  return {
+    ...prev,
+    run: { level, score },
+    meta: {
+      ...prev.meta,
+      // A new career starts at zero, but the gift of today stays.
+      moonShards: prev.meta.care.offer === 'away' ? WELCOME_GIFT : 0,
+      moonCycle: 1,
+      upgrades: { ...DEFAULT_UPGRADES },
+      dailyContracts: contracts.map((c) => ({ ...c })),
+    },
   }
 }
 

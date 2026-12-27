@@ -1,4 +1,5 @@
 import {
+  Heart,
   Home,
   Info,
   Music,
@@ -18,11 +19,14 @@ import type { CareerRankInfo, DailyContract, DailyHauntProfile } from '../../typ
 import { MoonbellTitleArtwork } from '../chrome/TitleArtwork.tsx'
 import {
   DISPLAY_FONT_STYLE,
+  type DoubleShards,
+  DoubleShardsOffer,
   Dt,
   formatShortDate,
   ic,
   ModalHeading,
   mBtn,
+  RewardButton,
   ShardAmount,
   StatPanel,
   VICTORIAN_BTN_SECONDARY,
@@ -47,6 +51,7 @@ export function StartModal(p: {
   onStart: () => void
   onOpenLedger: () => void
   onStartTutorial: () => void
+  careNote: string
 }) {
   const { dp, ri, rm } = p
   return (
@@ -96,6 +101,7 @@ export function StartModal(p: {
           </span>
         </button>
       </div>
+      <CareNote note={p.careNote} />
       <div className="mb-home-actions w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2 min-[380px]:gap-2.5 sm:gap-3 pt-0.5 items-stretch">
         {mBtn([
           'Play',
@@ -110,7 +116,9 @@ export function StartModal(p: {
             'Open Achievements and Spirits',
             ic(Trophy, 14, 'text-[#e6b04c]'),
             p.onOpenLedger,
-            FULL_H,
+            {
+              extraClass: `${FULL_H.extraClass} [@media(max-height:450px)]:!px-2 [@media(max-height:450px)]:!text-[11px] [@media(max-height:450px)]:!tracking-normal`,
+            },
           ])}
           {mBtn([
             'Tutorial',
@@ -295,11 +303,27 @@ export function PauseModal(p: {
   )
 }
 
+/** What the manor gives to a player who is stuck or was away. */
+const CareNote = ({ note }: { note: string }) =>
+  note ? (
+    <p
+      role="status"
+      data-testid="care-note"
+      className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-[10px] border border-[#4ad4c4]/50 bg-[#0f2a30]/70 text-[12.5px] leading-snug text-[#ccfbf1] text-center"
+    >
+      {ic(Heart, 14, 'shrink-0 text-[#89f2e4]')}
+      {note}
+    </p>
+  ) : null
+
 export const GameOverModal = (p: {
   moonCycle: number
   level: number
   roomName: string
   score: number
+  continuesLeft: number
+  careNote: string
+  onContinue: () => void
   onTryAgain: () => void
   onBackToLobby: () => void
 }) => (
@@ -324,6 +348,15 @@ export const GameOverModal = (p: {
         ],
       ]}
     />
+    {p.continuesLeft > 0 && (
+      <RewardButton
+        title="Continue with 50% Harmony"
+        detail={`Left today: ${p.continuesLeft}`}
+        icon={ic(Heart, 16, 'text-[#f4a4b6]')}
+        onClick={p.onContinue}
+      />
+    )}
+    <CareNote note={p.careNote} />
     <div className="w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5 items-stretch">
       {mBtn([
         'Try Again',
@@ -347,6 +380,7 @@ export function VictoryModal(p: {
   moonCycle: number
   score: number
   rankInfo: CareerRankInfo
+  double: DoubleShards
   onEnterNextCycle: () => void
   onPlayAgain: () => void
   onOpenLedger: () => void
@@ -380,6 +414,7 @@ export function VictoryModal(p: {
           ],
         ]}
       />
+      <DoubleShardsOffer {...p.double} />
       <div className="w-full flex flex-col gap-2">
         {mBtn([
           `Enter Moon Cycle ${nc}`,

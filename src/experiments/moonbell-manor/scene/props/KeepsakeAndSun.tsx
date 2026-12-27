@@ -10,22 +10,12 @@ import { KeepsakeIcon } from '../../ui/icons/GameplayIcons.tsx'
 import { env as e, GroupParts } from '../environment/envMaterials.tsx'
 import { useMoonbellModel } from '../modelLoader.ts'
 
-const SUN_EXT = 13.5
 const REVEAL_TORUS = [
   e.tor(undefined, [0.52, 0.032, 10, 28], e.glow('#f59e0b', '#d97706', 1.35), e.rxp90),
 ]
 const BADGE_CLS =
   'pointer-events-none select-none inline-flex items-center justify-center gap-1.5 h-[26px] px-2.5 rounded-[9px] bg-gradient-to-b from-[#281b3d]/95 to-[#140e24]/95 border border-[#e6b04c]/80 text-[#f7e7c4] text-[11px] font-bold tracking-[0.04em] whitespace-nowrap shadow-[inset_0_1px_0_rgba(246,218,146,0.28),0_6px_18px_rgba(0,0,0,0.68)]'
-const SHADOW_PROPS = {
-  'shadow-camera-near': 1,
-  'shadow-camera-far': 55,
-  'shadow-camera-left': -SUN_EXT,
-  'shadow-camera-right': SUN_EXT,
-  'shadow-camera-top': SUN_EXT,
-  'shadow-camera-bottom': -SUN_EXT,
-  'shadow-bias': -0.0003,
-  'shadow-normalBias': 0.045,
-} as const
+const KEY_LIGHT = { position: [4.5, 17, 6.5], inner: 0.2, outer: 0.66 } as const
 
 export const KeepsakeModel = React.memo(
   ({
@@ -134,20 +124,31 @@ function KeepsakePickupMeshInner({
 
 export const KeepsakePickupMesh = React.memo(KeepsakePickupMeshInner)
 
+/**
+ * The key light: one warm lamp high above the front of the room. It fades to the walls, so the
+ * tables are the brightest place and the garden stays in the night. The moon only draws edges.
+ */
 export const SunLight = React.memo(({ isMobileDevice }: { isMobileDevice: boolean }) => {
   const s = isMobileDevice ? 1024 : 2048
   return (
     <>
-      <directionalLight
-        position={[8, 18, 10]}
-        intensity={getConfig('sunIntensity')}
+      <spotLight
+        position={KEY_LIGHT.position}
+        intensity={getConfig('sunIntensity') * Math.PI}
         color={getConfig('sunColor')}
+        angle={KEY_LIGHT.outer}
+        penumbra={1 - KEY_LIGHT.inner / KEY_LIGHT.outer}
+        distance={0}
+        decay={0}
         castShadow
         shadow-mapSize={[s, s]}
         shadow-radius={isMobileDevice ? 2 : 3}
-        {...SHADOW_PROPS}
+        shadow-camera-near={6}
+        shadow-camera-far={34}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.04}
       />
-      <directionalLight position={[-9, 10, -14]} intensity={1.75} color="#a6c6f8" />
+      <directionalLight position={[-9, 10, -14]} intensity={1.5} color="#86a9f0" />
     </>
   )
 })

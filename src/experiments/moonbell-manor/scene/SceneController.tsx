@@ -28,6 +28,7 @@ import {
 import { setToast, tickTransientEffects, updateSceneCamera } from './sceneEffects.ts'
 import {
   checkShiftEnd,
+  continueLostShift,
   spawnPatronOrder,
   stepBonusMotes,
   stepClockSurgeAndWitchingHour,
@@ -200,6 +201,10 @@ function stepShiftFrame(p: StepFrameParams): void {
     return
   }
   const [dt, s] = [Math.min(delta, 0.1), ctx.refs.simRef.current]
+  // Only a continue starts a lost shift again without a new scene.
+  if (s.finished && s.harmony <= 0) {
+    continueLostShift(ctx)
+  }
   if (s.finished) {
     return
   }
@@ -257,6 +262,7 @@ export function SceneController(props: SceneControllerProps) {
     moonCycle,
     dailyProfile,
     assistOnRef,
+    careHelpRef,
     onToggleMenu,
     onHudUpdate,
     onShiftComplete,
@@ -275,6 +281,7 @@ export function SceneController(props: SceneControllerProps) {
       moonCycle,
       dailyProfile,
       assistOnRef,
+      careHelpRef,
       onboardingStep: props.onboardingStep,
     },
     callbacks: { onToggleMenu, onHudUpdate, onShiftComplete, onContractEvent, onLaunchCountdown },

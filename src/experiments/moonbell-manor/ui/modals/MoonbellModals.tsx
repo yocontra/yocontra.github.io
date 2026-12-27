@@ -307,6 +307,12 @@ function ManorLedgerModal({
 
 export function MoonbellModals({ c }: { c: Controller }) {
   const { gameState: gs, activeRoom: room, dailyProfile: dp, shiftSummary: ss, openModal } = c
+  const double = {
+    shards: ss?.shardsEarned ?? 0,
+    doubled: c.shardsDoubled,
+    left: c.doublesLeft,
+    onDouble: c.doubleShards,
+  }
   const { moonShards, moonCycle: mc, upgrades, career, dailyContracts, bonds } = c.save.meta
   const { sfxMuted, musicMuted, hapticsOn, assistOn } = c.save.settings
   const nextRoom = getMapLayout(Math.min(TOTAL_SHIFTS, (ss?.shift ?? gs.level) + 1))
@@ -335,6 +341,7 @@ export function MoonbellModals({ c }: { c: Controller }) {
           contracts={dailyContracts}
           onOpenLevels={tap(() => c.setOpenModal('levels'))}
           onStart={c.initGame}
+          careNote={c.careNote}
           onOpenLedger={tap(() => c.setOpenModal('ledger'))}
           onStartTutorial={c.replayWalkthrough}
         />
@@ -391,6 +398,7 @@ export function MoonbellModals({ c }: { c: Controller }) {
               false,
             )
           }}
+          double={double}
           onClaimContract={c.claimContract}
           onBuyUpgrade={c.buyUpgrade}
         />
@@ -401,6 +409,9 @@ export function MoonbellModals({ c }: { c: Controller }) {
           level={gs.level}
           roomName={room.roomName}
           score={gs.score}
+          continuesLeft={c.continuesLeft}
+          onContinue={c.continueShift}
+          careNote={c.careNote}
           onTryAgain={c.initGame}
           onBackToLobby={goLobby}
         />
@@ -410,6 +421,7 @@ export function MoonbellModals({ c }: { c: Controller }) {
           moonCycle={mc}
           score={gs.score}
           rankInfo={rankInfo}
+          double={double}
           onEnterNextCycle={() => {
             gameAudio.playUpgradeBuild()
             haptics.trigger('victory')

@@ -1,3 +1,4 @@
+import { CARE_PATIENCE } from '../config/care.ts'
 import {
   GHOST_CATALOG,
   KEEPSAKE_META,
@@ -153,6 +154,8 @@ export function createGhostOrder(p: {
   readonly holdingKeepsake?: boolean
   readonly forceVip?: boolean
   readonly assistOn?: boolean
+  /** The guests of a helped shift wait longer (`config/care.ts`). */
+  readonly helped?: boolean
   readonly rng?: () => number
 }): ActiveGhostOrder {
   const rng = p.rng ?? Math.random
@@ -186,7 +189,8 @@ export function createGhostOrder(p: {
     shiftCfg.patienceScale *
     Math.max(0.76, 1 - (p.moonCycle - 1) * 0.06) *
     MULTI_STEP_BUFFER[orderKind] *
-    (p.assistOn ? 1.2 : 1)
+    (p.assistOn ? 1.2 : 1) *
+    (p.helped ? CARE_PATIENCE : 1)
 
   return {
     id: p.id,

@@ -208,7 +208,15 @@ function ManorRoomColliders({ layout, gramophone }: { layout: MapLayoutDef; gram
 
 function ManorRoomMesh({ shift }: { shift: number }) {
   const room = useMoonbellModel(`room-${shift}.glb`)
-  return <primitive object={room} />
+  const trees = useMoonbellModel('garden-trees.glb')
+  const moon = useMoonbellModel('moon-panes.glb', { castShadow: false, receiveShadow: false })
+  return (
+    <>
+      <primitive object={room} />
+      <primitive object={trees} />
+      <primitive object={moon} />
+    </>
+  )
 }
 
 function InteractiveSigilsAndLights({

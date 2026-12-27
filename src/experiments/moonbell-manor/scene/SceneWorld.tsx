@@ -60,6 +60,7 @@ export interface GameProps {
   moonCycle: number
   dailyProfile: T.DailyHauntProfile
   assistOnRef: { current: boolean }
+  careHelpRef: { current: boolean }
   onHudUpdate: (hud: T.HudTelemetry) => void
   onShiftComplete: (summary: T.ShiftSummary) => void
   onContractEvent: (kind: T.ProgressEvent, archetype?: T.GhostArchetypeId, streak?: number) => void
@@ -256,6 +257,7 @@ export interface SceneActionContext {
     moonCycle: number
     dailyProfile: T.DailyHauntProfile
     assistOnRef: { current: boolean }
+    careHelpRef: { current: boolean }
     onboardingStep: T.MoonbellOnboardingStep
   }
   callbacks: {
