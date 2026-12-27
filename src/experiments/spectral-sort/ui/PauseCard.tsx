@@ -10,6 +10,7 @@ export function PauseCard({ s }: { readonly s: Snapshot }) {
         Resume
       </Button>
       <Button onPress={director.again}>Start over</Button>
+      <Button onPress={director.openAchievements}>Trophies</Button>
       <Button onPress={director.openSettings}>Settings</Button>
       <Button onPress={director.leave}>Leave</Button>
     </Card>

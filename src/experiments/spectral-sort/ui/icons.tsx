@@ -45,6 +45,12 @@ export const GearIcon = () => (
     <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2" />
   </Icon>
 )
+export const TrophyIcon = () => (
+  <Icon>
+    <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
+    <path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4" />
+  </Icon>
+)
 export const BellIcon = () => (
   <svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true">
     <path

@@ -6,6 +6,7 @@ import { director } from './platform/director.ts'
 import { fontsReady } from './platform/fonts.ts'
 import { useControls } from './platform/input.ts'
 import { saveStore } from './platform/save.ts'
+import { AchievementsCard } from './ui/AchievementsCard.tsx'
 import { Hud } from './ui/Hud.tsx'
 import { PauseCard } from './ui/PauseCard.tsx'
 import { ResultCard } from './ui/ResultCard.tsx'
@@ -48,19 +49,22 @@ export default function App() {
   )
 
   const inPlay = s.screen === 'play' || s.screen === 'pause'
-  const pausedSettings = s.screen === 'settings' && s.under === 'pause'
+  const pausedOverlay =
+    (s.screen === 'settings' || s.screen === 'achievements') && s.under === 'pause'
+  const titleOverlay =
+    s.screen === 'title' ||
+    ((s.screen === 'settings' || s.screen === 'achievements') && s.under === 'title')
   return (
     <div className="spectral" ref={root} data-screen={s.screen}>
       <Game onRendered={onRendered} />
       <div className="sp-danger" data-on={s.danger && s.screen === 'play'} aria-hidden="true" />
-      {inPlay || pausedSettings ? <Hud s={s} live={s.screen === 'play'} /> : null}
-      {(s.screen === 'title' || (s.screen === 'settings' && s.under === 'title')) && (
-        <TitleScreen s={s} />
-      )}
+      {inPlay || pausedOverlay ? <Hud s={s} live={s.screen === 'play'} /> : null}
+      {titleOverlay ? <TitleScreen s={s} /> : null}
       {s.screen === 'rooms' && <RoomMap s={s} />}
       {s.screen === 'pause' && <PauseCard s={s} />}
       {(s.screen === 'won' || s.screen === 'lost') && <ResultCard s={s} />}
       {s.screen === 'settings' && <SettingsCard />}
+      {s.screen === 'achievements' && <AchievementsCard />}
     </div>
   )
 }

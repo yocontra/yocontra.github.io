@@ -4,6 +4,14 @@ A marble shooter in 3D. A line of ghosts walks on a carpet through a haunted man
 turns the lantern and shoots ghosts into the line. Three of a kind go free. The game has 60 levels in
 12 rooms, a daily run, a weekly run and an endless run.
 
+## Paired development
+
+Keep this game and the sibling native project (`../spectral-sort` from the repository root) in
+sync. For every Spectral Sort change, update both versions together, including gameplay rules,
+achievements, save schema (`v2` with the 12-bit trophy mask), controls, and regression tests.
+Compare the same scenes in headless Chrome at desktop (`1280×720`) and phone landscape/portrait
+viewports.
+
 ## Structure
 
 | Path          | Contents                                                                             |

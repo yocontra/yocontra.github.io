@@ -683,6 +683,11 @@
   width: 100%;
   min-height: 46px;
 }
+.sp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
 .sp-name {
   text-align: center;
 }
@@ -905,19 +910,29 @@
   }
 }
 
-/* A tall screen has space beside the bell. */
+/* A tall screen stacks the host bars cleanly below the score pill. */
 @media (max-aspect-ratio: 1 / 1) {
-  .sp-host {
-    position: fixed;
-    left: var(--left);
-    bottom: calc(var(--bottom) + 0.4em);
-  }
-  .sp-host ~ .sp-host {
-    bottom: calc(var(--bottom) + 2.9em);
-  }
   .sp-slot {
-    transform: none;
-    left: 20%;
+    top: calc(var(--top) + 4.4em);
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+  }
+  .sp-host {
+    position: static;
+  }
+}
+
+/* Very narrow portrait phones (e.g. 320px wide) tighten the score pill so candles never overlap. */
+@media (max-width: 380px) {
+  .sp-score {
+    padding: 5px 10px;
+  }
+  .sp-score strong {
+    font-size: 1.45em;
+  }
+  .sp-progress {
+    width: 108px;
   }
 }
 
@@ -942,6 +957,14 @@
   }
   .sp-card[data-wide] h2 {
     grid-column: 1 / -1;
+  }
+  .sp-card[data-wide] .sp-note,
+  .sp-card[data-wide] .sp-trophies,
+  .sp-card[data-wide] > .sp-main {
+    grid-column: 1 / -1;
+  }
+  .sp-card[data-wide] .sp-trophies {
+    grid-template-columns: 1fr 1fr;
   }
   .sp-levels {
     display: grid;
@@ -971,4 +994,96 @@
   .sp-title nav .sp-note {
     display: none;
   }
+}
+
+/* ---- trophies */
+.sp-trophies {
+  display: grid;
+  gap: 0.45em;
+  max-height: min(52vh, 22em);
+  margin: 0;
+  padding: 0 0.2em 0 0;
+  overflow: auto;
+  list-style: none;
+}
+.sp-trophy {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.5em 0.65em;
+  border-radius: 0.45em;
+  background: #140a1acc;
+  box-shadow: inset 0 0 0 1px #a77a3f55;
+  opacity: 0.78;
+}
+.sp-trophy[data-unlocked="true"] {
+  opacity: 1;
+  background: linear-gradient(90deg, #4b2d30dd, #1e1022ee);
+  box-shadow: inset 0 0 0 1.5px #e9b863aa;
+}
+.sp-trophy-icon {
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  background: #231326;
+  color: #8f778e;
+  box-shadow: inset 0 0 0 1.5px #6f5246;
+}
+.sp-trophy[data-unlocked="true"] .sp-trophy-icon {
+  background: radial-gradient(circle at 35% 30%, #fff0bb, #d3963e 70%, #8a4f1b);
+  color: #34170c;
+  box-shadow:
+    inset 0 0 0 1px #fff4cc,
+    0 0 10px #ffb93a66;
+}
+.sp-trophy-icon svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.sp-trophy-copy {
+  display: grid;
+  gap: 0.12em;
+  min-width: 0;
+}
+.sp-trophy-copy strong {
+  font: 700 0.92em / 1.1 var(--title);
+  color: var(--cream);
+}
+.sp-trophy[data-unlocked="true"] .sp-trophy-copy strong {
+  color: #ffe29d;
+}
+.sp-trophy-copy small {
+  font-size: 0.78em;
+  line-height: 1.15;
+  color: var(--dim);
+}
+.sp-trophy-bar {
+  height: 4px;
+  margin-top: 0.18em;
+  border-radius: 2px;
+  background: #0b0510;
+  overflow: hidden;
+}
+.sp-trophy-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #a8651f, #e9b863);
+  transform-origin: 0 50%;
+}
+.sp-trophy[data-unlocked="true"] .sp-trophy-bar i {
+  background: linear-gradient(90deg, #f1b94e, #fff0ad);
+}
+.sp-trophy-count {
+  font-size: 0.76em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--dim);
+}
+.sp-trophy[data-unlocked="true"] .sp-trophy-count {
+  color: #ffd97a;
 }

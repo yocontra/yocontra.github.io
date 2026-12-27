@@ -20,7 +20,15 @@ import type { LowView } from '../scene/camera.ts'
 import { Stage } from '../scene/stage.ts'
 import type { World } from '../scene/world.ts'
 import { Bot } from '../simulation/bot.ts'
-import { EV_ARM, EV_MATCH, EV_POWER, EV_READY, EV_SWAP } from '../simulation/events.ts'
+import {
+  EV_ARM,
+  EV_GAP,
+  EV_MATCH,
+  EV_POWER,
+  EV_READY,
+  EV_SWAP,
+  EV_WISP,
+} from '../simulation/events.ts'
 import { KIND_CHAINED, KIND_VEILED, KIND_WILD } from '../simulation/line.ts'
 import { type Level, PLAYING, Sim, STEP, WON } from '../simulation/sim.ts'
 import { sound } from './audio.ts'
@@ -29,15 +37,27 @@ import { haptics } from './haptics.ts'
 import {
   openLevel,
   type Result,
+  recordBossWin,
   recordDaily,
   recordEndless,
+  recordGapShot,
   recordWeekly,
   recordWin,
+  recordWispCatch,
   type SpectralSettings,
   saveStore,
+  withAchievements,
 } from './save.ts'
 
-type ScreenName = 'title' | 'rooms' | 'play' | 'pause' | 'won' | 'lost' | 'settings'
+type ScreenName =
+  | 'title'
+  | 'rooms'
+  | 'play'
+  | 'pause'
+  | 'won'
+  | 'lost'
+  | 'settings'
+  | 'achievements'
 
 /** What React shows. A new object comes only when a value changed. */
 export interface Snapshot {
@@ -472,6 +492,11 @@ class Director {
     this.show('settings')
   }
   closeSettings = (): void => this.show(this.under)
+  openAchievements = (): void => {
+    this.under = this.screen
+    this.show('achievements')
+  }
+  closeAchievements = (): void => this.show(this.under)
 
   back = (): void => {
     sound.play('back', 0.8)
@@ -481,6 +506,8 @@ class Director {
       this.resume()
     } else if (this.screen === 'settings') {
       this.closeSettings()
+    } else if (this.screen === 'achievements') {
+      this.closeAchievements()
     } else if (this.screen !== 'title') {
       this.openTitle()
     }
@@ -504,11 +531,12 @@ class Director {
       result = recordEndless(result.save, s.score)
     }
     this.record = result.record
-    saveStore.save({
+    const next = {
       ...result.save,
       freed: result.save.freed + s.freed,
       combo: Math.max(result.save.combo, s.bestCombo),
-    })
+    }
+    saveStore.save(withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next))
   }
 
   // ---- each frame
@@ -527,7 +555,7 @@ class Director {
     const stopped =
       !world.ready ||
       this.screen === 'pause' ||
-      (this.screen === 'settings' && this.under === 'pause')
+      ((this.screen === 'settings' || this.screen === 'achievements') && this.under === 'pause')
     const pace = stopped ? 0 : dt * feedback.speed
     if (!stopped) {
       this.play(pace, dt)
@@ -643,6 +671,8 @@ class Director {
       this.wait = null
       this.point(this.lesson)
     }
+    let gaps = 0
+    let wisps = 0
     for (let i = 0; i < events.count; i++) {
       const e = events.get(i)
       if (e.kind === EV_MATCH && this.mode === 0 && this.level === 0) {
@@ -655,7 +685,23 @@ class Director {
         this.tellOnce(POWER_HINTS[e.a] ?? '')
       } else if (e.kind === EV_SWAP && this.hint === SWAP_HINT) {
         this.hintLeft = Math.min(this.hintLeft, 0.6)
+      } else if (e.kind === EV_GAP) {
+        gaps++
+      } else if (e.kind === EV_WISP && e.a === 2) {
+        wisps++
       }
+    }
+    if (gaps > 0 || wisps > 0) {
+      saveStore.update((prev) => {
+        let next = prev
+        if (gaps > 0) {
+          next = recordGapShot(next, gaps)
+        }
+        if (wisps > 0) {
+          next = recordWispCatch(next, wisps)
+        }
+        return next
+      })
     }
   }
 

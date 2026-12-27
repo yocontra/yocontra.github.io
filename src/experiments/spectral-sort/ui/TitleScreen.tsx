@@ -1,8 +1,9 @@
+import { ACHIEVEMENTS } from '../config/achievements.ts'
 import { DAILY, ENDLESS, LEVELS, TWISTS, WEEKLY } from '../config/levels.ts'
 import { director, type Snapshot } from '../platform/director.ts'
 import { useFirstFocus } from '../platform/input.ts'
-import { openLevel, totalStars } from '../platform/save.ts'
-import { GearIcon, Star } from './icons.tsx'
+import { openLevel, totalStars, unlockedCount } from '../platform/save.ts'
+import { GearIcon, Star, TrophyIcon } from './icons.tsx'
 import { Button, grouped } from './kit.tsx'
 import { useSave } from './useSave.ts'
 
@@ -11,6 +12,7 @@ const RUNS_OPEN = 3
 export function TitleScreen({ s }: { readonly s: Snapshot }) {
   const save = useSave()
   const stars = totalStars(save)
+  const trophies = unlockedCount(save)
   const open = openLevel(save) >= RUNS_OPEN
   const streak = save.dailyStreak > 0 && save.dailyDay >= s.day - 1
   useFirstFocus(s.screen)
@@ -26,9 +28,18 @@ export function TitleScreen({ s }: { readonly s: Snapshot }) {
   return (
     <div className="sp-title">
       <header>
-        <Button look="round" label="Settings" onPress={director.openSettings}>
-          <GearIcon />
-        </Button>
+        <div className="sp-header-actions">
+          <Button look="round" label="Settings" onPress={director.openSettings}>
+            <GearIcon />
+          </Button>
+          <Button
+            look="round"
+            label={`Trophies (${trophies} of ${ACHIEVEMENTS.length})`}
+            onPress={director.openAchievements}
+          >
+            <TrophyIcon />
+          </Button>
+        </div>
         {stars > 0 && (
           <span className="sp-total">
             <Star on={true} /> {stars} / {LEVELS * 3}

@@ -83,6 +83,7 @@ const SPIRIT_SIEGE_TESTS = [
 ]
 
 const SPECTRAL_SORT_TESTS = [
+  'tests/spectral-sort-achievements.test.ts',
   'tests/spectral-sort-controls.test.ts',
   'tests/spectral-sort-levels.test.ts',
   'tests/spectral-sort-parity.test.ts',
