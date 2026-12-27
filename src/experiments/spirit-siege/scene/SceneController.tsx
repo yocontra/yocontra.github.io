@@ -1,5 +1,5 @@
 import { Environment, Lightformer } from '@react-three/drei'
-import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { memo, useEffect, useMemo } from 'react'
 import { DoubleSide } from 'three'
 import type { BiomePalette } from '../config/biomes.ts'
@@ -38,7 +38,7 @@ export function SceneLighting({
       <Environment
         resolution={IS_COMPACT_MOBILE_GPU ? 128 : 256}
         frames={1}
-        environmentIntensity={0.42}
+        environmentIntensity={0.55}
       >
         <Lightformer
           form="rect"
@@ -90,8 +90,7 @@ export function SceneLighting({
 
 export function ScenePostProcessing() {
   return (
-    <EffectComposer multisampling={0} enableNormalPass={false}>
-      <SMAA />
+    <EffectComposer multisampling={4} enableNormalPass={false}>
       <Bloom
         luminanceThreshold={1.38}
         luminanceSmoothing={0.85}
@@ -99,7 +98,7 @@ export function ScenePostProcessing() {
         levels={5}
         mipmapBlur
       />
-      <Vignette eskil={false} offset={0.32} darkness={0.28} />
+      <Vignette eskil={false} offset={0.28} darkness={0.48} />
     </EffectComposer>
   )
 }
@@ -291,7 +290,7 @@ export function SceneController(props: SceneInnerProps) {
   useEffect(() => {
     const critical = [
       `terrain-${biome}`,
-      `path-tile-${biome}`,
+      ...['tile', 'tile-b', 'tile-c', 'corner', 'end'].map((piece) => `path-${piece}-${biome}`),
       `haunted-house-${houseModelStem}`,
       `house-windows-${houseModelStem}`,
       'house-door-leaf',
@@ -299,9 +298,8 @@ export function SceneController(props: SceneInnerProps) {
       'portal-flames',
     ]
     const secondary = [
-      `path-curb-${biome}`,
+      `path-tee-${biome}`,
       `path-bollard-${biome}`,
-      'path-medallion',
       'path-grate',
       ...(hasOverpasses ? [`overpass-bridge-${biome}`, 'bridge-step'] : []),
       'fountain-prop',

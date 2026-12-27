@@ -36,7 +36,7 @@ const BIOME_ROWS: readonly (readonly [string, string, string])[] = [
   [
     'moonlit|Moonlit Manor|#0e1c3b|#1c3663|#3c5e8c|#1b3054|#f5f7ff|#93c5fd',
     '#244d44|#366b59|#16302d|#4b876b|#687691|#192130|#7e8ca6|#38bdf8',
-    '#15526e|#0a2d40|#2b6659,#285a6b,#387864,#3b6580|#384e7d|#f5e6cc|#ffb05c|#264a46|#7484a3',
+    '#15526e|#0a2d40|#2b6659,#285a6b,#387864,#3b6580|#384e7d|#c6d6ff|#ffa866|#264a46|#7484a3',
   ],
   [
     'autumn|Pumpkin Orchard|#1c1130|#3e2042|#7a3f3c|#362033|#fef3c7|#fb923c',

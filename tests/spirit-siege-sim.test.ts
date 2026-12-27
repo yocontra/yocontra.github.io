@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { STORY_MAPS } from '../src/experiments/spirit-siege/config/maps.ts'
+import { CONTINUE_GRACE_SEC } from '../src/experiments/spirit-siege/config/rules.ts'
 import {
   buildTowerInSim,
   castSpeedBoostInSim,
+  continueRunInSim,
+  enterEndlessModeInSim,
   upgradeTowerInSim,
 } from '../src/experiments/spirit-siege/simulation/actions.ts'
 import { createInitialSimulationState } from '../src/experiments/spirit-siege/simulation/engine.ts'
@@ -74,5 +77,86 @@ describe('spirit-siege headless deterministic simulation', () => {
     expect(runA).toEqual(runB)
     expect(runA.stopped).toBeGreaterThan(0)
     expect(runA.coins).toBeGreaterThan(0)
+  })
+
+  const loseRun = (changes: Partial<SimContext> = {}) => {
+    const mapDef = STORY_MAPS[0]
+    if (!mapDef) {
+      throw new Error('Expected at least one Spirit Siege story map')
+    }
+    const sim = createInitialSimulationState(400, 5, false, 4242)
+    const ctx: SimContext = {
+      mapDef,
+      dailyTwist: 'none',
+      difficulty: 'normal',
+      isDailyMode: false,
+      assistOn: false,
+      homeUpgrades: { porch_lamps: 0, sturdy_roof: 0, bright_windows: 0, lucky_bells: 0 },
+      centuryCrownUnlocked: false,
+      selectedPadId: null,
+      selectedTowerId: null,
+      activePowerMode: 'none',
+      ...changes,
+    }
+    const playToLoss = () => {
+      for (let tick = 0; tick < 60 * 240 && !sim.stageEnded; tick++) {
+        if (!sim.waveActive) {
+          startNextWaveInSim({ sim, ctx, events: [] })
+        }
+        stepFixedSimulation(sim, ctx, 1 / 60)
+      }
+      if (!sim.stageEnded || sim.houseHealth > 0) {
+        throw new Error('Expected the run to be lost')
+      }
+    }
+    playToLoss()
+    return { sim, ctx, env: { sim, ctx, events: [] }, playToLoss }
+  }
+
+  it('continues a lost campaign run once, with the ghosts back at their gates', () => {
+    const { sim, ctx, env, playToLoss } = loseRun()
+    const before = {
+      coins: sim.coins,
+      wave: sim.wave,
+      ghosts: sim.ghosts.map((g) => [g.id, g.hp]),
+      stopped: sim.totalGhostsStopped,
+    }
+    expect(before.ghosts.length).toBeGreaterThan(0)
+
+    expect(continueRunInSim(env)).toBe(true)
+    expect(sim.stageEnded).toBe(false)
+    expect(sim.houseHealth).toBe(2)
+    const starts = sim.ghosts.map((g) => ctx.mapDef.paths[g.pathIndex]?.[0])
+    const atStart = () => sim.ghosts.map((g) => [g.x, g.z])
+    expect(atStart()).toEqual(starts.map((p) => [p?.[0] ?? Number.NaN, p?.[1] ?? Number.NaN]))
+    expect({
+      coins: sim.coins,
+      wave: sim.wave,
+      ghosts: sim.ghosts.map((g) => [g.id, g.hp]),
+      stopped: sim.totalGhostsStopped,
+    }).toEqual(before)
+
+    // Nothing moves in the grace time, then the round goes on.
+    const held = atStart()
+    for (let tick = 0; tick < 60 * CONTINUE_GRACE_SEC - 1; tick++) {
+      stepFixedSimulation(sim, ctx, 1 / 60)
+    }
+    expect(atStart()).toEqual(held)
+    for (let tick = 0; tick < 30; tick++) {
+      stepFixedSimulation(sim, ctx, 1 / 60)
+    }
+    expect(atStart()).not.toEqual(held)
+
+    playToLoss()
+    expect(continueRunInSim(env)).toBe(false)
+    expect(sim.stageEnded).toBe(true)
+  })
+
+  it('never continues a Daily or Endless run', () => {
+    expect(continueRunInSim(loseRun({ isDailyMode: true }).env)).toBe(false)
+    const endless = loseRun()
+    enterEndlessModeInSim(endless.env)
+    endless.sim.stageEnded = true
+    expect(continueRunInSim(endless.env)).toBe(false)
   })
 })

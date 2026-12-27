@@ -110,6 +110,9 @@ function useSiegeStateHooks(startLevel: number, startScore: number, onboardingCo
   }
 }
 
+/** The web game counts as Pro: it gives the daily rewards without an ad and has no shop. */
+const IS_PRO = true
+
 export type SiegeController = ReturnType<typeof useSpiritSiegeController>
 
 export function useSpiritSiegeController() {
@@ -184,6 +187,7 @@ export function useSpiritSiegeController() {
     hapticsOn: save.settings.hapticsOn,
     isEndless: st.hud.isEndless,
     wave: st.hud.wave,
+    continued: st.hud.continued,
     bestEndlessRound: save.meta.bestEndlessRound,
     updateSave,
     onPauseInBackground: () => st.setIsGameMenuOpen(true),
@@ -250,12 +254,12 @@ export function useSpiritSiegeController() {
   )
 
   const metaHandlers = useSpiritSiegeMetaHandlers({
+    st,
+    isPro: IS_PRO,
     meta: save.meta,
     todayKey,
+    gameApiRef,
     updateSave,
-    setGameState: st.setGameState,
-    setLastStageReward: st.setLastStageReward,
-    setUpgradePulseCount: st.setUpgradePulseCount,
   })
 
   return {

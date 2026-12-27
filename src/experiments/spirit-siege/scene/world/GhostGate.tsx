@@ -47,14 +47,14 @@ export function GhostGate({
       <GlbModel stem="portal-gate" castShadow receiveShadow disableRaycast />
       <GlbModel stem="portal-flames" castShadow={false} receiveShadow={false} disableRaycast />
       <VolumetricFlame
-        position={[-1.48, 3.48, 0]}
+        position={[-1.62, 3.45, 0]}
         scale={waveActive ? 1.18 : 0.96}
         palette="spectral"
         phase={0.4}
         intensity={1.15}
       />
       <VolumetricFlame
-        position={[1.48, 3.48, 0]}
+        position={[1.62, 3.45, 0]}
         scale={waveActive ? 1.18 : 0.96}
         palette="spectral"
         phase={2.9}

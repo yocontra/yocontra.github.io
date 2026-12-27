@@ -236,6 +236,12 @@ export function computeBossHud(ghosts: readonly GhostInstance[]): HudSnapshot['b
   return { hp: Math.ceil(bossHp), maxHp: Math.max(1, bossMaxHp), count: bossCount, label, iconType }
 }
 
+/** Sends a live ghost back to its gate. It keeps its health and armor. */
+export function restartGhostPath(ghost: GhostInstance, mapDef: HouseMapDef): void {
+  const [x, z] = mapDef.paths[ghost.pathIndex]?.[0] ?? [0, 0]
+  Object.assign(ghost, { x, y: 0, z, waypointIndex: 1, progress: 0 })
+}
+
 /** Advances a ghost along its polyline path and updates yaw + overpass elevation. Returns true if it reached the house. */
 export function advanceGhostAlongPath(
   ghost: GhostInstance,

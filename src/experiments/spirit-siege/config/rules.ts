@@ -3,6 +3,8 @@ import { STORY_MAPS } from './maps.ts'
 
 export const STORY_CAMPAIGN_ROUNDS = 20
 export const CENTURY_MILESTONE_ROUND = 100
+/** A continued run holds the field for this long before the ghosts walk again. */
+export const CONTINUE_GRACE_SEC = 2
 
 const num = (
   value: number,
@@ -53,12 +55,12 @@ export const CONFIG = {
     'Visuals',
   ),
   ambientColor: fld('#384e7d', 'color', 'Ambient Light Color', 'Visuals'),
-  ambientIntensity: num(1.15, 'Ambient Intensity', 'Visuals', [0.5, 4.0, 0.1]),
+  ambientIntensity: num(0.36, 'Ambient Intensity', 'Visuals', [0.1, 4.0, 0.1]),
   sunColor: fld('#f5e6cc', 'color', 'Moonlight Color', 'Visuals'),
-  sunIntensity: num(4.3, 'Moonlight Intensity', 'Visuals', [3.0, 7.0, 0.2]),
-  hemiSkyColor: fld('#7ea4e0', 'color', 'Hemisphere Sky Color', 'Visuals'),
-  hemiGroundColor: fld('#1d283d', 'color', 'Hemisphere Ground Color', 'Visuals'),
-  hemiIntensity: num(0.88, 'Hemisphere Intensity', 'Visuals', [0.5, 3.0, 0.1]),
+  sunIntensity: num(6.4, 'Moonlight Intensity', 'Visuals', [3.0, 9.0, 0.2]),
+  hemiSkyColor: fld('#7296e6', 'color', 'Hemisphere Sky Color', 'Visuals'),
+  hemiGroundColor: fld('#241f3c', 'color', 'Hemisphere Ground Color', 'Visuals'),
+  hemiIntensity: num(0.5, 'Hemisphere Intensity', 'Visuals', [0.1, 3.0, 0.1]),
   cameraPanSpeed: num(14, 'Camera Pan Speed', 'CONTROLS', [6, 24, 1]),
   touchDeadZone: num(0.14, 'Touch Dead Zone', 'CONTROLS'),
   touchSteerExpo: num(1.5, 'Touch Response Curve', 'CONTROLS'),

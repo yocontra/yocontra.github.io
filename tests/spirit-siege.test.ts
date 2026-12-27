@@ -308,6 +308,7 @@ function makeHud(overrides: Partial<HudSnapshot> = {}): HudSnapshot {
     wave: 1,
     totalWaves: 20,
     isEndless: false,
+    continued: false,
     autoNextWave: false,
     waveActive: false,
     ghostsRemaining: 0,

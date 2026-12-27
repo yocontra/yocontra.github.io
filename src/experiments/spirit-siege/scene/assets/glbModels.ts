@@ -91,7 +91,7 @@ function patchLoadedScene(root: Group): Group {
         mat.depthWrite = true
         mat.envMapIntensity = 1.25
         // Preserve authored spherical canopy normals & add gentle foliage wrap/rim matching Exact 3.
-        mat.customProgramCacheKey = () => 'ss-foliage-mask-v1'
+        mat.customProgramCacheKey = () => 'ss-foliage-mask-v2'
         mat.onBeforeCompile = (shader) => {
           shader.fragmentShader = shader.fragmentShader
             .replace(
@@ -103,7 +103,7 @@ function patchLoadedScene(root: Group): Group {
               '#include <dithering_fragment>',
               `vec3 _folView = normalize(vViewPosition);
               float _folRim = pow(clamp(1.0 - max(dot(normalize(vNormal), _folView), 0.0), 0.0, 1.0), 2.4);
-              gl_FragColor.rgb += diffuseColor.rgb * (0.14 + _folRim * 0.24);
+              gl_FragColor.rgb += diffuseColor.rgb * (0.05 + _folRim * 0.5);
               #include <dithering_fragment>`,
             )
         }

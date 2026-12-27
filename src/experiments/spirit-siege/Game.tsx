@@ -103,7 +103,7 @@ export function Game({
       globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('spirit-siege'))
       renderer.setPixelRatio(globalThis.devicePixelRatio || 1)
       renderer.toneMapping = ACESFilmicToneMapping
-      renderer.toneMappingExposure = 0.98
+      renderer.toneMappingExposure = 1.2
       renderer.shadowMap.enabled = true
       renderer.shadowMap.type = PCFShadowMap
       return renderer
