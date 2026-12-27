@@ -1,4 +1,5 @@
 import { formatNumber } from '../../shared/utils/format.ts'
+import { CONTINUE_GRACE_SEC } from '../config/rules.ts'
 import { getNextUpgradeSpec, getScaledCost, TOWER_SPECS } from '../config/towers.ts'
 import type {
   DifficultyId,
@@ -13,6 +14,7 @@ import { pushCombatCalloutInSim, type SimRunEnv } from './combatStep.ts'
 import { getPowerMaxCooldown, getTowerBuildCost, getTowerSellRefund } from './economy.ts'
 import { nextSimRandom, spawnBurstInPool, spawnRingInPool } from './engine.ts'
 import type { SimEvent } from './types.ts'
+import { restartGhostPath } from './waves.ts'
 
 const emitBuzz = (events: SimEvent[]) =>
   events.push(
@@ -295,6 +297,37 @@ export function enterEndlessModeInSim(env: SimRunEnv): void {
     { type: 'haptic', cue: { kind: 'upgrade' } },
     { type: 'sync_hud' },
   )
+}
+
+/** Continues a lost campaign run, once in each run. Towers, coins and the round stay. */
+export function continueRunInSim(env: SimRunEnv): boolean {
+  const { sim, ctx, events } = env
+  if (
+    !(sim.stageEnded && sim.houseHealth <= 0) ||
+    sim.continued ||
+    ctx.isDailyMode ||
+    sim.isEndless
+  ) {
+    return false
+  }
+  sim.continued = true
+  sim.stageEnded = false
+  sim.houseHealth = Math.max(1, Math.floor(sim.maxHouseHealth / 2))
+  sim.graceTimer = CONTINUE_GRACE_SEC
+  for (const g of sim.ghosts) {
+    restartGhostPath(g, ctx.mapDef)
+  }
+  // Shots in the air would chase a ghost across the whole estate.
+  for (const p of sim.projectiles) {
+    p.active = false
+  }
+  events.push(
+    { type: 'audio', cue: { kind: 'powerup_chime' } },
+    { type: 'haptic', cue: { kind: 'upgrade' } },
+    { type: 'sync_ghost_meta' },
+    { type: 'sync_hud' },
+  )
+  return true
 }
 
 export function activateShockBellModeInSim(env: SimRunEnv): void {

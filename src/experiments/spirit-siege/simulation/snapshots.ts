@@ -97,5 +97,6 @@ export function buildHudSnapshot(sim: SimulationState, ctx: SimContext): HudSnap
     maxTowerLevel: sim.towers.reduce((mx, t) => Math.max(mx, t.level), 0),
     powersUsedCount: sim.powersUsedCount,
     wavesCleared: sim.wavesCleared,
+    continued: sim.continued,
   }
 }

@@ -110,7 +110,7 @@ export function createInitialSimulationState(
 ): SimulationState {
   return {
     ...zeros(
-      'wave waveCountdown shockCooldown boostCooldown boostActiveTimer spawnTimer comboStreak comboStreakTimer hudSyncTimer metaSyncTimer pendingScore lastWaveGhostsTotal totalGhostsStopped totalCombosTriggered powersUsedCount wavesCleared hitStopTimer simAccumulator elapsedSimTime',
+      'wave waveCountdown shockCooldown boostCooldown boostActiveTimer spawnTimer comboStreak comboStreakTimer hudSyncTimer metaSyncTimer pendingScore lastWaveGhostsTotal totalGhostsStopped totalCombosTriggered powersUsedCount wavesCleared hitStopTimer simAccumulator elapsedSimTime graceTimer',
     ),
     coins: initialCoins,
     houseHealth: initialMaxHp,
@@ -147,6 +147,7 @@ export function createInitialSimulationState(
     callouts: [],
     metaPending: false,
     stageEnded: false,
+    continued: false,
     perkDraftWavesDone: new Set<number>(),
     seenGhosts: new Set<GhostType>(),
   } as unknown as SimulationState

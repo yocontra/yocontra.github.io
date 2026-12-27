@@ -14,6 +14,7 @@ import {
   castSpeedBoostInSim,
   catchGoldenWispInSim,
   clearSelectionInSim,
+  continueRunInSim,
   cycleTargetRuleInSim,
   enterEndlessModeInSim,
   grantBonusCoinsInSim,
@@ -84,6 +85,10 @@ export function useTowerActions(
   )
 
   useEffect(() => {
+    const syncHouseRatio = () => {
+      const { simRef, lastHouseRatioRef } = waveEnvRef.current.runtime
+      lastHouseRatioRef.current = simRef.current.houseHealth / simRef.current.maxHouseHealth
+    }
     gameApiRef.current = {
       buildTower,
       upgradeTower: (towerId: string, branch?: TowerBranch) =>
@@ -97,14 +102,18 @@ export function useTowerActions(
       toggleAutoNextWave: () =>
         runSimAction(waveEnvRef.current, (se) => toggleAutoNextWaveInSim(se)),
       enterEndlessMode: () => runSimAction(waveEnvRef.current, (se) => enterEndlessModeInSim(se)),
+      continueRun: () => {
+        const continued = runSimAction(waveEnvRef.current, (se) => continueRunInSim(se))
+        syncHouseRatio()
+        return continued
+      },
       activateShockBellMode: () =>
         runSimAction(waveEnvRef.current, (se) => activateShockBellModeInSim(se)),
       castSpeedBoost: () => runSimAction(waveEnvRef.current, (se) => castSpeedBoostInSim(se)),
       applyPerk: (perk: PerkId) => {
         runSimAction(waveEnvRef.current, (se) => applyPerkInSim(se, perk))
         if (perk === 'house_repair') {
-          const s = waveEnvRef.current.runtime.simRef.current
-          waveEnvRef.current.runtime.lastHouseRatioRef.current = s.houseHealth / s.maxHouseHealth
+          syncHouseRatio()
         }
       },
       selectPad: (padId: string | null) =>

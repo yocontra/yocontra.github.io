@@ -11,6 +11,7 @@ import type {
   GhostType,
   HomeUpgradesState,
 } from '../types.ts'
+import { DAILY_REWARD_LIMIT, refreshRewards } from './rewards.ts'
 
 export interface SpiritSiegeRunSave {
   readonly level: number
@@ -38,6 +39,9 @@ export interface SpiritSiegeMetaSave {
   readonly hardWins: number
   readonly nightmareWins: number
   readonly claimedAchievements: string[]
+  readonly rewardDay: string
+  readonly doublesUsed: number
+  readonly continuesUsed: number
 }
 export interface SpiritSiegeSaveData {
   readonly version: 2
@@ -116,7 +120,7 @@ function validateMeta(raw: unknown): SpiritSiegeMetaSave {
       : []
   const ghosts = strArr(rec?.seenGhosts, (x) => VALID_GHOSTS.has(x as GhostType)) as GhostType[]
   const seenCombos = strArr(rec?.seenCombos, (x) => x.length > 0 && x.length <= 48)
-  return {
+  const meta: SpiritSiegeMetaSave = {
     starGems: clampInt(rec?.starGems, 0, 1_000_000, 20),
     dailyStreak: clampInt(rec?.dailyStreak, 1, 7, 1),
     dailyCompletedDate:
@@ -152,7 +156,12 @@ function validateMeta(raw: unknown): SpiritSiegeMetaSave {
     hardWins: clampInt(rec?.hardWins, 0, 1_000_000_000, 0),
     nightmareWins: clampInt(rec?.nightmareWins, 0, 1_000_000_000, 0),
     claimedAchievements: strArr(rec?.claimedAchievements, (x) => VALID_ACHIEVEMENTS.has(x)),
+    rewardDay:
+      typeof rec?.rewardDay === 'string' && DATE_KEY_RE.test(rec.rewardDay) ? rec.rewardDay : '',
+    doublesUsed: clampInt(rec?.doublesUsed, 0, DAILY_REWARD_LIMIT, 0),
+    continuesUsed: clampInt(rec?.continuesUsed, 0, DAILY_REWARD_LIMIT, 0),
   }
+  return refreshRewards(meta, todayKey)
 }
 
 const parseRun = (run: Record<string, unknown> | LegacyRunData | null): SpiritSiegeRunSave => ({
