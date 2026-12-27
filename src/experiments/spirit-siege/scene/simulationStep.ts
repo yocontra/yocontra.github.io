@@ -1,8 +1,10 @@
+import { GHOST_SPECS } from '../config/ghosts.ts'
 import { stepFixedSimulation } from '../simulation/step.ts'
 import type { GhostInstance } from '../types.ts'
 import { syncActiveBeams, syncActiveParticles, syncActiveRings, syncSouls } from './poolSync.ts'
 import { syncAcidPoolsVisuals, syncProjectilesVisuals } from './projectileStep.ts'
 import { dispatchEnvSimEvents, toSimContext, type WaveControlEnv } from './waveControl.ts'
+import { ghostHeight, manorApproach } from './world/manorDoor.ts'
 
 function updateGhostVisualGroup(g: GhostInstance, env: WaveControlEnv, elapsed: number): void {
   const grp = env.runtime.ghostGroupRefs.current.get(g.id)
@@ -12,13 +14,14 @@ function updateGhostVisualGroup(g: GhostInstance, env: WaveControlEnv, elapsed: 
   const isGiant = g.type === 'boss' || g.type === 'ship' || g.type === 'dreadnought'
   const laneStagger = isGiant ? 0 : ((g.id % 5) - 2) * 0.16
   const bob = Math.sin(elapsed * 4.2 + g.id) * 0.11
-  grp.position.set(
-    g.x + Math.cos(g.yaw) * laneStagger,
-    g.y + 0.03 + Math.max(0, bob),
-    g.z - Math.sin(g.yaw) * laneStagger,
+  const at = manorApproach(
+    env.mapDef,
+    { x: g.x + Math.cos(g.yaw) * laneStagger, z: g.z - Math.sin(g.yaw) * laneStagger },
+    ghostHeight(g.type) * GHOST_SPECS[g.type].scale,
   )
+  grp.position.set(at.x, g.y + at.y + 0.03 + Math.max(0, bob), at.z)
   grp.rotation.y = g.yaw
-  grp.scale.setScalar(g.hitFlash > 0 ? 1.07 : 1)
+  grp.scale.setScalar(at.scale * (g.hitFlash > 0 ? 1.07 : 1))
 }
 
 /** Particles, beams, rings and souls. They play out behind the result card after a stage ends. */

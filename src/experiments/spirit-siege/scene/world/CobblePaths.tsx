@@ -61,12 +61,14 @@ function CobblePathsImpl({
   seed,
   biome,
   waveActive = false,
+  mapDef,
 }: {
   paths: [number, number][][]
   overpasses?: OverpassDef[]
   seed: number
   biome: HouseMapDef['biome']
   waveActive?: boolean
+  mapDef: HouseMapDef
 }) {
   const palette = BIOME_PALETTES[biome]
   const guideWispsRef = useRef<(Group | null)[]>([])
@@ -83,10 +85,11 @@ function CobblePathsImpl({
       if (!grp) {
         continue
       }
-      grp.visible = !waveActive
-      if (!waveActive) {
-        const [x, y, z] = sampleGuideWispPos(guideCurves[cIdx], cIdx, t, overpasses)
-        grp.position.set(x, y, z)
+      const at = waveActive ? null : sampleGuideWispPos(guideCurves[cIdx], cIdx, t, mapDef)
+      grp.visible = at !== null
+      if (at) {
+        grp.position.set(at[0], at[1], at[2])
+        grp.scale.setScalar(at[3])
       }
     }
   })

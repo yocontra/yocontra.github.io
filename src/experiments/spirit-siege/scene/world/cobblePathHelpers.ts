@@ -1,5 +1,6 @@
-import { TILE_SIZE, tileKey } from '../../simulation/paths.ts'
-import type { OverpassDef } from '../../types.ts'
+import { getPathElevationAt, TILE_SIZE, tileKey } from '../../simulation/paths.ts'
+import type { HouseMapDef, OverpassDef } from '../../types.ts'
+import { guideWispRun, manorApproach } from './manorDoor.ts'
 
 export interface RoadTileEntry {
   col: number
@@ -107,9 +108,12 @@ export function sampleGuideWispPos(
   curve: GuideCurve,
   cIdx: number,
   t: number,
-  overpasses: OverpassDef[],
-): [number, number, number] {
-  const dist = (t * 7.5 + cIdx * 9) % curve.totalLen
+  mapDef: HouseMapDef,
+): [number, number, number, number] | null {
+  const { dist } = guideWispRun(curve.totalLen, cIdx, t)
+  if (dist === null) {
+    return null
+  }
   let seg = 0
   while (seg < curve.cumLens.length - 2 && curve.cumLens[seg + 1] < dist) {
     seg++
@@ -120,14 +124,9 @@ export function sampleGuideWispPos(
     curve.pts[seg][0] + (curve.pts[seg + 1][0] - curve.pts[seg][0]) * u,
     curve.pts[seg][1] + (curve.pts[seg + 1][1] - curve.pts[seg][1]) * u,
   ]
-  let y = 0.42
-  for (const ov of overpasses) {
-    if (ov.upperPathIndex === curve.pathIndex && ov.upperSegmentIndex === seg) {
-      const d = ov.axis === 'ns' ? Math.abs(z - ov.z) : Math.abs(x - ov.x)
-      if (d < 3.75) {
-        y += ov.height * Math.min(1, 1 - (d - 1.35) / 2.4)
-      }
-    }
-  }
-  return [x, y + Math.sin(t * 6 + cIdx) * 0.1, z]
+  // The light goes where a ghost goes: over the bridge, up the steps and in at the door.
+  const at = manorApproach(mapDef, { x, z }, 1.5)
+  const y = 0.42 + getPathElevationAt(mapDef, curve.pathIndex, seg, { x, z }) + at.y
+  const scale = at.scale * Math.min(1, 0.2 + dist, 0.25 + (curve.totalLen - dist) * 2)
+  return [at.x, y + Math.sin(t * 6 + cIdx) * 0.1 * at.scale, at.z, scale]
 }

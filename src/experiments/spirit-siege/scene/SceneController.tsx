@@ -111,6 +111,7 @@ const SceneWorld = memo(function SceneWorldImpl({
   ctrl: SceneControllerState
 }) {
   const { mapDef, tileLayout, waveActiveState, runtime, handleGroundClick, handleGroundMove } = ctrl
+  const isFieldView = props.gameState.status !== 'START' && !props.houseShowcaseMode
   return (
     <group>
       <MoonlitTerrain
@@ -124,7 +125,9 @@ const SceneWorld = memo(function SceneWorldImpl({
         overpasses={mapDef.overpasses}
         seed={mapDef.seed}
         biome={mapDef.biome}
-        waveActive={waveActiveState}
+        // The guide lights belong to the field, not to the title or the upgrade view.
+        waveActive={waveActiveState || !isFieldView}
+        mapDef={mapDef}
       />
       {mapDef.paths.map((path) => {
         const [startPt, nextPt] = [path[0], path[1]]
@@ -149,13 +152,16 @@ const SceneWorld = memo(function SceneWorldImpl({
         upgrades={props.homeUpgrades}
         hitPulseRef={runtime.houseHitPulseRef}
         centuryCrown={Boolean(props.centuryCrownUnlocked)}
+        mapDef={mapDef}
+        simRef={runtime.simRef}
+        doorInUse={isFieldView}
       />
       <YardScenery
         mapDef={mapDef}
         tileLayout={tileLayout}
         luckyBellsLevel={props.homeUpgrades.lucky_bells}
         // The low title and upgrade cameras look through the beams, which would veil the manor.
-        showMoonbeams={props.gameState.status !== 'START' && !props.houseShowcaseMode}
+        showMoonbeams={isFieldView}
       />
     </group>
   )
@@ -287,6 +293,7 @@ export function SceneController(props: SceneInnerProps) {
       ...['tile', 'tile-b', 'tile-c', 'corner', 'end'].map((piece) => `path-${piece}-${biome}`),
       `haunted-house-${houseModelStem}`,
       `house-windows-${houseModelStem}`,
+      'house-door-leaf',
       'portal-gate',
       'portal-flames',
     ]
@@ -306,6 +313,8 @@ export function SceneController(props: SceneInnerProps) {
       `tree-willow-${biome}-0`,
     ]
     const deferred = [
+      'house-door-light',
+      'house-door-motes',
       'tower-fire-base-1',
       'tower-fire-top-1',
       'tower-ice-base-1',
