@@ -98,7 +98,7 @@ export function Game({
       globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('spirit-siege'))
       renderer.setPixelRatio(globalThis.devicePixelRatio || 1)
       renderer.toneMapping = ACESFilmicToneMapping
-      renderer.toneMappingExposure = 1.14
+      renderer.toneMappingExposure = 0.98
       renderer.shadowMap.enabled = true
       renderer.shadowMap.type = PCFShadowMap
       return renderer
@@ -121,7 +121,7 @@ export function Game({
   )
   const activeBiome = BIOME_PALETTES[activeMap.biome]
   const bgColor = activeBiome.fogColor
-  const [fogNear, fogFar] = props.dailyTwist === 'foggy_night' ? [26, 56] : [36, 78]
+  const [fogNear, fogFar] = props.dailyTwist === 'foggy_night' ? [24, 52] : [32, 68]
 
   return (
     <div
@@ -161,7 +161,7 @@ export function Game({
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse at center, transparent 64%, rgba(12, 20, 42, 0.18) 100%)',
+                  'radial-gradient(ellipse at center, transparent 62%, rgba(8, 12, 26, 0.28) 100%)',
               }}
             />
           ) : null}

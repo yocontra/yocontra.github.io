@@ -350,7 +350,7 @@ export function MoonDirectionalLight({
         shadow-bias={-0.0003}
         shadow-normalBias={0.028}
       />
-      <directionalLight position={[-16, 15, -20]} intensity={2.45} color={rimColor} />
+      <directionalLight position={[-16, 15, -20]} intensity={1.85} color={rimColor} />
     </group>
   )
 }
