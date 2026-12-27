@@ -172,5 +172,11 @@ export function stepDoor(
   door.glow += (light - door.glow) * Math.min(1, dt * (light > door.glow ? 22 : 7))
 }
 
+/**
+ * The flare all round the manor: full for a moment as a ghost gets in, then it fades in about
+ * 0.6 seconds. A guide light never sets it off.
+ */
+export const doorFlare = (door: DoorState) => smooth(door.burst / 0.75)
+
 /** The leaf's turn about its hinge: quick at first, then it settles. */
 export const doorAngle = (open: number) => DOOR_OPEN_ANGLE * Math.sin(clamp01(open) * Math.PI * 0.5)

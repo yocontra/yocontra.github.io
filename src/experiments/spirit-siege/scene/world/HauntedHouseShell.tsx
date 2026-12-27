@@ -16,7 +16,7 @@ import { createChimneySmokeShaderMaterial } from '../shaders/ShaderMaterials.tsx
 import { GroundLightPool } from './FlameEffects.tsx'
 import { ManorDoor, TintedGlb } from './HauntedHouseDoor.tsx'
 import { buildHouseTextures } from './houseTextures.ts'
-import { createDoorState } from './manorDoor.ts'
+import { createDoorState, doorFlare } from './manorDoor.ts'
 
 /** How far a crowned roof lifts what stands on its mast. */
 const CROWN_LIFT = 0.98
@@ -97,13 +97,17 @@ export function HauntedHouse({
       groupRef.current.position.z = position[2] + Math.cos(t * 52) * 0.15 * shake
     }
     if (porchLightRef.current) {
+      // The flare throws the porch light out over the steps, clear of the porch roof, and a little
+      // aside, as in the app.
+      const flare = doorFlare(d)
+      porchLightRef.current.position.set(flare, 2.18 - flare * 0.18, 3.32 + flare * 1.6)
       porchLightRef.current.intensity =
         13 +
         upgrades.porch_lamps * 1.5 +
         Math.sin(t * 7) * 0.42 +
         Math.sin(t * 17) * 0.2 +
         d.glow * 5 +
-        d.burst * 6
+        flare * 48
       if (isDanger) {
         porchLightRef.current.color.set('#f87171')
       } else {
