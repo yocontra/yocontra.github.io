@@ -265,6 +265,10 @@ function runSimulationTick(env: SimRunEnv, dt: number, rawDt: number): void {
     return
   }
   sim.elapsedSimTime += rawDt
+  if (sim.graceTimer > 0) {
+    sim.graceTimer = decay(sim.graceTimer, rawDt)
+    return
+  }
   sim.hitStopTimer = decay(sim.hitStopTimer, rawDt)
   stepGoldenWispInSim(sim, rawDt, events)
   tickCooldownsAndSpawnQueueInSim(env, dt, rawDt)

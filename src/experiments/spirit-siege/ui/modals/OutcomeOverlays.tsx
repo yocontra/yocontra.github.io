@@ -13,7 +13,12 @@ import {
   HouseProtectedShield,
   VictoryTrophyCrest,
 } from '../icons/CrestIcons.tsx'
-import { InfinityBadgeIcon, MasteryStarIcon, StarGemIcon } from '../icons/HudActionIcons.tsx'
+import {
+  HouseHeartIcon,
+  InfinityBadgeIcon,
+  MasteryStarIcon,
+  StarGemIcon,
+} from '../icons/HudActionIcons.tsx'
 import { TowerArtIcon } from '../icons/TowerIcons.tsx'
 
 function PostMatchStatsGrid({
@@ -77,6 +82,16 @@ const btnIcon = (k: BtnIcon): ReactNode => {
   return <Home size={sz} className="text-amber-300" />
 }
 
+/** A daily reward above the main button. It shows how many are left today. */
+interface RewardOffer {
+  variant: GameButtonVariant
+  title: string
+  icon: ReactNode
+  label: string
+  note: string
+  onClick: () => void
+}
+
 interface OutcomeCardProps {
   tone: 'victory' | 'danger'
   theme: readonly [string, string, string, string, string]
@@ -87,6 +102,7 @@ interface OutcomeCardProps {
   runStats: RunStatsSummary
   stars?: number
   labelColor?: string
+  offer?: RewardOffer | null
   primary: BtnTuple
   secondaries: readonly BtnTuple[]
 }
@@ -95,6 +111,7 @@ const mkBtn = (
   [variant, title, onClick, icon, label]: BtnTuple,
   size: 'lg' | 'md',
   cls?: string,
+  testId?: string,
 ) => (
   <GameButton
     key={label}
@@ -102,6 +119,7 @@ const mkBtn = (
     size={size}
     rivets={size === 'lg'}
     title={title}
+    data-testid={testId}
     onClick={onClick}
     className={cls}
   >
@@ -152,6 +170,23 @@ function OutcomeCard(p: OutcomeCardProps) {
         {p.rightChip}
       </div>
       <PostMatchStatsGrid runStats={p.runStats} labelColor={p.labelColor} />
+      {p.offer ? (
+        <GameButton
+          variant={p.offer.variant}
+          size="md"
+          title={p.offer.title}
+          onClick={p.offer.onClick}
+          className="w-full [@media(max-height:450px)]:h-[44px]"
+        >
+          {p.offer.icon}
+          <span className="flex flex-col items-center gap-0.5 leading-tight">
+            <span>{p.offer.label}</span>
+            <span className="text-[11px] font-semibold opacity-85 tabular-nums">
+              {p.offer.note}
+            </span>
+          </span>
+        </GameButton>
+      ) : null}
       <div
         className={
           single
@@ -159,7 +194,8 @@ function OutcomeCard(p: OutcomeCardProps) {
             : 'w-full flex flex-col gap-2.5'
         }
       >
-        {mkBtn(p.primary, 'lg', 'w-full')}
+        {/* MenuOverlay focuses this test ID first, so an offer never takes the default focus. */}
+        {mkBtn(p.primary, 'lg', 'w-full', 'start-button')}
         {single ? secBtns : <div className="w-full grid grid-cols-2 gap-2.5">{secBtns}</div>}
       </div>
     </ModalShell>
@@ -215,6 +251,29 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
     'Main Menu',
   ]
 
+  const gemsEarned = lastStageReward?.gemsEarned ?? 0
+  const shownGems = lastStageReward?.doubled ? gemsEarned * 2 : gemsEarned
+  const doubleOffer: RewardOffer | null = c.canDouble
+    ? {
+        variant: 'ironBrass',
+        title: 'Double the Star Gems of this win',
+        icon: <StarGemIcon size={16} />,
+        label: 'Double your Star Gems',
+        note: `${formatSignedNumber(gemsEarned)} · ${formatNumber(c.doublesLeft)} left today`,
+        onClick: c.doubleGems,
+      }
+    : null
+  const continueOffer: RewardOffer | null = c.canContinue
+    ? {
+        variant: 'gold',
+        title: 'Continue from this round with half the house health',
+        icon: <HouseHeartIcon size={18} />,
+        label: 'Continue this run',
+        note: `${formatNumber(c.continuesLeft)} left today`,
+        onClick: c.continueRun,
+      }
+    : null
+
   let spec: OutcomeCardProps | null = null
   if (gameState.status === 'LEVEL_COMPLETE' && c.activeSubModal !== 'upgrades') {
     spec = {
@@ -224,8 +283,9 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
       crest: <HouseProtectedShield size={54} />,
       score: gameState.score,
       stars: lastStageReward?.stars ?? 3,
-      rightChip: gemChip(lastStageReward?.gemsEarned ?? 20),
+      rightChip: gemChip(lastStageReward ? shownGems : 20),
       runStats: hud.runStats,
+      offer: doubleOffer,
       primary: [
         'emerald',
         'Advance to the next house estate in the campaign',
@@ -266,8 +326,9 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
       crest: <VictoryTrophyCrest size={58} />,
       score: gameState.score,
       stars: lastStageReward?.stars ?? 3,
-      rightChip: gemChip(lastStageReward?.gemsEarned ?? 30),
+      rightChip: gemChip(lastStageReward ? shownGems : 30),
       runStats: hud.runStats,
+      offer: doubleOffer,
       primary: [
         'sky',
         'Continue into infinite Endless Freeplay with all current towers',
@@ -305,6 +366,7 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
         </span>
       ),
       runStats: hud.runStats,
+      offer: continueOffer,
       primary: [
         'crimson',
         'Retry defending this house from Round 1',

@@ -44,6 +44,7 @@ export const INITIAL_HUD: HudSnapshot = {
   canCallWaveEarly: true,
   activePerks: [],
   goldenWispActive: false,
+  continued: false,
   difficulty: 'normal',
   waveTotalGhosts: 1,
   bossHud: null,

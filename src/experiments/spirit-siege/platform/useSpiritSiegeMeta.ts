@@ -1,16 +1,21 @@
-import { type Dispatch, type SetStateAction, useCallback, useRef } from 'react'
+import { type RefObject, useCallback, useRef } from 'react'
 import { ACHIEVEMENTS, getAchievementProgress, HOME_UPGRADES } from '../config/progression.ts'
-import type { DailyGoalKind, GameState, HomeUpgradeId, StageWinReward } from '../types.ts'
+import type { GameControlApi } from '../simulation/types.ts'
+import type { DailyGoalKind, HomeUpgradeId, StageWinReward } from '../types.ts'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
+import { type DailyReward, resolveRewardOffers, takeReward } from './rewards.ts'
 import type { SpiritSiegeMetaSave, SpiritSiegeSaveData } from './save.ts'
+import type { SiegeStateHooks } from './useSpiritSiegeController.ts'
 
-export interface SpiritSiegeMetaHandlers {
+export interface SpiritSiegeMetaHandlers extends ReturnType<typeof resolveRewardOffers> {
   readonly handleGoalProgress: (kind: DailyGoalKind, amount: number) => void
   readonly claimAchievement: (achievementId: string) => void
   readonly claimAllAchievements: () => void
   readonly buyHomeUpgrade: (id: HomeUpgradeId) => void
   readonly handleStageWin: (info: StageWinReward) => void
+  readonly doubleGems: () => void
+  readonly continueRun: () => void
 }
 
 const GOAL_LIFETIME_KEY: Record<
@@ -25,15 +30,26 @@ const GOAL_LIFETIME_KEY: Record<
 }
 
 export function useSpiritSiegeMetaHandlers(params: {
+  readonly st: SiegeStateHooks
+  readonly isPro: boolean
   readonly meta: SpiritSiegeMetaSave
   readonly todayKey: string
   readonly updateSave: (updater: (prev: SpiritSiegeSaveData) => SpiritSiegeSaveData) => void
-  readonly setGameState: Dispatch<SetStateAction<GameState>>
-  readonly setLastStageReward: Dispatch<SetStateAction<StageWinReward | null>>
-  readonly setUpgradePulseCount: Dispatch<SetStateAction<number>>
+  readonly gameApiRef: RefObject<GameControlApi | null>
 }): SpiritSiegeMetaHandlers {
   const ref = useRef(params)
   ref.current = params
+  const offers = resolveRewardOffers({
+    isPro: params.isPro,
+    meta: params.meta,
+    status: params.st.gameState.status,
+    win: params.st.lastStageReward,
+    isDailyMode: params.st.isDailyMode,
+    hud: params.st.hud,
+  })
+  const offersRef = useRef(offers)
+  offersRef.current = offers
+  const doubledRef = useRef<StageWinReward | null>(null)
 
   const handleGoalProgress = useCallback((kind: DailyGoalKind, amount: number) => {
     const lifetimeKey = GOAL_LIFETIME_KEY[kind]
@@ -79,7 +95,7 @@ export function useSpiritSiegeMetaHandlers(params: {
         },
       }
     })
-    p.setGameState((st) => ({ ...st, score: st.score + 150 }))
+    p.st.setGameState((st) => ({ ...st, score: st.score + 150 }))
   }, [])
 
   const claimAllAchievements = useCallback(() => {
@@ -111,7 +127,7 @@ export function useSpiritSiegeMetaHandlers(params: {
         },
       }
     })
-    p.setGameState((st) => ({ ...st, score: st.score + ready.length * 150 }))
+    p.st.setGameState((st) => ({ ...st, score: st.score + ready.length * 150 }))
   }, [])
 
   const buyHomeUpgrade = useCallback((id: HomeUpgradeId) => {
@@ -136,14 +152,14 @@ export function useSpiritSiegeMetaHandlers(params: {
         homeUpgrades: { ...prev.meta.homeUpgrades, [id]: nextLvl },
       },
     }))
-    p.setUpgradePulseCount((c) => c + 1)
+    p.st.setUpgradePulseCount((c) => c + 1)
     gameAudio.playTowerUpgrade(nextLvl + 2)
     haptics.upgrade(nextLvl + 2)
   }, [])
 
   const handleStageWin = useCallback((info: StageWinReward) => {
     const p = ref.current
-    p.setLastStageReward(info)
+    p.st.setLastStageReward(info)
     p.updateSave((prev) => ({
       ...prev,
       meta: {
@@ -169,11 +185,43 @@ export function useSpiritSiegeMetaHandlers(params: {
     }))
   }, [])
 
+  /** Uses one reward of today. `gems` go to the bank in the same save. */
+  const spendReward = useCallback((reward: DailyReward, gems = 0) => {
+    ref.current.updateSave((prev) => {
+      const meta = takeReward(prev.meta, reward)
+      return meta ? { ...prev, meta: { ...meta, starGems: meta.starGems + gems } } : prev
+    })
+  }, [])
+
+  const doubleGems = useCallback(() => {
+    const { st } = ref.current
+    const win = st.lastStageReward
+    if (!(offersRef.current.canDouble && win) || win === doubledRef.current) {
+      return
+    }
+    doubledRef.current = win
+    spendReward('double', win.gemsEarned)
+    st.setLastStageReward({ ...win, doubled: true })
+    gameAudio.playGoldenWispCatch()
+    haptics.jackpot()
+  }, [spendReward])
+
+  const continueRun = useCallback(() => {
+    const p = ref.current
+    if (offersRef.current.canContinue && p.gameApiRef.current?.continueRun()) {
+      spendReward('continue')
+      p.st.setGameState((st) => ({ ...st, status: 'PLAYING' }))
+    }
+  }, [spendReward])
+
   return {
+    ...offers,
     handleGoalProgress,
     claimAchievement,
     claimAllAchievements,
     buyHomeUpgrade,
     handleStageWin,
+    doubleGems,
+    continueRun,
   }
 }

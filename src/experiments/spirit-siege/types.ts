@@ -128,6 +128,7 @@ export interface RoundBannerInfo {
 export interface StageWinReward {
   stars: number
   gemsEarned: number
+  doubled?: boolean
   isDaily: boolean
   level: number
 }
@@ -313,6 +314,7 @@ export interface HudSnapshot {
   maxTowerLevel: number
   powersUsedCount: number
   wavesCleared: number
+  continued: boolean
 }
 export interface TouchState {
   usingTouch: boolean

@@ -33,6 +33,7 @@ export interface LifecycleSyncProps {
   readonly hapticsOn: boolean
   readonly isEndless: boolean
   readonly wave: number
+  readonly continued: boolean
   readonly bestEndlessRound: number
   readonly updateSave: (updater: (prev: SpiritSiegeSaveData) => SpiritSiegeSaveData) => void
   readonly onPauseInBackground: () => void
@@ -50,6 +51,7 @@ export function useSiegeLifecycleSync(p: LifecycleSyncProps): void {
     hapticsOn,
     isEndless,
     wave,
+    continued,
     bestEndlessRound,
     updateSave,
     onPauseInBackground,
@@ -104,13 +106,13 @@ export function useSiegeLifecycleSync(p: LifecycleSyncProps): void {
   }, [gameState.status, gameState.level, gameState.score, updateSave])
 
   useEffect(() => {
-    if (isEndless && wave > bestEndlessRound) {
+    if (isEndless && !continued && wave > bestEndlessRound) {
       updateSave((prev) => ({
         ...prev,
         meta: { ...prev.meta, bestEndlessRound: Math.max(prev.meta.bestEndlessRound, wave) },
       }))
     }
-  }, [isEndless, wave, bestEndlessRound, updateSave])
+  }, [isEndless, wave, continued, bestEndlessRound, updateSave])
 
   useEffect(() => {
     if (

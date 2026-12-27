@@ -200,6 +200,8 @@ export interface SimulationState {
   metaPending: boolean
   pendingScore: number
   stageEnded: boolean
+  continued: boolean
+  graceTimer: number
   perkDraftWavesDone: Set<number>
   seenGhosts: Set<GhostType>
   lastWaveGhostsTotal: number
@@ -307,6 +309,7 @@ export interface GameControlApi {
   toggleSpeed: () => void
   toggleAutoNextWave: () => void
   enterEndlessMode: () => void
+  continueRun: () => boolean
   activateShockBellMode: () => void
   castSpeedBoost: () => void
   applyPerk: (perk: PerkId) => void

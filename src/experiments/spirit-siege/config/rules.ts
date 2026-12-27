@@ -3,6 +3,8 @@ import { STORY_MAPS } from './maps.ts'
 
 export const STORY_CAMPAIGN_ROUNDS = 20
 export const CENTURY_MILESTONE_ROUND = 100
+/** A continued run holds the field for this long before the ghosts walk again. */
+export const CONTINUE_GRACE_SEC = 2
 
 const num = (
   value: number,

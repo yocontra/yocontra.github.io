@@ -223,7 +223,9 @@ export function dispatchSimEvents(
   }
   const sim = target.runtime.simRef.current
   if (flags.scoreDelta !== 0 || flags.terminalStatus !== null) {
-    const { scoreDelta, terminalStatus } = flags
+    // A continue must not raise the score that the run had at the loss.
+    const scoreDelta = sim.continued ? 0 : flags.scoreDelta
+    const { terminalStatus } = flags
     target.setGameState((prev) => ({
       ...prev,
       score: prev.score + scoreDelta,
