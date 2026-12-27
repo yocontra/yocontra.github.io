@@ -1,12 +1,12 @@
 import { useFrame } from '@react-three/fiber'
-import { type RefObject, useEffect, useMemo, useRef } from 'react'
-import type { Group, InstancedMesh, Mesh, MeshBasicMaterial } from 'three'
-import { DoubleSide, MeshStandardMaterial, Object3D } from 'three'
+import { useMemo, useRef } from 'react'
+import type { Group, Mesh, MeshBasicMaterial } from 'three'
+import { DoubleSide } from 'three'
 import { createCanvasTexture } from '../../../shared/scene/meshParts.tsx'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import type { BiomePalette } from '../../config/biomes.ts'
 import { getTerrainHeightAt } from '../../simulation/terrain.ts'
-import { getSharedModelAssets } from '../assets/index.ts'
+import { type GlbInstance, InstancedGlb } from '../assets/glbModels.ts'
 import { radGrad } from '../assets/textures.ts'
 import { createMoonbeamShaderMaterial } from '../shaders/ShaderMaterials.tsx'
 import {
@@ -14,8 +14,6 @@ import {
   GothicCathedralLandmark,
   HilltopWindmillLandmark,
 } from './HorizonLandmarks.tsx'
-
-const _skyDummy = new Object3D()
 
 function createCloudTexture() {
   return createCanvasTexture(
@@ -48,53 +46,29 @@ const CLOUDS = [
   ['c4', [2, 3, -40], 0.1, [20, 8, 1]],
 ] as const
 
-function setTierMatrix(
-  mesh: InstancedMesh | null,
-  idx: number,
-  rotY: number,
-  xform: readonly [number, number, number, number, number, number],
-) {
-  if (!mesh) {
-    return
-  }
-  _skyDummy.position.set(xform[0], xform[1], xform[2])
-  _skyDummy.rotation.set(0, rotY, 0)
-  _skyDummy.scale.set(xform[3], xform[4], xform[5])
-  _skyDummy.updateMatrix()
-  mesh.setMatrixAt(idx, _skyDummy.matrix)
-}
+const HORIZON_PINE_COUNT = 26
 
-function syncHorizonTrees(
-  seed: number,
-  horizonTrees: { x: number; z: number; sx: number; sy: number; rotY: number }[],
-  meshes: (InstancedMesh | null)[],
-): void {
-  const tiers: readonly [number, number, number, number][] = [
-    [-0.15, 0.85, 0.62, 0],
-    [0.65, 1.12, 0.66, 0],
-    [1.28, 0.86, 0.62, 0.72],
-    [1.85, 0.56, 0.55, 1.44],
-  ]
-  for (let i = 0; i < horizonTrees.length; i++) {
-    const ht = horizonTrees[i]
-    const gy = getTerrainHeightAt(seed, ht.x, ht.z)
-    for (let ti = 0; ti < tiers.length; ti++) {
-      const [yK, sxK, syK, rOff] = tiers[ti]
-      setTierMatrix(meshes[ti] ?? null, i, ht.rotY + rOff, [
-        ht.x,
-        gy + (ti === 0 ? yK : ht.sy * yK),
-        ht.z,
-        ht.sx * sxK,
-        ht.sy * syK,
-        ht.sx * sxK,
-      ])
-    }
+/** The far ring of pines, grouped by model. The app places the same trees (seed 3141). */
+function buildHorizonPines(seed: number, biome: string): [string, GlbInstance[]][] {
+  const rng = mulberry32(3141)
+  const byStem = new Map<string, GlbInstance[]>()
+  for (let i = 0; i < HORIZON_PINE_COUNT; i++) {
+    const angle = (i / HORIZON_PINE_COUNT) * Math.PI * 2 + (rng() - 0.5) * 0.14
+    const radius = 31 + rng() * 6
+    const x = Math.cos(angle) * radius * 1.15
+    const z = Math.sin(angle) * radius * 0.92
+    const width = 1.55 + rng() * 0.9
+    const height = (2.3 + rng() * 1.6) * 0.55
+    const stem = `tree-pine-${biome}-${i % 4}`
+    const instances = byStem.get(stem) ?? []
+    instances.push({
+      pos: [x, getTerrainHeightAt(seed, x, z), z],
+      rot: [0, rng() * Math.PI * 2, 0],
+      scale: [width, height, width],
+    })
+    byStem.set(stem, instances)
   }
-  for (const m of meshes) {
-    if (m) {
-      m.instanceMatrix.needsUpdate = true
-    }
-  }
+  return [...byStem]
 }
 
 export function DistantSkyAndMoonbeams({
@@ -108,50 +82,14 @@ export function DistantSkyAndMoonbeams({
   palette: BiomePalette
   showMoonbeams: boolean
 }) {
-  const assets = getSharedModelAssets()
   const cloudGroupRef = useRef<Group>(null)
   const farMillRef = useRef<Group>(null)
   const shootingStarRef = useRef<Mesh>(null)
-  const t0Ref = useRef<InstancedMesh>(null)
-  const t1Ref = useRef<InstancedMesh>(null)
-  const t2Ref = useRef<InstancedMesh>(null)
-  const t3Ref = useRef<InstancedMesh>(null)
   const moonbeamMat = useMemo(
     () => createMoonbeamShaderMaterial(palette.moonColor),
     [palette.moonColor],
   )
-  const foliageMat = useMemo(
-    () =>
-      new MeshStandardMaterial({
-        color: palette.treePalette[0],
-        map: assets.pineNeedleTex,
-        roughness: 0.92,
-        metalness: 0.02,
-      }),
-    [palette.treePalette, assets.pineNeedleTex],
-  )
-  const horizonTrees = useMemo(() => {
-    const rng = mulberry32(3141)
-    return Array.from({ length: 26 }, (_, i) => {
-      const [ang, rad] = [(i / 26) * Math.PI * 2 + (rng() - 0.5) * 0.14, 31 + rng() * 6]
-      return {
-        x: Math.cos(ang) * rad * 1.15,
-        z: Math.sin(ang) * rad * 0.92,
-        sx: 1.55 + rng() * 0.9,
-        sy: 2.3 + rng() * 1.6,
-        rotY: rng() * Math.PI * 2,
-      }
-    })
-  }, [])
-
-  useEffect(() => {
-    syncHorizonTrees(seed, horizonTrees, [
-      t0Ref.current,
-      t1Ref.current,
-      t2Ref.current,
-      t3Ref.current,
-    ])
-  }, [seed, horizonTrees])
+  const horizonPines = useMemo(() => buildHorizonPines(seed, palette.id), [seed, palette.id])
 
   const cloudTex = useMemo(() => createCloudTexture(), [])
 
@@ -207,28 +145,8 @@ export function DistantSkyAndMoonbeams({
           </mesh>
         ))}
       </group>
-      <instancedMesh
-        ref={t0Ref}
-        args={[assets.treeTrunkGeom, undefined, horizonTrees.length]}
-        frustumCulled={false}
-        raycast={() => null}
-      >
-        <meshStandardMaterial map={assets.barkTex} roughness={0.94} />
-      </instancedMesh>
-      {(
-        [
-          ['t1', t1Ref],
-          ['t2', t2Ref],
-          ['t3', t3Ref],
-        ] as [string, RefObject<InstancedMesh | null>][]
-      ).map(([id, ref]) => (
-        <instancedMesh
-          key={id}
-          ref={ref}
-          args={[assets.pineCrownGeom, foliageMat, horizonTrees.length]}
-          frustumCulled={false}
-          raycast={() => null}
-        />
+      {horizonPines.map(([stem, instances]) => (
+        <InstancedGlb key={stem} stem={stem} instances={instances} receiveShadow={false} />
       ))}
       <GothicCathedralLandmark y={getTerrainHeightAt(seed, -25, -34)} />
       <HilltopWindmillLandmark y={getTerrainHeightAt(seed, 26, -32)} farMillRef={farMillRef} />
