@@ -96,10 +96,10 @@ export function HauntedHouse({
       groupRef.current.position.x = position[0] + Math.sin(t * 58) * 0.2 * shake
       groupRef.current.position.z = position[2] + Math.cos(t * 52) * 0.15 * shake
     }
+    const flare = doorFlare(d)
     if (porchLightRef.current) {
       // The flare throws the porch light out over the steps, clear of the porch roof, and a little
       // aside, as in the app.
-      const flare = doorFlare(d)
       porchLightRef.current.position.set(flare, 2.18 - flare * 0.18, 3.32 + flare * 1.6)
       porchLightRef.current.intensity =
         13 +
@@ -115,11 +115,11 @@ export function HauntedHouse({
       }
     }
     const [tint, glow] = getWindowTint(isDanger, upgrades.bright_windows)
-    const flash = 1 + d.glow * 0.4 + d.burst * 2.6
+    const flash = 1 + d.glow * 0.4 + flare * 2.6
     const winIntensity = 0.78 * windowBoost * (0.95 + Math.sin(t * 3.4) * 0.05) * flash
     for (const mat of windowMatsRef.current) {
       mat.color.set(tint)
-      mat.emissive.set(glow).lerp(WINDOW_FLASH, d.burst * 0.8)
+      mat.emissive.set(glow).lerp(WINDOW_FLASH, flare * 0.8)
       mat.emissiveIntensity = winIntensity
     }
     const [roomTint, roomGlow] = getRoomTint(isDanger)

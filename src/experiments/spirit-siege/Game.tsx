@@ -130,7 +130,7 @@ export function Game({
     dragMovedRef.current = false
     const container = containerRef.current
     if (!container) {
-      return undefined
+      return
     }
     // The canvas fills this container, which is shorter than the window by the HUD header.
     const fitZoom = () =>

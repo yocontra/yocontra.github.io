@@ -90,7 +90,9 @@ export function handleHouseBreachInSim(env: SimRunEnv, damage: number): boolean 
   spawnBurstInPool(sim.particles, [hx, 1.8, hz, '#f87171', 18, 4.5], () => nextSimRandom(sim))
   events.push(
     { type: 'house_hit', ratio: sim.houseHealth / sim.maxHouseHealth },
-    { type: 'light_flash', args: [hx, 2.5, hz, '#f87171', 42, 0.9] },
+    // The manor's own flare is the light of a breach. A light here would start again for each
+    // ghost, so a crowd would make it flash.
+    { type: 'light_flash', args: [hx, 2.5, hz, '#f87171', 0, 0.9] },
     { type: 'audio', cue: { kind: 'house_alarm' } },
     { type: 'haptic', cue: { kind: 'house_hit' } },
     { type: 'screen_flash', kind: 'damage' },

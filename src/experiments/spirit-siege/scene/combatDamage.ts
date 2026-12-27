@@ -6,6 +6,7 @@ import type { SimAudioCue, SimEvent, SimHapticCue } from '../simulation/types.ts
 import type { GameState } from '../types.ts'
 import type { SceneRuntimeRefs, SceneStateSetters } from './sceneTypes.ts'
 
+/** An intensity of 0 only shakes the camera. */
 export function triggerCombatLightFlash(
   runtime: Pick<SceneRuntimeRefs, 'combatFlashRef' | 'camShakeRef'>,
   [x, y, z, color, intensity = 14, shake = 0]: readonly [
@@ -17,12 +18,14 @@ export function triggerCombatLightFlash(
     number?,
   ],
 ): void {
-  runtime.combatFlashRef.current = {
-    intensity: Math.min(18, Math.max(0, intensity * 0.32)),
-    x,
-    y,
-    z,
-    color,
+  if (intensity > 0) {
+    runtime.combatFlashRef.current = {
+      intensity: Math.min(18, intensity * 0.32),
+      x,
+      y,
+      z,
+      color,
+    }
   }
   if (shake > 0) {
     runtime.camShakeRef.current = Math.min(1.4, Math.max(runtime.camShakeRef.current, shake))

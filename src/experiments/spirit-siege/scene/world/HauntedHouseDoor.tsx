@@ -119,12 +119,12 @@ export function ManorDoor({
     leafRefs.current.forEach((leaf, i) => {
       leaf?.rotation.set(0, i === 0 ? -turn : Math.PI + turn, 0)
     })
+    const flare = doorFlare(door)
     for (const mat of lightMatsRef.current) {
       mat.visible = door.glow > 0.01
       mat.opacity = door.glow
-      mat.emissiveIntensity = 1.5 + door.burst * 2.2
+      mat.emissiveIntensity = 1.5 + flare * 2.2
     }
-    const flare = doorFlare(door)
     for (const mat of flareMatsRef.current) {
       mat.visible = flare > 0.01
       mat.opacity = flare

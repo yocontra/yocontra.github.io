@@ -120,13 +120,27 @@ export interface DoorState {
   open: number
   /** Seconds the door still waits for another ghost. */
   hold: number
-  /** The flash as a ghost gets in, 1 to 0. */
+  /** How much of the sparks' flight is left, 1 to 0. */
   burst: number
+  /** Seconds the flare still stays up. */
+  lit: number
+  /** How far the flare is up, 0 to 1. */
+  rise: number
   /** Light in the doorway, 0 to 1. */
   glow: number
 }
 
-export const createDoorState = (): DoorState => ({ open: 0, hold: 0, burst: 0, glow: 0 })
+/** Seconds the flare stays up after the last ghost got in. */
+const FLARE_HOLD = 0.45
+
+export const createDoorState = (): DoorState => ({
+  open: 0,
+  hold: 0,
+  burst: 0,
+  lit: 0,
+  rise: 0,
+  glow: 0,
+})
 
 /** How near the door the nearest ghost is: 0 far away, 1 as it goes in. */
 export function ghostAtDoor(
@@ -156,9 +170,16 @@ export function stepDoor(
   dt: number,
   cue: { near: number; breached: boolean; ajar: number },
 ): void {
+  // A ghost that comes while the manor is lit keeps the light up. It never falls and rises again
+  // within FLARE_HOLD, so a crowd of ghosts cannot make it flash.
   if (cue.breached) {
-    door.burst = 1
+    door.lit = FLARE_HOLD
+    door.burst = door.burst < 0.5 ? 1 : door.burst
+  } else {
+    door.lit = Math.max(0, door.lit - dt)
   }
+  door.rise =
+    door.lit > 0 ? Math.min(1, door.rise + dt / 0.08) : Math.max(0, door.rise - dt / 0.6)
   if (cue.near > 0 || cue.breached) {
     door.hold = 0.4
   } else {
@@ -168,15 +189,15 @@ export function stepDoor(
   const rate = target > door.open ? dt / 0.24 : dt / 0.6
   door.open += Math.max(-rate, Math.min(rate, target - door.open))
   door.burst = Math.max(0, door.burst - dt / 0.9)
-  const light = Math.max(cue.near * 0.75, door.burst, cue.ajar * 0.32)
+  const light = Math.max(cue.near * 0.75, doorFlare(door), cue.ajar * 0.32)
   door.glow += (light - door.glow) * Math.min(1, dt * (light > door.glow ? 22 : 7))
 }
 
 /**
- * The flare all round the manor: full for a moment as a ghost gets in, then it fades in about
+ * The flare all round the manor: full for a moment after the last ghost got in, then it fades in
  * 0.6 seconds. A guide light never sets it off.
  */
-export const doorFlare = (door: DoorState) => smooth(door.burst / 0.75)
+export const doorFlare = (door: DoorState) => smooth(door.rise)
 
 /** The leaf's turn about its hinge: quick at first, then it settles. */
 export const doorAngle = (open: number) => DOOR_OPEN_ANGLE * Math.sin(clamp01(open) * Math.PI * 0.5)

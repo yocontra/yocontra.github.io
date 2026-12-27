@@ -17,6 +17,12 @@ import { haptics } from './haptics.ts'
 import { resolveOnboardingStep } from './onboarding.ts'
 import type { SpiritSiegeSaveData } from './save.ts'
 
+/**
+ * More than a third of a second: a new flash in that time keeps the edge lit, so it never flashes
+ * more than three times a second.
+ */
+export const SCREEN_FLASH_MS = 350
+
 export interface SiegeFlags {
   won: boolean
   autoplayed: boolean
@@ -266,7 +272,7 @@ export function useSiegeTransientFeedback({
   const triggerScreenFlash = useCallback(
     (kind: ScreenFlashKind) => {
       setScreenFlash(kind)
-      armTimer('flash', 240, () => setScreenFlash('none'))
+      armTimer('flash', SCREEN_FLASH_MS, () => setScreenFlash('none'))
     },
     [armTimer],
   )
