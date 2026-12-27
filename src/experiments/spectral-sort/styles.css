@@ -812,6 +812,10 @@
   padding: 0.4em 0.3em;
   min-height: max(52px, 3em);
 }
+.sp-choices .sp-main:has(small) {
+  flex-direction: column;
+  gap: 2px;
+}
 .sp-runs small {
   display: block;
   font-size: 0.82em;
@@ -1144,6 +1148,10 @@
   font-size: 0.78em;
   line-height: 1.15;
   color: var(--dim);
+}
+.sp-choices .sp-main small {
+  font: 700 14px / 1.1 var(--body);
+  text-shadow: none;
 }
 .sp-trophy-bar {
   height: 4px;

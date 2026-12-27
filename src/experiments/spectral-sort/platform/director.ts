@@ -32,6 +32,15 @@ import {
 import { KIND_CHAINED, KIND_VEILED, KIND_WILD } from '../simulation/line.ts'
 import { type Level, PLAYING, Sim, STEP, WON } from '../simulation/sim.ts'
 import { sound } from './audio.ts'
+import {
+  continuesLeft,
+  NO_HELP,
+  noteDay,
+  noteLeave,
+  noteLoss,
+  noteWin,
+  useContinue,
+} from './care.ts'
 import { Feedback } from './feedback.ts'
 import { haptics } from './haptics.ts'
 import {
@@ -98,6 +107,10 @@ export interface Snapshot {
   readonly finalScore: number
   readonly day: number
   readonly week: number
+  /** Continues that this loss can still use today, 0 for no offer. */
+  readonly continues: number
+  /** Why the next campaign level starts with help, 0 for none. */
+  readonly help: number
 }
 
 const FADE_OUT = 0.22
@@ -177,6 +190,8 @@ class Director {
   private shownScore = 0
   private starShown = 0
   private kept = false
+  private counted = 0 // freed dolls of this run that the save has
+  private continued = false // each try of a level continues once
   private ended = 0
   private bot: Bot | null = null // plays behind the title and the room map
   private pilot: Bot | null = null // plays the real game in checks
@@ -251,6 +266,8 @@ class Director {
       finalScore: s.score,
       day: today(),
       week: thisWeek(),
+      continues: this.canContinue ? continuesLeft(saveStore.load(), today()) : 0,
+      help: saveStore.load().help,
     }
   }
 
@@ -273,6 +290,7 @@ class Director {
     this.stage = new Stage(world)
     this.feedback = new Feedback(this.stage, sound)
     this.applySettings(saveStore.load().settings)
+    saveStore.save(noteDay(saveStore.load(), today()))
     this.fade = 1
     this.fading = -1
     this.showTitle()
@@ -390,6 +408,8 @@ class Director {
     }
     this.ended = 0
     this.kept = false
+    this.counted = 0
+    this.continued = false
     this.shownScore = 0
     this.fit()
   }
@@ -402,7 +422,14 @@ class Director {
     this.unlocked = 0
     const d = save.settings.difficulty
     if (mode === 0) {
-      this.load(campaign(this.level, d), roomOf(this.level), false)
+      const level = campaign(this.level, d)
+      // The candle also counts as one of the level, so the stars stay fair.
+      level.candles += save.help === NO_HELP ? 0 : 1
+      this.load(level, roomOf(this.level), false)
+      if (save.help !== NO_HELP) {
+        this.sim.charge = 1
+        saveStore.save({ ...save, help: NO_HELP })
+      }
       this.lesson = lesson(this.level)
       this.wait = this.lesson ? lessonMoment(this.level) : null
     } else {
@@ -488,8 +515,28 @@ class Director {
     })
   startRun = (mode: number): void => this.go(() => this.begin(mode))
   again = (): void => this.go(() => this.begin(this.mode))
-  leave = (): void =>
+  /** The web game has no ads, so it continues at once, as with Pro in the app. */
+  continueRun = (): void => {
+    if (!this.canContinue || continuesLeft(saveStore.load(), today()) === 0 || !this.sim.revive()) {
+      return
+    }
+    saveStore.save(useContinue(saveStore.load(), today()))
+    this.continued = true
+    this.kept = false
+    this.ended = 0
+    this.top = 0
+    sound.play('reverse')
+    this.show('play')
+  }
+  private get canContinue(): boolean {
+    return this.screen === 'lost' && this.mode === 0 && !this.continued
+  }
+  leave = (): void => {
+    if (this.screen === 'pause' && this.sim.state === PLAYING) {
+      saveStore.save(noteLeave(saveStore.load(), today()))
+    }
     this.go(() => (this.mode === 0 ? this.showMap(roomOf(this.level)) : this.showTitle()))
+  }
   resume = (): void => this.show('play')
   pause = (): void => {
     if (this.screen === 'play' && this.sim.state === PLAYING) {
@@ -542,10 +589,16 @@ class Director {
     this.record = result.record
     const next = {
       ...result.save,
-      freed: result.save.freed + s.freed,
+      freed: result.save.freed + s.freed - this.counted,
       combo: Math.max(result.save.combo, s.bestCombo),
     }
-    const kept = withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next)
+    this.counted = s.freed
+    let kept = withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next)
+    if (this.mode === 0 && won) {
+      kept = noteWin(kept)
+    } else if (this.mode === 0 && !this.continued) {
+      kept = noteLoss(kept, this.level, today())
+    }
     this.unlocked = kept.unlockedAchievements & ~this.trophies
     saveStore.save(kept)
   }

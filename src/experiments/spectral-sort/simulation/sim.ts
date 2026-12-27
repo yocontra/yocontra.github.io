@@ -24,7 +24,7 @@ import {
   EventQueue,
 } from './events.ts'
 import {
-  type Ghost,
+  Ghost,
   KIND_BOSS,
   KIND_CHAINED,
   KIND_PLAIN,
@@ -63,6 +63,7 @@ const CLOAKS: number = 3 // ghosts that one order hides
 const GUARD: number = 4 // the three ghosts beside the boss stay visible, because only they can hurt it
 const PATIENCE: number = 1 // an order waits this long for a shot that flies
 const OMEN: number = 1 // the boss shows an order this long before it comes
+const CONTINUE_ROLL: number = 4.5 // time the line rolls back from the door after a continue
 const DOOR_PAST: number = 0.45 // distance past the door where draining ghosts finish stepping through
 const HEAD: number = 14 // ghosts at the front that the color pick prefers
 export const BURST_RADIUS: number = 3.05
@@ -123,6 +124,13 @@ function bossBeside(line: Line, lo: number, hi: number): number {
     return hi + 1
   }
   return -1
+}
+
+/** The board at a loss. The line drains through the door after it, so a continue needs a copy. */
+interface Fallen {
+  readonly lines: readonly Ghost[][]
+  readonly escaped: number
+  readonly bossEscaped: number
 }
 
 export class Sim {
@@ -187,6 +195,7 @@ export class Sim {
   private bossWait: number = BOSS_WAIT
   private orders = 0
   private carry = 0
+  private fallen: Fallen | null = null // the board as it was when the last candle went out
 
   constructor(level: Level) {
     this.level = level
@@ -726,6 +735,13 @@ export class Sim {
     const line = this.lines[i]
     const g = line.ghosts[0]
     const boss = g.kind === KIND_BOSS
+    if (boss || this.candles <= 1) {
+      this.fallen = {
+        lines: this.lines.map((l) => l.ghosts.map((ghost) => Object.assign(new Ghost(), ghost))),
+        escaped: this.escaped,
+        bossEscaped: this.bossEscaped,
+      }
+    }
     if (boss) {
       this.bossEscaped += g.health
       this.candles = 0
@@ -743,6 +759,26 @@ export class Sim {
       this.state = LOST
       this.events.push(EV_LOSE)
     }
+  }
+
+  /** Takes a loss back once: one candle burns again and the line rolls away from the door. */
+  revive(): boolean {
+    const was = this.fallen
+    if (this.state !== LOST || !was) {
+      return false
+    }
+    this.fallen = null
+    for (let i = 0; i < this.lines.length; i++) {
+      this.lines[i].ghosts = was.lines[i]
+    }
+    this.escaped = was.escaped
+    this.bossEscaped = was.bossEscaped
+    this.flights.length = 0
+    this.candles = 1
+    this.state = PLAYING
+    this.reverse = CONTINUE_ROLL
+    this.surge = 0
+    return true
   }
 
   /** After a loss, the remaining ghosts keep walking through the open door. */

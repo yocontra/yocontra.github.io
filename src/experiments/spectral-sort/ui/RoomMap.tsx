@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LEVELS, levelName, PER_ROOM } from '../config/levels.ts'
 import { ROOMS } from '../config/rooms.ts'
+import { helpText } from '../platform/care.ts'
 import { director, type Snapshot } from '../platform/director.ts'
 import { useFirstFocus } from '../platform/input.ts'
 import { openLevel, roomStars, totalStars } from '../platform/save.ts'
@@ -19,6 +20,9 @@ export function RoomMap({ s }: { readonly s: Snapshot }) {
   const line = () => {
     if (start > open) {
       return 'Win the room before this one'
+    }
+    if (over === null && s.help > 0) {
+      return helpText(s.help)
     }
     if (over === null && !inside) {
       return `${roomStars(save, s.page)} of ${PER_ROOM * 3} stars`
