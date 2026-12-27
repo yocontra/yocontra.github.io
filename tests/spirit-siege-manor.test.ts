@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { STORY_MAPS } from '../src/experiments/spirit-siege/config/maps.ts'
 import {
   createDoorState,
+  doorFlare,
   guideWispRun,
   manorApproach,
   pathLength,
@@ -57,5 +58,20 @@ describe('the way into the manor', () => {
       stepDoor(door, 1 / 60, { near: 0, breached: false, ajar: 0 })
     }
     expect([door.open, door.burst]).toEqual([0, 0])
+  })
+
+  it('only a ghost sets off the flare, not a guide light', () => {
+    const door = createDoorState()
+    for (let i = 0; i < 60; i++) {
+      stepDoor(door, 1 / 60, { near: 0, breached: false, ajar: 1 })
+      expect(doorFlare(door)).toBe(0)
+    }
+    expect(door.open).toBeGreaterThan(0.2)
+    stepDoor(door, 1 / 60, { near: 0, breached: true, ajar: 0 })
+    expect(doorFlare(door)).toBe(1)
+    for (let i = 0; i < 60; i++) {
+      stepDoor(door, 1 / 60, { near: 0, breached: false, ajar: 0 })
+    }
+    expect(doorFlare(door)).toBe(0)
   })
 })

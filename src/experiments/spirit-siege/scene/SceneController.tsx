@@ -315,6 +315,7 @@ export function SceneController(props: SceneInnerProps) {
     const deferred = [
       'house-door-light',
       'house-door-motes',
+      'house-door-flare',
       'tower-fire-base-1',
       'tower-fire-top-1',
       'tower-ice-base-1',
