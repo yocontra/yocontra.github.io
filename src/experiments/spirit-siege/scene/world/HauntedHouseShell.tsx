@@ -100,7 +100,7 @@ export function HauntedHouse({
     }
     if (porchLightRef.current) {
       porchLightRef.current.intensity =
-        9.5 + upgrades.porch_lamps * 1.5 + Math.sin(t * 7) * 0.42 + Math.sin(t * 17) * 0.2
+        13 + upgrades.porch_lamps * 1.5 + Math.sin(t * 7) * 0.42 + Math.sin(t * 17) * 0.2
       porchLightRef.current.color.set(isDanger ? '#f87171' : '#ffb84d')
     }
     const [tint, glow] = getWindowTint(isDanger, upgrades.bright_windows)
@@ -202,7 +202,7 @@ export function HauntedHouse({
         ref={porchLightRef}
         position={[0, 2.18, 3.32]}
         color="#ffb84d"
-        intensity={9.5}
+        intensity={13}
         distance={15}
         decay={1.7}
         castShadow={false}

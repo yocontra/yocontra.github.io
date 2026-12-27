@@ -49,15 +49,14 @@ function restingCamera(width: number, height: number, zoom = 1) {
 
 describe('spirit-siege camera', () => {
   for (const [width, height] of VIEWPORTS) {
-    it(`keeps every gate and manor on a ${width}x${height} screen`, () => {
+    it(`keeps every path and manor on a ${width}x${height} screen`, () => {
       const [top = 0, bottom = 0] = covered(width, height)
-      const side = isSideView(width, height)
       const lost: string[] = []
       for (const [i, map] of STORY_MAPS.entries()) {
-        const camera = restingCamera(width, height, openingZoom(map.paths, side))
+        const camera = restingCamera(width, height, openingZoom(map.paths, { width, height }))
         const spots = [
           ['manor', map.housePos[0], map.housePos[2]],
-          ...map.paths.map((path) => ['gate', path[0]?.[0] ?? 0, path[0]?.at(-1) ?? 0]),
+          ...map.paths.flat().map(([x, z]) => ['path', x, z]),
         ] as [string, number, number][]
         for (const [name, x, z] of spots) {
           const p = new Vector3(x, 0, z).project(camera)

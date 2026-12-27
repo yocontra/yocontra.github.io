@@ -70,15 +70,25 @@ export function tacticalPose(
 }
 
 /**
- * The zoom an estate opens at. Seen from the side, gates at both ends or far out on a flank
- * need a wider view to clear the edges and the dock.
+ * The zoom an estate opens at: as close as its paths allow, so that they fill the glass
+ * between the HUD and the dock.
  */
-export function openingZoom(paths: readonly (readonly [number, number][])[], side: boolean) {
-  const gates = side ? paths.flatMap((path) => path.slice(0, 1)) : []
-  if (gates.some(([, z]) => Math.abs(z) > 9)) {
-    return 1.2
+export function openingZoom(
+  paths: readonly (readonly [number, number][])[],
+  size: { width: number; height: number },
+) {
+  const tall = paths.flat().some(([, z]) => Math.abs(z) > 9)
+  if (isSideView(size.width, size.height)) {
+    const gates = paths.flatMap((path) => path.slice(0, 1))
+    if (gates.some(([, z]) => Math.abs(z) > 9)) {
+      return 1.2
+    }
+    return tall || gates.some(([x]) => x > 8) ? 1.12 : 1
   }
-  return gates.some(([x]) => x > 8) ? 1.12 : 1
+  if (size.width < 780 || size.width < size.height * 1.6) {
+    return 1
+  }
+  return tall ? 0.94 : 0.8
 }
 
 /** The title shot: the manor from the lawn before its door, swaying. */

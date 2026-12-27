@@ -8,7 +8,7 @@ import { BIOME_PALETTES } from './config/biomes.ts'
 import { getMapForLevel } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { type ControlMode, type InputPulse, useInput } from './platform/input.ts'
-import { isSideView, openingZoom } from './scene/cameraPose.ts'
+import { openingZoom } from './scene/cameraPose.ts'
 import { IS_COMPACT_MOBILE_GPU } from './scene/mobileProfile.ts'
 import { SceneController, SceneLighting, ScenePostProcessing } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/sceneTypes.ts'
@@ -127,10 +127,10 @@ export function Game({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new match resets the view.
   useLayoutEffect(() => {
     panOffsetRef.current = { x: 0, z: 0 }
-    zoomRef.current = openingZoom(
-      activeMap.paths,
-      isSideView(globalThis.innerWidth, globalThis.innerHeight),
-    )
+    zoomRef.current = openingZoom(activeMap.paths, {
+      width: globalThis.innerWidth,
+      height: globalThis.innerHeight,
+    })
     dragMovedRef.current = false
   }, [matchKey, activeMap, panOffsetRef, zoomRef, dragMovedRef])
   const activeBiome = BIOME_PALETTES[activeMap.biome]
