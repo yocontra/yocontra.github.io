@@ -49,6 +49,7 @@ export function spawnPatronOrder(ctx: SceneActionContext): void {
     holdingKeepsake: ctx.refs.trayRef.current.some((it) => it.kind === 'keepsake'),
     forceVip: ctx.config.shiftCfg.vipGuaranteed && !s.vipSpawned && s.served >= 2,
     assistOn: ctx.config.assistOnRef.current,
+    helped: ctx.config.careHelpRef.current,
   })
   if (newOrder.archetype === 'vip') {
     s.vipSpawned = true
@@ -240,6 +241,18 @@ export function stepFamiliarAi(ctx: SceneActionContext, dt: number, elapsedTime:
   }
   const hoverY = isFamiliarOverObstacle(catPos.x, catPos.z, ctx.config.mapLayout) ? 1.55 : 0.18
   catPos.y = approach(catPos.y, hoverY, 8, dt)
+}
+
+/** The clock, the score and the shards stay as they were. */
+export function continueLostShift(ctx: SceneActionContext): void {
+  const s = ctx.refs.simRef.current
+  s.finished = false
+  s.harmony = s.maxHarmony / 2
+  ctx.refs.ordersRef.current = ctx.refs.ordersRef.current.map((order) => ({
+    ...order,
+    patience: order.maxPatience,
+  }))
+  ctx.patch({ orders: ctx.refs.ordersRef.current })
 }
 
 export function checkShiftEnd(ctx: SceneActionContext, waitingPatronsCount: number): boolean {

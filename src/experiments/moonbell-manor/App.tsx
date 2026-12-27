@@ -126,6 +126,7 @@ export default function App() {
           moonCycle={moonCycle}
           dailyProfile={c.dailyProfile}
           assistOnRef={c.assistOnRef}
+          careHelpRef={c.careHelpRef}
           onHudUpdate={c.setHud}
           onShiftComplete={c.handleShiftComplete}
           onContractEvent={c.handleContractEvent}

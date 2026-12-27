@@ -48,12 +48,12 @@ export const CONFIG = {
   primaryColor: col('#f5b041', 'Primary Color', 'THEME'),
   fontFamily: str("'Lora', Georgia, 'Times New Roman', serif", 'Font Family', 'THEME'),
   ambientColor: col('#6a5d96', 'Ambient Light Color', 'Visuals'),
-  ambientIntensity: num(1.55, 'Ambient Intensity', 'Visuals', [1.2, 4, 0.1]),
-  sunColor: col('#ffe0aa', 'Sun Color', 'Visuals'),
-  sunIntensity: num(3.15, 'Sun Intensity', 'Visuals', [2.5, 8, 0.2]),
+  ambientIntensity: num(0.5, 'Ambient Intensity', 'Visuals', [0.2, 4, 0.1]),
+  sunColor: col('#ffcf96', 'Sun Color', 'Visuals'),
+  sunIntensity: num(2.6, 'Sun Intensity', 'Visuals', [2.5, 8, 0.2]),
   hemiSkyColor: col('#7f9ed8', 'Hemisphere Sky Color', 'Visuals'),
   hemiGroundColor: col('#855632', 'Hemisphere Ground Color', 'Visuals'),
-  hemiIntensity: num(1.3, 'Hemisphere Intensity', 'Visuals', [0.6, 2.5, 0.1]),
+  hemiIntensity: num(0.7, 'Hemisphere Intensity', 'Visuals', [0.2, 2.5, 0.1]),
 
   gravity: num(-18, 'Gravity', 'Physics', [-30, -5, 1]),
 

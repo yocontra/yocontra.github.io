@@ -1,7 +1,7 @@
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { memo, useRef } from 'react'
-import { DoubleSide, type Group, type Mesh } from 'three'
+import type { Group, Mesh } from 'three'
 import { TEA_META } from '../config/catalog.ts'
 import type { MapLayoutDef } from '../config/maps.ts'
 import type { MoonbellOnboardingStep, Position3D } from '../types.ts'
@@ -67,8 +67,12 @@ function PulsingFloorCue({
         rotation={[-Math.PI / 2, 0, 0]}
         raycast={() => null}
       >
-        <ringGeometry args={[radius, radius + 0.16, 32]} />
-        <meshBasicMaterial color={accent} transparent opacity={0.72} side={DoubleSide} />
+        <ringGeometry args={[radius + 0.05, radius + 0.105, 64]} />
+        <meshBasicMaterial color={accent} transparent opacity={0.95} />
+        <mesh position={[0, 0, -0.01]} raycast={() => null}>
+          <circleGeometry args={[radius + 0.05, 64]} />
+          <meshBasicMaterial color={accent} transparent opacity={0.13} depthWrite={false} />
+        </mesh>
       </mesh>
       {showHtml ? (
         <Html
@@ -101,8 +105,8 @@ function PlayerBellHalo({ refs, showHtml }: { refs: SceneRefs; showHtml: boolean
   return (
     <group ref={grpRef}>
       <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-        <ringGeometry args={[1.05, 1.24, 32]} />
-        <meshBasicMaterial color="#5eead4" transparent opacity={0.68} side={DoubleSide} />
+        <ringGeometry args={[1.12, 1.18, 72]} />
+        <meshBasicMaterial color="#2dd4bf" transparent opacity={0.95} />
       </mesh>
       {showHtml ? (
         <Html position={[0, 2.35, 0]} center zIndexRange={[8, 0]} style={{ pointerEvents: 'none' }}>
@@ -145,7 +149,7 @@ export const OnboardingSceneCues = memo(function OnboardingSceneCuesInner({
     primaryCue = {
       pos: [cPos[0], 0.04, cPos[2] + 0.95],
       label: `BREW ${TEA_META[wantedTea].shortLabel.toUpperCase()}`,
-      accent: '#f6da92',
+      accent: '#fbbf24',
       textColor: '#fef9c3',
       // Above the vessel, so the label never hides the thing to walk to.
       yOffset: 3.2,

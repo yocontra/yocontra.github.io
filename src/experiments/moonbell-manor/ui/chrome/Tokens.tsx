@@ -228,6 +228,51 @@ export const ModalBtn = (pr: ModalBtnSpec) => (
   </button>
 )
 
+/** A daily reward: what it gives, and how many are left today. */
+export const RewardButton = (reward: {
+  title: string
+  detail: string
+  icon: ReactNode
+  onClick: () => void
+}) => (
+  <button
+    type="button"
+    onClick={reward.onClick}
+    className="mb-btn-secondary w-full min-h-[48px] px-3.5 py-2 rounded-[11px] border border-[#e6b04c]/75 flex items-center justify-center gap-3 active:translate-y-[1px]"
+  >
+    {reward.icon}
+    <span className="flex flex-col items-start gap-0.5 text-left">
+      <Dt c="text-[13px] text-[#f6da92] leading-tight">{reward.title}</Dt>
+      <span className="text-[12px] text-[#f7e7c4] leading-tight tabular-nums">{reward.detail}</span>
+    </span>
+  </button>
+)
+
+export interface DoubleShards {
+  readonly shards: number
+  readonly doubled: boolean
+  readonly left: number
+  readonly onDouble: () => void
+}
+
+export const DoubleShardsOffer = ({ shards, doubled, left, onDouble }: DoubleShards) => {
+  if (doubled) {
+    return (
+      <span role="status" className="text-[13px] text-[#89f2e4]">
+        Moon Shards doubled
+      </span>
+    )
+  }
+  return left > 0 && shards > 0 ? (
+    <RewardButton
+      title="Double your Moon Shards"
+      detail={`${formatSignedNumber(shards)} · Left today: ${left}`}
+      icon={<MoonShardIcon size={18} />}
+      onClick={onDouble}
+    />
+  ) : null
+}
+
 export const mBtn = ([label, title, icon, onClick, extra]: readonly [
   string,
   string,

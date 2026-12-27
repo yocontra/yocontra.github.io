@@ -26,11 +26,16 @@ type Lf = [
   [number, number, number],
   [number, number, number]?,
 ]
+/** The room as brass, glass and polish see it: dark, with small warm lamps and tall cool windows. */
 const LIGHTFORMERS: Lf[] = [
-  ['circle', 1.05, '#ffe0aa', 8, [6, 10, 6]],
-  ['rect', 0.78, '#a0c0f5', [12, 6, 1], [-7, 7, -9]],
-  ['ring', 0.72, '#ffab44', 6, [0, 4, -8]],
-  ['rect', 0.42, '#78523c', [16, 16, 1], [0, -5, 0], [Math.PI / 2, 0, 0]],
+  ['rect', 5, '#ffc37a', [1.3, 1.7, 1], [-5, 2, -9.5]],
+  ['rect', 5, '#ffc37b', [1.3, 1.7, 1], [5, 2, -9.5]],
+  ['rect', 5, '#ffc37c', [1.3, 1.7, 1], [-9.5, 2.2, 3]],
+  ['rect', 5, '#ffc37d', [1.3, 1.7, 1], [9.5, 2.2, 3]],
+  ['rect', 2.6, '#8fb4ff', [2.4, 4.8, 1], [-9.5, 3, -4]],
+  ['rect', 2.6, '#8fb4fe', [2.4, 4.8, 1], [9.5, 3, -4]],
+  ['circle', 4, '#ffd9a0', 2.6, [2, 9, 3]],
+  ['rect', 0.3, '#78523c', [16, 16, 1], [0, -5, 0], [Math.PI / 2, 0, 0]],
 ]
 
 type CanvasGlFactory = Extract<
