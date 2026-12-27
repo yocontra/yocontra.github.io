@@ -12,7 +12,7 @@ import { openingZoom } from './scene/cameraPose.ts'
 import { IS_COMPACT_MOBILE_GPU } from './scene/mobileProfile.ts'
 import { SceneController, SceneLighting, ScenePostProcessing } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/sceneTypes.ts'
-import { useCanvasGestures } from './scene/useCanvasGestures.ts'
+import { clampZoom, useCanvasGestures } from './scene/useCanvasGestures.ts'
 
 type Fn<T> = T extends (...a: infer A) => infer R ? (...a: A) => R : never
 type CanvasGlFactory = Fn<NonNullable<React.ComponentProps<typeof Canvas>['gl']>>
@@ -127,12 +127,29 @@ export function Game({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new match resets the view.
   useLayoutEffect(() => {
     panOffsetRef.current = { x: 0, z: 0 }
-    // The canvas fills this container, which is shorter than the window by the HUD header.
-    zoomRef.current = openingZoom(activeMap.paths, {
-      width: containerRef.current?.clientWidth ?? globalThis.innerWidth,
-      height: containerRef.current?.clientHeight ?? globalThis.innerHeight,
-    })
     dragMovedRef.current = false
+    const container = containerRef.current
+    if (!container) {
+      return undefined
+    }
+    // The canvas fills this container, which is shorter than the window by the HUD header.
+    const fitZoom = () =>
+      openingZoom(activeMap.paths, {
+        width: container.clientWidth,
+        height: container.clientHeight,
+      })
+    let fitted = fitZoom()
+    zoomRef.current = fitted
+    // A turned phone or a resized window keeps the player's zoom relative to the new fit.
+    const observer = new ResizeObserver(() => {
+      const next = fitZoom()
+      if (next !== fitted) {
+        zoomRef.current = clampZoom((zoomRef.current * next) / fitted)
+        fitted = next
+      }
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
   }, [matchKey, activeMap, panOffsetRef, zoomRef, dragMovedRef])
   const activeBiome = BIOME_PALETTES[activeMap.biome]
   const bgColor = activeBiome.fogColor

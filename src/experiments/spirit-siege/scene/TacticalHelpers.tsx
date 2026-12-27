@@ -267,14 +267,14 @@ export function TacticalCameraController(p: {
       p.titleSeenRef.current = true
       return
     }
+    let cut = false
     if (p.titleSeenRef.current) {
       p.titleSeenRef.current = false
       _flightFrom.position.copy(camera.position)
       _flightFrom.rotation.copy(camera.quaternion)
       _flightFrom.fov = (camera as PerspectiveCamera).fov
-      flightLeft.current = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-        ? 0
-        : INTRO_SECONDS
+      cut = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+      flightLeft.current = cut ? 0 : INTRO_SECONDS
     }
     if (!p.isPaused) {
       const [a, spd] = [p.inputRef.current.actions, getConfig('cameraPanSpeed') * dt]
@@ -327,7 +327,7 @@ export function TacticalCameraController(p: {
     setFov(camera, pose.fov)
     camera.position.lerp(
       _camDesired.set(pose.position[0] + shakeX, pose.position[1] + shakeY, pose.position[2]),
-      Math.min(1, 8.5 * dt),
+      cut ? 1 : Math.min(1, 8.5 * dt),
     )
     camera.lookAt(_camTarget.setX(pose.target[0] + shakeX * 0.5))
   })

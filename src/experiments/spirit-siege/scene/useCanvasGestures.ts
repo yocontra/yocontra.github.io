@@ -16,7 +16,7 @@ export const MIN_CAMERA_ZOOM = 0.48
 export const MAX_CAMERA_ZOOM = 1.58
 
 const EMPTY_DRAG: DragState = { id: null, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: false }
-const clampZoom = (next: number) => MathUtils.clamp(next, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM)
+export const clampZoom = (next: number) => MathUtils.clamp(next, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM)
 
 function twoTouchMetrics(touches: TouchList) {
   const [t0, t1] = [touches[0], touches[1]]

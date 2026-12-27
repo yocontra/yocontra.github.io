@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { BufferGeometry, InstancedMesh, Mesh, MeshBasicMaterial } from 'three'
 import { CatmullRomCurve3, DoubleSide, Object3D, TubeGeometry, Vector3 } from 'three'
 import { mulberry32 } from '../../../shared/utils/random.ts'
@@ -89,6 +89,14 @@ export function AnimatedFountain({ x, z }: { x: number; z: number }) {
       jetMat: createFountainJetShaderMaterial(),
     }
   }, [])
+  useEffect(
+    () => () => {
+      for (const item of [...jetGeoms, basinWaterMat, jetMat]) {
+        item.dispose()
+      }
+    },
+    [jetGeoms, basinWaterMat, jetMat],
+  )
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()

@@ -176,6 +176,7 @@ function MoonlitTerrainImpl({
 }) {
   const palette = BIOME_PALETTES[biome]
   const hitGeom = useMemo(() => buildHitPlane(seed), [seed])
+  useEffect(() => () => hitGeom.dispose(), [hitGeom])
   return (
     <group>
       <GlbModel
