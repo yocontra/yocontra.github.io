@@ -6,17 +6,9 @@ import { TILE_SIZE } from '../../simulation/paths.ts'
 import type { HouseMapDef, OverpassDef } from '../../types.ts'
 import { type GlbInstance, InstancedGlb } from '../assets/glbModels.ts'
 import { P } from '../partBuilders.tsx'
-import {
-  BOLLARD_OUT,
-  buildRoadAndCurves,
-  PATH_PIECES,
-  type PathPiece,
-  pathPiece,
-  type RoadTileEntry,
-  sampleGuideWispPos,
-  tileMix,
-} from './cobblePathHelpers.ts'
+import { buildRoadAndCurves, type RoadTileEntry, sampleGuideWispPos } from './cobblePathHelpers.ts'
 import { OverpassViaductBridge } from './OverpassBridge.tsx'
+import { BOLLARD_OUT, PATH_PIECES, type PathPiece, pathPiece, tileMix } from './pathPieces.ts'
 
 interface TileInstanceBuckets {
   pieces: Record<PathPiece, GlbInstance[]>

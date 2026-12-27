@@ -3,11 +3,10 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { STORY_MAPS } from '../src/experiments/spirit-siege/config/maps.ts'
 import {
-  buildRoadAndCurves,
   PATH_PIECES,
   pathPiece,
   tileMix,
-} from '../src/experiments/spirit-siege/scene/world/cobblePathHelpers.ts'
+} from '../src/experiments/spirit-siege/scene/world/pathPieces.ts'
 
 /** The open sides of each piece as env_path.py builds it. */
 const BUILT_OPEN = {
@@ -21,13 +20,18 @@ const BUILT_OPEN = {
 } as const
 /** A quarter turn about +Y takes east to north. */
 const TURN: Record<string, string> = { e: 'n', n: 'w', w: 's', s: 'e' }
-const order = (sides: string) => ['n', 'e', 's', 'w'].filter((side) => sides.includes(side)).join('')
+const order = (sides: string) =>
+  ['n', 'e', 's', 'w'].filter((side) => sides.includes(side)).join('')
 
 describe('Spirit Siege path pieces', () => {
   it('opens each piece where the road does', () => {
     for (let mask = 1; mask < 16; mask++) {
       const open = { n: !!(mask & 8), e: !!(mask & 4), s: !!(mask & 2), w: !!(mask & 1) }
-      const want = order(Object.entries(open).flatMap(([side, on]) => (on ? [side] : [])).join(''))
+      const want = order(
+        Object.entries(open)
+          .flatMap(([side, on]) => (on ? [side] : []))
+          .join(''),
+      )
       for (let hash = -20; hash < 20; hash++) {
         const [piece, turns] = pathPiece(open, hash)
         let sides: string = BUILT_OPEN[piece]
@@ -39,13 +43,14 @@ describe('Spirit Siege path pieces', () => {
     }
   })
 
-  it('mixes the straights on every estate', () => {
-    for (const map of STORY_MAPS) {
-      const { roadTiles } = buildRoadAndCurves(map.paths, map.overpasses ?? [])
-      const used = new Set(roadTiles.map((t) => pathPiece(t, tileMix(t.col, t.row))[0]))
-      for (const piece of ['tile', 'tile-b', 'tile-c', 'corner', 'end'] as const) {
-        expect(used.has(piece)).toBe(true)
-      }
+  it('does not repeat the straights along a road', () => {
+    const road = { n: false, e: true, s: false, w: true }
+    for (let row = -8; row <= 8; row++) {
+      const looks = Array.from({ length: 16 }, (_, i) =>
+        pathPiece(road, tileMix(i - 8, row)).join(),
+      )
+      expect(new Set(looks).size).toBeGreaterThan(3)
+      expect(looks.slice(3).join()).not.toBe(looks.slice(0, -3).join())
     }
   })
 
