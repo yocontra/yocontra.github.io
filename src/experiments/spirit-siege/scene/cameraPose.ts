@@ -4,7 +4,7 @@
 const SIDE_ASPECT = 0.85
 const SIDE_FOV = 45
 /** How far the view centre moves toward the side camera, to clear the dock. */
-const SIDE_BIAS = 3.4
+const SIDE_BIAS = 5.2
 export const INTRO_SECONDS = 1.5
 
 export interface CameraPose {
@@ -41,7 +41,8 @@ export const screenToGround = (
 /**
  * The estates are wide: ghosts enter at the left and walk to a manor at the right or the
  * centre. On a portrait screen the camera stands at the manor's end, so that the long axis
- * runs down the glass and fills it.
+ * runs down the glass and fills it. It looks down at 50 degrees: steeper shows only the
+ * manor's roof.
  */
 export function tacticalPose(
   pan: { x: number; z: number },
@@ -54,7 +55,7 @@ export function tacticalPose(
     const reach = zoom * Math.max(0.84, 0.517 / Math.min(aspect, 0.75))
     const x = pan.x + SIDE_BIAS
     return {
-      position: [x + 21.5 * reach, 40 * reach, pan.z],
+      position: [x + 29.2 * reach, 34.8 * reach, pan.z],
       target: [x, 0, pan.z],
       fov: SIDE_FOV,
     }
