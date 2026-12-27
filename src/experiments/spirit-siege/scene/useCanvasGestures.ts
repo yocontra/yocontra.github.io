@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef } from 'react'
 import { MathUtils } from 'three'
 import type { GameState } from '../types.ts'
+import { isSideView, screenToGround } from './cameraPose.ts'
 
 interface DragState {
   id: number | null
@@ -35,8 +36,10 @@ function twoPointerDist(pointers: Map<number, { x: number; y: number }>) {
 }
 
 function clampPanOffset(pan: { x: number; z: number }, dx: number, dy: number, panScale: number) {
-  pan.x = MathUtils.clamp(pan.x - dx * panScale, -16, 16)
-  pan.z = MathUtils.clamp(pan.z - dy * panScale, -11, 11)
+  const side = isSideView(globalThis.innerWidth, globalThis.innerHeight)
+  const move = screenToGround(dx * panScale, dy * panScale, side)
+  pan.x = MathUtils.clamp(pan.x - move.x, -16, 16)
+  pan.z = MathUtils.clamp(pan.z - move.z, -11, 11)
 }
 
 interface GestureRefs {

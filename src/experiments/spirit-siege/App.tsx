@@ -38,7 +38,7 @@ function SiegeViewport({
   return (
     <div className="flex-1 w-full min-h-0 relative bg-[#120d19] overflow-hidden">
       <Game
-        key={c.gameKey}
+        matchKey={c.gameKey}
         onRendered={onRendered}
         onMode={c.setControlMode}
         onPulse={c.handleControlPulse}

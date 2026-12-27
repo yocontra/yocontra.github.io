@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 import { TOWER_ORDER } from '../config/towers.ts'
 import type { GameControlApi } from '../simulation/types.ts'
 import type { ActiveSubModal, GameState, HudSnapshot, PerkId, TowerType } from '../types.ts'
@@ -32,15 +32,14 @@ function dispatchActionHotkey(key: string, hud: HudSnapshot, api: GameControlApi
   }
 }
 
-export function useGameplayShortcuts({
-  gameStateRef,
-  gameApiRef,
-  isSimPaused,
-  hud,
-  onToggleQuickBuild,
-}: GameplayShortcutsOptions): void {
+export function useGameplayShortcuts(options: GameplayShortcutsOptions): void {
+  const optionsRef = useRef(options)
+  optionsRef.current = options
+  // One listener for the whole session. A key press can re-render the HUD while
+  // the event is still in flight; a listener attached anew then misses the key.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
+      const { gameStateRef, gameApiRef, isSimPaused, hud, onToggleQuickBuild } = optionsRef.current
       if (gameStateRef.current.status !== 'PLAYING' || isSimPaused) {
         return
       }
@@ -70,7 +69,7 @@ export function useGameplayShortcuts({
     }
     globalThis.addEventListener('keydown', onKeyDown)
     return () => globalThis.removeEventListener('keydown', onKeyDown)
-  }, [gameStateRef, gameApiRef, isSimPaused, hud, onToggleQuickBuild])
+  }, [])
 }
 
 export function isModalBlocking(o: {

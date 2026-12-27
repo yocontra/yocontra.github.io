@@ -1,6 +1,6 @@
 import { Html } from '@react-three/drei'
 import { memo, useEffect, useMemo } from 'react'
-import { AdditiveBlending, type CanvasTexture, DoubleSide, type Mesh } from 'three'
+import { AdditiveBlending, type CanvasTexture, DoubleSide, type Mesh, Vector2 } from 'three'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics } from '../platform/haptics.ts'
 import {
@@ -9,6 +9,7 @@ import {
   MAX_POOLS,
   MAX_PROJECTILES,
   MAX_RINGS,
+  MAX_SOULS,
 } from '../simulation/types.ts'
 import type { CalloutKind } from '../types.ts'
 import { getSharedModelAssets } from './assets/index.ts'
@@ -22,6 +23,18 @@ import type {
   SceneInnerProps,
 } from './sceneTypes.ts'
 import type { SceneControllerState } from './useSceneControllerLogic.ts'
+
+/** A sheet-ghost outline, from the hem to the crown (radius, height). */
+const SOUL_PROFILE = [
+  [0.0, 0],
+  [0.06, 0.18],
+  [0.16, 0.5],
+  [0.28, 0.86],
+  [0.37, 1.16],
+  [0.36, 1.38],
+  [0.24, 1.55],
+  [0.0, 1.62],
+].map(([r, h]) => new Vector2(r, h))
 
 const CALLOUT_SVG: Record<CalloutKind, string> = {
   armor:
@@ -301,6 +314,22 @@ const PoolVisuals = memo(function PoolVisualsImpl({ refs }: { refs: PoolVisualRe
         additive
         target={refs.ringMeshRefs}
       />
+      <instancedMesh
+        ref={refs.soulMeshRef}
+        args={[undefined, undefined, MAX_SOULS]}
+        count={0}
+        frustumCulled={false}
+        raycast={() => null}
+      >
+        <latheGeometry args={[SOUL_PROFILE, 14]} />
+        <meshBasicMaterial
+          color="#ffffff"
+          transparent
+          depthWrite={false}
+          side={DoubleSide}
+          blending={AdditiveBlending}
+        />
+      </instancedMesh>
     </group>
   )
 })

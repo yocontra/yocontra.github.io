@@ -1,5 +1,5 @@
 import { getConfig } from '../config/rules.ts'
-import type { GhostType, TowerBranch } from '../types.ts'
+import type { GhostInstance, GhostType, TowerBranch } from '../types.ts'
 import {
   type AcidPoolItem,
   type BeamItem,
@@ -8,10 +8,13 @@ import {
   MAX_POOLS,
   MAX_PROJECTILES,
   MAX_RINGS,
+  MAX_SOULS,
   type ParticleItem,
   type ProjectileItem,
   type ShockRingItem,
   type SimulationState,
+  SOUL_LIFE,
+  type SoulItem,
 } from './types.ts'
 
 const zeros = (keys: string) => Object.fromEntries(keys.split(' ').map((k) => [k, 0]))
@@ -70,6 +73,15 @@ const mkBeam = (): BeamItem =>
     maxLife: 0.14,
     color: '#c084fc',
   }) as unknown as BeamItem
+const mkSoul = (): SoulItem => ({
+  active: false,
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  scale: 1,
+  life: 0,
+})
 const mkRing = (): ShockRingItem =>
   ({
     ...zeros('x z life'),
@@ -131,6 +143,7 @@ export function createInitialSimulationState(
     particles: Array.from({ length: MAX_PARTICLES }, mkPart),
     beams: Array.from({ length: MAX_BEAMS }, mkBeam),
     rings: Array.from({ length: MAX_RINGS }, mkRing),
+    souls: Array.from({ length: MAX_SOULS }, mkSoul),
     callouts: [],
     metaPending: false,
     stageEnded: false,
@@ -282,6 +295,22 @@ export function spawnBeamInPool(
       })
     }
     ;[px, py, pz] = [nx, ny, nz]
+  }
+}
+
+export function releaseSoulInPool(souls: readonly SoulItem[], g: GhostInstance): void {
+  const soul = souls.find((s) => !s.active)
+  if (soul) {
+    const isGiant = g.type === 'boss' || g.type === 'ship' || g.type === 'dreadnought'
+    Object.assign(soul, {
+      active: true,
+      x: g.x,
+      y: g.y,
+      z: g.z,
+      yaw: g.yaw,
+      scale: isGiant ? 1.9 : 1,
+      life: SOUL_LIFE,
+    })
   }
 }
 

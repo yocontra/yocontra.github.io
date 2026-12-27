@@ -106,6 +106,7 @@ function useSceneRuntimeBundle(
         particleMeshRef: { current: null },
         beamSlotRefs: { current: [] },
         ringMeshRefs: { current: [] },
+        soulMeshRef: { current: null },
         poolMeshRefs: { current: [] },
         goldenWispGroupRef: { current: null },
       },

@@ -153,9 +153,11 @@ export function DistantSkyAndMoonbeams({
 
   const cloudTex = useMemo(() => createCloudTexture(), [])
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ camera, clock }, delta) => {
     const t = clock.getElapsedTime()
     moonbeamMat.uniforms.uTime.value = t
+    // The low title camera looks through the beams, which would veil the manor.
+    moonbeamMat.visible = camera.position.y > 16
     if (cloudGroupRef.current) {
       cloudGroupRef.current.rotation.y += delta * 0.012
     }

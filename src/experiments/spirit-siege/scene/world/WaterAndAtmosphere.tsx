@@ -268,7 +268,7 @@ export function DriftingAtmosphere({ biome }: { biome: HouseMapDef['biome'] }) {
         frustumCulled={false}
         raycast={() => null}
       >
-        <octahedronGeometry args={[0.095, 0]} />
+        <octahedronGeometry args={[0.048, 0]} />
         <meshBasicMaterial color={PARTICLE_COLORS[biome]} transparent opacity={0.84} />
       </instancedMesh>
       <instancedMesh

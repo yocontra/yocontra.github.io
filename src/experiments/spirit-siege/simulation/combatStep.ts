@@ -2,7 +2,7 @@ import { GHOST_SPECS } from '../config/ghosts.ts'
 import type { CalloutKind, GhostInstance, GhostType } from '../types.ts'
 import { type DamageEvalOpts, evaluateGhostDamage } from './combat.ts'
 import { computeKillCoins } from './economy.ts'
-import { nextSimRandom, spawnBurstInPool, spawnRingInPool } from './engine.ts'
+import { nextSimRandom, releaseSoulInPool, spawnBurstInPool, spawnRingInPool } from './engine.ts'
 import type { SimContext, SimEvent, SimulationState } from './types.ts'
 import { createGhostInstance } from './waves.ts'
 
@@ -256,6 +256,7 @@ function handleGhostBanished(
 ): void {
   const { sim, events } = env
   sim.totalGhostsStopped += 1
+  releaseSoulInPool(sim.souls, ghost)
   const srcTower = opts?.sourceTowerId
     ? sim.towers.find((t) => t.id === opts.sourceTowerId)
     : undefined

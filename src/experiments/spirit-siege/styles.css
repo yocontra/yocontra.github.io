@@ -425,3 +425,47 @@
     }
   }
 }
+
+/* A number that changed settles into its chip. */
+@keyframes ssNumberPop {
+  from {
+    opacity: 0.45;
+    transform: translateY(-4px);
+  }
+}
+.ss-number-pop {
+  display: inline-block;
+  animation: ssNumberPop 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* An earned star drops onto its socket. Set --i to its place in the row. */
+@keyframes ssStarLand {
+  from {
+    opacity: 0;
+    transform: scale(2.6) rotate(-50deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.86) rotate(6deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ss-star-land {
+  display: grid;
+}
+.ss-star-land > * {
+  grid-area: 1 / 1;
+}
+.ss-star-land > :last-child {
+  animation: ssStarLand 380ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 250ms - 78ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-number-pop,
+  .ss-star-land > :last-child {
+    animation: none;
+  }
+}

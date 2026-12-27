@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, PCFShadowMap, WebGLRenderer } from 'three'
 import { getHostBridge } from '../shared/host/bridge.ts'
 import { attachWebGlContextLossReporter, canCreateWebGLContext } from '../shared/platform/webgl.ts'
@@ -8,6 +8,7 @@ import { BIOME_PALETTES } from './config/biomes.ts'
 import { getMapForLevel } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { type ControlMode, type InputPulse, useInput } from './platform/input.ts'
+import { isSideView, openingZoom } from './scene/cameraPose.ts'
 import { IS_COMPACT_MOBILE_GPU } from './scene/mobileProfile.ts'
 import { SceneController, SceneLighting, ScenePostProcessing } from './scene/SceneController.tsx'
 import type { GameProps } from './scene/sceneTypes.ts'
@@ -46,8 +47,11 @@ export function Game({
   onRendered,
   onMode,
   onPulse,
+  matchKey,
   ...props
 }: GameProps & {
+  /** A new value starts a new match. The canvas and its GPU assets stay. */
+  matchKey: number
   onRendered?: (ready: true) => void
   onMode?: (mode: ControlMode) => void
   onPulse?: (pulse: InputPulse) => void
@@ -75,6 +79,7 @@ export function Game({
     isPaused: props.isPaused,
     gameStateRef: props.gameStateRef,
   })
+  const titleSeenRef = useRef(false)
 
   const createGlRenderer = useCallback<CanvasGlFactory>((defaultProps) => {
     try {
@@ -119,6 +124,15 @@ export function Game({
     () => getMapForLevel(props.gameState.level, props.dailyTwist),
     [props.gameState.level, props.dailyTwist],
   )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new match resets the view.
+  useLayoutEffect(() => {
+    panOffsetRef.current = { x: 0, z: 0 }
+    zoomRef.current = openingZoom(
+      activeMap.paths,
+      isSideView(globalThis.innerWidth, globalThis.innerHeight),
+    )
+    dragMovedRef.current = false
+  }, [matchKey, activeMap, panOffsetRef, zoomRef, dragMovedRef])
   const activeBiome = BIOME_PALETTES[activeMap.biome]
   const bgColor = activeBiome.fogColor
   const [fogNear, fogFar] = props.dailyTwist === 'foggy_night' ? [24, 52] : [32, 68]
@@ -144,7 +158,9 @@ export function Game({
               <SceneLighting activeBiome={activeBiome} shadowMapSize={SHADOW_MAP_SIZE} />
               <FirstFrame onRendered={onRendered} />
               <SceneController
+                key={matchKey}
                 {...props}
+                titleSeenRef={titleSeenRef}
                 inputRef={inputRef}
                 panOffsetRef={panOffsetRef}
                 zoomRef={zoomRef}

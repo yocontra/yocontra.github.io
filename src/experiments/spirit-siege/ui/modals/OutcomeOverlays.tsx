@@ -1,5 +1,5 @@
 import { Home, Play, RotateCw, Trophy } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { formatNumber, formatSignedNumber } from '../../../shared/utils/format.ts'
 import { TOTAL_STORY_LEVELS } from '../../config/rules.ts'
 import { gameAudio } from '../../platform/audio.ts'
@@ -131,11 +131,10 @@ function OutcomeCard(p: OutcomeCardProps) {
       {p.tone === 'victory' ? (
         <div className="flex items-center justify-center gap-2">
           {[1, 2, 3].map((s) => (
-            <MasteryStarIcon
-              key={s}
-              filled={s <= (p.stars ?? 3)}
-              size={p.title === 'House Safe!' ? 34 : 36}
-            />
+            <span key={s} className="ss-star-land" style={{ '--i': s } as CSSProperties}>
+              <MasteryStarIcon filled={false} size={36} />
+              {s <= (p.stars ?? 3) ? <MasteryStarIcon filled={true} size={36} /> : null}
+            </span>
           ))}
         </div>
       ) : null}

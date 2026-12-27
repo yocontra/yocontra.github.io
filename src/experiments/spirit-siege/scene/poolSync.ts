@@ -15,10 +15,13 @@ import {
   type ProjectileItem,
   type ShockRingItem,
   type SimulationState,
+  SOUL_LIFE,
+  type SoulItem,
 } from '../simulation/types.ts'
 import type { BeamVisualSlot, PoolVisualRefs } from './sceneTypes.ts'
 
 const [_dummyObj, _tmpColor, _quat] = [new Object3D(), new Color(), new Quaternion()]
+const [_soul, _soulColor] = [new Object3D(), new Color()]
 const [_vecA, _vecB, _upVec] = [new Vector3(), new Vector3(), new Vector3(0, 1, 0)]
 
 export function initParticleInstancedMesh(mesh: InstancedMesh | null): void {
@@ -182,6 +185,41 @@ export function syncActiveRings(
     mat.color.set(r.color)
     mat.opacity = (1 - progress) * 0.92
   })
+}
+
+/** A quick lift, then a drift, thinning as it goes. Additive, so dark is gone. */
+export function syncSouls(
+  souls: readonly SoulItem[],
+  mesh: InstancedMesh | null,
+  rawDt: number,
+): void {
+  if (!mesh) {
+    return
+  }
+  let drawn = 0
+  for (const soul of souls) {
+    soul.life -= rawDt
+    soul.active = soul.life > 0
+    if (!soul.active) {
+      continue
+    }
+    const left = Math.min(1, soul.life / SOUL_LIFE)
+    const u = 1 - left
+    const rise = 1 - left * left
+    const thin = soul.scale * (1 - u * u) * (1 - 0.45 * u)
+    _soul.position.set(soul.x, soul.y + 0.15 + rise * 2.7, soul.z)
+    _soul.rotation.set(0, soul.yaw + u * u * 4.6, 0)
+    _soul.scale.set(thin, soul.scale * (1 + 0.75 * rise), thin)
+    _soul.updateMatrix()
+    mesh.setMatrixAt(drawn, _soul.matrix)
+    mesh.setColorAt(drawn, _soulColor.setRGB(0.42 * left, 0.95 * left, 0.86 * left))
+    drawn += 1
+  }
+  mesh.count = drawn
+  mesh.instanceMatrix.needsUpdate = true
+  if (mesh.instanceColor) {
+    mesh.instanceColor.needsUpdate = true
+  }
 }
 
 export function syncShowcasePoolVisuals(

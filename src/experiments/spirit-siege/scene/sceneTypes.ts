@@ -61,6 +61,7 @@ export interface SceneInnerProps extends GameProps {
   panOffsetRef: RefObject<{ x: number; z: number }>
   zoomRef: RefObject<number>
   dragMovedRef: RefObject<boolean>
+  titleSeenRef: RefObject<boolean>
   baseFogNear: number
   baseFogFar: number
 }
@@ -121,6 +122,7 @@ export interface PoolVisualRefs {
   particleMeshRef: RefObject<InstancedMesh | null>
   beamSlotRefs: RefObject<BeamVisualSlot[]>
   ringMeshRefs: RefObject<(Mesh | null)[]>
+  soulMeshRef: RefObject<InstancedMesh | null>
   poolMeshRefs: RefObject<(Mesh | null)[]>
   goldenWispGroupRef: RefObject<Group | null>
 }

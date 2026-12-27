@@ -20,6 +20,8 @@ export const MAX_PROJECTILES = 96
 export const MAX_PARTICLES = 360
 export const MAX_BEAMS = 64
 export const MAX_RINGS = 32
+export const MAX_SOULS = 14
+export const SOUL_LIFE = 0.62
 export const MAX_POOLS = 12
 
 export interface ProjectileItem {
@@ -119,6 +121,17 @@ export interface ShockRingItem {
   color: string
 }
 
+/** A banished ghost's soul, rising and thinning to nothing. */
+export interface SoulItem {
+  active: boolean
+  x: number
+  y: number
+  z: number
+  yaw: number
+  scale: number
+  life: number
+}
+
 export interface SpawnQueueEntry {
   type: GhostType
   delay: number
@@ -171,6 +184,7 @@ export interface SimulationState {
   particles: ParticleItem[]
   beams: BeamItem[]
   rings: ShockRingItem[]
+  souls: SoulItem[]
   callouts: {
     id: number
     text: string

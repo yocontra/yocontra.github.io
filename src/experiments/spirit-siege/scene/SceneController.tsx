@@ -357,6 +357,8 @@ export function SceneController(props: SceneInnerProps) {
         inputRef={props.inputRef}
         panOffsetRef={props.panOffsetRef}
         zoomRef={props.zoomRef}
+        dragMovedRef={props.dragMovedRef}
+        titleSeenRef={props.titleSeenRef}
         camShakeRef={ctrl.runtime.camShakeRef}
         isPaused={props.isPaused}
         isStartMenu={props.gameState.status === 'START'}

@@ -1,6 +1,6 @@
 import { stepFixedSimulation } from '../simulation/step.ts'
 import type { GhostInstance } from '../types.ts'
-import { syncActiveBeams, syncActiveParticles, syncActiveRings } from './poolSync.ts'
+import { syncActiveBeams, syncActiveParticles, syncActiveRings, syncSouls } from './poolSync.ts'
 import { syncAcidPoolsVisuals, syncProjectilesVisuals } from './projectileStep.ts'
 import { dispatchEnvSimEvents, toSimContext, type WaveControlEnv } from './waveControl.ts'
 
@@ -43,4 +43,5 @@ export function stepSimulationFrame(env: WaveControlEnv, delta: number, elapsed:
   syncActiveParticles(sim.particles, poolRefs.particleMeshRef.current, rawDt)
   syncActiveBeams(sim.beams, poolRefs.beamSlotRefs.current, rawDt)
   syncActiveRings(sim.rings, poolRefs.ringMeshRefs.current, rawDt)
+  syncSouls(sim.souls, poolRefs.soulMeshRef.current, rawDt)
 }

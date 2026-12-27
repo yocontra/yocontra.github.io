@@ -1,13 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import {
+  AdditiveBlending,
   BackSide,
   Color,
   DoubleSide,
   type InstancedMesh,
-  type Mesh,
   Object3D,
   PlaneGeometry,
+  type Sprite,
 } from 'three'
 import { createCanvasTexture } from '../../../shared/scene/meshParts.tsx'
 import { mulberry32 } from '../../../shared/utils/random.ts'
@@ -15,7 +16,7 @@ import { BIOME_PALETTES, type BiomePalette } from '../../config/biomes.ts'
 import { getTerrainHeightAt } from '../../simulation/terrain.ts'
 import type { HouseMapDef, MapTileLayout } from '../../types.ts'
 import { GlbModel } from '../assets/glbModels.ts'
-import { linGrad } from '../assets/textures.ts'
+import { linGrad, makeCanvasTex, radGrad } from '../assets/textures.ts'
 import { P } from '../partBuilders.tsx'
 import { buildMoonTexture, buildSkyDomeTexture } from './terrainTextures.ts'
 
@@ -64,15 +65,26 @@ const HazeWall = memo(function HazeWallImpl({
 const STAR_COUNT = 110
 const _starDummy = new Object3D()
 
+/** A glow that falls off to nothing, so the moon has no visible disc around it. */
+const buildMoonHaloTexture = () =>
+  makeCanvasTex((ctx) => {
+    radGrad(
+      ctx,
+      [128, 128, 0, 128, 128],
+      '0:rgba(255,255,255,0.9)|0.26:rgba(255,255,255,0.42)|0.45:rgba(255,255,255,0.15)|0.7:rgba(255,255,255,0.04)|1:rgba(255,255,255,0)',
+    )
+  })
+
 const MoonlitSkyBackdrop = memo(function MoonlitSkyBackdropImpl({
   palette,
 }: {
   palette: BiomePalette
 }) {
   const starsRef = useRef<InstancedMesh>(null)
-  const haloRef = useRef<Mesh>(null)
+  const haloRef = useRef<Sprite>(null)
   const lastStarUpdateRef = useRef(-1)
   const moonTex = useMemo(() => buildMoonTexture(), [])
+  const haloTex = useMemo(buildMoonHaloTexture, [])
   const skyDomeTex = useMemo(() => buildSkyDomeTexture(palette), [palette])
   const stars = useMemo(() => {
     const rng = mulberry32(733)
@@ -91,8 +103,7 @@ const MoonlitSkyBackdrop = memo(function MoonlitSkyBackdropImpl({
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
     if (haloRef.current) {
-      const s = 1 + Math.sin(t * 0.9) * 0.04
-      haloRef.current.scale.set(s, s, 1)
+      haloRef.current.scale.setScalar(30 * (1 + Math.sin(t * 0.9) * 0.04))
     }
     if (lastStarUpdateRef.current >= 0 && t - lastStarUpdateRef.current < 0.065) {
       return
@@ -121,18 +132,18 @@ const MoonlitSkyBackdrop = memo(function MoonlitSkyBackdropImpl({
       <group position={[-18, 22, -32]}>
         {P.x`
           bs 3.9,24,24 | - | ${{ map: moonTex, color: palette.moonColor, fog: false }}
-          bs 8.4,16,16 | - | ${{ color: palette.moonHalo, transparent: true, opacity: 0.06, fog: false, depthWrite: false }}
         `}
-        <mesh ref={haloRef}>
-          <sphereGeometry args={[5.6, 20, 20]} />
-          <meshBasicMaterial
+        <sprite ref={haloRef} scale={30} raycast={() => null}>
+          <spriteMaterial
+            map={haloTex}
             color={palette.moonHalo}
             transparent
-            opacity={0.16}
+            opacity={0.62}
+            blending={AdditiveBlending}
             fog={false}
             depthWrite={false}
           />
-        </mesh>
+        </sprite>
       </group>
       <instancedMesh ref={starsRef} args={[undefined, undefined, STAR_COUNT]} raycast={() => null}>
         <octahedronGeometry args={[1, 0]} />

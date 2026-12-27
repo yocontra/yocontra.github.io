@@ -11,6 +11,7 @@ import {
   MathUtils,
   type Mesh,
   PerspectiveCamera,
+  Quaternion,
   Vector3,
 } from 'three'
 import { getConfig } from '../config/rules.ts'
@@ -18,6 +19,16 @@ import type { InputSnapshot } from '../platform/input.ts'
 import type { Position3D } from '../types.ts'
 import { drawSpokes } from './assets/overlays.ts'
 import { makeCanvasTex, radGrad, strokeArc } from './assets/textures.ts'
+import {
+  computeAspectPull,
+  computeResponsiveFov,
+  easeFlight,
+  INTRO_SECONDS,
+  isSideView,
+  screenToGround,
+  tacticalPose,
+  titlePose,
+} from './cameraPose.ts'
 import { P } from './partBuilders.tsx'
 
 const [_camTarget, _camDesired] = [new Vector3(), new Vector3()]
@@ -166,18 +177,14 @@ export const OnboardingBeacon = memo(function OnboardingBeaconImpl({
   )
 })
 
-const computeResponsiveFov = (aspect: number, baseFov: number) => {
-  if (aspect < 1) {
-    return Math.min(78, baseFov / Math.max(aspect, 0.45) ** 0.43)
-  }
-  return aspect < 1.45 ? Math.min(52, baseFov + (1.45 - aspect) * 9) : baseFov
-}
+const _flightFrom = { position: new Vector3(), rotation: new Quaternion(), fov: 46 }
+const _flightTo = new Quaternion()
 
-const computeAspectPull = (aspect: number, maxP: number, slope: number, fallback = 1) => {
-  if (aspect < 1) {
-    return Math.min(maxP, 1 / Math.sqrt(Math.max(aspect, 0.45)))
+const setFov = (camera: Camera, fov: number) => {
+  if (camera instanceof PerspectiveCamera && Math.abs(camera.fov - fov) > 0.01) {
+    camera.fov = fov
+    camera.updateProjectionMatrix()
   }
-  return aspect < 1.55 ? 1 + (1.55 - aspect) * slope : fallback
 }
 
 function updateShowcaseCam(
@@ -209,27 +216,13 @@ function updateShowcaseCam(
   camera.lookAt(_camTarget)
 }
 
-function stepStartCam(camera: Camera, t: number, dt: number, aspect: number): void {
-  const orbitAngle = t * 0.14
-  let radius = 29
-  if (aspect < 1) {
-    radius = 65.0
-  } else if (aspect < 1.45) {
-    radius = 31.2
-  }
-  _camDesired.set(
-    Math.sin(orbitAngle) * radius * 0.85,
-    (aspect < 1 ? 35.0 : 21.5) + Math.sin(t * 0.25) * 1.4,
-    Math.cos(orbitAngle) * radius * 0.85,
-  )
-  camera.position.lerp(_camDesired, Math.min(1, 2.8 * dt))
-  camera.lookAt(_camTarget.set(aspect < 1 ? 0.8 : 0, 1, -0.5))
-}
-
 export function TacticalCameraController(p: {
   inputRef: RefObject<InputSnapshot>
   panOffsetRef: RefObject<{ x: number; z: number }>
   zoomRef: RefObject<number>
+  dragMovedRef: RefObject<boolean>
+  /** True while the title shot holds the camera; it outlives a match. */
+  titleSeenRef: RefObject<boolean>
   camShakeRef: RefObject<number>
   isPaused: boolean
   isStartMenu: boolean
@@ -241,18 +234,15 @@ export function TacticalCameraController(p: {
 }) {
   const { camera, scene, size } = useThree()
   const baseFov = getConfig('fov')
+  const flightLeft = useRef(0)
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
-    if (camera instanceof PerspectiveCamera) {
-      camera.fov = computeResponsiveFov(aspect, baseFov)
-      camera.updateProjectionMatrix()
-    }
     if (scene.fog instanceof Fog) {
       const fogPull = computeAspectPull(aspect, 1.55, 0.22)
       scene.fog.near = p.baseFogNear * fogPull
       scene.fog.far = p.baseFogFar * fogPull
     }
-  }, [camera, scene, size.width, size.height, baseFov, p.baseFogNear, p.baseFogFar])
+  }, [scene, size.width, size.height, p.baseFogNear, p.baseFogFar])
 
   useFrame(({ clock }, delta) => {
     const [dt, t, aspect] = [
@@ -261,6 +251,7 @@ export function TacticalCameraController(p: {
       size.width / Math.max(1, size.height),
     ]
     if (p.houseShowcaseMode) {
+      setFov(camera, computeResponsiveFov(aspect, baseFov))
       return updateShowcaseCam(camera, t, dt, {
         aspect,
         housePos: p.housePos,
@@ -268,18 +259,39 @@ export function TacticalCameraController(p: {
       })
     }
     if (p.isStartMenu) {
-      return stepStartCam(camera, t, dt, aspect)
+      const pose = titlePose(t, size, { position: p.housePos, doorYaw: p.houseDoorYaw }, baseFov)
+      setFov(camera, pose.fov)
+      _camDesired.set(...pose.position)
+      camera.position.lerp(_camDesired, p.titleSeenRef.current ? Math.min(1, 2.8 * dt) : 1)
+      camera.lookAt(_camTarget.set(...pose.target))
+      p.titleSeenRef.current = true
+      return
     }
+    if (p.titleSeenRef.current) {
+      p.titleSeenRef.current = false
+      _flightFrom.position.copy(camera.position)
+      _flightFrom.rotation.copy(camera.quaternion)
+      _flightFrom.fov = (camera as PerspectiveCamera).fov
+      flightLeft.current = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? 0
+        : INTRO_SECONDS
+    }
+    const side = isSideView(size.width, size.height)
     if (!p.isPaused) {
       const [a, spd] = [p.inputRef.current.actions, getConfig('cameraPanSpeed') * dt]
       const panRoom = 1 / Math.max(0.65, Math.min(1, p.zoomRef.current))
+      const step = screenToGround(
+        (Number(a.right) - Number(a.left)) * spd,
+        (Number(a.down) - Number(a.up)) * spd,
+        side,
+      )
       p.panOffsetRef.current.x = MathUtils.clamp(
-        p.panOffsetRef.current.x + (Number(a.right) - Number(a.left)) * spd,
+        p.panOffsetRef.current.x + step.x,
         -13 * panRoom,
         13 * panRoom,
       )
       p.panOffsetRef.current.z = MathUtils.clamp(
-        p.panOffsetRef.current.z + (Number(a.down) - Number(a.up)) * spd,
+        p.panOffsetRef.current.z + step.z,
         -8.5 * panRoom,
         8.5 * panRoom,
       )
@@ -294,24 +306,34 @@ export function TacticalCameraController(p: {
     const shake = p.camShakeRef.current
     const [shakeX, shakeY] =
       shake > 0 ? [Math.sin(t * 62) * 0.34 * shake, Math.cos(t * 54) * 0.22 * shake] : [0, 0]
-    const isShort = aspect > 1.85 && size.height < 460
-    const portraitPull = aspect < 0.72 ? 1.38 : 1
-    const zScale =
-      computeAspectPull(aspect, 1.52, 0.24, isShort ? 1.08 : 1) * portraitPull * p.zoomRef.current
-    let dockBiasZ = Number(isShort) * 0.75
-    if (aspect < 0.72) {
-      dockBiasZ = 0.55
-    } else if (aspect < 1) {
-      dockBiasZ = 1.15
+    const pose = tacticalPose(p.panOffsetRef.current, p.zoomRef.current, size, {
+      fov: baseFov,
+      x: getConfig('cameraX'),
+      y: getConfig('cameraY'),
+      z: getConfig('cameraZ'),
+    })
+    _camDesired.set(...pose.position)
+    _camTarget.set(...pose.target)
+    if (p.dragMovedRef.current) {
+      flightLeft.current = 0
     }
-    const { x: px, z: pz } = p.panOffsetRef.current
-    _camDesired.set(
-      px + getConfig('cameraX') * zScale + shakeX,
-      getConfig('cameraY') * zScale + shakeY,
-      pz + dockBiasZ + getConfig('cameraZ') * zScale,
+    flightLeft.current = Math.max(0, flightLeft.current - dt)
+    if (flightLeft.current > 0) {
+      const k = easeFlight(1 - flightLeft.current / INTRO_SECONDS)
+      camera.position.copy(_camDesired)
+      camera.lookAt(_camTarget)
+      _flightTo.copy(camera.quaternion)
+      camera.position.lerpVectors(_flightFrom.position, _camDesired, k)
+      camera.quaternion.slerpQuaternions(_flightFrom.rotation, _flightTo, k)
+      setFov(camera, MathUtils.lerp(_flightFrom.fov, pose.fov, k))
+      return
+    }
+    setFov(camera, pose.fov)
+    camera.position.lerp(
+      _camDesired.set(pose.position[0] + shakeX, pose.position[1] + shakeY, pose.position[2]),
+      Math.min(1, 8.5 * dt),
     )
-    camera.position.lerp(_camDesired, Math.min(1, 8.5 * dt))
-    camera.lookAt(_camTarget.set(px + shakeX * 0.5, 0, pz + dockBiasZ - 0.6))
+    camera.lookAt(_camTarget.setX(pose.target[0] + shakeX * 0.5))
   })
   return null
 }
