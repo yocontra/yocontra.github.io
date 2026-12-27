@@ -14,6 +14,7 @@ import {
   DEFAULT_CAREER,
   moonbellSaveStore,
 } from '../src/experiments/moonbell-manor/platform/save.ts'
+import { computeCameraRig } from '../src/experiments/moonbell-manor/scene/cameraRig.ts'
 import {
   computeCornerGlideAssist,
   computeInteractionReaches,
@@ -511,5 +512,18 @@ describe('moonbell-manor onboarding progression', () => {
     })
     expect(slideRight.vx).toBeGreaterThan(2)
     expect(Math.abs(slideRight.vz)).toBeLessThan(0.01)
+  })
+})
+
+describe('Moonbell camera', () => {
+  it('looks down more steeply on a tall phone and keeps the wide framing', () => {
+    // Same values as rig() in the native game's logic/src/lighting.rs.
+    const wide = computeCameraRig(1280, 720)
+    expect([wide.pullback, wide.rise, wide.back, wide.fov]).toEqual([1, 1, 1, 48])
+    const phone = computeCameraRig(402, 874)
+    expect(phone.fov).toBeCloseTo(57.835, 2)
+    expect(phone.pullback).toBeCloseTo(1.397, 3)
+    expect(phone.rise / phone.pullback).toBeCloseTo(1.14, 5)
+    expect(phone.back / phone.pullback).toBeCloseTo(0.8, 5)
   })
 })

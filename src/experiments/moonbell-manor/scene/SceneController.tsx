@@ -10,6 +10,7 @@ import { computeNeededTeaMap, findBlessableTrayIndex } from '../simulation/order
 import { getShiftConfig } from '../simulation/shiftState.ts'
 import type { GameState } from '../types.ts'
 import type { TouchState } from '../ui/TouchControls.tsx'
+import { computeCameraRig } from './cameraRig.ts'
 import { evaluateContextTarget } from './contextPreview.ts'
 import { executeContextAction, performBellPing } from './InteractionHandlers.ts'
 import { stepPlayerDashAndEcto, stepPlayerMovement } from './playerMovement.ts'
@@ -24,12 +25,7 @@ import {
   type SceneRenderState,
   SceneWorld,
 } from './SceneWorld.tsx'
-import {
-  computeCameraRig,
-  setToast,
-  tickTransientEffects,
-  updateSceneCamera,
-} from './sceneEffects.ts'
+import { setToast, tickTransientEffects, updateSceneCamera } from './sceneEffects.ts'
 import {
   checkShiftEnd,
   spawnPatronOrder,
@@ -288,7 +284,7 @@ export function SceneController(props: SceneControllerProps) {
   const firstPose = useRef<boolean>(true)
   const [motion] = useState(() => globalThis.matchMedia('(prefers-reduced-motion: reduce)'))
   useLayoutEffect(() => {
-    const { pullback, fov } = computeCameraRig(size.width, size.height)
+    const { rise, back, fov, followX, lookX } = computeCameraRig(size.width, size.height)
     if (camera instanceof PerspectiveCamera) {
       refs.simRef.current.baseFov = fov
       camera.fov = fov
@@ -296,14 +292,13 @@ export function SceneController(props: SceneControllerProps) {
     }
     if (firstPose.current || props.gameStateRef.current.status !== 'PLAYING') {
       firstPose.current = false
-      const { followX, lookX } = computeCameraRig(size.width, size.height)
       const px = refs.playerPosRef.current.x
       const pz = refs.playerPosRef.current.z
       const playing = props.gameStateRef.current.status === 'PLAYING'
       camera.position.set(
         px * (playing ? followX : 0) + getConfig('cameraX'),
-        getConfig('cameraY') * pullback,
-        pz * (playing ? 0.38 : 0) + getConfig('cameraZ') * pullback,
+        getConfig('cameraY') * rise,
+        pz * (playing ? 0.38 : 0) + getConfig('cameraZ') * back,
       )
       camera.lookAt(px * (playing ? lookX : 0), playing ? 0.55 : 0.4, playing ? pz * 0.3 - 0.5 : 0)
     }

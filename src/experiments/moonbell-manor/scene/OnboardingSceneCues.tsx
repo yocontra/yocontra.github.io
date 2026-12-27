@@ -147,7 +147,8 @@ export const OnboardingSceneCues = memo(function OnboardingSceneCuesInner({
       label: `BREW ${TEA_META[wantedTea].shortLabel.toUpperCase()}`,
       accent: '#f6da92',
       textColor: '#fef9c3',
-      yOffset: 2.15,
+      // Above the vessel, so the label never hides the thing to walk to.
+      yOffset: 3.2,
     }
   } else if (step === 'serve_guest') {
     const carried = state.tray.find((item) => item.kind === 'tea')

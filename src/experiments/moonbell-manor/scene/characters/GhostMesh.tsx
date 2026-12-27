@@ -52,6 +52,9 @@ const _qArm = new Quaternion()
 const _qBase = new Quaternion()
 const _tmpV = new Vector3()
 
+/** Guests turn three-quarters to the camera and the middle of the room, so their faces can be read. */
+const facePlayer = (x: number) => Math.atan2(Math.sign(x) * 0.62, -1)
+
 function updateRiftSpawn(g: Group, raw: number, fs: FrameState): number | undefined {
   const { tp, fwdX, fwdZ, yaw, bob } = fs
   if (raw < 0.24) {
@@ -342,9 +345,10 @@ export const GhostGuestMesh = React.memo((props: GhostGuestMeshProps) => {
   const tail = useMoonbellModel(`${order.archetype}-tail.glb`)
 
   const tp = tableSlot.ghostPos
-  const yaw = Math.atan2(tableSlot.pos[0] - tp[0], tableSlot.pos[2] - tp[2]) + Math.PI
+  const tableYaw = Math.atan2(tableSlot.pos[0] - tp[0], tableSlot.pos[2] - tp[2]) + Math.PI
+  const yaw = facePlayer(tp[0])
   const urgent = patiencePct < 30 && seated
-  const [fwdX, fwdZ] = [-Math.sin(yaw), -Math.cos(yaw)]
+  const [fwdX, fwdZ] = [-Math.sin(tableYaw), -Math.cos(tableYaw)]
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()

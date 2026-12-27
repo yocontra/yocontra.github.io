@@ -1,7 +1,8 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { Physics } from '@react-three/rapier'
+import { ToneMappingMode } from 'postprocessing'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, Color, PCFShadowMap, WebGLRenderer } from 'three'
 import { getHostBridge } from '../shared/host/bridge.ts'
@@ -120,7 +121,7 @@ export const Game = React.memo(function GameInner({
       globalThis.requestAnimationFrame(() => getHostBridge().notifyFirstFrame('moonbell-manor'))
       renderer.setPixelRatio(Math.max(1, globalThis.window.devicePixelRatio || 1))
       renderer.toneMapping = ACESFilmicToneMapping
-      renderer.toneMappingExposure = 0.97
+      renderer.toneMappingExposure = 1.18
       renderer.shadowMap.enabled = true
       renderer.shadowMap.type = PCFShadowMap
       return renderer
@@ -188,14 +189,15 @@ export const Game = React.memo(function GameInner({
                 <SceneController key={sceneKey} {...sceneProps} inputRef={inputRef} />
               </Physics>
               {isMobileDevice ? null : (
-                <EffectComposer multisampling={0} enableNormalPass={false}>
+                <EffectComposer multisampling={4} enableNormalPass={false}>
                   <Bloom
-                    luminanceThreshold={1.7}
-                    luminanceSmoothing={0.85}
-                    intensity={0.14}
+                    luminanceThreshold={1.15}
+                    luminanceSmoothing={0.6}
+                    intensity={0.34}
                     mipmapBlur
                   />
-                  <Vignette eskil={false} offset={0.24} darkness={0.24} />
+                  <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+                  <Vignette eskil={false} offset={0.24} darkness={0.34} />
                 </EffectComposer>
               )}
             </React.Suspense>

@@ -12,6 +12,7 @@ import type {
   ToastTone,
   WorldPopup,
 } from '../types.ts'
+import { computeCameraRig } from './cameraRig.ts'
 import { MAX_SPARKS } from './props/HauntedEffects.tsx'
 import type { SceneActionContext, SceneRenderState, SceneSimState } from './SceneWorld.tsx'
 
@@ -52,26 +53,6 @@ export const INITIAL_CAMERA = {
   ],
 }
 
-/** Computes responsive pullback, FOV, and horizontal follow weights for portrait & wide screens. */
-export function computeCameraRig(width: number, height: number) {
-  const aspect = width / Math.max(1, height)
-  const clampedAspect = Math.max(aspect, 0.32)
-  const baseFov = getConfig('fov')
-  let pullback = aspect < 1.35 ? 1.08 : 1
-  let fov = aspect < 1.35 ? baseFov + 3 : baseFov
-  if (aspect < 1) {
-    pullback = Math.min(2.14, 1.08 / clampedAspect ** 0.58)
-    fov = Math.min(82, baseFov / clampedAspect ** 0.38)
-  }
-  let [followX, lookX] = [0.38, 0.3]
-  if (aspect < 0.55) {
-    ;[followX, lookX] = [0.72, 0.62]
-  } else if (aspect < 0.85) {
-    ;[followX, lookX] = [0.55, 0.45]
-  }
-  return { aspect, pullback, fov, followX, lookX }
-}
-
 /** Smoothly frames the Caretaker during launch countdown or active follow tracking. */
 export function updateSceneCamera(
   camera: Camera,
@@ -79,18 +60,18 @@ export function updateSceneCamera(
   playerPos: Vector3,
   opts: { dt: number; sim?: SceneSimState },
 ): void {
-  const { pullback, followX, lookX } = computeCameraRig(viewport[0], viewport[1])
+  const { rise, back, followX, lookX } = computeCameraRig(viewport[0], viewport[1])
   const { dt, sim } = opts
   const shake = sim && sim.shakeTimer > 0 ? sim.shakeMag * Math.min(1, sim.shakeTimer * 4) : 0
   const jitter = (s: number) => (shake > 0 ? (Math.random() - 0.5) * shake * s : 0)
 
   _camDesired.set(
     playerPos.x * followX + getConfig('cameraX') + jitter(1),
-    getConfig('cameraY') * pullback + jitter(0.65),
-    playerPos.z * (sim ? 0.38 : 0.42) + getConfig('cameraZ') * pullback,
+    getConfig('cameraY') * rise + jitter(0.65),
+    playerPos.z * (sim ? 0.38 : 0.42) + getConfig('cameraZ') * back,
   )
   camera.position.lerp(_camDesired, Math.min(1, (sim ? 5.2 : 5) * dt))
-  _camLookAt.set(playerPos.x * lookX, sim ? 0.95 : 0.7, sim ? playerPos.z * 0.3 : 0.0)
+  _camLookAt.set(playerPos.x * lookX, sim ? 0.55 : 0.4, sim ? playerPos.z * 0.3 - 0.5 : -0.4)
   camera.lookAt(_camLookAt)
 
   if (sim && camera instanceof PerspectiveCamera) {
