@@ -199,9 +199,9 @@ function ManorLedgerModal({
           ))}
         </div>
       </div>
-      <div className="mb-scroll w-full h-[320px] sm:h-[410px] [@media(max-height:450px)]:h-[150px] overflow-y-auto pr-0.5 rounded-[12px]">
+      <div className="mb-scroll w-full h-[320px] sm:h-[410px] [@media(min-width:640px)_and_(min-height:900px)_and_(orientation:portrait)]:h-auto [@media(min-width:640px)_and_(min-height:900px)_and_(orientation:portrait)]:max-h-[62vh] [@media(max-height:450px)]:h-[150px] overflow-y-auto pr-0.5 rounded-[12px]">
         {c.ledgerTab === 'guests' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:landscape:grid-cols-3 gap-2.5 lg:portrait:[&>:last-child]:col-span-2">
             {ALL_GHOST_ARCHETYPES.map((id) => {
               const g = GHOST_CATALOG[id]
               const teaId = id === 'vip' ? dp.vipFavoriteTea : g.favoriteTea
@@ -261,7 +261,7 @@ function ManorLedgerModal({
             })}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:landscape:grid-cols-3 gap-2.5">
             {MANOR_TROPHIES.map((tr) => {
               const done = tr.check(career, upgrades, moonCycle, bonds)
               return (
