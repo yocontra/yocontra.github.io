@@ -1,13 +1,29 @@
 import { useFrame } from '@react-three/fiber'
 import type { RefObject } from 'react'
-import { useEffect, useMemo, useRef } from 'react'
-import type { Group, MeshStandardMaterial, PointLight, ShaderMaterial } from 'three'
-import type { HomeUpgradesState } from '../../types.ts'
-import { cloneGlbScene, GlbModel, useGlbAsset } from '../assets/glbModels.ts'
+import { useMemo, useRef } from 'react'
+import {
+  Color,
+  type Group,
+  type MeshStandardMaterial,
+  type PointLight,
+  type ShaderMaterial,
+} from 'three'
+import type { SimulationState } from '../../simulation/types.ts'
+import type { HomeUpgradesState, HouseMapDef } from '../../types.ts'
+import { GlbModel } from '../assets/glbModels.ts'
 import { P } from '../partBuilders.tsx'
 import { createChimneySmokeShaderMaterial } from '../shaders/ShaderMaterials.tsx'
-import { GroundLightPool, VolumetricFlame } from './FlameEffects.tsx'
+import { GroundLightPool } from './FlameEffects.tsx'
+import { ManorDoor, TintedGlb } from './HauntedHouseDoor.tsx'
 import { buildHouseTextures } from './houseTextures.ts'
+import { createDoorState } from './manorDoor.ts'
+
+/** How far a crowned roof lifts what stands on its mast. */
+const CROWN_LIFT = 0.98
+const PORCH_GLOW = new Color('#ffb84d')
+const DOOR_GLOW = new Color('#ffd9a0')
+/** As a ghost gets in, every window flashes pale. */
+const WINDOW_FLASH = new Color('#ffe9b8')
 
 function getWindowTint(isDanger: boolean, brightLevel: number): [string, string] {
   if (isDanger) {
@@ -22,38 +38,9 @@ function getWindowTint(isDanger: boolean, brightLevel: number): [string, string]
   return ['#fef08a', '#f59e0b']
 }
 
-function HouseWindowsGlb({
-  stem,
-  matsOutRef,
-}: {
-  stem: string
-  matsOutRef: RefObject<MeshStandardMaterial[]>
-}) {
-  const asset = useGlbAsset(stem)
-  const cloned = useMemo(() => {
-    if (!asset) {
-      return null
-    }
-    return cloneGlbScene(asset, {
-      castShadow: false,
-      receiveShadow: false,
-      clonePrimaryMat: true,
-      disableRaycast: true,
-    })
-  }, [asset])
-
-  useEffect(() => {
-    matsOutRef.current = cloned?.primaryMats ?? []
-    return () => {
-      cloned?.dispose()
-    }
-  }, [cloned, matsOutRef])
-
-  if (!cloned) {
-    return null
-  }
-  return <primitive object={cloned.root} />
-}
+/** The rooms of the Hearth upgrade keep their own colours until the manor is in danger. */
+const getRoomTint = (isDanger: boolean): [string, string] =>
+  isDanger ? ['#ffb4a0', '#ff5a46'] : ['#ffffff', '#fff0d8']
 
 export function HauntedHouse({
   position,
@@ -63,6 +50,9 @@ export function HauntedHouse({
   upgrades,
   hitPulseRef,
   centuryCrown = false,
+  mapDef,
+  simRef,
+  doorInUse,
 }: {
   position: [number, number, number]
   rotY: number
@@ -71,6 +61,10 @@ export function HauntedHouse({
   upgrades: HomeUpgradesState
   hitPulseRef: RefObject<number>
   centuryCrown?: boolean
+  mapDef: HouseMapDef
+  simRef: RefObject<SimulationState>
+  /** False on the title and in the upgrade view, where the door stays shut. */
+  doorInUse: boolean
 }) {
   const groupRef = useRef<Group>(null)
   const porchLightRef = useRef<PointLight>(null)
@@ -78,9 +72,12 @@ export function HauntedHouse({
   const rockingChairRef = useRef<Group>(null)
   const catTailRef = useRef<Group>(null)
   const wardRingRef = useRef<Group>(null)
-  const centuryHaloRef = useRef<Group>(null)
+  const door = useRef(createDoorState())
   const smokeMat = useMemo(() => createChimneySmokeShaderMaterial(), [])
   const windowMatsRef = useRef<MeshStandardMaterial[]>([])
+  const fireRoomMatsRef = useRef<MeshStandardMaterial[]>([])
+  const lampRoomMatsRef = useRef<MeshStandardMaterial[]>([])
+
   const { wardRuneTex } = useMemo(() => buildHouseTextures(), [])
 
   const windowBoost = 1 + upgrades.bright_windows * 0.22
@@ -92,6 +89,7 @@ export function HauntedHouse({
 
   useFrame(({ clock }, delta) => {
     const [t, isDanger] = [clock.getElapsedTime(), healthRatioRef.current <= 0.35]
+    const d = door.current
     hitPulseRef.current = Math.max(0, hitPulseRef.current - delta * 3.5)
     const shake = hitPulseRef.current
     if (groupRef.current) {
@@ -100,15 +98,38 @@ export function HauntedHouse({
     }
     if (porchLightRef.current) {
       porchLightRef.current.intensity =
-        13 + upgrades.porch_lamps * 1.5 + Math.sin(t * 7) * 0.42 + Math.sin(t * 17) * 0.2
-      porchLightRef.current.color.set(isDanger ? '#f87171' : '#ffb84d')
+        13 +
+        upgrades.porch_lamps * 1.5 +
+        Math.sin(t * 7) * 0.42 +
+        Math.sin(t * 17) * 0.2 +
+        d.glow * 5 +
+        d.burst * 6
+      if (isDanger) {
+        porchLightRef.current.color.set('#f87171')
+      } else {
+        porchLightRef.current.color.lerpColors(PORCH_GLOW, DOOR_GLOW, d.glow)
+      }
     }
     const [tint, glow] = getWindowTint(isDanger, upgrades.bright_windows)
-    const winIntensity = 0.78 * windowBoost * (0.95 + Math.sin(t * 3.4) * 0.05)
+    const flash = 1 + d.glow * 0.4 + d.burst * 2.6
+    const winIntensity = 0.78 * windowBoost * (0.95 + Math.sin(t * 3.4) * 0.05) * flash
     for (const mat of windowMatsRef.current) {
       mat.color.set(tint)
-      mat.emissive.set(glow)
+      mat.emissive.set(glow).lerp(WINDOW_FLASH, d.burst * 0.8)
       mat.emissiveIntensity = winIntensity
+    }
+    const [roomTint, roomGlow] = getRoomTint(isDanger)
+    // A fire flickers; a lamp does not.
+    const fire = 0.98 + Math.sin(t * 9.3) * 0.07 + Math.sin(t * 15.1 + 1.3) * 0.05
+    for (const [mats, level] of [
+      [fireRoomMatsRef.current, fire],
+      [lampRoomMatsRef.current, 0.9],
+    ] as const) {
+      for (const mat of mats) {
+        mat.color.set(roomTint)
+        mat.emissive.set(roomGlow)
+        mat.emissiveIntensity = level * flash
+      }
     }
     if (wardRingRef.current) {
       wardRingRef.current.rotation.y = t * 0.45
@@ -122,14 +143,11 @@ export function HauntedHouse({
     if (catTailRef.current) {
       catTailRef.current.rotation.z = Math.sin(t * 2.6) * 0.42
     }
-    if (centuryHaloRef.current) {
-      centuryHaloRef.current.rotation.y = t * 0.85
-      centuryHaloRef.current.position.y = Math.sin(t * 2.2) * 0.14
-    }
     ;(smokeMat as ShaderMaterial).uniforms.uTime.value = t
   })
 
   const wardSz = centuryCrown ? 7.9 : 7.2
+  const mastLift = centuryCrown ? CROWN_LIFT : 0
   return (
     <group ref={groupRef} position={position} rotation={[0, rotY, 0]} scale={0.86}>
       <P.Sh r={3.4} y={0.03} op={0.46} segs={28} />
@@ -146,8 +164,8 @@ export function HauntedHouse({
         </mesh>
       </group>
       <GlbModel stem={houseStem} castShadow receiveShadow disableRaycast />
-      <HouseWindowsGlb stem={winStem} matsOutRef={windowMatsRef} />
-      <group ref={weathervaneRef} position={[0, 6.36, 0]}>
+      <TintedGlb stem={winStem} matsOutRef={windowMatsRef} />
+      <group ref={weathervaneRef} position={[0, 6.36 + mastLift, 0]}>
         <GlbModel
           stem="house-weathervane"
           castShadow={false}
@@ -161,31 +179,38 @@ export function HauntedHouse({
       <group ref={catTailRef} position={[1.16, 1.12, 2.52]}>
         <GlbModel stem="house-cat-tail" castShadow={false} receiveShadow={false} disableRaycast />
       </group>
+      <ManorDoor
+        mapDef={mapDef}
+        simRef={simRef}
+        hitPulseRef={hitPulseRef}
+        doorRef={door}
+        inUse={doorInUse}
+      />
       {/* Upgrade tracks */}
       {upgrades.porch_lamps >= 1 ? <GlbModel stem="house-porch-lamps" disableRaycast /> : null}
       {upgrades.porch_lamps >= 2 ? <GlbModel stem="house-porch-lamps-2" disableRaycast /> : null}
       {upgrades.porch_lamps >= 3 ? <GlbModel stem="house-porch-lamps-3" disableRaycast /> : null}
       {upgrades.sturdy_roof >= 1 ? (
-        <GlbModel stem="house-roof-ward" position={[0, 6.62, 0]} disableRaycast />
+        <GlbModel
+          stem="house-roof-ward"
+          position={[0, 6.62 + mastLift, 0]}
+          scale={0.94 + upgrades.sturdy_roof * 0.06}
+          disableRaycast
+        />
       ) : null}
       {upgrades.sturdy_roof >= 2 ? <GlbModel stem="house-roof-ward-2" disableRaycast /> : null}
       {upgrades.sturdy_roof >= 3 ? <GlbModel stem="house-roof-ward-3" disableRaycast /> : null}
-      {upgrades.bright_windows >= 1 ? <GlbModel stem="house-hearth-1" disableRaycast /> : null}
-      {upgrades.bright_windows >= 2 ? <GlbModel stem="house-hearth-2" disableRaycast /> : null}
+      {upgrades.bright_windows >= 1 ? (
+        <TintedGlb stem="house-hearth-1" matsOutRef={fireRoomMatsRef} />
+      ) : null}
+      {upgrades.bright_windows >= 2 ? (
+        <TintedGlb stem="house-hearth-2" matsOutRef={lampRoomMatsRef} />
+      ) : null}
       {upgrades.bright_windows >= 3 ? <GlbModel stem="house-hearth-3" disableRaycast /> : null}
       {upgrades.lucky_bells >= 1 ? <GlbModel stem="house-gaslamps-1" disableRaycast /> : null}
       {upgrades.lucky_bells >= 2 ? <GlbModel stem="house-gaslamps-2" disableRaycast /> : null}
       {upgrades.lucky_bells >= 3 ? <GlbModel stem="house-gaslamps-3" disableRaycast /> : null}
-      {centuryCrown ? (
-        <group ref={centuryHaloRef}>
-          <GlbModel
-            stem="house-century-crown"
-            castShadow={false}
-            receiveShadow={false}
-            disableRaycast
-          />
-        </group>
-      ) : null}
+      {centuryCrown ? <GlbModel stem="house-century-crown" disableRaycast /> : null}
       {/* Animated rising chimney smoke plume */}
       {([0, Math.PI / 3, (2 * Math.PI) / 3] as const).map((ang) => (
         <mesh
@@ -208,13 +233,6 @@ export function HauntedHouse({
         castShadow={false}
       />
       <GroundLightPool position={[0, 0, 3.55]} scale={1.15} />
-      <VolumetricFlame
-        position={[-1.32, 6.44, -1.28]}
-        scale={0.34}
-        palette="warm"
-        phase={1.9}
-        intensity={0.95}
-      />
     </group>
   )
 }
