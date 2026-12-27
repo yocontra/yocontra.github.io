@@ -35,9 +35,11 @@ import { sound } from './audio.ts'
 import {
   continuesLeft,
   NO_HELP,
-  noteDay,
+  noteBegin,
+  noteEnd,
   noteLeave,
   noteLoss,
+  noteOpen,
   noteWin,
   useContinue,
 } from './care.ts'
@@ -290,7 +292,7 @@ class Director {
     this.stage = new Stage(world)
     this.feedback = new Feedback(this.stage, sound)
     this.applySettings(saveStore.load().settings)
-    saveStore.save(noteDay(saveStore.load(), today()))
+    saveStore.save(noteOpen(saveStore.load(), today()))
     this.fade = 1
     this.fading = -1
     this.showTitle()
@@ -428,8 +430,8 @@ class Director {
       this.load(level, roomOf(this.level), false)
       if (save.help !== NO_HELP) {
         this.sim.charge = 1
-        saveStore.save({ ...save, help: NO_HELP })
       }
+      saveStore.save(noteBegin({ ...save, help: NO_HELP }))
       this.lesson = lesson(this.level)
       this.wait = this.lesson ? lessonMoment(this.level) : null
     } else {
@@ -520,7 +522,7 @@ class Director {
     if (!this.canContinue || continuesLeft(saveStore.load(), today()) === 0 || !this.sim.revive()) {
       return
     }
-    saveStore.save(useContinue(saveStore.load(), today()))
+    saveStore.save(noteBegin(useContinue(saveStore.load(), today())))
     this.continued = true
     this.kept = false
     this.ended = 0
@@ -593,7 +595,7 @@ class Director {
       combo: Math.max(result.save.combo, s.bestCombo),
     }
     this.counted = s.freed
-    let kept = withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next)
+    let kept = noteEnd(withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next))
     if (this.mode === 0 && won) {
       kept = noteWin(kept)
     } else if (this.mode === 0 && !this.continued) {

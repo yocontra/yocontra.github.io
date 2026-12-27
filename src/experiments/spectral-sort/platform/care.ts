@@ -33,13 +33,24 @@ export function noteLoss(s: SpectralSave, level: number, day: number): SpectralS
 
 export const noteWin = (s: SpectralSave): SpectralSave => ({ ...s, lossLevel: 0, lossRun: 0 })
 
+const won = (s: SpectralSave): boolean => s.stars.some((n) => n > 0)
+
+/** A run starts. The mark stays only if the player closes the game before the run ends. */
+export const noteBegin = (s: SpectralSave): SpectralSave => ({ ...s, runOpen: won(s) ? 0 : 1 })
+
+export const noteEnd = (s: SpectralSave): SpectralSave => ({ ...s, runOpen: 0 })
+
 export const noteLeave = (s: SpectralSave, day: number): SpectralSave =>
-  s.stars.some((n) => n > 0) ? s : offer(s, BOUNCE, day)
+  won(s) ? noteEnd(s) : offer(noteEnd(s), BOUNCE, day)
 
 export const noteDay = (s: SpectralSave, day: number): SpectralSave => {
   const away = s.seenDay > 0 && day - s.seenDay >= DAYS_AWAY
   return s.seenDay === day ? s : { ...(away ? offer(s, AWAY, day) : s), seenDay: day }
 }
+
+/** The game opens. A mark from the last visit says that the player closed it in a run. */
+export const noteOpen = (s: SpectralSave, day: number): SpectralSave =>
+  s.runOpen > 0 ? noteLeave(noteDay(s, day), day) : noteDay(s, day)
 
 /** What the player reads when help waits, or nothing. */
 export function helpText(help: number): string {

@@ -5,9 +5,12 @@ import {
   BOUNCE,
   continuesLeft,
   NO_HELP,
+  noteBegin,
   noteDay,
+  noteEnd,
   noteLeave,
   noteLoss,
+  noteOpen,
   noteWin,
   STUCK,
   useContinue,
@@ -80,6 +83,14 @@ it('help comes to a new player who leaves, and to a player who was away three da
   expect([seen.help, seen.seenDay]).toEqual([NO_HELP, 100])
   expect(noteDay(seen, 102).help).toBe(NO_HELP)
   expect(noteDay(seen, 103).help).toBe(AWAY)
+})
+
+it('help comes to a new player who closes the game in a run', () => {
+  const closed = noteOpen(noteBegin(fresh), 100)
+  expect([closed.help, closed.runOpen]).toEqual([BOUNCE, 0])
+  expect(noteOpen(noteEnd(noteBegin(fresh)), 100).help).toBe(NO_HELP)
+  const winner = noteOpen(noteBegin(validateSave({ stars: [1] })), 100)
+  expect([winner.help, winner.runOpen]).toEqual([NO_HELP, 0])
 })
 
 it('a save from before these rules keeps its progress', () => {

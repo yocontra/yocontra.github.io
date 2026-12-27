@@ -41,6 +41,8 @@ export interface SpectralSave {
   readonly lossRun: number
   readonly helpDay: number
   readonly help: number
+  /** 1 while a run is open before the first win. */
+  readonly runOpen: number
   readonly settings: SpectralSettings
 }
 
@@ -86,6 +88,7 @@ export function validateSave(raw: unknown): SpectralSave {
     lossRun: whole(r.lossRun, TOP),
     helpDay: whole(r.helpDay, TOP),
     help: whole(r.help, 3),
+    runOpen: whole(r.runOpen, 1),
     settings: {
       music: whole(s.music, 10, DEFAULTS.music),
       sound: whole(s.sound, 10, DEFAULTS.sound),
