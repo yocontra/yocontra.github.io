@@ -459,13 +459,13 @@
 .ss-star-land > * {
   grid-area: 1 / 1;
 }
-.ss-star-land > :last-child {
+.ss-star-land > :nth-child(2) {
   animation: ssStarLand 380ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 250ms - 78ms) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ss-number-pop,
-  .ss-star-land > :last-child {
+  .ss-star-land > :nth-child(2) {
     animation: none;
   }
 }

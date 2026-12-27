@@ -21,7 +21,8 @@ import {
 import type { BeamVisualSlot, PoolVisualRefs } from './sceneTypes.ts'
 
 const [_dummyObj, _tmpColor, _quat] = [new Object3D(), new Color(), new Quaternion()]
-const [_soul, _soulColor] = [new Object3D(), new Color()]
+/** Kept apart from `_dummyObj`: a soul turns, and particles never reset a rotation. */
+const _soul = new Object3D()
 const [_vecA, _vecB, _upVec] = [new Vector3(), new Vector3(), new Vector3(0, 1, 0)]
 
 export function initParticleInstancedMesh(mesh: InstancedMesh | null): void {
@@ -212,7 +213,7 @@ export function syncSouls(
     _soul.scale.set(thin, soul.scale * (1 + 0.75 * rise), thin)
     _soul.updateMatrix()
     mesh.setMatrixAt(drawn, _soul.matrix)
-    mesh.setColorAt(drawn, _soulColor.setRGB(0.42 * left, 0.95 * left, 0.86 * left))
+    mesh.setColorAt(drawn, _tmpColor.setRGB(0.42 * left, 0.95 * left, 0.86 * left))
     drawn += 1
   }
   mesh.count = drawn

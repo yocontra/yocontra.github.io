@@ -21,6 +21,17 @@ function updateGhostVisualGroup(g: GhostInstance, env: WaveControlEnv, elapsed: 
   grp.scale.setScalar(g.hitFlash > 0 ? 1.07 : 1)
 }
 
+/** Particles, beams, rings and souls. They play out behind the result card after a stage ends. */
+export function syncEffects(env: WaveControlEnv, delta: number): void {
+  const sim = env.runtime.simRef.current
+  const { poolRefs } = env.runtime
+  const rawDt = Math.min(delta, 0.08)
+  syncActiveParticles(sim.particles, poolRefs.particleMeshRef.current, rawDt)
+  syncActiveBeams(sim.beams, poolRefs.beamSlotRefs.current, rawDt)
+  syncActiveRings(sim.rings, poolRefs.ringMeshRefs.current, rawDt)
+  syncSouls(sim.souls, poolRefs.soulMeshRef.current, rawDt)
+}
+
 export function stepSimulationFrame(env: WaveControlEnv, delta: number, elapsed: number): void {
   const sim = env.runtime.simRef.current
   if (sim.stageEnded) {
@@ -40,8 +51,5 @@ export function stepSimulationFrame(env: WaveControlEnv, delta: number, elapsed:
   const { poolRefs } = env.runtime
   syncProjectilesVisuals(sim, poolRefs)
   syncAcidPoolsVisuals(sim, poolRefs, elapsed)
-  syncActiveParticles(sim.particles, poolRefs.particleMeshRef.current, rawDt)
-  syncActiveBeams(sim.beams, poolRefs.beamSlotRefs.current, rawDt)
-  syncActiveRings(sim.rings, poolRefs.ringMeshRefs.current, rawDt)
-  syncSouls(sim.souls, poolRefs.soulMeshRef.current, rawDt)
+  syncEffects(env, delta)
 }

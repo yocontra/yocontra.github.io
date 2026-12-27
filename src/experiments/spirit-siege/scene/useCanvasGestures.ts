@@ -35,14 +35,17 @@ function twoPointerDist(pointers: Map<number, { x: number; y: number }>) {
   return p0 && p1 ? Math.hypot(p0.x - p1.x, p0.y - p1.y) : null
 }
 
-function clampPanOffset(pan: { x: number; z: number }, dx: number, dy: number, panScale: number) {
-  const side = isSideView(globalThis.innerWidth, globalThis.innerHeight)
+function clampPanOffset(refs: GestureRefs, dx: number, dy: number, panScale: number) {
+  const pan = refs.panOffsetRef.current
+  const canvas = refs.containerRef.current
+  const side = canvas ? isSideView(canvas.clientWidth, canvas.clientHeight) : false
   const move = screenToGround(dx * panScale, dy * panScale, side)
   pan.x = MathUtils.clamp(pan.x - move.x, -16, 16)
   pan.z = MathUtils.clamp(pan.z - move.z, -11, 11)
 }
 
 interface GestureRefs {
+  containerRef: RefObject<HTMLDivElement | null>
   panOffsetRef: RefObject<{ x: number; z: number }>
   zoomRef: RefObject<number>
   dragMovedRef: RefObject<boolean>
@@ -108,7 +111,7 @@ function buildGestureListeners(refs: GestureRefs): {
     if (curr && prev && curr.dist > 10 && prev.dist > 10) {
       refs.zoomRef.current = clampZoom(refs.zoomRef.current * (prev.dist / curr.dist))
       clampPanOffset(
-        refs.panOffsetRef.current,
+        refs,
         curr.midX - prev.midX,
         curr.midY - prev.midY,
         0.032 * refs.zoomRef.current,
@@ -156,7 +159,7 @@ function buildGestureListeners(refs: GestureRefs): {
       return
     }
     const panScale = (e.pointerType === 'touch' ? 0.032 : 0.026) * refs.zoomRef.current
-    clampPanOffset(refs.panOffsetRef.current, e.clientX - d.lastX, e.clientY - d.lastY, panScale)
+    clampPanOffset(refs, e.clientX - d.lastX, e.clientY - d.lastY, panScale)
     d.moved = true
     refs.dragMovedRef.current = true
     ;[d.lastX, d.lastY] = [e.clientX, e.clientY]
@@ -242,6 +245,7 @@ export function useCanvasGestures(p: {
       return
     }
     const { listeners, onBlur } = buildGestureListeners({
+      containerRef,
       panOffsetRef,
       zoomRef,
       dragMovedRef,

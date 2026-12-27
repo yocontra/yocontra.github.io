@@ -276,14 +276,13 @@ export function TacticalCameraController(p: {
         ? 0
         : INTRO_SECONDS
     }
-    const side = isSideView(size.width, size.height)
     if (!p.isPaused) {
       const [a, spd] = [p.inputRef.current.actions, getConfig('cameraPanSpeed') * dt]
       const panRoom = 1 / Math.max(0.65, Math.min(1, p.zoomRef.current))
       const step = screenToGround(
         (Number(a.right) - Number(a.left)) * spd,
         (Number(a.down) - Number(a.up)) * spd,
-        side,
+        isSideView(size.width, size.height),
       )
       p.panOffsetRef.current.x = MathUtils.clamp(
         p.panOffsetRef.current.x + step.x,
@@ -314,10 +313,7 @@ export function TacticalCameraController(p: {
     })
     _camDesired.set(...pose.position)
     _camTarget.set(...pose.target)
-    if (p.dragMovedRef.current) {
-      flightLeft.current = 0
-    }
-    flightLeft.current = Math.max(0, flightLeft.current - dt)
+    flightLeft.current = p.dragMovedRef.current ? 0 : Math.max(0, flightLeft.current - dt)
     if (flightLeft.current > 0) {
       const k = easeFlight(1 - flightLeft.current / INTRO_SECONDS)
       camera.position.copy(_camDesired)

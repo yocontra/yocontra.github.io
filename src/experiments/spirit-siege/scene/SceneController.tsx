@@ -155,6 +155,8 @@ const SceneWorld = memo(function SceneWorldImpl({
         mapDef={mapDef}
         tileLayout={tileLayout}
         luckyBellsLevel={props.homeUpgrades.lucky_bells}
+        // The low title and upgrade cameras look through the beams, which would veil the manor.
+        showMoonbeams={props.gameState.status !== 'START' && !props.houseShowcaseMode}
       />
     </group>
   )

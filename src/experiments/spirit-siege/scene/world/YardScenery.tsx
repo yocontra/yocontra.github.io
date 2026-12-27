@@ -115,10 +115,12 @@ function YardSceneryImpl({
   mapDef,
   tileLayout,
   luckyBellsLevel,
+  showMoonbeams,
 }: {
   mapDef: HouseMapDef
   tileLayout: MapTileLayout
   luckyBellsLevel: number
+  showMoonbeams: boolean
 }) {
   const palette = BIOME_PALETTES[mapDef.biome]
 
@@ -197,7 +199,12 @@ function YardSceneryImpl({
       <BotanicalMicroClutter mapDef={mapDef} tileLayout={tileLayout} palette={palette} />
       <WaterEdgeStorytelling mapDef={mapDef} tileLayout={tileLayout} />
       <EstateBenchesAndMoths tileLayout={tileLayout} />
-      <DistantSkyAndMoonbeams seed={mapDef.seed} housePos={mapDef.housePos} palette={palette} />
+      <DistantSkyAndMoonbeams
+        seed={mapDef.seed}
+        housePos={mapDef.housePos}
+        palette={palette}
+        showMoonbeams={showMoonbeams}
+      />
       <DriftingAtmosphere biome={mapDef.biome} />
     </group>
   )

@@ -101,10 +101,12 @@ export function DistantSkyAndMoonbeams({
   seed,
   housePos,
   palette,
+  showMoonbeams,
 }: {
   seed: number
   housePos: [number, number, number]
   palette: BiomePalette
+  showMoonbeams: boolean
 }) {
   const assets = getSharedModelAssets()
   const cloudGroupRef = useRef<Group>(null)
@@ -153,11 +155,10 @@ export function DistantSkyAndMoonbeams({
 
   const cloudTex = useMemo(() => createCloudTexture(), [])
 
-  useFrame(({ camera, clock }, delta) => {
+  useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime()
     moonbeamMat.uniforms.uTime.value = t
-    // The low title camera looks through the beams, which would veil the manor.
-    moonbeamMat.visible = camera.position.y > 16
+    moonbeamMat.visible = showMoonbeams
     if (cloudGroupRef.current) {
       cloudGroupRef.current.rotation.y += delta * 0.012
     }

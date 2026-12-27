@@ -127,9 +127,10 @@ export function Game({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new match resets the view.
   useLayoutEffect(() => {
     panOffsetRef.current = { x: 0, z: 0 }
+    // The canvas fills this container, which is shorter than the window by the HUD header.
     zoomRef.current = openingZoom(activeMap.paths, {
-      width: globalThis.innerWidth,
-      height: globalThis.innerHeight,
+      width: containerRef.current?.clientWidth ?? globalThis.innerWidth,
+      height: containerRef.current?.clientHeight ?? globalThis.innerHeight,
     })
     dragMovedRef.current = false
   }, [matchKey, activeMap, panOffsetRef, zoomRef, dragMovedRef])

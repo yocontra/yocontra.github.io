@@ -21,7 +21,7 @@ import type {
   SceneRuntimeRefs,
   SceneStateSetters,
 } from './sceneTypes.ts'
-import { stepSimulationFrame } from './simulationStep.ts'
+import { stepSimulationFrame, syncEffects } from './simulationStep.ts'
 import { useTowerActions } from './towerActions.ts'
 import { type PlacementHoverRefs, usePlacementHandlers } from './usePlacementHandlers.ts'
 import type { WaveControlEnv } from './waveControl.ts'
@@ -272,6 +272,8 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
     )
     if (props.houseShowcaseMode) {
       syncShowcasePoolVisuals(runtime.simRef.current, runtime.poolRefs, delta)
+    } else if (runtime.simRef.current.stageEnded) {
+      syncEffects(waveEnvRef.current, delta)
     }
     if (props.gameState.status === 'PLAYING' && !props.isPaused) {
       stepSimulationFrame(waveEnvRef.current, delta, frameState.clock.getElapsedTime())
