@@ -76,8 +76,8 @@ export function GrandOuterDioramaLandmarks({
         <pointLight
           position={[0, 1.35, 0]}
           color="#ff9a3c"
-          intensity={3.8}
-          distance={8.5}
+          intensity={26}
+          distance={11.0}
           decay={2.0}
           castShadow={false}
         />
