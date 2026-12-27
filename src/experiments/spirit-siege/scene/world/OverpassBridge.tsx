@@ -37,7 +37,7 @@ function OverpassViaductBridgeImpl({
       <pointLight
         position={[0, h + 1.4, 0]}
         color="#ffd28a"
-        intensity={18}
+        intensity={7}
         distance={9.0}
         decay={2.0}
         castShadow={false}
