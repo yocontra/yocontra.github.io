@@ -9,7 +9,7 @@ import { createCanvasTexture } from '../../../shared/scene/meshParts.tsx'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import type { BiomePalette } from '../../config/biomes.ts'
 import type { HouseMapDef } from '../../types.ts'
-import { linGrad, radGrad, rects, speckle, strokeArc, strokeSeg } from '../assets/textures.ts'
+import { linGrad, radGrad, speckle, strokeArc, strokeSeg } from '../assets/textures.ts'
 
 const clampByte = (v: number) => Math.min(255, Math.max(0, Math.round(v)))
 
@@ -274,16 +274,6 @@ export function buildSkyDomeTexture(palette: BiomePalette): CanvasTexture {
       ctx.scale(1, ry / rx)
       radGrad(ctx, [0, 0, 2, rx, rx], `0:${palette.moonHalo}34|1:rgba(0,0,0,0)`)
       ctx.restore()
-    })
-    rects(ctx, 140, (i) => {
-      const sz = 0.8 + cloudRng() * 1.4
-      return [
-        i % 3 === 0 ? 'rgba(254, 240, 138, 0.55)' : 'rgba(224, 242, 254, 0.45)',
-        cloudRng() * 512,
-        cloudRng() * 140,
-        sz,
-        sz,
-      ]
     })
   })
 }

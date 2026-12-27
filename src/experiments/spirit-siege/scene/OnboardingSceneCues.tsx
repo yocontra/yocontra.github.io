@@ -213,7 +213,7 @@ export const OnboardingSceneCues = memo(function OnboardingSceneCuesImpl({
           label="GHOSTS"
           accent="#fb7185"
           textColor="#fecdd3"
-          yOffset={2.6}
+          yOffset={5.6}
         />
       ) : null}
       {showLandmarks ? (
@@ -222,7 +222,7 @@ export const OnboardingSceneCues = memo(function OnboardingSceneCuesImpl({
           label="DEFEND"
           accent="#fbbf24"
           textColor="#fef08a"
-          yOffset={4.6}
+          yOffset={8.2}
         />
       ) : null}
       {canShowPlacement && quickBuildType ? (
