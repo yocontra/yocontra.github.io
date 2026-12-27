@@ -1,25 +1,6 @@
-import type { CanvasTexture } from 'three'
-import { Color } from 'three'
-import { mulberry32 } from '../../../shared/utils/random.ts'
-import type { BiomePalette } from '../../config/biomes.ts'
 import { TILE_SIZE, tileKey } from '../../simulation/paths.ts'
 import type { OverpassDef } from '../../types.ts'
-import { fillBg, linGrad, radGrad, rects } from '../assets/textures.ts'
-import { createProceduralTexture } from './terrainTextures.ts'
 
-export interface CobbleStone {
-  x: number
-  y: number
-  w: number
-  h: number
-  rad: number
-  jitter: number
-  warm: number
-  archY: number
-  hasCrack: boolean
-  hasMoss: boolean
-  mossT: number
-}
 export interface RoadTileEntry {
   col: number
   row: number
@@ -37,138 +18,49 @@ export interface GuideCurve {
   totalLen: number
 }
 
-const clampB = (v: number) => Math.min(255, Math.max(0, Math.round(v)))
+/** Path pieces of `scripts/blender/env_path.py`: models are `path-<piece>-<biome>`. */
+export const PATH_PIECES = ['tile', 'tile-b', 'tile-c', 'corner', 'tee', 'cross', 'end'] as const
+export type PathPiece = (typeof PATH_PIECES)[number]
 
-function generateCobbleStones(seed: number): CobbleStone[] {
-  const layoutRng = mulberry32(seed + 505)
-  const [w, rows] = [512, 10]
-  const rh = w / rows
-  const stones: CobbleStone[] = []
-  for (let r = 0; r < rows; r++) {
-    const cols = r % 2 === 0 ? 8 : 7
-    const [rw, offset] = [w / cols, (r % 2) * ((w / cols) * 0.45)]
-    for (let c = -1; c <= cols; c++) {
-      const [pad, rawX] = [4.2 + layoutRng() * 1.4, c * rw + offset]
-      const u = Math.max(0, Math.min(1, (rawX + rw * 0.5) / w))
-      const archY = Math.sin(u * Math.PI) * 5.5
-      stones.push({
-        x: rawX + pad,
-        y: r * rh + pad - archY * 0.35,
-        w: rw - pad * 2,
-        h: rh - pad * 1.85,
-        rad: 7 + layoutRng() * 3.5,
-        jitter: 0.78 + layoutRng() * 0.4,
-        warm: (layoutRng() - 0.5) * 18,
-        archY,
-        hasCrack: layoutRng() > 0.78,
-        hasMoss: layoutRng() > 0.72 && (u < 0.22 || u > 0.78),
-        mossT: 0.2 + layoutRng() * 0.6,
-      })
-    }
-  }
-  return stones
+/** Where the bollard of a bend stands on both axes from the tile centre: 0.2 off the curb. */
+export const BOLLARD_OUT = 0.56
+
+/** Bends, tees, crosses and ends by their open sides in the order n, e, s, w. */
+const TURNED_PIECES: Readonly<Record<string, readonly [PathPiece, number]>> = {
+  ne: ['corner', 0],
+  nw: ['corner', 1],
+  sw: ['corner', 2],
+  es: ['corner', 3],
+  esw: ['tee', 0],
+  nes: ['tee', 1],
+  new: ['tee', 2],
+  nsw: ['tee', 3],
+  nesw: ['cross', 0],
+  s: ['end', 0],
+  e: ['end', 1],
+  n: ['end', 2],
+  w: ['end', 3],
 }
 
-function drawRoundedStone(
-  ctx: CanvasRenderingContext2D,
-  [sx, sy, sw, sh, rad]: readonly [number, number, number, number, number],
-): void {
-  const rr = Math.min(rad, sw * 0.42, sh * 0.42)
-  ctx.beginPath()
-  ctx.roundRect(sx, sy, sw, sh, rr)
-}
+/** A number that follows no pattern from tile to tile, so that a long road does not repeat. */
+export const tileMix = (col: number, row: number) =>
+  (Math.imul(col, 73_856_093) ^ Math.imul(row, 19_349_663)) >> 4
 
-function paintSingleCobbleStone(
-  ctx: CanvasRenderingContext2D,
-  st: CobbleStone,
-  opts: { w: number; baseCol: Color; texRng: () => number; grassLight: string },
-): void {
-  const { w, baseCol, texRng, grassLight } = opts
-  const wearLift = (1 - Math.min(1, Math.abs((st.x + st.w * 0.5) / w - 0.5) * 2)) * 0.14
-  const mul = st.jitter + wearLift
-  const [cr, cg, cb] = [
-    clampB(baseCol.r * 255 * mul + st.warm),
-    clampB(baseCol.g * 255 * mul),
-    clampB(baseCol.b * 255 * mul - st.warm * 0.4),
-  ]
-  drawRoundedStone(ctx, [st.x, st.y, st.w, st.h, st.rad])
-  linGrad(
-    ctx,
-    [st.x, st.y, st.x + st.w * 0.35, st.y + st.h],
-    `0:rgb(${clampB(cr + 28)}, ${clampB(cg + 28)}, ${clampB(cb + 28)})|0.52:rgb(${cr}, ${cg}, ${cb})|1:rgb(${clampB(cr - 32)}, ${clampB(cg - 32)}, ${clampB(cb - 32)})`,
-    false,
-  )
-  ctx.fill()
-  ctx.save()
-  ctx.clip()
-  rects(ctx, 6, (g) => [
-    g % 2 === 0 ? 'rgba(255,255,255,0.11)' : 'rgba(10,14,24,0.16)',
-    st.x + texRng() * st.w,
-    st.y + texRng() * st.h,
-    3,
-    2.5,
-  ])
-  if (st.hasCrack) {
-    ctx.strokeStyle = 'rgba(15, 20, 32, 0.36)'
-    ctx.lineWidth = 1.2
-    ctx.beginPath()
-    ctx.moveTo(st.x + st.w * 0.25, st.y + st.h * 0.15)
-    ctx.lineTo(st.x + st.w * 0.52, st.y + st.h * 0.55)
-    ctx.lineTo(st.x + st.w * 0.72, st.y + st.h * 0.85)
-    ctx.stroke()
+/**
+ * The piece for a tile and its quarter turns about +Y. One quarter turn takes east to north.
+ * `hash` picks a straight and the way it lies. The app has the same table in lighting.rs.
+ */
+export function pathPiece(
+  open: Pick<RoadTileEntry, 'n' | 'e' | 's' | 'w'>,
+  hash: number,
+): readonly [PathPiece, number] {
+  const sides = (['n', 'e', 's', 'w'] as const).filter((side) => open[side]).join('')
+  const turned = TURNED_PIECES[sides]
+  if (turned) {
+    return turned
   }
-  ctx.restore()
-  drawRoundedStone(ctx, [st.x + 1, st.y + 1, st.w - 2, st.h - 2, Math.max(2, st.rad - 1)])
-  ctx.strokeStyle = 'rgba(226, 238, 255, 0.18)'
-  ctx.lineWidth = 1.4
-  ctx.stroke()
-  if (st.hasMoss) {
-    ctx.fillStyle = `${grassLight}78`
-    ctx.beginPath()
-    ctx.ellipse(st.x + st.w * st.mossT, st.y + st.h + 1, 6.5, 3.2, 0, 0, Math.PI * 2)
-    ctx.fill()
-  }
-}
-
-export function buildCobbleTextures(
-  seed: number,
-  palette: BiomePalette,
-): { cobbleTex: CanvasTexture; cobbleBump: CanvasTexture } {
-  const [baseCol, stones] = [new Color(palette.cobbleBase), generateCobbleStones(seed)]
-  const cobbleTex = createProceduralTexture(
-    (ctx, w, h) => {
-      fillBg(ctx, w, h, palette.cobbleMortar)
-      const texRng = mulberry32(seed + 511)
-      rects(ctx, 900, (i) => [
-        i % 4 === 0 ? `${palette.grassDark}66` : 'rgba(255, 255, 255, 0.04)',
-        texRng() * w,
-        texRng() * h,
-        2.5,
-        2.5,
-      ])
-      for (const st of stones) {
-        paintSingleCobbleStone(ctx, st, { w, baseCol, texRng, grassLight: palette.grassLight })
-      }
-    },
-    { size: 512, repeatX: 1, repeatY: 1, isColor: true },
-  )
-  const cobbleBump = createProceduralTexture(
-    (ctx, w, h) => {
-      fillBg(ctx, w, h, '#181818')
-      for (const st of stones) {
-        drawRoundedStone(ctx, [st.x, st.y, st.w, st.h, st.rad])
-        radGrad(
-          ctx,
-          [st.x + st.w * 0.45, st.y + st.h * 0.42, 4, Math.max(st.w, st.h) * 0.68, 0],
-          '0:#f0f0f0|0.75:#c4c4c4|1:#585858',
-          false,
-        )
-        ctx.fill()
-      }
-    },
-    { size: 512, repeatX: 1, repeatY: 1, isColor: false },
-  )
-  return { cobbleTex, cobbleBump }
+  const pick = (n: number) => ((hash % n) + n) % n
+  return [PATH_PIECES[pick(3)], (pick(5) % 2) * 2 + Number(sides === 'ew')]
 }
 
 const isElevatedCell = (

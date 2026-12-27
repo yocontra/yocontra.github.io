@@ -6,51 +6,38 @@ import { TILE_SIZE } from '../../simulation/paths.ts'
 import type { HouseMapDef, OverpassDef } from '../../types.ts'
 import { type GlbInstance, InstancedGlb } from '../assets/glbModels.ts'
 import { P } from '../partBuilders.tsx'
-import { buildRoadAndCurves, type RoadTileEntry, sampleGuideWispPos } from './cobblePathHelpers.ts'
+import {
+  BOLLARD_OUT,
+  buildRoadAndCurves,
+  PATH_PIECES,
+  type PathPiece,
+  pathPiece,
+  type RoadTileEntry,
+  sampleGuideWispPos,
+  tileMix,
+} from './cobblePathHelpers.ts'
 import { OverpassViaductBridge } from './OverpassBridge.tsx'
 
 interface TileInstanceBuckets {
-  tiles: GlbInstance[]
-  curbs: GlbInstance[]
+  pieces: Record<PathPiece, GlbInstance[]>
   bollards: GlbInstance[]
-  medallions: GlbInstance[]
   grates: GlbInstance[]
 }
 
-function pushTileCurbsAndBollards(rt: RoadTileEntry, out: TileInstanceBuckets) {
-  const half = TILE_SIZE * 0.5
-  const edges: readonly [boolean, number, number, number][] = [
-    [!rt.n, 0, -(half - 0.08), 0],
-    [!rt.s, 0, half - 0.08, Math.PI],
-    [!rt.w, -(half - 0.08), 0, P.HPI],
-    [!rt.e, half - 0.08, 0, -P.HPI],
-  ]
-  for (const [show, dx, dz, ry] of edges) {
-    if (show) {
-      out.curbs.push({ pos: [rt.x + dx, 0, rt.z + dz], rot: [0, ry, 0] })
-    }
-  }
-  const corners: readonly [boolean, number, number][] = [
-    [!(rt.n || rt.w), -1, -1],
-    [!(rt.n || rt.e), 1, -1],
-    [!(rt.s || rt.w), -1, 1],
-    [!(rt.s || rt.e), 1, 1],
-  ]
-  for (const [show, sx, sz] of corners) {
-    if (show) {
-      out.bollards.push({ pos: [rt.x + sx * (half - 0.1), 0, rt.z + sz * (half - 0.1)] })
-    }
+function pushTilePiece(rt: RoadTileEntry, out: TileInstanceBuckets) {
+  const [piece, turns] = pathPiece(rt, tileMix(rt.col, rt.row))
+  out.pieces[piece].push({ pos: [rt.x, 0, rt.z], rot: [0, turns * P.HPI, 0] })
+  // A bollard guards the outside of each bend, just off the round curb.
+  if (piece === 'corner') {
+    const [sx, sz] = [rt.e ? -1 : 1, rt.s ? -1 : 1]
+    out.bollards.push({ pos: [rt.x + sx * BOLLARD_OUT, 0, rt.z + sz * BOLLARD_OUT] })
   }
 }
 
-function pushTileDetails(rt: RoadTileEntry, seed: number, out: TileInstanceBuckets) {
+function pushTileGrate(rt: RoadTileEntry, seed: number, out: TileInstanceBuckets) {
   const half = TILE_SIZE * 0.5
-  const connections = Number(rt.n) + Number(rt.s) + Number(rt.e) + Number(rt.w)
   const isStraightNS = rt.n && rt.s && !rt.e && !rt.w
   const isStraightEW = rt.e && rt.w && !rt.n && !rt.s
-  if (connections >= 3 || (connections === 2 && !isStraightNS && !isStraightEW)) {
-    out.medallions.push({ pos: [rt.x, 0.095, rt.z] })
-  }
   const tileHash = Math.abs(rt.col * 31 + rt.row * 17 + seed)
   if ((isStraightNS || isStraightEW) && tileHash % 7 === 0) {
     const side = tileHash % 2 === 0 ? -1 : 1
@@ -65,17 +52,13 @@ function collectTileInstances(
   seed: number,
 ): TileInstanceBuckets {
   const out: TileInstanceBuckets = {
-    tiles: [],
-    curbs: [],
+    pieces: { tile: [], 'tile-b': [], 'tile-c': [], corner: [], tee: [], cross: [], end: [] },
     bollards: [],
-    medallions: [],
     grates: [],
   }
   for (const rt of roadTiles) {
-    const isStraightEW = rt.e && rt.w && !rt.n && !rt.s
-    out.tiles.push({ pos: [rt.x, 0, rt.z], rot: [0, isStraightEW ? P.HPI : 0, 0] })
-    pushTileCurbsAndBollards(rt, out)
-    pushTileDetails(rt, seed, out)
+    pushTilePiece(rt, out)
+    pushTileGrate(rt, seed, out)
   }
   return out
 }
@@ -122,27 +105,20 @@ function CobblePathsImpl({
   }
   return (
     <group>
-      <InstancedGlb
-        stem={`path-tile-${biome}`}
-        instances={inst.tiles}
-        castShadow={false}
-        receiveShadow
-      />
-      <InstancedGlb
-        stem={`path-curb-${biome}`}
-        instances={inst.curbs}
-        castShadow={false}
-        receiveShadow
-      />
+      {PATH_PIECES.map((piece) =>
+        inst.pieces[piece].length ? (
+          <InstancedGlb
+            key={piece}
+            stem={`path-${piece}-${biome}`}
+            instances={inst.pieces[piece]}
+            castShadow={false}
+            receiveShadow
+          />
+        ) : null,
+      )}
       <InstancedGlb
         stem={`path-bollard-${biome}`}
         instances={inst.bollards}
-        castShadow={false}
-        receiveShadow
-      />
-      <InstancedGlb
-        stem="path-medallion"
-        instances={inst.medallions}
         castShadow={false}
         receiveShadow
       />

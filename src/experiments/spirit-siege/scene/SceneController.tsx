@@ -285,16 +285,15 @@ export function SceneController(props: SceneInnerProps) {
   useEffect(() => {
     const critical = [
       `terrain-${biome}`,
-      `path-tile-${biome}`,
+      ...['tile', 'tile-b', 'tile-c', 'corner', 'end'].map((piece) => `path-${piece}-${biome}`),
       `haunted-house-${houseModelStem}`,
       `house-windows-${houseModelStem}`,
       'portal-gate',
       'portal-flames',
     ]
     const secondary = [
-      `path-curb-${biome}`,
+      `path-tee-${biome}`,
       `path-bollard-${biome}`,
-      'path-medallion',
       'path-grate',
       ...(hasOverpasses ? [`overpass-bridge-${biome}`, 'bridge-step'] : []),
       'fountain-prop',
