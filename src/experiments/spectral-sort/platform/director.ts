@@ -107,15 +107,15 @@ const SHOOT_HINT = lesson(0)
 const SWAP_HINT = lesson(1)
 const END_WAIT = 2.1 // time from the last ghost to the result
 const HINT = 8
-const DOOR_HINT = 'Do not let them reach the door. Each ghost costs a candle.'
+const DOOR_HINT = 'Do not let them reach the door. Each doll costs a candle.'
 const READY_HINT = 'The bell is full. Ring it, then shoot into a crowd.'
-const ARMED_HINT = 'This shot clears every ghost in the ring.'
+const ARMED_HINT = 'This shot clears every doll in the ring.'
 const POWER_HINTS: readonly string[] = [
   '',
-  'Slow: the ghosts walk slowly for a while.',
-  'Turn back: the ghosts walk away from the door.',
-  'True sight: hidden ghosts show their color, and you see farther.',
-  'Burst: every ghost near it walks free.',
+  'Slow: the dolls walk slowly for a while.',
+  'Turn back: the dolls walk away from the door.',
+  'True sight: hidden dolls show their color, and you see farther.',
+  'Burst: every doll near it walks free.',
 ]
 const FOLD = 0.12 // a screen that changes its width by more than this part was turned or folded
 const DAY = 86_400_000
@@ -368,7 +368,7 @@ class Director {
 
   private load(level: Level, room: number, demo: boolean, hero: LowView | null = null): void {
     this.sim = new Sim(level)
-    this.sim.sees = (x, z) => this.world?.camera.sees(x, 0.6, z) ?? true
+    this.sim.sees = (x, z) => this.world?.camera.seesAll(x, 0.6, z) ?? true
     this.early = null
     this.top = 0
     this.wait = null
@@ -758,6 +758,13 @@ class Director {
     if (c && this.aiming) {
       c.pick(x, y, 0.4)
       this.sim.aim(c.px, c.pz)
+    }
+  }
+
+  /** Two fingers or the wheel zoom and move the view during play. */
+  pinch(x: number, y: number, factor: number, dx = 0, dy = 0): void {
+    if (this.playing && this.aiming) {
+      this.world?.camera.pinch(x, y, factor, dx, dy)
     }
   }
 

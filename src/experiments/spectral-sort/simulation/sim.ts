@@ -40,10 +40,10 @@ export const STEP: number = 1.0 / 120.0
 const ALIKE: number = 4 // the longest row of one color that walks in
 const RADIUS: number = 0.46
 export const REACH: number = RADIUS * 1.72 // a shot hits a ghost that is this near to its way
-export const BOARD_X: number = 8.6
-export const BOARD_Z: number = 5.4
+export const BOARD_X: number = 6.1
+export const BOARD_Z: number = 3.8
 const SHOT_SPEED: number = 24
-const DANGER: number = 9
+const DANGER: number = 6.3
 export const LANTERN_Y: number = 0.3
 export const PLAYING: number = 0
 export const WON: number = 1
@@ -433,11 +433,11 @@ export class Sim {
       if (done >= lv.rush) {
         this.rushing[i] = false
       } else {
-        return lv.speed + 7.0 * Math.min(1, (lv.rush - done) * 5 + 0.08)
+        return lv.speed + 5.0 * Math.min(1, (lv.rush - done) * 5 + 0.08)
       }
     }
     if (this.reverse > 0) {
-      return -2.4 * Math.min(1, this.reverse * 2)
+      return -1.7 * Math.min(1, this.reverse * 2)
     }
     // The pace rises while the level goes on.
     let v = lv.speed * (0.86 + 0.28 * this.progress) * (this.surge > 0 ? 2.2 : 1)
@@ -445,7 +445,7 @@ export class Sim {
     const more = lv.endless || this.spawned[i] < lv.total
     if (more && line.count > 0) {
       v +=
-        3.2 * Math.max(0, Math.min(1, (lv.rush * 0.75 - line.ghosts[0].d / line.track.length) * 8))
+        3.0 * Math.max(0, Math.min(1, (lv.rush * 0.75 - line.ghosts[0].d / line.track.length) * 8))
     }
     if (lv.endless) {
       v *= 1 + Math.min(1.2, this.freed * 0.004)

@@ -31,16 +31,17 @@ const SIGNS: readonly ModelName[] = ['chain', 'hourglass', 'arrow', 'eye', 'bomb
 const SLOT_X: readonly number[] = [-1.09, -0.52, 0.02, 0.55, 1.09, 1.12, 1.07, 0.35, -0.42, -1.1]
 const SLOT_Z: readonly number[] = [-1.16, -1.24, -1.27, -1.23, -1.14, 0.1, 1.13, 1.22, 1.22, 1.08]
 
-const DOOR = 1.04
-const DOOR_TALL = 0.9 // low enough to see the row of ghosts behind it
+const DOOR = 0.86
+const DOOR_TALL = 0.8 // low enough to see the row of ghosts behind it
 const RAINBOW = 2 // tells the shader to draw all colors, one above the other
-const GATE = 0.22 // from the middle of a gate to the first bay behind it
-const BAY = 1.2
+const STONE = 0.86 // size of a crypt
+const GATE = 0.22 * STONE // from the middle of a gate to the first bay behind it
+const BAY = 1.2 * STONE
 const OVERLAP = 0.06
 const TOUCH_SIGN = 1.35 // signs are larger on a phone
-const CRYPT = 2.2 // furniture keeps this distance from the middle of a crypt
+const CRYPT = 2 // furniture keeps this distance from the middle of a crypt
 const STOOL = 0.17 // height of the cushion for the next ghost
-const SIZE: number = 0.93
+const SIZE: number = 1.08
 const SLIP: number = 0.35 // time for a ghost to step through the doorway into the light
 const SLIP_PAST: number = 0.45 // distance past the door where it vanishes
 const DOOR_FADE_SPAN: number = 0.75
@@ -363,6 +364,7 @@ export class Stage {
       b.z = pz
       b.y = -low
       b.yaw = heading
+      b.wide = b.tall = STONE
       b.soft = WALL
       // Gray stone with some of the color of the room.
       b.r = 0.17 + red * 0.5
@@ -729,7 +731,7 @@ export class Stage {
         const c = Math.cos(face)
         const s = Math.sin(face)
         const ox = side * 0.79 * DOOR
-        const oz = 0.22
+        const oz = 0.22 * DOOR
         b.x = x + ox * c + oz * s
         b.z = z + oz * c - ox * s
         b.y = t.y + 0.02

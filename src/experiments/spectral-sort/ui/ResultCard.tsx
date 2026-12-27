@@ -35,7 +35,7 @@ function useCount(to: number): number {
 
 function detail(s: Snapshot, won: boolean): string {
   if (!(won || s.endless)) {
-    return `The ghosts reached the door. You freed ${s.share}% of the procession.`
+    return `The dolls reached the door. You freed ${s.share}% of the procession.`
   }
   return s.bestCombo > 1 ? `Best chain x${s.bestCombo}  ·  Aim ${s.aim}%` : `Aim ${s.aim}%`
 }
@@ -43,12 +43,12 @@ function detail(s: Snapshot, won: boolean): string {
 /** What can help in the next try. */
 function advice(s: Snapshot): string {
   if (s.host > 0) {
-    return `The Host still has ${s.host} of ${s.hostFull}. Free ghosts next to the Host.`
+    return `The Host still has ${s.host} of ${s.hostFull}. Free dolls next to the Host.`
   }
   if (s.bell !== 'idle') {
     return 'The bell was full. Ring it when a crowd is near the door.'
   }
-  return 'Free the ghosts at the front first. A gap makes the line roll back.'
+  return 'Free the dolls at the front first. A gap makes the line roll back.'
 }
 
 /** New trophies, or after a win the one that is nearest. A loss shows only what helps now. */

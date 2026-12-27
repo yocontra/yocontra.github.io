@@ -100,6 +100,7 @@ varying vec2 vTile;
 flat varying vec2 vKind;
 uniform float uTime;
 uniform float uDanger;
+uniform float uPlain; // 1 on a small screen: ghosts are matte and show their color
 uniform vec3 uRunner;
 uniform vec3 uTrim;
 uniform vec3 uWall;
@@ -141,7 +142,14 @@ void readSurface() {
   if (sGlass > 0.5) { sRough = 0.10; if (kind > 10.5) { sGlass = 0.0; sGlow = kind > 11.5 ? -3.0 : -2.0; sBase = vec3(0.01); sRough = 0.3; } tone = 1.0; if (kind > 9.5 && kind < 10.5) { sGlass = 0.0; sGlow = -1.0; sBase = vec3(0.004); } }
   sBase *= max(tone, 0.12);
   // Less light reaches a ghost near the floor, so the body gets a form.
-  if (vTone.w > 0.5) { sBase *= mix(0.50, 1.10, smoothstep(0.0, 0.85, vHigh)); }
+  if (vTone.w > 0.5) {
+    sBase *= mix(mix(0.50, 0.85, uPlain), 1.10, smoothstep(0.0, 0.85, vHigh));
+    // Trim keeps its light and dark, but takes much of the color of the ghost.
+    float bright = dot(sBase, vec3(0.3, 0.5, 0.2));
+    sBase = mix(sBase, vTone.rgb * (0.35 + 1.3 * bright), uPlain * (1.0 - cloth) * 0.4);
+    sRough = mix(sRough, 1.0, uPlain * 0.85);
+    sMetal *= 1.0 - uPlain * 0.8;
+  }
 }
 vec3 bumped() {
   // The directions of the texture come from how position and coordinates change between pixels.
@@ -158,8 +166,9 @@ vec3 ownLight(vec3 n, vec3 v) {
   float cloth = 1.0 - step(0.5, vKind.x);
   float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.6) * vTone.w;
   // Fine hairs on the cloth catch the light at the edge.
-  vec3 fuzz = mix(vTone.rgb, vec3(0.75, 0.80, 1.0), 0.28) * (0.75 + 0.5 * sTex.x);
+  vec3 fuzz = mix(vTone.rgb, vec3(0.75, 0.80, 1.0), 0.28 * (1.0 - uPlain)) * (0.75 + 0.5 * sTex.x);
   vec3 c = fuzz * rim * mix(0.30, 0.50, cloth) + vTone.rgb * vLight.x * (0.22 + rim);
+  c += vTone.rgb * vTone.w * uPlain * 0.16;
   float flicker = 0.9 + 0.1 * sin(uTime * 11.0 + vPlace.x * 7.0 + vPlace.z * 5.0);
   if (sGlow > 0.5) {
     vec3 shine_ = vPaint.rgb * vPaint.rgb * vec3(2.3, 1.75, 1.3) * flicker;

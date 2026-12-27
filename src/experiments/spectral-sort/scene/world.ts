@@ -350,6 +350,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     u.uYaw.value = c.yaw
     this.materials.lights.uMoonX.value = moonWindow(c.hero !== null)
     u.uDanger.value = this.danger
+    u.uPlain.value = this.camera.plain
     u.uGloom.value = this.gloom
     this.key.intensity = KEY * Math.PI * (1 - this.gloom * 0.5)
     flicker(this.materials.lights, this.time, 1 - this.gloom * 0.9)

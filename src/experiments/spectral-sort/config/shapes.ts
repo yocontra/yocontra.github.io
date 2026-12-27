@@ -1,15 +1,17 @@
 // Track shapes. Each point is x, z and a tag: 0 floor, 1 bridge, 2 tunnel. Every track starts in a tunnel.
 import { Track } from '../simulation/track.ts'
 
-const BRIDGE: number = 1.7 // a ghost with a hat fits under it
+/** The board is this small, so that the ghosts are large on a phone. The points below are for a board of 1. */
+export const SNUG: number = 0.7
+const BRIDGE: number = 1.9 // a ghost with a hat fits under it
 
 export class Shape {
   lanternX: number
   lanternZ: number
   lines: number[][]
   constructor(x: number, z: number, lines: number[][]) {
-    this.lanternX = x
-    this.lanternZ = z
+    this.lanternX = x * SNUG
+    this.lanternZ = z * SNUG
     this.lines = lines
   }
 
@@ -21,7 +23,12 @@ export class Shape {
       const q: number[] = []
       for (let k = 0; k + 2 < p.length; k += 3) {
         const tag = p[k + 2]
-        q.push(p[k] * sx, tag === 1 ? BRIDGE : 0, p[k + 1] * sz, k === 0 || tag === 2 ? 1 : 0)
+        q.push(
+          p[k] * sx * SNUG,
+          tag === 1 ? BRIDGE : 0,
+          p[k + 1] * sz * SNUG,
+          k === 0 || tag === 2 ? 1 : 0,
+        )
       }
       const track = new Track(q)
       track.straighten()
@@ -53,8 +60,8 @@ export function shapes(): Shape[] {
     new Shape(-1, 1.2, [
       [
         -10.6, -4.4, 0, -5, -4.5, 0, 0, -4.5, 0, 5, -4.4, 0, 7.8, -2.6, 0, 7.6, 1.6, 0, 5.4, 4.2, 0,
-        1, 4.5, 0, -4.5, 4.4, 0, -7.4, 2.4, 0, -7.2, -0.8, 0, -4.6, -2.3, 0, 0, -2.4, 0, 3.8, -2.1,
-        0, 4.9, -0.2, 0,
+        1, 4.5, 0, -4.5, 4.4, 0, -7.4, 2.4, 0, -7.2, -0.8, 0, -4.6, -2.1, 0, 0, -1.95, 0, 3.5, -1.6,
+        0, 4.6, -0.1, 0,
       ],
     ]),
     // 3 crown
@@ -76,8 +83,8 @@ export function shapes(): Shape[] {
     new Shape(0, 1.4, [
       [
         -10.6, 4.4, 0, -8, 3.4, 0, -7.9, -1, 0, -5.6, -4.2, 0, 0, -4.8, 0, 5.6, -4.2, 0, 7.9, -1, 0,
-        7.8, 3.2, 0, 6.1, 4.4, 0, 4.9, 2.6, 0, 4.7, -0.4, 0, 2.6, -2.4, 0, -1.6, -2.6, 0, -4.6,
-        -1.4, 0, -5.2, 1.6, 0,
+        7.8, 3.2, 0, 6.1, 4.4, 0, 4.9, 2.6, 0, 4.7, -0.4, 0, 2.6, -2.4, 0, -1.4, -2.05, 0, -3.7,
+        -1.1, 0, -4.5, 1.4, 0,
       ],
     ]),
     // 6 three rows
@@ -90,8 +97,8 @@ export function shapes(): Shape[] {
     // 7 whirlpool
     new Shape(0, 0.5, [
       [
-        -10.6, -1.2, 0, -7.8, -1.4, 0, -5, -4, 0, 0, -4.8, 0, 5, -4, 0, 7.8, 0, 0, 5, 3.9, 0, 0,
-        4.7, 0, -4.9, 3.6, 0, -5.8, 0.6, 0, -3.6, -1.9, 0, 0, -2.6, 0, 3.4, -1.8, 0, 4.4, 0.6, 0,
+        -10.6, -1.2, 0, -7.8, -1.4, 0, -5, -4, 0, 0, -5, 0, 5, -4.2, 0, 7.8, 0, 0, 5, 3.9, 0, 0,
+        4.7, 0, -4.9, 3.6, 0, -5.8, 0.6, 0, -3.6, -1.8, 0, 0, -2.35, 0, 2.7, -1.35, 0, 3.7, 0.6, 0,
       ],
     ]),
     // 8 two tunnels
@@ -147,9 +154,9 @@ export function shapes(): Shape[] {
     // 15 arena
     new Shape(0, 0, [
       [
-        -10.6, -4.95, 0, 0, -4.9, 0, 6, -4.7, 0, 8.1, -2.6, 0, 8.1, 2.6, 0, 6, 4.7, 0, 0, 4.8, 0,
-        -5.8, 4.7, 0, -8, 2.8, 0, -8, -1, 0, -6.4, -2.65, 0, 0, -2.9, 0, 4.8, -2.8, 0, 6.1, -1, 0,
-        6, 1.6, 0, 4.2, 2.8, 0, 0, 3, 0, -3.8, 2.8, 0, -5.6, 0.8, 0,
+        -10.6, -4.95, 0, 0, -4.9, 0, 6, -4.7, 0, 8.1, -2.6, 0, 8.1, 2.6, 0, 6, 4.8, 0, 0, 4.95, 0,
+        -5.8, 4.8, 0, -8, 2.8, 0, -8, -1, 0, -6.4, -2.65, 0, 0, -2.9, 0, 4.8, -2.8, 0, 6.1, -1, 0,
+        6, 1.6, 0, 4.2, 2.8, 0, 0, 2.95, 0, -3.6, 2.7, 0, -5.1, 0.8, 0,
       ],
     ]),
     // 16 two chambers

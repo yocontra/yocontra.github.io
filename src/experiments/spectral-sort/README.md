@@ -1,7 +1,7 @@
 # Spectral Sort: The Procession
 
-A marble shooter in 3D. A line of ghosts walks on a carpet through a haunted manor. The player
-turns the lantern and shoots ghosts into the line. Three of a kind go free. The game has 60 levels in
+A marble shooter in 3D. A line of haunted dolls ("ghosts" in the code) walks on a carpet through a haunted manor. The player
+turns the lantern and shoots dolls into the line. Three of a kind go free. The game has 60 levels in
 12 rooms, a daily run, a weekly run and an endless run.
 
 ## Paired development

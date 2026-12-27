@@ -8,7 +8,7 @@ import { saveStore } from './save.ts'
 const RIGHT = 2
 const STICK = 0.6
 
-/** Aim with the mouse, or touch, drag and let go. */
+/** Aim with the mouse, or touch, drag and let go. Two fingers or the wheel zoom. */
 export function useAim(box: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const el = box.current
@@ -17,6 +17,8 @@ export function useAim(box: RefObject<HTMLElement | null>): void {
     }
     let finger = -1
     let onLantern = false
+    const touches = new Map<number, [number, number]>()
+    let pinching = false // from the second finger until all fingers are up
     const at = (e: PointerEvent): [number, number] => {
       const r = el.getBoundingClientRect()
       return [e.clientX - r.left, e.clientY - r.top]
@@ -26,7 +28,14 @@ export function useAim(box: RefObject<HTMLElement | null>): void {
         director.swap()
         return
       }
-      if (finger !== -1 || e.button !== 0) {
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, at(e))
+        if (touches.size > 1) {
+          pinching = true
+          finger = -1 // no shot
+        }
+      }
+      if (pinching || finger !== -1 || e.button !== 0) {
         return
       }
       finger = e.pointerId
@@ -42,13 +51,38 @@ export function useAim(box: RefObject<HTMLElement | null>): void {
       }
     }
     const move = (e: PointerEvent) => {
+      const from = touches.get(e.pointerId)
+      if (from) {
+        const to = at(e)
+        const other = [...touches].find(([id]) => id !== e.pointerId)?.[1]
+        if (pinching && other) {
+          const span = Math.hypot(to[0] - other[0], to[1] - other[1])
+          const before = Math.hypot(from[0] - other[0], from[1] - other[1])
+          director.pinch(
+            (to[0] + other[0]) / 2,
+            (to[1] + other[1]) / 2,
+            span / Math.max(24, before),
+            (to[0] - from[0]) / 2,
+            (to[1] - from[1]) / 2,
+          )
+        }
+        touches.set(e.pointerId, to)
+      }
+      if (pinching) {
+        return
+      }
       if (e.pointerId === finger ? !onLantern : e.pointerType === 'mouse' && finger === -1) {
         director.aimAt(...at(e))
       } else if (e.pointerId === finger && !director.onLantern(...at(e))) {
         onLantern = false
       }
     }
+    const lift = (e: PointerEvent) => {
+      touches.delete(e.pointerId)
+      pinching &&= touches.size > 0
+    }
     const up = (e: PointerEvent) => {
+      lift(e)
       if (e.pointerId !== finger) {
         return
       }
@@ -60,20 +94,35 @@ export function useAim(box: RefObject<HTMLElement | null>): void {
         director.shoot()
       }
     }
-    const cancel = () => {
-      finger = -1
+    const cancel = (e: PointerEvent) => {
+      lift(e)
+      if (e.pointerId === finger) {
+        finger = -1
+      }
+    }
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const by = Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode === 1 ? 24 : 1)))
+      const r = el.getBoundingClientRect()
+      director.pinch(
+        e.clientX - r.left,
+        e.clientY - r.top,
+        Math.exp(-by * (e.ctrlKey ? 0.01 : 0.003)),
+      )
     }
     const noMenu = (e: Event) => e.preventDefault()
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', cancel)
+    el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('contextmenu', noMenu)
     return () => {
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', cancel)
+      el.removeEventListener('wheel', wheel)
       el.removeEventListener('contextmenu', noMenu)
     }
   }, [box])

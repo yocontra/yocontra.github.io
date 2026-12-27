@@ -119,23 +119,23 @@ export function lessonMoment(i: number): Moment {
 export function lesson(i: number): string {
   switch (i) {
     case 0:
-      return 'Shoot a ghost beside two of its kind. Three walk free.'
+      return 'Shoot a haunted doll beside two of its kind. Three walk free.'
     case 1:
-      return 'Tap the lantern to swap the ghost you hold.'
+      return 'Tap the lantern to swap the doll you hold.'
     case 2:
-      return 'This ghost carries a power. Free it to use the power.'
+      return 'This doll carries a power. Free it to use the power.'
     case 3:
-      return 'A rainbow ghost joins every color.'
+      return 'A rainbow doll joins every color.'
     case 4:
-      return 'The Host leads this line. Free ghosts next to the Host to hurt the Host.'
+      return 'The Host leads this line. Free dolls next to the Host to hurt the Host.'
     case 9:
       return 'Two lines walk at once. Watch both doors.'
     case 10:
-      return 'Veiled ghosts hide their color. Free a neighbor to lift the veil.'
+      return 'Veiled dolls hide their color. Free a neighbor to lift the veil.'
     case 12:
-      return 'You cannot hit a ghost inside a tunnel.'
+      return 'You cannot hit a doll inside a tunnel.'
     case 20:
-      return 'Chained ghosts need two matches.'
+      return 'Chained dolls need two matches.'
     default:
       return ''
   }
@@ -144,7 +144,7 @@ export function lesson(i: number): string {
 /** Speed for each difficulty: calm, normal, fierce. */
 const PACE: readonly number[] = [0.78, 1.0, 1.2]
 /** All ghosts walk this much faster than in the first version, which was too easy. */
-const HARDER = 1.2
+const HARDER = 1.12
 
 function place(lv: Level, all: Shape[], shape: number, mirror: number): void {
   const s = all[shape]
@@ -168,7 +168,7 @@ export function campaign(i: number, difficulty: number): Level {
   lv.wild = t[o + 7]
   lv.power = t[o + 8]
   lv.run = t[o + 9]
-  lv.rush = lv.tracks[0].length < 30 ? 0.3 : 0.36
+  lv.rush = lv.tracks[0].length < 21 ? 0.3 : 0.36
   // The last level of every room has a leader.
   if (i % PER_ROOM === PER_ROOM - 1) {
     lv.boss = 3 + Math.floor(i / 20)

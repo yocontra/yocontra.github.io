@@ -125,7 +125,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     bit: 11,
     id: 'endless_lantern',
     title: 'Endless Lantern',
-    goal: 'Free 500 ghosts total',
+    goal: 'Free 500 dolls total',
     target: 500,
     progress: (s) => s.freed,
   },

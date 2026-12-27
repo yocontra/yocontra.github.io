@@ -26,7 +26,7 @@ describe('the end of a path', () => {
   it('of a long path does not run toward the player, so the door hides no ghosts of its own', () => {
     for (const track of LEVELS.flatMap((level) => campaign(level, 1).tracks)) {
       track.at(track.length)
-      expect(track.tz < 0.46 || track.length < 20).toBe(true)
+      expect(track.tz < 0.46 || track.length < 14).toBe(true)
     }
   })
 })
@@ -130,5 +130,52 @@ describe('the flames of a model', () => {
 
   it('join when their corners have the same place', () => {
     expect(findFlames(shape([0, 1, 3, 4], [0, 1, 3, 4])).flames).toHaveLength(1)
+  })
+})
+
+describe('a small screen', () => {
+  const at = (camera: Camera, x: number, z: number): [number, number] => {
+    camera.project(x, 0, z)
+    return [camera.sx, camera.sy]
+  }
+  it('has ghosts that are large enough for a finger in every level', () => {
+    const camera = new Camera()
+    for (const level of LEVELS) {
+      for (const [w, h] of [
+        [393, 852],
+        [852, 393],
+      ] as const) {
+        camera.fit(w, h, FREE, pathsOf(level), true)
+        const [a] = at(camera, 0, 0)
+        const [b] = w > h ? at(camera, 1, 0) : at(camera, 0, -1)
+        expect(Math.abs(b - a)).toBeGreaterThan(37)
+        expect(camera.plain).toBeGreaterThan(0.3) // and their colors are plain
+      }
+    }
+  })
+  it('zooms around the fingers, keeps the board in view, and does not change what the rules see', () => {
+    const camera = new Camera()
+    camera.fit(393, 852, FREE, pathsOf(6), true)
+    const plain = camera.plain
+    const corner = at(camera, 5, 2)
+    const seen = camera.seesAll(5, 0.6, 2)
+    camera.pick(200, 500, 0)
+    const [x, z] = [camera.px, camera.pz]
+    camera.pinch(200, 500, 1.6, 0, 0)
+    expect(camera.near).toBeCloseTo(1.6)
+    expect(camera.plain).toBeLessThan(plain)
+    const [sx, sy] = at(camera, x, z)
+    expect(sx).toBeCloseTo(200, 3)
+    expect(sy).toBeCloseTo(500, 3)
+    expect(camera.seesAll(5, 0.6, 2)).toBe(seen)
+    expect(camera.near).toBeCloseTo(1.6)
+    // A long drag stops at the edge of the board, and the smallest zoom is the whole board again.
+    camera.pinch(200, 500, 1, 9000, -9000)
+    camera.pick(196, 426, 0)
+    expect(Math.hypot(camera.px, camera.pz)).toBeLessThan(BOARD_X + 2)
+    camera.pinch(200, 500, 0.01, 0, 0)
+    const home = at(camera, 5, 2)
+    expect(home[0]).toBeCloseTo(corner[0], 3)
+    expect(home[1]).toBeCloseTo(corner[1], 3)
   })
 })

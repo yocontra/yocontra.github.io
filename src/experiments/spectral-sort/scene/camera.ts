@@ -2,6 +2,9 @@
 import { WALL_X } from './walls.ts'
 
 export const FOV: number = 0.56
+const NEAREST: number = 2 // how far a player can zoom in
+const LARGE: number = 78 // pixels of one step of the board where the ghosts show all details
+const SMALL: number = 44
 const WALL_TOP: number = 5 // the height of the walls
 // Radians above the floor. A tall screen has space for the far wall, a wide screen must look lower to show it.
 const TALL: number = 1.22
@@ -53,6 +56,10 @@ export class Camera {
   zoom = 1
   hero: LowView | null = null // the title looks along the floor
   intro = 0 // 1 at the start of a level: low and close, then it rises
+  /** The zoom of the player: 1 shows the whole board. */
+  near = 1
+  private panX = 0
+  private panZ = 0
   private w = 1
   private h = 1
   private dist = 20
@@ -71,6 +78,8 @@ export class Camera {
     const { intro, hero, zoom } = this
     this.hero = null
     this.zoom = 1
+    this.near = 1
+    this.panX = this.panZ = 0
     this.shake = 0
     this.intro = 0
     let best = 0
@@ -190,13 +199,46 @@ export class Camera {
     const yaw = this.yaw + k * 0.3
     const s = this.shake * 0.16
     this.look(
-      Math.sin(yaw) * this.rise + Math.cos(yaw) * this.slide + Math.sin(time * 71) * s,
+      Math.sin(yaw) * this.rise + Math.cos(yaw) * this.slide + this.panX + Math.sin(time * 71) * s,
       0,
-      Math.cos(yaw) * this.rise - Math.sin(yaw) * this.slide + Math.sin(time * 83 + 1) * s,
+      Math.cos(yaw) * this.rise -
+        Math.sin(yaw) * this.slide +
+        this.panZ +
+        Math.sin(time * 83 + 1) * s,
       yaw,
       tilt,
-      this.dist * this.zoom * (1 - k * 0.38),
+      (this.dist * this.zoom * (1 - k * 0.38)) / this.near,
     )
+  }
+
+  /** Fingers or a wheel zoom by a factor and move the view. The place between the fingers stays under them. */
+  pinch(x: number, y: number, factor: number, dx: number, dy: number): void {
+    this.place(0)
+    this.pick(x - dx, y - dy, 0)
+    const { px, pz } = this
+    this.near = Math.max(1, Math.min(NEAREST, this.near * factor))
+    this.place(0)
+    this.pick(x, y, 0)
+    this.panX += px - this.px
+    this.panZ += pz - this.pz
+    // The view stays inside the view of the whole board.
+    const step = (Math.tan(FOV * 0.5) / (this.h * 0.5)) * this.dist
+    const free = 1 - 1 / this.near
+    const across = this.w * 0.5 * free * step
+    const along = (this.h * 0.5 * free * step) / Math.sin(this.tilt)
+    const sin = Math.sin(this.yaw)
+    const cos = Math.cos(this.yaw)
+    const right = Math.max(-across, Math.min(across, this.panX * cos - this.panZ * sin))
+    const back = Math.max(-along, Math.min(along, this.panX * sin + this.panZ * cos))
+    this.panX = right * cos + back * sin
+    this.panZ = back * cos - right * sin
+    this.place(0)
+  }
+
+  /** From 0, large ghosts with all details, to 1, small ghosts in plain colors. */
+  get plain(): number {
+    const size = (this.h * 0.5 * this.near) / Math.tan(FOV * 0.5) / this.dist
+    return this.hero ? 0 : Math.max(0, Math.min(1, (LARGE - size) / (LARGE - SMALL)))
   }
 
   /** A slow drift near the floor. */
@@ -239,6 +281,23 @@ export class Camera {
     this.project(x, y, z)
     const edge = Math.min(this.w, this.h) * 0.07
     return this.sx > edge && this.sx < this.w - edge && this.sy > edge && this.sy < this.h - edge
+  }
+
+  /** The same without the zoom of the player, because the zoom must not change the rules. */
+  seesAll(x: number, y: number, z: number): boolean {
+    const { near, panX, panZ } = this
+    if (near === 1) {
+      return this.sees(x, y, z)
+    }
+    this.near = 1
+    this.panX = this.panZ = 0
+    this.place(0)
+    const seen = this.sees(x, y, z)
+    this.near = near
+    this.panX = panX
+    this.panZ = panZ
+    this.place(0)
+    return seen
   }
 
   /** World to screen. */

@@ -19,7 +19,7 @@ export const experiments: readonly Experiment[] = [
     title: 'Spectral Sort',
     date: '2026-12-25',
     blurb:
-      'Lead a parade of restless ghosts to rest. Aim the lantern, match three of a kind, and set off chains through twelve rooms of a haunted manor.',
+      'Lead a parade of haunted dolls to rest. Aim the lantern, match three of a kind, and set off chains through twelve rooms of a haunted manor.',
     tags: ['game', '3d', 'marble-shooter'],
     thumb: '/experiments/spectral-sort/thumb.webp',
     hue: 268,
