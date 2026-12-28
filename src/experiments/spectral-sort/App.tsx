@@ -22,7 +22,7 @@ function useSplash(ready: boolean): void {
       return
     }
     splash.dataset.ready = ''
-    const t = globalThis.setTimeout(() => splash.remove(), 700)
+    const t = globalThis.setTimeout(() => splash.remove(), 300)
     return () => globalThis.clearTimeout(t)
   }, [ready])
 }
