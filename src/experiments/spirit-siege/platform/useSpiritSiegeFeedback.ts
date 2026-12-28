@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { getHostBridge, subscribeHostSettings } from '../../shared/host/bridge.ts'
 import { useAppLifecycle } from '../../shared/platform/device.ts'
 import { getConfig } from '../config/rules.ts'
+import { EDGE_SECONDS } from '../scene/flash.ts'
 import type { GameControlApi } from '../simulation/types.ts'
 import type {
   GameState,
@@ -266,7 +267,7 @@ export function useSiegeTransientFeedback({
   const triggerScreenFlash = useCallback(
     (kind: ScreenFlashKind) => {
       setScreenFlash(kind)
-      armTimer('flash', 240, () => setScreenFlash('none'))
+      armTimer('flash', EDGE_SECONDS * 1000, () => setScreenFlash('none'))
     },
     [armTimer],
   )

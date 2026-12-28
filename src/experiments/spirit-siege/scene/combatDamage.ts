@@ -4,10 +4,14 @@ import { haptics } from '../platform/haptics.ts'
 import { buildGhostMetaSnapshot } from '../simulation/snapshots.ts'
 import type { SimAudioCue, SimEvent, SimHapticCue } from '../simulation/types.ts'
 import type { GameState } from '../types.ts'
+import { lightEdge, strikeLight, strikeManor } from './flash.ts'
 import type { SceneRuntimeRefs, SceneStateSetters } from './sceneTypes.ts'
 
+const seconds = () => performance.now() / 1000
+
+/** An intensity of 0 only shakes the camera. */
 export function triggerCombatLightFlash(
-  runtime: Pick<SceneRuntimeRefs, 'combatFlashRef' | 'camShakeRef'>,
+  runtime: Pick<SceneRuntimeRefs, 'combatFlashRef' | 'flashGateRef' | 'camShakeRef'>,
   [x, y, z, color, intensity = 14, shake = 0]: readonly [
     number,
     number,
@@ -17,12 +21,9 @@ export function triggerCombatLightFlash(
     number?,
   ],
 ): void {
-  runtime.combatFlashRef.current = {
-    intensity: Math.min(18, Math.max(0, intensity * 0.32)),
-    x,
-    y,
-    z,
-    color,
+  if (intensity > 0) {
+    const at = [x, y, z, color, intensity] as const
+    strikeLight(runtime.combatFlashRef.current, runtime.flashGateRef.current, seconds(), at)
   }
   if (shake > 0) {
     runtime.camShakeRef.current = Math.min(1.4, Math.max(runtime.camShakeRef.current, shake))
@@ -118,7 +119,12 @@ const EVENT_HANDLERS: EventHandlerMap = {
   audio: (ev) => playSimAudioCue(ev.cue),
   haptic: (ev) => playSimHapticCue(ev.cue),
   light_flash: (ev, t) => triggerCombatLightFlash(t.runtime, ev.args),
-  screen_flash: (ev, t) => t.runtime.callbacksRef.current.onScreenFlash?.(ev.kind),
+  screen_flash: (ev, t) => {
+    const kind = lightEdge(t.runtime.flashGateRef.current, seconds(), ev.kind)
+    if (kind) {
+      t.runtime.callbacksRef.current.onScreenFlash?.(kind)
+    }
+  },
   cam_shake: (ev, t) => {
     t.runtime.camShakeRef.current = Math.max(t.runtime.camShakeRef.current, ev.minShake)
   },
@@ -144,6 +150,7 @@ const EVENT_HANDLERS: EventHandlerMap = {
   house_hit: (ev, t) => {
     t.runtime.lastHouseRatioRef.current = ev.ratio
     t.runtime.houseHitPulseRef.current = 1
+    strikeManor(t.runtime.flashGateRef.current, seconds())
   },
   sync_towers: (_ev, _t, f) => {
     f.syncTowers = true

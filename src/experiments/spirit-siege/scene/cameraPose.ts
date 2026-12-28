@@ -1,4 +1,5 @@
 /** Camera poses. Keep the numbers equal to `lighting.rs` in the Exact version. */
+import type { HouseMapDef } from '../types.ts'
 
 /** Screens at least this much taller than wide see the estate from its side. */
 const SIDE_ASPECT = 0.85
@@ -70,21 +71,40 @@ export function tacticalPose(
   }
 }
 
+type EstateShape = Pick<HouseMapDef, 'paths' | 'housePos'>
+
+const isTall = ({ paths }: EstateShape) => paths.flat().some(([, z]) => Math.abs(z) > 9)
+
+/**
+ * True when the manor stands in a corner at the side camera's end, where it is largest, and the
+ * paths do not already open the estate wide enough for it.
+ */
+const hasCornerManor = (map: EstateShape) =>
+  !isTall(map) && map.housePos[0] > 8 && Math.abs(map.housePos[2]) > 5
+
+/**
+ * How far along z an estate opens from its centre: on a portrait screen a corner manor needs it
+ * to be whole in view.
+ */
+export const openingPan = (map: EstateShape, size: { width: number; height: number }) =>
+  isSideView(size.width, size.height) && hasCornerManor(map) ? Math.sign(map.housePos[2]) * 0.5 : 0
+
 /**
  * The zoom an estate opens at: as close as its paths allow, so that they fill the glass
  * between the HUD and the dock.
  */
-export function openingZoom(
-  paths: readonly (readonly [number, number][])[],
-  size: { width: number; height: number },
-) {
-  const tall = paths.flat().some(([, z]) => Math.abs(z) > 9)
+export function openingZoom(map: EstateShape, size: { width: number; height: number }) {
+  const { paths } = map
+  const tall = isTall(map)
   if (isSideView(size.width, size.height)) {
     const gates = paths.flatMap((path) => path.slice(0, 1))
     if (gates.some(([, z]) => Math.abs(z) > 9)) {
       return 1.2
     }
-    return tall || gates.some(([x]) => x > 8) ? 1.12 : 1
+    if (tall || gates.some(([x]) => x > 8)) {
+      return 1.12
+    }
+    return hasCornerManor(map) ? 1.08 : 1
   }
   if (size.width < 780 || size.width < size.height * 1.6) {
     return 1

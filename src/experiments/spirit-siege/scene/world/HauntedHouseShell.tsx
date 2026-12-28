@@ -11,12 +11,13 @@ import {
 import type { SimulationState } from '../../simulation/types.ts'
 import type { HomeUpgradesState, HouseMapDef } from '../../types.ts'
 import { GlbModel } from '../assets/glbModels.ts'
+import type { FlashGate } from '../flash.ts'
 import { P } from '../partBuilders.tsx'
 import { createChimneySmokeShaderMaterial } from '../shaders/ShaderMaterials.tsx'
 import { GroundLightPool } from './FlameEffects.tsx'
 import { ManorDoor, TintedGlb } from './HauntedHouseDoor.tsx'
 import { buildHouseTextures } from './houseTextures.ts'
-import { createDoorState } from './manorDoor.ts'
+import { createDoorState, doorFlare } from './manorDoor.ts'
 
 /** How far a crowned roof lifts what stands on its mast. */
 const CROWN_LIFT = 0.98
@@ -49,6 +50,7 @@ export function HauntedHouse({
   healthRatioRef,
   upgrades,
   hitPulseRef,
+  flashGateRef,
   centuryCrown = false,
   mapDef,
   simRef,
@@ -60,6 +62,7 @@ export function HauntedHouse({
   healthRatioRef: RefObject<number>
   upgrades: HomeUpgradesState
   hitPulseRef: RefObject<number>
+  flashGateRef: RefObject<FlashGate>
   centuryCrown?: boolean
   mapDef: HouseMapDef
   simRef: RefObject<SimulationState>
@@ -96,14 +99,18 @@ export function HauntedHouse({
       groupRef.current.position.x = position[0] + Math.sin(t * 58) * 0.2 * shake
       groupRef.current.position.z = position[2] + Math.cos(t * 52) * 0.15 * shake
     }
+    const flare = doorFlare(d)
     if (porchLightRef.current) {
+      // The flare throws the porch light out over the steps, clear of the porch roof, and a little
+      // aside, as in the app.
+      porchLightRef.current.position.set(flare, 2.18 - flare * 0.18, 3.32 + flare * 1.6)
       porchLightRef.current.intensity =
         13 +
         upgrades.porch_lamps * 1.5 +
         Math.sin(t * 7) * 0.42 +
         Math.sin(t * 17) * 0.2 +
         d.glow * 5 +
-        d.burst * 6
+        flare * 48
       if (isDanger) {
         porchLightRef.current.color.set('#f87171')
       } else {
@@ -111,11 +118,11 @@ export function HauntedHouse({
       }
     }
     const [tint, glow] = getWindowTint(isDanger, upgrades.bright_windows)
-    const flash = 1 + d.glow * 0.4 + d.burst * 2.6
+    const flash = 1 + d.glow * 0.4 + flare * 2.6
     const winIntensity = 0.78 * windowBoost * (0.95 + Math.sin(t * 3.4) * 0.05) * flash
     for (const mat of windowMatsRef.current) {
       mat.color.set(tint)
-      mat.emissive.set(glow).lerp(WINDOW_FLASH, d.burst * 0.8)
+      mat.emissive.set(glow).lerp(WINDOW_FLASH, flare * 0.8)
       mat.emissiveIntensity = winIntensity
     }
     const [roomTint, roomGlow] = getRoomTint(isDanger)
@@ -183,6 +190,7 @@ export function HauntedHouse({
         mapDef={mapDef}
         simRef={simRef}
         hitPulseRef={hitPulseRef}
+        flashGateRef={flashGateRef}
         doorRef={door}
         inUse={doorInUse}
       />

@@ -21,6 +21,7 @@ import type {
   TowerType,
 } from '../types.ts'
 import type { TowerAnimState } from './entities/TowerBases.tsx'
+import type { CombatFlashState, FlashGate } from './flash.ts'
 
 export interface GameProps {
   gameState: GameState
@@ -91,14 +92,6 @@ export interface SceneCallbacks extends Pick<
   activePowerMode: 'none' | 'shock_bell'
 }
 
-export interface CombatFlashState {
-  intensity: number
-  x: number
-  y: number
-  z: number
-  color: string
-}
-
 export interface ProjectileVisualSlot {
   fireGroup: Group | null
   sunGroup: Group | null
@@ -140,6 +133,7 @@ export interface SceneRuntimeRefs {
   camShakeRef: RefObject<number>
   combatLightRef: RefObject<PointLight | null>
   combatFlashRef: RefObject<CombatFlashState>
+  flashGateRef: RefObject<FlashGate>
 }
 
 export interface SceneStateSetters {

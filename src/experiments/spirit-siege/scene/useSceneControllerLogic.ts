@@ -14,6 +14,7 @@ import {
 import { buildMapTileLayout, pickRecommendedOpenTile } from '../simulation/paths.ts'
 import type { ComboCallout, GhostMetaItem, HouseMapDef, PlacedTower } from '../types.ts'
 import { triggerCombatLightFlash } from './combatDamage.ts'
+import { createCombatFlash, createFlashGate, stepLight } from './flash.ts'
 import { syncShowcasePoolVisuals } from './poolSync.ts'
 import type {
   SceneCallbacks,
@@ -80,7 +81,7 @@ function updateShockReticleAndCombatLight(
   }
   const flash = runtime.combatFlashRef.current
   if (flash.intensity > 0.05) {
-    flash.intensity = Math.max(0, flash.intensity - delta * 36)
+    stepLight(flash, delta)
     light.position.set(flash.x, flash.y, flash.z)
     light.color.set(flash.color)
     light.intensity = flash.intensity
@@ -116,7 +117,8 @@ function useSceneRuntimeBundle(
       lastHouseRatioRef: { current: 1 },
       camShakeRef: { current: 0 },
       combatLightRef: { current: null },
-      combatFlashRef: { current: { intensity: 0, x: 0, y: 2, z: 0, color: '#fde047' } },
+      combatFlashRef: { current: createCombatFlash() },
+      flashGateRef: { current: createFlashGate() },
     }
   }
   ref.current.callbacksRef.current = callbacks

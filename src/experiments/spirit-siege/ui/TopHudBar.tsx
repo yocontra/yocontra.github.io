@@ -36,8 +36,8 @@ export function TopHudBar({ c }: { c: SiegeController }) {
       style={{
         ...GAME_HEADER_STYLE,
         paddingTop: 'max(8px, var(--game-safe-top, env(safe-area-inset-top, 0px)))',
-        paddingLeft: 'max(14px, var(--game-safe-left, env(safe-area-inset-left, 0px)))',
-        paddingRight: 'max(14px, var(--game-safe-right, env(safe-area-inset-right, 0px)))',
+        paddingLeft: 'max(clamp(4px, calc(50vw - 176px), 14px), var(--game-safe-left, env(safe-area-inset-left, 0px)))',
+        paddingRight: 'max(clamp(4px, calc(50vw - 176px), 14px), var(--game-safe-right, env(safe-area-inset-right, 0px)))',
       }}
     >
       <div className="flex flex-wrap min-w-0 items-center justify-center gap-1 sm:gap-1.5 tabular-nums leading-none">
@@ -70,7 +70,7 @@ export function TopHudBar({ c }: { c: SiegeController }) {
         </span>
         <span
           title={`Current Score: ${formatNumber(gameState.score)}`}
-          className={`${CHIP_BASE} ss-chip-bg gap-1 sm:gap-1.5 min-w-[66px] sm:min-w-[86px] px-2 sm:px-2.5 border-[#c9a24b]/40 text-[#fff6e0]`}
+          className={`${CHIP_BASE} ss-chip-bg gap-1 sm:gap-1.5 min-w-[66px] max-[379px]:min-w-[50px] sm:min-w-[86px] px-2 sm:px-2.5 border-[#c9a24b]/40 text-[#fff6e0]`}
         >
           <Trophy size={12} className="text-[#facc15] shrink-0" />
           <span key={gameState.score} className="ss-number-pop leading-none">
