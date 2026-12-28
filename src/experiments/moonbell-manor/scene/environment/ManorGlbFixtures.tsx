@@ -104,33 +104,6 @@ export function ClockPendulumGlb() {
   )
 }
 
-export function PerchedOwlGlb() {
-  const headRef = useRef<Group>(null)
-  const eyesRef = useRef<Group>(null)
-  const head = useMoonbellModel('owl-head.glb', { castShadow: false, receiveShadow: false })
-  const eyes = useMoonbellModel('owl-eyes.glb', { castShadow: false, receiveShadow: false })
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime()
-    if (headRef.current) {
-      headRef.current.rotation.y = Math.sin(t * 0.65) * 0.42
-      headRef.current.rotation.z = Math.sin(t * 1.1) * 0.12
-    }
-    if (eyesRef.current) {
-      eyesRef.current.scale.y = t % 4.6 > 4.42 ? 0.12 : 1.0
-    }
-  })
-  return (
-    <group position={[-5.45, 4.22, -7.28]} rotation={[0, 0.35, 0]}>
-      <group ref={headRef} position={[0, 0, 0.02]}>
-        <primitive object={head} />
-        <group ref={eyesRef}>
-          <primitive object={eyes} />
-        </group>
-      </group>
-    </group>
-  )
-}
-
 export function MovingScreenGlb({ def, paused }: { def: MovingScreenDef; paused: boolean }) {
   const bodyRef = useRef<RapierRigidBody>(null)
   const phaseRef = useRef(0)

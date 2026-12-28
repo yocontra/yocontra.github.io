@@ -26,7 +26,6 @@ import {
   MochiFamiliarGlb,
   MoonFountainGlb,
   MovingScreenGlb,
-  PerchedOwlGlb,
 } from './ManorGlbFixtures.tsx'
 
 const TEA_TYPES: readonly TeaType[] = ['amber', 'moonmint', 'starberry']
@@ -435,7 +434,6 @@ function InnEnvironmentInner(p: InnEnvironmentProps) {
       <FeatheredWindowMoonlight />
       <React.Suspense fallback={null}>
         <ClockPendulumGlb />
-        <PerchedOwlGlb />
         <HearthAndAltarFlames
           altarPos={layout.cauldrons.amber.pos}
           ectoPos={layout.cauldrons.moonmint.pos}

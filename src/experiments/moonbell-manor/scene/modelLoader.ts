@@ -235,8 +235,6 @@ const CORE_PRELOAD_MODELS: readonly string[] = [
   'starberry.glb',
   'starberry-blessed.glb',
   'clock-pendulum.glb',
-  'owl-head.glb',
-  'owl-eyes.glb',
   'luna-body.glb',
   'luna-left.glb',
   'luna-right.glb',
