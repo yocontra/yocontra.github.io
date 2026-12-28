@@ -1,7 +1,16 @@
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import React, { type RefObject, useEffect, useMemo, useRef } from 'react'
-import { Color, type Group, type InstancedMesh, type Mesh, type MeshBasicMaterial } from 'three'
+import {
+  Color,
+  type Group,
+  type InstancedMesh,
+  Matrix4,
+  type Mesh,
+  type MeshBasicMaterial,
+  Quaternion,
+  Vector3,
+} from 'three'
 import { IconSvg } from '../../../shared/ui/svgParts.tsx'
 import { THEME } from '../../config/theme.ts'
 import type { BellWaveState, SparkParticle, WorldPopup } from '../../types.ts'
@@ -11,6 +20,12 @@ import { createBellSonarTexture } from '../textures/signage.ts'
 
 export const MAX_SPARKS = 144
 const _color = new Color()
+const _matrix = new Matrix4()
+const _at = new Vector3()
+const _size = new Vector3()
+const _flight = new Vector3()
+const _turn = new Quaternion()
+const _up = new Vector3(0, 1, 0)
 const POPUP_TONES: Record<WorldPopup['tone'], readonly [string, string]> = {
   emerald: ['from-[#12423d]/95 to-[#0a2322]/95 border-[#5eead4]/85 text-[#d6faf5]', '#6ee7d8'],
   violet: ['from-[#3a195c]/95 to-[#1f0d33]/95 border-[#d8b4fe]/85 text-[#f3e8ff]', '#d8b4fe'],
@@ -142,11 +157,14 @@ function advanceSpark(
   }
   const ratio = Math.max(0, p.life / p.maxLife)
   const sc = p.size * ratio
-  setInstMatrix(mesh, index, [p.x, p.y, p.z], {
-    rot: [ratio * 5, ratio * 7, 0],
-    scale: [sc, sc, sc],
-  })
-  _color.set(p.colorHex)
+  // An ember streaks along its flight and shrinks as it cools.
+  _flight.set(p.vx, p.vy, p.vz)
+  const pace = _flight.length()
+  _turn.setFromUnitVectors(_up, _flight.normalize())
+  _at.set(p.x, p.y, p.z)
+  _size.set(sc, sc * (1 + pace * 0.42), sc)
+  mesh.setMatrixAt(index, _matrix.compose(_at, _turn, _size))
+  _color.set(p.colorHex).multiplyScalar(2.2)
   mesh.setColorAt(index, _color)
   return true
 }
@@ -186,13 +204,8 @@ function SparkBurstSystemInner({
 
   return (
     <instancedMesh ref={meshRef} args={[undefined, undefined, MAX_SPARKS]} frustumCulled={false}>
-      <octahedronGeometry args={[1, 0]} />
-      <meshStandardMaterial
-        color="#d8d0c4"
-        emissive="#d97706"
-        emissiveIntensity={1.1}
-        roughness={0.25}
-      />
+      <sphereGeometry args={[1, 8, 6]} />
+      <meshBasicMaterial />
     </instancedMesh>
   )
 }

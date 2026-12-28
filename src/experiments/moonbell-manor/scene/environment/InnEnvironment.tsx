@@ -109,6 +109,15 @@ function ManorRoomColliders({ layout, gramophone }: { layout: MapLayoutDef; gram
           restitution={0}
         />
       </RigidBody>
+      {/* The mantel, its fender and the fire irons. */}
+      <RigidBody type="fixed" colliders={false} position={[0, 0, -6.95]}>
+        <CuboidCollider
+          args={[1.78, 1.15, 0.5]}
+          position={[0, 1.15, 0]}
+          friction={0}
+          restitution={0}
+        />
+      </RigidBody>
       {layout.counters.map((cnt) => (
         <RigidBody
           key={`col-cnt-${cnt.pos[0]}-${cnt.pos[2]}`}
