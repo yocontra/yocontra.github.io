@@ -36,8 +36,10 @@ export function TopHudBar({ c }: { c: SiegeController }) {
       style={{
         ...GAME_HEADER_STYLE,
         paddingTop: 'max(8px, var(--game-safe-top, env(safe-area-inset-top, 0px)))',
-        paddingLeft: 'max(clamp(4px, calc(50vw - 176px), 14px), var(--game-safe-left, env(safe-area-inset-left, 0px)))',
-        paddingRight: 'max(clamp(4px, calc(50vw - 176px), 14px), var(--game-safe-right, env(safe-area-inset-right, 0px)))',
+        paddingLeft:
+          'max(clamp(4px, calc(50vw - 176px), 14px), var(--game-safe-left, env(safe-area-inset-left, 0px)))',
+        paddingRight:
+          'max(clamp(4px, calc(50vw - 176px), 14px), var(--game-safe-right, env(safe-area-inset-right, 0px)))',
       }}
     >
       <div className="flex flex-wrap min-w-0 items-center justify-center gap-1 sm:gap-1.5 tabular-nums leading-none">

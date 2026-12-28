@@ -14,7 +14,7 @@ import {
   type SpiritSiegeMetaSave,
   spiritSiegeSaveStore,
 } from '../src/experiments/spirit-siege/platform/save.ts'
-import { getRunResources } from '../src/experiments/spirit-siege/platform/useSpiritSiegeActions.ts'
+import { getRunResources } from '../src/experiments/spirit-siege/simulation/economy.ts'
 
 const DAY = Date.UTC(2026, 9, 5)
 const dateKey = (day: number): string => new Date(DAY + day * 86_400_000).toISOString().slice(0, 10)

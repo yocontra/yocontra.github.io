@@ -7,7 +7,6 @@ import { haptics } from '../../platform/haptics.ts'
 import { getHelpHealth } from '../../platform/offers.ts'
 import type { SiegeController } from '../../platform/useSpiritSiegeController.ts'
 import type { RunStatsSummary } from '../../types.ts'
-import { getHelpText } from '../OfferCard.tsx'
 import { GameButton, type GameButtonVariant } from '../chrome/GameButton.tsx'
 import { ModalShell } from '../chrome/ModalShell.tsx'
 import {
@@ -22,6 +21,7 @@ import {
   StarGemIcon,
 } from '../icons/HudActionIcons.tsx'
 import { TowerArtIcon } from '../icons/TowerIcons.tsx'
+import { getHelpText } from '../OfferCard.tsx'
 
 function PostMatchStatsGrid({
   runStats,

@@ -1,8 +1,11 @@
+import { getMapForLevel } from '../config/maps.ts'
 import { DIFFICULTY_SPECS, getConfig } from '../config/rules.ts'
 import { getNextUpgradeSpec, getScaledCost, TOWER_SPECS } from '../config/towers.ts'
 import { getHelpHealth, HELP_COINS } from '../platform/offers.ts'
 import type {
+  DailyTwistId,
   DifficultyId,
+  HomeUpgradesState,
   HouseMapDef,
   PerkId,
   PlacedTower,
@@ -156,3 +159,22 @@ export function computeKillCoins(params: KillCoinsParams): number {
     Math.round(params.baseReward * (params.isBurning && !params.isChildSpawn ? coinMult : 1.0)),
   )
 }
+
+export interface RunStart {
+  level: number
+  difficulty: DifficultyId
+  homeUpgrades: HomeUpgradesState
+  assistOn: boolean
+  dailyTwist: DailyTwistId
+  isHelped?: boolean
+}
+
+export const getRunResources = (p: RunStart) =>
+  getInitialRunResources({
+    mapDef: getMapForLevel(p.level, p.dailyTwist),
+    difficulty: p.difficulty,
+    porchLampsLevel: p.homeUpgrades.porch_lamps,
+    sturdyRoofLevel: p.homeUpgrades.sturdy_roof,
+    assistOn: p.assistOn,
+    isHelped: p.isHelped ?? false,
+  })

@@ -26,7 +26,12 @@ const order = (sides: string) =>
 describe('Spirit Siege path pieces', () => {
   it('opens each piece where the road does', () => {
     for (let mask = 1; mask < 16; mask++) {
-      const open = { n: !!(mask & 8), e: !!(mask & 4), s: !!(mask & 2), w: !!(mask & 1) }
+      const open = {
+        n: (mask & 8) !== 0,
+        e: (mask & 4) !== 0,
+        s: (mask & 2) !== 0,
+        w: (mask & 1) !== 0,
+      }
       const want = order(
         Object.entries(open)
           .flatMap(([side, on]) => (on ? [side] : []))

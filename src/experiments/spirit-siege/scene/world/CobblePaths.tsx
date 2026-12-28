@@ -101,7 +101,7 @@ function CobblePathsImpl({
   return (
     <group>
       {PATH_PIECES.map((piece) =>
-        inst.pieces[piece].length ? (
+        inst.pieces[piece].length > 0 ? (
           <InstancedGlb
             key={piece}
             stem={`path-${piece}-${biome}`}

@@ -1,8 +1,8 @@
 import { type RefObject, useCallback, useRef } from 'react'
-import { getMapForLevel, STORY_MAPS } from '../config/maps.ts'
+import { STORY_MAPS } from '../config/maps.ts'
 import { getAchievementCounts } from '../config/progression.ts'
 import { getConfig, STORY_CAMPAIGN_ROUNDS, TOTAL_STORY_LEVELS } from '../config/rules.ts'
-import { getInitialRunResources } from '../simulation/economy.ts'
+import { getRunResources, type RunStart } from '../simulation/economy.ts'
 import type { GameControlApi } from '../simulation/types.ts'
 import type {
   DailyTwistId,
@@ -15,8 +15,8 @@ import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
 import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
 import type { MusicIntensity } from './music.tsx'
-import { getOnboardingStepRibbon, resolveOnboardingPointer } from './onboarding.ts'
 import { endOffer } from './offers.ts'
+import { getOnboardingStepRibbon, resolveOnboardingPointer } from './onboarding.ts'
 import type { SpiritSiegeSaveData } from './save.ts'
 import type { SiegeStateHooks } from './useSpiritSiegeController.ts'
 import type { SiegeFlags } from './useSpiritSiegeFeedback.ts'
@@ -52,25 +52,6 @@ export const INITIAL_HUD: HudSnapshot = {
   selectedTowerStats: null,
   runStats: { ghostsStopped: 0, combosTriggered: 0, mvpTower: null },
 } as unknown as HudSnapshot
-
-interface RunStart {
-  level: number
-  difficulty: DifficultyId
-  homeUpgrades: HomeUpgradesState
-  assistOn: boolean
-  dailyTwist: DailyTwistId
-  isHelped?: boolean
-}
-
-export const getRunResources = (p: RunStart) =>
-  getInitialRunResources({
-    mapDef: getMapForLevel(p.level, p.dailyTwist),
-    difficulty: p.difficulty,
-    porchLampsLevel: p.homeUpgrades.porch_lamps,
-    sturdyRoofLevel: p.homeUpgrades.sturdy_roof,
-    assistOn: p.assistOn,
-    isHelped: p.isHelped ?? false,
-  })
 
 export function buildFreshHud(p: RunStart & { isEndless: boolean }): HudSnapshot {
   const { initialCoins, initialMaxHp } = getRunResources(p)
