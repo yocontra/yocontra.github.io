@@ -67,7 +67,18 @@ function FloatingScorePopupInner({
   const [cls, gem] = POPUP_TONES[popup.tone]
   return (
     <group ref={groupRef} position={[popup.x, popup.y, popup.z]}>
-      <Html center distanceFactor={14.5 * htmlScale} zIndexRange={[10, 0]}>
+      <Html
+        center
+        distanceFactor={14.5 * htmlScale}
+        zIndexRange={[10, 0]}
+        calculatePosition={(label, camera, size) => {
+          const at = _at.setFromMatrixPosition(label.matrixWorld).project(camera)
+          // A long label near a table at the side stays inside the screen.
+          const half = Math.min(150, popup.text.length * 3.8 + 24) + 4
+          const x = ((at.x + 1) * size.width) / 2
+          return [Math.max(half, Math.min(size.width - half, x)), ((1 - at.y) * size.height) / 2]
+        }}
+      >
         <div ref={badgeRef} className={`${POPUP_CLS} ${cls}`} style={POPUP_STYLE}>
           <IconSvg
             size={9}
