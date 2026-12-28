@@ -26,10 +26,12 @@ import {
   useTouchReset,
 } from '../ui/TouchControls.tsx'
 import { gameAudio } from './audio.ts'
+import { useDailyRewards } from './dailyRewards.ts'
 import { haptics } from './haptics.ts'
 import { type ControlMode, createInitialInputSnapshot, type InputSnapshot } from './input.ts'
 import { buildMoonbellOnboardingMeta, resolveMoonbellOnboardingStep } from './onboarding.ts'
-import { DEFAULT_UPGRADES, type MoonbellSaveData, moonbellSaveStore } from './save.ts'
+import { type MoonbellSaveData, moonbellSaveStore, newCareer } from './save.ts'
+import { useCare } from './useCare.ts'
 
 export type ModalKind = 'none' | 'menu' | 'ledger' | 'levels'
 type UpdateSave = ReturnType<typeof useGameSave<MoonbellSaveData>>[1]
@@ -335,7 +337,6 @@ function applyTouchModeToggle(prev: MoonbellSaveData, touch: TouchState): Moonbe
 }
 
 export function useMoonbellController() {
-  const isMobile = useIsMobile()
   const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot())
   const touchRef = useRef(createTouchState())
   const [controlMode, setControlMode] = useState<ControlMode>('keyboard')
@@ -373,6 +374,7 @@ export function useMoonbellController() {
   const [gameKey, setGameKey] = useState(0)
   const [hud, setHud] = useState<T.HudTelemetry>(() => createInitialHud(startLevel))
 
+  const care = useCare(save, updateSave, gameState, gameKey)
   useTouchReset(touchRef, gameState.status, showTouchControls, openModal === 'menu')
 
   const startRun = useCallback(
@@ -386,17 +388,7 @@ export function useMoonbellController() {
       setLaunchBadge(null)
       blurActiveElement()
       if (freshMeta) {
-        updateSave((prev) => ({
-          ...prev,
-          run: { level: clampedLevel, score },
-          meta: {
-            ...prev.meta,
-            moonShards: 0,
-            moonCycle: 1,
-            upgrades: { ...DEFAULT_UPGRADES },
-            dailyContracts: dailyProfile.contracts.map((c) => ({ ...c })),
-          },
-        }))
+        updateSave((prev) => newCareer(prev, clampedLevel, score, dailyProfile.contracts))
       }
       setHud(createInitialHud(clampedLevel))
       setGameState((prev) => ({ ...prev, status: 'PLAYING', level: clampedLevel, score }))
@@ -471,7 +463,7 @@ export function useMoonbellController() {
   const shiftIdx = Math.max(0, Math.min(SHIFT_CONFIGS.length - 1, (gameState.level || 1) - 1))
 
   return {
-    isMobile,
+    isMobile: useIsMobile(),
     sharedInputRef,
     touchRef,
     controlMode,
@@ -510,6 +502,8 @@ export function useMoonbellController() {
     onboardingDoneToast: ob.onboardingDoneToast,
     skipOnboarding: ob.skipOnboarding,
     replayWalkthrough,
+    ...care,
+    ...useDailyRewards({ save, updateSave, shiftSummary, gameState, setGameState, gameKey }),
     ...meta,
   }
 }

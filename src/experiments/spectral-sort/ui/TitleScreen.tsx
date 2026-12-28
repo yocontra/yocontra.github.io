@@ -1,5 +1,6 @@
 import { ACHIEVEMENTS } from '../config/achievements.ts'
 import { DAILY, ENDLESS, LEVELS, TWISTS, WEEKLY } from '../config/levels.ts'
+import { helpText } from '../platform/care.ts'
 import { director, type Snapshot } from '../platform/director.ts'
 import { useFirstFocus } from '../platform/input.ts'
 import { openLevel, totalStars, unlockedCount } from '../platform/save.ts'
@@ -66,7 +67,8 @@ export function TitleScreen({ s }: { readonly s: Snapshot }) {
             </Button>
           ))}
         </div>
-        {!open && <p className="sp-note">Win three levels to open these</p>}
+        {s.help > 0 ? <p className="sp-note">{helpText(s.help)}</p> : null}
+        {!open && s.help === 0 ? <p className="sp-note">Win three levels to open these</p> : null}
       </nav>
     </div>
   )

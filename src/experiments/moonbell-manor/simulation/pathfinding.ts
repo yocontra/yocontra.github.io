@@ -65,6 +65,10 @@ export function isPointWalkable(
       return false
     }
   }
+  // The mantel, its fender and the fire irons.
+  if (inBox(pt, [0, -6.95], [1.78 + PLAYER_PAD, 0.5 + PLAYER_PAD])) {
+    return false
+  }
   if (inCircle(pt, [layout.blessPos[0], layout.blessPos[2]], 0.56 + PLAYER_PAD)) {
     return false
   }

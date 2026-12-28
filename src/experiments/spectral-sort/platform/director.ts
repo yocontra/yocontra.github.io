@@ -32,6 +32,17 @@ import {
 import { KIND_CHAINED, KIND_VEILED, KIND_WILD } from '../simulation/line.ts'
 import { type Level, PLAYING, Sim, STEP, WON } from '../simulation/sim.ts'
 import { sound } from './audio.ts'
+import {
+  continuesLeft,
+  NO_HELP,
+  noteBegin,
+  noteEnd,
+  noteLeave,
+  noteLoss,
+  noteOpen,
+  noteWin,
+  useContinue,
+} from './care.ts'
 import { Feedback } from './feedback.ts'
 import { haptics } from './haptics.ts'
 import {
@@ -98,6 +109,10 @@ export interface Snapshot {
   readonly finalScore: number
   readonly day: number
   readonly week: number
+  /** Continues that this loss can still use today, 0 for no offer. */
+  readonly continues: number
+  /** Why the next campaign level starts with help, 0 for none. */
+  readonly help: number
 }
 
 const FADE_OUT = 0.22
@@ -107,15 +122,15 @@ const SHOOT_HINT = lesson(0)
 const SWAP_HINT = lesson(1)
 const END_WAIT = 2.1 // time from the last ghost to the result
 const HINT = 8
-const DOOR_HINT = 'Do not let them reach the door. Each ghost costs a candle.'
+const DOOR_HINT = 'Do not let them reach the door. Each doll costs a candle.'
 const READY_HINT = 'The bell is full. Ring it, then shoot into a crowd.'
-const ARMED_HINT = 'This shot clears every ghost in the ring.'
+const ARMED_HINT = 'This shot clears every doll in the ring.'
 const POWER_HINTS: readonly string[] = [
   '',
-  'Slow: the ghosts walk slowly for a while.',
-  'Turn back: the ghosts walk away from the door.',
-  'True sight: hidden ghosts show their color, and you see farther.',
-  'Burst: every ghost near it walks free.',
+  'Slow: the dolls walk slowly for a while.',
+  'Turn back: the dolls walk away from the door.',
+  'True sight: hidden dolls show their color, and you see farther.',
+  'Burst: every doll near it walks free.',
 ]
 const FOLD = 0.12 // a screen that changes its width by more than this part was turned or folded
 const DAY = 86_400_000
@@ -177,6 +192,8 @@ class Director {
   private shownScore = 0
   private starShown = 0
   private kept = false
+  private counted = 0 // freed dolls of this run that the save has
+  private continued = false // each try of a level continues once
   private ended = 0
   private bot: Bot | null = null // plays behind the title and the room map
   private pilot: Bot | null = null // plays the real game in checks
@@ -251,6 +268,8 @@ class Director {
       finalScore: s.score,
       day: today(),
       week: thisWeek(),
+      continues: this.canContinue ? continuesLeft(saveStore.load(), today()) : 0,
+      help: saveStore.load().help,
     }
   }
 
@@ -273,6 +292,7 @@ class Director {
     this.stage = new Stage(world)
     this.feedback = new Feedback(this.stage, sound)
     this.applySettings(saveStore.load().settings)
+    saveStore.save(noteOpen(saveStore.load(), today()))
     this.fade = 1
     this.fading = -1
     this.showTitle()
@@ -368,7 +388,7 @@ class Director {
 
   private load(level: Level, room: number, demo: boolean, hero: LowView | null = null): void {
     this.sim = new Sim(level)
-    this.sim.sees = (x, z) => this.world?.camera.sees(x, 0.6, z) ?? true
+    this.sim.sees = (x, z) => this.world?.camera.seesAll(x, 0.6, z) ?? true
     this.early = null
     this.top = 0
     this.wait = null
@@ -390,6 +410,8 @@ class Director {
     }
     this.ended = 0
     this.kept = false
+    this.counted = 0
+    this.continued = false
     this.shownScore = 0
     this.fit()
   }
@@ -402,7 +424,14 @@ class Director {
     this.unlocked = 0
     const d = save.settings.difficulty
     if (mode === 0) {
-      this.load(campaign(this.level, d), roomOf(this.level), false)
+      const level = campaign(this.level, d)
+      // The candle also counts as one of the level, so the stars stay fair.
+      level.candles += save.help === NO_HELP ? 0 : 1
+      this.load(level, roomOf(this.level), false)
+      if (save.help !== NO_HELP) {
+        this.sim.charge = 1
+      }
+      saveStore.save(noteBegin({ ...save, help: NO_HELP }))
       this.lesson = lesson(this.level)
       this.wait = this.lesson ? lessonMoment(this.level) : null
     } else {
@@ -488,8 +517,28 @@ class Director {
     })
   startRun = (mode: number): void => this.go(() => this.begin(mode))
   again = (): void => this.go(() => this.begin(this.mode))
-  leave = (): void =>
+  /** The web game has no ads, so it continues at once, as with Pro in the app. */
+  continueRun = (): void => {
+    if (!this.canContinue || continuesLeft(saveStore.load(), today()) === 0 || !this.sim.revive()) {
+      return
+    }
+    saveStore.save(noteBegin(useContinue(saveStore.load(), today())))
+    this.continued = true
+    this.kept = false
+    this.ended = 0
+    this.top = 0
+    sound.play('reverse')
+    this.show('play')
+  }
+  private get canContinue(): boolean {
+    return this.screen === 'lost' && this.mode === 0 && !this.continued
+  }
+  leave = (): void => {
+    if (this.screen === 'pause' && this.sim.state === PLAYING) {
+      saveStore.save(noteLeave(saveStore.load(), today()))
+    }
     this.go(() => (this.mode === 0 ? this.showMap(roomOf(this.level)) : this.showTitle()))
+  }
   resume = (): void => this.show('play')
   pause = (): void => {
     if (this.screen === 'play' && this.sim.state === PLAYING) {
@@ -542,10 +591,16 @@ class Director {
     this.record = result.record
     const next = {
       ...result.save,
-      freed: result.save.freed + s.freed,
+      freed: result.save.freed + s.freed - this.counted,
       combo: Math.max(result.save.combo, s.bestCombo),
     }
-    const kept = withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next)
+    this.counted = s.freed
+    let kept = noteEnd(withAchievements(won && s.level.boss > 0 ? recordBossWin(next) : next))
+    if (this.mode === 0 && won) {
+      kept = noteWin(kept)
+    } else if (this.mode === 0 && !this.continued) {
+      kept = noteLoss(kept, this.level, today())
+    }
     this.unlocked = kept.unlockedAchievements & ~this.trophies
     saveStore.save(kept)
   }
@@ -758,6 +813,13 @@ class Director {
     if (c && this.aiming) {
       c.pick(x, y, 0.4)
       this.sim.aim(c.px, c.pz)
+    }
+  }
+
+  /** Two fingers or the wheel zoom and move the view during play. */
+  pinch(x: number, y: number, factor: number, dx = 0, dy = 0): void {
+    if (this.playing && this.aiming) {
+      this.world?.camera.pinch(x, y, factor, dx, dy)
     }
   }
 

@@ -223,7 +223,7 @@ export const createRiftVortexShaderMaterial = (accentHex = '#c084fc') =>
         float n = fbm(vec2(cos(twist) * 2.0 + r * 3.0, sin(twist) * 2.0 - uTime * 1.2));
         float rim = smoothstep(0.62, 0.96, r) * (1.0 - smoothstep(0.95, 1.0, r)), voidCore = 1.0 - smoothstep(0.0, 0.45, r);
         vec3 col = mix(vec3(0.04, 0.02, 0.1), uColor * 1.35, clamp((arms * 0.45 + n * 0.55) * (1.0 - voidCore * 0.85), 0.0, 1.0));
-        col = clamp(col + mix(uColor, vec3(1.0, 0.96, 0.88), 0.5) * rim * 1.5, 0.0, 2.2);
+        col = clamp(col + mix(uColor, vec3(1.0, 0.96, 0.88), 0.12) * rim * 0.8, 0.0, 2.2);
         gl_FragColor = vec4(col, clamp((1.0 - smoothstep(0.88, 1.0, r)) * (0.86 + 0.14 * rim), 0.0, 1.0));
       }
     `,

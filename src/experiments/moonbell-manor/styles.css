@@ -152,6 +152,10 @@
   .mb-tray {
     gap: 3px;
   }
+  /* The 2x and LAST badges widen the clock. They take the night name's place, never the score's. */
+  .mb-shift-panels[data-clock-badge] :is(.mb-night-label, .mb-night-rule) {
+    display: none;
+  }
   .mb-meter {
     padding-inline: 4px;
   }

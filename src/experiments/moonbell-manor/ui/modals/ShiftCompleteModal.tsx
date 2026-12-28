@@ -6,6 +6,8 @@ import { MAX_UPGRADE_LEVEL } from '../../config/rules.ts'
 import type { DailyContract, InnUpgradeId, InnUpgrades, ShiftSummary } from '../../types.ts'
 import {
   DISPLAY_FONT_STYLE,
+  type DoubleShards,
+  DoubleShardsOffer,
   Dt,
   ic,
   ModalHeading,
@@ -57,6 +59,7 @@ export function ShiftCompleteModal({
   contracts,
   moonShards,
   upgrades,
+  double,
   onStartNextShift,
   onClaimContract,
   onBuyUpgrade,
@@ -66,6 +69,7 @@ export function ShiftCompleteModal({
   contracts: readonly DailyContract[]
   moonShards: number
   upgrades: InnUpgrades
+  double: DoubleShards
   onStartNextShift: () => void
   onClaimContract: (id: DailyContract['id']) => void
   onBuyUpgrade: (id: InnUpgradeId) => void
@@ -111,6 +115,7 @@ export function ShiftCompleteModal({
         ])}
         <span className={`${HIDE_SM} text-[12px] italic text-[#cbb692]`}>{nextRoom.layoutTag}</span>
       </div>
+      <DoubleShardsOffer {...double} />
       {ready.length > 0 && (
         <div className="w-full flex flex-col gap-1.5">
           {ready.map((c) => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { achievementProgress, nextTrophy, trophiesIn } from '../config/achievements.ts'
 import { ENDLESS } from '../config/levels.ts'
 import { sound } from '../platform/audio.ts'
+import { helpText } from '../platform/care.ts'
 import { director, type Snapshot } from '../platform/director.ts'
 import { haptics } from '../platform/haptics.ts'
 import { useFirstFocus } from '../platform/input.ts'
@@ -35,7 +36,7 @@ function useCount(to: number): number {
 
 function detail(s: Snapshot, won: boolean): string {
   if (!(won || s.endless)) {
-    return `The ghosts reached the door. You freed ${s.share}% of the procession.`
+    return `The dolls reached the door. You freed ${s.share}% of the procession.`
   }
   return s.bestCombo > 1 ? `Best chain x${s.bestCombo}  ·  Aim ${s.aim}%` : `Aim ${s.aim}%`
 }
@@ -43,12 +44,12 @@ function detail(s: Snapshot, won: boolean): string {
 /** What can help in the next try. */
 function advice(s: Snapshot): string {
   if (s.host > 0) {
-    return `The Host still has ${s.host} of ${s.hostFull}. Free ghosts next to the Host.`
+    return `The Host still has ${s.host} of ${s.hostFull}. Free dolls next to the Host.`
   }
   if (s.bell !== 'idle') {
     return 'The bell was full. Ring it when a crowd is near the door.'
   }
-  return 'Free the ghosts at the front first. A gap makes the line roll back.'
+  return 'Free the dolls at the front first. A gap makes the line roll back.'
 }
 
 /** New trophies, or after a win the one that is nearest. A loss shows only what helps now. */
@@ -153,7 +154,7 @@ export function ResultCard({ s }: { readonly s: Snapshot }) {
             <span className="sp-progress sp-freed" aria-hidden="true">
               <i style={{ transform: `scaleX(${s.share / 100})` }} />
             </span>
-            <p className="sp-note">{advice(s)}</p>
+            <p className="sp-note">{helpText(s.help) || advice(s)}</p>
           </>
         )}
         {won && s.stars < 3 && s.mode === 0 ? (
@@ -162,12 +163,22 @@ export function ResultCard({ s }: { readonly s: Snapshot }) {
       </div>
       <div className="sp-choices">
         <Trophies unlocked={s.unlocked} won={won || s.endless} />
+        {s.continues > 0 ? (
+          <Button look="main" first={true} onPress={director.continueRun}>
+            Continue this level
+            <small>{s.continues} left today</small>
+          </Button>
+        ) : null}
         {next ? (
           <Button look="main" first={true} onPress={() => director.start(s.level + 1)}>
             Next level
           </Button>
         ) : (
-          <Button look="main" first={true} onPress={director.again}>
+          <Button
+            look={s.continues > 0 ? 'plain' : 'main'}
+            first={s.continues === 0}
+            onPress={director.again}
+          >
             {won ? 'Play again' : 'Try again'}
           </Button>
         )}

@@ -104,7 +104,7 @@ export function spawnSparks(ctx: SceneActionContext, pos: Pt, colorHex: string, 
         life,
         maxLife: life,
         colorHex,
-        size: 0.08 + Math.random() * 0.11,
+        size: 0.02 + Math.random() * 0.026,
       })
       spawned++
     }

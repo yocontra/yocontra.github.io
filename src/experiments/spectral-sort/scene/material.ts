@@ -44,6 +44,7 @@ interface SharedUniforms {
   readonly uTime: { value: number }
   readonly uYaw: { value: number }
   readonly uDanger: { value: number }
+  readonly uPlain: { value: number }
   /** From 0 to 1: the flames of the room go out, one after the other. */
   readonly uGloom: { value: number }
   readonly uRunner: { value: Color }
@@ -93,6 +94,7 @@ export function makeMaterials(
     uTime: { value: 0 },
     uYaw: { value: 0 },
     uDanger: { value: 0 },
+    uPlain: { value: 0 },
     uGloom: { value: 0 },
     uRunner: { value: new Color() },
     uTrim: { value: new Color() },

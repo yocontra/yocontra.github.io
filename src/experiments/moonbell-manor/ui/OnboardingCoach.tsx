@@ -123,14 +123,16 @@ function measureTargetAnchor(container: HTMLElement, targetId: string): AnchorRe
     return null
   }
   const centerX = tRect.left - cRect.left + tRect.width * 0.5
-  const pillHalf = 74
+  const pill = container.querySelector('[data-coach-pill]')
+  const pillHalf = pill instanceof HTMLElement ? pill.offsetWidth * 0.5 : 74
+  const reach = pillHalf - 22
   const clampedCenter = Math.max(pillHalf + 8, Math.min(cRect.width - pillHalf - 8, centerX))
   const bar =
     targetId === 'act' ? container.querySelector('[data-desktop-action-bar="true"]') : null
   const topEdge = bar instanceof HTMLElement ? bar.getBoundingClientRect().top : tRect.top
   return {
     boxLeft: clampedCenter,
-    arrowOffset: Math.max(-32, Math.min(32, centerX - clampedCenter)),
+    arrowOffset: Math.max(-reach, Math.min(reach, centerX - clampedCenter)),
     bottom: Math.max(16, cRect.bottom - topEdge + 10),
   }
 }
@@ -202,6 +204,7 @@ function AnchoredCoachPointer({ pointer }: { pointer: MoonbellOnboardingPointer 
             style={{ filter: 'drop-shadow(0 6px 14px rgba(0,0,0,0.55))' }}
           >
             <div
+              data-coach-pill
               className="px-3 py-1.5 rounded-[12px] border-2 flex items-center gap-1.5 whitespace-nowrap"
               style={{
                 backgroundImage: theme.bg,

@@ -1,7 +1,7 @@
 # Spectral Sort: The Procession
 
-A marble shooter in 3D. A line of ghosts walks on a carpet through a haunted manor. The player
-turns the lantern and shoots ghosts into the line. Three of a kind go free. The game has 60 levels in
+A marble shooter in 3D. A line of haunted dolls ("ghosts" in the code) walks on a carpet through a haunted manor. The player
+turns the lantern and shoots dolls into the line. Three of a kind go free. The game has 60 levels in
 12 rooms, a daily run, a weekly run and an endless run.
 
 ## Paired development
@@ -64,6 +64,15 @@ all sound from code.
 - A Daily, Weekly or Endless result can be shared as text (`platform/share.ts`).
 
 The native game in `../spectral-sort` has the same screens, scene and rules. Make each change in both.
+
+## Continues and help
+
+`platform/care.ts` holds both rules, and the native game has the same ones in `game/logic/src/care.rs`.
+
+- After a loss in the campaign, a player can continue the level: once for each try, three times a day.
+  The day changes at midnight UTC. The native game shows a rewarded ad for it to players without Pro.
+- After two losses in a row on one level, after leaving before the first win, or after three days away,
+  the next campaign level starts with an extra candle and a full bell. This happens at most once a day.
 
 ## Material kinds
 

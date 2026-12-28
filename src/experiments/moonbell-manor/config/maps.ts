@@ -217,7 +217,7 @@ export const MAP_LAYOUTS: readonly MapLayoutDef[] = [
     ],
     alcoves: alcoves(-3.5, 1.0),
     dividers: [],
-    fountain: { pos: [0, 0, 0.45], radius: 1.12 },
+    fountain: { pos: [0, 0, 0.45], radius: 1.48 },
     openFloorSpots: pairs([-2.05, -1.45, 2.05, -1.45, -2.05, 2.35, 2.05, 2.35, 0, -2.15, 0, 2.75]),
   },
 ]

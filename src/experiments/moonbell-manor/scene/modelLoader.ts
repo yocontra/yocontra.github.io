@@ -128,7 +128,7 @@ function envIntensityFor(matName: string, meshName: string, override?: number): 
   }
   const key = `${matName} ${meshName}`.toLowerCase()
   if (METAL_GLASS_KEYWORDS.some((k) => key.includes(k))) {
-    return 0.72
+    return 1.15
   }
   if (MATTE_ARCH_KEYWORDS.some((k) => key.includes(k))) {
     return 0.28
@@ -207,6 +207,7 @@ export function useMoonbellModel(
 
 const CORE_PRELOAD_MODELS: readonly string[] = [
   'room-1.glb',
+  'garden-trees.glb',
   'chair.glb',
   'tray-1.glb',
   'tray-2.glb',

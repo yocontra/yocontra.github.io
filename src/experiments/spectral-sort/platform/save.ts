@@ -33,6 +33,16 @@ export interface SpectralSave {
   readonly bossWins: number
   /** 12-bit mask matching `ACHIEVEMENTS` indices. */
   readonly unlockedAchievements: number
+  /** Continues used on `continueDay`, a UTC day. The rules are in `care.ts`. */
+  readonly continueDay: number
+  readonly continueUsed: number
+  readonly seenDay: number
+  readonly lossLevel: number
+  readonly lossRun: number
+  readonly helpDay: number
+  readonly help: number
+  /** 1 while a run is open before the first win. */
+  readonly runOpen: number
   readonly settings: SpectralSettings
 }
 
@@ -71,6 +81,14 @@ export function validateSave(raw: unknown): SpectralSave {
     wispsCaught: whole(r.wispsCaught, TOP),
     bossWins: whole(r.bossWins, TOP),
     unlockedAchievements: whole(r.unlockedAchievements, ALL_ACHIEVEMENTS_MASK),
+    continueDay: whole(r.continueDay, TOP),
+    continueUsed: whole(r.continueUsed, TOP),
+    seenDay: whole(r.seenDay, TOP),
+    lossLevel: whole(r.lossLevel, LEVELS - 1),
+    lossRun: whole(r.lossRun, TOP),
+    helpDay: whole(r.helpDay, TOP),
+    help: whole(r.help, 3),
+    runOpen: whole(r.runOpen, 1),
     settings: {
       music: whole(s.music, 10, DEFAULTS.music),
       sound: whole(s.sound, 10, DEFAULTS.sound),
