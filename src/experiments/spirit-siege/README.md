@@ -11,6 +11,7 @@ The game ships at [`/experiments/spirit-siege/`](../../pages/experiments/spirit-
 - Fourteen ghost classes range from fast wisps and splitters to armored knights, cloaked phantoms, and dreadnought bosses with elemental combos.
 - Two active powers (**Shock Bell** and **Speed Boost**), fast-forward speed (`1x`/`2x`/`3x`), early round bonuses, and a 5-step interactive onboarding coach round out the loop.
 - Two daily rewards, 3 of each per local day: double the Star Gems of a win, and continue a lost campaign run once with half the house health. This version counts as Pro, so it has no ads, shop or purchases.
+- One offer a day at most for a player who may leave (`platform/offers.ts`): free help after two losses in a row on one estate or after a first run left early, and a small gift after three full days away.
 
 ## Paired development
 

@@ -28,7 +28,7 @@ export function OfferCard({ c }: { c: SiegeController }) {
   })
   return (
     <div
-      className="ss-ui relative w-full max-w-[560px] mx-auto mb-2 border-2 border-[#c9a24b]/55 rounded-xl p-2.5 [@media(max-height:450px)]:py-2 flex items-center gap-2.5"
+      className="ss-ui relative w-full max-w-[560px] mx-auto mb-2 border-2 border-[#c9a24b]/55 rounded-xl p-2.5 [@media(max-height:450px)]:py-2 flex flex-wrap sm:flex-nowrap items-center gap-2.5"
       style={GAME_PANEL_STYLE}
       data-testid="offer-card"
     >
@@ -49,7 +49,7 @@ export function OfferCard({ c }: { c: SiegeController }) {
         title={isGift ? 'Take the Star Gems' : `Play ${estate} with extra coins and house health`}
         data-testid="take-offer"
         onClick={isGift ? c.takeGift : () => c.startHelpedRun(offerLevel, 0)}
-        className="h-[44px] px-3 shrink-0"
+        className="h-[44px] px-3 shrink-0 order-last w-full sm:order-none sm:w-auto"
       >
         <span className="text-xs sm:text-[13px]">{isGift ? 'TAKE GIFT' : 'PLAY WITH HELP'}</span>
       </GameButton>

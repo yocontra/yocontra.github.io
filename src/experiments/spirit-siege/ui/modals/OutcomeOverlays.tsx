@@ -142,6 +142,8 @@ const mkBtn = (
 function OutcomeCard(p: OutcomeCardProps) {
   const [borderClass, bg, accent, titleClass, chipBorder] = p.theme
   const single = p.secondaries.length === 1
+  // A note needs the full width, also on a short screen.
+  const isPair = single && !p.primary[5]
   const secBtns = p.secondaries.map((b) =>
     mkBtn(b, 'md', single ? 'w-full [@media(max-height:450px)]:h-[44px]' : undefined),
   )
@@ -200,7 +202,7 @@ function OutcomeCard(p: OutcomeCardProps) {
       ) : null}
       <div
         className={
-          single
+          isPair
             ? 'w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2.5'
             : 'w-full flex flex-col gap-2.5'
         }
