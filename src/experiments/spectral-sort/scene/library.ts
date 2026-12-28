@@ -126,6 +126,8 @@ async function loadSurfaces(): Promise<DataArrayTexture> {
 const kept = new Map<string, Promise<Texture>>()
 
 /** A tile for a floor or a wall. `linear` is for pictures that hold numbers, such as normals. */
+/** The clouds around the house. */
+export const loadNight = (): Promise<Texture> => loadTile('night')
 /** The two pictures of a floor. */
 export const loadFloor = (name: string): Promise<[Texture, Texture]> =>
   Promise.all([loadTile(name), loadTile(`${name}_s`, true)])

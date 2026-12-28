@@ -10,6 +10,7 @@ import {
   OneMinusSrcColorFactor,
   RGBADepthPacking,
   ShaderMaterial,
+  type Texture,
   Vector2,
   Vector3,
   Vector4,
@@ -65,7 +66,9 @@ export interface LightUniforms {
   readonly uPolish: { value: number }
   readonly uStained: { value: number }
   /** The middle of the one window that shows the moon. */
-  readonly uMoonX: { value: number }
+  readonly uSky: { value: Texture | null }
+  readonly uSkyTurn: { value: Vector2 }
+  readonly uSkyMoon: { value: Vector2 }
   readonly uLampAt: { value: Vector4[] }
   readonly uLampColor: { value: Vector3[] }
   readonly uRoom: { value: CubeTexture | null }
@@ -109,7 +112,9 @@ export function makeMaterials(
     uMoonColor: { value: new Vector3() },
     uMoons: { value: 0 },
     uStained: { value: 0 },
-    uMoonX: { value: 0 },
+    uSky: { value: null },
+    uSkyTurn: { value: new Vector2(0, 1) },
+    uSkyMoon: { value: new Vector2() },
     uPolish: { value: 1 },
     uLampAt: { value: Array.from({ length: LAMP_COUNT }, () => new Vector4()) },
     uLampColor: { value: Array.from({ length: LAMP_COUNT }, () => new Vector3()) },

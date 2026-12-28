@@ -3,6 +3,11 @@ import { LAMP_COUNT } from './lamps.ts'
 /** Half of the part of the floor that the light maps show. */
 export const FLOOR_X = 15
 export const FLOOR_Z = 12
+/** The color of the far mist in the graveyard. */
+export const NIGHT_AIR = [0.035, 0.062, 0.095] as const
+/** Where the ground of the graveyard ends, behind the dead trees. */
+export const YARD_X = 17.2
+export const YARD_Z = 14
 
 /**
  * BONES. Every ghost has the same skeleton: neck at 0.60, shoulders at 0.25 and 0.60, hat from 0.95. The front is +z.
@@ -373,28 +378,55 @@ vec3 moonLight(vec3 p) {
 }
 `
 
-/** What the windows show: a night sky with a moon, stars, and the tops of trees. */
+/**
+ * The night around the house: a panorama of moonlit clouds. The stars, the moon and the trees are drawn on
+ * top of it, so that they stay sharp on each screen. The moon stands ahead and to one side of the camera.
+ */
+export const SKY = /* glsl */ `
+uniform sampler2D uSky;
+uniform vec2 uSkyTurn; // sine and cosine of the way the camera looks
+uniform vec2 uSkyMoon; // to the side and up, in radians
+float skyBump(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 127.1) * 437.5), fract(sin((i + 1.0) * 127.1) * 437.5), f); }
+float skyDot(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
+float skySoft(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(skyDot(i), skyDot(i + vec2(1.0, 0.0)), f.x), mix(skyDot(i + vec2(0.0, 1.0)), skyDot(i + vec2(1.0)), f.x), f.y); }
+/** The side and the height of a direction, in radians, seen from the camera. */
+vec2 skyWay(vec3 d) { return vec2(atan(d.x * uSkyTurn.y - d.z * uSkyTurn.x, -d.x * uSkyTurn.x - d.z * uSkyTurn.y), asin(clamp(d.y, -1.0, 1.0))); }
+vec3 skyAt(vec2 a, float time) {
+  vec2 m = a - uSkyMoon;
+  // The camera sees only a low strip of the sky. Clouds of a third of their size fill it.
+  float side = abs(mod(m.x * 6.0 / 6.2831853 + 1.5, 2.0) - 1.0); // turned around at the edges of the picture
+  vec3 c = textureLod(uSky, vec2(side, clamp((m.y * 3.0 + 0.36) / 1.5707963, 0.002, 0.998)), 0.0).rgb;
+  float clear = 1.0 - smoothstep(0.035, 0.075, c.g);
+  c *= clamp(0.45 + 5.0 * c.g, 0.5, 1.55); // deep blue between bright clouds
+  if (clear > 0.0) {
+    vec2 grid = a * 70.0; vec2 star = fract(grid) - 0.5; float luck = skyDot(floor(grid));
+    c += vec3(0.8, 0.9, 1.1) * clear * step(0.80, luck) * (1.0 - smoothstep(0.015, 0.075, length(star + (luck - 0.90) * 3.5))) * (0.65 + 0.35 * sin(time * 2.0 + luck * 90.0)) * (0.4 + 6.0 * fract(luck * 77.0) * (luck - 0.80));
+  }
+  float far = length(m);
+  c += vec3(0.14, 0.19, 0.26) * exp(-far * far * 420.0);
+  if (far < 0.0265) {
+    float seas = skySoft(m * 100.0 + 3.0) * 0.6 + skySoft(m * 215.0) * 0.4;
+    c = mix(c, vec3(2.05, 1.94, 1.64) * (0.62 + 0.50 * smoothstep(0.3, 0.62, seas)), 1.0 - smoothstep(0.0255, 0.0265, far));
+  }
+  if (a.y > 0.042) return c; // the highest hill
+  float hills = 0.010 + 0.018 * skyBump(a.x * 9.0) + 0.009 * skyBump(a.x * 41.0) + 0.004 * skyBump(a.x * 163.0);
+  float trees = 0.002 + 0.015 * skyBump(a.x * 7.0 + 9.0) + 0.011 * skyBump(a.x * 47.0 + 3.0) + 0.006 * skyBump(a.x * 211.0);
+  c = mix(c, vec3(0.040, 0.088, 0.140), 1.0 - smoothstep(hills - 0.0005, hills + 0.001, a.y));
+  c = mix(c, vec3(0.014, 0.032, 0.052), 1.0 - smoothstep(trees - 0.0005, trees + 0.001, a.y));
+  return mix(c, vec3(${NIGHT_AIR.join(', ')}), 1.0 - smoothstep(-0.03, 0.004, a.y));
+}
+`
+
+/** What the windows show: the same sky, behind old glass. */
 export const NIGHT = /* glsl */ `
-uniform float uMoonX;
-float bump1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 127.1) * 437.5), fract(sin((i + 1.0) * 127.1) * 437.5), f); }
+${SKY}
+float bump1(float x) { return skyBump(x); }
 vec3 night(vec2 q) {
-  float along = vPlace.x + vPlace.z * 1.37;
-  float h = clamp(q.y / 5.0, 0.0, 1.2);
-  vec3 c = mix(vec3(0.20, 0.42, 0.62), vec3(0.030, 0.065, 0.20), smoothstep(0.15, 1.0, h));
-  vec2 m = q - vec2(2.05, 3.75);
-  float here = step(0.5, normalize(vWay).z) * step(abs(vPlace.x - uMoonX), 1.6); // the moon stands in one window only
-  c += vec3(0.55, 0.62, 0.70) * exp(-dot(m, m) * 0.9) * mix(0.25, 0.5, here);
-  vec2 sky = q * 9.0; vec2 star = fract(sky) - 0.5; float luck = fract(sin(dot(floor(sky), vec2(127.1, 311.7))) * 43758.5);
-  c += vec3(0.8, 0.9, 1.1) * step(0.86, luck) * (1.0 - smoothstep(0.02, 0.11, length(star + (luck - 0.93) * 4.0))) * (0.6 + 0.4 * sin(uTime * 2.0 + luck * 90.0));
-  // Clouds in front of the moonlit sky.
-  float cloud = bump1(along * 0.9 + q.y * 0.6) * bump1(q.y * 2.3 + along * 0.35 + 7.0);
-  c *= 0.78 + 0.6 * cloud;
-  float disc = length(m); float seas = misty(m * 7.0 + 3.0) * 0.6 + misty(m * 15.0) * 0.4;
-  c = mix(c, vec3(1.05, 1.02, 0.90) * (0.72 + 0.4 * smoothstep(0.3, 0.62, seas)), here * (1.0 - smoothstep(0.28, 0.30, disc)) * (0.75 + 0.25 * cloud));
-  float far = 1.55 + 0.55 * bump1(along * 1.3) + 0.22 * bump1(along * 4.7) + 0.08 * bump1(along * 17.0);
-  float near = 1.10 + 0.60 * bump1(along * 0.8 + 9.0) + 0.24 * bump1(along * 3.9 + 3.0) + 0.10 * bump1(along * 21.0);
-  c = mix(c, vec3(0.045, 0.105, 0.17), 1.0 - smoothstep(far - 0.02, far + 0.05, q.y));
-  c = mix(c, vec3(0.012, 0.030, 0.050), 1.0 - smoothstep(near - 0.02, near + 0.04, q.y));
+  vec3 d = vPlace - cameraPosition;
+  vec2 a = skyWay(normalize(d));
+  // The camera of a level looks down. The glass still shows the sky at the height of the pane.
+  a.y = max(a.y, (q.y - 1.25) / length(d));
+  vec3 c = skyAt(a, uTime) * 1.25;
   // Old glass is not flat: each pane catches the light in its own way.
   vec2 cell = floor((q - vec2(0.70, 0.72)) / vec2(0.60, 0.655));
   float r = fract(sin(dot(cell, vec2(41.3, 289.1))) * 911.0);
@@ -475,6 +507,24 @@ export const FINISH = /* glsl */ `
 gl_FragColor.rgb *= corners();
 `
 
+/** The sky behind everything, for a place without walls. */
+export const SKY_VERTEX =
+  'varying vec3 vSky; uniform vec3 uSkyRight; uniform vec3 uSkyUp; uniform vec3 uSkyAhead;\nvoid main() { vSky = uSkyAhead + uSkyRight * position.x + uSkyUp * position.y; gl_Position = vec4(position.xy, 1.0, 1.0); }'
+export const SKY_FRAGMENT = /* glsl */ `
+uniform float uTime;
+uniform float uSkyEdge; // height of the camera over its distance to the end of the ground
+varying vec3 vSky;
+${SKY}
+${FINISH_PARS}
+void main() {
+  vec2 a = skyWay(normalize(vSky));
+  a.y += atan(uSkyEdge * cos(a.x)); // the camera looks down, so the sky stands on the end of the ground
+  gl_FragColor = vec4(skyAt(a, uTime), 1.0);
+  ${FINISH}
+  #include <colorspace_fragment>
+  gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; // no bands
+}`
+
 /** A shaft of moonlight from each window to its place on the floor, with slow dust in it. */
 export const SHAFT_VERTEX = /* glsl */ `
 attribute vec3 aEnd; // across, along, number of the window
@@ -521,7 +571,8 @@ void main() {
   float n = soft(p) * 0.55 + soft(p * 2.3 - uTime * 0.03) * 0.30 + soft(p * 5.1 + uTime * 0.02) * 0.15;
   // Thin over the play field, thick at the edge of the yard.
   float edge = max(smoothstep(5.0, 11.5, abs(vMist.x)), smoothstep(3.2, 8.5, abs(vMist.z)));
-  float a = smoothstep(0.36, 0.80, n) * mix(0.16, 0.62, edge);
+  float end = smoothstep(-${YARD_X.toFixed(1)}, -${(YARD_X - 3).toFixed(1)}, vMist.x) * smoothstep(-${YARD_Z.toFixed(1)}, -${(YARD_Z - 3).toFixed(1)}, vMist.z);
+  float a = smoothstep(0.36, 0.80, n) * mix(0.16, 0.62, edge) * end;
   gl_FragColor = vec4(vec3(0.21, 0.34, 0.44), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

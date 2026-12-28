@@ -959,6 +959,12 @@
     margin-bottom: 4vh;
   }
 }
+/* A short wide screen needs more room for the longest mode names. */
+@media (min-aspect-ratio: 5 / 4) and (max-height: 480px) {
+  .sp-title nav {
+    width: min(58%, 36em);
+  }
+}
 
 /* The path of a wide screen starts right below the score, so these stand beside it. */
 @media (min-aspect-ratio: 1 / 1) {

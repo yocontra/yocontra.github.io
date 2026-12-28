@@ -12,6 +12,7 @@ import {
   ShaderMaterial,
   SpotLight,
   type Texture,
+  Vector3,
   type WebGLCubeRenderTarget,
   type WebGLRenderer,
 } from 'three'
@@ -22,18 +23,31 @@ import { Batch, ModelBatch } from './batch.ts'
 import { Camera, FOV } from './camera.ts'
 import { Carpet } from './carpet.ts'
 import { makeEnvironment } from './environment.ts'
-import { type Library, loadFloor } from './library.ts'
+import { type Library, loadFloor, loadNight } from './library.ts'
 import { makeMaterials, type SpectralMaterials } from './material.ts'
-import { CANDLES, FINISH, FINISH_PARS, FLOORLIGHT, MIST, MOONS } from './shaders.ts'
+import {
+  CANDLES,
+  FINISH,
+  FINISH_PARS,
+  FLOORLIGHT,
+  MIST,
+  MOONS,
+  NIGHT_AIR,
+  SKY_FRAGMENT,
+  SKY_VERTEX,
+  YARD_X,
+  YARD_Z,
+} from './shaders.ts'
 import { Sparks } from './sparks.ts'
 import { buildWalls, flicker, moonWindow, WALL_X, WALL_Z } from './walls.ts'
 
+/** Where the moon stands from the middle of the view: to the side and up, in radians. */
+const MOON_WIDE = [0.045, 0.088] as const
+const MOON_TALL = [-0.085, 0.088] as const
 const KEY = 0.62
 const FLOOR_TONE = 0.72
 /** Models that lie on the ground or never touch it. */
 const FLAT: readonly ModelName[] = ['leaf', 'arrow', 'corner', 'corner_stone', 'hedge']
-/** The color of the far mist in the graveyard. */
-const NIGHT_AIR = [0.035, 0.062, 0.095] as const
 const LAMP = 0.6
 const DEGREES = 180 / Math.PI
 
@@ -80,11 +94,15 @@ export class World {
   private readonly floorMaps: { value: Texture | null } = { value: null }
   private readonly floorScale = { value: 1 }
   /** The floor of a room ends at the walls that the camera sees. The ground outside goes on. */
-  private readonly ground = new PlaneGeometry(90, 90).rotateX(-Math.PI / 2)
+  /** The yard ends behind its hedges. The sky begins there. */
+  private readonly ground = new PlaneGeometry(90, 90)
+    .rotateX(-Math.PI / 2)
+    .translate(45 - YARD_X, 0, 45 - YARD_Z)
   private readonly inside = new PlaneGeometry(WALL_X * 2 + 14, WALL_Z * 2 + 14)
     .rotateX(-Math.PI / 2)
     .translate(7, 0, 7)
   private readonly mist: Mesh<PlaneGeometry, ShaderMaterial>
+  private readonly beyond: Mesh<PlaneGeometry, ShaderMaterial>
   private readonly outdoors = { value: 0 }
   private readonly tall = { value: 0 }
   private carpets: ModelBatch[] = []
@@ -146,6 +164,29 @@ export class World {
     )
     this.mist.position.y = 0.42
     this.group.add(this.mist)
+    const { uSky, uSkyTurn, uSkyMoon, uScreen } = this.materials.lights
+    this.beyond = new Mesh(
+      new PlaneGeometry(2, 2),
+      new ShaderMaterial({
+        vertexShader: SKY_VERTEX,
+        fragmentShader: SKY_FRAGMENT,
+        uniforms: {
+          uTime: this.materials.uniforms.uTime,
+          uSky,
+          uSkyTurn,
+          uSkyMoon,
+          uScreen,
+          uSkyRight: { value: new Vector3() },
+          uSkyUp: { value: new Vector3() },
+          uSkyAhead: { value: new Vector3() },
+          uSkyEdge: { value: 0 },
+        },
+        depthWrite: false,
+      }),
+    )
+    this.beyond.frustumCulled = false
+    this.beyond.renderOrder = 2 // only the pixels that nothing covers
+    this.group.add(this.beyond)
     this.group.add(makeShafts(this.materials.shaft))
     this.group.add(this.key, this.key.target, this.sky, this.floor)
     this.group.add(this.actors.group, this.props.group, this.walls.group, this.sparks.mesh)
@@ -256,6 +297,12 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     }
   }
 
+  /** A room without its clouds is better than no room. */
+  private async loadSky(): Promise<void> {
+    const { uSky } = this.materials.lights
+    uSky.value ??= await loadNight().catch(() => null)
+  }
+
   setRoom(room: Room): void {
     if (this.room?.name === room.name) {
       return
@@ -276,6 +323,7 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     const outside = room.walls.long.length === 0
     this.floor.geometry = outside ? this.ground : this.inside
     this.mist.visible = outside
+    this.beyond.visible = outside
     this.outdoors.value = outside ? 1 : 0
     this.materials.lights.uPolish.value = room.polish
     this.scene.background = outside
@@ -293,8 +341,8 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
       this.floorMaps.value = surface
       this.ready = true
     }
-    loadFloor(room.floor).then(
-      ([map, surface]) => show(map, surface),
+    Promise.all([loadFloor(room.floor), this.loadSky()]).then(
+      ([[map, surface]]) => show(map, surface),
       () => show(null, null),
     )
   }
@@ -348,7 +396,14 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
     const u = this.materials.uniforms
     u.uTime.value = this.time
     u.uYaw.value = c.yaw
-    this.materials.lights.uMoonX.value = moonWindow(c.hero !== null)
+    // The sky turns with the camera. The moon stands in one window, or over the yard.
+    const pane = moonWindow(c.hero !== null)
+    const { uSkyTurn, uSkyMoon } = this.materials.lights
+    uSkyTurn.value.set(Math.sin(c.yaw), Math.cos(c.yaw))
+    uSkyMoon.value.fromArray(c.yaw > 0 ? MOON_TALL : MOON_WIDE)
+    if (pane !== null) {
+      uSkyMoon.value.x = Math.atan2(pane - c.ex, c.ez + WALL_Z)
+    }
     u.uDanger.value = this.danger
     u.uPlain.value = this.camera.plain
     u.uGloom.value = this.gloom
@@ -367,6 +422,14 @@ outgoingLight *= max(uOutside, 1.0 - smoothstep(0.0, 0.8, length(fw))); // there
       this.lens.near = 1
       this.lens.far = 120
       this.lens.updateProjectionMatrix()
+    }
+    const { uSkyRight, uSkyUp, uSkyAhead, uSkyEdge } = this.beyond.material.uniforms
+    const high = Math.tan(FOV * 0.5)
+    uSkyRight?.value.set(c.rx, 0, c.rz).multiplyScalar(high * this.lens.aspect)
+    uSkyUp?.value.set(c.ux, c.uy, c.uz).multiplyScalar(high)
+    uSkyAhead?.value.set(c.fx, c.fy, c.fz)
+    if (uSkyEdge) {
+      uSkyEdge.value = c.ey / Math.max(1, c.yaw > 0 ? c.ex + YARD_X : c.ez + YARD_Z)
     }
     this.actors.upload()
     this.sparks.upload()
