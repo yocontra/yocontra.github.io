@@ -9,7 +9,7 @@ import { createCanvasTexture } from '../../../shared/scene/meshParts.tsx'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import type { BiomePalette } from '../../config/biomes.ts'
 import type { HouseMapDef } from '../../types.ts'
-import { linGrad, radGrad, speckle, strokeArc, strokeSeg } from '../assets/textures.ts'
+import { radGrad, speckle, strokeSeg } from '../assets/textures.ts'
 
 const clampByte = (v: number) => Math.min(255, Math.max(0, Math.round(v)))
 
@@ -225,55 +225,4 @@ export function buildTerrainTextures(
     { size: 256, repeatX: 7, repeatY: 7, isColor: false },
   )
   return { grassTex, grassBump }
-}
-
-export function buildMoonTexture(): CanvasTexture {
-  const rng = mulberry32(444)
-  return createProceduralTexture(
-    (ctx, w, h) => {
-      radGrad(ctx, [w * 0.45, h * 0.42, 14, w * 0.55, w], '0:#fffef5|0.65:#e8f1ff|1:#b8cae8')
-      for (let i = 0; i < 10; i++) {
-        const mr = 18 + rng() * 34
-        radGrad(
-          ctx,
-          [rng() * w, rng() * h, 2, mr, mr],
-          '0:rgba(118, 145, 194, 0.34)|1:rgba(118, 145, 194, 0)',
-        )
-      }
-      for (let i = 0; i < 24; i++) {
-        const [x, y, r] = [rng() * w, rng() * h, Math.max(4, 5 + rng() * 14)]
-        ctx.fillStyle = `rgba(130, 154, 196, ${0.18 + rng() * 0.22})`
-        ctx.beginPath()
-        ctx.arc(x, y, r, 0, Math.PI * 2)
-        ctx.fill()
-        strokeArc(ctx, [x, y, r, Math.PI * 0.9, Math.PI * 1.85], 'rgba(255, 255, 255, 0.35)', 1.4)
-      }
-    },
-    { size: 256, repeatX: 1, repeatY: 1, isColor: true },
-  )
-}
-
-export function buildSkyDomeTexture(palette: BiomePalette): CanvasTexture {
-  return createCanvasTexture(512, 256, (ctx) => {
-    linGrad(
-      ctx,
-      [0, 0, 0, 256],
-      `0:${palette.skyTop}|0.42:${palette.skyMid}|0.76:${palette.skyHorizon}|1:${palette.fogColor}`,
-      [0, 0, 512, 256],
-    )
-    const cloudRng = mulberry32(812)
-    speckle(18, () => {
-      const [cx, cy, rx, ry] = [
-        cloudRng() * 512,
-        62 + cloudRng() * 112,
-        38 + cloudRng() * 76,
-        8 + cloudRng() * 16,
-      ]
-      ctx.save()
-      ctx.translate(cx, cy)
-      ctx.scale(1, ry / rx)
-      radGrad(ctx, [0, 0, 2, rx, rx], `0:${palette.moonHalo}34|1:rgba(0,0,0,0)`)
-      ctx.restore()
-    })
-  })
 }

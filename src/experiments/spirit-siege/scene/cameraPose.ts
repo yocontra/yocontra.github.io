@@ -112,22 +112,68 @@ export function openingZoom(map: EstateShape, size: { width: number; height: num
   return tall ? 0.94 : 0.8
 }
 
+/** The manor of an estate, as the title shot needs it. */
+type TitleHouse = Pick<HouseMapDef, 'level' | 'housePos'> & { doorYaw: number }
+
+/**
+ * How far round from its door the title shot sees each manor. At the usual place, a roof,
+ * a tree or a gate would stand before the manor on a few estates.
+ */
+const TITLE_TURN: Readonly<Record<number, number>> = {
+  2: -0.52,
+  5: -0.52,
+  6: -0.52,
+  11: 0.7,
+  24: -0.7,
+}
+
+/** Where the title shot stands around the manor, before it sways. */
+export const titleYaw = (house: TitleHouse) => house.doorYaw + (TITLE_TURN[house.level] ?? 0.52)
+
+/** The sky dome: its radius, the height of its centre, and where its picture has the moon. */
+export const SKY_RADIUS = 76
+export const SKY_CENTRE_Y = 4
+const SKY_MOON_U = 0.832
+
+/**
+ * Hangs the moon where the title shot sees it: over the ridge, to the right of the
+ * manor. The dome turns with it, so that the brightest clouds of its picture stay behind it.
+ */
+export function moonPose(house: TitleHouse): {
+  moon: [number, number, number]
+  domeYaw: number
+} {
+  const yaw = titleYaw(house)
+  const [hx, hy, hz] = house.housePos
+  const [cx, cy, cz] = [hx + Math.sin(yaw) * 21, hy + 5.5, hz + Math.cos(yaw) * 21]
+  const aim = yaw + Math.PI - 0.16
+  const [dx, dz] = [Math.sin(aim), Math.cos(aim)]
+  const along = cx * dx + cz * dz
+  const reach = Math.sqrt(along * along - cx * cx - cz * cz + SKY_RADIUS * SKY_RADIUS) - along
+  // Column u of the picture stands at (-cos(2 pi u), sin(2 pi u)) in x and z.
+  const at = Math.atan2(cz + dz * reach, -(cx + dx * reach))
+  return {
+    moon: [cx + dx * 62, cy + 62 * 0.123, cz + dz * 62],
+    domeYaw: at - SKY_MOON_U * Math.PI * 2,
+  }
+}
+
 /** The title shot: the manor from the lawn before its door, swaying. */
 export function titlePose(
   t: number,
   size: { width: number; height: number },
-  house: { position: readonly [number, number, number]; doorYaw: number },
+  house: TitleHouse,
   baseFov: number,
 ): CameraPose {
   const aspect = Math.max(0.32, size.width / Math.max(1, size.height))
-  let [dist, elev, lookY] = [21, 8, 0]
+  let [dist, elev, lookY] = [21, 5.2, 2.4]
   if (aspect < 1) {
-    ;[dist, elev, lookY] = [24, 11, 0.2]
+    ;[dist, elev, lookY] = [24, 8, 3]
   } else if (size.height < 460) {
-    ;[dist, elev, lookY] = [22, 7.6, -1.6]
+    ;[dist, elev, lookY] = [22, 5, 0.9]
   }
-  const yaw = house.doorYaw + 0.52 + Math.sin(t * 0.28) * 0.34
-  const [hx, hy, hz] = house.position
+  const yaw = titleYaw(house) + Math.sin(t * 0.28) * 0.2
+  const [hx, hy, hz] = house.housePos
   return {
     position: [
       hx + Math.sin(yaw) * dist,

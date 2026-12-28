@@ -115,8 +115,7 @@ const SceneWorld = memo(function SceneWorldImpl({
   return (
     <group>
       <MoonlitTerrain
-        seed={mapDef.seed}
-        biome={mapDef.biome}
+        mapDef={mapDef}
         onGroundClick={handleGroundClick}
         onGroundMove={handleGroundMove}
       />
@@ -376,6 +375,7 @@ export function SceneController(props: SceneInnerProps) {
         houseShowcaseMode={Boolean(props.houseShowcaseMode)}
         housePos={ctrl.mapDef.housePos}
         houseDoorYaw={getHouseDoorRotY(ctrl.mapDef)}
+        level={ctrl.mapDef.level}
         baseFogNear={props.baseFogNear}
         baseFogFar={props.baseFogFar}
       />

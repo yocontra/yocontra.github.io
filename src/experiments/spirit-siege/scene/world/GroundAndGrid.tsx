@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useLoader } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import {
   AdditiveBlending,
@@ -8,17 +8,38 @@ import {
   type InstancedMesh,
   Object3D,
   PlaneGeometry,
+  RepeatWrapping,
   type Sprite,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
 } from 'three'
 import { createCanvasTexture } from '../../../shared/scene/meshParts.tsx'
 import { mulberry32 } from '../../../shared/utils/random.ts'
 import { BIOME_PALETTES, type BiomePalette } from '../../config/biomes.ts'
+import { getHouseDoorRotY } from '../../simulation/paths.ts'
 import { getTerrainHeightAt } from '../../simulation/terrain.ts'
 import type { HouseMapDef, MapTileLayout } from '../../types.ts'
 import { GlbModel } from '../assets/glbModels.ts'
 import { linGrad, makeCanvasTex, radGrad } from '../assets/textures.ts'
+import { moonPose, SKY_CENTRE_Y, SKY_RADIUS } from '../cameraPose.ts'
 import { P } from '../partBuilders.tsx'
-import { buildMoonTexture, buildSkyDomeTexture } from './terrainTextures.ts'
+
+/** The sky picture runs from the zenith to 12 degrees under the horizon. */
+const SKY_ARC = (102 / 180) * Math.PI
+/** Low, so the ridges in the sky picture stand above it. */
+const HAZE_HEIGHT = 9
+
+function useSkyTexture(name: BiomePalette['id'] | 'moon'): Texture {
+  const source = useLoader(TextureLoader, `/experiments/spirit-siege/sky/${name}.webp`)
+  return useMemo(() => {
+    source.colorSpace = SRGBColorSpace
+    source.wrapS = RepeatWrapping
+    source.anisotropy = 4
+    source.needsUpdate = true
+    return source
+  }, [source])
+}
 
 const HazeWall = memo(function HazeWallImpl({
   radius = 48,
@@ -77,15 +98,21 @@ const buildMoonHaloTexture = () =>
 
 const MoonlitSkyBackdrop = memo(function MoonlitSkyBackdropImpl({
   palette,
+  mapDef,
 }: {
   palette: BiomePalette
+  mapDef: HouseMapDef
 }) {
+  const { moon, domeYaw } = useMemo(
+    () => moonPose({ ...mapDef, doorYaw: getHouseDoorRotY(mapDef) }),
+    [mapDef],
+  )
   const starsRef = useRef<InstancedMesh>(null)
   const haloRef = useRef<Sprite>(null)
   const lastStarUpdateRef = useRef(-1)
-  const moonTex = useMemo(() => buildMoonTexture(), [])
+  const moonTex = useSkyTexture('moon')
   const haloTex = useMemo(buildMoonHaloTexture, [])
-  const skyDomeTex = useMemo(() => buildSkyDomeTexture(palette), [palette])
+  const skyDomeTex = useSkyTexture(palette.id)
   const stars = useMemo(() => {
     const rng = mulberry32(733)
     return Array.from({ length: STAR_COUNT }, () => {
@@ -125,11 +152,11 @@ const MoonlitSkyBackdrop = memo(function MoonlitSkyBackdropImpl({
 
   return (
     <group>
-      <mesh position={[0, 4, 0]} raycast={() => null}>
-        <sphereGeometry args={[76, 24, 16]} />
+      <mesh position={[0, SKY_CENTRE_Y, 0]} rotation={[0, domeYaw, 0]} raycast={() => null}>
+        <sphereGeometry args={[SKY_RADIUS, 48, 20, 0, Math.PI * 2, 0, SKY_ARC]} />
         <meshBasicMaterial map={skyDomeTex} side={BackSide} fog={false} depthWrite={false} />
       </mesh>
-      <group position={[-18, 22, -32]}>
+      <group position={moon}>
         {P.x`
           bs 3.9,24,24 | - | ${{ map: moonTex, color: palette.moonColor, fog: false }}
         `}
@@ -164,16 +191,15 @@ function buildHitPlane(seed: number): PlaneGeometry {
 }
 
 function MoonlitTerrainImpl({
-  seed,
-  biome,
+  mapDef,
   onGroundClick,
   onGroundMove,
 }: {
-  seed: number
-  biome: HouseMapDef['biome']
+  mapDef: HouseMapDef
   onGroundClick?: (pt: { x: number; y: number; z: number }) => void
   onGroundMove?: (pt: { x: number; y: number; z: number }) => void
 }) {
+  const { seed, biome } = mapDef
   const palette = BIOME_PALETTES[biome]
   const hitGeom = useMemo(() => buildHitPlane(seed), [seed])
   useEffect(() => () => hitGeom.dispose(), [hitGeom])
@@ -204,8 +230,8 @@ function MoonlitTerrainImpl({
       >
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      <MoonlitSkyBackdrop palette={palette} />
-      <HazeWall radius={48} height={22} color={palette.fogColor} />
+      <MoonlitSkyBackdrop palette={palette} mapDef={mapDef} />
+      <HazeWall radius={48} height={HAZE_HEIGHT} color={palette.fogColor} />
     </group>
   )
 }

@@ -229,6 +229,7 @@ export function TacticalCameraController(p: {
   houseShowcaseMode: boolean
   housePos: Position3D
   houseDoorYaw: number
+  level: number
   baseFogNear: number
   baseFogFar: number
 }) {
@@ -259,7 +260,12 @@ export function TacticalCameraController(p: {
       })
     }
     if (p.isStartMenu) {
-      const pose = titlePose(t, size, { position: p.housePos, doorYaw: p.houseDoorYaw }, baseFov)
+      const pose = titlePose(
+        t,
+        size,
+        { level: p.level, housePos: p.housePos, doorYaw: p.houseDoorYaw },
+        baseFov,
+      )
       setFov(camera, pose.fov)
       _camDesired.set(...pose.position)
       camera.position.lerp(_camDesired, p.titleSeenRef.current ? Math.min(1, 2.8 * dt) : 1)
