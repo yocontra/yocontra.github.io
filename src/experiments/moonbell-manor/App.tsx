@@ -25,7 +25,7 @@ function waitForSplashFonts(): Promise<unknown> {
   return Promise.race([
     Promise.all([...loads, document.fonts.ready.catch(() => undefined)]),
     new Promise<void>((resolve) => {
-      globalThis.setTimeout(resolve, 4000)
+      globalThis.setTimeout(resolve, 1000)
     }),
   ])
 }
@@ -33,6 +33,13 @@ function waitForSplashFonts(): Promise<unknown> {
 export default function App() {
   const c = useMoonbellController()
   const [rendered, setRendered] = useState(false)
+  // The menu waits at most one second for the room. A slower room fades in behind it.
+  const [late, setLate] = useState(false)
+  const open = rendered || late
+  useEffect(() => {
+    const timer = globalThis.setTimeout(() => setLate(true), 1000)
+    return () => clearTimeout(timer)
+  }, [])
   const [sceneLevel, setSceneLevel] = useState(c.gameState.level)
   useEffect(() => {
     if (c.gameState.status !== 'START') {
@@ -43,25 +50,21 @@ export default function App() {
     return () => globalThis.clearTimeout(timer)
   }, [c.gameState.level, c.gameState.status])
   useEffect(() => {
-    if (!rendered) {
+    if (!open) {
       return
     }
     let cancelled = false
     let removal: ReturnType<typeof globalThis.setTimeout> | undefined
-    let timer: ReturnType<typeof globalThis.setTimeout> | undefined
     let raf1 = 0
     let raf2 = 0
     const splash = document.querySelector<HTMLElement>('#manor-splash')
-    const remaining = splash
-      ? Math.max(0, 500 - (performance.now() - Number(splash.dataset.start)))
-      : 0
     const hideSplash = () => {
       if (cancelled || !splash) {
         return
       }
       splash.dataset.ready = 'true'
       splash.setAttribute('aria-hidden', 'true')
-      removal = globalThis.setTimeout(() => splash.remove(), 420)
+      removal = globalThis.setTimeout(() => splash.remove(), 300)
     }
     const onFontsReady = () => {
       if (cancelled) {
@@ -74,17 +77,15 @@ export default function App() {
         raf2 = globalThis.requestAnimationFrame(hideSplash)
       })
     }
-    timer = globalThis.setTimeout(() => {
-      void waitForSplashFonts().then(onFontsReady)
-    }, remaining)
+    // The splash adds no waiting time: it leaves with the first drawn menu.
+    void waitForSplashFonts().then(onFontsReady)
     return () => {
       cancelled = true
-      clearTimeout(timer)
       clearTimeout(removal)
       globalThis.cancelAnimationFrame(raf1)
       globalThis.cancelAnimationFrame(raf2)
     }
-  }, [rendered])
+  }, [open])
   const { moonCycle, activeRelic, upgrades } = c.save.meta
 
   return (
@@ -156,7 +157,12 @@ export default function App() {
         )}
       </div>
 
-      {rendered ? <MoonbellModals c={c} /> : null}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none bg-[#0d0917] transition-opacity duration-500 motion-reduce:transition-none"
+        style={{ opacity: rendered ? 0 : 1 }}
+      />
+      {open ? <MoonbellModals c={c} /> : null}
     </div>
   )
 }

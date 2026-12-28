@@ -50,7 +50,7 @@ const GL_OPTS: WebGLContextAttributes = {
   preserveDrawingBuffer: false,
 }
 
-// Keep the server-rendered crest until the suspended world has painted.
+// Report when the suspended world has painted, so that it can fade in.
 function FirstFrame({ onRendered }: { onRendered: (ready: true) => void }) {
   const frames = useRef(0)
   const done = useRef<boolean>(false)
