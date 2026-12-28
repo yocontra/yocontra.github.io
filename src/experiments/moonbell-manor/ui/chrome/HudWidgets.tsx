@@ -185,7 +185,7 @@ export function GameHudMidnightClock(pr: {
       </span>
       {badgeText ? (
         <span
-          className={`pointer-events-none absolute -top-2 -right-2 px-1 py-0.5 rounded border text-[8.5px] font-bold leading-none shadow ${badgeCls}`}
+          className={`${pr.lastCall ? 'mb-last-badge ' : ''}pointer-events-none absolute -top-2 -right-2 px-1 py-0.5 rounded border text-[8.5px] font-bold leading-none shadow ${badgeCls}`}
           style={DISPLAY_FONT_STYLE}
         >
           {badgeText}

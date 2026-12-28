@@ -182,7 +182,7 @@ export function GameplayHud(p: GameplayHudProps) {
         <div className="hidden min-[900px]:block" aria-hidden="true" />
         <div
           className="mb-shift-panels flex items-center gap-1.5 min-w-0 flex-1 min-[900px]:flex-initial min-[900px]:justify-center"
-          data-clock-badge={h.witchingHour || h.lastCall || undefined}
+          data-clock-badge={(h.witchingHour && !h.lastCall) || undefined}
         >
           <GameHudNightPlaque
             shift={p.level}
