@@ -69,7 +69,8 @@ Pose posed() {
   } else {
     // The hem is pushed by the legs, trails behind and ripples.
     float hem = 1.0 - smoothstep(0.08, 0.60, position.y);
-    float round_ = atan(position.x, position.z);
+    // atan(0, 0) has no value in GLSL. Some GPUs give NaN, and then each triangle at the middle of a model disappears.
+    float round_ = position.x == 0.0 && position.z == 0.0 ? 0.0 : atan(position.x, position.z);
     o.p.x -= aLimbs.z * hem * 0.55; o.p.z -= aLimbs.w * hem * 0.55;
     o.p += vec3(normal.x, 0.0, normal.z) * sin(t * 3.0 + aShape.w * 2.0 + round_ * 3.0) * 0.014 * hem;
     o.p.z += s * sign(position.x) * 0.045 * walk * hem * smoothstep(-0.1, 0.3, position.z);
