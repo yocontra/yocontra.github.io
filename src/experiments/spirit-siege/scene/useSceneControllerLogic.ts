@@ -180,6 +180,7 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
     porchLampsLevel: props.homeUpgrades.porch_lamps,
     sturdyRoofLevel: props.homeUpgrades.sturdy_roof,
     assistOn: props.assistOnRef.current,
+    isHelped: props.isHelped,
   })
   const runtime = useSceneRuntimeBundle(initialCoins, initialMaxHp, Boolean(props.startEndless), {
     ...props,

@@ -49,6 +49,7 @@ function SiegeViewport({
         touchRef={c.touchRef}
         isPaused={c.isSimPaused}
         assistOnRef={c.assistOnRef}
+        isHelped={c.isHelped}
         homeUpgrades={homeUpgrades}
         dailyTwist={c.dailyTwist}
         difficulty={difficulty}

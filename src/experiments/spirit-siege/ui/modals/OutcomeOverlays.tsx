@@ -4,8 +4,10 @@ import { formatNumber, formatSignedNumber } from '../../../shared/utils/format.t
 import { TOTAL_STORY_LEVELS } from '../../config/rules.ts'
 import { gameAudio } from '../../platform/audio.ts'
 import { haptics } from '../../platform/haptics.ts'
+import { getHelpHealth } from '../../platform/offers.ts'
 import type { SiegeController } from '../../platform/useSpiritSiegeController.ts'
 import type { RunStatsSummary } from '../../types.ts'
+import { getHelpText } from '../OfferCard.tsx'
 import { GameButton, type GameButtonVariant } from '../chrome/GameButton.tsx'
 import { ModalShell } from '../chrome/ModalShell.tsx'
 import {
@@ -66,7 +68,7 @@ function PostMatchStatsGrid({
 }
 
 type BtnIcon = 'play' | 'inf18' | 'inf22' | 'home16' | 'home17' | 'home18' | 'rot17' | 'rot20'
-type BtnTuple = readonly [GameButtonVariant, string, () => void, BtnIcon, string]
+type BtnTuple = readonly [GameButtonVariant, string, () => void, BtnIcon, string, string?]
 
 const btnIcon = (k: BtnIcon): ReactNode => {
   const sz = Number(k.slice(-2))
@@ -108,7 +110,7 @@ interface OutcomeCardProps {
 }
 
 const mkBtn = (
-  [variant, title, onClick, icon, label]: BtnTuple,
+  [variant, title, onClick, icon, label, note]: BtnTuple,
   size: 'lg' | 'md',
   cls?: string,
   testId?: string,
@@ -124,7 +126,16 @@ const mkBtn = (
     className={cls}
   >
     {btnIcon(icon)}
-    <span>{label}</span>
+    {note ? (
+      <span className="flex flex-col items-center gap-0.5 leading-tight">
+        <span>{label}</span>
+        <span className="text-[11px] font-semibold opacity-90 normal-case tabular-nums">
+          {note}
+        </span>
+      </span>
+    ) : (
+      <span>{label}</span>
+    )}
   </GameButton>
 )
 
@@ -235,6 +246,34 @@ const THEMES = {
     'border-[#c9546b]/45',
   ],
 } as const
+
+/** Two losses in a row on this house can add free help to the same button. */
+function retryButton(c: SiegeController): BtnTuple {
+  const start = (run: () => void) => () => {
+    gameAudio.playConfirmSelect()
+    haptics.tap()
+    run()
+  }
+  const { level } = c.gameState
+  const score = c.levelStartScoreRef.current
+  if (c.canRetryWithHelp) {
+    return [
+      'crimson',
+      'Retry this house from Round 1 with extra coins and house health',
+      start(() => c.startHelpedRun(level, score)),
+      'rot20',
+      'TRY AGAIN WITH HELP',
+      getHelpText(getHelpHealth(c.hud.maxHouseHealth)),
+    ]
+  }
+  return [
+    'crimson',
+    'Retry defending this house from Round 1',
+    start(() => c.startRun(level, score, c.isDailyMode, c.startEndlessMode)),
+    'rot20',
+    'TRY AGAIN',
+  ]
+}
 
 export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
   const { gameState, hud, lastStageReward, isDailyMode } = c
@@ -367,22 +406,7 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
       ),
       runStats: hud.runStats,
       offer: continueOffer,
-      primary: [
-        'crimson',
-        'Retry defending this house from Round 1',
-        () => {
-          gameAudio.playConfirmSelect()
-          haptics.tap()
-          c.startRun(
-            c.gameStateRef.current.level,
-            c.levelStartScoreRef.current,
-            c.isDailyMode,
-            c.startEndlessMode,
-          )
-        },
-        'rot20',
-        'TRY AGAIN',
-      ],
+      primary: retryButton(c),
       secondaries: [mainMenuBtn],
     }
   }

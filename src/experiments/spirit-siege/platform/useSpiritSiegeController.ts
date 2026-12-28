@@ -65,6 +65,7 @@ function useSiegeStateHooks(startLevel: number, startScore: number, onboardingCo
   const [onboardingDoneToast, setOnboardingDoneToast] = useState(false)
   const [isDailyMode, setIsDailyMode] = useState(false)
   const [startEndlessMode, setStartEndlessMode] = useState(false)
+  const [isHelped, setIsHelped] = useState(false)
   const [dailyTwist, setDailyTwist] = useState<DailyTwistId>('none')
   const [selectedStartLevel, setSelectedStartLevel] = useState(startLevel)
   const [lastStageReward, setLastStageReward] = useState<StageWinReward | null>(null)
@@ -101,6 +102,8 @@ function useSiegeStateHooks(startLevel: number, startScore: number, onboardingCo
     setIsDailyMode,
     startEndlessMode,
     setStartEndlessMode,
+    isHelped,
+    setIsHelped,
     dailyTwist,
     setDailyTwist,
     selectedStartLevel,

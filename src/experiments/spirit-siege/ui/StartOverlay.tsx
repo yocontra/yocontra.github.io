@@ -24,6 +24,7 @@ import {
   MasteryStarIcon,
 } from './icons/HudActionIcons.tsx'
 import { MapPreviewThumb } from './icons/MapThumb.tsx'
+import { OfferCard } from './OfferCard.tsx'
 
 const STAR_INDICES = [1, 2, 3] as const
 const clickFeedback = () => {
@@ -219,6 +220,7 @@ export function StartOverlay({ c }: { c: SiegeController }) {
     >
       <StartHeaderBar c={c} />
       <div className="ss-safe-b12 ss-safe-x12 pointer-events-auto w-full max-w-4xl mx-auto">
+        <OfferCard c={c} />
         <div
           className="relative w-full max-h-[calc(100dvh-96px)] overflow-y-auto backdrop-blur-xl border-2 border-[#c9a24b]/55 rounded-xl p-3 sm:p-4 [@media(max-height:450px)]:p-2.5 flex flex-col md:flex-row items-stretch md:items-center gap-3 [@media(max-height:450px)]:gap-2"
           style={GAME_PANEL_STYLE}

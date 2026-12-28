@@ -4,11 +4,14 @@ import type { GameControlApi } from '../simulation/types.ts'
 import type { DailyGoalKind, HomeUpgradeId, StageWinReward } from '../types.ts'
 import { gameAudio } from './audio.ts'
 import { haptics } from './haptics.ts'
+import { noteWin } from './offers.ts'
 import { type DailyReward, resolveRewardOffers, takeReward } from './rewards.ts'
 import type { SpiritSiegeMetaSave, SpiritSiegeSaveData } from './save.ts'
 import type { SiegeStateHooks } from './useSpiritSiegeController.ts'
+import { type SpiritSiegeOffers, useSpiritSiegeOffers } from './useSpiritSiegeOffers.ts'
 
-export interface SpiritSiegeMetaHandlers extends ReturnType<typeof resolveRewardOffers> {
+export interface SpiritSiegeMetaHandlers
+  extends ReturnType<typeof resolveRewardOffers>, SpiritSiegeOffers {
   readonly handleGoalProgress: (kind: DailyGoalKind, amount: number) => void
   readonly claimAchievement: (achievementId: string) => void
   readonly claimAllAchievements: () => void
@@ -47,6 +50,7 @@ export function useSpiritSiegeMetaHandlers(params: {
     isDailyMode: params.st.isDailyMode,
     hud: params.st.hud,
   })
+  const leaveOffers = useSpiritSiegeOffers(params)
   const offersRef = useRef(offers)
   offersRef.current = offers
   const doubledRef = useRef<StageWinReward | null>(null)
@@ -163,7 +167,7 @@ export function useSpiritSiegeMetaHandlers(params: {
     p.updateSave((prev) => ({
       ...prev,
       meta: {
-        ...prev.meta,
+        ...noteWin(prev.meta),
         starGems: prev.meta.starGems + info.gemsEarned,
         dailyStreak:
           info.isDaily && prev.meta.dailyCompletedDate !== p.todayKey
@@ -216,6 +220,7 @@ export function useSpiritSiegeMetaHandlers(params: {
 
   return {
     ...offers,
+    ...leaveOffers,
     handleGoalProgress,
     claimAchievement,
     claimAllAchievements,

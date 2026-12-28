@@ -235,6 +235,7 @@ describe('spirit-siege economy and waves', () => {
       difficulty: 'normal',
       porchLampsLevel: 2,
       sturdyRoofLevel: 1,
+      isHelped: false,
       assistOn: false,
     })
     expect(resources.initialCoins).toBeGreaterThan(getConfig('startingCoins'))

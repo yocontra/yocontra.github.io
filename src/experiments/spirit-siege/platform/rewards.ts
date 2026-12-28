@@ -10,7 +10,7 @@ export type DailyReward = 'double' | 'continue'
 const USED_KEY = { double: 'doublesUsed', continue: 'continuesUsed' } as const
 
 /**
- * Starts both counts again when a later local day begins. The day is always stored, so a clock
+ * Starts the counts again when a later local day begins. The day is always stored, so a clock
  * that moves back gives nothing and cannot lock the next midnight.
  */
 export function refreshRewards(
@@ -23,6 +23,9 @@ export function refreshRewards(
     rewardDay: today,
     doublesUsed: isLaterDay ? 0 : meta.doublesUsed,
     continuesUsed: isLaterDay ? 0 : meta.continuesUsed,
+    offersUsed: isLaterDay ? 0 : meta.offersUsed,
+    // An old card must not stay beside the offer of the new day.
+    offer: isLaterDay ? null : meta.offer,
   }
 }
 

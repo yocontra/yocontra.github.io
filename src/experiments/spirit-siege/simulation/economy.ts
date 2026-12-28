@@ -1,5 +1,6 @@
 import { DIFFICULTY_SPECS, getConfig } from '../config/rules.ts'
 import { getNextUpgradeSpec, getScaledCost, TOWER_SPECS } from '../config/towers.ts'
+import { getHelpHealth, HELP_COINS } from '../platform/offers.ts'
 import type {
   DifficultyId,
   HouseMapDef,
@@ -37,6 +38,8 @@ export interface InitialRunResourcesParams {
   porchLampsLevel: number
   sturdyRoofLevel: number
   assistOn: boolean
+  /** Free help for one run, see `offers.ts`. */
+  isHelped: boolean
 }
 
 /** Computes starting Ghost Coins and House Health for a stage run. */
@@ -44,18 +47,20 @@ export function getInitialRunResources(p: InitialRunResourcesParams): {
   initialCoins: number
   initialMaxHp: number
 } {
+  const maxHp = Math.max(
+    1,
+    Math.round(getConfig('startingHouseHealth') * DIFFICULTY_SPECS[p.difficulty].houseHpScale) +
+      p.sturdyRoofLevel * 2,
+  )
   return {
-    initialMaxHp: Math.max(
-      1,
-      Math.round(getConfig('startingHouseHealth') * DIFFICULTY_SPECS[p.difficulty].houseHpScale) +
-        p.sturdyRoofLevel * 2,
-    ),
+    initialMaxHp: maxHp + (p.isHelped ? getHelpHealth(maxHp) : 0),
     initialCoins:
       getConfig('startingCoins') +
       TIER_COIN_BONUS[p.mapDef.tier] +
       Math.max(0, p.mapDef.paths.length - 2) * 20 +
       p.porchLampsLevel * 20 +
-      (p.assistOn ? 35 : 0),
+      (p.assistOn ? 35 : 0) +
+      (p.isHelped ? HELP_COINS : 0),
   }
 }
 

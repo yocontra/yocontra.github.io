@@ -30,6 +30,8 @@ export interface GameProps {
   touchRef: RefObject<TouchState>
   isPaused: boolean
   assistOnRef: RefObject<boolean>
+  /** The run started with free help. */
+  isHelped: boolean
   homeUpgrades: HomeUpgradesState
   dailyTwist: DailyTwistId
   difficulty: DifficultyId

@@ -16,6 +16,7 @@ import { haptics } from './haptics.ts'
 import { createInitialInputSnapshot, type InputSnapshot } from './input.ts'
 import type { MusicIntensity } from './music.tsx'
 import { getOnboardingStepRibbon, resolveOnboardingPointer } from './onboarding.ts'
+import { endOffer } from './offers.ts'
 import type { SpiritSiegeSaveData } from './save.ts'
 import type { SiegeStateHooks } from './useSpiritSiegeController.ts'
 import type { SiegeFlags } from './useSpiritSiegeFeedback.ts'
@@ -52,22 +53,27 @@ export const INITIAL_HUD: HudSnapshot = {
   runStats: { ghostsStopped: 0, combosTriggered: 0, mvpTower: null },
 } as unknown as HudSnapshot
 
-export function buildFreshHud(p: {
+interface RunStart {
   level: number
   difficulty: DifficultyId
   homeUpgrades: HomeUpgradesState
   assistOn: boolean
   dailyTwist: DailyTwistId
-  isEndless: boolean
-}): HudSnapshot {
-  const mapDef = getMapForLevel(p.level, p.dailyTwist)
-  const { initialCoins, initialMaxHp } = getInitialRunResources({
-    mapDef,
+  isHelped?: boolean
+}
+
+export const getRunResources = (p: RunStart) =>
+  getInitialRunResources({
+    mapDef: getMapForLevel(p.level, p.dailyTwist),
     difficulty: p.difficulty,
     porchLampsLevel: p.homeUpgrades.porch_lamps,
     sturdyRoofLevel: p.homeUpgrades.sturdy_roof,
     assistOn: p.assistOn,
+    isHelped: p.isHelped ?? false,
   })
+
+export function buildFreshHud(p: RunStart & { isEndless: boolean }): HudSnapshot {
+  const { initialCoins, initialMaxHp } = getRunResources(p)
   return {
     ...INITIAL_HUD,
     coins: initialCoins,
@@ -137,6 +143,14 @@ export interface SiegeActionsParams {
   updateSave: (updater: (prev: SpiritSiegeSaveData) => SpiritSiegeSaveData) => void
 }
 
+interface RunRequest {
+  level: number
+  score: number
+  daily?: boolean
+  endless?: boolean
+  help?: boolean
+}
+
 export function useSiegeRunActions(params: SiegeActionsParams) {
   const ref = useRef(params)
   ref.current = params
@@ -167,8 +181,8 @@ export function useSiegeRunActions(params: SiegeActionsParams) {
     }
   }, [])
 
-  const startRun = useCallback(
-    (level: number, score: number, daily = false, endless = false) => {
+  const beginRun = useCallback(
+    ({ level, score, daily = false, endless = false, help = false }: RunRequest) => {
       const p = ref.current
       const { st } = p
       const clampedLevel = Math.max(1, Math.min(TOTAL_STORY_LEVELS, level))
@@ -182,6 +196,11 @@ export function useSiegeRunActions(params: SiegeActionsParams) {
       st.setIsDailyMode(daily)
       st.setStartEndlessMode(endless)
       st.setDailyTwist(nextTwist)
+      st.setIsHelped(help)
+      if (help) {
+        gameAudio.playPowerupChime()
+        p.updateSave((prev) => ({ ...prev, meta: endOffer(prev.meta) }))
+      }
       st.setHud(
         buildFreshHud({
           level: clampedLevel,
@@ -190,12 +209,24 @@ export function useSiegeRunActions(params: SiegeActionsParams) {
           assistOn: p.assistOnRef.current,
           dailyTwist: nextTwist,
           isEndless: endless,
+          isHelped: help,
         }),
       )
       st.setGameState((prev) => ({ ...prev, status: 'PLAYING', level: clampedLevel, score }))
       st.setGameKey((prev) => prev + 1)
     },
     [closeOverlays],
+  )
+
+  const startRun = useCallback(
+    (level: number, score: number, daily = false, endless = false) =>
+      beginRun({ level, score, daily, endless }),
+    [beginRun],
+  )
+  /** A campaign run with the free help of an offer. */
+  const startHelpedRun = useCallback(
+    (level: number, score: number) => beginRun({ level, score, help: true }),
+    [beginRun],
   )
 
   const initGame = useCallback(() => {
@@ -255,5 +286,13 @@ export function useSiegeRunActions(params: SiegeActionsParams) {
     }
   }, [])
 
-  return { finishOnboarding, startRun, initGame, selectMapLevel, quitToMainMenu, handleCancelKey }
+  return {
+    finishOnboarding,
+    startRun,
+    startHelpedRun,
+    initGame,
+    selectMapLevel,
+    quitToMainMenu,
+    handleCancelKey,
+  }
 }

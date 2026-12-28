@@ -11,6 +11,7 @@ import type {
   GhostType,
   HomeUpgradesState,
 } from '../types.ts'
+import { OFFER_DAILY_LIMIT, OFFER_KINDS, type OfferKind } from './offers.ts'
 import { DAILY_REWARD_LIMIT, refreshRewards } from './rewards.ts'
 
 export interface SpiritSiegeRunSave {
@@ -42,6 +43,17 @@ export interface SpiritSiegeMetaSave {
   readonly rewardDay: string
   readonly doublesUsed: number
   readonly continuesUsed: number
+  readonly offersUsed: number
+  /** The offer that waits for an answer, see `offers.ts`. */
+  readonly offer: OfferKind | null
+  readonly offerLevel: number
+  /** Losses in a row on this campaign estate. */
+  readonly lossLevel: number
+  readonly lossStreak: number
+  /** Campaign estate with a run in progress, only before the first win. */
+  readonly openRun: number
+  /** Latest local day in the game. Empty is not known. */
+  readonly lastDay: string
 }
 export interface SpiritSiegeSaveData {
   readonly version: 2
@@ -74,6 +86,8 @@ const VALID_GOALS = strSet<DailyGoalKind>(
 const VALID_DIFFS = strSet<DifficultyId>('normal hard nightmare')
 const VALID_ACHIEVEMENTS = new Set<string>(ACHIEVEMENTS.map((a) => a.id))
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/u
+const readDay = (raw: unknown): string =>
+  typeof raw === 'string' && DATE_KEY_RE.test(raw) ? raw : ''
 
 function validateHouseStars(raw: unknown): Record<number, number> {
   const out: Record<number, number> = {}
@@ -156,10 +170,16 @@ function validateMeta(raw: unknown): SpiritSiegeMetaSave {
     hardWins: clampInt(rec?.hardWins, 0, 1_000_000_000, 0),
     nightmareWins: clampInt(rec?.nightmareWins, 0, 1_000_000_000, 0),
     claimedAchievements: strArr(rec?.claimedAchievements, (x) => VALID_ACHIEVEMENTS.has(x)),
-    rewardDay:
-      typeof rec?.rewardDay === 'string' && DATE_KEY_RE.test(rec.rewardDay) ? rec.rewardDay : '',
+    rewardDay: readDay(rec?.rewardDay),
     doublesUsed: clampInt(rec?.doublesUsed, 0, DAILY_REWARD_LIMIT, 0),
     continuesUsed: clampInt(rec?.continuesUsed, 0, DAILY_REWARD_LIMIT, 0),
+    offersUsed: clampInt(rec?.offersUsed, 0, OFFER_DAILY_LIMIT, 0),
+    offer: OFFER_KINDS.has(String(rec?.offer)) ? (rec?.offer as OfferKind) : null,
+    offerLevel: clampInt(rec?.offerLevel, 1, TOTAL_STORY_LEVELS, 1),
+    lossLevel: clampInt(rec?.lossLevel, 0, TOTAL_STORY_LEVELS, 0),
+    lossStreak: clampInt(rec?.lossStreak, 0, 99, 0),
+    openRun: clampInt(rec?.openRun, 0, TOTAL_STORY_LEVELS, 0),
+    lastDay: readDay(rec?.lastDay),
   }
   return refreshRewards(meta, todayKey)
 }
