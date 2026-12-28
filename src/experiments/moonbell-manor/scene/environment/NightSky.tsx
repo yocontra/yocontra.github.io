@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   Color,
   EquirectangularReflectionMapping,
@@ -64,9 +64,9 @@ export function NightSky({ open, tint }: { open: boolean; tint: string }) {
     <>
       <fog attach="fog" args={[open && sky ? SKY_HAZE : tint, 24, 58]} />
       {open && sky ? (
-        <Suspense fallback={null}>
+        <React.Suspense fallback={null}>
           <MoonAndStars />
-        </Suspense>
+        </React.Suspense>
       ) : null}
     </>
   )
