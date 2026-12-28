@@ -12,7 +12,6 @@ import {
   type Sprite,
   SRGBColorSpace,
   type Texture,
-  TextureLoader,
 } from 'three'
 import { createCanvasTexture } from '../../../shared/scene/meshParts.tsx'
 import { mulberry32 } from '../../../shared/utils/random.ts'
@@ -21,6 +20,7 @@ import { getHouseDoorRotY } from '../../simulation/paths.ts'
 import { getTerrainHeightAt } from '../../simulation/terrain.ts'
 import type { HouseMapDef, MapTileLayout } from '../../types.ts'
 import { GlbModel } from '../assets/glbModels.ts'
+import { SkyTextureLoader } from '../assets/skyTextureLoader.ts'
 import { linGrad, makeCanvasTex, radGrad } from '../assets/textures.ts'
 import { moonPose, SKY_CENTRE_Y, SKY_RADIUS } from '../cameraPose.ts'
 import { P } from '../partBuilders.tsx'
@@ -31,7 +31,7 @@ const SKY_ARC = (102 / 180) * Math.PI
 const HAZE_HEIGHT = 9
 
 function useSkyTexture(name: BiomePalette['id'] | 'moon'): Texture {
-  const source = useLoader(TextureLoader, `/experiments/spirit-siege/sky/${name}.webp`)
+  const source = useLoader(SkyTextureLoader, `/experiments/spirit-siege/sky/${name}.webp`)
   return useMemo(() => {
     source.colorSpace = SRGBColorSpace
     source.wrapS = RepeatWrapping

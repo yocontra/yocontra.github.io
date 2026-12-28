@@ -18,6 +18,7 @@ import {
 } from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { withRetry } from '../../../shared/utils/withRetry.ts'
 
 const MODEL_BASE_URL = '/experiments/spirit-siege/models/'
 
@@ -124,21 +125,17 @@ export function loadGlbStem(stem: string): Promise<Group> {
   if (existing) {
     return existing
   }
-  const p = new Promise<Group>((resolve, reject) => {
-    loader.load(
-      `${MODEL_BASE_URL}${stem}.glb`,
-      (gltf) => {
-        const patched = patchLoadedScene(gltf.scene)
-        resolvedCache.set(stem, patched)
-        resolve(patched)
-      },
-      undefined,
-      (err) => {
-        gltfCache.delete(stem)
-        reject(err)
-      },
-    )
-  })
+  const p = withRetry(() => loader.loadAsync(`${MODEL_BASE_URL}${stem}.glb`)).then(
+    (gltf) => {
+      const patched = patchLoadedScene(gltf.scene)
+      resolvedCache.set(stem, patched)
+      return patched
+    },
+    (err) => {
+      gltfCache.delete(stem)
+      throw err
+    },
+  )
   gltfCache.set(stem, p)
   return p
 }
