@@ -12,6 +12,7 @@ import { CanvasErrorBoundary, WebGlUnavailableFallback } from '../shared/ui/WebG
 import { getMapLayout } from './config/maps.ts'
 import { getConfig } from './config/rules.ts'
 import { type ControlMode, useInput } from './platform/input.ts'
+import { NightSky } from './scene/environment/NightSky.tsx'
 import { preloadMoonbellCoreModels } from './scene/modelLoader.ts'
 import { SunLight } from './scene/props/KeepsakeAndSun.tsx'
 import { SceneController } from './scene/SceneController.tsx'
@@ -164,7 +165,7 @@ export const Game = React.memo(function GameInner({
             scene={{ background: sceneBgColor }}
             style={{ width: '100%', height: '100%' }}
           >
-            <fog attach="fog" args={[activeLayout.skyTint, 24, 58]} />
+            <NightSky open={sceneProps.gameStatus === 'START'} tint={activeLayout.skyTint} />
             <React.Suspense fallback={null}>
               <Environment resolution={isMobileDevice ? 64 : 128} frames={1}>
                 {LIGHTFORMERS.map(([form, intensity, color, scale, position, rotation]) => (

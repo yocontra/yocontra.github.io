@@ -48,7 +48,6 @@ const NO_SHADOW_PREFIXES = [
   'ext_lawn',
   'ext_walkway',
   'ext_ridge',
-  'ext_moon',
   'ext_tower_win',
   'sh_floor',
   'sh_wall',
@@ -155,9 +154,6 @@ function tuneMaterials(obj: Object3D, opts: TuneOptions) {
       const std = target as MeshStandardMaterial
       if ('envMapIntensity' in std && typeof std.envMapIntensity === 'number') {
         std.envMapIntensity = envIntensityFor(std.name, child.name, opts.envIntensity)
-      }
-      if (std.name === 'harvest_moon' || std.name === 'moon_halo_m') {
-        std.fog = false
       }
       if (std.name.includes('halo')) {
         std.depthWrite = false

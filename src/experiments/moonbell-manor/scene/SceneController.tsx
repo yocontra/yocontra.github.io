@@ -337,15 +337,13 @@ export function SceneController(props: SceneControllerProps) {
       } else {
         orbit.current = (orbit.current + delta) % 90
       }
-      const angle = (orbit.current * Math.PI * 2) / 90
+      // From the front, slowly to both sides, and never behind the walls.
+      const angle = Math.sin((orbit.current * Math.PI * 2) / 90) * 0.52
       const zoom = size.width < size.height ? 0.8 : 1
-      const radius = getConfig('cameraZ') * zoom
-      camera.position.set(
-        -Math.sin(angle) * radius,
-        getConfig('cameraY') * zoom,
-        Math.cos(angle) * radius,
-      )
-      camera.lookAt(0, 0.5, 0)
+      // Low enough to put the sky above the roofless walls, high enough to look into the café.
+      const radius = 19 * zoom
+      camera.position.set(-Math.sin(angle) * radius, 8 * zoom, Math.cos(angle) * radius)
+      camera.lookAt(0, 6, 0)
     }
     stepShiftFrame({
       ctx: actionContext,

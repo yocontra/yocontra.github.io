@@ -152,7 +152,10 @@
   .mb-tray {
     gap: 3px;
   }
-  /* The 2x and LAST badges widen the clock. They take the night name's place, never the score's. */
+  /* The 2x badge takes the night name's place, never the score's. In Last Call the gold clock is sufficient. */
+  .mb-last-badge {
+    display: none;
+  }
   .mb-shift-panels[data-clock-badge] :is(.mb-night-label, .mb-night-rule) {
     display: none;
   }
