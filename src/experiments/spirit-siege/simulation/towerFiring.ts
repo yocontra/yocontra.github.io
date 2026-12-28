@@ -83,6 +83,7 @@ function fireZapTowerInSim({ env, tower, best, stats, muzzle, aimDir }: TowerSho
   spawnMuzzleInPool(sim.particles, muzzle, aimDir, [beamColor, 5, 3.2, rng])
   if (isShockChain) {
     triggerElementalComboInSim(sim, events, {
+      ghost: best,
       kind: 'shock',
       discover: 'Shock Chain',
       color: '#67e8f9',

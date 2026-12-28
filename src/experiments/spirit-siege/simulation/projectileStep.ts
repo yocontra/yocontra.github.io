@@ -86,6 +86,7 @@ function applyLinearProjectileImpact(
   const isIceBreak = p.type === 'sun' && (g.chillTimer > 0 || g.freezeTimer > 0)
   if (isIceBreak) {
     triggerElementalComboInSim(sim, events, {
+      ghost: g,
       kind: 'ice',
       discover: 'Ice Break',
       color: '#67e8f9',

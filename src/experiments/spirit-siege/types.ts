@@ -180,6 +180,8 @@ export interface GhostInstance {
   isCloaked: boolean
   regenDelayTimer: number
   hitFlash: number
+  /** The combos this ghost has paid for. */
+  combosPaid: string[]
   bossRallyTimer: number
   scale: number
 }

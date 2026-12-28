@@ -8,14 +8,17 @@ import {
   enterEndlessModeInSim,
   upgradeTowerInSim,
 } from '../src/experiments/spirit-siege/simulation/actions.ts'
+import { triggerElementalComboInSim } from '../src/experiments/spirit-siege/simulation/combatStep.ts'
 import { createInitialSimulationState } from '../src/experiments/spirit-siege/simulation/engine.ts'
 import { buildMapTileLayout } from '../src/experiments/spirit-siege/simulation/paths.ts'
 import { stepFixedSimulation } from '../src/experiments/spirit-siege/simulation/step.ts'
-import type { SimContext } from '../src/experiments/spirit-siege/simulation/types.ts'
+import type { SimContext, SimEvent } from '../src/experiments/spirit-siege/simulation/types.ts'
 import {
   castShockBellInSim,
   startNextWaveInSim,
 } from '../src/experiments/spirit-siege/simulation/waveStep.ts'
+import { createGhostInstance } from '../src/experiments/spirit-siege/simulation/waves.ts'
+import type { GhostInstance } from '../src/experiments/spirit-siege/types.ts'
 
 describe('spirit-siege headless deterministic simulation', () => {
   it('runs deterministic headless combat replays across waves, upgrades, and powers', () => {
@@ -158,5 +161,51 @@ describe('spirit-siege headless deterministic simulation', () => {
     enterEndlessModeInSim(endless.env)
     endless.sim.stageEnded = true
     expect(continueRunInSim(endless.env)).toBe(false)
+  })
+
+  it('a ghost pays for each combo once, however often it is hit', () => {
+    const [mapDef] = STORY_MAPS
+    if (!mapDef) {
+      throw new Error('Expected at least one Spirit Siege story map')
+    }
+    const sim = createInitialSimulationState(0, 20, false, 4242)
+    const ghost = (id: number) => {
+      const spawn = { id, type: 'fast', pathIndex: 0, mapDef, wave: 1 } as const
+      const g = createGhostInstance({
+        ...spawn,
+        difficulty: 'normal',
+        dailyTwist: 'none',
+        assistOn: false,
+      })
+      return Object.assign(g, { reward: 4 })
+    }
+    const events: SimEvent[] = []
+    const hit = (g: GhostInstance, discover: string) =>
+      triggerElementalComboInSim(sim, events, {
+        ghost: g,
+        kind: 'ice',
+        discover,
+        color: '#ffffff',
+        x: 0,
+        z: 0,
+        intensity: 42,
+        shake: 0.36,
+        audioKind: 'ice_break_combo',
+      })
+    const [first, second] = [ghost(1), ghost(2)]
+    for (let i = 0; i < 100; i++) {
+      hit(first, 'Ice Break')
+      hit(first, 'Shock Chain')
+    }
+    // Shock Chain is the second hit in a row, and Ice Break pays on its next one.
+    expect(sim.coins).toBe(2 + 3)
+    const scores = events.flatMap((ev) => (ev.type === 'score_delta' ? [ev.delta] : []))
+    expect(scores).toEqual([100, 150])
+    // Every hit still counts for the goals and the records.
+    expect(sim.totalCombosTriggered).toBe(200)
+    expect(events.filter((ev) => ev.type === 'goal_progress')).toHaveLength(200)
+    // The next ghost pays again, never more than it is worth.
+    hit(second, 'Ice Break')
+    expect(sim.coins).toBe(2 + 3 + 4)
   })
 })

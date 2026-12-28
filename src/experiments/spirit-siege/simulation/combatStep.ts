@@ -74,20 +74,35 @@ export function pushCombatCalloutInSim(
   events.push({ type: 'sync_callouts' })
 }
 
-export function registerComboStreakInSim(sim: SimulationState, events: SimEvent[]): void {
+/**
+ * Raises the streak and gives the coins the combo pays. Each ghost pays for each combo once: a
+ * coin for each step of the streak, and never more than the ghost itself is worth. `balance.rs`
+ * in the Exact version measures what that gives.
+ */
+function payCombo(
+  sim: SimulationState,
+  events: SimEvent[],
+  ghost: GhostInstance,
+  combo: string,
+): number {
   sim.totalCombosTriggered += 1
   sim.comboStreak = Math.min(5, sim.comboStreak + 1)
   sim.comboStreakTimer = 8.5
-  if (sim.comboStreak >= 2) {
-    sim.coins += sim.comboStreak * 4
-    events.push({ type: 'score_delta', delta: sim.comboStreak * 50 })
+  if (sim.comboStreak < 2 || ghost.combosPaid.includes(combo)) {
+    return 0
   }
+  ghost.combosPaid.push(combo)
+  const coins = Math.min(sim.comboStreak, ghost.reward)
+  sim.coins += coins
+  events.push({ type: 'score_delta', delta: sim.comboStreak * 50 })
+  return coins
 }
 
 export function triggerElementalComboInSim(
   sim: SimulationState,
   events: SimEvent[],
   o: {
+    ghost: GhostInstance
     kind: CalloutKind
     discover: string
     color: string
@@ -100,7 +115,7 @@ export function triggerElementalComboInSim(
     audioKind: 'ice_break_combo' | 'shock_chain_combo'
   },
 ): void {
-  registerComboStreakInSim(sim, events)
+  const coins = payCombo(sim, events, o.ghost, o.discover)
   sim.hitStopTimer = Math.max(sim.hitStopTimer, 0.024)
   spawnRingInPool(sim.rings, [o.x, o.z, 2.6, o.color])
   spawnBurstInPool(sim.particles, [o.x, 1.4, o.z, o.color, 16, 4.6], () => nextSimRandom(sim))
@@ -112,7 +127,7 @@ export function triggerElementalComboInSim(
     { type: 'goal_progress', kind: 'trigger_combos', amount: 1 },
     { type: 'discover_combo', combo: o.discover },
   )
-  const suffix = sim.comboStreak >= 2 ? `x${sim.comboStreak} +${sim.comboStreak * 4}` : ''
+  const suffix = coins > 0 ? `x${sim.comboStreak} +${coins}` : ''
   pushCombatCalloutInSim(sim, events, [
     suffix,
     o.calloutColor ?? o.color,

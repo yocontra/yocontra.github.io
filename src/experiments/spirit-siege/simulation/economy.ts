@@ -12,10 +12,10 @@ import type {
 } from '../types.ts'
 
 const CASH_CURVE: readonly [number, number][] = [
-  [5, 0.9],
-  [12, 0.7],
-  [20, 0.5],
-  [35, 0.36],
+  [5, 1],
+  [12, 0.9],
+  [20, 0.9],
+  [35, 0.5],
   [55, 0.23],
   [75, 0.14],
   [95, 0.09],
@@ -27,7 +27,7 @@ const TIER_COIN_BONUS: Record<HouseMapDef['tier'], number> = {
   expert: 115,
 }
 
-/** Tight diminishing kill-cash curve: fair through Round 5, then noticeably leaner from Round 6+. */
+/** Diminishing kill-cash curve: near full pay through Round 20, then much leaner in endless. */
 export function getRoundCashMultiplier(wave: number): number {
   return CASH_CURVE.find(([maxW]) => wave <= maxW)?.[1] ?? 0.06
 }

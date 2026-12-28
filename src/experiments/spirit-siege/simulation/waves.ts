@@ -114,6 +114,7 @@ export function createGhostInstance(p: CreateGhostParams): GhostInstance {
   const phaseRand = p.rng ?? mulberry32((id * 2_654_435_761 + wave * 31) | 0)
   return {
     ...GHOST_ZEROS,
+    combosPaid: [],
     id,
     type,
     pathIndex: resolvedPathIdx,
