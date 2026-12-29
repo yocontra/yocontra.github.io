@@ -115,8 +115,8 @@ export interface Snapshot {
   readonly help: number
 }
 
-const FADE_OUT = 0.22
-const FADE_IN = 0.38
+const FADE_OUT = 0.12
+const FADE_IN = 0.2
 const TURN = 1.5 // radians each second when a key is held
 const SHOOT_HINT = lesson(0)
 const SWAP_HINT = lesson(1)
