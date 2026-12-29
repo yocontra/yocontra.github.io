@@ -75,7 +75,7 @@ export function StartModal(p: {
           type="button"
           onClick={p.onOpenLevels}
           data-testid="open-levels"
-          title={`Choose Manor Level (current: Night ${rm.shift} · ${rm.roomName})`}
+          title={`Choose Manor Level (current: Night ${formatNumber(rm.shift)} · ${rm.roomName})`}
           className={`${VICTORIAN_PANEL} w-full flex items-center gap-2 min-[380px]:gap-3 px-2 min-[380px]:px-3 py-2 min-h-[60px] min-[380px]:min-h-[64px] cursor-pointer hover:border-[#fae4a4] active:translate-y-[1px] transition-all text-left`}
         >
           <LevelPreviewThumb
@@ -87,7 +87,7 @@ export function StartModal(p: {
               className="w-full text-left text-[12px] sm:text-[13px] font-bold leading-snug tracking-[0.02em] text-[#fff8ea]"
               style={DISPLAY_FONT_STYLE}
             >
-              Night {rm.shift} · {rm.roomName}
+              Night {formatNumber(rm.shift)} · {rm.roomName}
             </span>
             <span className="w-full text-left text-[11px] min-[380px]:text-[11.5px] sm:text-[12px] leading-snug text-[#e2d3b5]">
               {rm.layoutTag}
@@ -105,7 +105,7 @@ export function StartModal(p: {
       <div className="mb-home-actions w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2 min-[380px]:gap-2.5 sm:gap-3 pt-0.5 items-stretch">
         {mBtn([
           'Play',
-          `Play Night ${rm.shift} in ${rm.roomName}`,
+          `Play Night ${formatNumber(rm.shift)} in ${rm.roomName}`,
           ic(Play, 15),
           p.onStart,
           { ...PRI_FULL_H, testId: 'start-button' },
@@ -337,7 +337,7 @@ export const GameOverModal = (p: {
       panelClass="divide-[#c89643]/25 py-2.5"
       items={[
         [
-          `Cycle ${p.moonCycle} · Night ${p.level}`,
+          `Cycle ${formatNumber(p.moonCycle)} · Night ${formatNumber(p.level)}`,
           p.roomName,
           'text-[14px] sm:text-[15px] text-[#f4a4b6]',
         ],
@@ -351,7 +351,7 @@ export const GameOverModal = (p: {
     {p.continuesLeft > 0 && (
       <RewardButton
         title="Continue with 50% Harmony"
-        detail={`Left today: ${p.continuesLeft}`}
+        detail={`Left today: ${formatNumber(p.continuesLeft)}`}
         icon={ic(Heart, 16, 'text-[#f4a4b6]')}
         onClick={p.onContinue}
       />
@@ -394,7 +394,7 @@ export function VictoryModal(p: {
         <StarMedallionIcon size={24} filled />
       </div>
       <ModalHeading
-        title={`Moon Cycle ${p.moonCycle} Mastered`}
+        title={`Moon Cycle ${formatNumber(p.moonCycle)} Mastered`}
         titleClass="text-[22px] sm:text-[26px] [@media(max-height:450px)]:text-[19px] text-[#f6da92]"
       />
       <StatPanel

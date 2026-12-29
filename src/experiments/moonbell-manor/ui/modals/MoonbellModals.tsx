@@ -83,7 +83,7 @@ function LevelPickerModal({ c }: { c: Controller }) {
               <button
                 key={m.shift}
                 type="button"
-                title={`Night ${m.shift} · ${m.roomName} (${m.layoutTag}) — ${m.description}`}
+                title={`Night ${formatNumber(m.shift)} · ${m.roomName} (${m.layoutTag}) — ${m.description}`}
                 onClick={() => {
                   gameAudio.playCrispClick()
                   haptics.trigger('tap')
@@ -105,7 +105,7 @@ function LevelPickerModal({ c }: { c: Controller }) {
                     className="absolute top-1 left-1 px-1.5 py-0.5 rounded-[5px] bg-[#0d0912]/88 border border-[#c89643]/45 text-[9.5px] sm:text-[10.5px] font-bold text-[#f6da92] leading-none"
                     style={DISPLAY_FONT_STYLE}
                   >
-                    #{m.shift}
+                    #{formatNumber(m.shift)}
                   </span>
                 </div>
                 <div className="flex flex-col gap-0.5 min-w-0">
@@ -126,9 +126,9 @@ function LevelPickerModal({ c }: { c: Controller }) {
       </div>
       <div className="w-full pt-2 border-t border-[#c89643]/25">
         <ModalBtn
-          label={`Play Night ${selected.shift} · ${selected.roomName}`}
+          label={`Play Night ${formatNumber(selected.shift)} · ${selected.roomName}`}
           tone="primary"
-          title={`Play Night ${selected.shift} (${selected.roomName})`}
+          title={`Play Night ${formatNumber(selected.shift)} (${selected.roomName})`}
           onClick={() => {
             c.setOpenModal('none')
             c.initGame()
@@ -157,7 +157,11 @@ function ManorLedgerModal({
       `Achievements (${formatRatio(trophies, MANOR_TROPHIES.length)})`,
       'View all achievements and milestones',
     ],
-    ['guests', `Spirits (${ALL_GHOST_ARCHETYPES.length})`, 'View spirit guestbook and bonds'],
+    [
+      'guests',
+      `Spirits (${formatNumber(ALL_GHOST_ARCHETYPES.length)})`,
+      'View spirit guestbook and bonds',
+    ],
   ] as const
   const xpText = r.next
     ? `${formatRatio(career.xp, r.next.minXp)} XP`
