@@ -332,6 +332,12 @@
   gap: 6px;
   margin-top: 6px;
 }
+/* Side by side, a third one covers the lights of the Host on a tall phone. */
+@media (orientation: portrait) {
+  .sp-powers {
+    flex-direction: column;
+  }
+}
 .sp-power {
   position: relative;
   width: 40px;
