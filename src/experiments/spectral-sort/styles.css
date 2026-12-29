@@ -425,8 +425,15 @@
   justify-items: center;
   gap: 2px;
   font-weight: 600;
-  color: var(--dim);
+  color: var(--cream);
   text-shadow: 0 1px 4px #000c;
+  animation: sp-bell-in 0.28s ease-out;
+}
+@keyframes sp-bell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
 }
 .sp-bell small {
   padding: 0.05em 0.7em 0.1em;
@@ -436,26 +443,17 @@
 .sp-bell .sp-round > svg:last-child {
   width: 50%;
   height: 50%;
-  color: #8e7690;
+  color: #ffe3a0;
+  animation: sp-ring 1.6s ease-in-out infinite;
+  transform-origin: 50% 15%;
 }
 .sp-bell .sp-ring {
   inset: 2px;
   width: calc(100% - 4px);
   height: calc(100% - 4px);
 }
-.sp-bell[data-state="ready"],
-.sp-bell[data-state="armed"] {
-  color: var(--cream);
-}
-.sp-bell[data-state="ready"] .sp-round,
-.sp-bell[data-state="armed"] .sp-round {
+.sp-bell .sp-round {
   animation: sp-glow 1.1s ease-in-out infinite;
-}
-.sp-bell[data-state="ready"] .sp-round > svg:last-child,
-.sp-bell[data-state="armed"] .sp-round > svg:last-child {
-  color: #ffe3a0;
-  animation: sp-ring 1.6s ease-in-out infinite;
-  transform-origin: 50% 15%;
 }
 .sp-bell[data-state="armed"] .sp-round {
   background: radial-gradient(circle at 40% 28%, #c26a34, #6b2618 62%, #30100f);

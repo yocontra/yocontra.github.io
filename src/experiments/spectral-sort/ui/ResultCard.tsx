@@ -48,7 +48,7 @@ function advice(s: Snapshot): string {
     return `The Host still has ${grouped(s.host)} of ${grouped(s.hostFull)}. Free dolls next to the Host.`
   }
   if (s.bell !== 'idle') {
-    return 'The bell was full. Ring it when a crowd is near the door.'
+    return 'Your Blast was ready. Ring the bell when a crowd is near the door.'
   }
   return 'Free the dolls at the front first. A gap makes the line roll back.'
 }

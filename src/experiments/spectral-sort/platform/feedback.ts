@@ -399,7 +399,7 @@ export class Feedback {
         this.shake(0.9)
         this.hold = 0.3
         this.blast(e.x, e.z)
-        this.praise(`Banished ${grouped(e.a)}`, '#ffd98a')
+        this.praise(`Blasted ${grouped(e.a)}`, '#ffd98a')
         break
       case EV_WIN:
         this.sound.play('win')

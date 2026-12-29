@@ -123,7 +123,7 @@ const SWAP_HINT = lesson(1)
 const END_WAIT = 2.1 // time from the last ghost to the result
 const HINT = 8
 const DOOR_HINT = 'Do not let them reach the door. Each doll costs a candle.'
-const READY_HINT = 'The bell is full. Ring it, then shoot into a crowd.'
+const READY_HINT = 'Blast is ready. Ring the bell, then shoot into a crowd.'
 const ARMED_HINT = 'This shot clears every doll in the ring.'
 const POWER_HINTS: readonly string[] = [
   '',
