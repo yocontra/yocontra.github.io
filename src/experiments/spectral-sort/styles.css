@@ -970,6 +970,9 @@
   .sp-title nav {
     width: min(58%, 36em);
   }
+  .sp-runs {
+    width: 100%;
+  }
 }
 
 /* The path of a wide screen starts right below the score, so these stand beside it. */
