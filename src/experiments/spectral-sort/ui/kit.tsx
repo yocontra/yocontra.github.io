@@ -78,5 +78,3 @@ export function Card({
     </div>
   )
 }
-
-export const grouped = (v: number): string => v.toLocaleString('en-US')

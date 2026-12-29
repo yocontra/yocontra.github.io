@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import React, { useMemo, useRef } from 'react'
-import { DoubleSide, Euler, type Group, MathUtils, type Mesh, Quaternion, Vector3 } from 'three'
+import { DoubleSide, Euler, type Group, MathUtils, type Mesh, Quaternion } from 'three'
 import type { Vec3 } from '../../../shared/scene/meshParts.tsx'
 import type { TableSlotDef } from '../../config/maps.ts'
 import type { ActiveGhostOrder, GhostArchetypeId } from '../../types.ts'
@@ -50,7 +50,6 @@ const _qB = new Quaternion()
 const _qC = new Quaternion()
 const _qArm = new Quaternion()
 const _qBase = new Quaternion()
-const _tmpV = new Vector3()
 
 /** Guests turn three-quarters to the camera and the middle of the room, so their faces can be read. */
 const facePlayer = (x: number) => Math.atan2(Math.sign(x) * 0.62, -1)
@@ -137,12 +136,16 @@ function updateSeatedIdle(g: Group, orderId: number, fs: FrameState): number {
   return urgent ? -0.2 + Math.sin(t * 14) * 0.12 : Math.sin(t * 2.2) * 0.06
 }
 
+/** Arms, and what they hold, turn at the shoulder. Around the floor they leave the body. */
+const SHOULDER: [number, number, number] = [0, 0.96, 0]
+
 function applyHeld(obj: Group | null, armQ: Quaternion): void {
   if (!obj) {
     return
   }
-  _tmpV.copy(obj.position).applyQuaternion(armQ)
-  obj.position.copy(_tmpV)
+  obj.position.y -= SHOULDER[1]
+  obj.position.applyQuaternion(armQ)
+  obj.position.y += SHOULDER[1]
   obj.quaternion.premultiply(armQ)
 }
 
@@ -245,7 +248,7 @@ function stepGhostPose(order: ActiveGhostOrder, refs: GhostRigRefs, fs: FrameSta
   const angle = armRx ?? 0
   _qArm.setFromEuler(_e.set(angle, 0, 0, 'XYZ'))
   if (refs.arms && armRx !== undefined) {
-    refs.arms.rotation.x = angle
+    setPivotTransform(refs.arms, SHOULDER, _qArm)
   }
   if (refs.tail) {
     const tailFreq = sa < 0.85 ? 7.5 : 3.1

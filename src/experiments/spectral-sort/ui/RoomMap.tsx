@@ -68,7 +68,7 @@ export function RoomMap({ s }: { readonly s: Snapshot }) {
                     data-now={n === open}
                     data-first={n === Math.min(open, start + PER_ROOM - 1) ? '' : undefined}
                     disabled={n > open}
-                    aria-label={`Level ${n + 1}, ${levelName(n)}, ${stars} stars`}
+                    aria-label={`Level ${n + 1}, ${levelName(n)}, ${stars} of 3 stars`}
                     onPointerEnter={() => setOver(n)}
                     onPointerLeave={() => setOver(null)}
                     onFocus={() => setOver(n)}

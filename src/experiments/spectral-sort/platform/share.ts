@@ -1,6 +1,8 @@
 // Sends the result of a seeded run to other people. Everyone plays the same daily and weekly line.
+
 import { getHostBridge } from '../../shared/host/bridge.ts'
 import { DAILY, WEEKLY } from '../config/levels.ts'
+import { grouped } from '../config/numbers.ts'
 
 export interface RunResult {
   readonly mode: number
@@ -19,8 +21,8 @@ export const runName = (mode: number): string => {
 
 /** Two short lines. A candle shows for each one that still burns. */
 export function runText(r: RunResult): string {
-  const score = r.finalScore.toLocaleString('en-US')
-  const chain = r.bestCombo > 1 ? ` · chain x${r.bestCombo}` : ''
+  const score = grouped(r.finalScore)
+  const chain = r.bestCombo > 1 ? ` · chain x${grouped(r.bestCombo)}` : ''
   const candles =
     r.mode === DAILY || r.mode === WEEKLY
       ? `\n${'🕯️'.repeat(r.candles)}${'▫️'.repeat(Math.max(0, r.candlesFull - r.candles))}`

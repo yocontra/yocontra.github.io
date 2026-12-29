@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Camera, PerspectiveCamera } from 'three'
+import { formatNumber } from '../../shared/utils/format.ts'
 import { getMapLayout } from '../config/maps.ts'
 import { getConfig } from '../config/rules.ts'
 import { gameAudio } from '../platform/audio.ts'
@@ -82,8 +83,8 @@ function stepLaunchBeat(p: StepFrameParams, dt: number): boolean {
   const { moonCycle, shiftCfg, mapLayout } = p.ctx.config
   const roomBanner =
     moonCycle > 1
-      ? `Cycle ${moonCycle} · ${mapLayout.roomName}`
-      : `Night ${shiftCfg.shift} · ${mapLayout.roomName}`
+      ? `Cycle ${formatNumber(moonCycle)} · ${mapLayout.roomName}`
+      : `Night ${formatNumber(shiftCfg.shift)} · ${mapLayout.roomName}`
   const phaseLabel = s.launchTimer <= 0.55 ? 'Doors Open' : roomBanner
   const nextLabel = s.launchTimer > 0 ? phaseLabel : ''
   if (nextLabel !== s.lastLaunchLabel) {

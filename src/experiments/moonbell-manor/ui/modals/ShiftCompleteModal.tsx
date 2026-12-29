@@ -76,7 +76,9 @@ export function ShiftCompleteModal({
 }) {
   const ready = contracts.filter((c) => c.progress >= c.target)
   const title =
-    s.moonCycle > 1 ? `Cycle ${s.moonCycle} · Shift ${s.shift}` : `Shift ${s.shift} Complete`
+    s.moonCycle > 1
+      ? `Cycle ${formatNumber(s.moonCycle)} · Shift ${formatNumber(s.shift)}`
+      : `Shift ${formatNumber(s.shift)} Complete`
 
   return (
     <VictorianModalFrame tone="victory">
@@ -108,7 +110,7 @@ export function ShiftCompleteModal({
       <div className="w-full flex flex-col items-center gap-1">
         {mBtn([
           `Next: ${nextRoom.roomName}`,
-          `Play Night ${s.shift + 1} in ${nextRoom.roomName}`,
+          `Play Night ${formatNumber(s.shift + 1)} in ${nextRoom.roomName}`,
           ic(Play, 15),
           onStartNextShift,
           { tone: 'primary' },

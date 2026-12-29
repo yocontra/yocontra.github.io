@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS, achievementProgress, achievementUnlocked } from '../config/achievements.ts'
+import { grouped } from '../config/numbers.ts'
 import { director } from '../platform/director.ts'
 import { useFirstFocus } from '../platform/input.ts'
 import { unlockedCount } from '../platform/save.ts'
@@ -28,7 +29,7 @@ export function AchievementsCard() {
                 </div>
               </div>
               <span className="sp-trophy-count">
-                {current} / {def.target}
+                {grouped(current)} / {grouped(def.target)}
               </span>
             </li>
           )

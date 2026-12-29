@@ -33,7 +33,7 @@ export function GameHudNightPlaque(pr: {
   const cyc = pr.moonCycle > 1
   return (
     <div
-      title={`Moon Cycle ${pr.moonCycle} · Night ${pr.shift} — ${pr.roomName} (Score: ${formatNumber(pr.score)})`}
+      title={`Moon Cycle ${formatNumber(pr.moonCycle)} · Night ${formatNumber(pr.shift)} — ${pr.roomName} (Score: ${formatNumber(pr.score)})`}
       className={`${HUD_PILL} mb-night min-w-0 pl-1.5 pr-2.5 sm:pr-3 ${DARK_PILL} border-[#c89643]/55 ${HUD_SHADOW} gap-1.5 sm:gap-2`}
     >
       <span className={EMBLEM_BOX}>
@@ -45,10 +45,14 @@ export function GameHudNightPlaque(pr: {
           style={DISPLAY_FONT_STYLE}
         >
           <span className={cyc ? 'mb-cycle-full' : 'mb-night-full'}>
-            {cyc ? `C${pr.moonCycle} · N${pr.shift}` : `Night ${pr.shift}`}
+            {cyc
+              ? `C${formatNumber(pr.moonCycle)} · N${formatNumber(pr.shift)}`
+              : `Night ${formatNumber(pr.shift)}`}
           </span>
           <span className={cyc ? 'mb-cycle-short' : 'mb-night-short'}>
-            {cyc ? `C${pr.moonCycle}·N${pr.shift}` : `N${pr.shift}`}
+            {cyc
+              ? `C${formatNumber(pr.moonCycle)}·N${formatNumber(pr.shift)}`
+              : `N${formatNumber(pr.shift)}`}
           </span>
         </span>
         <span className="mb-room text-[#c89643]/50 leading-none">·</span>

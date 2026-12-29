@@ -1,11 +1,12 @@
 import { ACHIEVEMENTS } from '../config/achievements.ts'
 import { DAILY, ENDLESS, LEVELS, TWISTS, WEEKLY } from '../config/levels.ts'
+import { grouped } from '../config/numbers.ts'
 import { helpText } from '../platform/care.ts'
 import { director, type Snapshot } from '../platform/director.ts'
 import { useFirstFocus } from '../platform/input.ts'
 import { openLevel, totalStars, unlockedCount } from '../platform/save.ts'
 import { GearIcon, Star, TrophyIcon } from './icons.tsx'
-import { Button, grouped } from './kit.tsx'
+import { Button } from './kit.tsx'
 import { useSave } from './useSave.ts'
 
 const RUNS_OPEN = 3
@@ -18,7 +19,11 @@ export function TitleScreen({ s }: { readonly s: Snapshot }) {
   const streak = save.dailyStreak > 0 && save.dailyDay >= s.day - 1
   useFirstFocus(s.screen)
   const runs = [
-    { mode: DAILY, name: 'Daily', note: streak ? `${save.dailyStreak} day streak` : 'New today' },
+    {
+      mode: DAILY,
+      name: 'Daily',
+      note: streak ? `${grouped(save.dailyStreak)} day streak` : 'New today',
+    },
     { mode: WEEKLY, name: 'Weekly', note: TWISTS[s.week % TWISTS.length] ?? '' },
     {
       mode: ENDLESS,
