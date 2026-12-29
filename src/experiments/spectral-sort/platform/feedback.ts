@@ -1,5 +1,7 @@
 // Turns what the rules report into sound, light, touch and floating words.
+
 import { COLOR_B, COLOR_G, COLOR_R } from '../config/models.ts'
+import { grouped } from '../config/numbers.ts'
 import { RING, SOFT, STAR } from '../scene/sparks.ts'
 import type { Stage } from '../scene/stage.ts'
 import {
@@ -366,7 +368,7 @@ export class Feedback {
       case EV_GAP:
         this.sound.play('gap', 0.9)
         haptics.buzz('star')
-        this.word(`Through the gap +${e.v}`, e.x, 1.4, e.z, 0.8, '#9be8ff', 1)
+        this.word(`Through the gap +${grouped(e.v)}`, e.x, 1.4, e.z, 0.8, '#9be8ff', 1)
         break
       case EV_WISP:
         if (e.a === 0) {
@@ -376,7 +378,7 @@ export class Feedback {
         sparks.burst(e.a === 1 ? 8 : 26, e.x, e.y, e.z, e.a === 1 ? 1.5 : 4, 0.5, 1.4, 1.8)
         if (e.a === 2) {
           haptics.buzz('star')
-          this.word(`Wisp +${e.v}`, e.x, 1.4, e.z, 0.8, '#b9f4ff', 1)
+          this.word(`Wisp +${grouped(e.v)}`, e.x, 1.4, e.z, 0.8, '#b9f4ff', 1)
         }
         break
       case EV_READY:
@@ -397,7 +399,7 @@ export class Feedback {
         this.shake(0.9)
         this.hold = 0.3
         this.blast(e.x, e.z)
-        this.praise(`Banished ${e.a}`, '#ffd98a')
+        this.praise(`Banished ${grouped(e.a)}`, '#ffd98a')
         break
       case EV_WIN:
         this.sound.play('win')
@@ -447,8 +449,8 @@ export class Feedback {
     this.combo = e.b - 1
     const y = e.y + 1.3
     const words = praiseFor(e.b, e.a)
-    this.word(`+${e.v}`, e.x, y, e.z, 0.8 + Math.min(0.5, e.v / 1200), '#fff0c8', 0.7)
-    const chain = e.b > 1 ? `Chain x${e.b}` : ''
+    this.word(`+${grouped(e.v)}`, e.x, y, e.z, 0.8 + Math.min(0.5, e.v / 1200), '#fff0c8', 0.7)
+    const chain = e.b > 1 ? `Chain x${grouped(e.b)}` : ''
     if (words !== '' || chain !== '') {
       // It shows where the player looks, and a longer chain is larger.
       const text = words && chain ? `${words} · ${chain}` : words + chain
@@ -473,7 +475,7 @@ export class Feedback {
 
   /** Every fifth hit in a row is worth a word. */
   private streak(e: SimEvent): void {
-    this.praise(`${e.a} in a row`, '#ffc96b')
+    this.praise(`${grouped(e.a)} in a row`, '#ffc96b')
     this.later(0.1, 'chain', 0.8, 'chain')
   }
 

@@ -2,9 +2,10 @@ import { useRef } from 'react'
 import arrowIcon from '../assets/textures/icon_arrow.webp?url'
 import eyeIcon from '../assets/textures/icon_eye.webp?url'
 import hourglassIcon from '../assets/textures/icon_hourglass.webp?url'
+import { counted, grouped } from '../config/numbers.ts'
 import { director, type Snapshot } from '../platform/director.ts'
 import { BellIcon, Candle, PauseIcon } from './icons.tsx'
-import { Button, grouped } from './kit.tsx'
+import { Button } from './kit.tsx'
 
 const RING = 2 * Math.PI * 26
 
@@ -45,7 +46,7 @@ export function Hud({ s, live }: { readonly s: Snapshot; readonly live: boolean 
   return (
     <div className="sp-hud">
       <div className="sp-left">
-        <div className="sp-candles" role="img" aria-label={`${s.candles} candles left`}>
+        <div className="sp-candles" role="img" aria-label={`${counted(s.candles, 'candle')} left`}>
           {Array.from({ length: s.candlesFull }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the candles never change their order
             <Candle key={i} lit={i < s.candles} />
@@ -60,7 +61,7 @@ export function Hud({ s, live }: { readonly s: Snapshot; readonly live: boolean 
       <div className="sp-score">
         <strong>{grouped(s.score)}</strong>
         {s.endless ? (
-          <small>{s.freed} freed</small>
+          <small>{grouped(s.freed)} freed</small>
         ) : (
           <span className="sp-progress">
             <i style={{ transform: `scaleX(${Math.max(0.02, s.progress)})` }} />

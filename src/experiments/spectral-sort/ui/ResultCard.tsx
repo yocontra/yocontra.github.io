@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { achievementProgress, nextTrophy, trophiesIn } from '../config/achievements.ts'
 import { ENDLESS } from '../config/levels.ts'
+import { grouped } from '../config/numbers.ts'
 import { sound } from '../platform/audio.ts'
 import { helpText } from '../platform/care.ts'
 import { director, type Snapshot } from '../platform/director.ts'
@@ -8,7 +9,7 @@ import { haptics } from '../platform/haptics.ts'
 import { useFirstFocus } from '../platform/input.ts'
 import { shareRun } from '../platform/share.ts'
 import { ShareIcon, Star } from './icons.tsx'
-import { Button, Card, grouped } from './kit.tsx'
+import { Button, Card } from './kit.tsx'
 import { Medal } from './Medal.tsx'
 import { useSave } from './useSave.ts'
 
@@ -38,13 +39,13 @@ function detail(s: Snapshot, won: boolean): string {
   if (!(won || s.endless)) {
     return `The dolls reached the door. You freed ${s.share}% of the procession.`
   }
-  return s.bestCombo > 1 ? `Best chain x${s.bestCombo}  ·  Aim ${s.aim}%` : `Aim ${s.aim}%`
+  return s.bestCombo > 1 ? `Best chain x${grouped(s.bestCombo)}  ·  Aim ${s.aim}%` : `Aim ${s.aim}%`
 }
 
 /** What can help in the next try. */
 function advice(s: Snapshot): string {
   if (s.host > 0) {
-    return `The Host still has ${s.host} of ${s.hostFull}. Free dolls next to the Host.`
+    return `The Host still has ${grouped(s.host)} of ${grouped(s.hostFull)}. Free dolls next to the Host.`
   }
   if (s.bell !== 'idle') {
     return 'The bell was full. Ring it when a crowd is near the door.'
