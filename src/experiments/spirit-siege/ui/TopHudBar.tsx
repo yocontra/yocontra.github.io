@@ -50,7 +50,7 @@ export function TopHudBar({ c }: { c: SiegeController }) {
           style={chipBox('#342410 0%, #191006 100%')}
         >
           <GhostCoinIcon size={14} />
-          <span key={hud.coins} className="ss-number-pop leading-none">
+          <span key={formatCompactNumber(hud.coins)} className="ss-number-pop leading-none">
             {formatCompactNumber(hud.coins)}
           </span>
         </span>
@@ -75,7 +75,7 @@ export function TopHudBar({ c }: { c: SiegeController }) {
           className={`${CHIP_BASE} ss-chip-bg gap-1 sm:gap-1.5 min-w-[66px] max-[379px]:min-w-[50px] sm:min-w-[86px] px-2 sm:px-2.5 border-[#c9a24b]/40 text-[#fff6e0]`}
         >
           <Trophy size={12} className="text-[#facc15] shrink-0" />
-          <span key={gameState.score} className="ss-number-pop leading-none">
+          <span key={formatCompactNumber(gameState.score)} className="ss-number-pop leading-none">
             {formatCompactNumber(gameState.score)}
           </span>
         </span>
