@@ -1,5 +1,5 @@
 import { Home } from 'lucide-react'
-import { formatNumber } from '../../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../../shared/utils/format.ts'
 import { HOME_UPGRADES } from '../../config/progression.ts'
 import { gameAudio } from '../../platform/audio.ts'
 import type { SiegeController } from '../../platform/useSpiritSiegeController.ts'
@@ -68,7 +68,7 @@ function HomeUpgradeRow({
           ) : (
             <span className="inline-flex items-center justify-center gap-0.5 text-[10px] md:text-xs leading-none tabular-nums">
               <StarGemIcon size={10} />
-              <span>{formatNumber(cost)}</span>
+              <span>{formatCompactNumber(cost)}</span>
             </span>
           )
         }

@@ -1,6 +1,11 @@
 import { Home, Play, RotateCw, Trophy } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
-import { formatNumber, formatSignedNumber } from '../../../shared/utils/format.ts'
+import {
+  formatCompactNumber,
+  formatNumber,
+  formatSignedCompactNumber,
+  formatSignedNumber,
+} from '../../../shared/utils/format.ts'
 import { TOTAL_STORY_LEVELS } from '../../config/rules.ts'
 import { gameAudio } from '../../platform/audio.ts'
 import { haptics } from '../../platform/haptics.ts'
@@ -33,14 +38,14 @@ function PostMatchStatsGrid({
   const mvpBody = runStats.mvpTower ? (
     <span className="inline-flex items-center gap-1 text-xs font-bold text-[#f0dba3]">
       <TowerArtIcon type={runStats.mvpTower.type} size={18} />
-      <span>{formatNumber(runStats.mvpTower.pops)}</span>
+      <span>{formatCompactNumber(runStats.mvpTower.pops)}</span>
     </span>
   ) : (
     <span className="text-xs font-bold text-[#7c6f59]">—</span>
   )
   const cells = [
-    ['Stopped', formatNumber(runStats.ghostsStopped), 'text-sm text-[#f7ecd0]'],
-    ['Combos', formatNumber(runStats.combosTriggered), 'text-sm text-[#8fe0cb]'],
+    ['Stopped', formatCompactNumber(runStats.ghostsStopped), 'text-sm text-[#f7ecd0]'],
+    ['Combos', formatCompactNumber(runStats.combosTriggered), 'text-sm text-[#8fe0cb]'],
     ['MVP', mvpBody, ''],
   ] as const
   return (
@@ -221,7 +226,7 @@ const gemChip = (gems: number) => (
     title="Star Gems earned"
   >
     <StarGemIcon size={14} />
-    <span className="ss-opt-text">{formatSignedNumber(gems)}</span>
+    <span className="ss-opt-text">{formatSignedCompactNumber(gems)}</span>
   </span>
 )
 
@@ -355,7 +360,7 @@ export function StageOutcomeOverlays({ c }: { c: SiegeController }) {
             c.setActiveSubModal('upgrades')
           },
           'home16',
-          `Upgrades (${formatNumber(c.save.meta.starGems)})`,
+          `Upgrades (${formatCompactNumber(c.save.meta.starGems)})`,
         ],
       ],
     }

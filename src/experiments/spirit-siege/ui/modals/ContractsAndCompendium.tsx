@@ -1,4 +1,4 @@
-import { formatNumber } from '../../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../../shared/utils/format.ts'
 import { GHOST_SPECS } from '../../config/ghosts.ts'
 import {
   ACHIEVEMENTS,
@@ -89,7 +89,7 @@ function AchievementRow({
           </span>
           <span className="inline-flex items-center gap-1 text-[#a9cce3] font-bold leading-none">
             <StarGemIcon size={10} />
-            <span className="leading-none">+{formatNumber(spec.rewardGems)}</span>
+            <span className="leading-none">+{formatCompactNumber(spec.rewardGems)}</span>
           </span>
         </div>
       </div>

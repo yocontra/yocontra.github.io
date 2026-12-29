@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { formatNumber } from '../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../shared/utils/format.ts'
 import { GHOST_SPECS } from '../config/ghosts.ts'
 import { BONUS_PERKS } from '../config/progression.ts'
 import { TOWER_SPECS } from '../config/towers.ts'
@@ -388,7 +388,7 @@ function TopRightStatusRail({ c }: { c: SiegeController }) {
           title={`Active Elemental Combo Streak x${hud.comboStreak} (bonus Coins & Score!)`}
           className="ss-banner-in ss-chip ss-disp pointer-events-auto inline-flex items-center justify-center h-[30px] md:h-[34px] px-2.5 md:px-3 rounded-[8px] bg-[#0f2c27]/95 border border-[#52bfa4]/65 text-[#9ce5d1] font-bold text-[11px] md:text-[13px] whitespace-nowrap leading-none shadow-lg tabular-nums"
         >
-          <span className="leading-none">COMBO x{hud.comboStreak}</span>
+          <span className="leading-none">COMBO x{formatCompactNumber(hud.comboStreak)}</span>
         </span>
       ) : null}
       {claimableGoalsCount > 0 ? (

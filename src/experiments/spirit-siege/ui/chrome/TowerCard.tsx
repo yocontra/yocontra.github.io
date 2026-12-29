@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { IconSvg, type SvgShape } from '../../../shared/ui/svgParts.tsx'
-import { formatNumber } from '../../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../../shared/utils/format.ts'
 import type { TowerType } from '../../types.ts'
 import { GhostCoinIcon } from '../icons/HudActionIcons.tsx'
 import { parseSvgText, RadGrad } from '../icons/svgHelpers.tsx'
@@ -166,7 +166,7 @@ export function IllustratedTowerCard({
         style={{ boxShadow: 'inset 0 1px 0 rgba(255,244,206,0.24)' }}
       >
         <GhostCoinIcon size={9} />
-        <span>{formatNumber(cost)}</span>
+        <span>{formatCompactNumber(cost)}</span>
       </span>
     </button>
   )

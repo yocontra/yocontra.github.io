@@ -1,6 +1,6 @@
 import { Trophy } from 'lucide-react'
 import { IconSvg } from '../../../shared/ui/svgParts.tsx'
-import { formatNumber } from '../../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../../shared/utils/format.ts'
 import { HauntedManorCrest, OrnamentalCorners } from '../icons/CrestIcons.tsx'
 import { svg } from '../icons/svgHelpers.tsx'
 import { GAME_DOCK_STYLE } from './Styles.ts'
@@ -76,7 +76,7 @@ export function GameTitleCrestBanner({
             title="Star Gems earned by defending houses and challenges — spend on House Upgrades"
           >
             <IconSvg size={11} viewBox="0 0 20 20" shapes={GEM_SHAPES} />
-            <span>{formatNumber(starGems)}</span>
+            <span>{formatCompactNumber(starGems)}</span>
           </span>
           <span
             data-testid="title-achievements"
@@ -93,7 +93,7 @@ export function GameTitleCrestBanner({
               className={`${CREST_CHIP} bg-[#0e2a24]/90 border-[#52bfa4]/50 text-[#9ce5d1]`}
               title="Highest Endless round reached"
             >
-              <span>Best R{formatNumber(bestEndlessRound)}</span>
+              <span>Best R{formatCompactNumber(bestEndlessRound)}</span>
             </span>
           ) : null}
           {centuryUnlocked ? (

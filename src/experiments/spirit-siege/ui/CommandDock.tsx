@@ -1,5 +1,5 @@
 import type { ComponentProps, CSSProperties, ReactNode, RefObject } from 'react'
-import { formatNumber } from '../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../shared/utils/format.ts'
 import { getScaledCost, TOWER_ORDER, TOWER_SPECS } from '../config/towers.ts'
 import { gameAudio } from '../platform/audio.ts'
 import { haptics } from '../platform/haptics.ts'
@@ -105,7 +105,7 @@ function PowersAndWaveRail({
   const earlyBadge =
     hud.earlyWaveBonus > 0 && hud.canCallWaveEarly ? (
       <span className="px-1 py-[1px] rounded bg-[#072620]/95 border border-[#7ee6cc]/70 text-[8.5px] md:text-[10.5px] font-extrabold text-[#fef08a] leading-none tabular-nums">
-        +{formatNumber(hud.earlyWaveBonus)}
+        +{formatCompactNumber(hud.earlyWaveBonus)}
       </span>
     ) : undefined
   return (

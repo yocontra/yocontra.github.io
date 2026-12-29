@@ -1,3 +1,4 @@
+import { formatSignedCompactNumber } from '../../shared/utils/format.ts'
 import { GHOST_SPECS } from '../config/ghosts.ts'
 import type { CalloutKind, GhostInstance, GhostType } from '../types.ts'
 import { type DamageEvalOpts, evaluateGhostDamage } from './combat.ts'
@@ -127,7 +128,7 @@ export function triggerElementalComboInSim(
     { type: 'goal_progress', kind: 'trigger_combos', amount: 1 },
     { type: 'discover_combo', combo: o.discover },
   )
-  const suffix = coins > 0 ? `x${sim.comboStreak} +${coins}` : ''
+  const suffix = coins > 0 ? `x${sim.comboStreak} ${formatSignedCompactNumber(coins)}` : ''
   pushCombatCalloutInSim(sim, events, [
     suffix,
     o.calloutColor ?? o.color,

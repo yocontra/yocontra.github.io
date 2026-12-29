@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { MenuOverlay } from '../../../shared/ui/MenuOverlay.tsx'
-import { formatNumber } from '../../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../../shared/utils/format.ts'
 import { BrassDivider, OrnamentalCorners } from '../icons/CrestIcons.tsx'
 import { StarGemIcon } from '../icons/HudActionIcons.tsx'
 import { GAME_PANEL_STYLE } from './Styles.ts'
@@ -12,7 +12,7 @@ export function GemChip({ starGems }: { starGems: number }) {
       className="ss-chip ss-disp inline-flex items-center justify-center gap-1.5 h-[28px] px-2.5 rounded-[7px] bg-[#2a1f0f] border border-[#c9a24b]/60 text-[#f5e1a4] font-bold text-xs leading-none tabular-nums"
     >
       <StarGemIcon size={13} />
-      <span className="leading-none">{formatNumber(starGems)}</span>
+      <span className="leading-none">{formatCompactNumber(starGems)}</span>
     </span>
   )
 }

@@ -1,4 +1,4 @@
-import { formatDecimal, formatNumber } from '../../shared/utils/format.ts'
+import { formatCompactNumber, formatDecimal, formatNumber } from '../../shared/utils/format.ts'
 import {
   getNextUpgradeSpec,
   getScaledCost,
@@ -81,7 +81,7 @@ export function UpgradePreviewCard({
           <p className="text-[12px] md:text-sm text-[#e8d9b5] leading-snug mt-1">{up.desc}</p>
           {canAfford ? null : (
             <div className="text-[10.5px] md:text-xs font-bold text-[#f59ea8] mt-0.5">
-              Need {formatNumber(deficit)} more Coins
+              Need {formatCompactNumber(deficit)} more Coins
             </div>
           )}
         </div>
@@ -104,7 +104,7 @@ export function UpgradePreviewCard({
           label={
             <span className="inline-flex items-center justify-center gap-0.5 text-[9.5px] md:text-xs font-black leading-none tabular-nums">
               <GhostCoinIcon size={9} />
-              <span>{formatNumber(up.cost)}</span>
+              <span>{formatCompactNumber(up.cost)}</span>
             </span>
           }
         />
@@ -131,7 +131,7 @@ export function TowerHeaderStrip({
 }) {
   const gauges = stats
     ? ([
-        ['DMG', formatNumber(stats.dmg), stats.dmg / 260, '#fb923c'],
+        ['DMG', formatCompactNumber(stats.dmg), stats.dmg / 260, '#fb923c'],
         ['RNG', formatDecimal(stats.range), stats.range / 10, '#38bdf8'],
         ['SPD', `${formatDecimal(stats.fireRate)}/s`, stats.fireRate / 4, '#c084fc'],
       ] as const)
@@ -155,7 +155,7 @@ export function TowerHeaderStrip({
           ))}
         </div>
         <span className="ss-ui text-[11px] md:text-[13px] font-bold text-[#fef08a] leading-none whitespace-nowrap">
-          {formatNumber(tower.pops)} stops
+          {formatCompactNumber(tower.pops)} stops
         </span>
       </div>
       {gauges ? (
@@ -209,7 +209,7 @@ const coinPill = (cost: number, afford: boolean, compact: boolean) => (
     className={`inline-flex items-center justify-center ${compact ? 'gap-0.5 text-[9.5px] md:text-[11.5px]' : 'gap-1 text-[10px] md:text-xs'} px-1.5 py-[2px] rounded bg-black/45 border border-amber-300/35 font-extrabold leading-none tabular-nums ${afford ? 'text-[#fef08a]' : 'text-[#fda4af]'}`}
   >
     <GhostCoinIcon size={compact ? 9 : 10} />
-    <span>{formatNumber(cost)}</span>
+    <span>{formatCompactNumber(cost)}</span>
   </span>
 )
 
@@ -384,7 +384,7 @@ export function TowerInspector(p: TowerInspectorProps) {
         onClick={() => p.onSellTower(tower.id)}
         className="shrink-0 h-full w-[46px] min-[375px]:w-[50px] min-[860px]:w-[64px] px-0.5 sm:px-1"
         icon={<SellCoinBagIcon size={19} />}
-        label={`+${formatNumber(refund)}`}
+        label={`+${formatCompactNumber(refund)}`}
         iconClass="h-[19px] sm:h-[20px]"
         labelClass="text-[9px] min-[375px]:text-[9.5px] min-[860px]:text-xs font-extrabold text-[#fef08a] leading-none tabular-nums"
       />

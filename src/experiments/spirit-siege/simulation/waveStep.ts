@@ -1,4 +1,4 @@
-import { formatNumber } from '../../shared/utils/format.ts'
+import { formatNumber, formatSignedCompactNumber } from '../../shared/utils/format.ts'
 import { BONUS_PERKS } from '../config/progression.ts'
 import { CENTURY_MILESTONE_ROUND, TOTAL_STORY_LEVELS } from '../config/rules.ts'
 import { getWaveDefForRound } from '../config/waves.ts'
@@ -125,7 +125,14 @@ function handleWaveClearMilestones(env: SimRunEnv): void {
   } else if (sim.isEndless && sim.wave % 5 === 0) {
     const milestoneGems = 10 + Math.min(40, Math.floor(sim.wave / 5) * 2)
     events.push({ type: 'bonus_gems', gems: milestoneGems })
-    pushCombatCalloutInSim(sim, events, [`+${milestoneGems}`, '#fde047', 0, 2.8, 0, 'gems'])
+    pushCombatCalloutInSim(sim, events, [
+      formatSignedCompactNumber(milestoneGems),
+      '#fde047',
+      0,
+      2.8,
+      0,
+      'gems',
+    ])
   }
 }
 

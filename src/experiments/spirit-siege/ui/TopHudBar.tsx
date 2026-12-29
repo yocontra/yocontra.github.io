@@ -1,5 +1,5 @@
 import { Pause, Trophy } from 'lucide-react'
-import { formatNumber } from '../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../shared/utils/format.ts'
 import { DAILY_TWISTS } from '../config/progression.ts'
 import { DIFFICULTY_SPECS } from '../config/rules.ts'
 import { gameAudio } from '../platform/audio.ts'
@@ -51,7 +51,7 @@ export function TopHudBar({ c }: { c: SiegeController }) {
         >
           <GhostCoinIcon size={14} />
           <span key={hud.coins} className="ss-number-pop leading-none">
-            {formatNumber(hud.coins)}
+            {formatCompactNumber(hud.coins)}
           </span>
         </span>
         <span
@@ -76,7 +76,7 @@ export function TopHudBar({ c }: { c: SiegeController }) {
         >
           <Trophy size={12} className="text-[#facc15] shrink-0" />
           <span key={gameState.score} className="ss-number-pop leading-none">
-            {formatNumber(gameState.score)}
+            {formatCompactNumber(gameState.score)}
           </span>
         </span>
         {difficulty !== 'normal' && (

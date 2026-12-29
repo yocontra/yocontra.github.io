@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { formatNumber } from '../../../shared/utils/format.ts'
+import { formatCompactNumber, formatNumber } from '../../../shared/utils/format.ts'
 import type { GhostType } from '../../types.ts'
 import { OrnamentalCorners } from '../icons/CrestIcons.tsx'
 import { GhostPortraitIcon } from '../icons/GhostIcons.tsx'
@@ -23,8 +23,8 @@ export function ManorHealthGauge({ hp, maxHp }: { hp: number; maxHp: number }) {
       <HouseHeartIcon size={14} />
       <div className="flex-1 min-w-0 flex flex-col justify-center gap-[3px]">
         <div className="ss-ui flex items-center justify-center text-[10.5px] sm:text-[11.5px] md:text-[13px] font-bold leading-none text-[#fff6e0] whitespace-nowrap">
-          <span>{formatNumber(hp)}</span>
-          <span className="text-[#d6c8a8]">/{formatNumber(maxHp)}</span>
+          <span>{formatCompactNumber(hp)}</span>
+          <span className="text-[#d6c8a8]">/{formatCompactNumber(maxHp)}</span>
         </div>
         <div className="w-full h-[5px] rounded-[3px] bg-[#07050a] border border-[#c9a24b]/30 overflow-hidden">
           <div
