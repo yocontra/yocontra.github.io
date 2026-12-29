@@ -21,7 +21,7 @@ import { createDoorState, doorFlare } from './manorDoor.ts'
 
 /** How far a crowned roof lifts what stands on its mast. */
 const CROWN_LIFT = 0.98
-const PORCH_GLOW = new Color('#ffb84d')
+const PORCH_GLOW = new Color('#ffa646')
 const DOOR_GLOW = new Color('#ffd9a0')
 /** As a ghost gets in, every window flashes pale. */
 const WINDOW_FLASH = new Color('#ffe9b8')
@@ -105,7 +105,7 @@ export function HauntedHouse({
       // aside, as in the app.
       porchLightRef.current.position.set(flare, 2.18 - flare * 0.18, 3.32 + flare * 1.6)
       porchLightRef.current.intensity =
-        13 +
+        28 +
         upgrades.porch_lamps * 1.5 +
         Math.sin(t * 7) * 0.42 +
         Math.sin(t * 17) * 0.2 +
@@ -234,13 +234,13 @@ export function HauntedHouse({
       <pointLight
         ref={porchLightRef}
         position={[0, 2.18, 3.32]}
-        color="#ffb84d"
-        intensity={13}
-        distance={15}
-        decay={1.7}
+        color="#ffa646"
+        intensity={28}
+        distance={22}
+        decay={1.5}
         castShadow={false}
       />
-      <GroundLightPool position={[0, 0, 3.55]} scale={1.15} />
+      <GroundLightPool position={[0, 0, 3.55]} scale={1.9} />
     </group>
   )
 }

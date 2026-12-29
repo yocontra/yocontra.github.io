@@ -56,7 +56,7 @@ function StreetLampProp({
 }) {
   const lightRef = useRef<PointLight>(null)
   const phase = (x * 1.7 + z * 2.3) % 6.28
-  const power = 42 + luckyBellsLevel * 4
+  const power = 58 + luckyBellsLevel * 5
   useFrame(({ clock }) => {
     if (lightRef.current) {
       const t = clock.getElapsedTime()
@@ -72,14 +72,14 @@ function StreetLampProp({
         receiveShadow
         disableRaycast
       />
-      <GroundLightPool position={[0, 0, 0]} scale={1.5} arcane={luckyBellsLevel > 0} />
+      <GroundLightPool position={[0, 0, 0]} scale={2.3} arcane={luckyBellsLevel > 0} />
       <pointLight
         ref={lightRef}
         position={[0, 2.58, 0]}
-        color={luckyBellsLevel > 0 ? '#c084fc' : '#ffbe5c'}
+        color={luckyBellsLevel > 0 ? '#c084fc' : '#ffa445'}
         intensity={power}
-        distance={10.5}
-        decay={2.0}
+        distance={17}
+        decay={1.5}
         castShadow={false}
       />
     </group>

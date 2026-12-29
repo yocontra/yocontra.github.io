@@ -76,15 +76,23 @@ export function GrandOuterDioramaLandmarks({
         <pointLight
           position={[0, 1.35, 0]}
           color="#ff9a3c"
-          intensity={26}
-          distance={11.0}
-          decay={2.0}
+          intensity={30}
+          distance={14}
+          decay={1.6}
           castShadow={false}
         />
       </group>
       <group position={[20.8, getTerrainHeightAt(seed, 20.8, 1.5), 1.5]}>
         <P.Sh r={2.45} y={0.03} op={0.38} segs={24} />
         <GlbModel stem={`gazebo-${biome}`} castShadow receiveShadow disableRaycast />
+        <pointLight
+          position={[0, 1.7, 0]}
+          color="#ffa54a"
+          intensity={26}
+          distance={12}
+          decay={1.6}
+          castShadow={false}
+        />
       </group>
       <group
         position={[-15.2, getTerrainHeightAt(seed, -15.2, 13.4), 13.4]}
