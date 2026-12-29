@@ -181,10 +181,10 @@ export const SPECTRAL_PORTAL_FRAG = /* glsl */ `
     float swirl = atan(p.y, p.x) + (1.0 - r) * 5.2 - uTime * speed;
     float n = fbm(vec2(cos(swirl) * 2.0 + r * 3.0, sin(swirl) * 2.0 - uTime * speed * 0.45));
     float energy = clamp((sin(swirl * 3.0) * 0.5 + 0.5) * 0.52 + n * 0.65, 0.0, 1.0);
-    float core = exp(-r * r * 5.5); float rimGlow = smoothstep(0.62, 0.92, r) * (1.0 - smoothstep(0.92, 1.0, r));
+    float core = exp(-r * r * 5.5) * 0.12; float rimGlow = smoothstep(0.62, 0.92, r) * (1.0 - smoothstep(0.92, 1.0, r));
     vec3 baseTint = mix(uColorIdle, uColorActive, uActive);
-    vec3 col = mix(mix(baseTint * 0.45, baseTint * 1.45, energy), uCoreColor * 1.55, clamp(core + rimGlow * 0.55, 0.0, 1.0));
-    float alpha = clamp((0.35 + energy * 0.55 + core * 0.4) * (1.0 - smoothstep(0.82, 1.0, r)), 0.0, 0.96);
+    vec3 col = mix(mix(baseTint * 0.1, baseTint * 0.62, energy), uCoreColor * 1.55, clamp(core + rimGlow * 0.55, 0.0, 1.0));
+    float alpha = clamp((0.62 + energy * 0.34) * (1.0 - smoothstep(0.82, 1.0, r)), 0.0, 0.96);
     gl_FragColor = vec4(clamp(col, 0.0, 3.0), alpha);
   }`
 

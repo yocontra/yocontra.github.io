@@ -1,5 +1,6 @@
 import { GHOST_SPECS } from '../config/ghosts.ts'
 import { stepFixedSimulation } from '../simulation/step.ts'
+import { HIT_REST } from '../simulation/types.ts'
 import type { GhostInstance } from '../types.ts'
 import { syncActiveBeams, syncActiveParticles, syncActiveRings, syncSouls } from './poolSync.ts'
 import { syncAcidPoolsVisuals, syncProjectilesVisuals } from './projectileStep.ts'
@@ -21,7 +22,7 @@ function updateGhostVisualGroup(g: GhostInstance, env: WaveControlEnv, elapsed: 
   )
   grp.position.set(at.x, g.y + at.y + 0.03 + Math.max(0, bob), at.z)
   grp.rotation.y = g.yaw
-  grp.scale.setScalar(at.scale * (g.hitFlash > 0 ? 1.07 : 1))
+  grp.scale.setScalar(at.scale * (g.hitFlash > HIT_REST ? 1.07 : 1))
 }
 
 /** Particles, beams, rings and souls. They play out behind the result card after a stage ends. */

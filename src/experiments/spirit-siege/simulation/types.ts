@@ -17,6 +17,8 @@ import type {
 } from '../types.ts'
 
 export const MAX_PROJECTILES = 96
+/** A hit makes a ghost flash, then the flash rests for this long, or steady fire never lets it end. */
+export const HIT_REST = 0.36
 export const MAX_PARTICLES = 360
 export const MAX_BEAMS = 64
 export const MAX_RINGS = 32

@@ -4,7 +4,7 @@ import type { CalloutKind, GhostInstance, GhostType } from '../types.ts'
 import { type DamageEvalOpts, evaluateGhostDamage } from './combat.ts'
 import { computeKillCoins } from './economy.ts'
 import { nextSimRandom, releaseSoulInPool, spawnBurstInPool, spawnRingInPool } from './engine.ts'
-import type { SimContext, SimEvent, SimulationState } from './types.ts'
+import { HIT_REST, type SimContext, type SimEvent, type SimulationState } from './types.ts'
 import { createGhostInstance } from './waves.ts'
 
 export interface SimRunEnv {
@@ -324,7 +324,7 @@ export function applyGhostDamageInSim(
       },
     })
     if (ghost.hitFlash <= 0) {
-      ghost.hitFlash = 0.18
+      ghost.hitFlash = HIT_REST + 0.18
       const [kind, color] = BLOCKED_KIND[res.blockedReason]
       pushCombatCalloutInSim(sim, events, ['', color, ghost.x, ghost.y + 2.1, ghost.z, kind])
     }

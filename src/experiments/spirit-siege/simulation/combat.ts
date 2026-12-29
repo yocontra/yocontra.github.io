@@ -9,6 +9,13 @@ import type {
   TowerEffectiveStats,
   TowerLevel,
 } from '../types.ts'
+import { HIT_REST } from './types.ts'
+
+function startHitFlash(ghost: GhostInstance): void {
+  if (ghost.hitFlash <= 0) {
+    ghost.hitFlash = HIT_REST + 0.14
+  }
+}
 
 const LEVEL_DMG_MULT: Record<TowerLevel, number> = { 1: 1, 2: 1.38, 3: 1.9, 4: 2.85, 5: 4.6 }
 const LEVEL_RATE_MULT: Record<TowerLevel, number> = { 1: 1, 2: 1.12, 3: 1.24, 4: 1.4, 5: 1.62 }
@@ -257,7 +264,7 @@ export function evaluateGhostDamage(
     dmg *= 1.25
   }
   ghost.hp -= dmg
-  ghost.hitFlash = 0.14
+  startHitFlash(ghost)
   ghost.regenDelayTimer = 0.95
   let armorCracked = false
   if (ghost.armorIntact && ghost.hp > 0 && ghost.hp <= ghost.maxHp * 0.5) {

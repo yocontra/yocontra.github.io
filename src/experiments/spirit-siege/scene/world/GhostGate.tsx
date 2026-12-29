@@ -66,16 +66,16 @@ export function GhostGate({
       </mesh>
       <mesh ref={outerRingRef} position={[0, 1.55, 0.05]}>
         <torusGeometry args={[1.18, 0.08, 8, 28]} />
-        <meshStandardMaterial color="#e0f2fe" emissive="#38bdf8" emissiveIntensity={1.15} />
+        <meshStandardMaterial color="#5b9fc4" emissive="#0284c7" emissiveIntensity={0.55} />
       </mesh>
       <mesh ref={innerRingRef} position={[0, 1.55, 0.08]}>
         <torusGeometry args={[0.78, 0.055, 6, 6]} />
-        <meshStandardMaterial color="#c4b5fd" emissive="#8b5cf6" emissiveIntensity={1.05} />
+        <meshStandardMaterial color="#8d7cd0" emissive="#6d28d9" emissiveIntensity={0.5} />
       </mesh>
       <pointLight
         position={[0, 1.8, 0.6]}
         color={waveActive ? '#38bdf8' : '#818cf8'}
-        intensity={waveActive ? 6.2 : 3.2}
+        intensity={waveActive ? 3.4 : 2.6}
         distance={7.5}
         decay={2.0}
         castShadow={false}

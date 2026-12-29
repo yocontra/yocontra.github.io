@@ -5,6 +5,7 @@ import {
   type SimEvent,
   type SimulationState,
 } from '../simulation/types.ts'
+import { CROWDS, crowdShare } from './crowd.ts'
 import { syncAcidPoolMeshTransform, syncProjectileMeshTransform } from './poolSync.ts'
 import type { PoolVisualRefs } from './sceneTypes.ts'
 import { dispatchEnvSimEvents, toSimContext, type WaveControlEnv } from './waveControl.ts'
@@ -42,7 +43,10 @@ export function syncAcidPoolsVisuals(
       }
       continue
     }
-    syncAcidPoolMeshTransform(pl, i, m, elapsed)
+    syncAcidPoolMeshTransform(pl, i, m, {
+      elapsed,
+      share: crowdShare(sim.pools, i, CROWDS.pools),
+    })
   }
 }
 

@@ -18,6 +18,7 @@ import {
   SOUL_LIFE,
   type SoulItem,
 } from '../simulation/types.ts'
+import { CROWDS, crowdShare } from './crowd.ts'
 import type { BeamVisualSlot, PoolVisualRefs } from './sceneTypes.ts'
 
 const [_dummyObj, _tmpColor, _quat] = [new Object3D(), new Color(), new Quaternion()]
@@ -67,7 +68,13 @@ function updateParticleMatrices(
       pt.vy -= p.gravity * p.dt
       _dummyObj.position.set(pt.x, Math.max(p.minY, pt.y), pt.z)
       _dummyObj.scale.setScalar(
-        Math.max(0.005, pt.size * Math.max(0.01, pt.life / pt.maxLife) * p.scaleMult),
+        Math.max(
+          0.005,
+          pt.size *
+            Math.max(0.01, pt.life / pt.maxLife) *
+            p.scaleMult *
+            Math.sqrt(crowdShare(partPool, i, CROWDS.sparks)),
+        ),
       )
       mesh.setColorAt(i, _tmpColor.set(pt.color))
       anyColor = true
@@ -184,7 +191,7 @@ export function syncActiveRings(
     m.scale.set(currR, currR, 1)
     const mat = m.material as MeshBasicMaterial
     mat.color.set(r.color)
-    mat.opacity = (1 - progress) * 0.92
+    mat.opacity = (1 - progress) * 0.92 * crowdShare(rings, i, CROWDS.rings)
   })
 }
 
@@ -201,6 +208,8 @@ export function syncSouls(
   for (const soul of souls) {
     soul.life -= rawDt
     soul.active = soul.life > 0
+  }
+  for (const [i, soul] of souls.entries()) {
     if (!soul.active) {
       continue
     }
@@ -213,7 +222,8 @@ export function syncSouls(
     _soul.scale.set(thin, soul.scale * (1 + 0.75 * rise), thin)
     _soul.updateMatrix()
     mesh.setMatrixAt(drawn, _soul.matrix)
-    mesh.setColorAt(drawn, _tmpColor.setRGB(0.42 * left, 0.95 * left, 0.86 * left))
+    const light = left * crowdShare(souls, i, CROWDS.souls)
+    mesh.setColorAt(drawn, _tmpColor.setRGB(0.3 * light, 0.68 * light, 0.62 * light))
     drawn += 1
   }
   mesh.count = drawn
@@ -298,7 +308,7 @@ export function syncAcidPoolMeshTransform(
   pl: AcidPoolItem,
   idx: number,
   mesh: Mesh | null | undefined,
-  elapsed: number,
+  { elapsed, share }: { elapsed: number; share: number },
 ): void {
   if (!mesh) {
     return
@@ -310,5 +320,5 @@ export function syncAcidPoolMeshTransform(
   mesh.scale.set(pl.radius * 2 * pulse, pl.radius * 2 * pulse, 1)
   const mat = mesh.material as MeshBasicMaterial
   mat.color.set(pl.color)
-  mat.opacity = Math.min(1, pl.life / 0.8) * 0.84
+  mat.opacity = Math.min(1, pl.life / 0.8) * 0.84 * share
 }
