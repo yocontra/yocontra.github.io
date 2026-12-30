@@ -248,26 +248,43 @@ function useMoonbellSync(p: {
   hapticsOn: boolean
   updateSave: UpdateSave
   setOpenModal: React.Dispatch<React.SetStateAction<ModalKind>>
+  setGameState: React.Dispatch<React.SetStateAction<T.GameState>>
   initGame: () => void
   modalRef: React.RefObject<ModalKind>
   gameStateRef: React.RefObject<T.GameState>
   runRef: React.RefObject<RunState>
 }) {
   const { gameState, sfxMuted, hapticsOn, updateSave, setOpenModal, initGame, modalRef } = p
+  const { setGameState } = p
   const { gameStateRef, runRef } = p
   useEffect(() => {
+    // Back closes a page first, then leaves a lost night for the manor.
+    const stepBack = () => {
+      if (modalRef.current !== 'none') {
+        setOpenModal('none')
+        return true
+      }
+      if (gameStateRef.current.status === 'GAME_OVER') {
+        setGameState((prev) => ({ ...prev, status: 'START' }))
+        return true
+      }
+      return false
+    }
     const closeOverlay = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && modalRef.current !== 'none') {
-        event.preventDefault()
-        if (!event.repeat) {
-          setOpenModal('none')
+      if (event.key !== 'Escape') {
+        return
+      }
+      if (event.repeat) {
+        if (modalRef.current !== 'none') {
+          event.preventDefault()
         }
+      } else if (stepBack()) {
+        event.preventDefault()
       }
     }
     globalThis.addEventListener('keydown', closeOverlay, true)
     const u1 = subscribeBackPress(() => {
-      if (modalRef.current !== 'none') {
-        setOpenModal('none')
+      if (stepBack()) {
         return true
       }
       if (gameStateRef.current.status === 'PLAYING') {
@@ -284,7 +301,7 @@ function useMoonbellSync(p: {
       u1()
       u2()
     }
-  }, [gameStateRef, modalRef, setOpenModal, updateSave])
+  }, [gameStateRef, modalRef, setGameState, setOpenModal, updateSave])
   useEffect(() => {
     gameAudio.setVolume(getConfig('defaultSfxVolume'))
     gameAudio.setMuted(sfxMuted)
@@ -415,6 +432,7 @@ export function useMoonbellController() {
     hapticsOn: save.settings.hapticsOn,
     updateSave,
     setOpenModal,
+    setGameState,
     initGame,
     modalRef,
     gameStateRef,
