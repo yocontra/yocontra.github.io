@@ -8,7 +8,10 @@ import {
   enterEndlessModeInSim,
   upgradeTowerInSim,
 } from '../src/experiments/spirit-siege/simulation/actions.ts'
-import { triggerElementalComboInSim } from '../src/experiments/spirit-siege/simulation/combatStep.ts'
+import {
+  pushCombatCalloutInSim,
+  triggerElementalComboInSim,
+} from '../src/experiments/spirit-siege/simulation/combatStep.ts'
 import { createInitialSimulationState } from '../src/experiments/spirit-siege/simulation/engine.ts'
 import { buildMapTileLayout } from '../src/experiments/spirit-siege/simulation/paths.ts'
 import { stepFixedSimulation } from '../src/experiments/spirit-siege/simulation/step.ts'
@@ -207,5 +210,22 @@ describe('spirit-siege headless deterministic simulation', () => {
     // The next ghost pays again, never more than it is worth.
     hit(second, 'Ice Break')
     expect(sim.coins).toBe(2 + 3 + 4)
+  })
+
+  it('shows one badge at a place, and words before a sign', () => {
+    const sim = createInitialSimulationState(100, 20, false, 1)
+    const push = (text: string, x: number, kind: 'armor' | 'shock' | 'coins' | 'boss') =>
+      pushCombatCalloutInSim(sim, [], [text, '#fde047', x, 2, 0, kind])
+    const shown = () => sim.callouts.map((c) => `${c.kind} ${c.text}`)
+    push('', 0, 'armor')
+    push('', 1, 'shock')
+    expect(shown()).toEqual(['shock '])
+    push('+4', 2, 'coins')
+    push('+5', 1, 'coins')
+    push('', 0, 'armor')
+    expect(shown()).toEqual(['coins +5'])
+    push('BOSS', 1, 'boss')
+    push('', 9, 'armor')
+    expect(shown()).toEqual(['coins +5', 'boss BOSS', 'armor '])
   })
 })
