@@ -56,7 +56,7 @@ export function GameHudNightPlaque(pr: {
           </span>
         </span>
         <span className="mb-room text-[#c89643]/50 leading-none">·</span>
-        <span className="mb-room truncate leading-none text-[#e6d7b8]/85 font-medium text-[12px]">
+        <span className="mb-room truncate leading-[1.35] text-[#e6d7b8]/85 font-medium text-[12px]">
           {pr.roomName}
         </span>
       </div>
