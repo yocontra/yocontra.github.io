@@ -135,7 +135,7 @@ export function GameBannerRibbon({
       style={{ fontFamily: large ? THEME.displayFont : THEME.fontFamily }}
     >
       {gem}
-      <span className="leading-snug text-center">{text}</span>
+      <span className="leading-snug text-balance text-center">{text}</span>
       {gem}
     </div>
   )
