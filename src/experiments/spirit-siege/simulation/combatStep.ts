@@ -56,8 +56,11 @@ export function pushCombatCalloutInSim(
   if (!text && sim.callouts.some((c) => c.text && near(c))) {
     return
   }
-  sim.callouts = sim.callouts.filter((c) => !near(c) || c.kind === kind || c.text)
-  if (kind && NOISY_CALLOUT_KINDS.has(kind)) {
+  const noisy = (k?: CalloutKind) => k !== undefined && NOISY_CALLOUT_KINDS.has(k)
+  sim.callouts = sim.callouts.filter(
+    (c) => !near(c) || c.kind === kind || (c.text && !(noisy(kind) && noisy(c.kind))),
+  )
+  if (noisy(kind)) {
     const existing = sim.callouts.find((c) => c.kind === kind && (c.life > 0.36 || near(c)))
     if (existing) {
       Object.assign(existing, { text, color, x, y, z, life: 0.72 })

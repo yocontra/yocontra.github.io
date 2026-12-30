@@ -216,18 +216,18 @@ describe('spirit-siege headless deterministic simulation', () => {
 describe('spirit-siege badges', () => {
   it('shows one badge at a place, and words before a sign', () => {
     const sim = createInitialSimulationState(100, 20, false, 1)
-    const push = (text: string, x: number, kind: 'armor' | 'shock' | 'coins' | 'boss') =>
+    const push = (text: string, x: number, kind: 'armor' | 'shock' | 'shatter' | 'boss') =>
       pushCombatCalloutInSim(sim, [], [text, '#fde047', x, 2, 0, kind])
     const shown = () => sim.callouts.map((c) => `${c.kind} ${c.text}`)
     push('', 0, 'armor')
     push('', 1, 'shock')
     expect(shown()).toEqual(['shock '])
-    push('+4', 2, 'coins')
-    push('+5', 1, 'coins')
+    push('x4 +4', 2, 'shatter')
+    push('x5 +5', 1, 'shock')
     push('', 0, 'armor')
-    expect(shown()).toEqual(['coins +5'])
+    expect(shown()).toEqual(['shock x5 +5'])
     push('BOSS', 1, 'boss')
     push('', 9, 'armor')
-    expect(shown()).toEqual(['coins +5', 'boss BOSS', 'armor '])
+    expect(shown()).toEqual(['shock x5 +5', 'boss BOSS', 'armor '])
   })
 })
