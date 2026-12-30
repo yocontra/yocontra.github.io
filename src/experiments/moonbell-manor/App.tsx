@@ -159,8 +159,12 @@ export default function App() {
 
       <div
         aria-hidden="true"
-        className="absolute inset-0 pointer-events-none bg-[#0d0917] transition-opacity duration-500 motion-reduce:transition-none"
-        style={{ opacity: rendered ? 0 : 1 }}
+        className="absolute inset-0 pointer-events-none bg-[#0d0917] bg-cover bg-center transition-opacity duration-500 motion-reduce:transition-none"
+        // Until the room is drawn, the menu stands before a soft picture of it.
+        style={{
+          opacity: rendered ? 0 : 1,
+          backgroundImage: 'url(/experiments/moonbell-manor/manor-dusk.jpg)',
+        }}
       />
       {open ? <MoonbellModals c={c} /> : null}
     </div>
