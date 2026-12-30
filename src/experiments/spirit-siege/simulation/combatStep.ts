@@ -53,12 +53,12 @@ export function pushCombatCalloutInSim(
 ): void {
   // One badge at a place, or they hide the ghosts there. Words go before a sign.
   const near = (c: { x: number; z: number }) => Math.hypot(c.x - x, c.z - z) < 3.5
-  if (!text && sim.callouts.some((c) => c.text && near(c))) return
+  if (!text && sim.callouts.some((c) => c.text && near(c))) {
+    return
+  }
   sim.callouts = sim.callouts.filter((c) => !near(c) || c.kind === kind || c.text)
   if (kind && NOISY_CALLOUT_KINDS.has(kind)) {
-    const existing = sim.callouts.find(
-      (c) => c.kind === kind && (c.life > 0.36 || near(c)),
-    )
+    const existing = sim.callouts.find((c) => c.kind === kind && (c.life > 0.36 || near(c)))
     if (existing) {
       Object.assign(existing, { text, color, x, y, z, life: 0.72 })
       events.push({ type: 'sync_callouts' })

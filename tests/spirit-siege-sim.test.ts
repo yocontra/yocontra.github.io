@@ -211,7 +211,9 @@ describe('spirit-siege headless deterministic simulation', () => {
     hit(second, 'Ice Break')
     expect(sim.coins).toBe(2 + 3 + 4)
   })
+})
 
+describe('spirit-siege badges', () => {
   it('shows one badge at a place, and words before a sign', () => {
     const sim = createInitialSimulationState(100, 20, false, 1)
     const push = (text: string, x: number, kind: 'armor' | 'shock' | 'coins' | 'boss') =>
