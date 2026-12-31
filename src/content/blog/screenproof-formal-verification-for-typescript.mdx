@@ -1,0 +1,357 @@
+---
+title: "Screenproof: Formal Verification Built to Find Bugs"
+description: "We started with LemmaScript, rewrote Dafny in Rust as Bayleaf, then built Screenproof to find real TypeScript bugs with zero annotations."
+date: 2026-12-31
+tags: [typescript, formal-verification, dafny, compilers, tooling]
+hue: 275
+cover: /blog/screenproof-formal-verification-for-typescript/cover.png
+coverAlt: "Screenproof logo in purple lettering with three four-point stars on a dark background"
+repo: https://github.com/ontospace/screenproof
+repoLabel: See the code
+demo: https://www.onto.space/screenproof
+demoLabel: Explore examples
+draft: true
+unlisted: true
+---
+
+import BarChart from '~/components/blog/BarChart.astro'
+import Callout from '~/components/blog/Callout.astro'
+import CodeGroup from '~/components/blog/CodeGroup.astro'
+import CodeTab from '~/components/blog/CodeTab.astro'
+import Compare from '~/components/blog/Compare.astro'
+import Details from '~/components/blog/Details.astro'
+import Stats from '~/components/blog/Stats.astro'
+import Steps from '~/components/blog/Steps.astro'
+
+<Callout kind="tldr">
+Point `bunx screenproof check src/` at any TypeScript repo with zero annotations and zero config. Backed by Bayleaf (our pure-Rust and WebAssembly Dafny replacement), 19 verified Dafny kernels across 12 frameworks, and multi-engine SMT, model-checking, and browser verifiers, Screenproof finds real bugs with counterexample traces. On 43 curated bug files that pass TypeScript and ESLint, it catches 78 errors, 17 warnings, and proves 18 claims in 9.08 s cold (0.15 s warm).
+</Callout>
+
+We started verifying TypeScript with LemmaScript, and we hit two walls right away. First, it was slow. Waiting ten seconds to check a handful of files pushes verification straight out of the editor loop. Second, it stayed shallow: you write most proofs yourself with manual annotations on small helper functions, while real bugs hide in component trees, database transactions, and async flows.
+
+To kill the speed wall, we rewrote Dafny in pure Rust as [Bayleaf](/blog/bayleaf-pure-rust-dafny/). That got cold verification 28.9x faster on small benchmarks and produced a single WebAssembly package we can ship inside npm.
+
+Then we stepped back and asked a harder question. Fast proofs do not make engineers write formal specs by hand. All people care about is finding bugs. We built [Screenproof](https://www.onto.space/screenproof) around finding bugs first, with zero required annotations.
+
+<Stats
+  items={[
+    { label: 'Frameworks / kernels', value: '12 / 19', delta: '1 core + 18', tone: 'accent', note: 'React, Next.js, Prisma, Express...' },
+    { label: '43-file bug corpus', value: '9.08 s', delta: '0.15 s warm', tone: 'good', note: '78 errors, 18 claims proved' },
+    { label: 'Bayleaf cold verify', value: '28.9x', delta: '2.68 MB WASM', tone: 'good', note: 'Pure Rust, 100% Dafny parity' },
+    { label: 'Annotations needed', value: '0', delta: 'Optional //@', tone: 'neutral', note: 'Works on existing TS repos' },
+  ]}
+/>
+
+## The wall we hit with LemmaScript
+
+LemmaScript compiles TypeScript `//@` contracts to Dafny under the hood. In practice, that created two problems that stopped adoption cold:
+
+- **Too slow for everyday coding:** Every check boots the .NET runtime, reloads the Dafny standard library, lowers to Boogie, and spawns fresh Z3 subprocesses. On a growing repo, that overhead turns quick feedback into a CI chore.
+- **Too shallow and too manual:** Even when you wait, you write almost every proof yourself with preconditions, postconditions, and loop invariants on small pure helpers. Production bugs rarely live there. They live across React component trees, Vue or Svelte reactivity scopes, Prisma transactions, auth middleware, and CSS stacking contexts, where nobody writes manual specs.
+
+<Compare
+  leftTitle="Annotation-first (LemmaScript)"
+  rightTitle="Bug-first (Screenproof)"
+  caption="Shifting from manual helper proofs to automatic bug finding changes what verification catches."
+>
+  <div slot="left">
+
+```text
+- Manual //@ contracts on isolated pure helpers
+- Boots .NET Dafny and fresh Z3 per run
+- Requires annotations before catching anything
+- Misses multi-file UI, async, auth, and DB races
+```
+
+  </div>
+  <div slot="right">
+
+```text
++ Zero annotations on existing TypeScript repos
++ Native TS-to-Dafny compiler + bundled Bayleaf WASM
++ 19 Dafny kernels across 12 full-stack frameworks
++ Counterexamples, AST auto-fixes, and browser oracle
+```
+
+  </div>
+</Compare>
+
+## First, we rewrote Dafny in Rust: Bayleaf
+
+Before building a bigger verification tool, we needed a solver toolchain fast enough and portable enough to disappear into the background. That project is [Bayleaf](https://github.com/ontospace/bayleaf), written up in full in [Rewriting Dafny in Pure Rust for 29x Faster Verification](/blog/bayleaf-pure-rust-dafny/).
+
+Bayleaf is a pure-Rust, drop-in replacement for upstream Dafny nightly with `#![forbid(unsafe_code)]`, statically bundled Z3, and embedded standard library archives. You can also run it directly in the browser through the [Bayleaf WebAssembly playground](https://ontospace.github.io/bayleaf/).
+
+- **100% parity against pinned upstream Dafny nightly:** 1,767 of 1,767 parse and resolve tests, 807 of 807 verify tests with zero timeouts, 44 of 44 Rust and 45 of 45 JavaScript compile-and-execute tests, and 12 of 12 mutation soundness checks.
+- **Real speedups:** 28.9x faster cold verification (74.6x warm) on the earlier Dafny 4.11 small-file benchmark. Version 0.7.0 adds fat LTO, PGO, and a proof-checked pure-Rust fast-path prover, hitting a 2.92x geometric mean speedup and up to 231x faster on individual files against upstream nightly.
+- **Portable WebAssembly build:** Bayleaf compiles to a 2.68 MB gzipped single-threaded WebAssembly package (`@ontoapp/bayleaf`) with zero filesystem or subprocess dependencies. It runs in Bun, Node, browsers, and Cloudflare Workers.
+
+That last property made Screenproof possible. Shipping a real Dafny compiler inside an npm dev dependency no longer requires asking developers to install .NET.
+
+## Then we focused on what people actually want: finding bugs
+
+Making Dafny fast was necessary, but speed alone does not convince teams to annotate an entire app by hand. We built [Screenproof](https://www.onto.space/screenproof) (`@ontoapp/screenproof`) around a different goal: point one command at an existing TypeScript repo and surface the subtle bugs that pass the TypeScript compiler, ESLint, and unit tests.
+
+In Screenproof v2.1, we dropped LemmaScript completely. A native TypeScript-to-Dafny compiler backed by `@ontoapp/bayleaf` replaced it alongside a zero-annotation auto-proof safety engine, a tsrs type oracle, and `screenproof guard` for generating runtime precondition wrappers. Screenproof now verifies itself natively with zero LemmaScript files or exemptions.
+
+<Steps>
+1. **Framework detection and model extraction.** Auto-detects 12 frameworks and stacks (React, Expo, Vue 3, Svelte 5, SolidJS, Angular, Next.js Server, Express/Fastify/Hono/Koa/tRPC, Drizzle/SQL/queues, Prisma, Effect, and Exact). It lowers components, reactive scopes, API handlers, queries, state machines, and CSS into formal models.
+2. **Zero-annotation auto-proofs and native Dafny contracts.** Extracts safety obligations straight from plain TypeScript (division by zero, off-by-one bounds, unguarded non-null map lookups, safe-integer overflow, and non-terminating loops) plus optional `//@` and JSDoc contracts. Obligations compile to Dafny through bundled `@ontoapp/bayleaf` and check against 19 vacuity-checked Dafny kernels.
+3. **Multi-file deep verification and SMT solvers.** Runs five deep suites covering React trees and React 19 contracts, async and cache concurrency, auth/RSC/multi-tenant/SSRF security, symbolic CSS stacking (`QF_LRA`) and resource typestate, and frame jank. Cross-cutting passes add Z3 string synthesis (`QF_S`) for spoofable origins and path traversal plus bounded statechart model checking.
+4. **Explicit proof levels and honest uncertainty.** Every finding and proof carries a ProofLevel (`smt-proved`, `interval-proved`, `model-checked`, `bounded-model-checked`, `static-ir-proved`, `property-checked`, or `oracle-checked`). Timeouts or missing solvers emit inconclusive (exit code 3 with `--strict`) instead of silently passing.
+5. **Counterexamples, AST auto-fixes, and live browser checks.** Prints minimal failing traces (exact inputs, request interleavings, or bypass URLs), previews safe edits with `--fix --diff`, writes runtime wrappers with `screenproof guard`, and optionally confirms geometry, focus clearance, CLS, and frame drops on a live page with `--crawl <url>`.
+</Steps>
+
+## Real bugs that pass tsc and ESLint
+
+Every snippet below compiles cleanly and passes standard lint rules. Browse the interactive walkthrough of all 16 curated bugs at [onto.space/screenproof](https://www.onto.space/screenproof).
+
+<CodeGroup labels={['Plain TypeScript', 'DB double-spend', 'React render loop', 'State machine', 'Optional //@']}>
+  <CodeTab label="Plain TypeScript" active>
+
+```ts
+// Zero annotations required
+export function prorateDailyCharge(totalCents: number, billingDays: number): number {
+  if (billingDays >= 0) {
+    return totalCents / billingDays
+  }
+  return 0
+}
+
+export function seatTierLabel(tiers: readonly string[]): string {
+  return tiers[tiers.length]!
+}
+
+export function lookupCustomerDiscount(discounts: Map<string, number>, customerId: string): number {
+  return discounts.get(customerId)!
+}
+
+export function retrySettlementWindow(pendingIds: readonly string[]): void {
+  while (pendingIds.length > 0) {
+    console.warn(pendingIds[0])
+  }
+}
+```
+
+```text
+error [ts/div-by-zero]:16:12            counterexample: billingDays = 0
+error [ts/bounds-out-of-range]:22:10    counterexample: tiers.length = 0, index = 0
+error [ts/unsafe-non-null-assertion]:26 discounts.get(customerId) without discounts.has(...)
+error [ts/non-termination]:34:3         pendingIds is never mutated or shrunk
+```
+
+  </CodeTab>
+  <CodeTab label="DB double-spend">
+
+```ts
+export async function checkoutCredits(prisma: PrismaClient, userId: string, amount: number) {
+  const wallet = await prisma.wallet.findUnique({ where: { id: userId } })
+  if (!wallet || wallet.balance < amount) {
+    throw new Error("Insufficient balance")
+  }
+  await prisma.wallet.update({
+    where: { id: userId },
+    data: { balance: { decrement: amount } },
+  })
+}
+
+export async function handleStripeWebhook(stripe: Stripe, prisma: PrismaClient, rawBody: string, sig: string, secret: string) {
+  const event = stripe.webhooks.constructEvent(rawBody, sig, secret)
+  if (event.type === "checkout.session.completed") {
+    await prisma.order.create({ data: { externalId: event.id, status: "paid" } })
+  }
+}
+```
+
+```text
+error [db/toctou-double-spend]:10
+  Initial balance 100; requests A=70 and B=70 both read 100, pass check, and update balance to -40.
+
+error [db/webhook-non-idempotent]:16
+  Redelivering the same webhook event runs the state mutation twice because no event ID is checked.
+```
+
+  </CodeTab>
+  <CodeTab label="React render loop">
+
+```tsx
+// SearchPage.tsx
+export const SearchPage = () => {
+  const [filters, setFilters] = useState<SearchFilters>({ page: 1, q: "" })
+  const totalPages = 0
+  return <FilterBar filters={filters} totalPages={totalPages} onFiltersChange={(next) => setFilters({ ...next })} />
+}
+
+// FilterBar.tsx (passes exhaustive-deps in isolation)
+export const FilterBar = ({ filters, totalPages, onFiltersChange }: FilterBarProps) => {
+  useEffect(() => {
+    if (totalPages === 0 && filters.page === 1) {
+      onFiltersChange({ ...filters, page: 1 })
+    }
+  }, [filters, totalPages, onFiltersChange])
+  return <div>{filters.page}</div>
+}
+```
+
+```text
+error [deep/react/react-tree-ping-pong-divergence]
+  Cycle: SearchPage -> FilterBar
+  Cause: fresh object, array, or closure breaks Object.is bailout every commit.
+```
+
+  </CodeTab>
+  <CodeTab label="State machine">
+
+```ts
+export const init = (): State => ({ count: 1, selected: 0 })
+
+export const update = (state: State, msg: Msg): { readonly state: State } => {
+  if (msg.kind === "open") {
+    return { state: { count: state.count + 1, selected: state.selected } }
+  }
+  if (msg.kind === "close") {
+    const nextCount = state.count > 1 ? state.count - 1 : 1
+    return { state: { count: nextCount, selected: state.selected } }
+  }
+  const nextSelected = state.selected + 1 < state.count ? state.selected + 1 : state.selected
+  return { state: { count: state.count, selected: nextSelected } }
+}
+
+export const invariant = (state: State): boolean =>
+  state.count >= 1 && state.selected >= 0 && state.selected < state.count
+```
+
+```text
+error [prove/refuted]
+  Invariant violated after message "close".
+  Start  { count: 1, selected: 0 }
+    -> open        { count: 2, selected: 0 }
+    -> selectNext  { count: 2, selected: 1 }
+    -> close       { count: 1, selected: 1 }  <- violated
+```
+
+  </CodeTab>
+  <CodeTab label="Optional //@">
+
+```ts
+// Proved: fee never exceeds amountCents
+export function allocatePlatformFee(amountCents: number): number {
+  //@ requires amountCents >= 0
+  //@ ensures \result >= 0 && \result <= amountCents
+  if (amountCents < 100) {
+    return 0
+  }
+  return (amountCents - (amountCents % 10)) / 10
+}
+
+// Refuted: odd amounts lose 1 cent
+export function splitEscrow(totalCents: number): number {
+  //@ requires totalCents >= 0
+  //@ ensures \result + \result == totalCents
+  return (totalCents - (totalCents % 2)) / 2
+}
+```
+
+```text
+error [ts/contract-violation]:18:1 Contract violation in splitEscrow
+Proved: 1 claim(s)
+1 error(s), 0 warning(s), 1 proved across 1 file(s) in 0.15s
+```
+
+  </CodeTab>
+</CodeGroup>
+
+## Speed, caching, and keeping proofs honest
+
+Fast verification only sticks if repeat runs stay near instant. We measured Screenproof on the 43-file full-stack bug corpus locally on Apple Silicon:
+
+- **Cold run (`--no-cache`):** 78 errors, 17 warnings, and 18 claims proved across 43 files in 9.08 s.
+- **Warm run (content-addressed VC cache):** The same 78 errors, 17 warnings, and 18 claims proved in 0.15 s, roughly 60x faster on repeat runs.
+- **Single-file checks:** 0.15 s for the Bayleaf `//@` escrow contract check and 1.74 s for the Prisma and Stripe double-spend check.
+
+<BarChart
+  title="Screenproof check duration in seconds (lower is better)"
+  unit="s"
+  items={[
+    { label: '43-file full-stack corpus (cold, --no-cache)', value: 9.08 },
+    { label: 'Single-file DB + webhook check', value: 1.74 },
+    { label: 'Single-file Bayleaf //@ contract check', value: 0.15, highlight: true },
+    { label: '43-file full-stack corpus (warm VC cache)', value: 0.15, highlight: true },
+  ]}
+  caption="Measured locally on Apple Silicon using bundled @ontoapp/bayleaf and Screenproof v2.2."
+/>
+
+Three guardrails keep proofs trustworthy:
+
+- **Vacuity checks on every kernel:** Every framework kernel rejects `assume`, `{:axiom}`, declarations without bodies, `requires false`, `assert false`, and trivial postconditions before verification runs.
+- **Weekly conformance CI:** An automated workflow tracks upstream npm releases across all 12 frameworks and opens a drift issue if any framework contract slips out of date.
+- **Honest separation of lint vs proof:** Pure syntactic checks live in the optional ESLint and Oxlint plugin (`@ontoapp/screenproof/eslint`) instead of pretending to be formal proofs.
+
+## Honest boundaries
+
+- **Local Z3 for SMT proofs:** `@ontoapp/bayleaf` WebAssembly and TypeScript parsing are bundled. Full `smt-proved` checks need `z3` (`brew install z3` or `apt install z3`) or native Bayleaf on `PATH`; without a solver, SMT checks report inconclusive instead of passing silently.
+- **Explicit trust boundaries:** Every finding reports its ProofLevel, separating universal SMT proofs from static data-flow analysis, bounded model checking, and live page checks.
+- **Optional live browser checks:** Rendered geometry, reflow, CLS, contrast, and `rAF` frame drops require `--crawl <url>` against a running dev server. It prefers blood-browser when installed, falls back to Chromium, and reports skipped-needs-chromium if neither is available.
+
+## Try it on your repo
+
+Requires Node 22.5+ or Bun 1.4+.
+
+<CodeGroup labels={['Bun', 'npm', 'CI & baselines']}>
+  <CodeTab label="Bun" active>
+
+```sh
+bun add -d @ontoapp/screenproof
+bunx screenproof check src/
+bunx screenproof check src/ --fix --diff
+bunx screenproof check src/ --crawl http://127.0.0.1:3000
+bunx screenproof doctor
+```
+
+  </CodeTab>
+  <CodeTab label="npm">
+
+```sh
+npm install -D @ontoapp/screenproof
+npx screenproof check src/
+npx screenproof check src/ --watch
+```
+
+  </CodeTab>
+  <CodeTab label="CI & baselines">
+
+```sh
+bunx screenproof init --ci
+bunx screenproof check src/ --update-baseline screenproof.baseline.json
+bunx screenproof check . --changed --agent
+bunx screenproof check src/ --format sarif > screenproof.sarif
+```
+
+  </CodeTab>
+</CodeGroup>
+
+<Details summary="All 12 supported frameworks and 19 Dafny kernels">
+
+One core TypeScript prelude kernel plus 18 framework kernels across 12 auto-detected modules:
+
+- **React (5 kernels):** batched updates, effect loops, `useSyncExternalStore` tearing, transitions, hydration, reducer bailout.
+- **Expo (2 kernels):** focus and AppState cleanup, deep-link safety, offline queue linearizability.
+- **Vue 3 (1 kernel):** destructure reactivity loss, impure computed getters, async `watchEffect`, stale watches, cycles.
+- **Svelte 5 (1 kernel):** `$effect` state cycles, `$state.raw` mutation, impure `$derived`, async tracking loss.
+- **SolidJS (1 kernel):** props destructure loss, impure `createMemo`, async owner loss, missing cleanup.
+- **Angular (1 kernel):** subscription leaks, OnPush mutation bailout, impure computed signals, effect cycles.
+- **Effect (2 kernels):** `switch` races, missing layer dependencies, stream disconnect pause, infinite pagination.
+- **Exact (1 kernel):** extracted reducer invariant preservation and shortest counterexample traces.
+- **Next.js Server (1 kernel):** Server Action auth dominance, cache tenant isolation, swallowed `redirect()`, route auth.
+- **HTTP servers (1 kernel):** Express, Fastify, Hono, Koa, and tRPC double responses, unauthenticated mutations, Z3 SSRF and path-traversal bypasses.
+- **DB and queues (1 kernel):** Drizzle, SQL, Redis, Stripe, and BullMQ leaked transactions, TOCTOU double-spend, non-idempotent webhooks, unreleased locks.
+- **Prisma (1 kernel):** `$transaction` client escape, schema-driven tenant scope, find-then-create races, sensitive field leaks.
+
+</Details>
+
+Explore the interactive breakdown, source code, and Bayleaf foundation:
+
+- **Interactive walkthrough (16 bugs):** [onto.space/screenproof](https://www.onto.space/screenproof)
+- **Screenproof source (MIT):** [github.com/ontospace/screenproof](https://github.com/ontospace/screenproof)
+- **Bayleaf source (MIT):** [github.com/ontospace/bayleaf](https://github.com/ontospace/bayleaf)
+- **Bayleaf write-up:** [Rewriting Dafny in Pure Rust for 29x Faster Verification](/blog/bayleaf-pure-rust-dafny/)
