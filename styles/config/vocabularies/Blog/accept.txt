@@ -294,3 +294,9 @@ spoofable
 statechart
 interleavings
 linearizability
+CAFormer
+footgun
+footguns
+dataloader
+Pretrain
+pretraining

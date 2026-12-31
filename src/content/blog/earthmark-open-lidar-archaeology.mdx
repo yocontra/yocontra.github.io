@@ -1,6 +1,6 @@
 ---
-title: "Earthmark: Open LiDAR Archaeology on a MacBook"
-description: "An open-source Apple Silicon LiDAR pipeline for finding ancient ruins and earthworks across the US Southwest, US mounds, and UK."
+title: "Earthmark: How I Trained a LiDAR Archaeology Model on a MacBook"
+description: "My process for building and training an open-source LiDAR ruin detector on Apple Silicon: data prep, real footguns, what worked, and what failed."
 date: 2026-12-23
 updated: 2026-12-31
 tags: [ai, lidar, archaeology, vision, apple-silicon]
@@ -13,223 +13,155 @@ draft: true
 unlisted: true
 ---
 
-import BarChart from '~/components/blog/BarChart.astro'
 import BeforeAfter from '~/components/blog/BeforeAfter.astro'
 import Callout from '~/components/blog/Callout.astro'
 import Compare from '~/components/blog/Compare.astro'
 import Figure from '~/components/blog/Figure.astro'
 import Gallery from '~/components/blog/Gallery.astro'
-import Stats from '~/components/blog/Stats.astro'
 import Steps from '~/components/blog/Steps.astro'
 
 <Callout kind="tldr">
-Earthmark is an open-source, fully local Apple Silicon pipeline that scans airborne 3D laser maps (LiDAR) for hidden ancient ruins and earthworks. On our locked v2.1 Southwest benchmark (31 public sites, 23 negative controls), it hits 77.4% proposer recall and 58.1% post-veto recall (64.3% precision, 80% P@10). Our clean nine-corridor Arizona re-scan covers 102.51 km² and yields 472 unmatched leads with zero restricted-site exposures. In ongoing v3 research, an 11-band terrain stack, diverse vision backbones, and dual-scale 2D neural patch verifiers reach 0.956 AUROC across the Southwest plus six blind UK counties, and 0.887 on nationwide US earthen mounds.
+[Earthmark](https://github.com/yocontra/earthmark) is an open-source tool for finding hidden ancient ruins in airborne 3D laser maps (LiDAR) locally on a MacBook. This post walks through how I built and trained it, the bugs and traps that burned time, what actually worked, and how to train your own model on your own region.
 </Callout>
 
-Satellite photos hide what sits on the ground. In the American Southwest, collapsed stone pueblos blend into desert grass and scrub until they vanish from optical imagery. Under forest canopy or pasture, optical imagery sees even less.
+Satellite photos lie about what's on the ground. In the American Southwest, collapsed stone pueblos blend into desert grass and scrub until they vanish from normal imagery. Under forest canopy or pasture, optical photos show even less.
 
-Airborne LiDAR gets underneath. Laser pulses slip between branches and bushes to measure bare earth at half-meter resolution. Drag the slider below across a canyon rim in Agua Fria, Arizona. On the left, an ordinary aerial photo shows flat grass. On the right, bare-earth relief reveals a 25 m by 40 m grid of collapsed stone rooms.
+Airborne LiDAR gets underneath. Laser pulses slip between branches and bushes to measure the bare earth below. Drag the slider across a canyon rim in Agua Fria, Arizona. On the left, an ordinary aerial photo shows flat grass. On the right, the bare-earth laser map reveals a grid of collapsed stone rooms.
 
 <BeforeAfter
   before="/blog/earthmark-open-lidar-archaeology/agua-fria-aerial.png"
   after="/blog/earthmark-open-lidar-archaeology/agua-fria-lidar.png"
   beforeAlt="Aerial photograph of an Agua Fria canyon rim showing flat desert grass inside a red detection box"
-  afterAlt="Bare-earth Chiba Red Relief LiDAR image of the exact same Agua Fria tile revealing a multi-room stone pueblo inside the red detection box"
+  afterAlt="Bare-earth LiDAR elevation map of the same Agua Fria tile revealing a multi-room stone pueblo inside the red detection box"
   beforeLabel="Aerial photo"
   afterLabel="Bare-earth LiDAR"
-  caption="Exact same Agua Fria tile, pixel-aligned. Optical imagery hides the structure; bare-earth relief exposes roomblock walls along the canyon rim."
+  caption="Exact same Agua Fria tile, pixel-aligned. Optical imagery hides the structure; bare-earth relief exposes stone walls along the canyon rim."
   width="prose"
 />
 
-I built [Earthmark](https://github.com/yocontra/earthmark) to run that search locally on a MacBook. Every stage executes on Apple Silicon (MPS and MLX), so sensitive heritage inventories never leave your machine.
+If you're thinking about training your own geospatial or LiDAR detector, most of the real work isn't picking a fancy neural network. It's fixing subtle data and evaluation traps that silently ruin your model. Here's my process, starting with what broke first.
 
-<Stats
-  items={[
-    { label: 'Locked SW recall (v2.1)', value: '58.1%', delta: '77.4% raw', tone: 'good', note: '18/31 held-out sites, 64.3% prec.' },
-    { label: 'Clean AZ re-scan', value: '102.51 km²', delta: '9 corridors', tone: 'accent', note: '489 deduped leads, 0 restricted' },
-    { label: 'v3 9-split AUROC', value: '0.956', delta: '0.954 LOSO', tone: 'good', note: 'SW + 6 blind UK counties (dev)' },
-    { label: 'US mounds transfer', value: '0.887', delta: '24/32 recall', tone: 'neutral', note: 'Zero-shot to v3 nationwide (dev)' },
-  ]}
-/>
+## Step 1: Get the elevation data right before touching a model
 
-## From v1's negative result to locked v2.1
+Our first attempt failed completely. We treated LiDAR tiles like normal photos: coarse one-meter pixels, with each tile's contrast stretched separately to fill the display range.
 
-Earthmark v1 was a negative result, and publishing it saved us from chasing the wrong fixes. That first pilot trained a patch classifier with a context U-Net on 1 m LiDAR tiles. On its own Arizona protocol, three-fold site-disjoint recall hit 1.9% with a precision proxy of 0.1%, far too noisy for field review.
+That destroyed the signal we needed. Low stone walls blurred into the background, and stretching made a tiny dirt bump look identical to a tall masonry wall. With only a small pile of labeled ruins, the model learned to spit out huge blurry blobs on modern earthworks and steep ridges.
 
-One-meter pixels blurred low masonry walls into the background. Per-tile normalization erased absolute elevation relief, so a 20 cm bump looked identical to a 2 m wall. Sparse supervision encouraged oversized blobs and modern earthwork shortcuts. Because v1 used a different reference set, resolution, and matching rule than v2, we cite it as motivation instead of computing a v1-to-v2 ratio.
+Switching to sharper half-meter tiles with fixed physical height scales fixed the foundation. No per-tile stretching anywhere: a low bump stays low on every tile, and a tall wall stays tall across every valley.
 
-After we iterated on the earlier 22-ruin v2.0 split, we relabeled it as a development set and built a clean replacement: sw_test_v4. It holds 31 public archaeological sites and 23 diverse negative-control tiles spanning nine landform types across Arizona, New Mexico, Utah, and Colorado. Every tile sits at least 5,421 m from all training, validation, SFT, and restricted records. Zero models touched it until the v2.1 configuration was frozen with a SHA-256 hash.
+Later, when we expanded to earthen mounds in the Midwest and South, we hit a second data trap. The narrow height scales tuned for crisp Southwest stone walls acted like a high-pass filter and flattened out wide river-bottom earthen mounds. Appending wider relief bands (while keeping the original ones untouched) let the same model see both sharp stone rooms and broad earthen domes.
 
 <Compare
-  leftTitle="Earthmark v1 (Failed pilot)"
-  rightTitle="Earthmark v2.1 (Locked baseline)"
-  caption="Fixing the terrain encoding, evaluation protocol, and rejection gates mattered more than chasing a bigger backbone."
+  leftTitle="What broke the first model"
+  rightTitle="What fixed the data"
+  caption="Changing how the terrain was encoded mattered far more than swapping neural network architectures."
 >
   <div slot="left">
 
 ```text
-- 1 m pixels blur low masonry walls
-- Per-tile stretch erases real relief height
-- 1.9% recall, 0.1% precision proxy (v1 protocol)
-- Oversized blobs inflate overlap scores
-- No deterministic veto or provenance ledger
+- Coarse tiles blurred low stone walls
+- Per-tile contrast stretch erased real heights
+- One narrow relief scale flattened wide mounds
+- Oversized blobs inflated overlap scores
 ```
 
   </div>
   <div slot="right">
 
 ```text
-+ 0.5 m fixed-metric 8-band stack (11 bands in v3)
-+ Zero per-tile stretching anywhere
-+ 77.4% raw / 58.1% post-veto on 31-site lock
-+ D4 four-view TTA + deterministic metric/OSM vetoes
-+ SHA-256 ledger + strict 150 m any-record redaction
++ Sharper half-meter bare-earth tiles
++ Fixed physical height scales across all tiles
++ Narrow + wide relief bands side by side
++ Tight peak decoding + anti-blob checks
 ```
 
   </div>
 </Compare>
 
-## How the staged pipeline works
+## Step 2: Don't trust random splits or public coordinates
 
-Earthmark treats ruin detection as a staged evidence problem. Physics checks and map filters run before any second-stage verifier sees a candidate, and every accepted record gets sealed with a SHA-256 hash.
+With geospatial data, a naive train/test split will lie to you. Three data traps bit us hard:
 
-<Steps>
-1. **Fixed-metric bare-earth terrain.** Each 0.5 m tile becomes an eight-band stack in v2: local relief at 2 m, 6 m, and 15 m, positive and negative openness, sky-view factor, slope, and log ground-return support, with no per-tile stretching. Earthmark v3 appends three wider bands (35 m and 55 m local relief plus 35 m positive openness) while keeping v2 bands 0 through 7 identical.
-2. **Dual-stream proposer with D4 TTA.** A terrain-primary encoder (ConvNeXt-Small in v2; ConvNeXtV2-Base, CAFormer-M36, CAFormer-B36, CLIP-LAION2B ConvNeXt-Base, and Florence-2 DaViT-Base in v3) pairs with a gated residual ResNet-18 NAIP aerial branch. Training applies 65% aerial dropout so detection still runs when optical imagery is missing. Predictions average over four 90-degree D4 rotations and linear weight soups.
-3. **Zero-ML geometry and map vetoes.** Deterministic checks remove sparse ground-return voids (including unpadded decoded boxes), D8 drainage thalwegs, tile seams, periodic LiDAR striping, low relief, cliff slopes, and OpenStreetMap roads, buildings, water, power lines, and mines. Archaeological tags and foot trails are excluded so ruins do not veto themselves.
-4. **Calibrated physical and 2D neural verification.** In place of the excluded 3B VLM critic, v2.2 through v3.17 score candidates with fast (under 1 ms) calibrated tabular ensembles and dual-scale (48 m local plus 96 m wide context) 2D CNN patch verifiers (ResNet34, ResNeXt50, SE-ResNeXt50) under 4-view D4 TTA.
-5. **Sealed evidence ledger and review UI.** Surviving candidates go into an append-only SHA-256-sealed ledger recording input, checkpoint, commit, and TTA hashes, then render into six-panel review sheets and an interactive browser map.
-</Steps>
+- **Geographic leakage:** If you split tiles randomly, nearby tiles from the same canyon end up in both training and validation. Your model memorizes the local rock texture and laser scan angle, looks great during training, and falls apart in the next valley. Split strictly by site, keep miles of separation between train, validation, and test sets, and lock one test set you never tune against.
+- **Off-center public pins:** When we added public US mound datasets, training actually got worse. Opening the tiles showed why: public park pins often sat far away from the actual mound peak. Naive crops taught the model that flat grass was a mound and the real mound off to the side was background. Automatically re-centering crops on the bare-earth elevation peak fixed it immediately. Always look at your training tiles with your own eyes, and audit public labels so visitor centers, trail markers, and signs don't sneak into your positives.
+- **Weak negatives:** If you only train on ruins and empty desert, the model learns shortcuts. Matching negative examples across real look-alike landforms (cliffs, washes, volcanic slopes, ranching areas, and buildings) and mining hard negatives during training forced much tighter predictions.
 
-## Locked Southwest benchmark and controlled ablations
+## Step 3: Training tricks that actually moved the needle
 
-The frozen v2.1 configuration (soup_a80_14, four-view D4 TTA, threshold 0.20, VLM critic disabled) was scored once on sw_test_v4:
+Once the data stopped fighting us, a handful of practical engineering choices made the biggest difference:
 
-- **256 px (128 m) primary benchmark:** proposer-only recall reached 77.4% (24/31) at 66.7% precision and 10.61 negative-control FP/km². After Stage 2 deterministic vetoes, recall was 58.1% (18/31, 95% CI 41.9% to 74.2%) at 64.3% precision, 80% P@10, and 7.96 negative-control FP/km² (3/23 controls).
-- **512 px (256 m) scale-stress benchmark:** post-veto recall fell to 16.1% (5/31) at 10.4% precision and 3.32 negative-control FP/km² (5/23 controls), confirming a 256-to-512 px tile-scale mismatch also seen on development sets.
-- **Synthetic planted calibration gate (512 px):** post-veto recall hit 16/16 (100%) at 5 points/m² or higher, 24/48 (50%) overall, and triggered 0/36 decoys.
+- **Hide the easy input during training:** Aerial photos help in open desert, but under trees or when photo servers time out, the model has to work on laser elevation alone. We kept terrain as the main path and randomly dropped the aerial photo branch during training so LiDAR-only detection stayed strong.
+- **Check what your dataloader actually feeds the GPU:** One nasty bug quietly dropped aerial imagery whenever a batch mixed a tile with photos and a tile without photos. Grouping batches by photo availability brought the missing signal straight back.
+- **Match training and scan tile sizes:** A model trained on smaller tiles fell apart when we fed it wider full-frame tiles at scan time. Running overlapping sliding windows at the trained tile size recovered accuracy right away with zero retraining.
+- **Rotation averaging and weight blending:** Ancient ruins don't have a fixed "up" direction. Averaging predictions across 90-degree rotations cut false alarms cleanly. Blending the weights of two checkpoints from the same training run (chosen strictly on validation data) also gave a free boost at zero extra runtime cost.
+- **MacBook training tips:** All training ran on Apple Silicon. Splitting backward passes kept memory manageable, and syncing the GPU periodically prevented macOS timeouts during long runs.
 
-<BarChart
-  title="Controlled ablations on locked sw_test_v4_256 (recall at frozen threshold 0.20)"
-  unit="%"
-  max={100}
-  items={[
-    { label: 'Parent A (soup_a80, post-veto)', value: 29.0, display: '29.0%' },
-    { label: 'Terrain-only (no NAIP, post-veto)', value: 38.7, display: '38.7%' },
-    { label: 'No D4 TTA (single view, post-veto)', value: 51.6, display: '51.6%' },
-    { label: 'Frozen v2.1 (soup + D4 TTA, post-veto)', value: 58.1, display: '58.1%', highlight: true },
-    { label: 'Frozen v2.1 (proposer-only, pre-veto)', value: 77.4, display: '77.4%', highlight: true },
-  ]}
-  caption="Paired ablations on the same 31 public sites and 23 negative controls without re-tuning thresholds."
-/>
+## What didn't work (so you don't waste a week on it)
 
-Three controlled takeaways stand out. Four-view D4 TTA added 6.5 percentage points of post-veto recall, 12.7 points of precision, and cut negative-control FP/km² by 40% (13.27 to 7.96). Keeping the NAIP aerial stream added 19.4 percentage points of post-veto recall over terrain-only inference. Stage 2 deterministic vetoes cut negative-control FP/km² from 10.61 to 7.96 at 256 px and by 54.5% (7.30 to 3.32) at 512 px, at the cost of six valid 256 px sites. With 31 sites and 23 negative controls, confidence intervals stay wide, so we publish intervals beside every headline number.
+- **Using a small local vision-language model as a judge:** Early versions rendered six-panel review sheets and asked a small local vision-language model to weigh competing explanations like archaeology, geology, or ranching. Once we removed subtle validation overlap and stopped hinting at the first model's score in the prompt, it collapsed. It gave nearly every candidate the same score and stopped rejecting false alarms.
+- **What beat it:** Fast classifiers trained on physical terrain features, plus small convolutional patch models looking at both the tight detection box and the wider surrounding landscape. They outperformed the vision-language model by a wide margin and ran in milliseconds on a laptop. (Another lesson: with only a few hundred patches, small transformer-style patch models drifted across folds, while plain convolutional nets stayed steady.)
+- **Asking ML to do what plain rules do better:** Don't force a neural net to re-learn what a road, power line, reservoir, or missing laser scan looks like. Plain geometry and OpenStreetMap filters clear out huge piles of noise before a second model ever runs. Just remember to exclude archaeological tags and hiking trails so known ruins don't filter themselves out.
 
-## Why we pulled the 3B VLM critic (and what replaced it)
+## What it finds, and what still fools it
 
-Early drafts used a local 4-bit Qwen2.5-VL 3B LoRA critic to score six-panel review sheets. When we retrained it strictly leak-free (328 balanced plates, zero validation overlap, zero detector-score leakage, 6.89 GB peak memory on Apple Silicon), it mode-collapsed on 72 held-out validation plates: 0.6328 VAL AUROC, only five unique probability values all clustered between 0.802 and 0.848, and 0% negative rejection at either 0.50 or 0.80.
-
-We removed the VLM critic from the primary v2.1 detector and kept it only as an optional diagnostic tool. Two replacements in v2.2 through v3.17 outperformed it by a wide margin:
-
-- **Calibrated physical tabular verifiers:** Logistic regression plus histogram gradient boosting over 38 to 52 terrain, cross-section, and cross-model agreement features run in under 1 ms per box and lifted validation AUROC to 0.892 to 0.918.
-- **Dual-scale 2D CNN patch verifiers:** Five-fold site-grouped ResNet34, ResNeXt50, and SE-ResNeXt50 models trained on 48 m local and 96 m wide context crops (with 4-view D4 TTA) lifted three-model out-of-fold patch AUROC to 0.9214, up 5.4 points over tabular alone. We dropped ConvNeXtV2-Tiny at the out-of-fold gate (0.7399) after cross-fold LayerNorm calibration drift appeared on small patch counts.
-
-## Earthmark v3: 11 bands, diverse backbones, and cross-region transfer
-
-Every metric from v2.2 through v3.17 comes from development, validation, and cross-region research benchmarks. The locked sw_test_v4 Southwest test set has stayed untouched since v2.1 and will remain so until a fresh locked evaluation is frozen.
-
-Four engineering changes drove the v3 jump:
-
-- **Sliding-window fix for 512 px tiles:** Running overlapping 256×256 Hann-blended windows (128 px stride) on the unchanged v2.1 checkpoint doubled 512 px development recall (5/22 to 10/22, precision 17.9% to 25.6%). Multi-scale blending cut negative-control false positives by 62.5% on Southwest dev tiles and 43.2% on US mounds.
-- **11-band wide-dome recovery:** Synthetic attenuation checks showed v2's 15 m relief band erased 89.5% of an 80 m-wide river-bottom earthen dome, and v2 scored 0.0000 on broad low-relief 50 m to 70 m synthetic domes. Adding 35 m and 55 m local relief plus 35 m positive openness recovered 0.87 to 0.90 AUROC on those regimes. Audited Stage 2 thresholds also stopped high-density stone enclosures from being vetoed.
-- **Diverse vision backbones on Apple Silicon:** Training ConvNeXtV2-Base (FCMAE), CAFormer-M36 and CAFormer-B36 (hybrid convolution plus self-attention), CLIP-LAION2B ConvNeXt-Base, and Florence-2 DaViT-Base lifted raw nine-split AUROC from 0.8514 (best v2 soup) to 0.8984 (pure-v3 multi-architecture ensemble). CAFormer-M36 alone reached 0.9838 raw AUROC on the 512 px Southwest dev split (14/22 post-veto at 0.00 negative FP/km²).
-- **Cross-region transfer (UK and nationwide US mounds):**
-  - **United Kingdom (Historic England AIM):** 594 exact-polygon training tiles (at least 25.5 km from holdouts) plus six blind UK holdout counties (Avebury, South Downs, Northumberland, Cotswolds, Mendip Hills, and New Forest). Frozen Southwest v2.1 hit 97.1% (265/273) zero-shot overlap on clean UK exact polygons across seven counties. Under v3.15 through v3.17, direct dual-scale neural re-ranking lifted the nine-split Southwest plus UK benchmark to 0.9563 oracle (0.9539 nested leave-one-split-out out-of-sample, 0.9724 across the six blind UK counties). Pure-v3 pipelines with zero v2 code reached 0.9434 (0.9541 on blind UK).
-  - **Nationwide US earthen mounds:** Four mound regions (Mississippi Valley, Ohio Valley, Southeast Coastal, and Plains/Midwest) with automatic UTM handling across ten zones and public 512 px datasets (323 training tiles in v3; 32 mounds and 28 negative controls in held-out testing). Zero-shot Southwest v2.1 transferred 0.7422 tile AUROC (0.8444 in the Ohio Valley). Visual QA exposed a dataset trap: 98.2% of public park-center coordinates sat more than 25 m off the actual mound apex (89.1% more than 50 m), poisoning naive training until pure-DEM prominence snapping re-centered crops. With v3's 11-band stack, CLIP and Florence-2 backbones, and neural re-ranking, US mound test AUROC reached 0.8871 full-pool (0.8718 solo), and high-recall Florence-2 fusion recovered 24 of 32 mounds (75%).
-
-<BarChart
-  title="Stage 3 AUROC on the 9-split Southwest + 6 blind UK counties benchmark (dev)"
-  max={100}
-  items={[
-    { label: 'v3.2 pure-v3 (tabular 52-feat)', value: 82.1, display: '0.821' },
-    { label: 'v3.4 pure-v3 (leak-free SW-only)', value: 89.3, display: '0.893' },
-    { label: 'v3.11 pure-v3 (8-CNN grand stack)', value: 92.3, display: '0.923' },
-    { label: 'v3.17 pure-v3 (Florence-2 6-map)', value: 94.3, display: '0.943', highlight: true },
-    { label: 'v2.124 37-pipe ensemble', value: 94.5, display: '0.945' },
-    { label: 'v3.15 nested LOSO-9 (out-of-sample)', value: 95.4, display: '0.954', highlight: true },
-    { label: 'v3.15 neural re-rank (oracle)', value: 95.6, display: '0.956', highlight: true },
-  ]}
-  caption="Research progression on development and blind UK holdout splits; sw_test_v4 remains locked for a future once-scored evaluation."
-/>
-
-## Clean Phase 1 Arizona re-scan (102.51 km²)
-
-We re-scanned nine public Arizona corridors from scratch under one frozen v2.1 configuration with identical recorded provenance across every corridor: Pueblo La Plata, Agua Fria, Wupatki, Verde Valley, Homolovi, Walnut Canyon, Montezuma Castle, Casa Grande, and Tonto Pilot.
-
-Across 2,043 scanned cells (102.51 km²), 502 coarse hits entered fine processing with zero skipped. The proposer decoded 833 fine boxes, and Stage 2 deterministic vetoes rejected 285 (34.2%): led by 105 partial ground-return voids, 34 building buffers, 33 road buffers, 30 water buffers, 30 low-relief checks, and 27 drainage thalwegs. That left 548 pre-dedup survivors and 489 deduplicated candidates (50 m radius).
-
-Seventeen deduplicated candidates match public known-site records within 150 m (eight distinct sites: nine training-adjacent and eight novel blind more than 2 km from training data). The remaining 472 unmatched candidates form an unreviewed priority queue (zero have been archaeologist-verified or field-checked). Post-hoc auditing confirmed zero published candidates lie within 150 m of any restricted record.
+Below are four example review sheets from scanning nine public corridors in Arizona. Pueblo La Plata turned up without being in training, with crisp stone rooms rising above the mesa rim. The terraced hilltop complex near Montezuma Castle had no aerial photo available at scan time and was flagged from laser data alone, showing the photo-dropout training paid off.
 
 <Gallery
   cols={2}
-  caption="Illustrative six-panel review sheets (local relief, Chiba red relief, multi-azimuth hillshade, aerial photo, ground-return support density, and radial height profile). Grid-encoding candidate IDs are removed and exact coordinates are withheld."
+  caption="Example review sheets showing elevation relief, slope relief, shaded terrain, aerial photo, laser density, and a height cross-section. Location clues are removed and exact coordinates are withheld."
 >
-  ![Six-panel review sheet of an unmatched canyon-rim stone pueblo in Agua Fria](/blog/earthmark-open-lidar-archaeology/agua-fria-pueblo.png)
-  ![Six-panel review sheet of an unmatched multi-room stone pueblo cluster in Agua Fria](/blog/earthmark-open-lidar-archaeology/agua-fria-cluster.png)
-  ![Six-panel review sheet of Pueblo La Plata recovered blind](/blog/earthmark-open-lidar-archaeology/pueblo-la-plata.png)
-  ![Six-panel review sheet of an unmatched terraced hilltop complex near Montezuma Castle detected without aerial imagery](/blog/earthmark-open-lidar-archaeology/montezuma-hilltop.png)
+  ![Review sheet of an unmatched canyon-rim stone pueblo in Agua Fria](/blog/earthmark-open-lidar-archaeology/agua-fria-pueblo.png)
+  ![Review sheet of an unmatched multi-room stone pueblo cluster in Agua Fria](/blog/earthmark-open-lidar-archaeology/agua-fria-cluster.png)
+  ![Review sheet of Pueblo La Plata recovered without using it in training](/blog/earthmark-open-lidar-archaeology/pueblo-la-plata.png)
+  ![Review sheet of an unmatched terraced hilltop complex near Montezuma Castle detected without aerial imagery](/blog/earthmark-open-lidar-archaeology/montezuma-hilltop.png)
 </Gallery>
 
-Two details jump out from those sheets. Pueblo La Plata was recovered blind, with stone rooms rising more than 4 m above the mesa rim. The terraced hilltop complex near Montezuma Castle had no aerial photo at scan time and was flagged from LiDAR alone, confirming that aerial-dropout training works when optical data is missing.
-
-## What still fools the model
-
-Showing only clean stone pueblos would leave out the hardest part of LiDAR surveys. Auditing high-scoring candidates surfaces recurring false positives and known gaps:
+And here's what still fools it. Untagged gravel quarry spoil piles, rail yards (our current map query omits railways), and stacked farm rows along irrigated fields all mimic stone walls in bare-earth relief. Showing only clean ruins hides the hardest part of LiDAR surveys.
 
 <Figure
   src="/blog/earthmark-open-lidar-archaeology/verde-quarry-fp.png"
-  alt="Six-panel review sheet of a Verde Valley modern gravel quarry spoil pile that passed as a false positive"
-  caption="Verde Valley false positive: an untagged modern gravel quarry spoil pile forms a closed 5.1 m rim that mimics stone masonry in bare-earth relief."
+  alt="Review sheet of a Verde Valley modern gravel quarry spoil pile that passed as a false positive"
+  caption="Verde Valley false alarm: an untagged modern gravel quarry spoil pile forms a closed rim that mimics stone walls in bare-earth relief."
   width="wide"
 />
 
-- **Untagged modern earthworks:** Aggregate spoil piles missing from OpenStreetMap, rail yards (our Overpass query lacks a railway layer), and stacked agricultural rows along irrigated fields can slip past map filters.
-- **Stage 2 veto recall cost:** On the locked 256 px benchmark, deterministic vetoes cut negative-control false positives but dropped six valid public sites. Hard closure-ratio rejection is also inactive on learned boxes in v2.1 because of a class-name mismatch with planted shapes.
-- **Small locked test set:** Thirty-one positives and 23 negative controls give wide confidence intervals. Earthmark v3 remains a development and cross-region research branch until we freeze a new once-scored evaluation.
-- **Unreviewed scan queue:** Every unmatched candidate in the nine-corridor re-scan is a remote-sensing hypothesis, with zero field-verified discoveries so far.
-- **External API flakiness:** Intermittent USGS NAIP timeouts and Overpass mirror cooldowns force terrain-only fallback, which keeps scans running but costs 19.4 percentage points of post-veto recall in the Southwest.
-
-## Protecting sensitive sites by design
-
-<Callout kind="warn" title="A lead is a hypothesis, not a confirmed site">
-Remote-sensing geometry cannot establish cultural origin, age, or archaeological significance. Every unmatched candidate needs review by qualified archaeologists and coordination with state, federal, and tribal heritage authorities before anyone visits or publishes a site designation.
+<Callout kind="warn" title="A lead isn't a confirmed site">
+Laser shapes alone can't establish cultural origin, age, or archaeological significance. Every unmatched candidate needs review by qualified archaeologists and coordination with state, federal, and tribal heritage authorities before anyone visits or publishes a site designation.
 </Callout>
 
-Three safeguards are structural rather than policy notes:
+One last footgun to avoid if you work with sensitive site records: our earlier matching code checked only the single nearest catalog record, so a closer public site could accidentally hide a nearby restricted one. Fix that early. Check every nearby record locally on your machine, and drop any candidate near a non-public site before saving, logging, or exporting anything.
 
-- **Local Apple Silicon execution:** Restricted site records stay on your Mac under Archaeological Resources Protection Act location-confidentiality norms.
-- **Strict any-record withholding within 150 m:** Before v2.1, matching inspected only the single nearest record, so a closer public record could mask a nearby restricted site. Now every record within 150 m is checked, and any candidate near a non-public record drops before aggregation, evidence sealing, or export. Restricted counts are reported only as statewide aggregates with zero corridor attribution.
-- **Repository cleanup and opaque queues:** After an audit caught one legacy mixed-model plate within 150 m of a restricted record, we removed legacy plates, grid-encoding candidate IDs, and coordinates from the repository. A deterministic stratified sample of 60 unmatched leads uses opaque IDs (AZ-Q001 through AZ-Q060) stored locally for qualified archaeologist, AZSITE, SHPO, and tribal THPO review.
+## Train your own model
 
-## Try it locally and read the paper
+You need a Mac with Apple Silicon plus Homebrew PDAL and GDAL to run the full pipeline locally.
 
-You need macOS on Apple Silicon, Python 3.15+, Homebrew PDAL and GDAL, and the optional VLM extra only if you want to run the diagnostic VLM critic.
+<Steps>
+1. **Install dependencies and run a smoke test.** Install PDAL and GDAL, sync the Python environment, and run the offline synthetic fixture to confirm training works on your machine before downloading gigabytes of LiDAR.
+2. **Build a site-disjoint dataset.** Pull public LiDAR tiles, aerial imagery, and map vectors for your region. Audit positive labels visually, re-center off-center pins on actual elevation peaks, and match negative controls across real landforms with miles of separation between splits.
+3. **Pretrain on unlabeled terrain (optional).** Self-supervised pretraining on unlabeled elevation stacks gives the encoder a head start when labeled sites are scarce.
+4. **Train, blend, and inspect.** Train a few runs with aerial dropout and hard negatives, pick a weight blend strictly on validation data, scan a bounding box using overlapping windows, and inspect the surviving candidates in the browser map.
+</Steps>
 
 ```bash
 brew install pdal gdal
-uv sync --extra vlm
+uv sync
 
-# Core evaluation, calibration, and scanning workflow
+# 1. Fast offline smoke test on synthetic tiles
+earthmark train --synthetic
+
+# 2. Prepare site-disjoint tiles and optional self-supervised pretraining
+earthmark ingest-sw --out <dir>
+earthmark pretrain-ssl --data-dir <dir> --out <dir>
+
+# 3. Train, pick a validation-only weight blend, and scan a region
+earthmark train --manifest <path> --out <dir>
 earthmark select-soup --manifest <path> --ckpt-a <a> --ckpt-b <b> --out <dir>
-earthmark run-eval --checkpoint <path> --test-manifest <path> --score-threshold 0.20 --terrain-floor-weight 1.0 --tta --critic-backend none --out <dir>
-earthmark planted-bench --tiles 12 --size 512 --resolution-m 0.5 --checkpoint <path> --score-threshold 0.20 --out <dir>
 earthmark scan --checkpoint <path> --bbox <min_lon,min_lat,max_lon,max_lat> --out <dir>
-earthmark scan-az --proposer-checkpoint <path> --out-dir <dir>
 earthmark build-report --scan-dir <dir> --out <dir>
 ```
 
-Explore the source, clean re-scan findings, and full technical manuscript:
+If you want all the exact benchmarks, experiments, and tables from the Southwest, US mound, and UK runs, they're in the repo docs:
 
 - **Source code (Apache-2.0):** [github.com/yocontra/earthmark](https://github.com/yocontra/earthmark)
-- **Clean Arizona re-scan findings (v2.1):** [FINDINGS.md](https://github.com/yocontra/earthmark/blob/main/FINDINGS.md)
-- **Technical whitepaper (benchmarks, ablations, and v3 frontier):** [WHITEPAPER.md](https://github.com/yocontra/earthmark/blob/main/WHITEPAPER.md)
+- **Clean Arizona scan summary:** [FINDINGS.md](https://github.com/yocontra/earthmark/blob/main/FINDINGS.md)
+- **Technical whitepaper (full numbers and tests):** [WHITEPAPER.md](https://github.com/yocontra/earthmark/blob/main/WHITEPAPER.md)
