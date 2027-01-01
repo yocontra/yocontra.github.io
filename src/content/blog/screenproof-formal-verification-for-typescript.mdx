@@ -90,14 +90,14 @@ Lowering an entire full-stack app into one giant solver query blows up on real c
 
 <Figure
   src="/blog/screenproof-formal-verification-for-typescript/architecture-pipeline.svg"
-  alt="Diagram showing TypeScript, JavaScript, CSS, Sass, Vue, Svelte, Prisma, SQL, and optional contracts feeding into four engines (Bayleaf Dafny kernels, Z3 symbolic solver, static data-flow with statecharts and Tear, and a live browser oracle) to emit concrete failing traces, proof levels, and previewable auto-fixes."
+  alt="Diagram showing TypeScript, JavaScript, CSS, Sass, HTML, Vue, Svelte, Prisma, SQL, and optional contracts feeding into four engines (Bayleaf with 26 Dafny kernels across 13 frameworks, Z3 symbolic solver, static data-flow with statecharts and Tear, and a live browser oracle) to emit concrete failing traces, proof levels, and previewable auto-fixes."
   caption="Each bug class runs on the engine suited to it: solvers where math pays off, simulation and static passes where they fit better, and Chromium for real rendered pixels."
   width="wide"
 />
 
 | Bug class | Engine | What you get back |
 | --- | --- | --- |
-| React, Vue, Svelte, Solid, Angular, Next.js, HTTP, DB, and Prisma invariants; optional `//@` contracts | Bayleaf (Dafny kernels) | Proved rule or concrete failing trace |
+| Invariants across 13 built-in frameworks (React, Expo, Vue, Svelte, Solid, Angular, Effect, Next.js, HTTP, DB, Prisma, Web, Node); optional `//@` contracts | Bayleaf (26 Dafny kernels: 1 core + 25 framework) | Proved rule or concrete failing trace |
 | Division by zero, array bounds, overflow, non-termination, SSRF and path bypasses, origin checks, CSS stacking, TOCTOU races | Z3 symbolic solver | Exact counterexample input, bypass URL, or interleaving |
 | Resource leaks, purity, taint flow, unsafe JSX and async patterns | Static data-flow passes | Cross-file call chain and safe fix candidate |
 | UI reducers, focus flows, and state protocols | Finite-state model checking | Shortest failing click or event sequence |
@@ -108,11 +108,13 @@ Lowering an entire full-stack app into one giant solver query blows up on real c
 
 | Language | Parser | What gets checked |
 | --- | --- | --- |
-| TypeScript, TSX | tsrs, a native TypeScript compiler | Everything in the table above |
-| JavaScript, JSX, CommonJS | tsrs, with types from JSDoc where you have them | The same checks. Where a value has no known type, the check says so instead of guessing |
-| CSS, SCSS, Sass | css-tree and Lightning CSS, with your own Sass and Tailwind | Contrast, motion, stacking, and reflow, plus opt-in rules for dead declarations, undefined variables, and media queries that can never match |
-| Vue, Svelte, HTML | The official Vue and Svelte compilers, parse5 | Component logic, markup, and style blocks |
-| Prisma, SQL | Prisma's own schema parser and the PostgreSQL parser | Transactions, tenant filters, and races |
+| TypeScript, TSX, `//@` contracts | `tsrs` | Everything in the table above, plus optional Dafny contract proofs |
+| JavaScript, JSX, CommonJS | `tsrs` (with JSDoc types when present) | The same checks. Where a value has no known type, the check says so instead of guessing |
+| CSS | `lightningcss` and `css-tree` (plus your project's `tailwindcss` when used) | Contrast, motion, stacking, and reflow, plus opt-in rules for dead declarations, undefined variables, and media queries that can never match |
+| SCSS, Sass | Your project's `sass-embedded`, then `lightningcss` and `css-tree` | The same CSS checks, mapped back to authored lines via source maps |
+| Vue, Svelte | `@vue/compiler-sfc`, `svelte/compiler` | Component logic, markup, and style blocks |
+| HTML | `parse5` | Markup, accessibility, and embedded scripts and styles |
+| Prisma, SQL | `@prisma/prisma-schema-wasm`, `libpg-query` | Schemas, transactions, tenant filters, and races |
 
 CSS turns out to be a good fit for a solver. Take two rules that each look fine in review:
 
@@ -129,7 +131,7 @@ No screen is both wider than 900px and narrower than 600px, so the sidebar never
 ### The hard parts under the hood
 
 - **Readable traces instead of solver soup.** Raw solver models look like internal variable dumps. Screenproof translates them back into the language of the bug: a concrete attacker URL (`https://app.example.com.attacker.test`), a two-request wallet schedule, or the shortest three-click sequence that breaks a tab strip. The same findings drive `--fix --diff` AST patches you can inspect before applying.
-- **Keeping formal models from rotting.** Hand-written framework models drift the moment React or Next.js changes a behavior. Every Dafny kernel rejects vacuous shortcuts (such as `assume` or trivial postconditions), and weekly conformance checks compare the modeled rules against upstream npm releases.
+- **Keeping formal models from rotting.** Hand-written framework models drift the moment React or Next.js changes a behavior. Every Dafny kernel rejects vacuous shortcuts (such as `assume` or trivial postconditions), and weekly CI checks upstream npm version tags against the tracked manifest, re-verifies local kernels, and runs the repo's conformance tests.
 - **Explicit proof levels on every finding.** Because Screenproof mixes formal proofs with fuzzing, simulation, static analysis, and browser checks, every finding tags the exact engine behind it: solver-proved, model-checked, interval-proved, static data-flow, syntax pattern, property-checked, or live-browser checked.
 
 <Details summary="All 13 built-in framework plugins">
