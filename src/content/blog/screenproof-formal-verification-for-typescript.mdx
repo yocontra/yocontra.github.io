@@ -1,8 +1,8 @@
 ---
 title: "Screenproof: Formal Verification Built to Find Bugs"
-description: "Screenproof finds real TypeScript bugs without annotations, combining Bayleaf, Z3, Tear, static passes, and live browser checks."
+description: "Screenproof finds real bugs in TypeScript, JavaScript, and CSS without annotations, combining Bayleaf, Z3, Tear, static passes, and live browser checks."
 date: 2026-12-31
-tags: [typescript, formal-verification, dafny, compilers, tooling]
+tags: [typescript, javascript, css, formal-verification, dafny, compilers, tooling]
 hue: 275
 cover: /blog/screenproof-formal-verification-for-typescript/cover.png
 coverAlt: "Screenproof logo in purple lettering with three four-point stars on a dark background"
@@ -27,7 +27,7 @@ import ScreenproofEditCheck from '~/components/blog/ScreenproofEditCheck.astro'
 Most formal verification tools ask for the hardest part up front: write mathematical specs for your code before you get a single bug report. Meanwhile, the bugs that wake teams up at 2 a.m. rarely sit inside tidy helper functions. They hide across two React components ping-ponging renders, a Prisma checkout racing itself past zero, a CSS transform trapping a dropdown behind a sticky bar, or an origin check an attacker can spoof.
 
 <Callout kind="tldr">
-Run `bunx screenproof check src/` on an existing TypeScript repo with zero annotations and zero config. Screenproof is a bug finder first: it pairs formal solvers (bundled Bayleaf and Z3) with static data-flow analysis, statechart model checking, seeded fuzzing, deterministic simulation via Tear, and an optional live browser oracle.
+Run `bunx screenproof check src/` on an existing TypeScript or JavaScript repo with zero annotations and zero config. It checks the CSS, SCSS, and Sass in that repo too. Screenproof is a bug finder first: it pairs formal solvers (bundled Bayleaf and Z3) with static data-flow analysis, statechart model checking, seeded fuzzing, deterministic simulation via Tear, and an optional live browser oracle.
 </Callout>
 
 ## What formal verification does
@@ -86,11 +86,11 @@ Making proofs faster still didn't make developers want to annotate an entire app
 
 ## How Screenproof works under the hood
 
-Lowering an entire full-stack TypeScript app into one giant solver query blows up on real codebases. At the same time, syntax-only lint rules can't catch multi-file render loops, concurrent interleavings, or spoofable URL guards. Screenproof starts from the bug classes themselves: one shared parser reads TypeScript, TSX, Vue single-file components, Svelte files, and Prisma schemas, detects installed packages automatically, and routes each check to the cheapest engine that can nail it.
+Lowering an entire full-stack app into one giant solver query blows up on real codebases. At the same time, syntax-only lint rules can't catch multi-file render loops, concurrent interleavings, or spoofable URL guards. Screenproof starts from the bug classes themselves: it reads each language with an established parser, detects installed packages automatically, and routes each check to the cheapest engine that can nail it.
 
 <Figure
   src="/blog/screenproof-formal-verification-for-typescript/architecture-pipeline.svg"
-  alt="Diagram showing a shared parser feeding TypeScript, TSX, Vue, Svelte, Prisma, SQL, and optional contracts into four engines (Bayleaf Dafny kernels, Z3 symbolic solver, static data-flow with statecharts and Tear, and a live browser oracle) to emit concrete failing traces, proof levels, and previewable auto-fixes."
+  alt="Diagram showing TypeScript, JavaScript, CSS, Sass, Vue, Svelte, Prisma, SQL, and optional contracts feeding into four engines (Bayleaf Dafny kernels, Z3 symbolic solver, static data-flow with statecharts and Tear, and a live browser oracle) to emit concrete failing traces, proof levels, and previewable auto-fixes."
   caption="Each bug class runs on the engine suited to it: solvers where math pays off, simulation and static passes where they fit better, and Chromium for real rendered pixels."
   width="wide"
 />
@@ -104,13 +104,35 @@ Lowering an entire full-stack TypeScript app into one giant solver query blows u
 | Multi-step async and concurrent edge cases | Seeded fuzzing + Tear (`@anomaly/tear`) | Reproducible failing seed (falls back to seeded runner when Tear isn't installed) |
 | Layout shifts, obscured focus, contrast, forced reflow, and `rAF` frame drops | Live browser oracle (`--crawl`) | Failing rendered selector and geometry measurements over CDP |
 
+### Which languages it reads
+
+| Language | Parser | What gets checked |
+| --- | --- | --- |
+| TypeScript, TSX | tsrs, a native TypeScript compiler | Everything in the table above |
+| JavaScript, JSX, CommonJS | tsrs, with types from JSDoc where you have them | The same checks. Where a value has no known type, the check says so instead of guessing |
+| CSS, SCSS, Sass | css-tree and Lightning CSS, with your own Sass and Tailwind | Contrast, motion, stacking, and reflow, plus opt-in rules for dead declarations, undefined variables, and media queries that can never match |
+| Vue, Svelte, HTML | The official Vue and Svelte compilers, parse5 | Component logic, markup, and style blocks |
+| Prisma, SQL | Prisma's own schema parser and the PostgreSQL parser | Transactions, tenant filters, and races |
+
+CSS turns out to be a good fit for a solver. Take two rules that each look fine in review:
+
+```css
+@media (min-width: 900px) {
+  @media (max-width: 600px) {
+    .sidebar { display: none }
+  }
+}
+```
+
+No screen is both wider than 900px and narrower than 600px, so the sidebar never hides. Z3 sees two inequalities with no solution and points at the line.
+
 ### The hard parts under the hood
 
 - **Readable traces instead of solver soup.** Raw solver models look like internal variable dumps. Screenproof translates them back into the language of the bug: a concrete attacker URL (`https://app.example.com.attacker.test`), a two-request wallet schedule, or the shortest three-click sequence that breaks a tab strip. The same findings drive `--fix --diff` AST patches you can inspect before applying.
 - **Keeping formal models from rotting.** Hand-written framework models drift the moment React or Next.js changes a behavior. Every Dafny kernel rejects vacuous shortcuts (such as `assume` or trivial postconditions), and weekly conformance checks compare the modeled rules against upstream npm releases.
 - **Explicit proof levels on every finding.** Because Screenproof mixes formal proofs with fuzzing, simulation, static analysis, and browser checks, every finding tags the exact engine behind it: solver-proved, model-checked, interval-proved, static data-flow, syntax pattern, property-checked, or live-browser checked.
 
-<Details summary="All 12 built-in framework plugins">
+<Details summary="All 13 built-in framework plugins">
 
 - **React:** batched updates, cross-component render loops, tearing external stores, transitions, hydration, and mutated reducer state.
 - **Expo:** screen and app-state cleanup, deep links, and offline sync queues.
@@ -119,11 +141,12 @@ Lowering an entire full-stack TypeScript app into one giant solver query blows u
 - **SolidJS:** lost tracking on destructured props, impure memos, lost ownership after `await`, and missing cleanups.
 - **Angular:** leaked subscriptions, skipped change detection after mutations, impure computed signals, and effect loops.
 - **Effect:** uncancelled async races, missing dependencies, paused streams, and broken pagination.
-- **Exact:** state machine invariant proofs with shortest failing traces.
 - **Next.js:** missing auth on server actions, cross-tenant cache leaks, and swallowed redirects.
 - **HTTP servers:** Express, Fastify, Hono, Koa, and tRPC double responses, missing auth, and SSRF or path-traversal bypasses.
 - **Databases and queues:** Drizzle, SQL, Redis, Stripe, and BullMQ leaked transactions, TOCTOU double-spends, duplicate webhooks, and unreleased locks.
 - **Prisma:** escaped transaction clients, missing tenant filters, create races, and leaked secret fields.
+- **Web platform:** DOM ownership, event loop ordering, fetch and streams, storage, navigation, and browser security policy.
+- **Node.js:** ignored stream backpressure, `nextTick` loops that starve I/O, lost async context, and files that change between check and use.
 
 </Details>
 
@@ -133,6 +156,7 @@ Every built-in check uses the same public extension layer open to teams and libr
 
 - **JSDoc contract tags:** annotate exported functions or `.d.ts` files for cleanup, purity, no-destructure, and invariant checks with no plugin code.
 - **Custom rules:** add project-specific checks in config with direct access to Z3, Bayleaf, and the project graph.
+- **Plugins for one language or several:** a rule can target only CSS, only JavaScript, or compare the two, and gets a parsed source tree for each.
 - **Framework plugins:** model an internal framework or SDK against a Dafny kernel with a test harness that rejects vacuous specs.
 - **Zero-config npm plugins and runtime contracts:** bundle a plugin in a library's package manifest so consumers inherit checks automatically, or pair static checks with browser-safe runtime contract helpers.
 
