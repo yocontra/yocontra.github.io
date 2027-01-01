@@ -56,7 +56,7 @@ We started verifying TypeScript with LemmaScript, which compiles `//@` contracts
   <div slot="right">
 
 ```text
-+ No annotations needed on existing TypeScript repos
++ No annotations needed (still supports //@)
 + Native TS-to-Dafny compiler + bundled Bayleaf
 + Built-in models for full-stack frameworks
 + Concrete failing traces, auto-fixes, and browser checks
@@ -77,14 +77,13 @@ Bundling Bayleaf (with Z3 inside) inside Screenproof gives developers both Dafny
 
 Speed alone doesn't convince anyone to annotate an entire app by hand. Most developers don't care about writing proofs; they care about finding bugs. We built [Screenproof](https://www.onto.space/screenproof) around that goal: point one command at an existing TypeScript repo and catch the subtle bugs that pass the TypeScript compiler, ESLint, and unit tests.
 
-Screenproof drops LemmaScript completely. A native TypeScript-to-Dafny compiler backed by Bayleaf replaced it, paired with automatic safety checks and `screenproof guard` for generating runtime checks around tricky functions.
+Screenproof is a superset of LemmaScript, not a rejection of manual contracts. You can still write the same `//@` annotations whenever you want to prove custom business rules, and our native TypeScript-to-Dafny compiler proves them directly with Bayleaf. On top of that, Screenproof runs all of its automatic safety checks, framework models, and runtime guards (`screenproof guard`) without needing the external LemmaScript toolchain.
 
 <Steps>
 1. **Detect your stack.** Recognizes React, Expo, Vue, Svelte, SolidJS, Angular, Next.js, Express, Fastify, Hono, tRPC, Drizzle, Prisma, Effect, and plain TypeScript state machines, using built-in models of how each framework behaves.
 2. **Check plain TypeScript and optional contracts.** Looks straight at existing code for division by zero, off-by-one array reads, unsafe non-null map lookups, integer overflow, and infinite loops, alongside any optional `//@` or JSDoc contracts you add.
 3. **Trace across files.** Spots React render loops across components, stale async races, missing auth checks, SSRF and spoofable URL/path checks, CSS stacking bugs where dropdowns hide behind headers, unclosed handles, and slow scroll handlers.
-4. **Be honest about how sure it is.** Every finding tells you whether it was mathematically proved, caught by static analysis, or observed in a live browser. If a check times out or hits a limit, it says inconclusive instead of passing silently.
-5. **Show failing traces and fixes.** Prints the exact input, request order, or bypass URL that triggers the bug, previews safe code auto-fixes with `--fix --diff`, generates runtime guards with `screenproof guard`, and can check a live page in Chromium with `--crawl <url>`.
+4. **Show failing traces and fixes.** Prints the exact input, request order, or bypass URL that triggers the bug, previews safe code auto-fixes with `--fix --diff`, generates runtime guards with `screenproof guard`, and can check a live page in Chromium with `--crawl <url>`.
 </Steps>
 
 ## Real bugs that pass tsc and ESLint
@@ -245,13 +244,11 @@ Proved: allocatePlatformFee
   </CodeTab>
 </CodeGroup>
 
-## Fast repeats, honest boundaries
+## Watch mode, linters, and browser checks
 
-Screenproof caches proof results so repeat runs finish almost instantly, fast enough to keep watch mode open. Built-in framework models also run sanity checks so a proof can't cheat by assuming the answer, and weekly tests check them against new framework releases. Pure style and syntax checks stay in the optional ESLint and Oxlint plugin (`@ontoapp/screenproof/eslint`) instead of pretending to be proofs.
-
-- **No separate solver installs:** Z3 is bundled with Bayleaf, and Bayleaf is bundled with Screenproof, so everything works out of the box. If a query times out or hits a limit, Screenproof reports inconclusive instead of passing silently.
-- **Clear proof labels:** Every finding tells you whether it was proved by math, caught by static analysis, or observed in a live browser.
-- **Optional live browser checks:** Layout shifts, contrast, overlapping elements, and `rAF` frame drops need `--crawl <url>` against a running app in Chromium.
+- **Cached repeats:** Proof results are cached, so `--watch` stays fast on save.
+- **Pairs with ESLint and Oxlint:** `@ontoapp/screenproof/eslint` adds quick syntax hints in your editor while the CLI runs the deeper checks.
+- **Live browser checks:** Pass `--crawl <url>` against a running app in Chromium to catch layout shifts, contrast issues, overlapping elements, and `rAF` frame drops.
 
 ## Try it on your repo
 
