@@ -127,138 +127,14 @@ Each framework module is self-contained and activates automatically when matchin
 
 ## The plugin and extension system
 
-Every built-in check runs through the same public APIs available to teams and library authors. There are four ways to extend Screenproof, ordered from lightest to deepest.
+Every built-in check runs through the same public extension layer open to teams and library authors:
 
-### 1. Zero-plugin JSDoc contracts
+- **JSDoc contract tags:** annotate exported functions or `.d.ts` files for cleanup, purity, no-destructure, and invariant checks with no plugin code.
+- **Custom rules:** add project-specific checks in config with direct access to Z3, Bayleaf, and the project graph.
+- **Framework plugins:** model an internal framework or SDK against a Dafny kernel with a built-in test harness that rejects vacuous specs.
+- **Zero-config npm plugins and runtime contracts:** bundle a plugin in a library's package manifest so consumers inherit checks automatically, or pair static checks with browser-safe runtime contract helpers.
 
-For internal helpers or published npm packages, you can annotate exported functions (or `.d.ts` files) with contract tags. Consumers get checks automatically with zero plugin code:
-
-- `@screenproof-cleanup`: call sites must capture and call the returned disposer in cleanup, `finally`, or `using`.
-- `@screenproof-no-destructure`: call sites must not destructure a reactive return value.
-- `@screenproof-pure`: the function body must not mutate globals or read clocks or randomness.
-- `@screenproof-invariant <expr>`: verifies supported linear and boolean invariants with Z3.
-
-```ts
-/**
- * Subscribe to workspace events.
- * @screenproof-cleanup
- */
-export function watchWorkspace(id: string): () => void {
-  const unsubscribe = connect(id)
-  return () => unsubscribe()
-}
-```
-
-### 2. Custom solver-backed rules
-
-When you need a project-specific rule, write it in your Screenproof config using `defineRule` and `definePlugin`. Rules receive direct access to both Z3 (`ctx.smt.check`) and Bayleaf (`ctx.bayleaf.prove`), plus the project file graph and proof cache:
-
-```ts
-import { defineConfig, definePlugin, defineRule, presets } from '@ontoapp/screenproof'
-
-const retryFloorRule = defineRule({
-  id: 'custom/retry-floor-positive',
-  title: 'Retry backoff base must stay strictly positive',
-  category: 'correctness',
-  preset: presets.recommended,
-  defaultSeverity: 'error',
-  proofLevel: 'smt-proved',
-  needs: ['smt'],
-  appliesTo: (project) => project.files.some((f) => f.includes('retry')),
-  run: async (ctx) => {
-    const findings = []
-    for (const file of ctx.project.files) {
-      if (!file.includes('retry')) continue
-      const match = /baseMs\s*:\s*(-?\d+)/.exec(ctx.project.readFile(file) ?? '')
-      if (!match) continue
-      const query = `(declare-const base Int)\n(assert (= base ${match[1]}))\n(assert (not (> base 0)))\n(check-sat)`
-      const res = await ctx.smt.check(query)
-      if (res.status === 'sat') {
-        findings.push({
-          ruleId: ctx.ruleId,
-          severity: 'error' as const,
-          location: file,
-          message: `Retry baseMs=${match[1]} violates positive backoff.`,
-          proofLevel: 'smt-proved' as const,
-        })
-      }
-    }
-    return findings
-  },
-})
-
-export default defineConfig({
-  extends: [presets.recommended],
-  plugins: [definePlugin({ name: 'custom', version: '1.0.0', rules: [retryFloorRule] })],
-})
-```
-
-### 3. Custom framework plugins with Dafny kernels
-
-To model an internal framework or SDK at full depth, use `defineFrameworkPlugin` and `composeWithKernel` from `@ontoapp/screenproof/frameworks`. You write a small Dafny kernel describing valid states and transitions, extract obligations from TypeScript syntax trees, and verify them together:
-
-```ts
-import {
-  composeWithKernel,
-  defineFrameworkPlugin,
-  testFrameworkPlugin,
-} from '@ontoapp/screenproof/frameworks'
-
-export const myFrameworkPlugin = defineFrameworkPlugin({
-  id: 'my-framework',
-  displayName: 'My Framework',
-  phase: 'extract',
-  packages: ['my-framework'],
-  kernels: [{ id: 'my-framework/Kernel', moduleName: 'MyKernel', specPath: 'specs/MyKernel.dfy' }],
-  rules: [
-    {
-      id: 'my-framework/leak',
-      pack: 'framework/my-framework',
-      category: 'correctness',
-      severity: 'error',
-      proofLevel: 'smt-proved',
-      needs: ['ast', 'bayleaf'],
-      title: 'Missing cleanup',
-      remediation: 'Return a disposer.',
-    },
-  ],
-  cue: (ctx) => ctx.codeFiles.some((f) => f.code.includes('my-framework')),
-  verify: async (ctx) => {
-    await composeWithKernel({
-      kernelId: 'my-framework/Kernel',
-      userModuleName: 'Check',
-      userModuleSource: 'module Check { /* extracted obligation */ }',
-      ...(ctx.cache ? { cache: ctx.cache } : {}),
-    })
-    return { findings: [], proved: [], trustBoundary: [] }
-  },
-})
-
-await testFrameworkPlugin(myFrameworkPlugin, {
-  positive: [{ name: 'catches leak', files: [{ path: 'app.ts', code: '...' }], expectedRuleIds: ['my-framework/leak'] }],
-  negative: [{ name: 'passes clean', files: [{ path: 'clean.ts', code: '...' }] }],
-})
-```
-
-`testFrameworkPlugin` guards the whole lifecycle: it rejects vacuous specs (such as `assume` or trivial postconditions), verifies the kernel itself, checks that buggy fixtures emit clean counterexamples, and confirms clean fixtures pass with zero findings.
-
-### 4. Zero-config npm discovery and runtime contracts
-
-Library authors can bundle a Screenproof plugin right inside an npm package so consumers inherit checks on install:
-
-```json
-{
-  "name": "my-ui-lib",
-  "screenproof": "./dist/screenproof-plugin.js",
-  "exports": {
-    "./screenproof": "./dist/screenproof-plugin.js"
-  }
-}
-```
-
-When an app runs `screenproof check`, Screenproof discovers installed plugins automatically while blocking path and symlink escapes. Teams can disable discovery with `autoDiscoverPlugins: false`.
-
-For runtime conformance tests alongside static proofs, `@ontoapp/screenproof/contracts` provides browser-safe helpers (`verifyStoreContract`, `verifyReducerContract`, and `verifySignalContract`) that check snapshot stability, reducer purity, and glitch-free signal propagation.
+For the full APIs, code examples, and testing guide, see the [plugin and contract authoring docs](https://github.com/ontospace/screenproof/blob/main/docs/authoring.md).
 
 ## Real bugs that pass tsc and ESLint
 
