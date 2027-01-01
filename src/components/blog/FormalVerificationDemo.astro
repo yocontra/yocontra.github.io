@@ -1,9 +1,12 @@
 ---
+import { highlightCode } from '~/lib/code-highlight.ts'
+
 interface Props {
   width?: 'prose' | 'wide' | 'full' | undefined
 }
 
 const { width = 'wide' } = Astro.props
+const fnHtml = highlightCode('if (billingDays >= 0) return totalCents / billingDays', 'ts')
 ---
 
 <section
@@ -17,7 +20,7 @@ const { width = 'wide' } = Astro.props
       <p class="fv-kicker">Interactive Demo</p>
       <p class="fv-title">Unit tests vs. fuzzer vs. Screenproof</p>
     </div>
-    <code class="fv-fn">if (billingDays &gt;= 0) return totalCents / billingDays</code>
+    <code class="fv-fn" set:html={fnHtml} />
   </div>
 
   <div class="fv-stage">
@@ -326,9 +329,9 @@ const { width = 'wide' } = Astro.props
     padding: 0.3rem 0.6rem;
     border-radius: 6px;
     border: 1px solid var(--line);
-    background: oklch(0.14 0.01 var(--accent-h));
+    background: #0d1117;
     font: 500 0.78rem / 1.3 var(--font-mono);
-    color: oklch(0.9 0.08 var(--post-hue, var(--accent-h)));
+    color: #e6edf3;
   }
 
   .fv-stage {

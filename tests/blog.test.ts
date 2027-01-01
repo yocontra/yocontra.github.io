@@ -17,6 +17,7 @@ import {
 } from '../src/lib/blog.ts'
 
 import { OG_HEIGHT, OG_WIDTH, renderBlogIndexOg, renderBlogPostOg } from '../src/lib/blog-og.ts'
+import { highlightCode } from '../src/lib/code-highlight.ts'
 
 const FRONTMATTER_RE = /^---\n(?<frontmatter>[\s\S]*?)\n---/u
 const TITLE_RE = /^title:\s*.+/mu
@@ -240,5 +241,40 @@ describe('blog OG image generation', () => {
     })
     expect(Buffer.from(first).equals(Buffer.from(second))).toBe(false)
     expect(Buffer.from(first).equals(Buffer.from(indexPng))).toBe(false)
+  })
+})
+
+describe('code-highlight', () => {
+  it('escapes HTML tags so user input cannot inject markup', () => {
+    const html = highlightCode('<script>alert("x")</script>', 'ts')
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;')
+    expect(html).toContain('&gt;')
+    expect(html).toContain('<span class="tok-str">&quot;x&quot;</span>'.replaceAll('&quot;', '"'))
+  })
+
+  it('highlights TS/TSX keywords, calls, props, strings, numbers, and JSX tags', () => {
+    const html = highlightCode(
+      'return <FilterBar value={obj.count} label="hi" /> // count 42',
+      'ts',
+    )
+    expect(html).toContain('<span class="tok-kw">return</span>')
+    expect(html).toContain('<span class="tok-tag">FilterBar</span>')
+    expect(html).toContain('<span class="tok-prop">count</span>')
+    expect(html).toContain('<span class="tok-str">"hi"</span>')
+    expect(html).toContain('<span class="tok-cmt">// count 42</span>')
+  })
+
+  it('highlights //@ contract comments separately from normal comments', () => {
+    const html = highlightCode('//@ requires totalCents >= 0', 'ts')
+    expect(html).toContain('<span class="tok-contract">//@ requires totalCents &gt;= 0</span>')
+  })
+
+  it('highlights CSS selectors, properties, numeric values, and comments', () => {
+    const html = highlightCode('.toolbar { z-index: 50; /* note */ }', 'css')
+    expect(html).toContain('<span class="tok-tag">.toolbar</span>')
+    expect(html).toContain('<span class="tok-prop">z-index</span>')
+    expect(html).toContain('<span class="tok-num">50</span>')
+    expect(html).toContain('<span class="tok-cmt">/* note */</span>')
   })
 })

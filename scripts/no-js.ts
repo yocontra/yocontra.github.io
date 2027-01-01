@@ -5,8 +5,8 @@ import { spawnSync } from 'bun'
 
 const JS_FILE = /\.(?:c|m)?js$/u
 
-/** The only authored JavaScript is the service worker; decoder exceptions are byte-pinned below. */
-const ALLOWED = new Set(['public/experiments/out-west/sw.js'])
+/** The only authored JavaScript files are service workers; decoder exceptions are byte-pinned below. */
+const ALLOWED = new Set(['public/experiments/out-west/sw.js', 'public/blog/coi-sw.js'])
 const VENDOR = {
   'public/experiments/out-west/vendor/basis/2.23.3/basis.js':
     'c85407f23254399027517c51dc129e49f3e4abec47450c8f144b2007f64565e9',

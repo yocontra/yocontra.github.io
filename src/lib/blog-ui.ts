@@ -31,7 +31,7 @@ function readPreText(container: ParentNode | null): string {
 
 function enhanceCodeBlocks(): void {
   for (const pre of document.querySelectorAll<HTMLPreElement>('.prose pre')) {
-    if (pre.closest('[data-code-frame], [data-code-group], [data-compare]')) {
+    if (pre.closest('[data-code-frame], [data-code-group], [data-compare], [data-sp-edit]')) {
       continue
     }
     const parent = pre.parentNode
@@ -316,6 +316,12 @@ function initLazyEmbeds(): void {
         'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock',
       )
       iframe.allow = 'fullscreen; clipboard-write; cross-origin-isolated'
+      if (
+        (stage.dataset.credentialless === 'true' || globalThis.crossOriginIsolated) &&
+        'credentialless' in HTMLIFrameElement.prototype
+      ) {
+        iframe.setAttribute('credentialless', '')
+      }
       if (aspect) {
         iframe.style.aspectRatio = aspect
       }

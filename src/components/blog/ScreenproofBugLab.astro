@@ -1,9 +1,119 @@
 ---
+import { type HighlightLang, highlightCode } from '~/lib/code-highlight.ts'
+
 interface Props {
   width?: 'prose' | 'wide' | 'full' | undefined
 }
 
+interface LabLine {
+  readonly num: number
+  readonly code: string
+  readonly bug?: boolean
+  readonly view?: 'bad' | 'good'
+}
+
+function renderLines(lines: readonly LabLine[], lang: HighlightLang) {
+  return lines.map((line) => ({
+    ...line,
+    html: highlightCode(line.code, lang),
+  }))
+}
+
 const { width = 'wide' } = Astro.props
+
+const TOCTOU_LINES = renderLines(
+  [
+    { num: 1, code: 'async function checkoutCredits(userId, amount) {' },
+    {
+      num: 2,
+      code: '  const wallet = await prisma.wallet.findUnique({ where: { id: userId } })',
+      bug: true,
+      view: 'bad',
+    },
+    {
+      num: 3,
+      code: '  if (!wallet || wallet.balance < amount) throw new Error("Low balance")',
+      bug: true,
+      view: 'bad',
+    },
+    {
+      num: 4,
+      code: '  await prisma.wallet.update({ where: { id: userId }, data: { balance: { decrement: amount } } })',
+      bug: true,
+      view: 'bad',
+    },
+    { num: 2, code: '  const res = await prisma.wallet.updateMany({', view: 'good' },
+    { num: 3, code: '    where: { id: userId, balance: { gte: amount } },', view: 'good' },
+    { num: 4, code: '    data: { balance: { decrement: amount } },', view: 'good' },
+    { num: 5, code: '  })', view: 'good' },
+    { num: 6, code: '  if (res.count === 0) throw new Error("Low balance")', view: 'good' },
+    { num: 7, code: '}' },
+  ],
+  'ts',
+)
+
+const REACT_LINES = renderLines(
+  [
+    { num: 1, code: 'const [filters, setFilters] = useState({ page: 1, q: "" })' },
+    {
+      num: 2,
+      code: 'return <FilterBar filters={filters} onFiltersChange={(next) => setFilters({ ...next })} />',
+      bug: true,
+      view: 'bad',
+    },
+    {
+      num: 2,
+      code: 'const handleChange = useCallback((next) => setFilters((prev) => (',
+      view: 'good',
+    },
+    { num: 3, code: '  prev.page === next.page && prev.q === next.q ? prev : next', view: 'good' },
+    { num: 4, code: ')), [])', view: 'good' },
+    { num: 5, code: '// FilterBar.tsx (passes exhaustive-deps)' },
+    { num: 6, code: 'useEffect(() => {' },
+    {
+      num: 7,
+      code: '  if (totalPages === 0 && filters.page === 1) onFiltersChange({ ...filters, page: 1 })',
+    },
+    { num: 8, code: '}, [filters, totalPages, onFiltersChange])' },
+  ],
+  'ts',
+)
+
+const TABS_LINES = renderLines(
+  [
+    {
+      num: 1,
+      code: 'if (msg.kind === "open") return { count: s.count + 1, selected: s.selected }',
+    },
+    { num: 2, code: 'if (msg.kind === "close") {' },
+    { num: 3, code: '  const nextCount = s.count > 1 ? s.count - 1 : 1' },
+    {
+      num: 4,
+      code: '  return { count: nextCount, selected: s.selected }',
+      bug: true,
+      view: 'bad',
+    },
+    {
+      num: 4,
+      code: '  return { count: nextCount, selected: Math.min(s.selected, nextCount - 1) }',
+      view: 'good',
+    },
+    { num: 5, code: '}' },
+    { num: 6, code: '// rule: s.count >= 1 && s.selected >= 0 && s.selected < s.count' },
+  ],
+  'ts',
+)
+
+const CSS_LINES = renderLines(
+  [
+    { num: 1, code: '.toolbar { position: relative; z-index: 1; }' },
+    { num: 2, code: '.toolbar { will-change: transform; }', bug: true, view: 'bad' },
+    { num: 2, code: '.toolbar { /* removed stacking trap */ z-index: auto; }', view: 'good' },
+    { num: 3, code: '.menu { position: absolute; z-index: 50; }' },
+    { num: 4, code: '.sticky-bar { position: relative; z-index: 10; }' },
+  ],
+  'css',
+)
 ---
 
 <section
@@ -45,78 +155,18 @@ const { width = 'wide' } = Astro.props
         </button>
       </div>
       <div class="lab-lines" data-lines="toctou" data-fixed="false">
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">1</span><code>async function checkoutCredits(userId, amount) {'{'}</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
-          <span class="ln">2</span
-          ><code>
-            const wallet = await prisma.wallet.findUnique({'{'}
-            where: {'{'} id: userId {'}'} {'}'})</code
+        {TOCTOU_LINES.map((line) => (
+          <button
+            type="button"
+            class:list={['lab-line', line.view === 'good' && 'is-fixed-line']}
+            data-bug={line.bug ? 'true' : 'false'}
+            data-bug-view={line.view}
+            hidden={line.view === 'good'}
           >
-        </button>
-        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
-          <span class="ln">3</span
-          ><code> if (!wallet || wallet.balance &lt; amount) throw new Error("Low balance")</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
-          <span class="ln">4</span
-          ><code>
-            await prisma.wallet.update({'{'}
-            where: {'{'} id: userId {'}'}, data: {'{'} balance: {'{'} decrement: amount {'}'} {'}'}
-            {'}'})</code
-          >
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">2</span><code> const res = await prisma.wallet.updateMany({'{'}</code>
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">3</span
-          ><code> where: {'{'} id: userId, balance: {'{'} gte: amount {'}'} {'}'},</code>
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">4</span
-          ><code> data: {'{'} balance: {'{'} decrement: amount {'}'} {'}'},</code>
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">5</span><code> {'}'})</code>
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">6</span><code> if (res.count === 0) throw new Error("Low balance")</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">7</span><code>{'}'}</code>
-        </button>
+            <span class="ln">{line.num}</span>
+            <code set:html={line.html} />
+          </button>
+        ))}
       </div>
       <div class="lab-quiz-row">
         <button type="button" class="lab-mini-btn" data-reveal="toctou">
@@ -157,64 +207,18 @@ const { width = 'wide' } = Astro.props
         </button>
       </div>
       <div class="lab-lines" data-lines="react" data-fixed="false">
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">1</span
-          ><code>const [filters, setFilters] = useState({'{'} page: 1, q: "" {'}'})</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
-          <span class="ln">2</span
-          ><code
-            >return &lt;FilterBar filters={'{'}filters{'}'}
-            onFiltersChange={'{'}(next) =&gt; setFilters({'{'}
-            ...next {'}'}){'}'}
-            /&gt;</code
+        {REACT_LINES.map((line) => (
+          <button
+            type="button"
+            class:list={['lab-line', line.view === 'good' && 'is-fixed-line']}
+            data-bug={line.bug ? 'true' : 'false'}
+            data-bug-view={line.view}
+            hidden={line.view === 'good'}
           >
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">2</span
-          ><code>const handleChange = useCallback((next) =&gt; setFilters((prev) =&gt; (</code>
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">3</span
-          ><code> prev.page === next.page &amp;&amp; prev.q === next.q ? prev : next</code>
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">4</span><code>)), [])</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">5</span><code>// FilterBar.tsx (passes exhaustive-deps)</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">6</span><code>useEffect(() =&gt; {'{'}</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">7</span
-          ><code>
-            if (totalPages === 0 &amp;&amp; filters.page === 1) onFiltersChange({'{'}
-            ...filters, page: 1 {'}'})</code
-          >
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">8</span><code>{'}'}, [filters, totalPages, onFiltersChange])</code>
-        </button>
+            <span class="ln">{line.num}</span>
+            <code set:html={line.html} />
+          </button>
+        ))}
       </div>
       <div class="lab-quiz-row">
         <button type="button" class="lab-mini-btn" data-reveal="react">
@@ -257,45 +261,18 @@ const { width = 'wide' } = Astro.props
         </button>
       </div>
       <div class="lab-lines" data-lines="tabs" data-fixed="false">
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">1</span
-          ><code
-            >if (msg.kind === "open") return {'{'} count: s.count + 1, selected: s.selected
-            {'}'}</code
+        {TABS_LINES.map((line) => (
+          <button
+            type="button"
+            class:list={['lab-line', line.view === 'good' && 'is-fixed-line']}
+            data-bug={line.bug ? 'true' : 'false'}
+            data-bug-view={line.view}
+            hidden={line.view === 'good'}
           >
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">2</span><code>if (msg.kind === "close") {'{'}</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">3</span><code> const nextCount = s.count &gt; 1 ? s.count - 1 : 1</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
-          <span class="ln">4</span
-          ><code> return {'{'} count: nextCount, selected: s.selected {'}'}</code>
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">4</span
-          ><code>
-            return {'{'} count: nextCount, selected: Math.min(s.selected, nextCount - 1) {'}'}</code
-          >
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">5</span><code>{'}'}</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">6</span
-          ><code
-            >// rule: s.count &gt;= 1 &amp;&amp; s.selected &gt;= 0 &amp;&amp; s.selected &lt;
-            s.count</code
-          >
-        </button>
+            <span class="ln">{line.num}</span>
+            <code set:html={line.html} />
+          </button>
+        ))}
       </div>
       <div class="lab-quiz-row">
         <button type="button" class="lab-mini-btn" data-reveal="tabs">
@@ -335,29 +312,18 @@ const { width = 'wide' } = Astro.props
         </button>
       </div>
       <div class="lab-lines" data-lines="css" data-fixed="false">
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">1</span><code>.toolbar {'{'} position: relative; z-index: 1; {'}'}</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
-          <span class="ln">2</span><code>.toolbar {'{'} will-change: transform; {'}'}</code>
-        </button>
-        <button
-          type="button"
-          class="lab-line is-fixed-line"
-          data-bug="false"
-          data-bug-view="good"
-          hidden
-        >
-          <span class="ln">2</span
-          ><code>.toolbar {'{'} /* removed stacking trap */ z-index: auto; {'}'}</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">3</span><code>.menu {'{'} position: absolute; z-index: 50; {'}'}</code>
-        </button>
-        <button type="button" class="lab-line" data-bug="false">
-          <span class="ln">4</span
-          ><code>.sticky-bar {'{'} position: relative; z-index: 10; {'}'}</code>
-        </button>
+        {CSS_LINES.map((line) => (
+          <button
+            type="button"
+            class:list={['lab-line', line.view === 'good' && 'is-fixed-line']}
+            data-bug={line.bug ? 'true' : 'false'}
+            data-bug-view={line.view}
+            hidden={line.view === 'good'}
+          >
+            <span class="ln">{line.num}</span>
+            <code set:html={line.html} />
+          </button>
+        ))}
       </div>
       <div class="lab-quiz-row">
         <button type="button" class="lab-mini-btn" data-reveal="css">
@@ -855,7 +821,7 @@ const { width = 'wide' } = Astro.props
   .lab-code-col {
     border-radius: 10px;
     border: 1px solid var(--line);
-    background: oklch(0.11 0.01 var(--accent-h));
+    background: #0d1117;
     overflow: hidden;
     display: grid;
     grid-template-rows: auto 1fr auto;

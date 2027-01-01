@@ -53,6 +53,26 @@ const repo = post.data.repo
 const repoLabel = post.data.repoLabel ?? 'See the code'
 const demo = post.data.demo
 const demoLabel = post.data.demoLabel ?? 'Try live demo'
+const coiScope = `/blog/${post.id}/`
+const coiScript = post.data.crossOriginIsolated
+  ? `(() => {
+  const scope = ${JSON.stringify(coiScope)};
+  if (window.crossOriginIsolated || !('credentialless' in HTMLIFrameElement.prototype) || !window.isSecureContext || !('serviceWorker' in navigator)) return;
+  const key = 'coi-reloaded:' + scope;
+  navigator.serviceWorker.register('/blog/coi-sw.js', { scope }).then((reg) => {
+    const reloadOnce = () => {
+      try {
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          location.reload();
+        }
+      } catch {}
+    };
+    if (reg.active && !navigator.serviceWorker.controller) reloadOnce();
+    navigator.serviceWorker.addEventListener('controllerchange', reloadOnce, { once: true });
+  }).catch(() => {});
+})();`
+  : undefined
 let repoSlug: string | undefined
 if (repo) {
   try {
@@ -81,6 +101,7 @@ if (repo) {
       <meta property="article:modified_time" content={post.data.updated.toISOString()} />
     )}
     {post.data.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+    {coiScript && <script is:inline set:html={coiScript} />}
   </Fragment>
 
   <div class="article-shell" style={hue === undefined ? undefined : `--post-hue: ${hue}`}>

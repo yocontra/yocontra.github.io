@@ -1,6 +1,6 @@
 ---
 title: "Screenproof: Formal Verification Built to Find Bugs"
-description: "We started with LemmaScript, rewrote Dafny in Rust as Bayleaf, then built Screenproof to find real TypeScript bugs without annotations."
+description: "Screenproof finds real TypeScript bugs without annotations, combining Bayleaf, Z3, framework plugins, and live browser checks."
 date: 2026-12-31
 tags: [typescript, formal-verification, dafny, compilers, tooling]
 hue: 275
@@ -12,6 +12,7 @@ demo: https://www.onto.space/screenproof
 demoLabel: Explore examples
 draft: true
 unlisted: true
+crossOriginIsolated: true
 ---
 
 import Callout from '~/components/blog/Callout.astro'
@@ -26,32 +27,31 @@ import ScreenproofEditCheck from '~/components/blog/ScreenproofEditCheck.astro'
 import Steps from '~/components/blog/Steps.astro'
 
 <Callout kind="tldr">
-Point `bunx screenproof check src/` at any TypeScript repo with no annotations and no config. It bundles Bayleaf (our pure-Rust Dafny replacement with Z3 built in) and checks your code for real bugs, printing the exact inputs or steps that break it.
+Point `bunx screenproof check src/` at any TypeScript repo with no annotations and no config. Screenproof models your stack, runs solver-backed checks through bundled Bayleaf and Z3, and prints the exact inputs or steps that break your code.
 </Callout>
 
 ## What formal verification is (and why it's useful)
 
 Unit tests only check the specific cases you thought to write, and linters inspect syntax patterns one line at a time. Formal verification turns your code into math and hands it to a solver that checks every reachable input or state sequence. It either proves a rule holds or hands back the exact input that breaks it.
 
-That matters because the worst production bugs are the ones you'd never think to write a test for: two checkout requests draining a wallet past zero at the same time, a React render loop split across two files, an origin check an attacker can fool, or a weird sequence of clicks that breaks a tab strip. Formal verification catches those before your users do.
+That matters because the worst production bugs are the ones you'd never think to write a test for: two checkout requests draining a wallet past zero at the same time, a React render loop split across two files, an origin check an attacker can fool, or a sequence of clicks that breaks a tab strip. Formal verification catches those before your users do.
 
 <FormalVerificationDemo />
 
-## The wall we hit with LemmaScript
+## The backstory: LemmaScript and Bayleaf
 
-We started verifying TypeScript with LemmaScript, which compiles `//@` contracts to Dafny under the hood. We hit two walls fast:
+We started verifying TypeScript with LemmaScript, which compiles `//@` contracts to .NET Dafny. It hit two walls fast: booting .NET Dafny and fresh Z3 processes made everyday runs slow, and most real bugs live across React trees, Vue reactivity, Prisma transactions, auth middleware, and CSS stacking rather than inside manually annotated helpers.
 
-- **Too slow for everyday coding:** Every run boots the .NET runtime, compiles your contracts through .NET Dafny, and spins up fresh Z3 processes. Waiting around for a handful of files pushes verification straight out of your editor loop.
-- **Too shallow and too manual:** Even when you wait, you write most proofs yourself with comments on small pure helpers. Real bugs rarely live there. They hide across React component trees, Vue or Svelte reactivity, Prisma transactions, auth checks, and CSS stacking, where nobody writes manual specs.
+To remove the speed bottleneck, we rewrote Dafny in pure Rust as [Bayleaf](https://github.com/ontospace/bayleaf) (covered in [Rewriting Dafny in Pure Rust for 29x Faster Verification](/blog/bayleaf-pure-rust-dafny/)). Bayleaf bundles Z3 inside a single package, uses a native binary by default, and falls back to WebAssembly in browsers and workers.
 
 <Compare
   leftTitle="Annotation-first (LemmaScript)"
   rightTitle="Bug-first (Screenproof)"
-  caption="Moving from manual helper proofs to automatic bug finding changes what verification catches."
+  caption="Screenproof keeps manual //@ contracts while shifting the default workflow to automatic bug finding."
 >
   <div slot="left">
 
-```text
+```diff
 - Manual //@ comments on isolated helpers
 - Boots .NET Dafny and fresh Z3 per run
 - Needs annotations before catching anything
@@ -61,46 +61,204 @@ We started verifying TypeScript with LemmaScript, which compiles `//@` contracts
   </div>
   <div slot="right">
 
-```text
+```diff
 + No annotations needed (still supports //@)
 + Native TS-to-Dafny compiler + bundled Bayleaf
-+ Built-in models for full-stack frameworks
-+ Concrete failing traces, auto-fixes, and browser checks
++ Modular framework plugins + Z3 + live browser checks
++ Concrete failing traces and previewable auto-fixes
 ```
 
   </div>
 </Compare>
 
-## First, we rewrote Dafny in Rust: Bayleaf
-
-To fix the speed wall, we rewrote Dafny in pure Rust as [Bayleaf](https://github.com/ontospace/bayleaf). The full write-up with benchmarks lives in [Rewriting Dafny in Pure Rust for 29x Faster Verification](/blog/bayleaf-pure-rust-dafny/).
-
-Bayleaf is a drop-in replacement for Dafny with Z3 built in. Its npm package (`@ontoapp/bayleaf`) uses a native binary by default and falls back to WebAssembly where native binaries aren't supported, like browsers, Cloudflare Workers, or the [Bayleaf playground](https://ontospace.github.io/bayleaf/).
-
-Bundling Bayleaf (with Z3 inside) inside Screenproof gives developers both Dafny proofs and Z3 solving as a normal dev dependency. No .NET install and no separate Z3 setup.
+Speed alone doesn't convince developers to write specs by hand. Most teams don't want to author proofs; they want to find bugs. We built [Screenproof](https://www.onto.space/screenproof) as a superset of LemmaScript: your existing `//@` annotations still compile and verify through Bayleaf, and automatic checks run across the rest of your app with zero annotations.
 
 <Embed
   src="https://ontospace.github.io/bayleaf/"
   title="Bayleaf playground"
   aspect="16 / 10"
   clickToLoad
+  credentialless
   launchLabel="Launch Bayleaf playground"
-  launchNote="Runs Dafny in your browser using Bayleaf's WebAssembly fallback."
-  caption="Try Bayleaf directly in the browser."
+  launchNote="Runs Dafny and Z3 in your browser via Bayleaf's WebAssembly build. If your browser blocks isolated iframes, use Open ↗."
+  caption="Try the bundled Bayleaf engine directly in the browser."
 />
 
-## Then we focused on finding bugs
+## How Screenproof works under the hood
 
-Speed alone doesn't convince anyone to annotate an entire app by hand. Most developers don't care about writing proofs; they care about finding bugs. We built [Screenproof](https://www.onto.space/screenproof) around that goal: point one command at an existing TypeScript repo and catch the subtle bugs that pass the TypeScript compiler, ESLint, and unit tests.
-
-Screenproof is a superset of LemmaScript, not a rejection of manual contracts. You can still write the same `//@` annotations whenever you want to prove custom business rules, and our native TypeScript-to-Dafny compiler proves them directly with Bayleaf. On top of that, Screenproof runs all of its automatic safety checks, framework models, and runtime guards (`screenproof guard`) without needing the external LemmaScript toolchain.
+Screenproof is not a single linter rule engine or a thin wrapper around Dafny. It is a multi-engine verification pipeline that detects what your app uses, routes each file to the right analyzer, and attaches an explicit proof level to every finding.
 
 <Steps>
-1. **Detect your stack.** Recognizes React, Expo, Vue, Svelte, SolidJS, Angular, Next.js, Express, Fastify, Hono, tRPC, Drizzle, Prisma, Effect, and plain TypeScript state machines, using built-in models of how each framework behaves.
-2. **Check plain TypeScript and optional contracts.** Looks straight at existing code for division by zero, off-by-one array reads, unsafe non-null map lookups, integer overflow, and infinite loops, alongside any optional `//@` or JSDoc contracts you add.
-3. **Trace across files.** Spots React render loops across components, stale async races, missing auth checks, SSRF and spoofable URL/path checks, CSS stacking bugs where dropdowns hide behind headers, unclosed handles, and slow scroll handlers.
-4. **Show failing traces and fixes.** Prints the exact input, request order, or bypass URL that triggers the bug, previews safe code auto-fixes with `--fix --diff`, generates runtime guards with `screenproof guard`, and can check a live page in Chromium with `--crawl <url>`.
+1. **Parse and detect your stack.** A shared parser reads TypeScript, TSX, Vue single-file components, Svelte components, and Prisma schemas into a common representation. It detects installed packages and code cues automatically, activating the matching framework plugins without config.
+2. **Run framework kernels through Bayleaf.** Modular framework plugins model how React render commits, Vue and Svelte reactivity, Solid signals, Angular effects, Next.js server boundaries, HTTP auth middleware, and database transactions behave. Each plugin extracts facts from your code and checks them against a verified Dafny kernel.
+3. **Discharge symbolic checks in Z3.** For problems that fit direct math or string solving, Screenproof calls Z3 directly. That covers zero-annotation TypeScript checks (division by zero, off-by-one reads, integer overflow, non-terminating loops), SSRF and path-traversal URL bypasses, spoofable origin guards, CSS stacking occlusion, and concurrent double-spend interleavings.
+4. **Explore state machines and exact intervals.** UI reducers and protocols go through finite-state model checking that explores reachable states and prints the shortest failing click or event sequence. Exact interval math checks color contrast and touch-target minimums across breakpoints.
+5. **Verify live rendered pages (optional).** Passing `--crawl <url>` opens the running app in Chromium (or a compatible CDP browser) to check layout shifts, obscured focus rings, overlapping elements, forced reflows, security headers, and `rAF` frame drops against real geometry.
 </Steps>
+
+Every result carries a proof level that says how Screenproof reached it: solver-proved (Bayleaf or Z3), model-checked, interval-proved, static data-flow, syntax pattern, property-checked by seeded fuzzing, or observed in a live browser. When a proof fails, a counterexample translator turns raw solver output into readable inputs, request orders, or bypass URLs.
+
+Those findings feed three day-to-day workflows:
+
+- **Safe auto-fixes:** `--fix --diff` generates syntax-tree patches you can inspect before applying.
+- **Fast repeats:** proof results and analysis artifacts are cached so `--watch` only re-checks what changed.
+- **Drift protection:** Screenproof checks its framework kernels every week against upstream npm releases so modeled behaviors stay accurate as frameworks evolve.
+
+### Built-in framework modules
+
+Each framework module is self-contained and activates automatically when matching packages appear in your project:
+
+<Details summary="All 12 built-in framework plugins">
+
+- **React:** batched updates, cross-component render loops, tearing external stores, transitions, hydration, and mutated reducer state.
+- **Expo:** screen and app-state cleanup, deep links, and offline sync queues.
+- **Vue:** lost reactivity when destructuring, impure computed getters, async watchers, and watcher loops.
+- **Svelte:** effect loops, unsafe raw state mutations, impure derived values, and lost tracking after `await`.
+- **SolidJS:** lost tracking on destructured props, impure memos, lost ownership after `await`, and missing cleanups.
+- **Angular:** leaked subscriptions, skipped change detection after mutations, impure computed signals, and effect loops.
+- **Effect:** uncancelled async races, missing dependencies, paused streams, and broken pagination.
+- **Exact:** state machine invariant proofs with shortest failing traces.
+- **Next.js:** missing auth on server actions, cross-tenant cache leaks, and swallowed redirects.
+- **HTTP servers:** Express, Fastify, Hono, Koa, and tRPC double responses, missing auth, and SSRF or path-traversal bypasses.
+- **Databases and queues:** Drizzle, SQL, Redis, Stripe, and BullMQ leaked transactions, TOCTOU double-spends, duplicate webhooks, and unreleased locks.
+- **Prisma:** escaped transaction clients, missing tenant filters, create races, and leaked secret fields.
+
+</Details>
+
+## The plugin and extension system
+
+Every built-in check runs through the same public APIs available to teams and library authors. There are four ways to extend Screenproof, ordered from lightest to deepest.
+
+### 1. Zero-plugin JSDoc contracts
+
+For internal helpers or published npm packages, you can annotate exported functions (or `.d.ts` files) with contract tags. Consumers get checks automatically with zero plugin code:
+
+- `@screenproof-cleanup`: call sites must capture and call the returned disposer in cleanup, `finally`, or `using`.
+- `@screenproof-no-destructure`: call sites must not destructure a reactive return value.
+- `@screenproof-pure`: the function body must not mutate globals or read clocks or randomness.
+- `@screenproof-invariant <expr>`: verifies supported linear and boolean invariants with Z3.
+
+```ts
+/**
+ * Subscribe to workspace events.
+ * @screenproof-cleanup
+ */
+export function watchWorkspace(id: string): () => void {
+  const unsubscribe = connect(id)
+  return () => unsubscribe()
+}
+```
+
+### 2. Custom solver-backed rules
+
+When you need a project-specific rule, write it in your Screenproof config using `defineRule` and `definePlugin`. Rules receive direct access to both Z3 (`ctx.smt.check`) and Bayleaf (`ctx.bayleaf.prove`), plus the project file graph and proof cache:
+
+```ts
+import { defineConfig, definePlugin, defineRule, presets } from '@ontoapp/screenproof'
+
+const retryFloorRule = defineRule({
+  id: 'custom/retry-floor-positive',
+  title: 'Retry backoff base must stay strictly positive',
+  category: 'correctness',
+  preset: presets.recommended,
+  defaultSeverity: 'error',
+  proofLevel: 'smt-proved',
+  needs: ['smt'],
+  appliesTo: (project) => project.files.some((f) => f.includes('retry')),
+  run: async (ctx) => {
+    const findings = []
+    for (const file of ctx.project.files) {
+      if (!file.includes('retry')) continue
+      const match = /baseMs\s*:\s*(-?\d+)/.exec(ctx.project.readFile(file) ?? '')
+      if (!match) continue
+      const query = `(declare-const base Int)\n(assert (= base ${match[1]}))\n(assert (not (> base 0)))\n(check-sat)`
+      const res = await ctx.smt.check(query)
+      if (res.status === 'sat') {
+        findings.push({
+          ruleId: ctx.ruleId,
+          severity: 'error' as const,
+          location: file,
+          message: `Retry baseMs=${match[1]} violates positive backoff.`,
+          proofLevel: 'smt-proved' as const,
+        })
+      }
+    }
+    return findings
+  },
+})
+
+export default defineConfig({
+  extends: [presets.recommended],
+  plugins: [definePlugin({ name: 'custom', version: '1.0.0', rules: [retryFloorRule] })],
+})
+```
+
+### 3. Custom framework plugins with Dafny kernels
+
+To model an internal framework or SDK at full depth, use `defineFrameworkPlugin` and `composeWithKernel` from `@ontoapp/screenproof/frameworks`. You write a small Dafny kernel describing valid states and transitions, extract obligations from TypeScript syntax trees, and verify them together:
+
+```ts
+import {
+  composeWithKernel,
+  defineFrameworkPlugin,
+  testFrameworkPlugin,
+} from '@ontoapp/screenproof/frameworks'
+
+export const myFrameworkPlugin = defineFrameworkPlugin({
+  id: 'my-framework',
+  displayName: 'My Framework',
+  phase: 'extract',
+  packages: ['my-framework'],
+  kernels: [{ id: 'my-framework/Kernel', moduleName: 'MyKernel', specPath: 'specs/MyKernel.dfy' }],
+  rules: [
+    {
+      id: 'my-framework/leak',
+      pack: 'framework/my-framework',
+      category: 'correctness',
+      severity: 'error',
+      proofLevel: 'smt-proved',
+      needs: ['ast', 'bayleaf'],
+      title: 'Missing cleanup',
+      remediation: 'Return a disposer.',
+    },
+  ],
+  cue: (ctx) => ctx.codeFiles.some((f) => f.code.includes('my-framework')),
+  verify: async (ctx) => {
+    await composeWithKernel({
+      kernelId: 'my-framework/Kernel',
+      userModuleName: 'Check',
+      userModuleSource: 'module Check { /* extracted obligation */ }',
+      ...(ctx.cache ? { cache: ctx.cache } : {}),
+    })
+    return { findings: [], proved: [], trustBoundary: [] }
+  },
+})
+
+await testFrameworkPlugin(myFrameworkPlugin, {
+  positive: [{ name: 'catches leak', files: [{ path: 'app.ts', code: '...' }], expectedRuleIds: ['my-framework/leak'] }],
+  negative: [{ name: 'passes clean', files: [{ path: 'clean.ts', code: '...' }] }],
+})
+```
+
+`testFrameworkPlugin` guards the whole lifecycle: it rejects vacuous specs (such as `assume` or trivial postconditions), verifies the kernel itself, checks that buggy fixtures emit clean counterexamples, and confirms clean fixtures pass with zero findings.
+
+### 4. Zero-config npm discovery and runtime contracts
+
+Library authors can bundle a Screenproof plugin right inside an npm package so consumers inherit checks on install:
+
+```json
+{
+  "name": "my-ui-lib",
+  "screenproof": "./dist/screenproof-plugin.js",
+  "exports": {
+    "./screenproof": "./dist/screenproof-plugin.js"
+  }
+}
+```
+
+When an app runs `screenproof check`, Screenproof discovers installed plugins automatically while blocking path and symlink escapes. Teams can disable discovery with `autoDiscoverPlugins: false`.
+
+For runtime conformance tests alongside static proofs, `@ontoapp/screenproof/contracts` provides browser-safe helpers (`verifyStoreContract`, `verifyReducerContract`, and `verifySignalContract`) that check snapshot stability, reducer purity, and glitch-free signal propagation.
 
 ## Real bugs that pass tsc and ESLint
 
@@ -114,13 +272,9 @@ Edit a snippet below and click **Run Screenproof** until it flips to **Proved**.
 
 <ScreenproofEditCheck />
 
-## Watch mode, linters, and browser checks
-
-- **Cached repeats:** Proof results are cached, so `--watch` stays fast on save.
-- **Pairs with ESLint and Oxlint:** `@ontoapp/screenproof/eslint` adds quick syntax hints in your editor while the CLI runs the deeper checks.
-- **Live browser checks:** Pass `--crawl <url>` against a running app in Chromium to catch layout shifts, contrast issues, overlapping elements, and `rAF` frame drops.
-
 ## Try it on your repo
+
+Screenproof pairs with ESLint or Oxlint via `@ontoapp/screenproof/eslint` for fast editor feedback while the CLI runs the deeper checks.
 
 <CodeGroup labels={['Bun', 'npm', 'CI & baselines']}>
   <CodeTab label="Bun" active>
@@ -155,28 +309,12 @@ bunx screenproof check src/ --format sarif > screenproof.sarif
   </CodeTab>
 </CodeGroup>
 
-<Details summary="Supported frameworks">
-
-- **React:** batched updates, render loops, tearing stores, transitions, hydration, and mutated state that skips re-renders.
-- **Expo:** screen cleanup, deep links, and offline sync queues.
-- **Vue:** dropped reactivity when destructuring, impure computed getters, async watchers, and watcher loops.
-- **Svelte:** effect loops, unsafe raw state mutations, impure derived values, and lost tracking after `await`.
-- **SolidJS:** lost tracking on destructured props, impure memos, lost ownership after `await`, and missing cleanups.
-- **Angular:** leaked subscriptions, skipped change detection after mutations, impure computed signals, and effect loops.
-- **Effect:** uncancelled async races, missing dependencies, paused streams, and broken pagination.
-- **State machines:** rules that break after a sequence of clicks or events, with the shortest failing trace.
-- **Next.js:** missing auth on server actions, data leaking between tenants in caches, and swallowed redirects.
-- **HTTP servers:** Express, Fastify, Hono, Koa, and tRPC double responses, missing auth, and SSRF and path-traversal bypasses.
-- **Databases and queues:** Drizzle, SQL, Redis, Stripe, and BullMQ leaked transactions, TOCTOU double-spends, duplicate webhooks, and unreleased locks.
-- **Prisma:** escaped transaction clients, missing tenant filters, race conditions on create, and leaked secret fields.
-
-</Details>
-
 <Embed
   src="https://www.onto.space/screenproof"
   title="onto.space/screenproof"
   aspect="16 / 10"
   clickToLoad
+  credentialless
   poster="/blog/screenproof-formal-verification-for-typescript/cover.png"
   posterAlt="Screenproof logo"
   launchLabel="Open interactive gallery"

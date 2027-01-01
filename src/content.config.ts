@@ -25,6 +25,7 @@ const blog = defineCollection({
     toc: z.boolean().default(true),
     draft: z.boolean().default(false),
     unlisted: z.boolean().default(false),
+    crossOriginIsolated: z.boolean().default(false),
   }),
 })
 

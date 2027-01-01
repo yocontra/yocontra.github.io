@@ -34,12 +34,15 @@ const { width = 'wide' } = Astro.props
 
   <div class="ed-box">
     <label class="sr-only" for="sp-edit-area">Editable TypeScript challenge</label>
+    <pre class="ed-highlight" aria-hidden="true"><code data-ed-highlight></code></pre>
     <textarea
       id="sp-edit-area"
       class="ed-textarea"
       data-ed-area
       spellcheck="false"
-      rows="7"
+      autocapitalize="off"
+      autocomplete="off"
+      rows="6"
     ></textarea>
   </div>
 
@@ -59,6 +62,8 @@ const { width = 'wide' } = Astro.props
 </section>
 
 <script>
+  import { highlightCode } from '~/lib/code-highlight.ts'
+
   type ChallengeId = 'div' | 'origin' | 'escrow'
 
   interface CheckResult {
@@ -241,10 +246,23 @@ const { width = 'wide' } = Astro.props
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-sp-edit]')) {
     const area = root.querySelector<HTMLTextAreaElement>('[data-ed-area]')
+    const highlight = root.querySelector<HTMLElement>('[data-ed-highlight]')
+    const highlightPre = highlight?.parentElement ?? null
     const badge = root.querySelector<HTMLElement>('[data-ed-badge]')
     const output = root.querySelector<HTMLElement>('[data-ed-output]')
     const hintEl = root.querySelector<HTMLElement>('[data-ed-hint]')
     let current: Challenge = CHALLENGES[0] as Challenge
+
+    const syncHighlight = (): void => {
+      if (!(area && highlight)) {
+        return
+      }
+      highlight.innerHTML = `${highlightCode(area.value, 'ts')}\n`
+      if (highlightPre) {
+        highlightPre.scrollTop = area.scrollTop
+        highlightPre.scrollLeft = area.scrollLeft
+      }
+    }
 
     const renderResult = (res: CheckResult): void => {
       if (badge) {
@@ -264,6 +282,7 @@ const { width = 'wide' } = Astro.props
       }
       current = next
       area.value = current.starter
+      syncHighlight()
       if (hintEl) {
         hintEl.hidden = true
         hintEl.textContent = `Hint: ${current.hint}`
@@ -275,6 +294,16 @@ const { width = 'wide' } = Astro.props
     }
 
     loadChallenge('div')
+
+    if (area) {
+      area.addEventListener('input', syncHighlight)
+      area.addEventListener('scroll', () => {
+        if (highlightPre) {
+          highlightPre.scrollTop = area.scrollTop
+          highlightPre.scrollLeft = area.scrollLeft
+        }
+      })
+    }
 
     root.addEventListener('click', (event) => {
       const target = event.target
@@ -300,9 +329,11 @@ const { width = 'wide' } = Astro.props
         hintEl.hidden = !hintEl.hidden
       } else if (action === 'solve') {
         area.value = current.solution
+        syncHighlight()
         renderResult(current.check(area.value))
       } else if (action === 'reset') {
         area.value = current.starter
+        syncHighlight()
         if (hintEl) {
           hintEl.hidden = true
         }
@@ -383,22 +414,60 @@ const { width = 'wide' } = Astro.props
   }
 
   .ed-box {
+    display: grid;
     border-radius: 10px;
     border: 1px solid var(--line);
-    background: oklch(0.11 0.01 var(--accent-h));
+    background: #0d1117;
     overflow: hidden;
   }
 
-  .ed-textarea {
-    display: block;
+  .sp-edit pre.ed-highlight,
+  .sp-edit .ed-textarea {
+    grid-area: 1 / 1;
+    box-sizing: border-box;
     width: 100%;
+    min-height: 9rem;
+    margin: 0;
     padding: 0.85rem 0.95rem;
     border: 0;
-    background: transparent;
-    color: var(--fg);
+    border-radius: 0;
     font: 400 0.84rem / 1.55 var(--font-mono);
-    resize: vertical;
+    letter-spacing: 0;
     tab-size: 2;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+
+  .sp-edit pre.ed-highlight {
+    pointer-events: none;
+    overflow: hidden;
+    color: #e6edf3;
+    background: transparent;
+  }
+
+  .sp-edit pre.ed-highlight code {
+    display: block;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    white-space: inherit;
+  }
+
+  .sp-edit .ed-textarea {
+    position: relative;
+    overflow: auto;
+    resize: none;
+    background: transparent;
+    color: transparent;
+    caret-color: #e6edf3;
+  }
+
+  .ed-textarea::selection {
+    background: oklch(0.65 0.16 var(--post-hue, var(--accent-h)) / 0.35);
+    color: transparent;
   }
 
   .ed-textarea:focus {

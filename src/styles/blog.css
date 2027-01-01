@@ -221,6 +221,38 @@
   padding: 0;
 }
 
+/* Shared token palette matching Shiki's github-dark-default for interactive widgets. */
+.tok-cmt {
+  color: #8b949e;
+  font-style: italic;
+}
+
+.tok-contract {
+  color: #d2a8ff;
+}
+
+.tok-kw,
+.tok-op {
+  color: #ff7b72;
+}
+
+.tok-str {
+  color: #a5d6ff;
+}
+
+.tok-num,
+.tok-prop {
+  color: #79c0ff;
+}
+
+.tok-fn {
+  color: #d2a8ff;
+}
+
+.tok-tag {
+  color: #7ee787;
+}
+
 .copy-btn {
   padding: 0.35em 0.75em;
   border-radius: 999px;
