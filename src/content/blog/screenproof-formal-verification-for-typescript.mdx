@@ -27,7 +27,7 @@ import ScreenproofEditCheck from '~/components/blog/ScreenproofEditCheck.astro'
 import Steps from '~/components/blog/Steps.astro'
 
 <Callout kind="tldr">
-Point `bunx screenproof check src/` at any TypeScript repo with no annotations and no config. Screenproof models your stack, runs solver-backed checks through bundled Bayleaf and Z3, and prints the exact inputs or steps that break your code.
+Point `bunx screenproof check src/` at any TypeScript repo with no annotations and no config. Screenproof is a bug finder first: it uses formal verification (bundled Bayleaf and Z3) for much of its analysis, alongside static data-flow checks, seeded fuzzing, deterministic simulation with Tear, and live browser checks, printing the exact inputs or steps that break your code.
 </Callout>
 
 ## What formal verification is (and why it's useful)
@@ -71,7 +71,7 @@ To remove the speed bottleneck, we rewrote Dafny in pure Rust as [Bayleaf](https
   </div>
 </Compare>
 
-Speed alone doesn't convince developers to write specs by hand. Most teams don't want to author proofs; they want to find bugs. We built [Screenproof](https://www.onto.space/screenproof) as a superset of LemmaScript: your existing `//@` annotations still compile and verify through Bayleaf, and automatic checks run across the rest of your app with zero annotations.
+Speed alone doesn't convince developers to write specs by hand. Most teams don't want to author proofs; they want to find bugs. We built [Screenproof](https://www.onto.space/screenproof) as a bug finder first, not solely a formal verification tool. It remains a superset of LemmaScript (your existing `//@` annotations still compile and verify through Bayleaf), while pairing solvers with practical bug-finding methods automatically across the rest of your app.
 
 <Embed
   src="https://ontospace.github.io/bayleaf/"
@@ -86,13 +86,13 @@ Speed alone doesn't convince developers to write specs by hand. Most teams don't
 
 ## How Screenproof works under the hood
 
-Screenproof is not a single linter rule engine or a thin wrapper around Dafny. It is a multi-engine verification pipeline that detects what your app uses, routes each file to the right analyzer, and attaches an explicit proof level to every finding.
+Screenproof isn't solely formal verification. Formal solvers handle the properties where proofs pay off, while static data-flow and taint passes, seeded fuzzing, deterministic simulation through Tear (via the optional `@anomaly/tear` peer package, with a seeded fallback when absent), and live browser checks catch the bugs that don't fit neatly into a solver. Every finding carries an explicit proof level so you know which engine produced it.
 
 <Steps>
 1. **Parse and detect your stack.** A shared parser reads TypeScript, TSX, Vue single-file components, Svelte components, and Prisma schemas into a common representation. It detects installed packages and code cues automatically, activating the matching framework plugins without config.
 2. **Run framework kernels through Bayleaf.** Modular framework plugins model how React render commits, Vue and Svelte reactivity, Solid signals, Angular effects, Next.js server boundaries, HTTP auth middleware, and database transactions behave. Each plugin extracts facts from your code and checks them against a verified Dafny kernel.
 3. **Discharge symbolic checks in Z3.** For problems that fit direct math or string solving, Screenproof calls Z3 directly. That covers zero-annotation TypeScript checks (division by zero, off-by-one reads, integer overflow, non-terminating loops), SSRF and path-traversal URL bypasses, spoofable origin guards, CSS stacking occlusion, and concurrent double-spend interleavings.
-4. **Explore state machines and exact intervals.** UI reducers and protocols go through finite-state model checking that explores reachable states and prints the shortest failing click or event sequence. Exact interval math checks color contrast and touch-target minimums across breakpoints.
+4. **Combine static passes, simulation, and model checking.** Fast data-flow, taint, and purity passes catch leaks and unsafe patterns across files. UI reducers and protocols go through finite-state model checking that prints the shortest failing click or event sequence. Seeded fuzzing shrinks failing inputs, deterministic simulation runs reproducible scenarios through Tear, and exact interval math checks contrast and touch-target minimums.
 5. **Verify live rendered pages (optional).** Passing `--crawl <url>` opens the running app in Chromium (or a compatible CDP browser) to check layout shifts, obscured focus rings, overlapping elements, forced reflows, security headers, and `rAF` frame drops against real geometry.
 </Steps>
 
