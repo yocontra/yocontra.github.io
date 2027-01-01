@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 430" role="img" aria-labelledby="title description">
+  <title id="title">Screenproof multi-engine bug-finding architecture</title>
+  <desc id="description">A shared parser reads TypeScript, TSX, Vue, Svelte, Prisma, SQL, and optional contracts from your repo, routes each bug class across Bayleaf Dafny kernels, Z3, static data-flow, statechart model checking, seeded fuzzing with Tear, and an optional live browser oracle, and outputs concrete failing traces with explicit proof levels and previewable fixes.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop stop-color="#171526"/>
+      <stop offset="1" stop-color="#0d0c18"/>
+    </linearGradient>
+    <marker id="violet-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#c4b5fd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="mint-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#72ead1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #f1f5fa; }
+      .title { font-size: 23px; font-weight: 750; }
+      .subtitle { font-size: 13px; fill: #a8b0c9; }
+      .heading { font-size: 15.5px; font-weight: 700; }
+      .label { font-size: 13px; font-weight: 650; }
+      .body { font-size: 11.8px; fill: #bfc7dc; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; }
+      .violet { fill: #c4b5fd; }
+      .sky { fill: #93c5fd; }
+      .mint { fill: #72ead1; }
+      .amber { fill: #ffcd80; }
+      .rose { fill: #fda4af; }
+      .line { fill: none; stroke-width: 1.9; }
+      .anim-dot, .anim-ring { pointer-events: none; opacity: 0; }
+      @keyframes flow-in-a {
+        0%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        4% { opacity: 1; }
+        16% { transform: translate(34px, 0px); opacity: 1; }
+        20%, 99% { transform: translate(34px, 0px); opacity: 0; }
+      }
+      @keyframes pulse-1 {
+        0%, 14%, 34%, 100% { opacity: 0; }
+        20%, 28% { opacity: 0.9; }
+      }
+      @keyframes pulse-2 {
+        0%, 30%, 50%, 100% { opacity: 0; }
+        36%, 44% { opacity: 0.9; }
+      }
+      @keyframes pulse-3 {
+        0%, 46%, 66%, 100% { opacity: 0; }
+        52%, 60% { opacity: 0.9; }
+      }
+      @keyframes flow-out {
+        0%, 58%, 100% { transform: translate(0px, 0px); opacity: 0; }
+        62% { opacity: 1; }
+        74% { transform: translate(34px, 0px); opacity: 1; }
+        78%, 99% { transform: translate(34px, 0px); opacity: 0; }
+      }
+      @keyframes pulse-out {
+        0%, 72%, 94%, 100% { opacity: 0; }
+        78%, 88% { opacity: 0.9; }
+      }
+      .dot-in-1 { animation: flow-in-a 7.5s ease-in-out infinite; }
+      .dot-in-2 { animation: flow-in-a 7.5s ease-in-out 0.35s infinite; }
+      .ring-1 { animation: pulse-1 7.5s ease-in-out infinite; }
+      .ring-2 { animation: pulse-2 7.5s ease-in-out infinite; }
+      .ring-3 { animation: pulse-3 7.5s ease-in-out infinite; }
+      .dot-out-1 { animation: flow-out 7.5s ease-in-out infinite; }
+      .dot-out-2 { animation: flow-out 7.5s ease-in-out 0.25s infinite; }
+      .ring-out { animation: pulse-out 7.5s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .anim-dot, .anim-ring { display: none; }
+      }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="798" height="428" rx="20" fill="url(#bg)" stroke="#393259"/>
+  <text x="26" y="40" class="title">Screenproof routes each bug class to the right engine</text>
+  <text x="26" y="62" class="subtitle">A shared parser feeds formal solvers, static passes, simulation, and optional live browser checks.</text>
+
+  <!-- Column 1: Your Repo -->
+  <rect x="24" y="88" width="188" height="318" rx="14" fill="#181b2e" stroke="#41486b"/>
+  <text x="40" y="114" class="heading">Your Repo</text>
+
+  <rect x="36" y="130" width="164" height="58" rx="9" fill="#111424" stroke="#48517a"/>
+  <text x="48" y="153" class="label sky">TypeScript &amp; TSX</text>
+  <text x="48" y="172" class="body">Zero annotations needed</text>
+
+  <rect x="36" y="200" width="164" height="58" rx="9" fill="#111424" stroke="#48517a"/>
+  <text x="48" y="223" class="label sky">Vue &amp; Svelte</text>
+  <text x="48" y="242" class="body">Components &amp; reactivity</text>
+
+  <rect x="36" y="270" width="164" height="58" rx="9" fill="#111424" stroke="#48517a"/>
+  <text x="48" y="293" class="label sky">Prisma &amp; SQL</text>
+  <text x="48" y="312" class="body">Schemas &amp; transactions</text>
+
+  <rect x="36" y="340" width="164" height="52" rx="9" fill="#1d1831" stroke="#624f9e" stroke-dasharray="4 3"/>
+  <text x="48" y="362" class="label violet">//@ &amp; JSDoc tags</text>
+  <text x="48" y="379" class="body">Optional custom rules</text>
+
+  <!-- Arrows: Repo -> Router -->
+  <path d="M212 159H244" class="line" stroke="#c4b5fd" marker-end="url(#violet-arrow)"/>
+  <path d="M212 229H244" class="line" stroke="#c4b5fd" marker-end="url(#violet-arrow)"/>
+  <path d="M212 299H244" class="line" stroke="#c4b5fd" marker-end="url(#violet-arrow)"/>
+  <path d="M212 366H244" class="line" stroke="#c4b5fd" marker-end="url(#violet-arrow)"/>
+  <circle cx="212" cy="159" r="3" fill="#c4b5fd" class="anim-dot dot-in-1"/>
+  <circle cx="212" cy="229" r="3" fill="#c4b5fd" class="anim-dot dot-in-2"/>
+
+  <!-- Column 2: Multi-Engine Router -->
+  <rect x="252" y="88" width="302" height="318" rx="14" fill="#1c1630" stroke="#5b4991"/>
+  <text x="268" y="114" class="heading">Multi-Engine Router</text>
+
+  <rect x="264" y="130" width="278" height="58" rx="9" fill="#130f22" stroke="#6c56ad"/>
+  <rect x="264" y="130" width="278" height="58" rx="9" fill="none" stroke="#c4b5fd" stroke-width="2" class="anim-ring ring-1"/>
+  <text x="276" y="153" class="label violet">1. Bayleaf (Dafny kernels)</text>
+  <text x="276" y="172" class="body">12 framework models + //@ contracts</text>
+
+  <rect x="264" y="200" width="278" height="58" rx="9" fill="#130f22" stroke="#6c56ad"/>
+  <rect x="264" y="200" width="278" height="58" rx="9" fill="none" stroke="#93c5fd" stroke-width="2" class="anim-ring ring-2"/>
+  <text x="276" y="223" class="label sky">2. Z3 Symbolic Solver</text>
+  <text x="276" y="242" class="body">Math, strings, CSS stacking, DB races</text>
+
+  <rect x="264" y="270" width="278" height="58" rx="9" fill="#130f22" stroke="#45736e"/>
+  <rect x="264" y="270" width="278" height="58" rx="9" fill="none" stroke="#72ead1" stroke-width="2" class="anim-ring ring-3"/>
+  <text x="276" y="293" class="label mint">3. Static, Model Check &amp; Tear</text>
+  <text x="276" y="312" class="body">Data-flow, statecharts, fuzzing, DST</text>
+
+  <rect x="264" y="340" width="278" height="52" rx="9" fill="#130f22" stroke="#7d643e"/>
+  <text x="276" y="362" class="label amber">4. Live Browser Oracle</text>
+  <text x="276" y="379" class="body">--crawl geometry, focus, CLS, rAF</text>
+
+  <!-- Arrows: Router -> Output -->
+  <path d="M554 198H586" class="line" stroke="#72ead1" marker-end="url(#mint-arrow)"/>
+  <path d="M554 322H586" class="line" stroke="#72ead1" marker-end="url(#mint-arrow)"/>
+  <circle cx="554" cy="198" r="3" fill="#72ead1" class="anim-dot dot-out-1"/>
+  <circle cx="554" cy="322" r="3" fill="#72ead1" class="anim-dot dot-out-2"/>
+
+  <!-- Column 3: Actionable Output -->
+  <rect x="594" y="88" width="182" height="318" rx="14" fill="#122629" stroke="#366360"/>
+  <text x="610" y="114" class="heading">Actionable Output</text>
+
+  <rect x="606" y="138" width="158" height="108" rx="9" fill="#0d1b1e" stroke="#8a444d"/>
+  <rect x="606" y="138" width="158" height="108" rx="9" fill="none" stroke="#fda4af" stroke-width="2" class="anim-ring ring-out"/>
+  <text x="618" y="164" class="label rose">Concrete Trace</text>
+  <text x="618" y="186" class="body">Exact failing input,</text>
+  <text x="618" y="204" class="body">attacker bypass URL,</text>
+  <text x="618" y="222" class="body">or shortest click path</text>
+
+  <rect x="606" y="262" width="158" height="122" rx="9" fill="#0d1b1e" stroke="#3b716d"/>
+  <text x="618" y="288" class="label mint">Proof Level + Fix</text>
+  <text x="618" y="310" class="body">Exact engine verdict</text>
+  <text x="618" y="328" class="body">Previewable AST patch</text>
+  <text x="618" y="346" class="body mono">--fix --diff</text>
+  <text x="618" y="364" class="body">SARIF &amp; cached --watch</text>
+</svg>
