@@ -19,6 +19,10 @@ import CodeGroup from '~/components/blog/CodeGroup.astro'
 import CodeTab from '~/components/blog/CodeTab.astro'
 import Compare from '~/components/blog/Compare.astro'
 import Details from '~/components/blog/Details.astro'
+import Embed from '~/components/blog/Embed.astro'
+import FormalVerificationDemo from '~/components/blog/FormalVerificationDemo.astro'
+import ScreenproofBugLab from '~/components/blog/ScreenproofBugLab.astro'
+import ScreenproofEditCheck from '~/components/blog/ScreenproofEditCheck.astro'
 import Steps from '~/components/blog/Steps.astro'
 
 <Callout kind="tldr">
@@ -30,6 +34,8 @@ Point `bunx screenproof check src/` at any TypeScript repo with no annotations a
 Unit tests only check the specific cases you thought to write, and linters inspect syntax patterns one line at a time. Formal verification turns your code into math and hands it to a solver that checks every reachable input or state sequence. It either proves a rule holds or hands back the exact input that breaks it.
 
 That matters because the worst production bugs are the ones you'd never think to write a test for: two checkout requests draining a wallet past zero at the same time, a React render loop split across two files, an origin check an attacker can fool, or a weird sequence of clicks that breaks a tab strip. Formal verification catches those before your users do.
+
+<FormalVerificationDemo />
 
 ## The wall we hit with LemmaScript
 
@@ -73,6 +79,16 @@ Bayleaf is a drop-in replacement for Dafny with Z3 built in. Its npm package (`@
 
 Bundling Bayleaf (with Z3 inside) inside Screenproof gives developers both Dafny proofs and Z3 solving as a normal dev dependency. No .NET install and no separate Z3 setup.
 
+<Embed
+  src="https://ontospace.github.io/bayleaf/"
+  title="Bayleaf playground"
+  aspect="16 / 10"
+  clickToLoad
+  launchLabel="Launch Bayleaf playground"
+  launchNote="Runs Dafny in your browser using Bayleaf's WebAssembly fallback."
+  caption="Try Bayleaf directly in the browser."
+/>
+
 ## Then we focused on finding bugs
 
 Speed alone doesn't convince anyone to annotate an entire app by hand. Most developers don't care about writing proofs; they care about finding bugs. We built [Screenproof](https://www.onto.space/screenproof) around that goal: point one command at an existing TypeScript repo and catch the subtle bugs that pass the TypeScript compiler, ESLint, and unit tests.
@@ -88,161 +104,15 @@ Screenproof is a superset of LemmaScript, not a rejection of manual contracts. Y
 
 ## Real bugs that pass tsc and ESLint
 
-Every snippet below compiles cleanly and passes standard lint rules. You can step through an interactive walkthrough at [onto.space/screenproof](https://www.onto.space/screenproof).
+Every bug below compiles cleanly and passes standard lint rules. Click the line you think is broken, trigger the bug live, and toggle the fix. You can also explore the full gallery at [onto.space/screenproof](https://www.onto.space/screenproof).
 
-<CodeGroup labels={['Plain TypeScript', 'DB double-spend', 'React render loop', 'State machine', 'Optional //@']}>
-  <CodeTab label="Plain TypeScript" active>
+<ScreenproofBugLab />
 
-```ts
-// No annotations required
-export function prorateDailyCharge(totalCents: number, billingDays: number): number {
-  if (billingDays >= 0) {
-    return totalCents / billingDays
-  }
-  return 0
-}
+## Try fixing one yourself
 
-export function seatTierLabel(tiers: readonly string[]): string {
-  return tiers[tiers.length]!
-}
+Edit a snippet below and click **Run Screenproof** until it flips to **Proved**.
 
-export function lookupCustomerDiscount(discounts: Map<string, number>, customerId: string): number {
-  return discounts.get(customerId)!
-}
-
-export function retrySettlementWindow(pendingIds: readonly string[]): void {
-  while (pendingIds.length > 0) {
-    console.warn(pendingIds[0])
-  }
-}
-```
-
-```text
-error [ts/div-by-zero]:16:12            counterexample: billingDays = 0
-error [ts/bounds-out-of-range]:22:10    counterexample: tiers.length = 0, index = 0
-error [ts/unsafe-non-null-assertion]:26 discounts.get(customerId) without discounts.has(...)
-error [ts/non-termination]:34:3         pendingIds is never mutated or shrunk
-```
-
-  </CodeTab>
-  <CodeTab label="DB double-spend">
-
-```ts
-export async function checkoutCredits(prisma: PrismaClient, userId: string, amount: number) {
-  const wallet = await prisma.wallet.findUnique({ where: { id: userId } })
-  if (!wallet || wallet.balance < amount) {
-    throw new Error("Insufficient balance")
-  }
-  await prisma.wallet.update({
-    where: { id: userId },
-    data: { balance: { decrement: amount } },
-  })
-}
-
-export async function handleStripeWebhook(stripe: Stripe, prisma: PrismaClient, rawBody: string, sig: string, secret: string) {
-  const event = stripe.webhooks.constructEvent(rawBody, sig, secret)
-  if (event.type === "checkout.session.completed") {
-    await prisma.order.create({ data: { externalId: event.id, status: "paid" } })
-  }
-}
-```
-
-```text
-error [db/toctou-double-spend]:10
-  Initial balance 100; requests A=70 and B=70 both read 100, pass check, and update balance to -40.
-
-error [db/webhook-non-idempotent]:16
-  Redelivering the same webhook event runs the state mutation twice because no event ID is checked.
-```
-
-  </CodeTab>
-  <CodeTab label="React render loop">
-
-```tsx
-// SearchPage.tsx
-export const SearchPage = () => {
-  const [filters, setFilters] = useState<SearchFilters>({ page: 1, q: "" })
-  const totalPages = 0
-  return <FilterBar filters={filters} totalPages={totalPages} onFiltersChange={(next) => setFilters({ ...next })} />
-}
-
-// FilterBar.tsx (passes exhaustive-deps in isolation)
-export const FilterBar = ({ filters, totalPages, onFiltersChange }: FilterBarProps) => {
-  useEffect(() => {
-    if (totalPages === 0 && filters.page === 1) {
-      onFiltersChange({ ...filters, page: 1 })
-    }
-  }, [filters, totalPages, onFiltersChange])
-  return <div>{filters.page}</div>
-}
-```
-
-```text
-error [deep/react/react-tree-ping-pong-divergence]
-  Cycle: SearchPage -> FilterBar
-  Cause: fresh object, array, or closure breaks Object.is bailout every commit.
-```
-
-  </CodeTab>
-  <CodeTab label="State machine">
-
-```ts
-export const init = (): State => ({ count: 1, selected: 0 })
-
-export const update = (state: State, msg: Msg): { readonly state: State } => {
-  if (msg.kind === "open") {
-    return { state: { count: state.count + 1, selected: state.selected } }
-  }
-  if (msg.kind === "close") {
-    const nextCount = state.count > 1 ? state.count - 1 : 1
-    return { state: { count: nextCount, selected: state.selected } }
-  }
-  const nextSelected = state.selected + 1 < state.count ? state.selected + 1 : state.selected
-  return { state: { count: state.count, selected: nextSelected } }
-}
-
-export const invariant = (state: State): boolean =>
-  state.count >= 1 && state.selected >= 0 && state.selected < state.count
-```
-
-```text
-error [prove/refuted]
-  Invariant violated after message "close".
-  Start  { count: 1, selected: 0 }
-    -> open        { count: 2, selected: 0 }
-    -> selectNext  { count: 2, selected: 1 }
-    -> close       { count: 1, selected: 1 }  <- violated
-```
-
-  </CodeTab>
-  <CodeTab label="Optional //@">
-
-```ts
-// Proved: fee never exceeds amountCents
-export function allocatePlatformFee(amountCents: number): number {
-  //@ requires amountCents >= 0
-  //@ ensures \result >= 0 && \result <= amountCents
-  if (amountCents < 100) {
-    return 0
-  }
-  return (amountCents - (amountCents % 10)) / 10
-}
-
-// Refuted: odd amounts lose 1 cent
-export function splitEscrow(totalCents: number): number {
-  //@ requires totalCents >= 0
-  //@ ensures \result + \result == totalCents
-  return (totalCents - (totalCents % 2)) / 2
-}
-```
-
-```text
-error [ts/contract-violation]:18:1 Contract violation in splitEscrow
-Proved: allocatePlatformFee
-```
-
-  </CodeTab>
-</CodeGroup>
+<ScreenproofEditCheck />
 
 ## Watch mode, linters, and browser checks
 
@@ -301,6 +171,18 @@ bunx screenproof check src/ --format sarif > screenproof.sarif
 - **Prisma:** escaped transaction clients, missing tenant filters, race conditions on create, and leaked secret fields.
 
 </Details>
+
+<Embed
+  src="https://www.onto.space/screenproof"
+  title="onto.space/screenproof"
+  aspect="16 / 10"
+  clickToLoad
+  poster="/blog/screenproof-formal-verification-for-typescript/cover.png"
+  posterAlt="Screenproof logo"
+  launchLabel="Open interactive gallery"
+  launchNote="Browse all interactive Screenproof examples on onto.space."
+  caption="Explore the full interactive walkthrough on onto.space."
+/>
 
 - **Interactive walkthrough:** [onto.space/screenproof](https://www.onto.space/screenproof)
 - **Screenproof source (MIT):** [github.com/ontospace/screenproof](https://github.com/ontospace/screenproof)

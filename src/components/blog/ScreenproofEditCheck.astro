@@ -1,0 +1,469 @@
+---
+interface Props {
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const { width = 'wide' } = Astro.props
+---
+
+<section
+  class="blog-breakout sp-edit"
+  data-width={width}
+  data-sp-edit
+  aria-label="Editable Screenproof verification sandbox"
+>
+  <div class="ed-head">
+    <div>
+      <p class="ed-kicker">Try Fixing One Yourself</p>
+      <p class="ed-title">Edit the code until Screenproof flips to Proved</p>
+    </div>
+    <span class="ed-badge" data-ed-badge data-tone="bad">Refuted</span>
+  </div>
+
+  <div class="ed-tabs" role="tablist" aria-label="Coding challenges">
+    <button type="button" class="ed-tab" role="tab" aria-selected="true" data-ed-tab="div">
+      1. Divide by zero
+    </button>
+    <button type="button" class="ed-tab" role="tab" aria-selected="false" data-ed-tab="origin">
+      2. Origin bypass
+    </button>
+    <button type="button" class="ed-tab" role="tab" aria-selected="false" data-ed-tab="escrow">
+      3. Escrow //@
+    </button>
+  </div>
+
+  <div class="ed-box">
+    <label class="sr-only" for="sp-edit-area">Editable TypeScript challenge</label>
+    <textarea
+      id="sp-edit-area"
+      class="ed-textarea"
+      data-ed-area
+      spellcheck="false"
+      rows="7"
+    ></textarea>
+  </div>
+
+  <div class="ed-controls">
+    <div class="ed-actions">
+      <button type="button" class="ed-btn is-primary" data-ed-action="check">
+        Run Screenproof
+      </button>
+      <button type="button" class="ed-btn" data-ed-action="hint">Hint</button>
+      <button type="button" class="ed-btn" data-ed-action="solve">Show fix</button>
+      <button type="button" class="ed-btn is-ghost" data-ed-action="reset">Reset</button>
+    </div>
+  </div>
+
+  <div class="ed-output" data-ed-output data-tone="bad" role="status" aria-live="polite"></div>
+  <p class="ed-hint" data-ed-hint hidden></p>
+</section>
+
+<script>
+  type ChallengeId = 'div' | 'origin' | 'escrow'
+
+  interface CheckResult {
+    readonly ok: boolean
+    readonly badge: string
+    readonly message: string
+  }
+
+  interface Challenge {
+    readonly id: ChallengeId
+    readonly starter: string
+    readonly solution: string
+    readonly hint: string
+    readonly check: (code: string) => CheckResult
+  }
+
+  const WS_RE = /\s+/gu
+  const DIV_GT_ZERO_RE = /billingDays\s*>\s*0/u
+  const DIV_NE_ZERO_RE = /billingDays\s*!==?\s*0/u
+  const DIV_LE_RETURN_RE = /if\s*\(\s*billingDays\s*<=?\s*0\s*\)\s*\{?\s*return\b/u
+  const DIV_EQ_RETURN_RE = /if\s*\(\s*billingDays\s*===?\s*0\s*\)\s*\{?\s*return\b/u
+  const DIV_MAX_ONE_RE = /Math\.max\(\s*1\s*,\s*billingDays\s*\)/u
+
+  const INCLUDES_RE = /\.includes\s*\(/u
+  const STARTS_WITH_RE = /\.startsWith\s*\(/u
+  const ORIGIN_EQ_LEFT_RE = /[=]==?\s*["']https:\/\/app\.example\.com["']/u
+  const ORIGIN_EQ_RIGHT_RE = /["']https:\/\/app\.example\.com["']\s*===?/u
+  const ORIGIN_NEW_URL_RE =
+    /new URL\(\s*origin\s*\)\.origin\s*===?\s*["']https:\/\/app\.example\.com["']/u
+  const ORIGIN_ALLOWLIST_RE = /ALLOWED_ORIGINS\.has\(\s*origin\s*\)/u
+  const ORIGIN_DOMAIN_RE = /app\.example\.com/u
+  const ORIGIN_HTTPS_RE = /https:\/\//u
+
+  const ESCROW_EVEN_REQ_RE = /requires[^\n]*totalCents\s*%\s*2\s*===?\s*0/u
+  const ESCROW_MUL_LE_RE = /ensures[^\n]*\\result\s*\*\s*2\s*<=\s*totalCents/u
+  const ESCROW_ADD_LE_RE = /ensures[^\n]*\\result\s*\+\s*\\result\s*<=\s*totalCents/u
+  const ESCROW_MOD_RE = /ensures[^\n]*totalCents\s*%\s*2/u
+
+  const CHALLENGES: readonly Challenge[] = [
+    {
+      id: 'div',
+      starter: [
+        'export function prorateDailyCharge(totalCents: number, billingDays: number): number {',
+        '  if (billingDays >= 0) {',
+        '    return totalCents / billingDays',
+        '  }',
+        '  return 0',
+        '}',
+      ].join('\n'),
+      solution: [
+        'export function prorateDailyCharge(totalCents: number, billingDays: number): number {',
+        '  if (billingDays > 0) {',
+        '    return totalCents / billingDays',
+        '  }',
+        '  return 0',
+        '}',
+      ].join('\n'),
+      hint: 'Change billingDays >= 0 so billingDays === 0 cannot reach the division.',
+      check: (code) => {
+        const compact = code.replaceAll(WS_RE, ' ')
+        const safe =
+          DIV_GT_ZERO_RE.test(compact) ||
+          DIV_NE_ZERO_RE.test(compact) ||
+          DIV_LE_RETURN_RE.test(compact) ||
+          DIV_EQ_RETURN_RE.test(compact) ||
+          DIV_MAX_ONE_RE.test(compact)
+        if (safe) {
+          return {
+            ok: true,
+            badge: 'Proved',
+            message:
+              'Proved [ts/div-by-zero]: divisor billingDays is strictly non-zero on division path.',
+          }
+        }
+        return {
+          ok: false,
+          badge: 'Refuted',
+          message:
+            'error [ts/div-by-zero]: divisor billingDays can still be 0.\ncounterexample: billingDays = 0, totalCents = 100',
+        }
+      },
+    },
+    {
+      id: 'origin',
+      starter: [
+        'export function isAllowedOrigin(origin: string): boolean {',
+        '  return origin.includes("app.example.com")',
+        '}',
+      ].join('\n'),
+      solution: [
+        'export function isAllowedOrigin(origin: string): boolean {',
+        '  return origin === "https://app.example.com"',
+        '}',
+      ].join('\n'),
+      hint: 'Compare the exact origin string (including https://) instead of substring matching.',
+      check: (code) => {
+        if (INCLUDES_RE.test(code)) {
+          return {
+            ok: false,
+            badge: 'Refuted',
+            message:
+              'error [core/postmessage-sandbox]: origin.includes(...) accepts untrusted origins.\ncounterexample: https://evil.test/app.example.com',
+          }
+        }
+        if (STARTS_WITH_RE.test(code)) {
+          return {
+            ok: false,
+            badge: 'Refuted',
+            message:
+              'error [core/postmessage-sandbox]: origin.startsWith(...) accepts lookalike subdomains.\ncounterexample: https://app.example.com.attacker.test',
+          }
+        }
+        const exact =
+          ORIGIN_EQ_LEFT_RE.test(code) ||
+          ORIGIN_EQ_RIGHT_RE.test(code) ||
+          ORIGIN_NEW_URL_RE.test(code) ||
+          ORIGIN_ALLOWLIST_RE.test(code)
+        if (exact) {
+          return {
+            ok: true,
+            badge: 'Proved',
+            message:
+              'Proved [core/postmessage-sandbox]: only exact origin https://app.example.com is accepted.',
+          }
+        }
+        if (ORIGIN_DOMAIN_RE.test(code) && !ORIGIN_HTTPS_RE.test(code)) {
+          return {
+            ok: false,
+            badge: 'Refuted',
+            message:
+              'error [core/postmessage-sandbox]: missing https:// scheme check.\ncounterexample: http://app.example.com',
+          }
+        }
+        return {
+          ok: false,
+          badge: 'Refuted',
+          message:
+            'error [core/postmessage-sandbox]: check origin === "https://app.example.com" (or parse with new URL(origin).origin).',
+        }
+      },
+    },
+    {
+      id: 'escrow',
+      starter: [
+        'export function splitEscrow(totalCents: number): number {',
+        '  //@ requires totalCents >= 0',
+        '  //@ ensures \\result + \\result == totalCents',
+        '  return (totalCents - (totalCents % 2)) / 2',
+        '}',
+      ].join('\n'),
+      solution: [
+        'export function splitEscrow(totalCents: number): number {',
+        '  //@ requires totalCents >= 0 && totalCents % 2 == 0',
+        '  //@ ensures \\result + \\result == totalCents',
+        '  return (totalCents - (totalCents % 2)) / 2',
+        '}',
+      ].join('\n'),
+      hint: 'Either require even amounts (totalCents % 2 == 0) or allow the 1-cent remainder in ensures.',
+      check: (code) => {
+        const evenReq = ESCROW_EVEN_REQ_RE.test(code)
+        const relaxedEnsures =
+          ESCROW_MUL_LE_RE.test(code) || ESCROW_ADD_LE_RE.test(code) || ESCROW_MOD_RE.test(code)
+        if (evenReq || relaxedEnsures) {
+          return {
+            ok: true,
+            badge: 'Proved',
+            message:
+              'Proved [ts/contract-violation]: splitEscrow satisfies its //@ contract for all valid inputs.',
+          }
+        }
+        return {
+          ok: false,
+          badge: 'Refuted',
+          message:
+            'error [ts/contract-violation]: contract violated on odd totalCents.\ncounterexample: totalCents = 1 -> returns 0 (0 + 0 != 1)',
+        }
+      },
+    },
+  ]
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-sp-edit]')) {
+    const area = root.querySelector<HTMLTextAreaElement>('[data-ed-area]')
+    const badge = root.querySelector<HTMLElement>('[data-ed-badge]')
+    const output = root.querySelector<HTMLElement>('[data-ed-output]')
+    const hintEl = root.querySelector<HTMLElement>('[data-ed-hint]')
+    let current: Challenge = CHALLENGES[0] as Challenge
+
+    const renderResult = (res: CheckResult): void => {
+      if (badge) {
+        badge.textContent = res.badge
+        badge.dataset.tone = res.ok ? 'ok' : 'bad'
+      }
+      if (output) {
+        output.textContent = res.message
+        output.dataset.tone = res.ok ? 'ok' : 'bad'
+      }
+    }
+
+    const loadChallenge = (id: ChallengeId): void => {
+      const next = CHALLENGES.find((c) => c.id === id)
+      if (!(next && area)) {
+        return
+      }
+      current = next
+      area.value = current.starter
+      if (hintEl) {
+        hintEl.hidden = true
+        hintEl.textContent = `Hint: ${current.hint}`
+      }
+      for (const tab of root.querySelectorAll<HTMLButtonElement>('[data-ed-tab]')) {
+        tab.setAttribute('aria-selected', tab.dataset.edTab === id ? 'true' : 'false')
+      }
+      renderResult(current.check(area.value))
+    }
+
+    loadChallenge('div')
+
+    root.addEventListener('click', (event) => {
+      const target = event.target
+      if (!(target instanceof Element && area)) {
+        return
+      }
+      const tab = target.closest<HTMLButtonElement>('[data-ed-tab]')
+      if (tab) {
+        const id = tab.dataset.edTab
+        if (id === 'div' || id === 'origin' || id === 'escrow') {
+          loadChallenge(id)
+        }
+        return
+      }
+      const actionBtn = target.closest<HTMLButtonElement>('[data-ed-action]')
+      if (!actionBtn) {
+        return
+      }
+      const action = actionBtn.dataset.edAction
+      if (action === 'check') {
+        renderResult(current.check(area.value))
+      } else if (action === 'hint' && hintEl) {
+        hintEl.hidden = !hintEl.hidden
+      } else if (action === 'solve') {
+        area.value = current.solution
+        renderResult(current.check(area.value))
+      } else if (action === 'reset') {
+        area.value = current.starter
+        if (hintEl) {
+          hintEl.hidden = true
+        }
+        renderResult(current.check(area.value))
+      }
+    })
+  }
+</script>
+
+<style>
+  .sp-edit {
+    margin-block: 2.25rem;
+    padding: 1.25rem 1.35rem;
+    border-radius: calc(var(--radius) * 0.9);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .ed-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .ed-kicker {
+    margin: 0 0 0.2rem;
+    font: 600 0.72rem / 1.2 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+  }
+
+  .ed-title {
+    margin: 0;
+    font: 600 1.05rem / 1.25 var(--font-display);
+    color: var(--fg);
+  }
+
+  .ed-badge {
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    font: 600 0.76rem / 1.2 var(--font-mono);
+    border: 1px solid oklch(0.7 0.22 25 / 0.55);
+    background: oklch(0.7 0.22 25 / 0.16);
+    color: oklch(0.84 0.16 25);
+  }
+
+  .ed-badge[data-tone="ok"] {
+    border-color: oklch(0.76 0.17 150 / 0.55);
+    background: oklch(0.76 0.17 150 / 0.16);
+    color: oklch(0.84 0.15 150);
+  }
+
+  .ed-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .ed-tab {
+    padding: 0.42rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--fg-muted);
+    font: 500 0.78rem / 1.2 var(--font-mono);
+    cursor: pointer;
+  }
+
+  .ed-tab[aria-selected="true"] {
+    border-color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.7);
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.16);
+    color: oklch(0.94 0.08 var(--post-hue, var(--accent-h)));
+  }
+
+  .ed-box {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: oklch(0.11 0.01 var(--accent-h));
+    overflow: hidden;
+  }
+
+  .ed-textarea {
+    display: block;
+    width: 100%;
+    padding: 0.85rem 0.95rem;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font: 400 0.84rem / 1.55 var(--font-mono);
+    resize: vertical;
+    tab-size: 2;
+  }
+
+  .ed-textarea:focus {
+    outline: 2px solid oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.65);
+    outline-offset: -2px;
+  }
+
+  .ed-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .ed-btn {
+    padding: 0.42rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: oklch(0.19 0.014 var(--accent-h));
+    color: var(--fg);
+    font: 500 0.78rem / 1.2 var(--font-mono);
+    cursor: pointer;
+  }
+
+  .ed-btn.is-primary {
+    border-color: oklch(0.78 0.2 var(--post-hue, var(--accent-h)) / 0.7);
+    background: oklch(0.74 0.2 var(--post-hue, var(--accent-h)) / 0.2);
+    color: oklch(0.92 0.12 var(--post-hue, var(--accent-h)));
+  }
+
+  .ed-btn.is-ghost {
+    background: transparent;
+    color: var(--fg-muted);
+  }
+
+  .ed-output {
+    padding: 0.7rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid oklch(0.7 0.22 25 / 0.45);
+    background: oklch(0.7 0.22 25 / 0.1);
+    color: oklch(0.86 0.14 25);
+    font: 500 0.78rem / 1.5 var(--font-mono);
+    white-space: pre-wrap;
+  }
+
+  .ed-output[data-tone="ok"] {
+    border-color: oklch(0.76 0.17 150 / 0.45);
+    background: oklch(0.76 0.17 150 / 0.1);
+    color: oklch(0.86 0.13 150);
+  }
+
+  .ed-hint {
+    margin: 0;
+    font: 500 0.78rem / 1.4 var(--font-mono);
+    color: var(--fg-muted);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>

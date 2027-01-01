@@ -1,0 +1,1209 @@
+---
+interface Props {
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const { width = 'wide' } = Astro.props
+---
+
+<section
+  class="blog-breakout bug-lab"
+  data-width={width}
+  data-bug-lab
+  aria-label="Interactive Screenproof bug lab"
+>
+  <div class="lab-head">
+    <div>
+      <p class="lab-kicker">Interactive Bug Lab</p>
+      <p class="lab-title">Spot the broken line, trigger the bug, then apply --fix</p>
+    </div>
+    <span class="lab-score" data-lab-score>Spotted: 0/4</span>
+  </div>
+
+  <div class="lab-tabs" role="tablist" aria-label="Interactive bug scenarios">
+    <button type="button" class="lab-tab" role="tab" aria-selected="true" data-lab-tab="toctou">
+      1. Double-spend
+    </button>
+    <button type="button" class="lab-tab" role="tab" aria-selected="false" data-lab-tab="react">
+      2. React loop
+    </button>
+    <button type="button" class="lab-tab" role="tab" aria-selected="false" data-lab-tab="tabs">
+      3. Tab strip
+    </button>
+    <button type="button" class="lab-tab" role="tab" aria-selected="false" data-lab-tab="css">
+      4. CSS stacking
+    </button>
+  </div>
+
+  <!-- Tab 1: DB double-spend -->
+  <div class="lab-panel" role="tabpanel" data-lab-panel="toctou">
+    <div class="lab-code-col">
+      <div class="lab-code-bar">
+        <span>checkoutCredits.ts</span>
+        <button type="button" class="lab-fix-toggle" data-fix-toggle="toctou" aria-pressed="false">
+          Apply --fix
+        </button>
+      </div>
+      <div class="lab-lines" data-lines="toctou" data-fixed="false">
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">1</span><code>async function checkoutCredits(userId, amount) {'{'}</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
+          <span class="ln">2</span
+          ><code>
+            const wallet = await prisma.wallet.findUnique({'{'}
+            where: {'{'} id: userId {'}'} {'}'})</code
+          >
+        </button>
+        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
+          <span class="ln">3</span
+          ><code> if (!wallet || wallet.balance &lt; amount) throw new Error("Low balance")</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
+          <span class="ln">4</span
+          ><code>
+            await prisma.wallet.update({'{'}
+            where: {'{'} id: userId {'}'}, data: {'{'} balance: {'{'} decrement: amount {'}'} {'}'}
+            {'}'})</code
+          >
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">2</span><code> const res = await prisma.wallet.updateMany({'{'}</code>
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">3</span
+          ><code> where: {'{'} id: userId, balance: {'{'} gte: amount {'}'} {'}'},</code>
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">4</span
+          ><code> data: {'{'} balance: {'{'} decrement: amount {'}'} {'}'},</code>
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">5</span><code> {'}'})</code>
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">6</span><code> if (res.count === 0) throw new Error("Low balance")</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">7</span><code>{'}'}</code>
+        </button>
+      </div>
+      <div class="lab-quiz-row">
+        <button type="button" class="lab-mini-btn" data-reveal="toctou">
+          Reveal with Screenproof
+        </button>
+        <p class="lab-feedback" data-feedback="toctou" role="status" aria-live="polite">
+          Click the broken line above.
+        </p>
+      </div>
+    </div>
+
+    <div class="lab-sim-col">
+      <div class="wallet-card">
+        <span class="wallet-label">Wallet balance</span>
+        <span class="wallet-amount" data-wallet-balance data-tone="ok">$100</span>
+      </div>
+      <div class="lab-actions">
+        <button type="button" class="lab-mini-btn" data-wallet-op="a">Send $70 (A)</button>
+        <button type="button" class="lab-mini-btn" data-wallet-op="b">Send $70 (B)</button>
+        <button type="button" class="lab-mini-btn is-accent" data-wallet-op="both">
+          Fire both concurrently
+        </button>
+        <button type="button" class="lab-mini-btn is-ghost" data-wallet-op="reset">Reset</button>
+      </div>
+      <ol class="lab-log" data-wallet-log aria-live="polite">
+        <li>Ready. Balance is $100.</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- Tab 2: React render loop -->
+  <div class="lab-panel" role="tabpanel" data-lab-panel="react" hidden>
+    <div class="lab-code-col">
+      <div class="lab-code-bar">
+        <span>SearchPage.tsx &amp; FilterBar.tsx</span>
+        <button type="button" class="lab-fix-toggle" data-fix-toggle="react" aria-pressed="false">
+          Apply --fix
+        </button>
+      </div>
+      <div class="lab-lines" data-lines="react" data-fixed="false">
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">1</span
+          ><code>const [filters, setFilters] = useState({'{'} page: 1, q: "" {'}'})</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
+          <span class="ln">2</span
+          ><code
+            >return &lt;FilterBar filters={'{'}filters{'}'}
+            onFiltersChange={'{'}(next) =&gt; setFilters({'{'}
+            ...next {'}'}){'}'}
+            /&gt;</code
+          >
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">2</span
+          ><code>const handleChange = useCallback((next) =&gt; setFilters((prev) =&gt; (</code>
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">3</span
+          ><code> prev.page === next.page &amp;&amp; prev.q === next.q ? prev : next</code>
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">4</span><code>)), [])</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">5</span><code>// FilterBar.tsx (passes exhaustive-deps)</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">6</span><code>useEffect(() =&gt; {'{'}</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">7</span
+          ><code>
+            if (totalPages === 0 &amp;&amp; filters.page === 1) onFiltersChange({'{'}
+            ...filters, page: 1 {'}'})</code
+          >
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">8</span><code>{'}'}, [filters, totalPages, onFiltersChange])</code>
+        </button>
+      </div>
+      <div class="lab-quiz-row">
+        <button type="button" class="lab-mini-btn" data-reveal="react">
+          Reveal with Screenproof
+        </button>
+        <p class="lab-feedback" data-feedback="react" role="status" aria-live="polite">
+          Click the broken line above.
+        </p>
+      </div>
+    </div>
+
+    <div class="lab-sim-col">
+      <div class="pingpong-stage">
+        <div class="pp-node" data-pp-node="search">SearchPage</div>
+        <div class="pp-wire">
+          <span data-pp-note>Object.is(prev, next)</span>
+        </div>
+        <div class="pp-node" data-pp-node="filter">FilterBar</div>
+      </div>
+      <div class="pp-readout">
+        <span>Renders: <strong data-pp-count>0</strong></span>
+        <span data-pp-state data-tone="idle">Not mounted</span>
+      </div>
+      <div class="lab-actions">
+        <button type="button" class="lab-mini-btn is-accent" data-pp-op="mount">
+          Mount component
+        </button>
+        <button type="button" class="lab-mini-btn is-ghost" data-pp-op="reset">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 3: State machine (TabSelection) -->
+  <div class="lab-panel" role="tabpanel" data-lab-panel="tabs" hidden>
+    <div class="lab-code-col">
+      <div class="lab-code-bar">
+        <span>tabStrip.ts</span>
+        <button type="button" class="lab-fix-toggle" data-fix-toggle="tabs" aria-pressed="false">
+          Apply --fix
+        </button>
+      </div>
+      <div class="lab-lines" data-lines="tabs" data-fixed="false">
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">1</span
+          ><code
+            >if (msg.kind === "open") return {'{'} count: s.count + 1, selected: s.selected
+            {'}'}</code
+          >
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">2</span><code>if (msg.kind === "close") {'{'}</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">3</span><code> const nextCount = s.count &gt; 1 ? s.count - 1 : 1</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
+          <span class="ln">4</span
+          ><code> return {'{'} count: nextCount, selected: s.selected {'}'}</code>
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">4</span
+          ><code>
+            return {'{'} count: nextCount, selected: Math.min(s.selected, nextCount - 1) {'}'}</code
+          >
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">5</span><code>{'}'}</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">6</span
+          ><code
+            >// rule: s.count &gt;= 1 &amp;&amp; s.selected &gt;= 0 &amp;&amp; s.selected &lt;
+            s.count</code
+          >
+        </button>
+      </div>
+      <div class="lab-quiz-row">
+        <button type="button" class="lab-mini-btn" data-reveal="tabs">
+          Reveal with Screenproof
+        </button>
+        <p class="lab-feedback" data-feedback="tabs" role="status" aria-live="polite">
+          Click the broken line above.
+        </p>
+      </div>
+    </div>
+
+    <div class="lab-sim-col">
+      <div class="mini-tabstrip" data-mini-tabs></div>
+      <div class="pp-readout">
+        <span data-ts-state-text>count: 1, selected: 0</span>
+        <span data-ts-verdict data-tone="ok">Rule holds</span>
+      </div>
+      <div class="lab-actions">
+        <button type="button" class="lab-mini-btn" data-ts-op="open">Open tab</button>
+        <button type="button" class="lab-mini-btn" data-ts-op="next">Select next</button>
+        <button type="button" class="lab-mini-btn" data-ts-op="close">Close tab</button>
+        <button type="button" class="lab-mini-btn is-accent" data-ts-op="replay">
+          Replay counterexample
+        </button>
+        <button type="button" class="lab-mini-btn is-ghost" data-ts-op="reset">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 4: CSS stacking trap -->
+  <div class="lab-panel" role="tabpanel" data-lab-panel="css" hidden>
+    <div class="lab-code-col">
+      <div class="lab-code-bar">
+        <span>header.css</span>
+        <button type="button" class="lab-fix-toggle" data-fix-toggle="css" aria-pressed="false">
+          Apply --fix
+        </button>
+      </div>
+      <div class="lab-lines" data-lines="css" data-fixed="false">
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">1</span><code>.toolbar {'{'} position: relative; z-index: 1; {'}'}</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="true" data-bug-view="bad">
+          <span class="ln">2</span><code>.toolbar {'{'} will-change: transform; {'}'}</code>
+        </button>
+        <button
+          type="button"
+          class="lab-line is-fixed-line"
+          data-bug="false"
+          data-bug-view="good"
+          hidden
+        >
+          <span class="ln">2</span
+          ><code>.toolbar {'{'} /* removed stacking trap */ z-index: auto; {'}'}</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">3</span><code>.menu {'{'} position: absolute; z-index: 50; {'}'}</code>
+        </button>
+        <button type="button" class="lab-line" data-bug="false">
+          <span class="ln">4</span
+          ><code>.sticky-bar {'{'} position: relative; z-index: 10; {'}'}</code>
+        </button>
+      </div>
+      <div class="lab-quiz-row">
+        <button type="button" class="lab-mini-btn" data-reveal="css">
+          Reveal with Screenproof
+        </button>
+        <p class="lab-feedback" data-feedback="css" role="status" aria-live="polite">
+          Click the broken line above.
+        </p>
+      </div>
+    </div>
+
+    <div class="lab-sim-col">
+      <div class="css-preview">
+        <div class="css-toolbar" data-css-toolbar>
+          <span class="css-brand">Workspace</span>
+          <div class="css-menu-wrap">
+            <button type="button" class="lab-mini-btn is-accent" data-css-menu-btn>
+              Open menu
+            </button>
+            <ul class="css-dropdown" data-css-dropdown hidden>
+              <li>Account settings</li>
+              <li>Billing &amp; plans</li>
+              <li>Sign out</li>
+            </ul>
+          </div>
+        </div>
+        <div class="css-sticky-bar">Sticky bar (z-index: 10)</div>
+        <div class="css-body">
+          <p class="css-note" data-css-note>
+            Click "Open menu" to see the z-50 dropdown get trapped behind the z-10 sticky bar.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  type LabTabId = 'toctou' | 'react' | 'tabs' | 'css'
+
+  const BUG_HINTS: Readonly<Record<LabTabId, string>> = {
+    toctou: 'Caught: check and update run as separate queries, so two requests both see $100.',
+    react:
+      'Caught: setFilters({ ...next }) allocates a new object every commit, re-firing useEffect.',
+    tabs: 'Caught: closing the last tab drops count without clamping selected.',
+    css: 'Caught: will-change: transform traps the z-50 dropdown in a lower stacking context.',
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-bug-lab]')) {
+    const spotted = new Set<LabTabId>()
+    const scoreEl = root.querySelector<HTMLElement>('[data-lab-score]')
+    const fixed: Record<LabTabId, boolean> = {
+      toctou: false,
+      react: false,
+      tabs: false,
+      css: false,
+    }
+
+    const updateScore = (): void => {
+      if (scoreEl) {
+        scoreEl.textContent = `Spotted: ${spotted.size}/4`
+      }
+    }
+
+    const setFeedback = (id: LabTabId, text: string, tone: 'ok' | 'bad' | 'idle'): void => {
+      const el = root.querySelector<HTMLElement>(`[data-feedback="${id}"]`)
+      if (el) {
+        el.textContent = text
+        el.dataset.tone = tone
+      }
+    }
+
+    const switchTab = (next: LabTabId): void => {
+      for (const tab of root.querySelectorAll<HTMLButtonElement>('[data-lab-tab]')) {
+        tab.setAttribute('aria-selected', tab.dataset.labTab === next ? 'true' : 'false')
+      }
+      for (const panel of root.querySelectorAll<HTMLElement>('[data-lab-panel]')) {
+        panel.hidden = panel.dataset.labPanel !== next
+      }
+    }
+
+    const markSpotted = (id: LabTabId): void => {
+      spotted.add(id)
+      updateScore()
+      setFeedback(id, BUG_HINTS[id], 'ok')
+      const container = root.querySelector<HTMLElement>(`[data-lines="${id}"]`)
+      if (!container) {
+        return
+      }
+      for (const line of container.querySelectorAll<HTMLButtonElement>('[data-bug="true"]')) {
+        line.classList.add('is-hit')
+      }
+    }
+
+    const toggleFix = (id: LabTabId): void => {
+      fixed[id] = !fixed[id]
+      const on = fixed[id]
+      const btn = root.querySelector<HTMLButtonElement>(`[data-fix-toggle="${id}"]`)
+      if (btn) {
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false')
+        btn.textContent = on ? 'Fixed (undo)' : 'Apply --fix'
+      }
+      const container = root.querySelector<HTMLElement>(`[data-lines="${id}"]`)
+      if (container) {
+        container.dataset.fixed = on ? 'true' : 'false'
+        for (const el of container.querySelectorAll<HTMLElement>('[data-bug-view="bad"]')) {
+          el.hidden = on
+        }
+        for (const el of container.querySelectorAll<HTMLElement>('[data-bug-view="good"]')) {
+          el.hidden = !on
+        }
+      }
+      if (id === 'css') {
+        const toolbar = root.querySelector<HTMLElement>('[data-css-toolbar]')
+        const note = root.querySelector<HTMLElement>('[data-css-note]')
+        if (toolbar) {
+          toolbar.classList.toggle('is-fixed', on)
+        }
+        if (note) {
+          note.textContent = on
+            ? 'Stacking trap removed. Open the menu and it floats cleanly above the sticky bar.'
+            : 'Click "Open menu" to see the z-50 dropdown get trapped behind the z-10 sticky bar.'
+        }
+      }
+    }
+
+    // Wallet simulation
+    let balance = 100
+    const balanceEl = root.querySelector<HTMLElement>('[data-wallet-balance]')
+    const walletLog = root.querySelector<HTMLElement>('[data-wallet-log]')
+    const appendWalletLog = (items: readonly string[]): void => {
+      if (!walletLog) {
+        return
+      }
+      walletLog.replaceChildren()
+      for (const msg of items) {
+        const li = document.createElement('li')
+        li.textContent = msg
+        walletLog.appendChild(li)
+      }
+    }
+    const renderBalance = (): void => {
+      if (!balanceEl) {
+        return
+      }
+      balanceEl.textContent = balance < 0 ? `-$${Math.abs(balance)}` : `$${balance}`
+      balanceEl.dataset.tone = balance < 0 ? 'bad' : 'ok'
+    }
+
+    // React ping-pong simulation
+    let ppTimer: ReturnType<typeof globalThis.setInterval> | null = null
+    let ppCount = 0
+    const ppCountEl = root.querySelector<HTMLElement>('[data-pp-count]')
+    const ppStateEl = root.querySelector<HTMLElement>('[data-pp-state]')
+    const ppNoteEl = root.querySelector<HTMLElement>('[data-pp-note]')
+    const ppSearch = root.querySelector<HTMLElement>('[data-pp-node="search"]')
+    const ppFilter = root.querySelector<HTMLElement>('[data-pp-node="filter"]')
+    const stopPingPong = (): void => {
+      if (ppTimer !== null) {
+        globalThis.clearInterval(ppTimer)
+        ppTimer = null
+      }
+    }
+    const resetPingPong = (): void => {
+      stopPingPong()
+      ppCount = 0
+      if (ppCountEl) {
+        ppCountEl.textContent = '0'
+      }
+      if (ppStateEl) {
+        ppStateEl.textContent = 'Not mounted'
+        ppStateEl.dataset.tone = 'idle'
+      }
+      if (ppNoteEl) {
+        ppNoteEl.textContent = 'Object.is(prev, next)'
+      }
+      ppSearch?.classList.remove('is-active')
+      ppFilter?.classList.remove('is-active')
+    }
+
+    // Tab strip simulation
+    let tsCount = 1
+    let tsSelected = 0
+    let tsReplayTimer: ReturnType<typeof globalThis.setTimeout> | null = null
+    const tsContainer = root.querySelector<HTMLElement>('[data-mini-tabs]')
+    const tsStateText = root.querySelector<HTMLElement>('[data-ts-state-text]')
+    const tsVerdict = root.querySelector<HTMLElement>('[data-ts-verdict]')
+    const isLabTabId = (value: string | undefined): value is LabTabId =>
+      value === 'toctou' || value === 'react' || value === 'tabs' || value === 'css'
+
+    const renderTabs = (): void => {
+      if (!(tsContainer && tsStateText && tsVerdict)) {
+        return
+      }
+      tsContainer.replaceChildren()
+      for (let i = 0; i < tsCount; i++) {
+        const pill = document.createElement('span')
+        pill.className = i === tsSelected ? 'mini-tab is-active' : 'mini-tab'
+        pill.textContent = `Tab ${i + 1}`
+        tsContainer.appendChild(pill)
+      }
+      const broken = tsSelected >= tsCount
+      if (broken) {
+        const ghost = document.createElement('span')
+        ghost.className = 'mini-tab is-broken'
+        ghost.textContent = `Tab ${tsSelected + 1} (missing!)`
+        tsContainer.appendChild(ghost)
+      }
+      tsStateText.textContent = `count: ${tsCount}, selected: ${tsSelected}`
+      tsVerdict.textContent = broken ? 'Invariant broken!' : 'Rule holds'
+      tsVerdict.dataset.tone = broken ? 'bad' : 'ok'
+    }
+    const applyTabAction = (kind: 'open' | 'next' | 'close'): void => {
+      if (kind === 'open') {
+        tsCount = Math.min(5, tsCount + 1)
+      } else if (kind === 'next') {
+        if (tsSelected + 1 < tsCount) {
+          tsSelected += 1
+        }
+      } else {
+        const nextCount = tsCount > 1 ? tsCount - 1 : 1
+        tsCount = nextCount
+        if (fixed.tabs) {
+          tsSelected = Math.min(tsSelected, nextCount - 1)
+        }
+      }
+      renderTabs()
+    }
+    renderTabs()
+
+    const handleLineClick = (lineBtn: HTMLButtonElement): void => {
+      const parent = lineBtn.closest<HTMLElement>('[data-lines]')
+      const id = parent?.dataset.lines
+      if (!isLabTabId(id)) {
+        return
+      }
+      if (parent?.dataset.fixed === 'true') {
+        setFeedback(id, 'Fix applied. Undo --fix to test the buggy code.', 'idle')
+      } else if (lineBtn.dataset.bug === 'true') {
+        markSpotted(id)
+      } else {
+        lineBtn.classList.add('is-miss')
+        globalThis.setTimeout(() => lineBtn.classList.remove('is-miss'), 650)
+        setFeedback(id, 'That line is fine. Look closer at the state or CSS change.', 'bad')
+      }
+    }
+
+    const handleWalletOp = (op: string | undefined): void => {
+      if (op === 'reset') {
+        balance = 100
+        renderBalance()
+        appendWalletLog(['Ready. Balance is $100.'])
+        return
+      }
+      if (op === 'a' || op === 'b') {
+        if (balance >= 70) {
+          balance -= 70
+          renderBalance()
+          appendWalletLog([`Request ${op.toUpperCase()} debited $70 -> $${balance}.`])
+        } else {
+          appendWalletLog([`Request ${op.toUpperCase()} rejected (Insufficient balance).`])
+        }
+        return
+      }
+      if (op !== 'both') {
+        return
+      }
+      if (fixed.toctou) {
+        balance = 30
+        renderBalance()
+        appendWalletLog([
+          'A runs atomic UPDATE WHERE balance >= 70 -> debited ($30 left).',
+          'B runs atomic UPDATE WHERE balance >= 70 -> 0 rows updated (rejected).',
+        ])
+        return
+      }
+      balance = -40
+      renderBalance()
+      appendWalletLog([
+        '1. A reads balance: $100 (>= $70, OK).',
+        '2. B reads balance: $100 (>= $70, OK).',
+        '3. A writes balance: $100 - $70 = $30.',
+        '4. B writes balance: $30 - $70 = -$40 (double-spend!).',
+      ])
+    }
+
+    const handlePingPongOp = (op: string | undefined): void => {
+      if (op === 'reset') {
+        resetPingPong()
+        return
+      }
+      if (op !== 'mount') {
+        return
+      }
+      resetPingPong()
+      if (fixed.react) {
+        ppCount = 1
+        if (ppCountEl) {
+          ppCountEl.textContent = '1'
+        }
+        if (ppStateEl) {
+          ppStateEl.textContent = 'Settled cleanly'
+          ppStateEl.dataset.tone = 'ok'
+        }
+        if (ppNoteEl) {
+          ppNoteEl.textContent = 'Object.is(prev, next) === true'
+        }
+        return
+      }
+      if (ppStateEl) {
+        ppStateEl.textContent = 'Looping...'
+        ppStateEl.dataset.tone = 'bad'
+      }
+      if (ppNoteEl) {
+        ppNoteEl.textContent = 'Object.is(prev, next) === false'
+      }
+      ppTimer = globalThis.setInterval(() => {
+        ppCount += 1
+        if (ppCountEl) {
+          ppCountEl.textContent = String(ppCount)
+        }
+        const toggle = ppCount % 2 === 0
+        ppSearch?.classList.toggle('is-active', toggle)
+        ppFilter?.classList.toggle('is-active', !toggle)
+        if (ppCount >= 50) {
+          stopPingPong()
+          if (ppCountEl) {
+            ppCountEl.textContent = '50 (stopped)'
+          }
+          if (ppStateEl) {
+            ppStateEl.textContent = 'Infinite render loop!'
+            ppStateEl.dataset.tone = 'bad'
+          }
+        }
+      }, 45)
+    }
+
+    const handleTabStripOp = (op: string | undefined): void => {
+      if (tsReplayTimer !== null) {
+        globalThis.clearTimeout(tsReplayTimer)
+        tsReplayTimer = null
+      }
+      if (op === 'reset') {
+        tsCount = 1
+        tsSelected = 0
+        renderTabs()
+      } else if (op === 'open' || op === 'next' || op === 'close') {
+        applyTabAction(op)
+      } else if (op === 'replay') {
+        tsCount = 1
+        tsSelected = 0
+        renderTabs()
+        tsReplayTimer = globalThis.setTimeout(() => {
+          applyTabAction('open')
+          tsReplayTimer = globalThis.setTimeout(() => {
+            applyTabAction('next')
+            tsReplayTimer = globalThis.setTimeout(() => {
+              applyTabAction('close')
+              tsReplayTimer = null
+            }, 420)
+          }, 420)
+        }, 300)
+      }
+    }
+
+    root.addEventListener('click', (event) => {
+      const target = event.target
+      if (!(target instanceof Element)) {
+        return
+      }
+      const tabBtn = target.closest<HTMLButtonElement>('[data-lab-tab]')
+      if (tabBtn && isLabTabId(tabBtn.dataset.labTab)) {
+        switchTab(tabBtn.dataset.labTab)
+        return
+      }
+      const fixBtn = target.closest<HTMLButtonElement>('[data-fix-toggle]')
+      if (fixBtn && isLabTabId(fixBtn.dataset.fixToggle)) {
+        toggleFix(fixBtn.dataset.fixToggle)
+        return
+      }
+      const revealBtn = target.closest<HTMLButtonElement>('[data-reveal]')
+      if (revealBtn && isLabTabId(revealBtn.dataset.reveal)) {
+        markSpotted(revealBtn.dataset.reveal)
+        return
+      }
+      const lineBtn = target.closest<HTMLButtonElement>('.lab-line')
+      if (lineBtn) {
+        handleLineClick(lineBtn)
+        return
+      }
+      const walletBtn = target.closest<HTMLButtonElement>('[data-wallet-op]')
+      if (walletBtn) {
+        handleWalletOp(walletBtn.dataset.walletOp)
+        return
+      }
+      const ppBtn = target.closest<HTMLButtonElement>('[data-pp-op]')
+      if (ppBtn) {
+        handlePingPongOp(ppBtn.dataset.ppOp)
+        return
+      }
+      const tsBtn = target.closest<HTMLButtonElement>('[data-ts-op]')
+      if (tsBtn) {
+        handleTabStripOp(tsBtn.dataset.tsOp)
+        return
+      }
+      const menuBtn = target.closest<HTMLButtonElement>('[data-css-menu-btn]')
+      const dropdown = root.querySelector<HTMLElement>('[data-css-dropdown]')
+      if (menuBtn && dropdown) {
+        dropdown.hidden = !dropdown.hidden
+      }
+    })
+  }
+</script>
+
+<style>
+  .bug-lab {
+    margin-block: 2.25rem;
+    padding: 1.25rem 1.35rem;
+    border-radius: calc(var(--radius) * 0.9);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    display: grid;
+    gap: 1rem;
+  }
+
+  .lab-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .lab-kicker {
+    margin: 0 0 0.2rem;
+    font: 600 0.72rem / 1.2 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+  }
+
+  .lab-title {
+    margin: 0;
+    font: 600 1.05rem / 1.25 var(--font-display);
+    color: var(--fg);
+  }
+
+  .lab-score {
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.45);
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.12);
+    color: oklch(0.9 0.14 var(--post-hue, var(--accent-h)));
+    font: 600 0.78rem / 1.2 var(--font-mono);
+  }
+
+  .lab-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .lab-tab {
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--fg-muted);
+    font: 500 0.8rem / 1.2 var(--font-mono);
+    cursor: pointer;
+  }
+
+  .lab-tab[aria-selected="true"] {
+    border-color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.7);
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.16);
+    color: oklch(0.94 0.08 var(--post-hue, var(--accent-h)));
+  }
+
+  .lab-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .lab-panel[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 820px) {
+    .lab-panel {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .lab-code-col {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: oklch(0.11 0.01 var(--accent-h));
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .lab-code-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    background: oklch(0.14 0.01 var(--accent-h));
+    font: 500 0.76rem / 1.2 var(--font-mono);
+    color: var(--fg-muted);
+  }
+
+  .lab-fix-toggle {
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid oklch(0.76 0.17 150 / 0.55);
+    background: transparent;
+    color: oklch(0.82 0.15 150);
+    font: 600 0.72rem / 1.2 var(--font-mono);
+    cursor: pointer;
+  }
+
+  .lab-fix-toggle[aria-pressed="true"] {
+    background: oklch(0.76 0.17 150 / 0.2);
+  }
+
+  .lab-lines {
+    display: grid;
+    padding-block: 0.45rem;
+    overflow-x: auto;
+  }
+
+  .lab-line {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.45rem;
+    width: 100%;
+    padding: 0.22rem 0.7rem;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    text-align: left;
+    font: 400 0.78rem / 1.45 var(--font-mono);
+    cursor: pointer;
+    transition: background 0.12s ease;
+  }
+
+  .lab-line[hidden] {
+    display: none;
+  }
+
+  .lab-line:hover {
+    background: oklch(0.24 0.02 var(--post-hue, var(--accent-h)) / 0.55);
+  }
+
+  .lab-line.is-hit {
+    background: oklch(0.65 0.22 25 / 0.22);
+    box-shadow: inset 3px 0 0 oklch(0.7 0.22 25);
+  }
+
+  .lab-line.is-miss {
+    background: oklch(0.4 0.03 var(--accent-h) / 0.35);
+  }
+
+  .lab-line.is-fixed-line {
+    background: oklch(0.76 0.17 150 / 0.12);
+    box-shadow: inset 3px 0 0 oklch(0.76 0.17 150);
+  }
+
+  .lab-line code {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    white-space: pre;
+  }
+
+  .ln {
+    color: var(--fg-muted);
+    user-select: none;
+    text-align: right;
+  }
+
+  .lab-quiz-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.75rem;
+    border-top: 1px solid var(--line);
+    background: oklch(0.13 0.01 var(--accent-h));
+  }
+
+  .lab-feedback {
+    margin: 0;
+    font: 500 0.76rem / 1.35 var(--font-mono);
+    color: var(--fg-muted);
+  }
+
+  .lab-feedback[data-tone="ok"] {
+    color: oklch(0.8 0.16 150);
+  }
+
+  .lab-feedback[data-tone="bad"] {
+    color: oklch(0.8 0.18 25);
+  }
+
+  .lab-sim-col {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: oklch(0.13 0.012 var(--accent-h));
+    padding: 0.9rem;
+    display: grid;
+    align-content: start;
+    gap: 0.8rem;
+  }
+
+  .lab-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .lab-mini-btn {
+    padding: 0.36rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: oklch(0.19 0.014 var(--accent-h));
+    color: var(--fg);
+    font: 500 0.74rem / 1.2 var(--font-mono);
+    cursor: pointer;
+  }
+
+  .lab-mini-btn.is-accent {
+    border-color: oklch(0.78 0.2 var(--post-hue, var(--accent-h)) / 0.7);
+    background: oklch(0.74 0.2 var(--post-hue, var(--accent-h)) / 0.2);
+    color: oklch(0.92 0.12 var(--post-hue, var(--accent-h)));
+  }
+
+  .lab-mini-btn.is-ghost {
+    background: transparent;
+    color: var(--fg-muted);
+  }
+
+  .wallet-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0.75rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: oklch(0.16 0.012 var(--accent-h));
+  }
+
+  .wallet-label {
+    font: 500 0.78rem / 1.2 var(--font-mono);
+    color: var(--fg-muted);
+  }
+
+  .wallet-amount {
+    font: 700 1.45rem / 1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: oklch(0.82 0.16 150);
+  }
+
+  .wallet-amount[data-tone="bad"] {
+    color: oklch(0.72 0.22 25);
+  }
+
+  .lab-log {
+    margin: 0;
+    padding: 0.65rem 0.8rem 0.65rem 1.85rem;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: oklch(0.1 0.01 var(--accent-h));
+    font: 500 0.75rem / 1.45 var(--font-mono);
+    color: var(--fg-muted);
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .pingpong-stage {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.85rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: oklch(0.16 0.012 var(--accent-h));
+  }
+
+  .pp-node {
+    padding: 0.45rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: oklch(0.12 0.01 var(--accent-h));
+    font: 600 0.78rem / 1.2 var(--font-mono);
+    color: var(--fg);
+  }
+
+  .pp-node.is-active {
+    border-color: oklch(0.7 0.22 25);
+    background: oklch(0.7 0.22 25 / 0.2);
+  }
+
+  .pp-wire {
+    text-align: center;
+    border-bottom: 1px dashed var(--line);
+    padding-bottom: 0.25rem;
+    font: 500 0.68rem / 1.2 var(--font-mono);
+    color: var(--fg-muted);
+  }
+
+  .pp-readout {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    font: 600 0.78rem / 1.3 var(--font-mono);
+    color: var(--fg);
+  }
+
+  .pp-readout [data-tone="ok"] {
+    color: oklch(0.8 0.16 150);
+  }
+
+  .pp-readout [data-tone="bad"] {
+    color: oklch(0.75 0.22 25);
+  }
+
+  .pp-readout [data-tone="idle"] {
+    color: var(--fg-muted);
+  }
+
+  .mini-tabstrip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    min-height: 2.35rem;
+    padding: 0.55rem;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: oklch(0.16 0.012 var(--accent-h));
+  }
+
+  :global(.mini-tab) {
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: oklch(0.12 0.01 var(--accent-h));
+    color: var(--fg-muted);
+    font: 500 0.74rem / 1.2 var(--font-mono);
+  }
+
+  :global(.mini-tab.is-active) {
+    border-color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    background: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.2);
+    color: var(--fg);
+  }
+
+  :global(.mini-tab.is-broken) {
+    border-color: oklch(0.7 0.22 25);
+    background: oklch(0.7 0.22 25 / 0.2);
+    color: oklch(0.86 0.15 25);
+  }
+
+  .css-preview {
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: oklch(0.16 0.012 var(--accent-h));
+    overflow: hidden;
+    min-height: 11.5rem;
+    position: relative;
+  }
+
+  .css-toolbar {
+    position: relative;
+    z-index: 1;
+    will-change: transform;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.55rem 0.75rem;
+    background: oklch(0.2 0.02 var(--accent-h));
+    border-bottom: 1px solid var(--line);
+  }
+
+  .css-toolbar.is-fixed {
+    will-change: auto;
+    z-index: auto;
+  }
+
+  .css-brand {
+    font: 600 0.8rem / 1.2 var(--font-mono);
+    color: var(--fg);
+  }
+
+  .css-menu-wrap {
+    position: relative;
+  }
+
+  .css-dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.3rem);
+    z-index: 50;
+    margin: 0;
+    padding: 0.35rem;
+    width: 10.5rem;
+    list-style: none;
+    border-radius: 8px;
+    border: 1px solid oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.55);
+    background: oklch(0.12 0.02 var(--post-hue, var(--accent-h)));
+    box-shadow: 0 10px 24px oklch(0.05 0 0 / 0.6);
+    font: 500 0.75rem / 1.6 var(--font-mono);
+    color: var(--fg);
+  }
+
+  .css-dropdown li {
+    padding: 0.2rem 0.45rem;
+    border-radius: 4px;
+  }
+
+  .css-sticky-bar {
+    position: relative;
+    z-index: 10;
+    padding: 0.55rem 0.75rem;
+    background: oklch(0.28 0.04 25);
+    border-bottom: 1px solid oklch(0.55 0.12 25 / 0.55);
+    font: 600 0.74rem / 1.2 var(--font-mono);
+    color: oklch(0.92 0.05 25);
+  }
+
+  .css-body {
+    padding: 0.9rem 0.75rem;
+  }
+
+  .css-note {
+    margin: 0;
+    font: 500 0.76rem / 1.45 var(--font-mono);
+    color: var(--fg-muted);
+  }
+</style>

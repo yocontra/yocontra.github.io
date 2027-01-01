@@ -1,0 +1,473 @@
+---
+interface Props {
+  width?: 'prose' | 'wide' | 'full' | undefined
+}
+
+const { width = 'wide' } = Astro.props
+---
+
+<section
+  class="blog-breakout fv-demo"
+  data-width={width}
+  data-fv-demo
+  aria-label="Interactive comparison of unit tests, fuzzing, and formal verification"
+>
+  <div class="fv-head">
+    <div>
+      <p class="fv-kicker">Interactive Demo</p>
+      <p class="fv-title">Unit tests vs. fuzzer vs. Screenproof</p>
+    </div>
+    <code class="fv-fn">if (billingDays &gt;= 0) return totalCents / billingDays</code>
+  </div>
+
+  <div class="fv-stage">
+    <svg
+      class="fv-svg"
+      viewBox="0 0 600 260"
+      role="img"
+      aria-label="Input space grid with billingDays from -10 to 30 on the horizontal axis and totalCents from 0 to 1000 on the vertical axis"
+    >
+      <rect class="fv-plot-bg" x="56" y="18" width="520" height="196" rx="8" />
+
+      <g class="fv-grid-lines" aria-hidden="true">
+        <line x1="186" y1="18" x2="186" y2="214" />
+        <line x1="316" y1="18" x2="316" y2="214" />
+        <line x1="446" y1="18" x2="446" y2="214" />
+        <line x1="56" y1="67" x2="576" y2="67" />
+        <line x1="56" y1="116" x2="576" y2="116" />
+        <line x1="56" y1="165" x2="576" y2="165" />
+      </g>
+
+      <rect class="fv-sweep" data-fv-sweep x="56" y="18" width="0" height="196" rx="8" />
+
+      <line
+        class="fv-bug-line"
+        data-fv-bug-line
+        x1="186"
+        y1="18"
+        x2="186"
+        y2="214"
+        aria-hidden="true"
+      />
+      <text class="fv-bug-label" data-fv-bug-label x="194" y="36">
+        billingDays = 0 (divides by 0)
+      </text>
+
+      <g data-fv-points></g>
+
+      <g class="fv-axes" aria-hidden="true">
+        <text x="56" y="232" text-anchor="middle">-10</text>
+        <text x="186" y="232" text-anchor="middle">0</text>
+        <text x="316" y="232" text-anchor="middle">10</text>
+        <text x="446" y="232" text-anchor="middle">20</text>
+        <text x="576" y="232" text-anchor="middle">30</text>
+        <text x="316" y="251" text-anchor="middle" class="fv-axis-title">billingDays</text>
+
+        <text x="46" y="218" text-anchor="end">0</text>
+        <text x="46" y="169" text-anchor="end">250</text>
+        <text x="46" y="120" text-anchor="end">500</text>
+        <text x="46" y="71" text-anchor="end">750</text>
+        <text x="46" y="22" text-anchor="end">1000</text>
+        <text
+          x="14"
+          y="116"
+          text-anchor="middle"
+          class="fv-axis-title"
+          transform="rotate(-90 14 116)"
+        >
+          totalCents
+        </text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="fv-controls">
+    <div class="fv-actions">
+      <button type="button" class="fv-btn" data-fv-action="tests">Run unit tests</button>
+      <button type="button" class="fv-btn" data-fv-action="fuzz">Run fuzzer</button>
+      <button type="button" class="fv-btn fv-btn-primary" data-fv-action="prove">
+        Run Screenproof
+      </button>
+      <button type="button" class="fv-btn fv-btn-ghost" data-fv-action="reset">Reset</button>
+    </div>
+    <p class="fv-status" data-fv-status data-tone="idle" role="status" aria-live="polite">
+      Pick a strategy to test the input space.
+    </p>
+  </div>
+</section>
+
+<script>
+  const SVG_NS = 'http://www.w3.org/2000/svg'
+  const PLOT_X = 56
+  const PLOT_Y = 18
+  const PLOT_W = 520
+  const PLOT_H = 196
+  const MIN_DAYS = -10
+  const MAX_DAYS = 30
+  const MIN_CENTS = 0
+  const MAX_CENTS = 1000
+
+  function mapX(days: number): number {
+    return PLOT_X + ((days - MIN_DAYS) / (MAX_DAYS - MIN_DAYS)) * PLOT_W
+  }
+
+  function mapY(cents: number): number {
+    return PLOT_Y + PLOT_H - ((cents - MIN_CENTS) / (MAX_CENTS - MIN_CENTS)) * PLOT_H
+  }
+
+  interface DotSpec {
+    readonly group: Element
+    readonly days: number
+    readonly cents: number
+    readonly kind: 'pass' | 'fail'
+    readonly label: string
+  }
+
+  function addDot({ group, days, cents, kind, label }: DotSpec): void {
+    const circle = document.createElementNS(SVG_NS, 'circle')
+    circle.setAttribute('cx', mapX(days).toFixed(1))
+    circle.setAttribute('cy', mapY(cents).toFixed(1))
+    circle.setAttribute('r', kind === 'fail' ? '7' : '5')
+    circle.setAttribute('class', kind === 'fail' ? 'fv-dot fv-dot-fail' : 'fv-dot fv-dot-pass')
+    const title = document.createElementNS(SVG_NS, 'title')
+    title.textContent = label
+    circle.appendChild(title)
+    group.appendChild(circle)
+  }
+
+  const UNIT_TEST_CASES: readonly { readonly days: number; readonly cents: number }[] = [
+    { days: -1, cents: 200 },
+    { days: 1, cents: 500 },
+    { days: 7, cents: 700 },
+    { days: 14, cents: 840 },
+    { days: 28, cents: 560 },
+    { days: 30, cents: 900 },
+  ]
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-fv-demo]')) {
+    const points = root.querySelector('[data-fv-points]')
+    const status = root.querySelector<HTMLElement>('[data-fv-status]')
+    const bugLine = root.querySelector('[data-fv-bug-line]')
+    const bugLabel = root.querySelector('[data-fv-bug-label]')
+    const sweep = root.querySelector('[data-fv-sweep]')
+    let sweepTimer: ReturnType<typeof globalThis.setInterval> | null = null
+
+    const setStatus = (text: string, tone: 'idle' | 'pass' | 'fail'): void => {
+      if (status) {
+        status.textContent = text
+        status.dataset.tone = tone
+      }
+    }
+
+    const clearSweepTimer = (): void => {
+      if (sweepTimer !== null) {
+        globalThis.clearInterval(sweepTimer)
+        sweepTimer = null
+      }
+    }
+
+    const reset = (): void => {
+      clearSweepTimer()
+      if (points) {
+        points.replaceChildren()
+      }
+      if (bugLine) {
+        bugLine.classList.remove('is-visible')
+      }
+      if (bugLabel) {
+        bugLabel.classList.remove('is-visible')
+      }
+      if (sweep) {
+        sweep.setAttribute('width', '0')
+        sweep.classList.remove('is-active')
+      }
+      setStatus('Pick a strategy to test the input space.', 'idle')
+    }
+
+    root.addEventListener('click', (event) => {
+      const target = event.target
+      if (!(target instanceof Element)) {
+        return
+      }
+      const btn = target.closest<HTMLButtonElement>('[data-fv-action]')
+      if (!(btn && points)) {
+        return
+      }
+      const action = btn.dataset.fvAction
+      if (action === 'reset') {
+        reset()
+        return
+      }
+
+      reset()
+
+      if (action === 'tests') {
+        for (const tc of UNIT_TEST_CASES) {
+          addDot({
+            group: points,
+            days: tc.days,
+            cents: tc.cents,
+            kind: 'pass',
+            label: `billingDays=${tc.days}, totalCents=${tc.cents}`,
+          })
+        }
+        setStatus('Tests: 6/6 passed. Missed billingDays = 0.', 'pass')
+        return
+      }
+
+      if (action === 'fuzz') {
+        let hitZero = false
+        for (let i = 0; i < 40; i++) {
+          const days = Math.floor(Math.random() * (MAX_DAYS - MIN_DAYS + 1)) + MIN_DAYS
+          const cents = Math.floor(Math.random() * 960) + 20
+          if (days === 0) {
+            hitZero = true
+            addDot({
+              group: points,
+              days,
+              cents,
+              kind: 'fail',
+              label: `billingDays=0, totalCents=${cents} (Infinity)`,
+            })
+          } else {
+            addDot({
+              group: points,
+              days,
+              cents,
+              kind: 'pass',
+              label: `billingDays=${days}, totalCents=${cents}`,
+            })
+          }
+        }
+        if (hitZero) {
+          if (bugLine) {
+            bugLine.classList.add('is-visible')
+          }
+          if (bugLabel) {
+            bugLabel.classList.add('is-visible')
+          }
+          setStatus('Fuzzer: got lucky and hit billingDays = 0 on one random roll.', 'fail')
+        } else {
+          setStatus('Fuzzer: 40/40 random inputs passed. Still missed billingDays = 0.', 'pass')
+        }
+        return
+      }
+
+      if (action === 'prove' && sweep) {
+        sweep.classList.add('is-active')
+        let progress = 0
+        setStatus('Checking entire input space...', 'idle')
+        sweepTimer = globalThis.setInterval(() => {
+          progress += 1
+          const width = Math.min(PLOT_W, (progress / 18) * PLOT_W)
+          sweep.setAttribute('width', width.toFixed(1))
+          if (width >= mapX(0) - PLOT_X) {
+            if (bugLine) {
+              bugLine.classList.add('is-visible')
+            }
+            if (bugLabel) {
+              bugLabel.classList.add('is-visible')
+            }
+          }
+          if (progress >= 18) {
+            clearSweepTimer()
+            addDot({
+              group: points,
+              days: 0,
+              cents: 100,
+              kind: 'fail',
+              label: 'Counterexample: billingDays = 0, totalCents = 100',
+            })
+            setStatus(
+              'Refuted: counterexample billingDays = 0 (totalCents / 0 -> Infinity).',
+              'fail',
+            )
+          }
+        }, 28)
+      }
+    })
+  }
+</script>
+
+<style>
+  .fv-demo {
+    margin-block: 2.25rem;
+    padding: 1.25rem 1.35rem;
+    border-radius: calc(var(--radius) * 0.9);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    display: grid;
+    gap: 1rem;
+  }
+
+  .fv-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .fv-kicker {
+    margin: 0 0 0.25rem;
+    font: 600 0.72rem / 1.2 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+  }
+
+  .fv-title {
+    margin: 0;
+    font: 600 1.05rem / 1.25 var(--font-display);
+    color: var(--fg);
+  }
+
+  .fv-fn {
+    padding: 0.3rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: oklch(0.14 0.01 var(--accent-h));
+    font: 500 0.78rem / 1.3 var(--font-mono);
+    color: oklch(0.9 0.08 var(--post-hue, var(--accent-h)));
+  }
+
+  .fv-stage {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: oklch(0.12 0.01 var(--accent-h));
+    padding: 0.6rem;
+  }
+
+  .fv-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .fv-plot-bg {
+    fill: oklch(0.15 0.012 var(--accent-h));
+    stroke: var(--line);
+    stroke-width: 1;
+  }
+
+  .fv-grid-lines line {
+    stroke: oklch(0.28 0.012 var(--accent-h) / 0.55);
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+  }
+
+  .fv-sweep {
+    fill: oklch(0.7 0.18 var(--post-hue, var(--accent-h)) / 0);
+    transition: fill 0.15s ease;
+  }
+
+  .fv-sweep.is-active {
+    fill: oklch(0.7 0.18 var(--post-hue, var(--accent-h)) / 0.14);
+  }
+
+  .fv-bug-line {
+    stroke: oklch(0.7 0.21 25);
+    stroke-width: 2.5;
+    stroke-dasharray: 6 4;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .fv-bug-line.is-visible {
+    opacity: 1;
+  }
+
+  .fv-bug-label {
+    fill: oklch(0.82 0.16 25);
+    font: 600 11px var(--font-mono);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .fv-bug-label.is-visible {
+    opacity: 1;
+  }
+
+  .fv-axes text {
+    fill: var(--fg-muted);
+    font: 500 11px var(--font-mono);
+  }
+
+  .fv-axis-title {
+    font-weight: 600;
+  }
+
+  :global(.fv-dot) {
+    stroke: oklch(0.12 0.01 var(--accent-h));
+    stroke-width: 1.5;
+  }
+
+  :global(.fv-dot-pass) {
+    fill: oklch(0.76 0.17 150);
+  }
+
+  :global(.fv-dot-fail) {
+    fill: oklch(0.68 0.22 25);
+  }
+
+  .fv-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+
+  .fv-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .fv-btn {
+    padding: 0.45rem 0.82rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: oklch(0.18 0.012 var(--accent-h));
+    color: var(--fg);
+    font: 500 0.8rem / 1.2 var(--font-mono);
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease;
+  }
+
+  .fv-btn:hover {
+    border-color: oklch(0.86 0.2 var(--post-hue, var(--accent-h)) / 0.65);
+  }
+
+  .fv-btn-primary {
+    border-color: oklch(0.78 0.2 var(--post-hue, var(--accent-h)) / 0.7);
+    background: oklch(0.74 0.2 var(--post-hue, var(--accent-h)) / 0.2);
+    color: oklch(0.92 0.12 var(--post-hue, var(--accent-h)));
+  }
+
+  .fv-btn-ghost {
+    background: transparent;
+    color: var(--fg-muted);
+  }
+
+  .fv-btn:focus-visible {
+    outline: 2px solid oklch(0.86 0.2 var(--post-hue, var(--accent-h)));
+    outline-offset: 2px;
+  }
+
+  .fv-status {
+    margin: 0;
+    font: 600 0.8rem / 1.35 var(--font-mono);
+    color: var(--fg-muted);
+  }
+
+  .fv-status[data-tone="pass"] {
+    color: oklch(0.8 0.15 150);
+  }
+
+  .fv-status[data-tone="fail"] {
+    color: oklch(0.8 0.18 25);
+  }
+</style>
