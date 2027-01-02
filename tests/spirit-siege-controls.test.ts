@@ -6,6 +6,7 @@ import {
   createInitialInputSnapshot,
   direction,
 } from '../src/experiments/spirit-siege/platform/input.ts'
+import { createPaceWatch } from '../src/experiments/spirit-siege/platform/paceWatch.ts'
 import {
   createArrowRepeat,
   nextOpenTile,
@@ -161,6 +162,21 @@ describe('spirit-siege controls', () => {
     expect(frames.filter(Boolean).length).toBeWithin(5, 8)
     expect(step('', 1 / 60)).toBe(false)
     expect(step('ArrowLeft', 1 / 60)).toBe(true)
+  })
+})
+
+describe('spirit-siege frame rate', () => {
+  const play = (fps: number, seconds: number) => {
+    const slow = createPaceWatch()
+    return Array.from({ length: fps * seconds }, () => slow(1 / fps)).includes(true)
+  }
+
+  it('drops the contact shade only when play stays slow', () => {
+    expect(play(60, 30)).toBe(false)
+    expect(play(30, 11)).toBe(false)
+    expect(play(30, 14)).toBe(true)
+    const slow = createPaceWatch()
+    expect(Array.from({ length: 20 }, () => slow(1)).includes(true)).toBe(false)
   })
 })
 

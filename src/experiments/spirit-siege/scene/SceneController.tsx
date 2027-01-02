@@ -8,6 +8,7 @@ import { TOWER_SPECS } from '../config/towers.ts'
 import { getHouseDoorRotY } from '../simulation/paths.ts'
 import { preloadGlbStems, preloadGlbStemsAsync } from './assets/glbModels.ts'
 import { CombatRenderer } from './CombatRenderer.tsx'
+import { ContactShade } from './ContactShade.tsx'
 import { TowerPlacementGhost } from './entities/TowerEntity.tsx'
 import { MapCursor } from './MapCursor.tsx'
 import { IS_COMPACT_MOBILE_GPU } from './mobileProfile.ts'
@@ -92,6 +93,7 @@ export function SceneLighting({
 export function ScenePostProcessing() {
   return (
     <EffectComposer multisampling={4} enableNormalPass={false}>
+      <ContactShade />
       <Bloom
         luminanceThreshold={1.38}
         luminanceSmoothing={0.85}
