@@ -155,6 +155,7 @@ export function HowToPlayModal({
         ['Space', 'Next Round'],
         ['Q / E', 'Powers'],
         ['X', 'Speed'],
+        ['Arrows / Enter', 'Move / Build'],
         ['WASD', 'Pan'],
       ] as const)
 

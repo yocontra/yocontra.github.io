@@ -9,6 +9,7 @@ import { getHouseDoorRotY } from '../simulation/paths.ts'
 import { preloadGlbStems, preloadGlbStemsAsync } from './assets/glbModels.ts'
 import { CombatRenderer } from './CombatRenderer.tsx'
 import { TowerPlacementGhost } from './entities/TowerEntity.tsx'
+import { MapCursor } from './MapCursor.tsx'
 import { IS_COMPACT_MOBILE_GPU } from './mobileProfile.ts'
 import { OnboardingSceneCues } from './OnboardingSceneCues.tsx'
 import type { SceneInnerProps } from './sceneTypes.ts'
@@ -225,6 +226,16 @@ const PlacementController = memo(function PlacementControllerImpl({
             depthWrite={false}
           />
         </mesh>
+        <mesh
+          ref={hoverRefs.cursorFrameRef}
+          position={[0, 0.06, 0]}
+          rotation={[-Math.PI / 2, 0, Math.PI / 4]}
+          visible={false}
+          raycast={() => null}
+        >
+          <ringGeometry args={[1.24, 1.44, 4]} />
+          <meshBasicMaterial color="#ffd54a" transparent depthWrite={false} toneMapped={false} />
+        </mesh>
         {quickBuildType ? <TowerPlacementGhost type={quickBuildType} /> : null}
         <mesh
           ref={hoverRefs.hoverRangeMeshRef}
@@ -389,6 +400,15 @@ export function SceneController(props: SceneInnerProps) {
         castShadow={false}
       />
       <SceneWorld props={props} ctrl={ctrl} />
+      <MapCursor
+        inputRef={props.inputRef}
+        layout={ctrl.tileLayout}
+        start={ctrl.recommendedTile}
+        enabled={props.gameState.status === 'PLAYING' && !props.isPaused}
+        aiming={ctrl.activePowerMode === 'shock_bell'}
+        onMove={ctrl.handleGroundMove}
+        onAct={ctrl.handleGroundClick}
+      />
       <PlacementController props={props} ctrl={ctrl} />
       <CombatRenderer props={props} ctrl={ctrl} />
     </group>

@@ -60,14 +60,18 @@ function handleFrameInput(
 function updateShockReticleAndCombatLight(
   state: RootState,
   delta: number,
-  reticle: PlacementHoverRefs['shockReticleRef']['current'] | null,
+  refs: PlacementHoverRefs | null,
   runtime: Pick<SceneRuntimeRefs, 'combatLightRef' | 'combatFlashRef'>,
 ): void {
+  const reticle = refs?.shockReticleRef.current
+  const aim = refs?.aimRef.current
   if (reticle) {
     reticle.rotation.z = state.clock.getElapsedTime() * 2.4
     const [orig, dir] = [state.raycaster.ray.origin, state.raycaster.ray.direction]
     const t = Math.abs(dir.y) > 0.001 ? -orig.y / dir.y : 0
-    if (t > 0 && t < 120) {
+    if (aim) {
+      reticle.position.set(aim.x, 0.22, aim.z)
+    } else if (t > 0 && t < 120) {
       reticle.position.set(
         MathUtils.clamp(orig.x + dir.x * t, -15, 15),
         0.22,
@@ -270,7 +274,7 @@ export function useSceneControllerLogic(props: SceneInnerProps) {
     updateShockReticleAndCombatLight(
       frameState,
       delta,
-      cb.activePowerMode === 'shock_bell' ? hoverRefs.shockReticleRef.current : null,
+      cb.activePowerMode === 'shock_bell' ? hoverRefs : null,
       runtime,
     )
     if (props.houseShowcaseMode) {

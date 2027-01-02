@@ -13,6 +13,10 @@ export interface PlacementHoverRefs {
   hoverSquareMatRef: RefObject<MeshBasicMaterial | null>
   hoverRangeMeshRef: RefObject<Mesh | null>
   shockReticleRef: RefObject<Group | null>
+  /** The gold frame that shows the arrow-key cursor from a distance. */
+  cursorFrameRef: RefObject<Mesh | null>
+  /** Where the arrow keys aim the Shock Bell. Without them the pointer does. */
+  aimRef: RefObject<{ x: number; z: number } | null>
 }
 
 function applyHoverFeedback(
@@ -69,6 +73,8 @@ export function usePlacementHandlers(p: {
     hoverSquareMatRef: useRef<MeshBasicMaterial>(null),
     hoverRangeMeshRef: useRef<Mesh>(null),
     shockReticleRef: useRef<Group>(null),
+    cursorFrameRef: useRef<Mesh>(null),
+    aimRef: useRef<{ x: number; z: number }>(null),
   })
 
   const castShockBellAt = useCallback(
@@ -76,12 +82,14 @@ export function usePlacementHandlers(p: {
     [waveEnvRef],
   )
 
+  // The arrow-key cursor also rests on a tower, and no drag holds it back.
   const handleGroundMove = useCallback(
-    (pt: { x: number; y: number; z: number }) => {
+    (pt: { x: number; y: number; z: number }, cursor = false) => {
       const [grp, cb] = [
         hoverRefsRef.current.hoverTileGroupRef.current,
         runtime.callbacksRef.current,
       ]
+      hoverRefsRef.current.aimRef.current = cursor ? pt : null
       if (!grp) {
         return
       }
@@ -99,11 +107,14 @@ export function usePlacementHandlers(p: {
       const isOpen =
         cell?.kind === 'open' && !runtime.simRef.current.towers.some((t) => t.padId === key)
       const qb = cb.quickBuildType
-      if (!(cell && (qb || isOpen))) {
+      if (!(cell && (qb || isOpen || cursor))) {
         grp.visible = false
         return
       }
       grp.visible = true
+      if (hoverRefsRef.current.cursorFrameRef.current) {
+        hoverRefsRef.current.cursorFrameRef.current.visible = cursor
+      }
       grp.position.set(cell.x, 0.05, cell.z)
       applyHoverFeedback(hoverRefsRef.current, {
         qb,
@@ -117,8 +128,8 @@ export function usePlacementHandlers(p: {
   )
 
   const handleGroundClick = useCallback(
-    (pt: { x: number; y: number; z: number }) => {
-      if (dragMovedRef.current) {
+    (pt: { x: number; y: number; z: number }, cursor = false) => {
+      if (dragMovedRef.current && !cursor) {
         return
       }
       const cb = runtime.callbacksRef.current

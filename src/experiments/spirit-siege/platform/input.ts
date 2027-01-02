@@ -26,7 +26,15 @@ export interface InputSnapshot {
   pulses: Partial<Record<InputPulse, boolean>>
   pointer: PointerPos & { down: boolean }
   analogMove: { x: number; y: number }
+  /** The arrow keys or D-pad directions held now, the last pressed first. They move the map cursor. */
+  arrows: ArrowKey[]
+  /** How often Enter or the gamepad's A asked to act at the map cursor. */
+  acts: number
 }
+
+export const ARROW_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] as const
+export type ArrowKey = (typeof ARROW_KEYS)[number]
+const arrowKey = (key: string) => ARROW_KEYS.find((arrow) => arrow === key)
 
 export interface UseInputOptions {
   onMode?: (mode: ControlMode) => void
@@ -36,7 +44,7 @@ export interface UseInputOptions {
 }
 
 const ACTION_KEYS: Record<string, InputAction> = Object.fromEntries(
-  'ArrowLeft,a,A,KeyA:left|ArrowRight,d,D,KeyD:right|ArrowUp,w,W,KeyW:up|ArrowDown,s,S,KeyS:down|Enter, ,Space:confirm|Escape:cancel'
+  'a,A,KeyA:left|d,D,KeyD:right|w,W,KeyW:up|s,S,KeyS:down| ,Space:confirm|Escape:cancel'
     .split('|')
     .flatMap((row) => {
       const [keys, act] = row.split(':')
@@ -44,13 +52,15 @@ const ACTION_KEYS: Record<string, InputAction> = Object.fromEntries(
     }),
 ) as Record<string, InputAction>
 
-const PREVENT_DEFAULT_KEYS = new Set([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+const PREVENT_DEFAULT_KEYS = new Set([' '])
 
 export const createInitialInputSnapshot = (): InputSnapshot => ({
   actions: { left: false, right: false, up: false, down: false, confirm: false, cancel: false },
   pulses: {},
   pointer: { nx: 0, ny: 0, clientX: 0, clientY: 0, down: false },
   analogMove: { x: 0, y: 0 },
+  arrows: [],
+  acts: 0,
 })
 
 // Preserve clicks and quick key presses even if down and up occur between simulation frames.
@@ -99,8 +109,10 @@ export function controllerState(pad: {
     x,
     y,
     arrow,
+    dpad: [12, 13, 14, 15].some(down),
     accept: down(0),
     back: down(1),
+    wave: down(7),
     shock: down(2),
     boost: down(3),
     prevTower: down(4),
@@ -113,9 +125,10 @@ export function controllerState(pad: {
 type ControllerState = ReturnType<typeof controllerState>
 
 const CONTROLLER_PULSE_MAP: readonly [
-  keyof Pick<ControllerState, 'shock' | 'boost' | 'prevTower' | 'nextTower' | 'speed'>,
+  keyof Pick<ControllerState, 'wave' | 'shock' | 'boost' | 'prevTower' | 'nextTower' | 'speed'>,
   InputPulse,
 ][] = [
+  ['wave', 'wave'],
   ['shock', 'shock'],
   ['boost', 'boost'],
   ['prevTower', 'prevTower'],
@@ -198,16 +211,21 @@ function route(ctx: {
     return
   }
 
-  if (next.x || next.y || previous?.x || previous?.y) {
-    input.analogMove = { x: next.x, y: next.y }
-    input.actions.left = next.x < 0
-    input.actions.right = next.x > 0
-    input.actions.up = next.y < 0
-    input.actions.down = next.y > 0
+  // The stick moves the camera. The D-pad moves the map cursor.
+  const pan = next.dpad ? { x: 0, y: 0 } : { x: next.x, y: next.y }
+  if (pan.x || pan.y || previous?.x || previous?.y) {
+    input.analogMove = pan
+    input.actions.left = pan.x < 0
+    input.actions.right = pan.x > 0
+    input.actions.up = pan.y < 0
+    input.actions.down = pan.y > 0
+  }
+  if (next.dpad || previous?.dpad) {
+    const arrow = next.dpad ? arrowKey(next.arrow) : undefined
+    input.arrows = arrow ? [arrow] : []
   }
   if (accept) {
-    input.pulses.confirm = true
-    emitPulse(input, 'wave', onPulse)
+    input.acts += 1
   }
   if (back || pause) {
     emitPulse(input, 'cancel', onPulse)
@@ -272,6 +290,7 @@ function useControllers(
         input.actions.right = false
         input.actions.up = false
         input.actions.down = false
+        input.arrows = []
       }
       previous = undefined
     }
@@ -345,6 +364,31 @@ function useControllers(
   }, [inputRef])
 }
 
+/** The arrows and Enter drive the map cursor. Whether `event` was one of them. */
+function cursorKey(event: KeyboardEvent, input: InputSnapshot, enabled: boolean): boolean {
+  const arrow = arrowKey(event.key)
+  if (!arrow && event.key !== 'Enter') {
+    return false
+  }
+  const pressed = event.type === 'keydown'
+  const mine = enabled && !event.defaultPrevented && !isEditableTarget(event)
+  if (!arrow) {
+    // A focused button keeps its own Enter.
+    if (pressed && mine && !event.repeat && !(event.target instanceof HTMLButtonElement)) {
+      input.acts += 1
+    }
+    return true
+  }
+  const others = input.arrows.filter((key) => key !== arrow)
+  if (!pressed) {
+    input.arrows = others
+  } else if (mine) {
+    event.preventDefault()
+    input.arrows = [arrow, ...others]
+  }
+  return true
+}
+
 function createKeyHandler(ctx: {
   input: InputSnapshot
   held: Map<string, InputAction>
@@ -356,6 +400,9 @@ function createKeyHandler(ctx: {
     const pressed = event.type === 'keydown'
     if (pressed && isKeyboardModeEvent(event)) {
       onKeyboardMode()
+    }
+    if (cursorKey(event, input, enabled)) {
+      return
     }
     const id = event.code || event.key
     const action = held.get(id) ?? ACTION_KEYS[event.key] ?? ACTION_KEYS[event.code]

@@ -1,10 +1,17 @@
 import { describe, expect, test as it } from 'bun:test'
+import { getMapForLevel } from '../src/experiments/spirit-siege/config/maps.ts'
 import {
   consumeInput,
   controllerState,
   createInitialInputSnapshot,
   direction,
 } from '../src/experiments/spirit-siege/platform/input.ts'
+import {
+  createArrowRepeat,
+  nextOpenTile,
+  type Way,
+} from '../src/experiments/spirit-siege/simulation/cursor.ts'
+import { buildMapTileLayout } from '../src/experiments/spirit-siege/simulation/paths.ts'
 
 describe('spirit-siege controls', () => {
   it('direction respects deadzone, scales smoothly, and caps diagonal magnitude at 1', () => {
@@ -120,4 +127,46 @@ describe('spirit-siege controls', () => {
       pause: false,
     })
   })
+
+  it('arrows reach every building place of every estate in a few presses', () => {
+    for (let level = 1; level <= 24; level += 1) {
+      const layout = buildMapTileLayout(getMapForLevel(level))
+      const key = (at: Way) => `${at.col}:${at.row}`
+      const first = layout.openTiles[0]
+      if (!first) {
+        throw new Error(`estate ${level} has no building place`)
+      }
+      const seen = new Set([key(first)])
+      let edge: Way[] = [first]
+      let presses = 0
+      while (edge.length > 0) {
+        presses += 1
+        edge = edge
+          .flatMap((from) => WAYS.map((way) => nextOpenTile(layout, from, way)))
+          .filter((to): to is NonNullable<typeof to> => to !== null && !seen.has(key(to)))
+        for (const to of edge) {
+          seen.add(key(to))
+        }
+      }
+      expect(seen.size).toBe(layout.openTiles.length)
+      expect(presses).toBeLessThanOrEqual(20)
+    }
+  })
+
+  it('a held arrow steps once, waits, then repeats', () => {
+    const step = createArrowRepeat()
+    const frames = Array.from({ length: 60 }, () => step('ArrowLeft', 1 / 60))
+    expect(frames[0]).toBe(true)
+    expect(frames.slice(1, 21).some(Boolean)).toBe(false)
+    expect(frames.filter(Boolean).length).toBeWithin(5, 8)
+    expect(step('', 1 / 60)).toBe(false)
+    expect(step('ArrowLeft', 1 / 60)).toBe(true)
+  })
 })
+
+const WAYS: Way[] = [
+  { col: -1, row: 0 },
+  { col: 1, row: 0 },
+  { col: 0, row: -1 },
+  { col: 0, row: 1 },
+]
