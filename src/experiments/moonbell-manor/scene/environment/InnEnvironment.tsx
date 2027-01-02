@@ -14,6 +14,7 @@ import {
 import { createArcaneFloorSigilTexture } from '../textures/signage.ts'
 import { FeatheredWindowMoonlight, WindowRainStreaks } from './DynamicFeatures.tsx'
 import { env as e, GeoMeshes, GroupParts, useDispose } from './envMaterials.tsx'
+import { GardenTrees } from './GardenTrees.tsx'
 import { HearthAndAltarFlames } from './HearthFlames.tsx'
 import { FloatingStardust, HauntedFloorMist } from './LightingAndAtmosphere.tsx'
 import {
@@ -216,12 +217,11 @@ function ManorRoomColliders({ layout, gramophone }: { layout: MapLayoutDef; gram
 
 function ManorRoomMesh({ shift }: { shift: number }) {
   const room = useMoonbellModel(`room-${shift}.glb`)
-  const trees = useMoonbellModel('garden-trees.glb')
   const moon = useMoonbellModel('moon-panes.glb', { castShadow: false, receiveShadow: false })
   return (
     <>
       <primitive object={room} />
-      <primitive object={trees} />
+      <GardenTrees />
       <primitive object={moon} />
     </>
   )

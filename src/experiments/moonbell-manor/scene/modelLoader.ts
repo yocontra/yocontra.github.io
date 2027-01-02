@@ -204,6 +204,10 @@ export function useMoonbellModel(
 const CORE_PRELOAD_MODELS: readonly string[] = [
   'room-1.glb',
   'garden-trees.glb',
+  'garden-crown-0.glb',
+  'garden-crown-1.glb',
+  'garden-crown-2.glb',
+  'garden-crown-3.glb',
   'chair.glb',
   'tray-1.glb',
   'tray-2.glb',

@@ -1,6 +1,6 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { Physics } from '@react-three/rapier'
 import { ToneMappingMode } from 'postprocessing'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -196,6 +196,8 @@ export const Game = React.memo(function GameInner({
               </Physics>
               {isMobileDevice ? null : (
                 <EffectComposer multisampling={4} enableNormalPass={false}>
+                  {/* Furniture and guests stand on the floor: creases and contacts get dark. */}
+                  <N8AO aoRadius={0.8} distanceFalloff={0.5} intensity={4} quality="medium" />
                   <Bloom
                     luminanceThreshold={1.15}
                     luminanceSmoothing={0.6}
