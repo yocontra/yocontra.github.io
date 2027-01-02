@@ -2,7 +2,7 @@
 import sys, os, importlib
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE] if HERE not in sys.path else []
 import kit; importlib.reload(kit); from kit import *
-import props; from props import OUT, X, Y, Z, WOOD, WOOD2, STONE, STONE2, BRASS, IRON, RED, GREEN, TEAL, SOOT, LEAF, BARK_, PAPER, flame, stick, scroll, petals
+import props; from props import PLANT, OUT, X, Y, Z, WOOD, WOOD2, STONE, STONE2, BRASS, IRON, RED, GREEN, TEAL, SOOT, LEAF, BARK_, PAPER, flame, stick, scroll, petals
 
 W = 3.2; H = 5.8; RAIL = 1.5
 PAPERED = (7, (1, 1, 1), PLASTER)     # the shader draws a damask pattern in the colors of the room
@@ -362,7 +362,7 @@ def wall_dial(b):
     for a, l, w in ((2.2, .78, .07), (.75, .55, .10)): b.box((0, 0, 0), (R*l, w, .04), IRON, .02, m @ Z(a) @ Matrix.Translation((R*l*.42, 0, .10)), n=1)
 
 def hedge(b):    # a clipped yew hedge: many small leaves with little change of color, lighter at the top
-    r = random.Random(9); b.box((0, .25, 1.0), (W, .7, 2.0), (1, (.022, .060, .026), VELVET), .2, n=3)
+    b.rig = (PLANT, lambda p: smooth(1, 2.2, p.z)*.4); r = random.Random(9); b.box((0, .25, 1.0), (W, .7, 2.0), (1, (.022, .060, .026), VELVET), .2, n=3)
     for i in range(8):
         for j in range(5):
             k = .75 + .16*j; b.tufts((-W/2 + .2 + i*.4, .06, .22 + j*.42), .30, 24, .13, (1, tuple(c*k*r.uniform(.88, 1.12) for c in (.040, .110, .045)), VELVET), r, .8)
@@ -376,7 +376,7 @@ def mausoleum(b):
     b.torus((0, -.48, 3.86), .20, .05, STONE2, 20, 6, X(math.pi/2)); b.ball((0, -.45, 4.7), .14, STONE, 10, 7)
 def bare_tree(b):
     """A tall dead tree for the back row."""
-    r = random.Random(12); bark = (1, (.055, .045, .06), BARK)
+    b.rig = (PLANT, lambda p: smooth(.9, 4.6, p.z)); r = random.Random(12); bark = (1, (.055, .045, .06), BARK)
     def grow(p, d, l, w, k):
         q = [Vector(p)]
         for i in range(4): d = (d + Vector((r.uniform(-.28, .28), r.uniform(-.16, .16), r.uniform(-.05, .22)))).normalized(); q.append(q[-1] + d*l/4)

@@ -675,7 +675,7 @@ void main() {
   Pose q = placed();
   float alive = burning(aPlace);
   float tall = max(aFire.x * aShape.y * alive, 0.001);
-  float room = 0.10 + tall * 0.75; // space for the glow
+  float room = 0.10 + tall * 2.0; // space for the glow and the bloom
   vec3 at = q.p + (uRight * aCorner.x + uUp * aCorner.y) * room;
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
   // A little nearer, so that the wax does not cut the fire.
@@ -754,10 +754,13 @@ void main() {
   shape *= 1.0 - low * 0.45;
   vec2 g = vec2(vAt.x, max(abs(vAt.y - 0.45) - 0.18, 0.0)) / 0.98;
   float glow = pow(clamp(1.0 - length(g), 0.0, 1.0), 2.6);
-  vec3 c = fire * shape + vec3(0.62, 0.25, 0.06) * glow * mix(0.62, 0.16, wild);
+  // The bloom of a bright light in dark air: wide, weak and soft. The flame draws it, so no pass over the full screen is needed.
+  float far = clamp(1.0 - length(vec2(vAt.x, vAt.y - 0.45)) / 2.1, 0.0, 1.0);
+  vec3 c = fire * shape + vec3(0.62, 0.25, 0.06) * (glow * mix(0.62, 0.16, wild) + far * far * far * mix(0.40, 0.16, wild));
   if (vFlame.z > 0.5) { c = c.r * vec3(0.03, 0.72, 0.36) + c.g * vec3(0.10, 0.55, 0.30) + c.b * vec3(0.5, 0.6, 0.6); }
   gl_FragColor = vec4(c * vGlow, 0.0);
-  ${FINISH}
+  #include <tonemapping_fragment>
+  gl_FragColor.rgb *= sqrt(corners()); // the dark corners hide less of a light
   #include <colorspace_fragment>
 }`
 
