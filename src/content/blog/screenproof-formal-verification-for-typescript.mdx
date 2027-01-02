@@ -152,6 +152,10 @@ No screen is both wider than 900px and narrower than 600px, so the sidebar never
 
 </Details>
 
+## Hill-climbing the false-positive rate
+
+A noisy bug finder gets ignored, so we hill-climbed the false-positive rate down against our own internal projects and roughly 50 large open-source TypeScript repositories. Instead of sampling alerts or hiding noise behind syntax exceptions, we audited every finding and inconclusive result across the corpus. Each false positive or missed bug pointed back to a gap in the model: we repeatedly improved the TypeScript-to-Dafny lowering, fixed verifier bugs, and ran the full corpus again with paired regressions until the outputs converged on real, verified bugs.
+
 ## Extending Screenproof
 
 Every built-in check uses the same public extension layer open to teams and library authors:
